@@ -14,6 +14,9 @@ class JobRequest(BaseModel):
         None, validation_alias=AliasChoices("task_id", "task")
     )
     prompt: Optional[str] = None
+    images: list[str] | None = Field(
+        default=None, description="List of file paths or Base64-encoded image strings."
+    )
     task_inputs: Optional[Dict[str, Any]] = Field(default_factory=dict)
     response_format: Optional[Union[Dict[str, Any], str]] = None
 

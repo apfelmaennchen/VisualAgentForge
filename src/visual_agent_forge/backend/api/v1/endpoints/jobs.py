@@ -15,9 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
-from typing import Any, Dict, Optional
-from uuid import uuid4
+from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from fastapi.encoders import jsonable_encoder
@@ -27,59 +25,47 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import get_db
 from visual_agent_forge.backend.core.job_broadcaster import broadcaster
-from visual_agent_forge.backend.core.project_loader import (
-    get_current_project,
-    CurrentProject,
+from visual_agent_forge.backend.core.project_loader import CurrentProject
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
+    JobExecutionFactory,
 )
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import JobExecutionFactory
 from visual_agent_forge.backend.models import AgentJob
 from visual_agent_forge.backend.schemas.jobs import JobRequest
-from visual_agent_forge.backend.services.job_service import RUNNING_TASKS, run_agent_worker
+from visual_agent_forge.backend.services.job_service import (
+    RUNNING_TASKS,
+    run_agent_worker,
+)
 
-# Set prefix and tags at router instantiation
 router = APIRouter()
 
 # --------------------------------------------------------------------------
 # 1. Base Actions (Full Path: /jobs/run)
 # --------------------------------------------------------------------------
 
+
 @router.post("/run")
 async def start_job(
     req: JobRequest,
     background_tasks: BackgroundTasks,
     project: CurrentProject,
-    db: Session = Depends(get_db),
 ):
-    project_dir = Path(project.path)
-
-    job_ctx = JobExecutionFactory.resolve_job(req, project_dir)
-    job_id = f"job-{uuid4().hex[:10]}"
-
+    """Resolves job context via factory and dispatches background worker execution."""
     try:
-        new_job = AgentJob(
-            id=job_id,
+        job_ctx = JobExecutionFactory.resolve_from_request(
+            req=req,
+            project=project,
             session_id=req.session_id,
-            agent_id=job_ctx.agent_id,
-            status="started",
         )
-        db.add(new_job)
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-    background_tasks.add_task(
-        run_agent_worker,
-        job_id,
-        job_ctx.agent_id,
-        job_ctx.prompt,
-        req.session_id,
-        project,
-        job_ctx.response_format,
-    )
+    # Pass unified JobContext object to background worker task
+    background_tasks.add_task(run_agent_worker, job_ctx)
 
     return {
-        "job_id": job_id,
+        "job_id": job_ctx.job_id,
         "project_slug": project.slug,
         "status": "started",
     }
@@ -87,7 +73,6 @@ async def start_job(
 
 # --------------------------------------------------------------------------
 # 2. Static Collections (Full Paths: GET /jobs, DELETE /jobs/cleanup)
-# MUST come before parameterized /{job_id} routes!
 # --------------------------------------------------------------------------
 
 
@@ -113,7 +98,6 @@ async def list_jobs(
         .all()
     )
 
-    # TODO add the missing jobsResponse schema to be consistent
     return {
         "total": total_count,
         "limit": limit,
@@ -140,10 +124,10 @@ async def cleanup_finished_jobs(
     db: Session = Depends(get_db),
     include_errors: bool = Query(
         default=True,
-        description="Falls True, werden neben 'completed' auch 'error'-Jobs gelöscht."
+        description="If True, cleans up 'error' jobs alongside 'completed' and 'cancelled'.",
     ),
 ):
-    """Löscht alle abgeschlossenen (und optional fehlgeschlagenen) Agent Jobs aus der Datenbank."""
+    """Deletes all completed (and optionally failed/cancelled) agent jobs from the database."""
     target_statuses = ["completed", "cancelled"]
     if include_errors:
         target_statuses.append("error")
@@ -166,6 +150,7 @@ async def cleanup_finished_jobs(
 # 3. Dynamic Path Parameters (GET /jobs/{job_id}, POST /jobs/{job_id}/cancel, GET /jobs/{job_id}/stream)
 # --------------------------------------------------------------------------
 
+
 @router.get("/{job_id}")
 async def get_job_status(
     job_id: str,
@@ -175,7 +160,10 @@ async def get_job_status(
     """Fetches status and metadata for a specific agent execution job."""
     job = db.query(AgentJob).filter(AgentJob.id == job_id).first()
     if not job:
-        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Job '{job_id}' not found.",
+        )
 
     return {
         "id": job.id,
@@ -209,7 +197,6 @@ async def cancel_job(
             "message": f"Job is already finished with status '{job.status}'.",
         }
 
-    # Retrieve the running asyncio task and signal cancellation
     task = RUNNING_TASKS.get(job_id)
     if task and not task.done():
         task.cancel()
@@ -223,10 +210,10 @@ async def cancel_job(
 
 @router.get("/{job_id}/stream")
 async def stream_job(
-        project: CurrentProject,
-        job_id: str
+    job_id: str,
+    project: CurrentProject,
 ):
-    """Server-Sent Events (SSE) endpoint providing real-time updates for a job."""
+    """Server-Sent Events (SSE) endpoint providing real-time stream updates for a job."""
 
     async def event_generator():
         q = broadcaster.subscribe(job_id)
@@ -243,9 +230,7 @@ async def stream_job(
                     else:
                         payload_json = json.dumps(jsonable_encoder(event))
                         event_type = (
-                            event.get("type")
-                            if isinstance(event, dict)
-                            else None
+                            event.get("type") if isinstance(event, dict) else None
                         )
 
                     yield f"data: {payload_json}\n\n"

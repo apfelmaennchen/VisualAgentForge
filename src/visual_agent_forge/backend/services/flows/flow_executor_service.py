@@ -20,6 +20,9 @@ from jinja2.sandbox import SandboxedEnvironment
 from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
+    generate_job_id,
+)
 from visual_agent_forge.backend.schemas.flows import FlowConfig, StepType
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.flows.flow_loader_service import (
@@ -116,7 +119,7 @@ class FlowExecutorService:
         """
         tracker = FlowExecutionTracker(session_id=session_id)
         for step in flow.steps:
-            tracker.step_job_ids[step.id] = str(uuid4())
+            tracker.step_job_ids[step.id] = generate_job_id()
         return tracker
 
     async def execute_flow_until_pause(
