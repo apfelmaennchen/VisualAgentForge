@@ -1,0 +1,46 @@
+---
+id: example_flow
+name: Visual Agent Forge - example workflow
+description: This workflow demonstrates input and variable handling as well as cli and python inline scrips.
+steps:
+  - id: websearch
+    type: agent
+    agent_id: default_agent
+    task_id: web_search_task
+    inputs:
+      topic: "{{ initial_inputs.topic }}"
+
+  - id: current_date
+    type: script
+    script: date
+    execution_mode: cli
+    inputs:
+      args: ""
+
+  - id: hello_world
+    type: script
+    script: hello
+    execution_mode: python
+    inputs:
+
+  - id: summarize
+    type: agent
+    agent_id: default_agent
+    task_id: summarize_task
+    inputs:
+      date: "{{ steps.current_date }}"
+      hello: "{{ steps.hello_world }}"
+      research_data: "{{ steps.websearch }}"
+---
+
+### Visual Agent Forge - example workflow
+This workflow demonstrates input and variable handling as well as cli and python inline scrips.
+
+### Inline Python Scripts
+
+```python #pdate
+import datetime
+
+def hello():
+    return "VAF says hello to all agents out there!"
+```

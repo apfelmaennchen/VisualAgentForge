@@ -60,13 +60,17 @@ class AgentStepHandler(BaseStepHandler):
 
         # 1. Load task configuration using the established TaskLoader utility
         task_config = TaskLoader.load_from_file(task_file_path)
+        output_format = task_config.output_format or None
+        output_schema = task_config.output_schema or None
+        # ToDo Check why response format e.g. 'json' does not need to be handed over to agent
 
         # 2. Render the prompt template body using resolved step inputs
         template = Template(task_config.prompt_template)
         prompt = template.render(**resolved_inputs)
 
         logger.info(
-            f"Executing Flow Step '{step.id}' (Job: {job_id}) via TaskLoader & run_agent_worker..."
+            f"Executing Flow Step '{step.id}' (Job: {job_id}) via TaskLoader & run_agent_worker "
+            f"with format constraint: {output_format} ..."
         )
 
         # 3. Delegate to central background worker
@@ -77,4 +81,5 @@ class AgentStepHandler(BaseStepHandler):
             session_id=session_id,
             project=context.project,
             isolated=True,
+            response_format=output_schema,
         )
