@@ -12,7 +12,9 @@ from fastapi.responses import RedirectResponse
 from contextlib import asynccontextmanager
 
 from visual_agent_forge.backend.api.v1.router import api_router
-from visual_agent_forge.backend.core.database import _engines
+from visual_agent_forge.backend.core.database import close_all_engines
+
+# ToDo align with frontend/main.py
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -22,11 +24,7 @@ async def lifespan(app: FastAPI):
     workspace.mkdir(parents=True, exist_ok=True)
 
     yield
-
-    # Shutdown
-    for db_path, engine in _engines.items():
-        engine.dispose()
-    _engines.clear()
+    close_all_engines()
 
 
 app = FastAPI(

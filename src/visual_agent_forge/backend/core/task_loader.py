@@ -7,7 +7,6 @@ The file name serves as task_id to avoid having to read through every 'TASK'.md 
 """
 
 from pathlib import Path
-from typing import List
 import yaml
 
 from visual_agent_forge.backend.schemas.task import TaskConfig, TaskInfo
@@ -36,7 +35,7 @@ class TaskLoader:
         if "name" not in frontmatter:
             frontmatter["name"] = file_path.stem
 
-        # Tolerante Bereinigung alter Agent-Keys aus Altbeständen
+        # Tolerant cleanup of deprecated agent keys
         frontmatter.pop("agent_id", None)
         frontmatter.pop("agent", None)
 
@@ -46,13 +45,13 @@ class TaskLoader:
         )
 
     @classmethod
-    def list_tasks_in_project(cls, project_dir: Path) -> List[TaskInfo]:
+    def list_tasks_in_project(cls, project_dir: Path) -> list[TaskInfo]:
         """Scans the 'tasks/' folder of a project recursively for .md files."""
         tasks_dir = project_dir / "tasks"
         if not tasks_dir.exists():
             return []
 
-        tasks = []
+        tasks: list[TaskInfo] = []
         for file_path in sorted(tasks_dir.rglob("*.md")):
             try:
                 config = cls.load_from_file(file_path)
@@ -75,13 +74,13 @@ class TaskLoader:
         return tasks
 
     @classmethod
-    def get_task_ids_in_project(cls, project_dir: Path) -> List[str]:
+    def get_task_ids_in_project(cls, project_dir: Path) -> list[str]:
         """Returns relative IDs (without .md) for all tasks, including subdirectories."""
         tasks_dir = project_dir / "tasks"
         if not tasks_dir.exists():
             return []
 
-        task_ids = []
+        task_ids: list[str] = []
         for file_path in sorted(tasks_dir.rglob("*.md")):
             rel_path = file_path.relative_to(tasks_dir)
             task_id = str(rel_path.with_suffix("")).replace("\\", "/")
