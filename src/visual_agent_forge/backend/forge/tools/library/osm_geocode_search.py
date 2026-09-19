@@ -16,7 +16,7 @@ from typing import Annotated
 import httpx
 from pydantic import Field
 
-from visual_agent_forge.backend.forge.tools import ollama_tool
+from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 
 
 @ollama_tool(

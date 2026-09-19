@@ -2,8 +2,10 @@ import ast
 import math
 import operator
 from typing import Annotated
+
 from pydantic import Field
-from visual_agent_forge.backend.forge.tools import ollama_tool
+
+from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 
 # (Die Definitionen für SAFE_OPERATORS und SAFE_FUNCTIONS bleiben wie gehabt)
 SAFE_OPERATORS = {

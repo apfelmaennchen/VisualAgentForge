@@ -6,7 +6,7 @@ from typing import Annotated
 import pandas as pd
 from pydantic import Field
 
-from visual_agent_forge.backend.forge.tools import ollama_tool
+from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 
 # Optional: Use RapidFuzz for ultra-fast vector/fuzzy matching if installed
 try:

@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from visual_agent_forge.backend.core.database import get_session_by_path
-from visual_agent_forge.backend.forge.tools import ollama_tool
+from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.memory_service import MemoryService
 

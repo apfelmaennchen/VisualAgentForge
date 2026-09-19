@@ -21,7 +21,7 @@ from pydantic import Field
 # Stellt sicher, dass Umgebungsvariablen aus der .env geladen werden
 load_dotenv()
 
-from visual_agent_forge.backend.forge.tools import ollama_tool
+from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 
 
 @ollama_tool(

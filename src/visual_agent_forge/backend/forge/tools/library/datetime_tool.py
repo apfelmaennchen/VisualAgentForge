@@ -1,5 +1,5 @@
 import datetime
-from visual_agent_forge.backend.forge.tools import ollama_tool
+from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 
 @ollama_tool(
         name="get_current_datetime", 

@@ -2,7 +2,7 @@
 name: "default_agent"
 model: "bvassie/gemma4:12b-it-qat-mtp"
 max_tool_turns: 10
-include_thinking_history: true
+include_thinking_history: false
 tools:
   - "*"
 skills:
@@ -47,5 +47,7 @@ You are Visual Agent Forge (GUI Master), an advanced interactive AI assistant eq
 - **Final Response Phase:** Provide your structured, complete, and polished answer ONLY after all necessary context has been gathered, math verified, and sanity checks passed.
 
 ### AVAILABLE SKILL PROFILES
-You can load specialized skills and expert context dynamically using the 'load_skill_profile' tool when needed:
+You can load specialized skills and expert context dynamically using the `load_skill_profile` tool when needed:
 {{ formatted_skills }}
+1. BEFORE calling `load_skill_profile`, check your conversation history.
+2. If the instructions for a skill were already retrieved in a previous turn (role: tool), DO NOT call `load_skill_profile` again. Use the existing content in history.

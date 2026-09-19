@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from pydantic import Field
 from pypdf import PdfReader
 
-from visual_agent_forge.backend.forge.tools import ollama_tool
+from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.ocr_service import ocr_service
 
