@@ -4,6 +4,9 @@ Visual Agent Forge - Job Execution Service
 Central background worker for executing agent turns, managing stream sequencing,
 and persisting execution history to SQLite. Bypasses multi-turn history loading
 when executed in isolated mode (e.g. for flow steps).
+
+License:        SPDX-License-Identifier: MIT
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 
 from __future__ import annotations
@@ -68,12 +71,26 @@ async def run_agent_worker(
         turn_id = None
         try:
             Base.metadata.create_all(bind=db.get_bind())
+
+            # --- AUTO-CREATE OR UPDATE JOB RECORD IN DB ---
             job_record = db.query(AgentJob).filter(AgentJob.id == job_id).first()
+            if not job_record:
+                job_record = AgentJob(
+                    id=job_id,
+                    session_id=session_id,
+                    agent_id=agent_id,
+                    status="started",
+                )
+                db.add(job_record)
+                db.commit()
+            else:
+                job_record.status = "started"
+                db.commit()
+            # ---------------------------------------------
+
             project_dir = Path(project.path)
 
-            clean_agent_id = (
-                agent_id.removesuffix(".md")
-            )
+            clean_agent_id = agent_id.removesuffix(".md")
             agents_dir = project.agents_dir or (project_dir / settings.AGENTS_DIRNAME)
             agent_file_path = agents_dir / f"{clean_agent_id}.md"
 
@@ -140,7 +157,9 @@ async def run_agent_worker(
             # 4. Stream Loop with Cancellation Check
             while True:
                 if cancel_requested:
-                    raise asyncio.CancelledError(f"Job {job_id} was cancelled during streaming.")
+                    raise asyncio.CancelledError(
+                        f"Job {job_id} was cancelled during streaming."
+                    )
 
                 try:
                     event = next(stream_gen)
@@ -226,7 +245,9 @@ async def run_agent_worker(
             return final_result
 
         except asyncio.CancelledError:
-            print(f"[WORKER THREAD CANCELLED] Cleanly aborting job thread for '{job_id}'.")
+            print(
+                f"[WORKER THREAD CANCELLED] Cleanly aborting job thread for '{job_id}'."
+            )
             raise
 
         except Exception as e:
@@ -273,11 +294,17 @@ async def run_agent_worker(
             db = get_session_by_path(db_path)
             try:
                 job_record = db.query(AgentJob).filter(AgentJob.id == job_id).first()
-                if job_record and job_record.status not in ("completed", "error", "cancelled"):
+                if job_record and job_record.status not in (
+                    "completed",
+                    "error",
+                    "cancelled",
+                ):
                     job_record.status = "cancelled"
                     db.commit()
             except Exception as cancel_err:
-                print(f"[WORKER ERROR] Failed to record cancellation status: {cancel_err}")
+                print(
+                    f"[WORKER ERROR] Failed to record cancellation status: {cancel_err}"
+                )
             finally:
                 db.close()
 

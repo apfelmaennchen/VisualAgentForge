@@ -1,0 +1,210 @@
+"""
+Visual Agent Forge - Flow Loader Service
+========================================
+Loads and parses Flow configuration files (.md files with YAML frontmatter)
+into validated FlowConfig schemas. Supports inline script extraction via explicit
+tags or function name inference, with pre-execution AST syntax validation.
+
+License:        SPDX-License-Identifier: MIT
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+from pathlib import Path
+from typing import Any
+
+import yaml
+from yaml.error import YAMLError
+
+from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.schemas.flows import FlowConfig
+
+
+class FlowLoaderError(Exception):
+    """Raised when loading or parsing a flow configuration fails."""
+
+
+class ScriptSyntaxError(FlowLoaderError):
+    """Raised when an inline script fails AST parsing or interface validation."""
+
+
+class FlowLoaderService:
+    """Service responsible for reading, validating, and extracting inline scripts from Flow definitions."""
+
+    # Matches strictly ```python #script or ```python script=foo
+    EXPLICIT_SCRIPT_REGEX = re.compile(
+        r"```python[ \t]+(?:#|script=)([\w-]+)[ \t]*\r?\n(.*?)```",
+        re.DOTALL | re.IGNORECASE,
+    )
+
+    # Matches standard python code blocks without explicit tags
+    GENERIC_PYTHON_REGEX = re.compile(
+        r"```python[ \t]*\r?\n(.*?)```",
+        re.DOTALL | re.IGNORECASE,
+    )
+
+    # Matches top-level Python function definitions
+    FUNC_NAME_REGEX = re.compile(
+        r"^\s*def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(",
+        re.MULTILINE,
+    )
+
+    @classmethod
+    def validate_inline_script(cls, script: str, script_code: str, file_path: Path) -> None:
+        """
+        Validates the Python AST of an inline script block prior to execution.
+        """
+        try:
+            tree = ast.parse(script_code, filename=f"<{file_path.name}#{script}>")
+        except SyntaxError as e:
+            raise ScriptSyntaxError(
+                f"Syntax error in inline script '{script}' ({file_path.name}:{e.lineno}): {e.msg}"
+            ) from e
+
+        has_matching_function = any(
+            isinstance(node, ast.FunctionDef) and node.name == script
+            for node in tree.body
+        )
+
+        if not has_matching_function:
+            functions_found = [
+                node.name for node in tree.body if isinstance(node, ast.FunctionDef)
+            ]
+            if functions_found:
+                logger.warning(
+                    "Script '%s' in %s defines functions %s but no entrypoint 'def %s(...)'",
+                    script,
+                    file_path.name,
+                    functions_found,
+                    script,
+                )
+
+    def _extract_yaml_frontmatter_and_scripts(
+        self, text: str, file_path: Path
+    ) -> tuple[dict[str, Any], dict[str, str], str]:
+        """
+        Splits YAML frontmatter from Markdown body, extracts & validates inline scripts,
+        and returns frontmatter, inline_scripts map, and documentation body.
+        """
+        if not text.startswith("---"):
+            # Fallback for files without frontmatter delimiter
+            raw_data = yaml.safe_load(text) or {}
+            return raw_data, {}, text
+
+        parts = text.split("---", 2)
+        if len(parts) < 3:
+            raise FlowLoaderError(f"Invalid FLOW.md structure in {file_path}")
+
+        try:
+            frontmatter = yaml.safe_load(parts[1]) or {}
+        except YAMLError as e:
+            raise FlowLoaderError(
+                f"Invalid YAML frontmatter syntax in {file_path}:\n{e}"
+            ) from e
+
+        documentation = parts[2].strip()
+        inline_scripts: dict[str, str] = {}
+
+        # 1. First Pass: Extract explicitly tagged code blocks (e.g. ```python #pdate)
+        for match in self.EXPLICIT_SCRIPT_REGEX.finditer(documentation):
+            script = match.group(1).strip()
+            script_code = match.group(2)
+            inline_scripts[script] = script_code
+
+        # 2. Second Pass: Scan generic Python blocks for `def function_name(...)`
+        for match in self.GENERIC_PYTHON_REGEX.finditer(documentation):
+            script_code = match.group(1)
+            for fn_match in self.FUNC_NAME_REGEX.finditer(script_code):
+                fn_name = fn_match.group(1)
+                if fn_name not in inline_scripts:
+                    inline_scripts[fn_name] = script_code
+
+        # 3. Third Pass: AST Pre-Parsing & Validation
+        for script, script_code in inline_scripts.items():
+            self.validate_inline_script(script, script_code, file_path)
+
+        return frontmatter, inline_scripts, documentation
+
+    def load_flow_from_file(self, file_path: Path) -> FlowConfig:
+        """
+        Loads a flow configuration from a Markdown file with YAML frontmatter (.md / .flow.md).
+        Parses and validates inline scripts and attaches them to the FlowConfig.
+        """
+        if not file_path.exists():
+            raise FlowLoaderError(f"Flow file not found: {file_path}")
+
+        try:
+            content = file_path.read_text(encoding="utf-8")
+            raw_data, inline_scripts, documentation = self._extract_yaml_frontmatter_and_scripts(
+                content, file_path
+            )
+
+            # Inject flow ID from filename if not explicitly provided in frontmatter
+            if "id" not in raw_data and "flow_id" not in raw_data:
+                stem = file_path.name.removesuffix(".flow.md").removesuffix(".md")
+                raw_data["id"] = stem
+
+            if "name" not in raw_data:
+                raw_data["name"] = raw_data["id"]
+
+            raw_data["inline_scripts"] = inline_scripts
+            raw_data["documentation"] = documentation
+
+            return FlowConfig.model_validate(raw_data)
+        except Exception as exc:
+            logger.error(
+                f"Failed to load flow from '{file_path}': {exc}", exc_info=True
+            )
+            raise FlowLoaderError(
+                f"Failed to parse flow definition at '{file_path}': {exc}"
+            ) from exc
+
+    def load_flow_from_project(self, project_dir: Path, flow_name: str) -> FlowConfig:
+        """
+        Locates and loads a flow configuration by name/id within a project's flows directory.
+        """
+        flows_dir = project_dir / "flows"
+
+        candidates = [
+            flows_dir / flow_name,
+            flows_dir / f"{flow_name}.flow.md",
+            flows_dir / f"{flow_name}.md",
+        ]
+
+        for candidate in candidates:
+            if candidate.is_file():
+                return self.load_flow_from_file(candidate)
+
+        raise FlowLoaderError(
+            f"Flow '{flow_name}' not found in '{flows_dir}'. "
+            f"Searched candidates: {[c.name for c in candidates]}"
+        )
+
+    def load_flow_by_id(self, flow_id: str, project_dir: Path) -> FlowConfig:
+        """Loads a flow configuration by ID/name from the project workspace."""
+        return self.load_flow_from_project(project_dir=project_dir, flow_name=flow_id)
+
+    def load_flow(self, flow_id: str, project_dir: Path) -> FlowConfig:
+        """Alias for load_flow_by_id."""
+        return self.load_flow_by_id(flow_id=flow_id, project_dir=project_dir)
+
+    def list_flows_in_project(self, project_dir: Path) -> list[FlowConfig]:
+        """
+        Scans the project's 'flows' directory for all markdown flow definitions.
+        """
+        flows_dir = project_dir / "flows"
+        if not flows_dir.exists() or not flows_dir.is_dir():
+            return []
+
+        flows: list[FlowConfig] = []
+        for file_path in sorted(flows_dir.rglob("*.md")):
+            try:
+                flows.append(self.load_flow_from_file(file_path))
+            except Exception as exc:
+                logger.warning(
+                    f"Skipping invalid flow file '{file_path.name}': {exc}"
+                )
+        return flows

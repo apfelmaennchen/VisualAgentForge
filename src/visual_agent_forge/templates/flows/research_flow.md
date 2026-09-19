@@ -4,16 +4,18 @@ name: Web Research & Executive Summary Flow
 description: Kombiniert Agents und Tasks zu einer Pipeline.
 steps:
   - id: step_search
+    type: agent
     agent_id: default_agent
     task_id: web_search_task
-    input_mapping:
-      topic: initial_inputs.topic
+    inputs:
+      topic: "{{ initial_inputs.topic }}"
 
   - id: step_summarize
+    type: agent
     agent_id: default_agent
     task_id: summarize_task
-    input_mapping:
-      research_data: steps.step_search
+    inputs:
+      research_data: "{{ steps.step_search }}"
 ---
 
 # Web Research Pipeline

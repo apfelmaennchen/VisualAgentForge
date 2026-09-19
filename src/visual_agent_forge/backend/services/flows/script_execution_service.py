@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from visual_agent_forge.config import settings
-
+from visual_agent_forge.backend.core.logger import logger
 
 class ScriptExecutionException(Exception):
     """Raised when a CLI or Python script step fails."""
@@ -76,6 +76,10 @@ class ScriptExecService:
         """
         if not script_name:
             raise ValueError("Script step execution requested without a target script name.")
+
+        logger.info(
+            f"Executing Script Step '{script_name}' (Job: {job_id}) in mode '{execution_mode}'..."
+        )
 
         inline_scripts = inline_scripts or {}
         exec_timeout = timeout or self.DEFAULT_TIMEOUT

@@ -1,4 +1,4 @@
-from typing import Optional
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -8,9 +8,9 @@ from visual_agent_forge.backend.models import AgentJob
 from visual_agent_forge.backend.schemas.chat import UISessionHistoryResponse
 from visual_agent_forge.backend.schemas.sessions import SessionListResponse
 from visual_agent_forge.backend.services.db_services import (
-    get_ui_session_history,
     clear_session_history,
     get_all_session_ids,
+    get_ui_session_history,
 )
 
 router = APIRouter()
@@ -40,7 +40,7 @@ def get_sessions_endpoint(
 )
 def get_session_history_endpoint(
     session_id: str,
-    max_turns: Optional[int] = Query(
+    max_turns: int | None = Query(
         default=10,
         ge=1,
         description="Number of recent turns to retrieve. If omitted, all available turns will be loaded.",
@@ -68,7 +68,6 @@ def delete_session_history_endpoint(
     db: Session = Depends(get_db),
 ):
     clear_session_history(db=db, session_id=session_id)
-    return None
 
 
 @router.get("/{session_id}/jobs", summary="Get all jobs for a specific session")
@@ -76,7 +75,7 @@ async def get_session_jobs(
     session_id: str,
     project: CurrentProject,
     db: Session = Depends(get_db),
-    status: Optional[str] = Query(
+    status: str | None = Query(
         default=None,
         description="Filter jobs by status (e.g. 'started', 'completed', 'error')",
     ),

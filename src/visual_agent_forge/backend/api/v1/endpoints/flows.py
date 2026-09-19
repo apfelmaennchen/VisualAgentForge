@@ -31,7 +31,8 @@ from visual_agent_forge.backend.schemas.flows import (
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.flows.flow_executor_service import (
     FlowExecutionTracker,
-    FlowExecutor,
+    FlowExecutorError,
+    FlowExecutorService,
 )
 
 router = APIRouter()
@@ -40,10 +41,12 @@ router = APIRouter()
 TRACKER_STORE: dict[str, FlowExecutionTracker] = {}
 
 
-def get_flow_executor() -> FlowExecutor:
-    return FlowExecutor()
+def get_flow_executor() -> FlowExecutorService:
+    return FlowExecutorService()
 
-CurrentFlowExecutor = Annotated[FlowExecutor, Depends(get_flow_executor)]
+
+CurrentFlowExecutor = Annotated[FlowExecutorService, Depends(get_flow_executor)]
+
 
 class RestartRequest(BaseModel):
     step_index: int
@@ -60,14 +63,14 @@ def _resolve_project_ctx(project: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _run_flow_background_task(
-    executor: FlowExecutor,
+    executor: FlowExecutorService,
     flow_id: str,
     session_id: str,
     project_ctx: ProjectContext,
     tracker: FlowExecutionTracker,
     auto_pause_after_step: bool = False,
 ):
-    """Background worker task that drives or resumes the FlowExecutor loop."""
+    """Background worker task that drives or resumes the FlowExecutorService loop."""
 
     def on_step_update(
         step_key: str,
@@ -80,18 +83,29 @@ async def _run_flow_background_task(
         # Hook for broadcasting SSE or WebSocket step lifecycle events
         pass
 
+    project_dir = Path(project_ctx.path)
+
     try:
-        await executor.execute_flow(
-            flow_id=flow_id,
-            session_id=session_id,
-            project=project_ctx,
+        flow_config = await asyncio.to_thread(
+            lambda: executor.flow_loader.load_flow_by_id(flow_id, project_dir)
+        )
+        if not flow_config:
+            raise FlowExecutorError(f"Flow definition '{flow_id}' could not be loaded.")
+
+        await executor.execute_flow_until_pause(
             tracker=tracker,
-            auto_pause_after_step=auto_pause_after_step,
+            flow_config=flow_config,
+            project=project_ctx,
+            project_dir=project_dir,
+            initial_inputs=getattr(tracker, "initial_inputs", None),
             step_callback=on_step_update,
+            auto_pause_after_step=auto_pause_after_step,
         )
     except Exception as exc:
-        tracker.status = FlowStatus.FAILED
-        tracker.error = str(exc)
+        if hasattr(tracker, "status"):
+            tracker.status = FlowStatus.FAILED
+        if hasattr(tracker, "error"):
+            tracker.error = str(exc)
 
 
 # --------------------------------------------------------------------------
@@ -146,27 +160,39 @@ async def get_execution_status(
 
     project_dir = Path(project.path)
 
+    flow_id = getattr(tracker, "flow_id", "")
     total_steps = 0
-    try:
-        flow_config = await asyncio.to_thread(
-            lambda: executor.flow_loader.load_flow(tracker.flow_id, project_dir)
-        )
-        total_steps = len(flow_config.steps) if flow_config and hasattr(flow_config, "steps") else 0
-    except Exception:
-        # Fall back to outputs count if loading the Markdown file fails
-        total_steps = max(len(tracker.step_results), tracker.current_step_index)
+    if flow_id:
+        try:
+            flow_config = await asyncio.to_thread(
+                lambda: executor.flow_loader.load_flow_by_id(flow_id, project_dir)
+            )
+            total_steps = len(flow_config.steps) if flow_config and hasattr(flow_config, "steps") else 0
+        except Exception:
+            total_steps = max(len(tracker.step_results), tracker.current_step_index)
+
+    current_status = getattr(tracker, "status", None)
+    if current_status is None:
+        if getattr(tracker, "is_completed", False):
+            current_status = FlowStatus.COMPLETED
+        elif getattr(tracker, "is_paused", False):
+            current_status = FlowStatus.PAUSED
+        else:
+            current_status = FlowStatus.RUNNING
+
+    status_str = current_status.value if hasattr(current_status, "value") else str(current_status)
 
     return FlowStatusResponse(
-        execution_id=tracker.execution_id,
-        flow_id=tracker.flow_id,
+        execution_id=execution_id,
+        flow_id=flow_id,
         session_id=tracker.session_id,
-        status=tracker.status.value if hasattr(tracker.status, "value") else str(tracker.status),
+        status=status_str,
         current_step_index=tracker.current_step_index,
         total_steps=total_steps,
-        inputs=tracker.initial_inputs,
+        inputs=getattr(tracker, "initial_inputs", {}),
         outputs=tracker.step_results,
         step_jobs=tracker.step_job_ids,
-        error=tracker.error,
+        error=getattr(tracker, "error", None),
     )
 
 
@@ -183,7 +209,11 @@ async def pause_execution(execution_id: str):
             detail=f"Execution ID '{execution_id}' not found.",
         )
 
-    tracker.request_pause()
+    if hasattr(tracker, "request_pause"):
+        tracker.request_pause()
+    else:
+        tracker.is_paused = True
+
     return {"execution_id": execution_id, "status": "pause_requested"}
 
 
@@ -206,22 +236,28 @@ async def resume_execution(
             detail=f"Execution ID '{execution_id}' not found.",
         )
 
-    if tracker.status != FlowStatus.PAUSED:
+    current_status = getattr(tracker, "status", FlowStatus.PAUSED if tracker.is_paused else FlowStatus.RUNNING)
+    if tracker.is_paused is False and current_status != FlowStatus.PAUSED:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Cannot resume execution with status '{tracker.status}'. Expected 'paused'.",
+            detail=f"Cannot resume execution with status '{current_status}'. Expected 'paused'.",
         )
 
-    tracker.request_resume()
+    if hasattr(tracker, "request_resume"):
+        tracker.request_resume()
+    else:
+        tracker.is_paused = False
+
+    flow_id = getattr(tracker, "flow_id", "")
 
     background_tasks.add_task(
         _run_flow_background_task,
         executor=executor,
-        flow_id=tracker.flow_id,
+        flow_id=flow_id,
         session_id=tracker.session_id,
         project_ctx=project,
         tracker=tracker,
-        auto_pause_after_step=tracker.auto_pause_after_step,
+        auto_pause_after_step=getattr(tracker, "auto_pause_after_step", False),
     )
 
     return {"execution_id": execution_id, "status": "resuming"}
@@ -240,10 +276,19 @@ async def cancel_execution(execution_id: str):
             detail=f"Execution ID '{execution_id}' not found.",
         )
 
-    tracker.request_cancel()
+    if hasattr(tracker, "request_cancel"):
+        tracker.request_cancel()
+    else:
+        tracker.is_paused = True
+        if hasattr(tracker, "status"):
+            tracker.status = FlowStatus.CANCELLED
+
+    current_status = getattr(tracker, "status", "cancelled")
+    status_str = current_status.value if hasattr(current_status, "value") else str(current_status)
+
     return {
         "execution_id": execution_id,
-        "status": tracker.status.value if hasattr(tracker.status, "value") else str(tracker.status),
+        "status": status_str,
     }
 
 
@@ -268,8 +313,9 @@ async def restart_execution_from_step(
         )
 
     project_dir = Path(project.path)
+    flow_id = getattr(tracker, "flow_id", "")
     flow_config = await asyncio.to_thread(
-        lambda: executor.flow_loader.load_flow(tracker.flow_id, project_dir)
+        lambda: executor.flow_loader.load_flow_by_id(flow_id, project_dir)
     )
 
     if req.step_index < 0 or req.step_index >= len(flow_config.steps):
@@ -278,16 +324,21 @@ async def restart_execution_from_step(
             detail=f"Invalid step_index {req.step_index}. Valid range is 0 to {len(flow_config.steps) - 1}.",
         )
 
-    tracker.restart_from_step(req.step_index, flow_steps=flow_config.steps)
+    if hasattr(tracker, "restart_from_step"):
+        tracker.restart_from_step(req.step_index, flow_steps=flow_config.steps)
+    else:
+        tracker.current_step_index = req.step_index
+        tracker.is_completed = False
+        tracker.is_paused = False
 
     background_tasks.add_task(
         _run_flow_background_task,
         executor=executor,
-        flow_id=tracker.flow_id,
+        flow_id=flow_id,
         session_id=tracker.session_id,
         project_ctx=project,
         tracker=tracker,
-        auto_pause_after_step=tracker.auto_pause_after_step,
+        auto_pause_after_step=getattr(tracker, "auto_pause_after_step", False),
     )
 
     return {
@@ -316,15 +367,25 @@ async def run_flow(
 ):
     """Instantiates a new FlowExecutionTracker handle and dispatches step orchestration to background tasks."""
     session_id = req.session_id or f"sess_{uuid.uuid4().hex[:8]}"
+    project_dir = Path(project.path)
 
-    tracker = FlowExecutionTracker(
-        flow_id=flow_id,
-        session_id=session_id,
-        auto_pause_after_step=auto_pause_after_step,
-        initial_inputs=req.initial_inputs or {},
+    flow_config = await asyncio.to_thread(
+        lambda: executor.flow_loader.load_flow_by_id(flow_id, project_dir)
     )
+    if not flow_config:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Flow definition '{flow_id}' not found in project.",
+        )
 
-    TRACKER_STORE[tracker.execution_id] = tracker
+    tracker = executor.create_tracker(flow=flow_config, session_id=session_id)
+    execution_id = tracker.execution_id
+
+    setattr(tracker, "flow_id", flow_id)
+    setattr(tracker, "initial_inputs", req.initial_inputs or {})
+    setattr(tracker, "auto_pause_after_step", auto_pause_after_step)
+
+    TRACKER_STORE[execution_id] = tracker
 
     background_tasks.add_task(
         _run_flow_background_task,
@@ -336,9 +397,12 @@ async def run_flow(
         auto_pause_after_step=auto_pause_after_step,
     )
 
+    current_status = getattr(tracker, "status", FlowStatus.RUNNING)
+    status_str = current_status.value if hasattr(current_status, "value") else str(current_status)
+
     return {
-        "execution_id": tracker.execution_id,
+        "execution_id": execution_id,
         "flow_id": flow_id,
         "session_id": session_id,
-        "status": tracker.status.value if hasattr(tracker.status, "value") else str(tracker.status),
+        "status": status_str,
     }
