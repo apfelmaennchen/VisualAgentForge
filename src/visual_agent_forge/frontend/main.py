@@ -1,0 +1,194 @@
+import sys
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse
+from nicegui import app as nicegui_app
+from nicegui import ui
+
+from visual_agent_forge.backend.core.logger import logger, setup_logger
+from visual_agent_forge.backend.core.vaf_exceptions import (
+    InvalidAPIKeyError,
+    ProjectConfigError,
+)
+from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClient
+from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
+from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.frontmatter_card import (
+    FlexibleFrontmatterCard,
+)
+
+root_dir = Path(__file__).resolve().parent.parent.parent
+if str(root_dir) not in sys.path:
+    sys.path.insert(0, str(root_dir))
+
+from visual_agent_forge.backend.api.v1.router import api_router
+from visual_agent_forge.backend.core.database import close_all_engines
+from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
+from visual_agent_forge.frontend.components.chat_ui import ChatUI
+from visual_agent_forge.frontend.components.flow_ui import FlowUI
+
+# API Client Instance
+api_client = BackendApiClient(api_key="vaf_live_OwqCalJSbIcan-FuLPBlGzJROw9Jhytr")
+ollama_client = OllamaClient()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    load_dotenv()
+    workspace = Path.home() / "VisualAgentForge"
+    workspace.mkdir(parents=True, exist_ok=True)
+    log_path = workspace / "log" / "vaf.log"
+    setup_logger(log_file=log_path)
+    logger.info("Visual Agent Forge Backend starting up...")
+    yield
+    close_all_engines()
+    logger.info("Visual Agent Forge Backend shutting down...")
+
+app = FastAPI(title="Visual Agent Forge API", version="0.0.1", lifespan=lifespan)
+app.include_router(api_router, prefix="/api/v1")
+
+assets_dir = Path(__file__).resolve().parent / "assets"
+if assets_dir.exists():
+    nicegui_app.add_static_files('/assets', str(assets_dir))
+
+@app.exception_handler(InvalidAPIKeyError)
+async def invalid_api_key_handler(request: Request, exc: InvalidAPIKeyError):
+    return JSONResponse(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        content={"detail": str(exc)},
+    )
+
+@app.exception_handler(ProjectConfigError)
+async def project_config_handler(request: Request, exc: ProjectConfigError):
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": str(exc)},
+    )
+
+
+@app.get("/health", tags=["system"])
+async def health_check():
+    return {"status": "ok"}
+
+
+@ui.page('/')
+async def main_dashboard():
+    ui.colors(primary='#0284c7')
+
+    # State variable for active view tracking
+    active_view = {"name": "workbench"}
+
+    # Dynamic UI container references
+    main_view_container: ui.column | None = None
+
+    async def switch_view(view_name: str) -> None:
+        """Swaps out the active UI component inside main_view_container."""
+        if not main_view_container:
+            return
+
+        active_view["name"] = view_name
+        main_view_container.clear()
+
+        with main_view_container:
+            if view_name == "workbench":
+                chat = ChatUI(api_client=api_client)
+                chat.render()
+                await chat.initialize()
+            elif view_name == "flows":
+                flow = FlowUI(api_client=api_client)
+                flow.render()
+                await flow.initialize()
+
+        # 1. SIDEBAR
+        with ui.left_drawer(value=True).classes(
+                'bg-slate-50 border-r border-slate-200 p-4 w-64 flex flex-col justify-between'):
+            with ui.column().classes('w-full gap-4 items-stretch'):
+                ui.image('/assets/img/vaf_logo.png').classes(
+                    'w-full h-auto object-contain py-2 border-b border-slate-200')
+
+                # Dummy Project Selector
+                ui.select(
+                    options=['Default Project', 'Marketing Automation', 'Code Analysis'],
+                    value='Default Project',
+                    label='Active Project',
+                    on_change=lambda e: ui.notify(f"Switched project to: {e.value}", color="info")
+                ).props('dense options-dense outlined bg-white icon=folder').classes('w-full text-xs')
+
+                ui.separator()
+
+                with ui.column().classes('w-full gap-1'):
+                    ui.button('Agents', icon='smart_toy').props('flat align=left color=grey-9').classes(
+                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+
+                    ui.button('Tasks', icon='assignment').props('flat align=left color=grey-9').classes(
+                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+
+                    ui.button('Flows', icon='account_tree', on_click=lambda: switch_view('flows')).props(
+                        'flat align=left color=grey-9'
+                    ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
+
+                    ui.button('Workbench', icon='build', on_click=lambda: switch_view('workbench')).props(
+                        'flat align=left color=grey-9'
+                    ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
+
+                    ui.button('Skills', icon='extension').props('flat align=left color=grey-9').classes(
+                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+
+                    ui.button('Knowledge', icon='menu_book').props('flat align=left color=grey-9').classes(
+                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+
+                ui.separator()
+
+            ui.label('v1.0.0').classes('text-xs text-slate-400 text-center w-full')
+
+    # 2. MAIN WORKSPACE (55 / 45 Split)
+    with ui.row().classes('w-full h-[calc(100vh-50px)] p-2 bg-slate-50 gap-2 items-stretch no-wrap justify-start'):
+        # Left Column: Dynamic Main View (ChatUI or FlowUI) - 55% width
+        main_view_container = ui.column().classes('w-[55%] h-full flex-none')
+
+        # Right Column: Inspector Panel (45% width minus gap)
+        inspector_panel = ui.column().classes(
+            'w-[calc(45%-0.5rem)] h-full bg-white border border-slate-200 rounded-lg p-4 flex-none gap-3 items-stretch'
+        )
+
+    # Initial view load
+    await switch_view('workbench')
+
+    # Instantiate the editor manager
+    agent_editor = AgentInspectorEditor(
+        container=inspector_panel,
+        api_client=api_client,
+        ollama_client_cls=OllamaClient,
+        card_cls=FlexibleFrontmatterCard
+    )
+
+    # Initial load of default agent content
+    await agent_editor.render(agent_id="default_agent")
+
+    async def handle_open_inspector(data: dict):
+        """
+        EventBus listener to toggle or switch mode inside inspector panel.
+        """
+        mode = data.get("mode", "agent_config")
+        agent_id = data.get("agent_id", "default_agent")
+
+        # If already open with the exact same agent, toggle close; otherwise reload/switch
+        if inspector_panel.visible and agent_editor.current_agent_id == agent_id:
+            inspector_panel.set_visibility(False)
+        else:
+            if mode == "agent_config":
+                await agent_editor.render(agent_id=agent_id)
+            inspector_panel.set_visibility(True)
+
+    # Register EventBus listener
+    bus.on("open_inspector", handle_open_inspector)
+
+
+ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")
+
+if __name__ in {"__main__", "__mp_main__"}:
+    import uvicorn
+
+    uvicorn.run("visual_agent_forge.frontend.main:app", host="127.0.0.1", port=8000, reload=True)

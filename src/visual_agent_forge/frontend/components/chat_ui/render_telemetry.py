@@ -1,0 +1,106 @@
+from typing import Optional, Dict, Any
+from nicegui import ui
+
+def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
+    if not turn_telemetry:
+        return
+
+    phases = _get_val(turn_telemetry, "phases", []) or []
+
+    # Calculate Context Tokens
+    ctx_used = _get_val(turn_telemetry, "context_tokens", 0)
+    if ctx_used == 0 and phases:
+        ctx_used = sum(
+            (_get_val(p, "prompt_tokens", 0) or 0) + (_get_val(p, "eval_tokens", 0) or 0)
+            for p in phases
+        )
+
+    ctx_limit = (
+        _get_val(turn_telemetry, "num_ctx")
+        or _get_val(turn_telemetry, "context_limit")
+        or 8192
+    )
+
+    ctx_pct = (ctx_used / ctx_limit) if ctx_limit else 0.0
+    ctx_pct_display = ctx_pct * 100
+
+    # Aggregate timing metrics
+    cold_load = sum(
+        _get_val(p, "gpu_load_sec", _get_val(p, "load_duration_sec", 0.0)) or 0.0
+        for p in phases
+    )
+    gpu_prefill = sum(
+        _get_val(p, "gpu_prefill_sec", _get_val(p, "prompt_eval_duration_sec", 0.0)) or 0.0
+        for p in phases
+    )
+    gpu_eval = sum(
+        _get_val(p, "gpu_eval_sec", _get_val(p, "eval_duration_sec", 0.0)) or 0.0
+        for p in phases
+    )
+
+    tool_exec = 0.0
+    for p in phases:
+        p_type_str = str(_get_val(p, "phase_type", "")).lower()
+        if "tool_execution" in p_type_str:
+            tool_exec += _get_val(p, "wall_duration", 0.0) or 0.0
+
+    total_wall = _get_val(turn_telemetry, "total_wall_time", None)
+    if total_wall is None:
+        total_wall = sum(_get_val(p, "wall_duration", 0.0) or 0.0 for p in phases)
+
+    total_pure_gpu = gpu_prefill + gpu_eval
+    system_overhead = max(0.0, total_wall - (cold_load + total_pure_gpu + tool_exec))
+
+    # Token counts
+    total_prompt_tokens = sum(
+        _get_val(p, "prompt_tokens", _get_val(p, "prompt_eval_count", 0)) or 0 for p in phases
+    )
+    total_gen_tokens = sum(
+        _get_val(p, "eval_tokens", _get_val(p, "gen_tokens", 0)) or 0 for p in phases
+    )
+
+    # Rates
+    avg_prefill_tps = (total_prompt_tokens / gpu_prefill) if gpu_prefill > 0 else 0.0
+    avg_gen_tps = (total_gen_tokens / gpu_eval) if gpu_eval > 0 else 0.0
+
+    bar_color = "primary"
+    if ctx_pct > 0.85:
+        bar_color = "negative"
+    elif ctx_pct > 0.65:
+        bar_color = "warning"
+
+    with ui.expansion(
+        text="Telemetry & Performance",
+        icon="speed"
+    ).props('header-class="w-full text-slate-800 font-semibold"').classes(
+        "w-full bg-slate-100 border border-slate-300 rounded-xl my-1"
+    ):
+        with ui.column().classes("w-full p-3 gap-2 text-sm text-slate-700"):
+            with ui.column().classes("w-full gap-1"):
+                with ui.row().classes("w-full justify-between items-center text-sm"):
+                    ui.label("🧠 Context Window").classes("font-bold")
+                    ui.label(f"{ctx_pct_display:.1f}% ({ctx_used:,} / {ctx_limit:,} Tokens)").classes(
+                        "text-slate-500 text-sm"
+                    )
+
+                ui.linear_progress(value=min(1.0, ctx_pct), color=bar_color).props(
+                    "instant-feedback stripe animated"
+                ).classes("h-2 rounded w-full")
+
+            ui.separator()
+
+            ui.label("⏱️ Timings").classes("font-bold text-sm")
+            with ui.grid(columns=2).classes("w-full gap-x-4 gap-y-1 text-slate-700 text-sm"):
+                ui.label(f"🧊 Load: {cold_load:.2f}s").classes("text-sm")
+                ui.label(f"⚡ Prefill: {gpu_prefill:.2f}s ({total_prompt_tokens} Tok @ {avg_prefill_tps:.1f} T/s)").classes("text-sm")
+                ui.label(f"🚀 Gen: {gpu_eval:.2f}s ({total_gen_tokens} Tok @ {avg_gen_tps:.1f} T/s)").classes("text-sm")
+                ui.label(f"🛠️ Tools: {tool_exec:.2f}s").classes("text-sm")
+                ui.label(f"🐢 Overhead: {system_overhead:.2f}s").classes("text-sm")
+                ui.label(f"🎯 Total: {total_wall:.2f}s").classes("font-bold text-slate-900 text-sm")
+
+
+def _get_val(obj: Any, key: str, default: Any = None) -> Any:
+    """Extracts a value safely from a dictionary or an object attribute."""
+    if isinstance(obj, dict):
+        return obj.get(key, default)
+    return getattr(obj, key, default)

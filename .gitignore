@@ -1,0 +1,51 @@
+# Python bytecode & runtime
+__pycache__/
+*.py[oc]
+*$py.class
+
+# Build & Distribution outputs
+build/
+dist/
+wheels/
+*.egg-info/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDEs & Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Environment variables & secrets
+.env
+*.env
+
+# Local state, vector stores & databases
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Operating System files
+.DS_Store
+Thumbs.db
+
+# Linter & Type-Checker Caches
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Framework & UI State (NiceGUI)
+.nicegui/
+.cache/
+
+# VisualAgentForge
+

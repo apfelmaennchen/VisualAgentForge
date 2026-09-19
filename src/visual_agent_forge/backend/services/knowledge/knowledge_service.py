@@ -1,0 +1,193 @@
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Union
+
+import ollama
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from visual_agent_forge.backend.models.knowledge import ChunkModel
+from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor
+from visual_agent_forge.config import settings
+
+from visual_agent_forge.backend.core.database import quantize_to_int8
+
+
+class KnowledgeService:
+    def __init__(
+            self,
+            db_session: Session,
+            embedding_model: str = settings.DEFAULT_EMBEDDINGS_MODEL,
+            embedding_dim: int = settings.DEFAULT_EMBEDDINGS_DIM,
+    ):
+        self.db = db_session
+        self.embedding_model = embedding_model
+        self.embedding_dim = embedding_dim
+
+        self.ingestor = KnowledgeIngestor(db_session)
+
+    def _get_embedding(self, text_input: str) -> List[float]:
+        response = ollama.embed(model=self.embedding_model, input=text_input)
+        return response["embeddings"][0]
+
+    def get_chunks_for_file(self, file_path: str) -> List[ChunkModel]:
+        """Liest alle Chunks zu einer relativen Datei aus der Datenbank."""
+        return (
+            self.db.query(ChunkModel)
+            .filter(ChunkModel.file_path == file_path)
+            .order_by(ChunkModel.chunk_index.asc())
+            .all()
+        )
+
+    def ingest_directory(
+            self, target_dir: Union[Path, str], sub_path: Optional[str] = None
+    ) -> int:
+        return self.ingestor.ingest_directory(target_dir, sub_path)
+
+    def search_hybrid(
+            self, query: str, sub_path: Optional[str] = None, limit: int = 5
+    ) -> List[Dict[str, Any]]:
+        """Performs pre-filtered hybrid search (Vector + FTS5) using Reciprocal Rank Fusion (RRF)."""
+        embedding = self._get_embedding(query)
+        embedding_bytes = quantize_to_int8(embedding)
+
+        # Pre-filter directly inside the CTEs using the auxiliary file_path column
+        path_condition_vec = "AND file_path LIKE :path_filter" if sub_path else ""
+        path_condition_fts = "AND file_path LIKE :path_filter" if sub_path else ""
+
+        sql = text(f"""
+            WITH vec_matches AS (
+                SELECT 
+                    chunk_id,
+                    distance,
+                    ROW_NUMBER() OVER (ORDER BY distance ASC) as rank_vec
+                FROM vec_chunks
+                WHERE embedding MATCH vec_int8(:embedding) 
+                  AND k = :k_search
+                  {path_condition_vec}
+            ),
+            fts_matches AS (
+                SELECT 
+                    rowid as chunk_id,
+                    ROW_NUMBER() OVER (ORDER BY rank) as rank_fts
+                FROM chunks_fts
+                WHERE chunks_fts MATCH :query_fts
+                  {path_condition_fts}
+                LIMIT :k_search
+            )
+            SELECT 
+                c.id as chunk_id,
+                c.file_path,
+                c.header_path,
+                c.content,
+                COALESCE(v.distance, 1.0) as distance,
+                (COALESCE(1.0 / (60 + v.rank_vec), 0.0) + COALESCE(1.0 / (60 + f.rank_fts), 0.0)) as rrf_score
+            FROM chunks c
+            LEFT JOIN vec_matches v ON c.id = v.chunk_id
+            LEFT JOIN fts_matches f ON c.id = f.chunk_id
+            WHERE (v.chunk_id IS NOT NULL OR f.chunk_id IS NOT NULL)
+            ORDER BY rrf_score DESC
+            LIMIT :limit
+        """)
+
+        escaped_query = query.replace('"', '""')
+        safe_fts_query = f'"{escaped_query}"*' if query.strip() else "*"
+
+        k_search = limit * 2
+
+        params = {
+            "embedding": embedding_bytes,
+            "query_fts": safe_fts_query,
+            "k_search": k_search,
+            "limit": limit,
+        }
+        if sub_path:
+            normalized_path = Path(sub_path).as_posix().rstrip("/") + "/"
+            params["path_filter"] = f"{normalized_path}%"
+
+        results = self.db.connection().execute(sql, params).mappings().all()
+        return [dict(row) for row in results]
+
+    def fetch_chunk_with_neighbors(self, chunk_id: int) -> Optional[Dict[str, Any]]:
+        """Holt einen spezifischen Chunk sowie Metadaten der direkten Nachbarn."""
+        chunk_sql = text("""
+            SELECT id, file_path, chunk_index, header_path, content 
+            FROM chunks 
+            WHERE id = :chunk_id
+        """)
+        conn = self.db.connection()
+        row = conn.execute(chunk_sql, {"chunk_id": chunk_id}).mappings().first()
+
+        if not row:
+            return None
+
+        file_path = row["file_path"]
+        chunk_index = row["chunk_index"]
+
+        neighbors_sql = text("""
+            SELECT id, header_path, chunk_index 
+            FROM chunks 
+            WHERE file_path = :file_path 
+              AND chunk_index IN (:prev_idx, :next_idx)
+        """)
+        neighbors = (
+            conn.execute(
+                neighbors_sql,
+                {
+                    "file_path": file_path,
+                    "prev_idx": chunk_index - 1,
+                    "next_idx": chunk_index + 1,
+                },
+            )
+            .mappings()
+            .all()
+        )
+
+        prev_row = next((n for n in neighbors if n["chunk_index"] == chunk_index - 1), None)
+        next_row = next((n for n in neighbors if n["chunk_index"] == chunk_index + 1), None)
+
+        return {
+            "chunk": dict(row),
+            "prev": dict(prev_row) if prev_row else None,
+            "next": dict(next_row) if next_row else None,
+        }
+
+    def fetch_context_window(
+            self, chunk_id: int, before: int = 1, after: int = 1
+    ) -> Optional[Dict[str, Any]]:
+        """Holt einen zusammenhängenden Bereich von Chunks um einen Anker-Chunk herum."""
+        anchor_sql = text("SELECT file_path, chunk_index FROM chunks WHERE id = :chunk_id")
+        conn = self.db.connection()
+        anchor = conn.execute(anchor_sql, {"chunk_id": chunk_id}).mappings().first()
+
+        if not anchor:
+            return None
+
+        file_path = anchor["file_path"]
+        center_idx = anchor["chunk_index"]
+
+        window_sql = text("""
+            SELECT id, chunk_index, header_path, content 
+            FROM chunks 
+            WHERE file_path = :file_path 
+              AND chunk_index BETWEEN :min_idx AND :max_idx
+            ORDER BY chunk_index ASC
+        """)
+
+        rows = (
+            conn.execute(
+                window_sql,
+                {
+                    "file_path": file_path,
+                    "min_idx": center_idx - before,
+                    "max_idx": center_idx + after,
+                },
+            )
+            .mappings()
+            .all()
+        )
+
+        return {
+            "file_path": file_path,
+            "center_index": center_idx,
+            "chunks": [dict(r) for r in rows],
+        }

@@ -1,0 +1,107 @@
+from enum import Enum
+from pydantic import BaseModel, computed_field, Field
+from typing import Any, Dict, List, Optional
+
+class PhaseType(str, Enum):
+    AGENT_REASONING = "agent_reasoning"
+    TOOL_SELECTION = "tool_selection"
+    TOOL_EXECUTION = "tool_execution"
+    FINAL_SYNTHESIS = "final_synthesis"
+
+class PhaseTelemetry(BaseModel):
+    phase_type: PhaseType
+    name: str
+
+    # E2E Wall-Clock
+    wall_duration: float = 0.0
+    ttft_wall: float = 0.0
+
+    # Native Ollama Telemetrie (Sekunden)
+    gpu_load_sec: float = 0.0
+    gpu_prefill_sec: float = 0.0
+    gpu_eval_sec: float = 0.0
+    ollama_total_sec: float = 0.0
+
+    prompt_tokens: int = 0
+    eval_tokens: int = 0
+    done_reason: str = "stop"
+
+    @classmethod
+    def from_ollama_chunk(
+        cls,
+        phase_type: PhaseType,
+        name: str,
+        chunk_dict: Dict[str, Any],
+        wall_duration: float,
+        ttft_wall: float,
+    ) -> "PhaseTelemetry":
+        """Factory-Methode zur Extraktion der nativen Ollama-Metriken."""
+        return cls(
+            phase_type=phase_type,
+            name=name,
+            wall_duration=wall_duration,
+            ttft_wall=ttft_wall,
+            gpu_load_sec=chunk_dict.get("load_duration", 0) / 1e9,
+            gpu_prefill_sec=chunk_dict.get("prompt_eval_duration", 0) / 1e9,
+            gpu_eval_sec=chunk_dict.get("eval_duration", 0) / 1e9,
+            ollama_total_sec=chunk_dict.get("total_duration", 0) / 1e9,
+            prompt_tokens=chunk_dict.get("prompt_eval_count", 0),
+            eval_tokens=chunk_dict.get("eval_count", 0),
+            done_reason=chunk_dict.get("done_reason", "stop"),
+        )
+
+    @computed_field
+    @property
+    def pure_inference_sec(self) -> float:
+        return self.gpu_prefill_sec + self.gpu_eval_sec
+
+    @computed_field
+    @property
+    def system_overhead_sec(self) -> float:
+        raw_overhead = self.wall_duration - self.ollama_total_sec
+        return max(0.0, raw_overhead)
+
+    @computed_field
+    @property
+    def is_cold_load(self) -> bool:
+        return self.gpu_load_sec > 0.5
+
+
+class AgentTurnTelemetry(BaseModel):
+    turn_index: int
+    context_limit: int = 32768  # Dynamisch aus den Agent/Ollama-Settings
+    phases: List[PhaseTelemetry] = Field(default_factory=list)
+
+    @computed_field
+    @property
+    def total_wall_time(self) -> float:
+        return sum(p.wall_duration for p in self.phases)
+
+    @computed_field
+    @property
+    def total_gpu_eval_time(self) -> float:
+        return sum(p.gpu_eval_sec for p in self.phases)
+
+    @computed_field
+    @property
+    def total_eval_tokens(self) -> int:
+        return sum(p.eval_tokens for p in self.phases)
+
+    @computed_field
+    @property
+    def current_context_tokens(self) -> int:
+        """Echter Füllstand des Kontextfensters im aktuellsten/letzten LLM-Call."""
+        if not self.phases:
+            return 0
+        # Sucht die letzte Reasoning- oder Synthesis-Phase mit Prompt-Tokens
+        for p in reversed(self.phases):
+            if p.prompt_tokens > 0:
+                return p.prompt_tokens + p.eval_tokens
+        return 0
+
+class StreamEvent(BaseModel):
+    phase_type: PhaseType
+    content_delta: str = ""
+    thinking_delta: str = ""
+    tool_call: Optional[Dict[str, Any]] = None
+    phase_completed: Optional[PhaseTelemetry] = None

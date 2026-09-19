@@ -1,0 +1,93 @@
+import inspect
+from collections.abc import Callable
+from functools import wraps
+from typing import Any, get_type_hints
+
+from pydantic import BaseModel, create_model
+
+
+def ollama_tool(name: str | None = None, description: str | None = None):
+    """
+    Decorator that converts a Python function into an Ollama-compatible tool.
+    Extracts type hints, generates a Pydantic input schema, and attached metadata.
+    """
+    def decorator(func: Callable) -> Callable:
+        tool_name = name or func.__name__
+        tool_desc = (description or (inspect.getdoc(func) or "")).strip()
+
+        sig = inspect.signature(func)
+        type_hints = get_type_hints(func, include_extras=True)
+
+        fields: dict[str, Any] = {}
+
+        # 1. Build type hints and Pydantic model for Ollama schema generation
+        for param_name, param in sig.parameters.items():
+            if param_name in ("self", "cls"):
+                continue
+
+            # Parameters starting with "_" are treated as internal infrastructure context
+            # and are excluded from the JSON schema sent to Ollama
+            if param_name.startswith("_"):
+                continue
+
+            param_type = type_hints.get(param_name, str)
+            default_val = (
+                ... if param.default is inspect.Parameter.empty else param.default
+            )
+            fields[param_name] = (param_type, default_val)
+
+        # Dynamically create the Pydantic model for input validation
+        input_model: type[BaseModel] = create_model(
+            f"{tool_name.title().replace('_', '')}Input", **fields
+        )
+
+        # 2. Generate Ollama function schema (completely free of hidden _context parameters)
+        json_schema = input_model.model_json_schema()
+        json_schema.pop("title", None)
+
+        ollama_schema = {
+            "type": "function",
+            "function": {
+                "name": tool_name,
+                "description": tool_desc,
+                "parameters": json_schema,
+            },
+        }
+
+        # 3. Main execution wrapper
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            # Filter out internal infrastructure arguments (e.g., _context, _session_id)
+            # to validate only the payload arguments provided by the LLM
+            llm_kwargs = {k: v for k, v in kwargs.items() if not k.startswith("_")}
+            input_model(**llm_kwargs)
+
+            # Execute the underlying function with all arguments, including infrastructure context
+            return func(*args, **kwargs)
+
+        # 4. Helpers & Exports
+        def get_summary(max_len: int = 60) -> str:
+            """Returns a single-line truncated summary of the tool's description."""
+            first_line = tool_desc.split("\n")[0].strip() if tool_desc else "No description available"
+            return first_line[: max_len - 3] + "..." if len(first_line) > max_len else first_line
+
+        # Attach metadata and helper utilities to the wrapped function
+        wrapper.ollama_schema = ollama_schema
+        wrapper.args_model = input_model
+        wrapper.tool_name = tool_name
+        wrapper.tool_desc = tool_desc
+        wrapper.description = tool_desc
+        wrapper.get_name = lambda: tool_name
+        wrapper.get_description = lambda: tool_desc
+        wrapper.get_summary = get_summary
+        wrapper.format_display = lambda max_len=60: f"{tool_name} — {get_summary(max_len=max_len)}"
+
+        return wrapper
+
+    # Support using the decorator both with and without arguments:
+    # @ollama_tool or @ollama_tool(name="custom_name")
+    if callable(name):
+        func = name
+        name = None
+        return decorator(func)
+    return decorator

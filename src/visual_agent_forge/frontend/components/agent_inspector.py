@@ -1,0 +1,187 @@
+import re
+from typing import List, Any, Optional
+from ruamel.yaml import YAML
+from nicegui import ui
+
+
+class AgentInspectorEditor:
+    """
+    Handles fetching, rendering, validating, and saving agent markdown configuration files
+    inside the right-side inspector panel.
+    """
+
+    # TODO Retrieve defaults from config.py
+    DEFAULT_MODEL = "qwen2.5:32b"
+    DEFAULT_MAX_TURNS = 10
+
+    def __init__(self, container: ui.column, api_client: Any, ollama_client_cls: Any, card_cls: Any):
+        self.container = container
+        self.api_client = api_client
+        self.ollama_client_cls = ollama_client_cls
+        self.card_cls = card_cls
+        self.current_agent_id: Optional[str] = None
+        self.card: Optional[Any] = None
+
+    # TODO Check if default / fallback agent content is needed
+    def _get_default_content(self, agent_id: str) -> str:
+        """Generates fallback markdown content with frontmatter if file is missing."""
+        return (
+            f"---\n"
+            f"name: {agent_id}\n"
+            f"model: {self.DEFAULT_MODEL}\n"
+            f"max_tool_turns: {self.DEFAULT_MAX_TURNS}\n"
+            f"tools: []\n"
+            f"skills: []\n"
+            f"---\n\n"
+            f"# System Prompt\n"
+            f"You are a helpful AI assistant."
+        )
+
+    def _extract_requested_model(self, md_content: str) -> Optional[str]:
+        """Parses the YAML frontmatter to extract the assigned model name."""
+        yaml = YAML(typ='rt')
+        pattern = r'^---\s*\n(.*?)\n---\s*\n?(.*)$'
+        match = re.search(pattern, md_content.replace('\r\n', '\n').strip(), re.DOTALL)
+
+        if match:
+            try:
+                data = yaml.load(match.group(1))
+                if isinstance(data, dict):
+                    return data.get("model")
+            except Exception:
+                pass
+        return None
+
+    async def _fetch_ollama_models(self) -> tuple[list[str], Optional[str]]:
+        """Retrieves locally installed models from Ollama."""
+        async with self.ollama_client_cls() as ollama:
+            (local_models, _), ollama_err = await ollama.get_local_models()
+            if ollama_err:
+                ui.notify(f"Ollama Warning: {ollama_err}", type='warning', icon='warning')
+                return [], ollama_err
+            return list(local_models), None
+
+    async def _fetch_available_skills(self) -> List[str]:
+        """Fetches list of available skills."""
+        skills, err = await self.api_client.skills.fetch_available()
+        if err:
+            ui.notify(f"⚠️ Skills error: {err}", color="warning")
+            return []
+        return skills
+
+    async def _fetch_available_tools(self) -> List[str]:
+        """Fetches list of available tools."""
+        tools, err = await self.api_client.tools.fetch_available()
+        if err:
+            ui.notify(f"⚠️ Tools error: {err}", color="warning")
+            return []
+        return tools
+
+    async def save_agent(self, filename: str):
+        """Saves current card content back to the backend API."""
+        if not self.card:
+            return
+
+        updated_content = self.card.get_full_content()
+        _, upload_err = await self.api_client.files.save_file_content(
+            file_type="agents",
+            filename=filename,
+            content=updated_content
+        )
+        if upload_err:
+            ui.notify(f"Error saving {filename}: {upload_err}", type='negative', icon='error')
+        else:
+            ui.notify(f"Successfully saved {filename}", type='positive', icon='check_circle')
+
+    def render_header(self, filename: str):
+        """Renders the top bar containing action buttons."""
+        with ui.row().classes(
+                'w-full items-center justify-between pb-2 mb-3 border-b border-slate-200 flex-none h-[42px]'):
+            ui.label('WORKBENCH INSPECTOR').classes('text-xs font-bold text-slate-400 tracking-wider')
+
+            with ui.row().classes('items-center gap-1'):
+                ui.button(
+                    'Save',
+                    icon='save',
+                    on_click=lambda: self.save_agent(filename)
+                ).props('dense flat color=primary').classes('text-xs font-semibold')
+
+                ui.button(
+                    icon='close',
+                    on_click=lambda: self.container.set_visibility(False)
+                ).props('flat round dense color=grey-7').tooltip('Close panel')
+
+    async def render(self, agent_id: str = "default_agent"):
+        """Main entry point to populate the inspector container with the agent configuration card."""
+        self.current_agent_id = agent_id
+        self.container.clear()
+
+        filename = f"{agent_id}.md"
+
+        # 1. Fetch file content from backend
+        md_content, err = await self.api_client.files.download_as_text(
+            file_type="agents",
+            filename=filename
+        )
+        if err or not md_content:
+            md_content = self._get_default_content(agent_id)
+
+        # 2. Fetch local Ollama models
+        local_models, _ = await self._fetch_ollama_models()
+        available_skills = await self._fetch_available_skills()
+        available_tools = await self._fetch_available_tools()
+
+        # 3. Validate if current model is installed locally
+        requested_model = self._extract_requested_model(md_content)
+        all_model_options = list(local_models)
+        is_missing = False
+
+        if requested_model and requested_model not in all_model_options:
+            all_model_options.append(requested_model)
+            all_model_options = sorted(all_model_options)
+            is_missing = True
+
+        # 4. Define field metadata schema
+        agent_fields = [
+            {'key': 'name', 'label': 'Agent name', 'type': 'text'},
+            {'key': 'model', 'label': 'Ollama model', 'type': 'select', 'options': all_model_options},
+            {
+                'key': 'max_tool_turns',
+                'label': 'Max Tool Turns',
+                'type': 'number',
+                'min': 1,
+                'max': 50,
+                'step': 1
+            },
+            {
+                'key': 'tools',
+                'label': 'Tools',
+                'type': 'select',
+                'multiple': True,
+                'options': available_tools
+            },
+            {
+                'key': 'skills',
+                'label': 'Skills',
+                'type': 'select',
+                'multiple': True,
+                'options': available_skills
+            },
+            {
+                'key': 'include_thinking_history',
+                'label': 'Include thinking history',
+                'type': 'checkbox',
+            },
+        ]
+
+        # 5. Build UI inside container
+        with self.container:
+            self.render_header(filename)
+
+            self.card = self.card_cls(
+                fields=agent_fields,
+                initial_content=md_content
+            )
+
+            if is_missing and requested_model:
+                self.card.set_field_error('model', f"Model '{requested_model}' is not installed in local Ollama!")
