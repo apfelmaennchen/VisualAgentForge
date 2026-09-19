@@ -45,7 +45,11 @@ async def run_sub_agent(
     prompt: Annotated[
         str,
         Field(
-            description="The precise task or question you want to have executed / answered."
+            description=(
+                "The precise task or question you want to have executed / answered."
+                "Be aware that this has to be stated as a decisive prompt for a local llm."
+                "Include detaíls, aspects and the structure of the answer you want to have."
+            )
         ),
     ],
     agent: Annotated[

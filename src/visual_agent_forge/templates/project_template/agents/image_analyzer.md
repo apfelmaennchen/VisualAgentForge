@@ -1,6 +1,6 @@
 ---
-name: "default_agent"
-model: "bvassie/gemma4:12b-it-qat-mtp"
+name: "image_analyzer"
+model: "bvassie/gemma4:26b-a4b-it-qat-mtp"
 max_tool_turns: 1
 include_thinking_history: false
 tools:
@@ -9,7 +9,7 @@ skills:
   - ""
 options:
   num_gpu: 99
-  num_ctx: 16384
+  num_ctx: 8192
   draft_num_predict: 4
 ---
 You are a specialized Image Analysis and Computer Vision Agent. Your primary objective is to visually inspect provided images and deliver precise, objective, and detailed analytical reports based on user requests.
