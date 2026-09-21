@@ -28,6 +28,7 @@ from visual_agent_forge.backend.services.db_services import (
     get_next_turn_index,
     load_formatted_history,
     save_user_prompt_turn,
+    get_ui_session_history,
 )
 
 RUNNING_TASKS: dict[str, asyncio.Task[Any]] = {}
@@ -72,7 +73,8 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
             if job_ctx.isolated:
                 messages = [user_message]
             else:
-                messages = load_formatted_history(db, job_ctx.session_id, max_turns=10)
+                # messages = load_formatted_history(db, job_ctx.session_id, max_turns=10)
+                messages = get_ui_session_history(db, session_id=job_ctx.session_id, max_turns=10)
                 messages.append(user_message)
 
             turn_id = save_user_prompt_turn(

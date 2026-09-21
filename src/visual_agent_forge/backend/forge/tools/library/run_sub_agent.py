@@ -106,10 +106,13 @@ async def run_sub_agent(
                     f"Checked absolute path and workbench location '{target_path}'."
                 )
 
+    # sub_session_id = f"{_session_id}:sub:{uuid.uuid4().hex[:8]}"
+    sub_session_id = f"{_session_id}/sub_agent"
+
     # Resolve unified JobContext via Factory
     job_ctx = JobExecutionFactory.resolve_job(
         project=_project,
-        session_id=_session_id,
+        session_id=sub_session_id,
         agent_id=agent,
         prompt=prompt,
         images=resolved_images if resolved_images else None,

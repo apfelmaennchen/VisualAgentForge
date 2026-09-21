@@ -1,3 +1,4 @@
+from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
@@ -15,6 +16,10 @@ from visual_agent_forge.backend.services.db_services import (
 
 router = APIRouter()
 
+
+# -----------------------------------------------------------------------------
+# 1. Root Sessions Endpoint (Must come before path parameters)
+# -----------------------------------------------------------------------------
 @router.get(
     "",
     response_model=SessionListResponse,
@@ -31,12 +36,16 @@ def get_sessions_endpoint(
         count=len(sessions),
     )
 
+
+# -----------------------------------------------------------------------------
+# 2. Session History Endpoints
+# -----------------------------------------------------------------------------
 @router.get(
-    "/{session_id}/history",
+    "/{session_id:path}/history",
     response_model=UISessionHistoryResponse,
-    response_model_exclude_none=False,  # <-- Garantiert, dass 'telemetry' nicht aus dem JSON gefiltert wird
+    response_model_exclude_none=False,
     summary="Get UI Chat History",
-    description="Retrieves formatted chat messages, sequencer steps, and telemetry metrics for the frontend_old.",
+    description="Retrieves formatted chat messages, sequencer steps, and telemetry metrics.",
 )
 def get_session_history_endpoint(
     session_id: str,
@@ -47,18 +56,17 @@ def get_session_history_endpoint(
     ),
     db: Session = Depends(get_db),
 ):
-    # Retrieve formatted session history including steps and telemetry from DB
-    history = get_ui_session_history(db=db, session_id=session_id, max_turns=max_turns)
+    decoded_session_id = unquote(session_id)
+    history = get_ui_session_history(db=db, session_id=decoded_session_id, max_turns=max_turns)
 
-    # WICHTIG: Leere History ist valide (z. B. frische Session) -> Kein 404!
     return UISessionHistoryResponse(
-        session_id=session_id,
+        session_id=decoded_session_id,
         messages=history or [],
     )
 
 
 @router.delete(
-    "/{session_id}/history",
+    "/{session_id:path}/history",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Clear Session History",
     description="Deletes all turns and messages for the specified session ID.",
@@ -67,10 +75,17 @@ def delete_session_history_endpoint(
     session_id: str,
     db: Session = Depends(get_db),
 ):
-    clear_session_history(db=db, session_id=session_id)
+    decoded_session_id = unquote(session_id)
+    clear_session_history(db=db, session_id=decoded_session_id)
 
 
-@router.get("/{session_id}/jobs", summary="Get all jobs for a specific session")
+# -----------------------------------------------------------------------------
+# 3. Session Jobs Endpoint
+# -----------------------------------------------------------------------------
+@router.get(
+    "/{session_id:path}/jobs",
+    summary="Get all jobs for a specific session",
+)
 async def get_session_jobs(
     session_id: str,
     project: CurrentProject,
@@ -81,7 +96,8 @@ async def get_session_jobs(
     ),
 ):
     """Fetches all agent execution jobs associated with a given session handle."""
-    query = db.query(AgentJob).filter(AgentJob.session_id == session_id)
+    decoded_session_id = unquote(session_id)
+    query = db.query(AgentJob).filter(AgentJob.session_id == decoded_session_id)
 
     if status:
         query = query.filter(AgentJob.status == status)
@@ -89,7 +105,7 @@ async def get_session_jobs(
     jobs = query.order_by(AgentJob.created_at.asc()).all()
 
     return {
-        "session_id": session_id,
+        "session_id": decoded_session_id,
         "total": len(jobs),
         "jobs": [
             {

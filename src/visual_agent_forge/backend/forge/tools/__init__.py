@@ -106,8 +106,14 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         load_skill_profile,
         load_skill_resource,
     )
+    from visual_agent_forge.backend.forge.tools.library.smtp_tool import (
+        smtp_send_email,
+    )
     from visual_agent_forge.backend.forge.tools.library.tabular_file_tool import (
+        add_tabular_column,
+        append_tabular_rows,
         analyze_tabular_file,
+        batch_update_tabular_rows,
         compare_tabular_files,
         search_tabular_file_rows,
         update_tabular_file_cell,
@@ -145,9 +151,12 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         memory_retrieve_fact,
         memory_list_keys,
         analyze_tabular_file,
+        add_tabular_column,
+        append_tabular_rows,
         compare_tabular_files,
         update_tabular_file_cell,
         search_tabular_file_rows,
+        batch_update_tabular_rows,
         imap_read_emails,
         imap_set_flags,
         imap_move_email,
@@ -158,6 +167,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         generic_api_request,
         ocr_image_file,
         run_sub_agent,
+        smtp_send_email,
     ]
 
     tools_map: dict[str, Callable] = {

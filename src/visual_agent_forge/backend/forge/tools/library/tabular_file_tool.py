@@ -1,12 +1,26 @@
+"""
+Visual Agent Forge - Tabular File Operations Module
+===================================================
+Provides LLM tools for reading, analyzing, comparing, searching, and updating
+tabular data files (CSV, TSV, XLS, XLSX, ODS) with session-isolated storage.
+
+License:        SPDX-License-Identifier: MIT
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+Review Status:  Reviewed & Refactored
+AI Provenance:  AI-Assisted
+"""
+
 import re
 from difflib import SequenceMatcher
-from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import pandas as pd
 from pydantic import Field
+from pathlib import Path
 
+from visual_agent_forge.backend.forge.tools.path_resolver import resolve_read_path, resolve_write_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.backend.schemas.project import ProjectContext
 
 # Optional: Use RapidFuzz for ultra-fast vector/fuzzy matching if installed
 try:
@@ -16,27 +30,22 @@ try:
 except ImportError:
     USE_RAPIDFUZZ = False
 
-MAX_FILE_SIZE_MB = 50
 MAX_OUTPUT_ROWS = 100  # Guard against context-window overflow
 
-
-# =============================================================================
-# HELPER FUNCTIONS
-# =============================================================================
 
 def _clean_markdown_ascii_df(df: pd.DataFrame) -> pd.DataFrame:
     """Removes separator rows (e.g., '---|---' or '===|===') often found in raw text tables."""
     if df.empty:
         return df
 
-    # Fast character-set verification across converted string representations
-    combined_str = df.astype(str).agg("".join, axis=1)
+    # Explicitly stringify all values to avoid TypeError on floats/NaNs in str.join
+    combined_str = df.apply(lambda row: "".join(str(val) for val in row), axis=1)
     mask = combined_str.apply(lambda val: set(val.strip()).issubset({"-", "=", "|", " ", ":"}))
     return df[~mask].copy()
 
 
 def _coerce_value(value: str | float | bool | None) -> str | int | float | bool | None:
-    """Wandelt String-Repräsentationen von Zahlen in echte int/float Datentypen um."""
+    """Converts string representations of numbers into true int/float data types."""
     if isinstance(value, str):
         val_str = value.strip()
         if re.match(r"^-?\d+$", val_str):
@@ -53,10 +62,7 @@ def _coerce_value(value: str | float | bool | None) -> str | int | float | bool 
 
 
 def _clean_and_convert_dtypes(df: pd.DataFrame) -> pd.DataFrame:
-    """Konvertiert Spalten mit numerischen Werten vor dem Export in echte Zahlenformate.
-
-    Kompatibel mit Pandas 2.x (ohne veraltetes errors='ignore').
-    """
+    """Converts numeric object columns to proper numeric types prior to export."""
     df_copy = df.copy()
     for col in df_copy.columns:
         if df_copy[col].dtype == "object":
@@ -81,21 +87,20 @@ def _load_df(path: Path, encoding: str = "utf-8", delimiter: str | None = None) 
             read_kwargs["sep"] = delimiter
         else:
             read_kwargs["sep"] = None
-            read_kwargs["engine"] = "python"  # Automatic delimiter detection fallback
+            read_kwargs["engine"] = "python"
 
         df = pd.read_csv(path, **read_kwargs)
 
-    # Cleanup separator lines and trailing spaces from headers
     df = _clean_markdown_ascii_df(df)
     df.columns = [str(c).strip() for c in df.columns]
 
-    # Handle duplicate column names to prevent indexing errors during updates
+    # Handle duplicate column names
     cols = pd.Series(df.columns)
     for dup in cols[cols.duplicated()].unique():
         cols[cols == dup] = [f"{dup}_{i}" if i != 0 else dup for i in range(sum(cols == dup))]
     df.columns = cols
 
-    # Trim leading/trailing whitespace from text columns without forcing numbers to strings
+    # Trim leading/trailing whitespace from string entries
     for col in df.select_dtypes(include="object").columns:
         df[col] = df[col].apply(lambda x: x.strip() if isinstance(x, str) else x)
 
@@ -103,10 +108,8 @@ def _load_df(path: Path, encoding: str = "utf-8", delimiter: str | None = None) 
 
 
 def _save_df(df: pd.DataFrame, path: Path, delimiter: str | None = None) -> None:
-    """Saves a pandas DataFrame back to disk matching its original extension."""
+    """Saves a pandas DataFrame back to disk matching its file extension."""
     ext = path.suffix.lower()
-
-    # Vor dem Schreiben Dtypes bereinigen, damit Zahlen als echte Zahlen exportiert werden
     df_to_save = _clean_and_convert_dtypes(df)
 
     if ext in [".xlsx", ".xls"]:
@@ -118,24 +121,8 @@ def _save_df(df: pd.DataFrame, path: Path, delimiter: str | None = None) -> None
         df_to_save.to_csv(path, index=False, sep=sep)
 
 
-def _validate_path(file_path: str, work_dir: Path) -> Path:
-    """Security check: Ensures path resolution and access permissions remain within working context."""
-    input_path = Path(file_path)
-    download_dir = Path(work_dir)
-    path = input_path.resolve() if input_path.is_absolute() else (download_dir / input_path).resolve()
-
-    if not path.is_relative_to(download_dir.resolve()):
-        raise PermissionError(f"Access denied: '{path}' is outside the permitted working directory.")
-    if not path.exists():
-        raise FileNotFoundError(f"File not found at path '{path}'.")
-    if (path.stat().st_size / (1024 * 1024)) > MAX_FILE_SIZE_MB:
-        raise ValueError(f"File '{path.name}' exceeds maximum size limit of {MAX_FILE_SIZE_MB} MB.")
-
-    return path
-
-
 def _resolve_column_name(df: pd.DataFrame, column: str | int) -> str | None:
-    """Resolves column names whether passed as string titles or 0-based integer indexes."""
+    """Resolves column names specified as string titles or 0-based integer indices."""
     total_cols = len(df.columns)
 
     if isinstance(column, int) or (isinstance(column, str) and column.isdigit()):
@@ -174,46 +161,42 @@ def _parse_row_selection(rows: list[int] | str, total_rows: int) -> list[int]:
 @ollama_tool(
     name="analyze_tabular_file",
     description=(
-            "Analyzes a local tabular file (CSV, TSV, XLS, XLSX, ODS). "
-            "Provides metadata overview, or extracts specific rows and columns if requested."
-    )
+        "Analyzes a local tabular file (CSV, TSV, XLS, XLSX, ODS). "
+        "Searches in session workbench or root workbench. "
+        "Provides metadata overview, or extracts specific rows and columns if requested."
+    ),
 )
 def analyze_tabular_file(
-        file_path: Annotated[
-            str,
-            Field(description="Filename or path relative to the downloads directory.")
-        ],
-        columns: Annotated[
-            list[str] | str | None,
-            Field(
-                default=None,
-                description="Optional list or comma-separated string of column names to select (e.g. ['Name', 'Email'] or 'Name, Email')."
-            )
-        ] = None,
-        rows: Annotated[
-            list[int] | str | None,
-            Field(
-                default=None,
-                description="Optional row indices or range to extract (e.g. '0-10', [5, 10, 15], or '1, 2, 3')."
-            )
-        ] = None,
-        delimiter: Annotated[
-            str | None,
-            Field(default=None,
-                  description="Optional custom delimiter (e.g. ',' ';' '\\t' '|'). Auto-detected if omitted.")
-        ] = None,
-        encoding: Annotated[
-            str,
-            Field(default="utf-8", description="Encoding of the file (e.g. 'utf-8', 'latin-1').")
-        ] = "utf-8",
-        _work_dir: Annotated[
-            Path | None,
-            Field(default=Path(), description="Internal context for working directory")
-        ] = Path()
+    _project: ProjectContext,
+    _session_id: str,
+    file_path: Annotated[
+        str, Field(description="Filename or relative path of the tabular file to analyze.")
+    ],
+    columns: Annotated[
+        list[str] | str | None,
+        Field(
+            default=None,
+            description="Optional list or comma-separated string of column names to select (e.g. ['Name', 'Email'] or 'Name, Email').",
+        ),
+    ] = None,
+    rows: Annotated[
+        list[int] | str | None,
+        Field(
+            default=None,
+            description="Optional row indices or range to extract (e.g. '0-10', [5, 10, 15], or '1, 2, 3').",
+        ),
+    ] = None,
+    delimiter: Annotated[
+        str | None,
+        Field(default=None, description="Optional custom delimiter (e.g. ',' ';' '\\t' '|'). Auto-detected if omitted."),
+    ] = None,
+    encoding: Annotated[
+        str, Field(default="utf-8", description="Encoding of the file (e.g. 'utf-8', 'latin-1').")
+    ] = "utf-8",
 ) -> str:
     """Reads and analyzes tabular files with optional row/column filtering."""
     try:
-        path = _validate_path(file_path, _work_dir)
+        path = resolve_read_path(_project, _session_id, file_path)
         df = _load_df(path, encoding=encoding, delimiter=delimiter)
 
         file_size_mb = path.stat().st_size / (1024 * 1024)
@@ -223,8 +206,11 @@ def analyze_tabular_file(
         # 1. Column filtering
         selected_columns = all_columns
         if columns:
-            requested_cols = [c.strip() for c in columns.split(",")] if isinstance(columns, str) else [str(c).strip()
-                                                                                                       for c in columns]
+            requested_cols = (
+                [c.strip() for c in columns.split(",")]
+                if isinstance(columns, str)
+                else [str(c).strip() for c in columns]
+            )
             valid_cols = [c for c in requested_cols if c in all_columns]
             if valid_cols:
                 selected_columns = valid_cols
@@ -246,7 +232,6 @@ def analyze_tabular_file(
             df_filtered = df_filtered.head(MAX_OUTPUT_ROWS)
             truncation_note = f"\n⚠️ Output truncated to first {MAX_OUTPUT_ROWS} rows."
 
-        # Show first 5 rows preview if no row filters were provided
         if not is_custom_slice:
             df_filtered = df_filtered.head(5)
 
@@ -284,29 +269,35 @@ def analyze_tabular_file(
 @ollama_tool(
     name="compare_tabular_files",
     description=(
-            "Compares two tabular files (CSV, TSV, XLS, XLSX, ODS) for exact or similar (fuzzy) matching records "
-            "based on specified key columns. Returns summary statistics, preview, and optional Excel export."
-    )
+        "Compares two tabular files (CSV, TSV, XLS, XLSX, ODS) for exact or fuzzy matching records "
+        "based on key columns. Saves optional match exports directly to the session workbench."
+    ),
 )
 def compare_tabular_files(
-        file_path_1: Annotated[str, Field(description="Path or filename of File A")],
-        file_path_2: Annotated[str, Field(description="Path or filename of File B")],
-        key_column_1: Annotated[str, Field(description="Column name in File A to compare")],
-        key_column_2: Annotated[str, Field(description="Column name in File B to compare")],
-        match_mode: Annotated[str, Field(default="exact", description="Comparison mode: 'exact' or 'fuzzy'")] = "exact",
-        similarity_threshold: Annotated[
-            float, Field(default=0.85, description="Similarity cutoff for fuzzy mode (0.0 to 1.0)")] = 0.85,
-        output_filename: Annotated[str | None, Field(default=None,
-                                                        description="Optional filename to save full match results as Excel/CSV in DOWNLOAD_DIR")] = None,
-        _work_dir: Annotated[
-            Path | None,
-            Field(default=Path(), description="Internal context for working directory")
-        ] = Path()
+    _project: ProjectContext,
+    _session_id: str,
+    file_path_1: Annotated[str, Field(description="Filename or path of File A")],
+    file_path_2: Annotated[str, Field(description="Filename or path of File B")],
+    key_column_1: Annotated[str, Field(description="Column name in File A to compare")],
+    key_column_2: Annotated[str, Field(description="Column name in File B to compare")],
+    match_mode: Annotated[
+        str, Field(default="exact", description="Comparison mode: 'exact' or 'fuzzy'")
+    ] = "exact",
+    similarity_threshold: Annotated[
+        float, Field(default=0.85, description="Similarity cutoff for fuzzy mode (0.0 to 1.0)")
+    ] = 0.85,
+    output_filename: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description="Optional filename to save match results into session workbench (e.g. 'matches.xlsx').",
+        ),
+    ] = None,
 ) -> str:
-    """Compares two files for exact or fuzzy entry matches."""
+    """Compares two tabular files and saves optional exports into workbench/<session_id>/."""
     try:
-        path1 = _validate_path(file_path_1, _work_dir)
-        path2 = _validate_path(file_path_2, _work_dir)
+        path1 = resolve_read_path(_project, _session_id, file_path_1)
+        path2 = resolve_read_path(_project, _session_id, file_path_2)
 
         df1 = _load_df(path1)
         df2 = _load_df(path2)
@@ -324,10 +315,7 @@ def compare_tabular_files(
             df2_clean["_key_norm"] = df2_clean[key_column_2].astype(str).str.strip().str.lower()
 
             matches_df = pd.merge(
-                df1_clean,
-                df2_clean,
-                on="_key_norm",
-                suffixes=("_file1", "_file2")
+                df1_clean, df2_clean, on="_key_norm", suffixes=("_file1", "_file2")
             ).drop(columns=["_key_norm"])
 
         # Mode 2: Fuzzy matching
@@ -338,23 +326,24 @@ def compare_tabular_files(
             results = []
 
             if USE_RAPIDFUZZ:
-                # Optimized vectorized extraction using RapidFuzz
                 for idx1, val1 in enumerate(s1_list):
                     v1_clean = val1.lower().strip()
                     matches = process.extract(
                         v1_clean,
                         [v.lower().strip() for v in s2_list],
                         scorer=fuzz.ratio,
-                        score_cutoff=similarity_threshold * 100
+                        score_cutoff=similarity_threshold * 100,
                     )
                     for _, score, idx2 in matches:
-                        results.append({
-                            "similarity_score": round(score / 100.0, 2),
-                            f"{key_column_1}_file1": val1,
-                            f"{key_column_2}_file2": s2_list[idx2],
-                            "file1_row_index": idx1,
-                            "file2_row_index": idx2
-                        })
+                        results.append(
+                            {
+                                "similarity_score": round(score / 100.0, 2),
+                                f"{key_column_1}_file1": val1,
+                                f"{key_column_2}_file2": s2_list[idx2],
+                                "file1_row_index": idx1,
+                                "file2_row_index": idx2,
+                            }
+                        )
             else:
                 for idx1, val1 in enumerate(s1_list):
                     v1_clean = val1.lower().strip()
@@ -363,13 +352,15 @@ def compare_tabular_files(
                         ratio = SequenceMatcher(None, v1_clean, v2_clean).ratio()
 
                         if ratio >= similarity_threshold:
-                            results.append({
-                                "similarity_score": round(ratio, 2),
-                                f"{key_column_1}_file1": val1,
-                                f"{key_column_2}_file2": val2,
-                                "file1_row_index": idx1,
-                                "file2_row_index": idx2
-                            })
+                            results.append(
+                                {
+                                    "similarity_score": round(ratio, 2),
+                                    f"{key_column_1}_file1": val1,
+                                    f"{key_column_2}_file2": val2,
+                                    "file1_row_index": idx1,
+                                    "file2_row_index": idx2,
+                                }
+                            )
 
             matches_df = pd.DataFrame(results)
             if not matches_df.empty:
@@ -380,12 +371,12 @@ def compare_tabular_files(
 
         total_matches = len(matches_df)
 
-        # Export output file if requested
+        # Export output file directly into workbench/<session_id>/
         save_msg = ""
         if output_filename and total_matches > 0:
-            out_path = _work_dir / output_filename
+            out_path = resolve_write_path(_project, _session_id, output_filename)
             _save_df(matches_df, out_path)
-            save_msg = f"\n💾 Full results ({total_matches} rows) saved to: '{out_path.name}'"
+            save_msg = f"\n💾 Full results ({total_matches} rows) saved to session workbench: '{out_path.name}'"
 
         preview = matches_df.head(5).to_string(index=False) if total_matches > 0 else "No matches found."
 
@@ -403,52 +394,45 @@ def compare_tabular_files(
 
 
 # =============================================================================
-# TOOL 3: UPDATE TABULAR FILE CELL
+# TOOL 3: UPDATE TABULAR FILE CELL (SINGLE CELL)
 # =============================================================================
 
 @ollama_tool(
     name="update_tabular_file_cell",
     description=(
-            "Updates a specific field in a local tabular file (CSV, TSV, XLS, XLSX, ODS) "
-            "by specifying the row index, column name or index, and the new value."
-    )
+        "Updates a single cell in a tabular file by row index and column name/index. "
+        "Saves the updated file into the session workbench (workbench/<session_id>/)."
+    ),
 )
 def update_tabular_file_cell(
-        file_path: Annotated[
-            str,
-            Field(description="Filename or path relative to the downloads directory.")
-        ],
-        row_index: Annotated[
-            int,
-            Field(description="0-based row index to update.")
-        ],
-        column: Annotated[
-            str | int,
-            Field(description="Column name (e.g. 'Email') or 0-based column index (e.g. 2) to update.")
-        ],
-        new_value: Annotated[
-            str | int | float | bool | None,
-            Field(description="The new value to set for the specified cell.")
-        ],
-        delimiter: Annotated[
-            str | None,
-            Field(default=None, description="Optional custom delimiter (e.g. ',' ';' '\\t'). Auto-detected if omitted.")
-        ] = None,
-        encoding: Annotated[
-            str,
-            Field(default="utf-8", description="Encoding of the file (e.g. 'utf-8', 'latin-1').")
-        ] = "utf-8",
-        _work_dir: Annotated[
-            Path | None,
-            Field(default=Path(), description="Internal context for working directory")
-        ] = Path()
+    _project: ProjectContext,
+    _session_id: str,
+    file_path: Annotated[
+        str, Field(description="Filename or path of the tabular file to update.")
+    ],
+    row_index: Annotated[int, Field(description="0-based row index to update.")],
+    column: Annotated[
+        str | int,
+        Field(description="Column name (e.g. 'Email') or 0-based column index (e.g. 2) to update."),
+    ],
+    new_value: Annotated[
+        str | int | float | bool | None,
+        Field(description="The new value to set for the specified cell."),
+    ],
+    delimiter: Annotated[
+        str | None,
+        Field(default=None, description="Optional custom delimiter (e.g. ',' ';' '\\t'). Auto-detected if omitted."),
+    ] = None,
+    encoding: Annotated[
+        str, Field(default="utf-8", description="Encoding of the file (e.g. 'utf-8', 'latin-1').")
+    ] = "utf-8",
 ) -> str:
-    """Updates a specific cell in a tabular file safely."""
+    """Updates a tabular cell and writes back to workbench/<session_id>/<filename>."""
     try:
-        path = _validate_path(file_path, _work_dir)
-        df = _load_df(path, encoding=encoding, delimiter=delimiter)
+        read_path = resolve_read_path(_project, _session_id, file_path)
+        df = _load_df(read_path, encoding=encoding, delimiter=delimiter)
 
-        total_rows, total_cols = df.shape
+        total_rows, _ = df.shape
 
         # 1. Validate row index
         if not (0 <= row_index < total_rows):
@@ -465,35 +449,36 @@ def update_tabular_file_cell(
         # 3. Log old value
         old_value = df.at[row_index, target_column]
 
-        # 4. Coerce new value if it is a numeric string
+        # 4. Coerce new value if numeric
         parsed_value = _coerce_value(new_value)
 
-        # 5. Safe type assignment & fallback logic
+        # 5. Set new cell value
         try:
             df.at[row_index, target_column] = parsed_value
         except (ValueError, TypeError):
             df[target_column] = df[target_column].astype(object)
             df.at[row_index, target_column] = parsed_value
 
-        # 6. Try converting target column back to numeric if all entries permit
         try:
             df[target_column] = pd.to_numeric(df[target_column])
         except (ValueError, TypeError):
             pass
 
-        # 7. Persist update back to disk
-        _save_df(df, path, delimiter=delimiter)
+        # 6. Save directly into session workbench (Copy-on-Write)
+        save_path = resolve_write_path(_project, _session_id, file_path)
+        _save_df(df, save_path, delimiter=delimiter)
 
-        # 8. Generate context preview around updated row
+        # 7. Generate context preview
         start_row = max(0, row_index - 1)
         end_row = min(total_rows, row_index + 2)
         preview_df = df.iloc[start_row:end_row]
 
         return (
-            f"Successfully updated cell in '{path.name}':\n"
+            f"Successfully updated cell and saved to session workbench ({_session_id}):\n"
             f"• Location: Row {row_index}, Column '{target_column}'\n"
             f"• Old Value: '{old_value}'\n"
-            f"• New Value: '{parsed_value}'\n\n"
+            f"• New Value: '{parsed_value}'\n"
+            f"• Saved To: '{save_path.name}'\n\n"
             f"📋 Surrounding Context:\n"
             f"{preview_df.to_string(index=True)}"
         )
@@ -503,55 +488,164 @@ def update_tabular_file_cell(
 
 
 # =============================================================================
-# TOOL 4: SEARCH TABULAR FILE ROWS
+# TOOL 4: BATCH UPDATE TABULAR ROWS (COMPACT & HIGH-THROUGHPUT)
+# =============================================================================
+
+@ollama_tool(
+    name="batch_update_tabular_rows",
+    description=(
+        "Updates multiple rows/cells in a tabular file in a single batch call without nested Pydantic models. "
+        "Accepts a list of flat dictionaries where each dict MUST specify 'row_index' plus key-value column updates. "
+        "Example: [{'row_index': 0, 'Status': 'Active', 'Score': 90}, {'row_index': 2, 'Status': 'Pending'}]. "
+        "Saves the updated file directly to the session workbench."
+    ),
+)
+def batch_update_tabular_rows(
+    _project: ProjectContext,
+    _session_id: str,
+    file_path: Annotated[
+        str, Field(description="Filename or path of the tabular file to update.")
+    ],
+    updates: Annotated[
+        list[dict[str, Any]],
+        Field(
+            description=(
+                "List of row update dicts. Each dictionary MUST contain 'row_index' (0-based int) "
+                "plus column keys and their new target values. "
+                "Example: [{'row_index': 0, 'Status': 'Verified'}, {'row_index': 5, 'Score': 88, 'Notes': 'Updated'}]"
+            )
+        ),
+    ],
+    delimiter: Annotated[
+        str | None,
+        Field(default=None, description="Optional custom delimiter (e.g. ',' ';' '\\t'). Auto-detected if omitted."),
+    ] = None,
+    encoding: Annotated[
+        str, Field(default="utf-8", description="Encoding of the file (e.g. 'utf-8', 'latin-1').")
+    ] = "utf-8",
+) -> str:
+    """Performs bulk row updates using compact dict payloads to minimize token overhead."""
+    try:
+        if not updates:
+            return "No updates provided in the request payload."
+
+        read_path = resolve_read_path(_project, _session_id, file_path)
+        df = _load_df(read_path, encoding=encoding, delimiter=delimiter)
+        total_rows, _ = df.shape
+
+        modified_rows_indices: set[int] = set()
+        cell_updates_count = 0
+        errors: list[str] = []
+
+        for idx, item in enumerate(updates):
+            # Extract row_index from common dict key variants
+            row_idx_val = item.get("row_index", item.get("row", item.get("_row_index")))
+            if row_idx_val is None or not isinstance(row_idx_val, int):
+                errors.append(f"Update item #{idx} skipped: Missing or invalid integer 'row_index'.")
+                continue
+
+            if not (0 <= row_idx_val < total_rows):
+                errors.append(f"Row index {row_idx_val} out of bounds (0..{total_rows - 1}).")
+                continue
+
+            # Process column updates inside the dict
+            for col_key, raw_val in item.items():
+                if col_key in ("row_index", "row", "_row_index"):
+                    continue
+
+                target_col = _resolve_column_name(df, col_key)
+                if target_col is None:
+                    errors.append(f"Row {row_idx_val}: Column '{col_key}' not found.")
+                    continue
+
+                parsed_val = _coerce_value(raw_val)
+
+                try:
+                    df.at[row_idx_val, target_col] = parsed_val
+                except (ValueError, TypeError):
+                    df[target_col] = df[target_col].astype(object)
+                    df.at[row_idx_val, target_col] = parsed_val
+
+                modified_rows_indices.add(row_idx_val)
+                cell_updates_count += 1
+
+        if not modified_rows_indices:
+            return "Batch update failed to modify any cells. Errors:\n" + "\n".join(errors)
+
+        # Save result to session workbench
+        save_path = resolve_write_path(_project, _session_id, file_path)
+        _save_df(df, save_path, delimiter=delimiter)
+
+        # Generate preview of updated rows
+        updated_sorted = sorted(modified_rows_indices)
+        preview_df = df.iloc[updated_sorted[:MAX_OUTPUT_ROWS]]
+
+        error_summary = f"\n⚠️ Warnings ({len(errors)}):\n" + "\n".join(errors[:5]) if errors else ""
+
+        return (
+            f"Successfully batch-updated file and saved to session workbench ({_session_id}):\n"
+            f"• Target File: '{save_path.name}'\n"
+            f"• Total Rows Modified: {len(modified_rows_indices)}\n"
+            f"• Total Cells Updated: {cell_updates_count}\n"
+            f"{error_summary}\n\n"
+            f"📋 Updated Rows Preview (First {len(preview_df)} affected rows):\n"
+            f"{preview_df.to_string(index=True)}"
+        )
+
+    except Exception as e:
+        return f"Error batch-updating file '{file_path}': {e!s}"
+
+
+# =============================================================================
+# TOOL 5: SEARCH TABULAR FILE ROWS
 # =============================================================================
 
 @ollama_tool(
     name="search_tabular_file_rows",
     description=(
-            "Searches a tabular file (CSV, TSV, XLS, XLSX, ODS) and returns all rows "
-            "where a specified column matches a given search value (exact, substring, or fuzzy)."
-    )
+        "Searches a tabular file (CSV, TSV, XLS, XLSX, ODS) across session or root workbench "
+        "and returns matching rows based on exact, substring, or fuzzy matching."
+    ),
 )
 def search_tabular_file_rows(
-        file_path: Annotated[
-            str,
-            Field(description="Filename or path relative to the downloads directory.")
-        ],
-        column: Annotated[
-            str | int,
-            Field(description="Column name (e.g. 'Status') or 0-based column index (e.g. 1) to search in.")
-        ],
-        search_value: Annotated[
-            str | int | float | bool,
-            Field(description="The value to search for within the specified column.")
-        ],
-        match_mode: Annotated[
-            str,
-            Field(default="exact",
-                  description="Search mode: 'exact' (case-insensitive full match), 'contains' (substring match), or 'fuzzy'.")
-        ] = "exact",
-        similarity_threshold: Annotated[
-            float,
-            Field(default=0.85,
-                  description="Cutoff threshold for fuzzy matching (0.0 to 1.0). Only used when match_mode='fuzzy'.")
-        ] = 0.85,
-        delimiter: Annotated[
-            str | None,
-            Field(default=None, description="Optional custom delimiter (e.g. ',' ';' '\\t'). Auto-detected if omitted.")
-        ] = None,
-        encoding: Annotated[
-            str,
-            Field(default="utf-8", description="Encoding of the file (e.g. 'utf-8', 'latin-1').")
-        ] = "utf-8",
-        _work_dir: Annotated[
-            Path | None,
-            Field(default=Path(), description="Internal context for working directory")
-        ] = Path()
+    _project: ProjectContext,
+    _session_id: str,
+    file_path: Annotated[
+        str, Field(description="Filename or path of the tabular file to search.")
+    ],
+    column: Annotated[
+        str | int,
+        Field(description="Column name (e.g. 'Status') or 0-based column index (e.g. 1) to search in."),
+    ],
+    search_value: Annotated[
+        str | int | float | bool,
+        Field(description="The value to search for within the specified column."),
+    ],
+    match_mode: Annotated[
+        str,
+        Field(
+            default="exact",
+            description="Search mode: 'exact' (case-insensitive full match), 'contains' (substring match), or 'fuzzy'.",
+        ),
+    ] = "exact",
+    similarity_threshold: Annotated[
+        float,
+        Field(
+            default=0.85,
+            description="Cutoff threshold for fuzzy matching (0.0 to 1.0). Only used when match_mode='fuzzy'.",
+        ),
+    ] = 0.85,
+    delimiter: Annotated[
+        str | None,
+        Field(default=None, description="Optional custom delimiter (e.g. ',' ';' '\\t'). Auto-detected if omitted."),
+    ] = None,
+    encoding: Annotated[
+        str, Field(default="utf-8", description="Encoding of the file (e.g. 'utf-8', 'latin-1').")
+    ] = "utf-8",
 ) -> str:
     """Searches a column for matches and returns corresponding rows."""
     try:
-        path = _validate_path(file_path, _work_dir)
+        path = resolve_read_path(_project, _session_id, file_path)
         df = _load_df(path, encoding=encoding, delimiter=delimiter)
 
         # 1. Resolve column name
@@ -573,17 +667,17 @@ def search_tabular_file_rows(
 
         elif match_mode == "fuzzy":
             if USE_RAPIDFUZZ:
-                # Fast vectorized fuzzy search against column values
                 matches = process.extract(
                     search_str,
                     column_series.tolist(),
                     scorer=fuzz.ratio,
-                    score_cutoff=similarity_threshold * 100
+                    score_cutoff=similarity_threshold * 100,
                 )
                 matched_indices = [df.index[idx] for _, score, idx in matches]
             else:
                 matched_indices = [
-                    idx for idx, cell_val in column_series.items()
+                    idx
+                    for idx, cell_val in column_series.items()
                     if SequenceMatcher(None, search_str, cell_val).ratio() >= similarity_threshold
                 ]
 
@@ -605,7 +699,6 @@ def search_tabular_file_rows(
             matches_df = matches_df.head(MAX_OUTPUT_ROWS)
             truncation_note = f"\n⚠️ Showing first {MAX_OUTPUT_ROWS} of {total_matches} total matches."
 
-        # Retains original data source row index for subsequent cell updates
         table_output = matches_df.to_string(index=True)
 
         return (
@@ -619,3 +712,163 @@ def search_tabular_file_rows(
 
     except Exception as e:
         return f"Error searching file '{file_path}': {e!s}"
+
+# =============================================================================
+# TOOL 6: ADD COLUMN TO TABULAR FILE
+# =============================================================================
+
+@ollama_tool(
+    name="add_tabular_column",
+    description=(
+        "Adds or inserts a new column into a tabular file (CSV, TSV, XLS, XLSX, ODS). "
+        "Allows setting a default value for all existing rows or placing the column at a specific index. "
+        "Saves the updated file directly to the session workbench."
+    ),
+)
+def add_tabular_column(
+    _project: ProjectContext,
+    _session_id: str,
+    file_path: Annotated[
+        str, Field(description="Filename or relative path of the tabular file.")
+    ],
+    column_name: Annotated[
+        str, Field(description="Name of the new column to add.")
+    ],
+    default_value: Annotated[
+        str | int | float | bool | None,
+        Field(
+            default=None,
+            description="Optional default value to fill for all existing rows in the new column.",
+        ),
+    ] = None,
+    insert_position: Annotated[
+        int | None,
+        Field(
+            default=None,
+            description="Optional 0-based index position to insert the column (e.g. 0 for first column). Appends to end if omitted.",
+        ),
+    ] = None,
+    delimiter: Annotated[
+        str | None,
+        Field(default=None, description="Optional custom delimiter. Auto-detected if omitted."),
+    ] = None,
+    encoding: Annotated[
+        str, Field(default="utf-8", description="Encoding of the file.")
+    ] = "utf-8",
+) -> str:
+    """Adds a new column with a default value and saves back to session workbench."""
+    try:
+        col_clean = column_name.strip()
+        if not col_clean:
+            return "Error: Column name cannot be empty."
+
+        read_path = resolve_read_path(_project, _session_id, file_path)
+        df = _load_df(read_path, encoding=encoding, delimiter=delimiter)
+
+        if col_clean in df.columns:
+            return f"Error: Column '{col_clean}' already exists in '{read_path.name}'."
+
+        parsed_val = _coerce_value(default_value)
+
+        # Insert at specific column position or append at the end
+        total_cols = len(df.columns)
+        if insert_position is not None and 0 <= insert_position <= total_cols:
+            df.insert(loc=insert_position, column=col_clean, value=parsed_val)
+        else:
+            df[col_clean] = parsed_val
+
+        save_path = resolve_write_path(_project, _session_id, file_path)
+        _save_df(df, save_path, delimiter=delimiter)
+
+        return (
+            f"Successfully added column '{col_clean}' to '{save_path.name}':\n"
+            f"• Default Value: '{parsed_val}'\n"
+            f"• Total Rows Populated: {len(df)}\n"
+            f"• New Column Layout ({len(df.columns)} cols): {', '.join(list(df.columns))}\n\n"
+            f"📋 Preview (First 5 Rows):\n"
+            f"{df.head(5).to_string(index=False)}"
+        )
+
+    except Exception as e:
+        return f"Error adding column to '{file_path}': {e!s}"
+
+# =============================================================================
+# TOOL 7: APPEND ROWS TO TABULAR FILE
+# =============================================================================
+
+@ollama_tool(
+    name="append_tabular_rows",
+    description=(
+        "Appends one or more new rows to an existing tabular file (CSV, TSV, XLS, XLSX, ODS). "
+        "Accepts a list of dictionaries mapping column names to row values. "
+        "Saves the updated file directly to the session workbench."
+    ),
+)
+def append_tabular_rows(
+    _project: ProjectContext,
+    _session_id: str,
+    file_path: Annotated[
+        str, Field(description="Filename or relative path of the tabular file to append rows to.")
+    ],
+    rows: Annotated[
+        list[dict[str, Any]],
+        Field(
+            description=(
+                "List of row dictionaries to append. Keys should correspond to existing column names. "
+                "Example: [{'Name': 'Alice', 'Status': 'Active'}, {'Name': 'Bob', 'Score': 95}]"
+            )
+        ),
+    ],
+    delimiter: Annotated[
+        str | None,
+        Field(default=None, description="Optional custom delimiter (e.g. ',' ';' '\\t'). Auto-detected if omitted."),
+    ] = None,
+    encoding: Annotated[
+        str, Field(default="utf-8", description="Encoding of the file (e.g. 'utf-8', 'latin-1').")
+    ] = "utf-8",
+) -> str:
+    """Appends new rows to a tabular file and saves back to the session workbench."""
+    try:
+        if not rows:
+            return "No rows provided in request payload."
+
+        read_path = resolve_read_path(_project, _session_id, file_path)
+        df = _load_df(read_path, encoding=encoding, delimiter=delimiter)
+        initial_row_count = len(df)
+
+        # 1. Map and coerce input dictionary keys to existing DataFrame columns
+        processed_rows = []
+        for row_dict in rows:
+            cleaned_row = {}
+            for col_key, raw_val in row_dict.items():
+                target_col = _resolve_column_name(df, col_key)
+                if target_col is not None:
+                    cleaned_row[target_col] = _coerce_value(raw_val)
+                else:
+                    # Retain key as-is if adding a value for a column that auto-expands
+                    cleaned_row[col_key] = _coerce_value(raw_val)
+            processed_rows.append(cleaned_row)
+
+        # 2. Append new rows using pandas concat
+        new_rows_df = pd.DataFrame(processed_rows)
+        df_updated = pd.concat([df, new_rows_df], ignore_index=True)
+
+        # 3. Save directly into session workbench
+        save_path = resolve_write_path(_project, _session_id, file_path)
+        _save_df(df_updated, save_path, delimiter=delimiter)
+
+        total_rows_after = len(df_updated)
+        appended_count = total_rows_after - initial_row_count
+        added_preview = df_updated.tail(appended_count)
+
+        return (
+            f"Successfully appended {appended_count} row(s) to '{save_path.name}':\n"
+            f"• Initial Row Count: {initial_row_count}\n"
+            f"• New Total Rows: {total_rows_after}\n"
+            f"• Saved To: '{save_path.name}'\n\n"
+            f"📋 Appended Rows Preview:\n"
+            f"{added_preview.to_string(index=True)}"
+        )
+
+    except Exception as e:
+        return f"Error appending rows to '{file_path}': {e!s}"

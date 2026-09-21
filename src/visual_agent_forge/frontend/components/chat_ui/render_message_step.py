@@ -80,7 +80,7 @@ def render_message_step(
                 if args:
                     ui.label("Input / Parameters:").classes("font-bold text-xs text-slate-600")
                     formatted_args = _format_json_or_text(args)
-                    ui.html(
+                    ui.markdown(
                         f'<pre class="w-full text-xs rounded bg-slate-800 text-slate-100 p-3 overflow-x-auto whitespace-pre font-mono m-0 max-w-full">{formatted_args}</pre>'
                     )
 
@@ -88,7 +88,7 @@ def render_message_step(
                 if output:
                     ui.label("Result / Output:").classes("font-bold text-xs text-slate-600 mt-1")
                     formatted_output = _format_json_or_text(output)
-                    ui.html(
+                    ui.markdown(
                         f'<pre class="w-full text-xs rounded bg-slate-900 text-emerald-400 p-3 overflow-x-auto whitespace-pre font-mono m-0 max-w-full">{formatted_output}</pre>'
                     )
 

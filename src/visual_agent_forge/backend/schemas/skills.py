@@ -5,6 +5,9 @@ class SkillMD(BaseModel):
     """ SKILL.md schema """
     name: str = Field(..., description="Display or profile name of the skill")
     description: str = Field(default="No description provided.", description="Brief summary of what the skill provides")
+    tools: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+    version: str = "1.0.0"
     instructions: str = Field(..., description="Full instruction content from SKILL.md body")
 
 

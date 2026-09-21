@@ -1,8 +1,30 @@
 import sys
-from contextlib import asynccontextmanager
 from pathlib import Path
-
 from dotenv import load_dotenv
+
+# ---------------------------------------------------------------------------
+# Level 1 & 2 Env Loading (Beim App-Start einmalig für den Prozess)
+# ---------------------------------------------------------------------------
+# 1. Level 1: User Home global fallback (~/.env)
+root_dir = Path(__file__).resolve().parent.parent.parent
+if str(root_dir) not in sys.path:
+    sys.path.insert(0, str(root_dir))
+
+user_home = Path.home()
+user_home_env = user_home / ".env"
+if user_home_env.is_file():
+    load_dotenv(dotenv_path=user_home_env, override=False)
+
+workspace = user_home / "VisualAgentForge"
+workspace.mkdir(parents=True, exist_ok=True)
+workspace_env = workspace / ".env"
+
+# 2. Level 2: App Root .env (VAF System-Einstellungen)
+if workspace_env.is_file():
+    load_dotenv(dotenv_path=workspace_env, override=True)
+
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from nicegui import app as nicegui_app
@@ -20,10 +42,6 @@ from visual_agent_forge.frontend.components.frontmatter_card import (
     FlexibleFrontmatterCard,
 )
 
-root_dir = Path(__file__).resolve().parent.parent.parent
-if str(root_dir) not in sys.path:
-    sys.path.insert(0, str(root_dir))
-
 from visual_agent_forge.backend.api.v1.router import api_router
 from visual_agent_forge.backend.core.database import close_all_engines
 from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
@@ -36,10 +54,9 @@ ollama_client = OllamaClient()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    load_dotenv()
-    workspace = Path.home() / "VisualAgentForge"
-    workspace.mkdir(parents=True, exist_ok=True)
+
     log_path = workspace / "log" / "vaf.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
     setup_logger(log_file=log_path)
     logger.info("Visual Agent Forge Backend starting up...")
     yield

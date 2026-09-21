@@ -51,40 +51,6 @@ def _fetch_recent_messages_with_telemetry(
     return list(db.execute(msg_stmt).all())
 
 
-def load_formatted_history(
-    db: Session,
-    session_id: str,
-    max_turns: int = 10
-) -> List[Dict[str, str]]:
-    """Exclusively for the LLM worker: Lightweight role/content format."""
-    records = _fetch_recent_messages_with_telemetry(db, session_id, max_turns)
-    formatted = []
-
-    for msg, _ in records:
-        if msg.role == "user" and msg.content:
-            formatted.append({"role": "user", "content": msg.content})
-
-        elif msg.role == "assistant":
-            text_content = msg.content
-            if not text_content and msg.steps_json:
-                try:
-                    steps = json.loads(msg.steps_json)
-                    for step in reversed(steps):
-                        if step.get("type") in ("content", "message", "response", "text") and step.get("content"):
-                            text_content = step.get("content")
-                            break
-                        elif isinstance(step, dict) and "output" in step:
-                            text_content = str(step["output"])
-                            break
-                except Exception:
-                    pass
-
-            if text_content:
-                formatted.append({"role": "assistant", "content": text_content})
-
-    return formatted
-
-
 def get_ui_session_history(
     db: Session,
     session_id: str,

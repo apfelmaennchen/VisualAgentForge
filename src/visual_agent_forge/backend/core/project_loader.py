@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
+from dotenv import dotenv_values
 from fastapi import Depends, Header
 from sqlalchemy import create_engine
 
@@ -31,10 +32,18 @@ def invalidate_key_cache() -> None:
     """Clears the key cache so newly created or updated projects are recognized immediately."""
     _KEY_CACHE.clear()
 
+def load_project_env_vars(project_path: Path) -> dict[str, str]:
+    """Liest die Level-3 .env-Datei eines Projekts als isoliertes Dictionary aus."""
+    env_file = project_path / ".env"
+    if env_file.is_file():
+        # dotenv_values liest die Datei als dict, ohne os.environ zu verändern
+        return {k: v for k, v in dotenv_values(env_file).items() if k and v is not None}
+    return {}
 
 def build_project_context(project_id: str, name: str, slug: str, raw_path: str) -> ProjectContext:
     """Constructs a ProjectContext object based on the provided path and configuration settings."""
     project_path = Path(raw_path).expanduser() if raw_path else Path.home() / "VisualAgentForge" / "projects" / slug
+    project_env = load_project_env_vars(project_path)
 
     return ProjectContext(
         id=project_id,
@@ -48,7 +57,58 @@ def build_project_context(project_id: str, name: str, slug: str, raw_path: str) 
         agents_dir=project_path / settings.AGENTS_DIRNAME,
         tasks_dir=project_path / settings.TASKS_DIRNAME,
         flows_dir=project_path / settings.FLOWS_DIRNAME,
+        env_vars=project_env,
     )
+# ToDo Introduce the .env concept throughout the project
+
+"""
+In ScriptStepHandler oder Subprozessen:
+Beim Ausführen von Python-Scripten oder Shell-Befehlen wird das gemergte Dict direkt an subprocess übergeben. 
+Der Hauptprozess bleibt sauber, aber das Skript sieht alle 3 Ebenen:
+
+import subprocess
+
+# In deinem ScriptStepHandler / Runner:
+env_for_script = project_ctx.get_merged_env()
+
+subprocess.run(
+    ["python", "script.py"],
+    cwd=project_ctx.path,
+    env=env_for_script,  # Subprozess erbt process env + Level-3 overrides
+    check=True
+)
+
+In Python-Tools / API-Clients:
+Tools greifen über project_ctx.get_env(...) auf ihre Keys zu, anstatt hart os.getenv(...) zu rufen:
+
+def custom_api_tool(_project: ProjectContext, query: str) -> str:
+    api_key = _project.get_env("MY_SERVICE_API_KEY")
+    if not api_key:
+        return "Error: MY_SERVICE_API_KEY is not set in project or global environment."
+        
+from contextlib import contextmanager
+import os
+
+@contextmanager
+def temporary_env(env_overrides: dict[str, str]):
+    original_env = {}
+    for key, value in env_overrides.items():
+        original_env[key] = os.environ.get(key)
+        os.environ[key] = value
+    try:
+        yield
+    finally:
+        for key, original_value in original_env.items():
+            if original_value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = original_value
+
+# Verwendung nur punktuell beim Aufruf der sturen Library:
+with temporary_env(project_ctx.env_vars):
+    third_party_lib.do_something()
+
+"""
 
 
 def resolve_project_from_key(x_api_key: str) -> ProjectContext:

@@ -105,7 +105,7 @@ Visual Agent Forge comes equipped with a comprehensive set of built-in tools. Ag
 
 Agents and tasks are defined declaratively using simple Markdown files with standard YAML frontmatter.
 
-Example Agent Template (`src/visual_agent_forge/templates/agents/researcher.md`):
+Example Agent Template (`src/visual_agent_forge/templates/dev_templates/agents`):
 
 ```yaml
 ---
@@ -128,7 +128,7 @@ You are a precise research agent. Use the web search tools to compile factual, w
 
 ## 💻 Developer Tools
 
-Includes utility tools like `src/visual_agent_forge/templates/scripts` to aggregate the codebase into single prompt contexts for LLM code reviews:
+Includes utility tools like `src/visual_agent_forge/templates/dev_templates/scripts` to aggregate the codebase into single prompt contexts for LLM code reviews:
 
 ```bash
 python scripts/py2prompt.py . --output codebase_summary.txt

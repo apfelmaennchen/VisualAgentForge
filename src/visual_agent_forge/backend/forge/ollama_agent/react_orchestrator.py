@@ -20,6 +20,9 @@ from typing import Any, Literal, Self
 import ollama
 from pydantic import BaseModel
 
+from visual_agent_forge.backend.forge.ollama_agent.history_to_ollama_messages import (
+    history_to_ollama_messages,
+)
 from visual_agent_forge.backend.forge.ollama_agent.phase_telemetry import (
     AgentTurnTelemetry,
     PhaseTelemetry,
@@ -250,8 +253,11 @@ class ReActOrchestrator:
             context_limit=self.options.get("num_ctx", 2048)
         )
 
-        # 1. Filter out previous/legacy system prompts from input message history
-        working_messages = [m for m in messages if m.get("role") != "system"]
+        # 1. Convert incoming UI step history into native Ollama chat messages
+        converted_messages = history_to_ollama_messages(messages)
+
+        # 2. Filter out previous/legacy system prompts from input message history
+        working_messages = [m for m in converted_messages if m.get("role") != "system"]
 
         active_tools_schemas = (
             self.tool_executor.schemas
@@ -261,7 +267,7 @@ class ReActOrchestrator:
 
         active_options = self.options
 
-        # 2. Prepend configured system instructions to the working context
+        # 3. Prepend configured system instructions to the working context
         if self.system_instructions:
             working_messages.insert(0, {"role": "system", "content": self.system_instructions})
 
@@ -459,7 +465,7 @@ class ReActOrchestrator:
         if self.response_format:
             clean_content, p2_telemetry = self._execute_phase_2_formatting(
                 working_messages=working_messages,
-                messages=messages,
+                messages=converted_messages,
                 active_options=active_options,
             )
 

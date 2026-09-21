@@ -5,8 +5,6 @@ Provides lazy-loaded OCR capabilities using PyMuPDF and RapidOCR (ONNX Runtime).
 """
 
 from pathlib import Path
-from typing import Optional
-
 
 class OCRService:
     def __init__(self, dpi: int = 150):
@@ -33,9 +31,9 @@ class OCRService:
 
     def extract_text_from_pdf_page(self, pdf_path: Path, page_num: int) -> str:
         """Extracts text from a single PDF page (1-indexed) via OCR."""
-        import fitz  # PyMuPDF
+        import pymupdf
 
-        doc = fitz.open(pdf_path)
+        doc = pymupdf.open(pdf_path)
         if page_num < 1 or page_num > len(doc):
             return ""
 
@@ -51,9 +49,9 @@ class OCRService:
 
     def extract_text_from_pdf(self, pdf_path: Path) -> str:
         """Extracts text from all pages of a PDF document using OCR."""
-        import fitz
+        import pymupdf
 
-        doc = fitz.open(pdf_path)
+        doc = pymupdf.open(pdf_path)
         full_text = []
 
         for page_idx in range(len(doc)):
