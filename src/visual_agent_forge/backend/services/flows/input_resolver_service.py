@@ -1,8 +1,7 @@
 """
 Visual Agent Forge - Input Resolver Service
-============================================
-Resolves dynamic Jinja2 inputs and references between flow steps,
-initial flow inputs, and execution context.
+===========================================
+Resolves input parameters and Jinja2 expressions for flow steps.
 
 License:        SPDX-License-Identifier: MIT
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -10,6 +9,8 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 
 from __future__ import annotations
 
+import ast
+import json
 from typing import Any
 from jinja2.sandbox import SandboxedEnvironment
 
@@ -17,71 +18,66 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.schemas.flows import FlowStep
 
 
-class InputResolverError(Exception):
-    """Raised when input resolution or template rendering fails."""
-    pass
-
-
 class InputResolverService:
-    """Service for evaluating step input dynamic references against previous step outputs and initial inputs."""
+    """Resolves step inputs by evaluating Jinja2 templates against flow state."""
 
-    def __init__(self, sandboxed_env: SandboxedEnvironment | None = None) -> None:
-        self.sandboxed_env = sandboxed_env or SandboxedEnvironment()
+    def __init__(self) -> None:
+        self.env = SandboxedEnvironment()
 
     def resolve_step_inputs(
         self,
         step: FlowStep,
         step_results: dict[str, Any],
-        initial_inputs: dict[str, Any] | None = None,
+        initial_inputs: dict[str, Any],
     ) -> dict[str, Any]:
         """
-        Resolves static and dynamic Jinja template expressions in step inputs.
+        Resolves Jinja expressions in step inputs using current execution state.
 
-        Supports:
-        - Flat top-level references: {{ topic }}
-        - Explicit initial input references: {{ initial_inputs.topic }} or {{ inputs.topic }}
-        - Previous step outputs: {{ steps.step_search }}
+        Jinja Context Scope:
+        - steps: Dict of previous step execution results.
+        - inputs: Dict of initial/iteration input parameters.
+        - **initial_inputs: Unpacked iteration & flow variables (e.g. topic, loop).
         """
-        initial_inputs = initial_inputs or {}
-        step_results = step_results or {}
+        if not step.inputs:
+            return {}
 
-        # Build context supporting both flat variables and explicit namespaces
-        context: dict[str, Any] = {
-            # Explicit namespaces
-            "initial_inputs": initial_inputs,
-            "inputs": initial_inputs,
+        # Unpack initial_inputs directly into context for top-level access (topic, loop, etc.)
+        context = {
             "steps": step_results,
-            # Unpack initial_inputs at root level for flat {{ topic }} access
-            **initial_inputs,
+            "inputs": initial_inputs,
+            **initial_inputs,  # <--- Macht {{ topic }} und {{ loop.index }} direkt verfügbar
         }
 
         resolved: dict[str, Any] = {}
-        for key, value in step.inputs.items():
-            resolved[key] = self._resolve_value(value, context)
+        for key, raw_val in step.inputs.items():
+            resolved[key] = self._resolve_value(raw_val, context)
 
         return resolved
 
-    def _resolve_value(self, value: Any, context: dict[str, Any]) -> Any:
-        """Recursively resolves nested data structures and Jinja2 template strings."""
-        if isinstance(value, str):
-            if "{{" in value or "{%" in value:
-                try:
-                    template = self.sandboxed_env.from_string(value)
-                    return template.render(**context)
-                except Exception as exc:
-                    logger.error(
-                        f"Failed to render input template string '{value}': {exc}",
-                        exc_info=True,
-                    )
-                    raise InputResolverError(
-                        f"Failed to render template expression '{value}': {exc}"
-                    ) from exc
-            return value
+    def _resolve_value(self, val: Any, context: dict[str, Any]) -> Any:
+        if isinstance(val, str) and "{{" in val and "}}" in val:
+            try:
+                template = self.env.from_string(val)
+                rendered = template.render(context).strip()
 
-        if isinstance(value, dict):
-            return {k: self._resolve_value(v, context) for k, v in value.items()}
+                # Try parsing rendered result if it represents a JSON/Python data structure
+                if (rendered.startswith("[") and rendered.endswith("]")) or (
+                    rendered.startswith("{") and rendered.endswith("}")
+                ):
+                    try:
+                        return json.loads(rendered)
+                    except Exception:
+                        try:
+                            return ast.literal_eval(rendered)
+                        except Exception:
+                            pass
+                return rendered
+            except Exception as err:
+                logger.warning(f"Failed to render Jinja expression '{val}': {err}")
+                return val
+        elif isinstance(val, dict):
+            return {k: self._resolve_value(v, context) for k, v in val.items()}
+        elif isinstance(val, list):
+            return [self._resolve_value(v, context) for v in val]
 
-        if isinstance(value, list):
-            return [self._resolve_value(v, context) for v in value]
-
-        return value
+        return val

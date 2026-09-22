@@ -33,7 +33,9 @@ class NodeDispatcher:
         context: FlowExecutionContext,
         resolved_inputs: dict[str, Any],
     ) -> Any:
-        """Dispatches step execution to the registered handler."""
+        """Dispatches step execution to the registered handler.
+        :rtype: Any
+        """
         handler = self._handlers.get(step.type)
         if not handler:
             raise ValueError(

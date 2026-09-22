@@ -42,6 +42,7 @@ from visual_agent_forge.backend.services.flows.step_handlers import (
     NodeDispatcher,
     ScriptStepHandler,
 )
+from visual_agent_forge.backend.services.flows.step_handlers.loop_handler import LoopStepHandler
 
 
 class FlowExecutorError(Exception):
@@ -105,6 +106,13 @@ class FlowExecutorService:
         self.dispatcher.register_handler(
             StepType.SCRIPT,
             ScriptStepHandler(script_exec_service=self.script_exec_service),
+        )
+        self.dispatcher.register_handler(
+            StepType.LOOP,
+            LoopStepHandler(
+                dispatcher=self.dispatcher,
+                input_resolver=self.input_resolver,
+            ),
         )
 
     def register_custom_handler(

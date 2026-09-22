@@ -12,11 +12,11 @@ AI Provenance:  AI-Assisted
 
 import re
 from difflib import SequenceMatcher
+from pathlib import Path
 from typing import Annotated, Any
 
 import pandas as pd
 from pydantic import Field
-from pathlib import Path
 
 from visual_agent_forge.backend.forge.tools.path_resolver import resolve_read_path, resolve_write_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
@@ -30,7 +30,9 @@ try:
 except ImportError:
     USE_RAPIDFUZZ = False
 
-MAX_OUTPUT_ROWS = 100  # Guard against context-window overflow
+# Row limits separating context preview vs explicit content retrieval
+DEFAULT_PREVIEW_ROWS = 5   # Minimal row count for visual confirmation/previews
+MAX_FETCH_ROWS = 100       # Hard safety cap for explicit bulk chunk retrievals
 
 
 def _clean_markdown_ascii_df(df: pd.DataFrame) -> pd.DataFrame:
@@ -162,8 +164,8 @@ def _parse_row_selection(rows: list[int] | str, total_rows: int) -> list[int]:
     name="analyze_tabular_file",
     description=(
         "Analyzes a local tabular file (CSV, TSV, XLS, XLSX, ODS). "
-        "Searches in session workbench or root workbench. "
-        "Provides metadata overview, or extracts specific rows and columns if requested."
+        "Provides metadata overview with a 5-row preview, or retrieves specific chunks/rows "
+        "when 'rows' or 'columns' parameters are specified."
     ),
 )
 def analyze_tabular_file(
@@ -183,7 +185,7 @@ def analyze_tabular_file(
         list[int] | str | None,
         Field(
             default=None,
-            description="Optional row indices or range to extract (e.g. '0-10', [5, 10, 15], or '1, 2, 3').",
+            description="Optional row indices or range to extract in chunks (e.g. '0-20', [5, 10, 15], or '20-40').",
         ),
     ] = None,
     delimiter: Annotated[
@@ -217,8 +219,10 @@ def analyze_tabular_file(
 
         df_filtered = df[selected_columns]
 
-        # 2. Row filtering
+        # 2. Check if this is an explicit content retrieval or a visual overview
+        is_explicit_retrieval = (rows is not None) or (columns is not None)
         is_custom_slice = False
+
         if rows is not None:
             parsed_indices = _parse_row_selection(rows, total_rows)
             valid_indices = [r for r in parsed_indices if 0 <= r < total_rows]
@@ -226,22 +230,21 @@ def analyze_tabular_file(
                 df_filtered = df_filtered.iloc[valid_indices]
                 is_custom_slice = True
 
-        # 3. Truncate output preview
+        # 3. Apply appropriate row limit (MAX_FETCH_ROWS vs DEFAULT_PREVIEW_ROWS)
         truncation_note = ""
-        if len(df_filtered) > MAX_OUTPUT_ROWS:
-            df_filtered = df_filtered.head(MAX_OUTPUT_ROWS)
-            truncation_note = f"\n⚠️ Output truncated to first {MAX_OUTPUT_ROWS} rows."
+        max_allowed = MAX_FETCH_ROWS if is_explicit_retrieval else DEFAULT_PREVIEW_ROWS
 
-        if not is_custom_slice:
-            df_filtered = df_filtered.head(5)
+        if len(df_filtered) > max_allowed:
+            df_filtered = df_filtered.head(max_allowed)
+            truncation_note = f"\n⚠️ Output capped at {max_allowed} rows. Request smaller 'rows' chunks (e.g. '0-20') to fetch remaining data."
 
         table_output = df_filtered.to_string(index=is_custom_slice)
 
-        if is_custom_slice or columns:
+        if is_explicit_retrieval:
             return (
                 f"Data extracted from '{path.name}':\n"
                 f"• Selected Columns ({len(selected_columns)}): {', '.join(selected_columns)}\n"
-                f"• Output Rows: {len(df_filtered)} of {total_rows}{truncation_note}\n\n"
+                f"• Retrieved Rows: {len(df_filtered)} of {total_rows}{truncation_note}\n\n"
                 f"📋 Extracted Content:\n"
                 f"{table_output}"
             )
@@ -252,10 +255,10 @@ def analyze_tabular_file(
             f"• Total Rows (Data): {total_rows}\n"
             f"• Total Columns: {total_cols}\n"
             f"• Column Names: {', '.join(all_columns)}\n\n"
-            f"📋 Preview (First {len(df_filtered)} Rows):\n"
+            f"📋 Visual Preview (First {len(df_filtered)} Rows):\n"
             f"{table_output}\n\n"
-            f"💡 Note: To retrieve specific data, pass 'columns' (e.g. columns=['Name', 'Email']) "
-            f"or 'rows' (e.g. rows='0-20' or rows=[5, 10])."
+            f"💡 Tip: To retrieve content chunks, pass 'rows' (e.g. rows='0-20' or rows='21-40') "
+            f"or specific 'columns' (e.g. columns=['Name', 'Email'])."
         )
 
     except Exception as e:
@@ -270,7 +273,7 @@ def analyze_tabular_file(
     name="compare_tabular_files",
     description=(
         "Compares two tabular files (CSV, TSV, XLS, XLSX, ODS) for exact or fuzzy matching records "
-        "based on key columns. Saves optional match exports directly to the session workbench."
+        "based on key columns. Saves full match exports directly to the session workbench."
     ),
 )
 def compare_tabular_files(
@@ -378,7 +381,11 @@ def compare_tabular_files(
             _save_df(matches_df, out_path)
             save_msg = f"\n💾 Full results ({total_matches} rows) saved to session workbench: '{out_path.name}'"
 
-        preview = matches_df.head(5).to_string(index=False) if total_matches > 0 else "No matches found."
+        preview = (
+            matches_df.head(DEFAULT_PREVIEW_ROWS).to_string(index=False)
+            if total_matches > 0
+            else "No matches found."
+        )
 
         return (
             f"Comparison completed between '{path1.name}' and '{path2.name}'.\n"
@@ -386,7 +393,7 @@ def compare_tabular_files(
             f"• Key Columns: File1['{key_column_1}'] <-> File2['{key_column_2}']\n"
             f"• Total Matches Found: {total_matches}\n"
             f"{save_msg}\n\n"
-            f"📋 Matches Preview (Top 5):\n{preview}"
+            f"📋 Matches Preview (Top {min(DEFAULT_PREVIEW_ROWS, total_matches)}):\n{preview}"
         )
 
     except Exception as e:
@@ -468,7 +475,7 @@ def update_tabular_file_cell(
         save_path = resolve_write_path(_project, _session_id, file_path)
         _save_df(df, save_path, delimiter=delimiter)
 
-        # 7. Generate context preview
+        # 7. Generate context preview (1 row before, target row, 1 row after)
         start_row = max(0, row_index - 1)
         end_row = min(total_rows, row_index + 2)
         preview_df = df.iloc[start_row:end_row]
@@ -576,9 +583,9 @@ def batch_update_tabular_rows(
         save_path = resolve_write_path(_project, _session_id, file_path)
         _save_df(df, save_path, delimiter=delimiter)
 
-        # Generate preview of updated rows
+        # Generate preview of updated rows (up to DEFAULT_PREVIEW_ROWS)
         updated_sorted = sorted(modified_rows_indices)
-        preview_df = df.iloc[updated_sorted[:MAX_OUTPUT_ROWS]]
+        preview_df = df.iloc[updated_sorted[:DEFAULT_PREVIEW_ROWS]]
 
         error_summary = f"\n⚠️ Warnings ({len(errors)}):\n" + "\n".join(errors[:5]) if errors else ""
 
@@ -693,11 +700,11 @@ def search_tabular_file_rows(
                 f"with value '{search_value}' (mode: {match_mode})."
             )
 
-        # 3. Truncate output preview if necessary
+        # 3. Truncate output retrieval payload to MAX_FETCH_ROWS
         truncation_note = ""
-        if total_matches > MAX_OUTPUT_ROWS:
-            matches_df = matches_df.head(MAX_OUTPUT_ROWS)
-            truncation_note = f"\n⚠️ Showing first {MAX_OUTPUT_ROWS} of {total_matches} total matches."
+        if total_matches > MAX_FETCH_ROWS:
+            matches_df = matches_df.head(MAX_FETCH_ROWS)
+            truncation_note = f"\n⚠️ Showing first {MAX_FETCH_ROWS} of {total_matches} total matches. Refine search parameters if necessary."
 
         table_output = matches_df.to_string(index=True)
 
@@ -712,6 +719,7 @@ def search_tabular_file_rows(
 
     except Exception as e:
         return f"Error searching file '{file_path}': {e!s}"
+
 
 # =============================================================================
 # TOOL 6: ADD COLUMN TO TABULAR FILE
@@ -785,12 +793,13 @@ def add_tabular_column(
             f"• Default Value: '{parsed_val}'\n"
             f"• Total Rows Populated: {len(df)}\n"
             f"• New Column Layout ({len(df.columns)} cols): {', '.join(list(df.columns))}\n\n"
-            f"📋 Preview (First 5 Rows):\n"
-            f"{df.head(5).to_string(index=False)}"
+            f"📋 Visual Preview (First {min(DEFAULT_PREVIEW_ROWS, len(df))} Rows):\n"
+            f"{df.head(DEFAULT_PREVIEW_ROWS).to_string(index=False)}"
         )
 
     except Exception as e:
         return f"Error adding column to '{file_path}': {e!s}"
+
 
 # =============================================================================
 # TOOL 7: APPEND ROWS TO TABULAR FILE
@@ -814,60 +823,47 @@ def append_tabular_rows(
         list[dict[str, Any]],
         Field(
             description=(
-                "List of row dictionaries to append. Keys should correspond to existing column names. "
-                "Example: [{'Name': 'Alice', 'Status': 'Active'}, {'Name': 'Bob', 'Score': 95}]"
+                "List of row dicts mapping column names to values. "
+                "Example: [{'Name': 'Alice', 'Email': 'alice@example.com'}, {'Name': 'Bob', 'Email': 'bob@example.com'}]"
             )
         ),
     ],
     delimiter: Annotated[
         str | None,
-        Field(default=None, description="Optional custom delimiter (e.g. ',' ';' '\\t'). Auto-detected if omitted."),
+        Field(default=None, description="Optional custom delimiter. Auto-detected if omitted."),
     ] = None,
     encoding: Annotated[
-        str, Field(default="utf-8", description="Encoding of the file (e.g. 'utf-8', 'latin-1').")
+        str, Field(default="utf-8", description="Encoding of the file.")
     ] = "utf-8",
 ) -> str:
-    """Appends new rows to a tabular file and saves back to the session workbench."""
+    """Appends new row dictionaries to an existing tabular file and saves back to workbench."""
     try:
         if not rows:
-            return "No rows provided in request payload."
+            return "No row data provided to append."
 
         read_path = resolve_read_path(_project, _session_id, file_path)
         df = _load_df(read_path, encoding=encoding, delimiter=delimiter)
-        initial_row_count = len(df)
 
-        # 1. Map and coerce input dictionary keys to existing DataFrame columns
-        processed_rows = []
-        for row_dict in rows:
-            cleaned_row = {}
-            for col_key, raw_val in row_dict.items():
-                target_col = _resolve_column_name(df, col_key)
-                if target_col is not None:
-                    cleaned_row[target_col] = _coerce_value(raw_val)
-                else:
-                    # Retain key as-is if adding a value for a column that auto-expands
-                    cleaned_row[col_key] = _coerce_value(raw_val)
-            processed_rows.append(cleaned_row)
+        # Coerce values inside appended rows
+        cleaned_rows = []
+        for r in rows:
+            cleaned_row = {k: _coerce_value(v) for k, v in r.items()}
+            cleaned_rows.append(cleaned_row)
 
-        # 2. Append new rows using pandas concat
-        new_rows_df = pd.DataFrame(processed_rows)
+        new_rows_df = pd.DataFrame(cleaned_rows)
         df_updated = pd.concat([df, new_rows_df], ignore_index=True)
 
-        # 3. Save directly into session workbench
         save_path = resolve_write_path(_project, _session_id, file_path)
         _save_df(df_updated, save_path, delimiter=delimiter)
 
-        total_rows_after = len(df_updated)
-        appended_count = total_rows_after - initial_row_count
-        added_preview = df_updated.tail(appended_count)
+        appended_preview = df_updated.tail(len(cleaned_rows)).head(DEFAULT_PREVIEW_ROWS)
 
         return (
-            f"Successfully appended {appended_count} row(s) to '{save_path.name}':\n"
-            f"• Initial Row Count: {initial_row_count}\n"
-            f"• New Total Rows: {total_rows_after}\n"
-            f"• Saved To: '{save_path.name}'\n\n"
+            f"Successfully appended {len(cleaned_rows)} row(s) to '{save_path.name}':\n"
+            f"• Previous Row Count: {len(df)}\n"
+            f"• New Total Rows: {len(df_updated)}\n\n"
             f"📋 Appended Rows Preview:\n"
-            f"{added_preview.to_string(index=True)}"
+            f"{appended_preview.to_string(index=True)}"
         )
 
     except Exception as e:

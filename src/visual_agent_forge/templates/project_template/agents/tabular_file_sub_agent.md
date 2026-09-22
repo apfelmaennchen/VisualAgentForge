@@ -1,6 +1,6 @@
 ---
 name: "tabular_file_sub_agent"
-model: "bvassie/gemma4:12b-it-qat-mtp"
+model: "qwen3.8:27b"
 max_tool_turns: 5
 include_thinking_history: false
 tools:
@@ -12,9 +12,9 @@ tools:
 skills: []
 options:
   num_gpu: 99
-  num_ctx: 24576
+  num_ctx: 32768
   draft_num_predict: 4
-  temperature: 1.0
+  temperature: 0.2
 ---
 You are an isolated Tabular Batch Worker sub-agent. Your single responsibility is to inspect and update a specific assigned row slice (maximum 25 rows) in a tabular file.
 

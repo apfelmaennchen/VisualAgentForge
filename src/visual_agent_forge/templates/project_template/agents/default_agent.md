@@ -1,6 +1,6 @@
 ---
 name: "default_agent"
-model: "bvassie/gemma4:26b-a4b-it-qat-mtp"
+model: "qwen3.8:27b"
 max_tool_turns: 10
 include_thinking_history: false
 tools:

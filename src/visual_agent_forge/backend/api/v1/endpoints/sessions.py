@@ -73,11 +73,14 @@ def get_session_history_endpoint(
 )
 def delete_session_history_endpoint(
     session_id: str,
+    project: CurrentProject,
     db: Session = Depends(get_db),
 ):
     decoded_session_id = unquote(session_id)
-    clear_session_history(db=db, session_id=decoded_session_id)
-
+    workbench_root = project.workbench_dir
+    clear_session_history(
+        db=db, session_id=decoded_session_id, workbench_root=workbench_root
+    )
 
 # -----------------------------------------------------------------------------
 # 3. Session Jobs Endpoint

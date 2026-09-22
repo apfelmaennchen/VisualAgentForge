@@ -4,20 +4,38 @@ Visual Agent Forge - Job Execution Service
 Central background worker for executing agent turns, managing stream sequencing,
 and persisting execution history to SQLite. Bypasses multi-turn history loading
 when executed in isolated mode (e.g. for flow steps).
+
+Thread Execution Architecture:
+-----------------------------
+To maintain UI responsiveness and enable parallel agent execution (e.g. concurrent
+chat sessions and multi-step flow loops), synchronous ReAct orchestrator iterations
+are offloaded to dedicated OS worker threads via `asyncio.to_thread()`.
+
+Cross-Thread Synchronization:
+- `threading.Event()` (cancel_event): Atomically signals cancellation intent from
+  the main asyncio loop down to the worker thread without lock contention.
+- `asyncio.run_coroutine_threadsafe()`: Dispatches streaming UI updates and event
+  bus broadcasts safely from the worker thread back to the main asyncio event loop.
+
+License:        SPDX-License-Identifier: MIT
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-import traceback
+import threading
 from pathlib import Path
 from typing import Any
 
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.job_broadcaster import broadcaster
+from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.ollama_agent.agent_factory import AgentFactory
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import JobContext
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
+    JobContext,
+)
 from visual_agent_forge.backend.forge.ollama_agent.stream_sequencer import (
     StreamSequencer,
 )
@@ -26,29 +44,48 @@ from visual_agent_forge.backend.models.chat import Base
 from visual_agent_forge.backend.services.db_services import (
     complete_turn_history,
     get_next_turn_index,
-    load_formatted_history,
-    save_user_prompt_turn,
     get_ui_session_history,
+    save_user_prompt_turn,
 )
 
+# Active background asyncio tasks indexed by their unique job_id
 RUNNING_TASKS: dict[str, asyncio.Task[Any]] = {}
 
 
 async def run_agent_worker(job_ctx: JobContext) -> Any:
-    """Executes an agent turn using a pre-validated JobContext object."""
-    job_id = job_ctx.job_id
-    RUNNING_TASKS[job_id] = asyncio.current_task()
-    loop = asyncio.get_running_loop()
-    cancel_requested = False
+    """
+    Executes an agent turn using a pre-validated JobContext payload.
 
-    def _execute():
+    Offloads blocking LLM inference and SQLite persistence to a dedicated OS thread
+    via `asyncio.to_thread()`, preventing event loop starvation during concurrent
+    multi-agent tasks or streaming chat turns.
+
+    :param job_ctx: Resolved context payload containing runtime parameters and project configuration.
+    :return: Final generated output payload (structured JSON dict or text content).
+    """
+    job_id: str = job_ctx.job_id
+    current_task: asyncio.Task[Any] | None = asyncio.current_task()
+    if current_task:
+        RUNNING_TASKS[job_id] = current_task
+
+    loop: asyncio.AbstractEventLoop = asyncio.get_running_loop()
+
+    # Thread-safe cancellation event shared between main asyncio task and worker thread
+    cancel_event = threading.Event()
+
+    def _execute() -> Any:
+        """
+        Synchronous worker body executed within a background OS thread.
+        Handles isolated database connections, ReAct orchestration, and streaming event delivery.
+        """
         db = get_session_by_path(job_ctx.project.db_path)
-        job_record = None
-        turn_id = None
+        job_record: AgentJob | None = None
+        turn_id: int | None = None
+
         try:
             Base.metadata.create_all(bind=db.get_bind())
 
-            # --- AUTO-CREATE OR UPDATE JOB RECORD IN DB ---
+            # --- 1. PERSIST/UPDATE AGENT JOB RECORD ---
             job_record = db.query(AgentJob).filter(AgentJob.id == job_id).first()
             if not job_record:
                 job_record = AgentJob(
@@ -63,18 +100,19 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 job_record.status = "started"
                 db.commit()
 
-            # 1. Fetch turn index and history
-            current_turn_index = get_next_turn_index(db, job_ctx.session_id)
+            # --- 2. PREPARE SESSION HISTORY & USER PROMPT ---
+            current_turn_index: int = get_next_turn_index(db, job_ctx.session_id)
 
             user_message: dict[str, Any] = {"role": "user", "content": job_ctx.prompt}
             if getattr(job_ctx, "images", None):
                 user_message["images"] = job_ctx.images
 
             if job_ctx.isolated:
-                messages = [user_message]
+                messages: list[dict[str, Any]] = [user_message]
             else:
-                # messages = load_formatted_history(db, job_ctx.session_id, max_turns=10)
-                messages = get_ui_session_history(db, session_id=job_ctx.session_id, max_turns=10)
+                messages = get_ui_session_history(
+                    db, session_id=job_ctx.session_id, max_turns=10
+                )
                 messages.append(user_message)
 
             turn_id = save_user_prompt_turn(
@@ -84,8 +122,8 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 prompt=job_ctx.prompt,
             )
 
-            # 2. Build Tool Context & Orchestrator
-            tool_context = {
+            # --- 3. INITIALIZE AGENT ORCHESTRATOR ---
+            tool_context: dict[str, Any] = {
                 "_work_dir": job_ctx.project.workbench_dir,
                 "_project": job_ctx.project,
                 "_session_id": job_ctx.session_id,
@@ -99,7 +137,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 response_format=job_ctx.response_format,
             )
 
-            # 3. Stream Execution
+            # --- 4. STREAM EXECUTION LOOP ---
             sequencer = StreamSequencer()
             stream_gen = orchestrator.run_turn_stream(
                 turn_index=current_turn_index,
@@ -107,17 +145,21 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 return_mode="history_only",
             )
 
-            return_payload = None
-            turn_telemetry = None
+            return_payload: Any = None
+            turn_telemetry: Any = None
 
             while True:
-                if cancel_requested:
-                    raise asyncio.CancelledError(f"Job {job_id} was cancelled during streaming.")
+                # Check for asynchronous cancellation requests signaled by main loop
+                if cancel_event.is_set():
+                    raise asyncio.CancelledError(
+                        f"Job {job_id} was cancelled during streaming."
+                    )
 
                 try:
                     event = next(stream_gen)
                     active_steps = sequencer.consume(event)
 
+                    # Safely schedule WebSocket broadcast onto main event loop from thread
                     asyncio.run_coroutine_threadsafe(
                         broadcaster.publish(
                             job_id,
@@ -126,15 +168,21 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                         loop,
                     )
 
-                except StopIteration as e:
-                    return_payload, turn_telemetry = e.value
+                except StopIteration as stop_event:
+                    # Capture final generator return tuple (payload, telemetry)
+                    if stop_event.value:
+                        return_payload, turn_telemetry = stop_event.value
                     break
 
-            # 4. Process Output Result
-            final_result = None
+            # --- 5. PARSE & STRUCTURE FINAL RESULT ---
+            final_result: Any = None
             if isinstance(return_payload, list) and len(return_payload) > 0:
                 last_msg = return_payload[-1]
-                raw_content = last_msg.get("content") if isinstance(last_msg, dict) else getattr(last_msg, "content", None)
+                raw_content = (
+                    last_msg.get("content")
+                    if isinstance(last_msg, dict)
+                    else getattr(last_msg, "content", None)
+                )
 
                 if isinstance(raw_content, (dict, list)):
                     final_result = raw_content
@@ -146,7 +194,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
             else:
                 final_result = return_payload
 
-            # 5. Finalize Sequencer & DB Record
+            # --- 6. FINALIZE SEQUENCER & UPDATE DATABASE ---
             final_steps = sequencer.finalize()
             if turn_telemetry:
                 sequencer.set_telemetry(turn_telemetry)
@@ -164,12 +212,13 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 job_record.result = final_result
                 db.commit()
 
-            telemetry_data = (
+            telemetry_data: dict[str, Any] | None = (
                 turn_telemetry.model_dump()
                 if hasattr(turn_telemetry, "model_dump")
                 else turn_telemetry
             )
 
+            # Broadcast completion event to listeners
             asyncio.run_coroutine_threadsafe(
                 broadcaster.publish(
                     job_id,
@@ -190,15 +239,18 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
             return final_result
 
         except asyncio.CancelledError:
-            print(f"[WORKER THREAD CANCELLED] Cleanly aborting job thread for '{job_id}'.")
+            logger.info(
+                f"[WORKER THREAD CANCELLED] Aborting job thread execution for '{job_id}'."
+            )
             raise
 
         except Exception as e:
-            if cancel_requested:
+            if cancel_event.is_set():
                 raise asyncio.CancelledError(f"Job {job_id} cancelled.")
 
-            print("[WORKER EXCEPTION] Error executing background worker:")
-            traceback.print_exc()
+            logger.exception(
+                f"[WORKER EXCEPTION] Unhandled error executing background job '{job_id}': {e}"
+            )
 
             try:
                 db.rollback()
@@ -207,35 +259,48 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                     job_record.error_message = str(e)
                     db.commit()
             except Exception as db_err:
-                print(f"[WORKER ERROR] Failed to persist error status: {db_err}")
+                logger.error(
+                    f"[WORKER ERROR] Failed to record error status for job '{job_id}': {db_err}"
+                )
 
             asyncio.run_coroutine_threadsafe(
                 broadcaster.publish(job_id, {"type": "error", "message": str(e)}),
                 loop,
             )
             asyncio.run_coroutine_threadsafe(
-                broadcaster.publish(job_id, {"type": "stop"}), loop
+                broadcaster.publish(job_id, {"type": "stop"}),
+                loop,
             )
             raise e
+
         finally:
             db.close()
 
     try:
-        return await loop.run_in_executor(None, _execute)
+        # Offload execution to thread pool; non-blocking for asyncio event loop
+        return await asyncio.to_thread(_execute)
 
     except asyncio.CancelledError:
-        cancel_requested = True
-        print(f"[WORKER CANCELLED] Job '{job_id}' execution cancelled.")
+        # Trigger thread-safe flag to interrupt active stream iteration inside worker thread
+        cancel_event.set()
+        logger.warning(f"[WORKER CANCELLED] Cancellation requested for Job '{job_id}'.")
+
         db_path = job_ctx.project.db_path
         if db_path:
             db = get_session_by_path(db_path)
             try:
                 job_record = db.query(AgentJob).filter(AgentJob.id == job_id).first()
-                if job_record and job_record.status not in ("completed", "error", "cancelled"):
+                if job_record and job_record.status not in (
+                    "completed",
+                    "error",
+                    "cancelled",
+                ):
                     job_record.status = "cancelled"
                     db.commit()
             except Exception as cancel_err:
-                print(f"[WORKER ERROR] Failed to record cancellation status: {cancel_err}")
+                logger.error(
+                    f"[WORKER ERROR] Failed to persist cancellation state for '{job_id}': {cancel_err}"
+                )
             finally:
                 db.close()
 

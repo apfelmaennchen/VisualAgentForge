@@ -6,7 +6,7 @@ steps:
   - id: websearch
     type: agent
     agent_id: default_agent
-    task_id: web_search_task
+    task_id: websearch_task
     inputs:
       topic: "{{ initial_inputs.topic }}"
 

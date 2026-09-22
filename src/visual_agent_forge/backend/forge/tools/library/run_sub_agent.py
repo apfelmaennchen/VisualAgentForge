@@ -7,6 +7,7 @@ the primary session stream.
 
 import json
 import re
+import uuid
 from pathlib import Path
 from typing import Annotated
 
@@ -106,8 +107,8 @@ async def run_sub_agent(
                     f"Checked absolute path and workbench location '{target_path}'."
                 )
 
-    # sub_session_id = f"{_session_id}:sub:{uuid.uuid4().hex[:8]}"
-    sub_session_id = f"{_session_id}/sub_agent"
+    sub_session_id = f"{_session_id}:sub:{uuid.uuid4().hex[:8]}"
+    # sub_session_id = f"{_session_id}/sub_agent"
 
     # Resolve unified JobContext via Factory
     job_ctx = JobExecutionFactory.resolve_job(
