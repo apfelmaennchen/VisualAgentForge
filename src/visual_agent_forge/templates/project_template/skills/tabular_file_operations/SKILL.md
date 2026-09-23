@@ -74,5 +74,5 @@ instructions: |
 ---
 
 ### Scenario 5: Multi-Field & Single-File Deduplication
-* **Two-File Comparison:** Delegate matching to `compare_tabular_files(file1_path=..., file2_path=..., match_fields=["col1", "col2"], match_mode="fuzzy")`.
-* **Single-File Deduplication:** Run `compare_tabular_files` with `file1_path` and `file2_path` set to the same file. Ignore self-matches where `row_index_A == row_index_B`, and record duplicate group IDs using `batch_update_tabular_rows`.
+* **Two-File Comparison:** Delegate matching to `compare_tabular_files(file_path_1=..., file_path_2=..., key_column_1="col_a", key_column_2="col_b", match_mode="fuzzy")`.
+* **Single-File Deduplication:** Run `compare_tabular_files` with `file_path_1` and `file_path_2` set to the same file. Ignore self-matches where `file1_row == file2_row`, and record duplicate group IDs using `batch_update_tabular_rows`.

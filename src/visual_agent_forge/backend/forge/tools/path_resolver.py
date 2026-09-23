@@ -201,6 +201,27 @@ def resolve_write_path(_project: ProjectContext, _session_id: str, file_path: st
     return target
 
 
+def copy_on_write_path(_project: ProjectContext, _session_id: str, source: Path) -> Path:
+    """Where to save a changed version of `source`: in place if it belongs
+    to the session, otherwise a copy with the same name in the session
+    folder. Files of parent sessions, the workbench root (shared inputs,
+    possibly used by parallel loop iterations) and the knowledge folder are
+    never modified. Later reads by name find the session's copy first."""
+    own_dir = session_dir(_project, _session_id, create=True)
+    if source.resolve().is_relative_to(own_dir):
+        return source
+    return own_dir / source.name
+
+
+def session_output_path(_project: ProjectContext, _session_id: str, filename: str) -> Path:
+    """A new output file (e.g. an export) in the session folder; an existing
+    file of the same name in the session folder is replaced."""
+    name = safe_filename(filename, fallback="")
+    if not name:
+        raise PermissionError(f"Invalid file name '{filename}'.")
+    return session_dir(_project, _session_id, create=True) / name
+
+
 def unique_path(directory: Path, filename: str) -> Path:
     """directory/filename, or directory/name_1.ext, name_2.ext... if taken."""
     target = directory / filename
