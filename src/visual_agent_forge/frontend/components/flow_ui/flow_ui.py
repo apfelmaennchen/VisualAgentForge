@@ -18,6 +18,11 @@ from typing import Any
 
 from nicegui import Client, background_tasks, ui
 
+from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
+from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
+    new_flow_text,
+    slugify,
+)
 from visual_agent_forge.frontend.components.flow_ui.flow_run_store import (
     FlowRunStore,
     RunView,
@@ -92,6 +97,8 @@ class FlowUI:
         self._last_version: int = -1
         self._cards: dict[str, StepCard] = {}
         self._last_status: FlowRunStatus | None = None
+        self.mode = "run"  # "run" | "edit"
+        self.editor: FlowEditor | None = None
 
         # UI references
         self.flow_select: ui.select | None = None
@@ -107,6 +114,10 @@ class FlowUI:
         self.status_badge: ui.badge | None = None
         self.status_label: ui.label | None = None
         self.error_label: ui.label | None = None
+        self.mode_toggle: ui.toggle | None = None
+        self.run_box: ui.column | None = None
+        self.edit_box: ui.column | None = None
+        self.run_controls: ui.row | None = None
 
     # --- lifecycle ---------------------------------------------------------
 
@@ -427,10 +438,122 @@ class FlowUI:
             )
 
     async def _on_flow_changed(self, e: Any) -> None:
-        if e.value and e.value != self.flow_id:
-            self.flow_id = e.value
-            self.inputs = {}
-            await self._load_flow()
+        if not e.value or e.value == self.flow_id:
+            return
+        if not await self._confirm_discard():
+            self.flow_select.set_value(self.flow_id)
+            return
+        self.flow_id = e.value
+        self.inputs = {}
+        await self._load_flow()
+        if self.mode == "edit":
+            await self._open_editor()
+
+    # --- edit mode ---------------------------------------------------------
+
+    async def _confirm_discard(self) -> bool:
+        if not (self.editor and self.editor.dirty):
+            return True
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3"):
+            ui.label(f"Discard unsaved changes to {self.editor.flow.file_name}?").classes("text-sm")
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Keep editing", on_click=lambda: dialog.submit(False)).props("flat")
+                ui.button("Discard", on_click=lambda: dialog.submit(True)).props("color=negative")
+        result = await dialog
+        dialog.delete()
+        if result:
+            self.editor = None
+        return bool(result)
+
+    async def _on_mode_changed(self, e: Any) -> None:
+        if e.value == self.mode:
+            return
+        if e.value == "run" and not await self._confirm_discard():
+            self.mode_toggle.set_value("edit")
+            return
+        self.mode = e.value
+        if self.mode == "edit":
+            await self._open_editor()
+        self._apply_mode()
+
+    def _apply_mode(self) -> None:
+        editing = self.mode == "edit"
+        for element, visible in (
+            (self.run_box, not editing),
+            (self.run_controls, not editing),
+            (self.edit_box, editing),
+        ):
+            if element:
+                element.set_visibility(visible)
+
+    async def _open_editor(self) -> None:
+        if not self.edit_box:
+            return
+        self.edit_box.clear()
+        info = self.flows.get(self.flow_id) if self.flow_id else None
+        if info is None:
+            with self.edit_box:
+                ui.label("No flow selected.").classes("text-xs text-slate-500 italic")
+            return
+        self.editor = FlowEditor(self.api_client, info, on_saved=self._after_save)
+        err = await self.editor.load()
+        with self.edit_box:
+            if err:
+                ui.label(f"Cannot edit {info.file_name}: {err}").classes("text-xs text-rose-600")
+                return
+            self.editor.render()
+
+    async def _after_save(self) -> None:
+        """The file changed: reload definitions so the run view uses them."""
+        flows, err = await self.api_client.flows.list()
+        if not err:
+            self.flows = {f.id: f for f in flows or []}
+            if self.flow_select:
+                self.flow_select.set_options({f.id: f.name for f in self.flows.values()})
+                self.flow_select.set_value(self.flow_id)
+            if self.editor and self.flow_id in self.flows:
+                self.editor.flow = self.flows[self.flow_id]
+            self._build_flow()
+            self._dirty = True
+
+    async def _on_refresh(self) -> None:
+        if not await self._confirm_discard():
+            return
+        await self.refresh_flows()
+        if self.mode == "edit":
+            await self._open_editor()
+
+    async def new_flow(self) -> None:
+        if not await self._confirm_discard():
+            return
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[320px]"):
+            ui.label("New flow").classes("text-sm font-bold")
+            name = ui.input("Name", placeholder="e.g. Invoice processing").props("dense outlined autofocus")
+            file_label = ui.label("").classes("text-[10px] font-mono text-slate-500")
+            name.on_value_change(lambda e: file_label.set_text(f"flows/{slugify(e.value)}.md" if e.value else ""))
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
+                ui.button("Create", on_click=lambda: dialog.submit(name.value)).props("color=primary")
+        flow_name = await dialog
+        dialog.delete()
+        slug = slugify(flow_name or "")
+        if not slug:
+            return
+        if slug in self.flows:
+            ui.notify(f"A flow '{slug}' already exists.", color="warning")
+            return
+        _, err = await self.api_client.files.save_file_content(
+            "flows", f"{slug}.md", new_flow_text(flow_name.strip())
+        )
+        if err:
+            ui.notify(f"Could not create flow: {err}", color="negative")
+            return
+        self.flow_id = slug
+        await self.refresh_flows()
+        self.mode = "edit"
+        self.mode_toggle.set_value("edit")
+        await self._open_editor()
+        self._apply_mode()
 
     async def _on_run_changed(self, e: Any) -> None:
         if e.value != self.execution_id:
@@ -447,21 +570,62 @@ class FlowUI:
         ui.timer(0.2, self._tick)
 
         with ui.column().classes("w-full h-full p-0 gap-1.5 flex-col items-stretch"):
-            # --- TOP CONTROL BAR ---
-            with ui.row().classes(
-                "w-full items-center bg-slate-100 p-2 rounded-lg border border-slate-200 "
-                "gap-2 shadow-xs flex-none flex-nowrap"
-            ):
-                self.flow_select = ui.select(
-                    options={}, label="Flow", on_change=self._on_flow_changed
-                ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[140px]")
+            self._render_top_bar()
 
+            # --- RUN MODE ---
+            self.run_box = ui.column().classes("w-full gap-1.5 p-0 items-stretch")
+            with self.run_box:
+                with ui.column().classes(
+                    "w-full h-[calc(100vh-230px)] overflow-y-auto p-3 bg-slate-50 "
+                    "border border-slate-200 rounded-lg gap-3 items-stretch"
+                ):
+                    with ui.card().classes("w-full p-3 gap-1 shadow-xs"):
+                        self.header_box = ui.column().classes("w-full gap-1")
+                    with ui.expansion("INPUTS", icon="tune", value=True).classes(
+                        "w-full border border-slate-200 rounded-lg bg-white text-xs font-bold "
+                        "text-slate-700 shadow-xs"
+                    ):
+                        self.inputs_box = ui.column().classes("w-full gap-2 p-2 font-normal")
+                    self.steps_box = ui.column().classes("w-full gap-2 items-stretch")
+
+                with ui.row().classes(
+                    "w-full items-center gap-2 bg-white p-2 border border-slate-300 rounded-lg "
+                    "shadow-xs flex-none no-wrap"
+                ):
+                    self.status_badge = ui.badge("no run", color="grey-6")
+                    self.status_label = ui.label("").classes("text-xs text-slate-600 truncate")
+                    self.error_label = ui.label("").classes("text-xs text-rose-600 truncate flex-1")
+
+            # --- EDIT MODE ---
+            self.edit_box = ui.column().classes("w-full gap-1.5 p-0 items-stretch")
+
+        self._apply_mode()
+        self._update_controls()
+
+    def _render_top_bar(self) -> None:
+        with ui.row().classes(
+            "w-full items-center bg-slate-100 p-2 rounded-lg border border-slate-200 "
+            "gap-2 shadow-xs flex-none flex-nowrap"
+        ):
+            self.flow_select = ui.select(
+                options={}, label="Flow", on_change=self._on_flow_changed
+            ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[140px]")
+            with self.flow_select.add_slot("append"):
+                ui.button(icon="add_circle", on_click=self.new_flow).props(
+                    "flat round dense color=primary size=sm"
+                ).tooltip("New flow").on("click.stop", lambda: None)
+
+            self.mode_toggle = ui.toggle(
+                {"run": "Run", "edit": "Edit"}, value=self.mode, on_change=self._on_mode_changed
+            ).props("dense no-caps toggle-color=primary").classes("flex-none")
+
+            self.run_controls = ui.row().classes("items-center gap-2 flex-1 no-wrap")
+            with self.run_controls:
                 self.run_select = ui.select(
                     options={}, label="Run", on_change=self._on_run_changed
                 ).props("dense options-dense outlined bg-white clearable").classes(
                     "flex-1 min-w-[150px]"
                 )
-
                 with ui.row().classes(
                     "items-center gap-0.5 bg-white border border-slate-300 rounded-md p-1 "
                     "shadow-xs flex-none"
@@ -480,31 +644,7 @@ class FlowUI:
                 self.step_mode = ui.checkbox("Step mode").props("dense").classes(
                     "text-xs flex-none"
                 ).tooltip("Pause after every step")
-                ui.button(icon="refresh", on_click=self.refresh_flows).props(
-                    "flat round dense color=grey-7"
-                ).tooltip("Reload flows")
 
-            # --- FEED ---
-            with ui.column().classes(
-                "w-full h-[calc(100vh-230px)] overflow-y-auto p-3 bg-slate-50 "
-                "border border-slate-200 rounded-lg gap-3 items-stretch"
-            ):
-                with ui.card().classes("w-full p-3 gap-1 shadow-xs"):
-                    self.header_box = ui.column().classes("w-full gap-1")
-                with ui.expansion("INPUTS", icon="tune", value=True).classes(
-                    "w-full border border-slate-200 rounded-lg bg-white text-xs font-bold "
-                    "text-slate-700 shadow-xs"
-                ):
-                    self.inputs_box = ui.column().classes("w-full gap-2 p-2 font-normal")
-                self.steps_box = ui.column().classes("w-full gap-2 items-stretch")
-
-            # --- STATUS BAR ---
-            with ui.row().classes(
-                "w-full items-center gap-2 bg-white p-2 border border-slate-300 rounded-lg "
-                "shadow-xs flex-none no-wrap"
-            ):
-                self.status_badge = ui.badge("no run", color="grey-6")
-                self.status_label = ui.label("").classes("text-xs text-slate-600 truncate")
-                self.error_label = ui.label("").classes("text-xs text-rose-600 truncate flex-1")
-
-        self._update_controls()
+            ui.button(icon="refresh", on_click=self._on_refresh).props(
+                "flat round dense color=grey-7"
+            ).tooltip("Reload flows")

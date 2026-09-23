@@ -171,7 +171,13 @@ pub/sub, like `SessionJobStore`) → render components.
 
 1. **Flow library:** flows from `flows/*.md` with description and recent runs.
    *Run* opens the start form generated from `inputs:`.
-2. **Hybrid editor (cards ⇄ `.md`)**, modelled on `FlexibleFrontmatterCard`:
+2. **Hybrid editor (cards ⇄ `.md`)**, modelled on `FlexibleFrontmatterCard`
+   (**status: first version done**: `FrontmatterDocument` core shared with the
+   agent card, Run/Edit toggle and "new flow" in the flow view, cards for
+   header and steps incl. nested loop steps, agent/task/script selectors,
+   inputs editor with "add task variables", up/down/delete, source view in a
+   splitter, live validation per card, save/revert. Not yet: drag & drop,
+   declared flow `inputs:` (M2), condition/hitl cards (M2/M3)):
    - One card per step, one card for the flow header and inputs.
    - Card fields are selectors wherever possible: agent and task pickers list
      the project's `agents/*.md` and `tasks/*.md`; step type, loop mode, etc.
