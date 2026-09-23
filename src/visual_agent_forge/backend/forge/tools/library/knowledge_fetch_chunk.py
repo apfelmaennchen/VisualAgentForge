@@ -1,69 +1,56 @@
-from typing import Annotated, Any
+"""
+Visual Agent Forge - Knowledge Base Tool: Fetch Chunk
+=====================================================
+Full text of one chunk found by knowledge_search, with the IDs of its
+neighbours for reading on.
+
+License:        SPDX-License-Identifier: MIT
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
 
 from pydantic import Field
 
-from visual_agent_forge.backend.core.database import get_session_by_path
+from visual_agent_forge.backend.forge.tools.library.knowledge_search import clamp, with_knowledge
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.knowledge.knowledge_service import (
-    KnowledgeService,
-)
 
 
 @ollama_tool(
     name="knowledge_fetch_chunk",
     description=(
-        "Retrieve the content of a specific document chunk along with metadata and IDs of adjacent chunks "
-        "(previous/next) for dynamic context expanding. "
-        "To get a broader context, call knowledge_fetch_context_window."
-    )
+        "Returns the full text of one knowledge chunk (by chunk_id from knowledge_search) "
+        "and the IDs of the previous/next chunk. For more context use "
+        "knowledge_fetch_context_window."
+    ),
 )
 def knowledge_fetch_chunk(
     _project: ProjectContext,
-    chunk_id: Annotated[int, Field(description="The unique numeric ID of the chunk to retrieve.")],
-    max_chars: Annotated[int, Field(default=4000, description="Maximum character limit for the retrieved text.")] = 4000,
+    chunk_id: Annotated[int, Field(description="Chunk ID from knowledge_search")],
+    max_chars: Annotated[int, Field(default=4000, description="Maximum characters (500-20000)")] = 4000,
 ) -> str:
+    limit = clamp(max_chars, 500, 20_000, 4000)
+    data = with_knowledge(_project, lambda s: s.fetch_chunk_with_neighbors(int(chunk_id)))
+    if not data:
+        return f"No chunk with ID {chunk_id}. Use knowledge_search to find chunk IDs."
 
-    db_path = _project.db_path
-
-    try:
-        session = get_session_by_path(db_path)
-        try:
-            service = KnowledgeService(db_session=session)
-            data = service.fetch_chunk_with_neighbors(chunk_id)
-        finally:
-            session.close()
-
-        if not data:
-            return f"No chunk found with ID {chunk_id}."
-
-        chunk = data["chunk"]
-        prev_row = data["prev"]
-        next_row = data["next"]
-
-        # Formatting Neighbor Infos
-        prev_info = f"{prev_row['id']} ({prev_row['header_path']})" if prev_row else "None (Beginning of file)"
-        next_info = f"{next_row['id']} ({next_row['header_path']})" if next_row else "None (End of file)"
-
-        content = chunk["content"] or ""
-        truncated_content = content[:max_chars] if content else ""
-
-        # Formatting Output for LLM
-        result = (
-            f"=== CHUNK {chunk['id']} METADATA ===\n"
-            f"Document: {chunk['file_path']}\n"
-            f"Header Path: {chunk['header_path']}\n"
-            f"Position: Chunk {chunk['chunk_index'] + 1}\n"
-            f"Previous Chunk ID: {prev_info}\n"
-            f"Next Chunk ID: {next_info}\n"
-            f"-----------------------------------\n\n"
-            f"{truncated_content}"
-        )
-
-        if len(content) > max_chars:
-            result += f"\n\n[Content truncated at {max_chars} characters...]"
-
-        return result
-
-    except Exception as e:
-        return f"Failed to fetch chunk content: {e!s}"
+    chunk, previous, following = data["chunk"], data["prev"], data["next"]
+    previous_info = f"{previous['id']} ({previous['header_path']})" if previous else "none (start of file)"
+    next_info = f"{following['id']} ({following['header_path']})" if following else "none (end of file)"
+    content = chunk["content"] or ""
+    result = (
+        f"=== CHUNK {chunk['id']} ===\n"
+        f"Document: {chunk['file_path']}\n"
+        f"Section: {chunk['header_path']}\n"
+        f"Position: chunk {chunk['chunk_index'] + 1}\n"
+        f"Previous chunk: {previous_info}\n"
+        f"Next chunk: {next_info}\n"
+        f"-----------------------------------\n\n"
+        f"{content[:limit]}"
+    )
+    if len(content) > limit:
+        result += f"\n\n[Text cut after {limit} characters]"
+    return result

@@ -208,8 +208,9 @@ def resolve_tools(
 
     resolved: list[Callable] = []
     for tool_name in requested_tools:
-        clean_name = tool_name.strip()
-        if clean_name in tools_map:
+        # ".py" suffix: older agent files used the module name "run_sub_agent.py"
+        clean_name = tool_name.strip().removesuffix(".py")
+        if clean_name in tools_map and tools_map[clean_name] not in resolved:
             resolved.append(tools_map[clean_name])
 
     return resolved if resolved else None

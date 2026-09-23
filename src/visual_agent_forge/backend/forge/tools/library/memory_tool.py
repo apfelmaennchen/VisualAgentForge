@@ -1,90 +1,108 @@
-# This is a prototype / proof of concept, not yet fully implemented
-# key/value pairs are stored per session
-from typing import Annotated, Any
+"""
+Visual Agent Forge - Memory Tools
+=================================
+Let agents remember facts within a session (key/value). A fact is shared
+by all agents of the session, or private to the storing agent.
+
+License:        SPDX-License-Identifier: MIT
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Annotated, TypeVar
 
 from pydantic import Field
 
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.memory_service import MemoryService
+from visual_agent_forge.backend.services.memory_service import SHARED, MemoryService
+
+MAX_KEY_CHARS = 200
+MAX_VALUE_CHARS = 20_000
+
+T = TypeVar("T")
 
 
-def _get_memory_service(project: ProjectContext) -> MemoryService:
-    """Helper to instantiate MemoryService from the active project context."""
-    db_path = project.db_path
-    if not db_path:
-        raise ValueError("No 'db_path' found in active project context.")
+def _with_memory(project: ProjectContext, action: Callable[[MemoryService], T]) -> T:
+    """Runs `action` with a MemoryService on its own DB session (closed afterwards)."""
+    if not project.db_path:
+        raise ValueError("The project has no database.")
+    db = get_session_by_path(project.db_path)
+    try:
+        return action(MemoryService(db_session=db))
+    finally:
+        db.close()
 
-    db_session = get_session_by_path(db_path)
-    return MemoryService(db_session=db_session)
+
+def _clean_key(key: str) -> str:
+    value = str(key or "").strip()
+    if not value:
+        raise ValueError("The key must not be empty.")
+    if len(value) > MAX_KEY_CHARS:
+        raise ValueError(f"The key is longer than {MAX_KEY_CHARS} characters.")
+    return value
+
 
 @ollama_tool(
     name="memory_store_fact",
-    description="Store an important fact or preference in memory.",
+    description=(
+        "Stores a fact or preference for this session under a short key (overwrites the "
+        "old value). Shared facts are visible to all agents of the session, private ones "
+        "only to you."
+    ),
 )
 def memory_store_fact(
-        _project: ProjectContext,
-        key: Annotated[str, Field(description="A short descriptive key.")],
-        value: Annotated[str, Field(description="The information to remember.")],
-        is_private: Annotated[
-            bool, Field(description="If true, only this agent can see the fact. Default false (shared).")] = False,
-        _session_id: str = "default_session",
-        _agent_id: str = "shared",
+    _project: ProjectContext,
+    key: Annotated[str, Field(description="Short descriptive key, e.g. 'customer_name'")],
+    value: Annotated[str, Field(description="The information to remember")],
+    is_private: Annotated[
+        bool, Field(default=False, description="True: only you can read it; default shared")
+    ] = False,
+    _session_id: str = "default_session",
+    _agent_id: str = SHARED,
 ) -> str:
-    try:
-        service = _get_memory_service(_project)
-        target_agent = _agent_id if is_private else "shared"
+    clean_key = _clean_key(key)
+    text = str(value)
+    if len(text) > MAX_VALUE_CHARS:
+        raise ValueError(f"The value is longer than {MAX_VALUE_CHARS:,} characters; store a summary instead.")
+    owner = _agent_id if is_private and _agent_id else SHARED
+    _with_memory(_project, lambda m: m.store_fact(_session_id, clean_key, text, agent_id=owner))
+    return f"Stored '{clean_key}' ({'private' if owner != SHARED else 'shared'})."
 
-        service.store_fact(
-            session_id=_session_id,
-            key=key,
-            value=value,
-            agent_id=target_agent
-        )
-        scope_str = "private" if is_private else "shared"
-        return f"Successfully stored '{key}' in {scope_str} memory."
-    except Exception as e:
-        return f"Failed to store memory: {e!s}"
 
 @ollama_tool(
     name="memory_retrieve_fact",
     description=(
-            "Retrieve a specific fact from your memory using its key. "
-            "If you cannot remember a key, use the 'memory_list_keys' tool to see all stored keys."
+        "Reads a stored fact by its key (your private value first, then the shared one). "
+        "Use memory_list_keys if you do not know the key."
     ),
 )
-
-# TODO Add agent_id to retrieve private and shared facts
 def memory_retrieve_fact(
-        _project: ProjectContext,
-        key: Annotated[str, Field(description="The key of the memory to retrieve.")],
-        _session_id: str = "default_session",
+    _project: ProjectContext,
+    key: Annotated[str, Field(description="Key of the fact")],
+    _session_id: str = "default_session",
+    _agent_id: str = SHARED,
 ) -> str:
-    try:
-        service = _get_memory_service(_project)
-        val = service.retrieve_fact(session_id=_session_id, key=key)
-        if val is None:
-            return f"No memory found for key '{key}'."
-        return str(val)
-    except Exception as e:
-        return f"Failed to retrieve memory: {e!s}"
+    clean_key = _clean_key(key)
+    value = _with_memory(_project, lambda m: m.retrieve_fact(_session_id, clean_key, agent_id=_agent_id))
+    if value is None:
+        return f"Nothing stored under '{clean_key}'. Use memory_list_keys to see the stored keys."
+    return value
 
 
-# TODO Make sure that without agent_id only shared keys are returned
 @ollama_tool(
     name="memory_list_keys",
-    description="List all available keys in your memory so you know what you have stored.",
+    description="Lists the keys of all facts you can read in this session (shared and your private ones).",
 )
 def memory_list_keys(
-        _project: ProjectContext,
-        _session_id: str = "default_session",
+    _project: ProjectContext,
+    _session_id: str = "default_session",
+    _agent_id: str = SHARED,
 ) -> str:
-    try:
-        service = _get_memory_service(_project)
-        keys = service.list_keys(session_id=_session_id)
-        if not keys:
-            return "Memory is currently empty."
-        return f"Stored keys: {', '.join(keys)}"
-    except Exception as e:
-        return f"Failed to list memory keys: {e!s}"
+    keys = _with_memory(_project, lambda m: m.list_keys(_session_id, agent_id=_agent_id))
+    if not keys:
+        return "No facts stored in this session yet."
+    return "Stored keys: " + ", ".join(f"{k} (private)" if private else k for k, private in keys)

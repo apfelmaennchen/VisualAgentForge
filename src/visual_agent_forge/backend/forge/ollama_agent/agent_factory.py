@@ -72,6 +72,9 @@ class AgentFactory:
         # Fallback for agent_id if not explicitly provided in call
         resolved_agent_id = agent_id or agent.id
 
+        # The skill tools only load skills assigned to this agent
+        tool_context = {**(tool_context or {}), "_allowed_skills": list(agent.skills or [])}
+
         # Instantiate and return the ReActOrchestrator object
         return ReActOrchestrator(
             model=agent.model,

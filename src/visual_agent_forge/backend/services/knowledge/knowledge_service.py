@@ -12,6 +12,15 @@ from visual_agent_forge.config import settings
 from visual_agent_forge.backend.core.database import quantize_to_int8
 
 
+def normalize_sub_path(sub_path: str) -> str:
+    """'docs/guides', './docs/guides/', 'knowledge/docs/guides' -> 'docs/guides/'
+    (chunk paths are stored relative to the knowledge folder)."""
+    parts = [p for p in Path(str(sub_path).replace("\\", "/")).parts if p not in (".", "/")]
+    if parts and parts[0] == settings.KNOWLEDGE_DIRNAME:
+        parts = parts[1:]
+    return "/".join(parts) + "/" if parts else ""
+
+
 class KnowledgeService:
     def __init__(
             self,
@@ -22,8 +31,16 @@ class KnowledgeService:
         self.db = db_session
         self.embedding_model = embedding_model
         self.embedding_dim = embedding_dim
+        self._ingestor: KnowledgeIngestor | None = None
 
-        self.ingestor = KnowledgeIngestor(db_session)
+    @property
+    def ingestor(self) -> KnowledgeIngestor:
+        """Created on first use: it loads the chunker's tokenizer, which
+        searching and reading chunks do not need (and which may have to be
+        downloaded)."""
+        if self._ingestor is None:
+            self._ingestor = KnowledgeIngestor(self.db)
+        return self._ingestor
 
     def _get_embedding(self, text_input: str) -> List[float]:
         response = ollama.embed(model=self.embedding_model, input=text_input)
@@ -50,9 +67,13 @@ class KnowledgeService:
         embedding = self._get_embedding(query)
         embedding_bytes = quantize_to_int8(embedding)
 
-        # Pre-filter directly inside the CTEs using the auxiliary file_path column
-        path_condition_vec = "AND file_path LIKE :path_filter" if sub_path else ""
-        path_condition_fts = "AND file_path LIKE :path_filter" if sub_path else ""
+        # Sub-folder filter. vec0 metadata columns only support comparisons in
+        # a KNN query (LIKE is rejected), so the prefix becomes a range
+        # [prefix, prefix-with-last-char+1) that sqlite-vec applies *before*
+        # picking the k nearest chunks. FTS uses an escaped LIKE.
+        sub_path = normalize_sub_path(sub_path) if sub_path else None
+        path_condition_vec = "AND file_path >= :path_lo AND file_path < :path_hi" if sub_path else ""
+        path_condition_fts = "AND file_path LIKE :path_filter ESCAPE '\\'" if sub_path else ""
 
         sql = text(f"""
             WITH vec_matches AS (
@@ -101,8 +122,12 @@ class KnowledgeService:
             "limit": limit,
         }
         if sub_path:
-            normalized_path = Path(sub_path).as_posix().rstrip("/") + "/"
-            params["path_filter"] = f"{normalized_path}%"
+            prefix = normalize_sub_path(sub_path)
+            # '_' and '%' in folder names are literal characters, not wildcards
+            escaped = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            params["path_filter"] = f"{escaped}%"
+            params["path_lo"] = prefix
+            params["path_hi"] = prefix[:-1] + chr(ord(prefix[-1]) + 1)
 
         results = self.db.connection().execute(sql, params).mappings().all()
         return [dict(row) for row in results]

@@ -54,13 +54,11 @@ class JobExecutionFactory:
         clean_id = task_id.removesuffix(".md").removesuffix(".task")
         tasks_dir = project_dir / "tasks"
 
-        file_path = tasks_dir / f"{clean_id}.md"
-        if not file_path.exists():
-            file_path = tasks_dir / f"{clean_id}.task.md"
-
-        if not file_path.exists():
-            raise FileNotFoundError(f"Task specification '{task_id}' not found in project scope.")
-        return file_path
+        for file_path in (tasks_dir / f"{clean_id}.md", tasks_dir / f"{clean_id}.task.md"):
+            # The id is a file name: '../x' must not leave tasks/
+            if file_path.resolve().parent == tasks_dir.resolve() and file_path.is_file():
+                return file_path
+        raise FileNotFoundError(f"Task specification '{task_id}' not found in project scope.")
 
     @classmethod
     def resolve_agent_file(cls, project: ProjectContext, agent_id: str) -> tuple[str, Path]:
@@ -71,9 +69,10 @@ class JobExecutionFactory:
         clean_agent_id = agent_id.removesuffix(".md")
         project_dir = Path(project.path)
         agents_dir = project.agents_dir or (project_dir / settings.AGENTS_DIRNAME)
-        agent_file_path = agents_dir / f"{clean_agent_id}.md"
+        agent_file_path = Path(agents_dir) / f"{clean_agent_id}.md"
 
-        if not agent_file_path.exists():
+        # The id is a file name: '../x' must not leave agents/
+        if agent_file_path.resolve().parent != Path(agents_dir).resolve() or not agent_file_path.is_file():
             raise FileNotFoundError(f"Agent spec '{agent_id}' not found at {agent_file_path}.")
 
         return clean_agent_id, agent_file_path
