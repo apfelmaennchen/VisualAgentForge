@@ -45,25 +45,25 @@ TYPE_ICON = {
 }
 
 
-def inspector_buttons(agent_id: Any, task_id: Any) -> None:
-    """One-click buttons that open a step's agent / task file in the
-    inspector panel on the right."""
-    if agent_id:
-        ui.button(
-            str(agent_id),
-            icon="smart_toy",
-            on_click=lambda a=str(agent_id): bus.emit(
-                "open_inspector", {"mode": "agent_config", "agent_id": a}
-            ),
-        ).props("flat dense no-caps size=sm color=primary").tooltip("Open agent in the inspector")
-    if task_id:
-        ui.button(
-            str(task_id),
-            icon="assignment",
-            on_click=lambda t=str(task_id): bus.emit(
-                "open_inspector", {"mode": "task_config", "task_id": t}
-            ),
-        ).props("flat dense no-caps size=sm color=primary").tooltip("Open task in the inspector")
+INSPECTOR_MODES = {"agents": ("agent_config", "agent_id"), "tasks": ("task_config", "task_id")}
+
+
+def open_in_inspector(kind: str, name: Any) -> None:
+    """Opens agents/<name>.md or tasks/<name>.md in the right-side inspector."""
+    if name:
+        mode, key = INSPECTOR_MODES[kind]
+        bus.emit("open_inspector", {"mode": mode, key: str(name)})
+
+
+def edit_pencil(kind: str, get_name: Callable[[], Any]) -> ui.button:
+    """The pencil used in ChatUI's agent selector: small, inside the field.
+    Put it into a select's "append" slot; click.stop keeps the dropdown closed."""
+    return (
+        ui.button(icon="edit")
+        .props("flat round dense color=primary size=sm")
+        .tooltip(f"Edit {kind[:-1]} in the inspector")
+        .on("click.stop", lambda: open_in_inspector(kind, get_name()))
+    )
 
 
 def format_value(value: Any) -> tuple[str, bool]:
@@ -145,9 +145,11 @@ class StepCard:
                     ).props("dense"):
                         ui.code(code, language="python").classes("w-full text-xs")
                 if step_def is not None and step_def.type.value == "agent":
-                    with ui.row().classes("w-full gap-1 items-center"):
-                        ui.label("Open:").classes("text-[10px] uppercase font-bold text-slate-400")
-                        inspector_buttons(step_def.agent_id, step_def.task_id)
+                    with ui.row().classes("w-full gap-3 items-center text-xs text-slate-600"):
+                        for kind, name in (("agents", step_def.agent_id), ("tasks", step_def.task_id)):
+                            with ui.row().classes("items-center gap-0 no-wrap"):
+                                ui.label(f"{kind[:-1]}: {name}").classes("font-mono")
+                                edit_pencil(kind, lambda n=name: n)
                 self.details = ui.column().classes("w-full gap-2")
                 self.live_container = ui.column().classes("w-full gap-1")
                 self.live_view = LiveStepsView(self.live_container)

@@ -40,7 +40,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
 )
 from visual_agent_forge.frontend.components.flow_ui.step_card import (
     TYPE_ICON,
-    inspector_buttons,
+    edit_pencil,
 )
 from visual_agent_forge.frontend.components.frontmatter_document import (
     FrontmatterDocument,
@@ -74,7 +74,12 @@ class FlowEditor:
 
         self.cards_box: ui.column | None = None
         self.source: ui.codemirror | None = None
-        self.dirty_badge: ui.badge | None = None
+        self.dirty_badge: ui.label | None = None
+        self.source_box: ui.column | None = None
+        self.source_toggle: ui.button | None = None
+        self.save_button: ui.button | None = None
+        self.revert_button: ui.button | None = None
+        self._source_visible = False
         self.problems_label: ui.label | None = None
         self._error_labels: dict[StepPath, ui.label] = {}
         self._header_errors: ui.label | None = None
@@ -132,36 +137,51 @@ class FlowEditor:
 
     # --- rendering -----------------------------------------------------------
 
-    def render(self) -> None:
-        with ui.column().classes("w-full gap-1.5"):
-            with ui.row().classes(
-                "w-full items-center gap-2 bg-white border border-slate-200 rounded-lg p-2 no-wrap"
-            ):
-                ui.button("Save flow", icon="save", on_click=self.save).props(
-                    "dense unelevated color=primary"
-                ).classes("text-xs")
-                ui.button("Revert", icon="undo", on_click=self.revert).props(
-                    "dense flat color=grey-7"
-                ).classes("text-xs")
-                self.dirty_badge = ui.badge("unsaved", color="warning").props("outline")
-                self.problems_label = ui.label("").classes("text-xs truncate flex-1")
-                ui.label(self.flow.file_name).classes("text-[10px] font-mono text-slate-400")
+    def render(self, toolbar: ui.row | None = None) -> None:
+        """Renders the editor body; its controls go into `toolbar` (the second
+        row of the flow view's top bar) so there is no extra toolbar line.
+        Status on the left, actions on the right, Save as primary action."""
+        with toolbar if toolbar is not None else ui.row().classes("w-full items-center gap-2"):
+            self.dirty_badge = ui.label("").classes("text-xs font-semibold flex-none")
+            self.problems_label = ui.label("").classes("text-xs truncate flex-1 min-w-0")
+            self.source_toggle = ui.button(
+                "Source", icon="code", on_click=self._toggle_source
+            ).props("flat dense no-caps color=grey-8").classes("text-xs flex-none")
+            self.source_toggle.tooltip(f"Show / hide the file flows/{self.flow.file_name}")
+            self.revert_button = ui.button(
+                "Revert", icon="undo", on_click=self.revert
+            ).props("flat dense no-caps color=grey-8").classes("text-xs flex-none")
+            self.save_button = ui.button(
+                "Save flow", icon="save", on_click=self.save
+            ).props("unelevated dense no-caps color=primary").classes("text-xs flex-none px-2")
 
-            with ui.splitter(horizontal=True, value=62).classes(
-                "w-full h-[calc(100vh-240px)] border border-slate-200 rounded-lg bg-slate-50"
-            ) as splitter:
-                with splitter.before:
-                    self.cards_box = ui.column().classes("w-full gap-2 p-2 items-stretch")
-                with splitter.after:
-                    self.source = ui.codemirror(
-                        self.doc.text,
-                        language="Markdown",
-                        line_wrapping=False,
-                        on_change=self._on_source_change,
-                    ).classes("w-full h-full")
+        with ui.column().classes(
+            "w-full h-[calc(100vh-190px)] gap-0 flex-col no-wrap border border-slate-200 "
+            "rounded-lg bg-slate-50 overflow-hidden"
+        ):
+            with ui.scroll_area().classes("w-full flex-1 min-h-0"):
+                self.cards_box = ui.column().classes("w-full gap-2 p-2 items-stretch")
+            # The .md source is shown on demand (Source button)
+            self.source_box = ui.column().classes(
+                "w-full h-[40%] flex-none gap-0 border-t-2 border-slate-300 bg-white"
+            )
+            with self.source_box:
+                self.source = ui.codemirror(
+                    self.doc.text,
+                    language="Markdown",
+                    line_wrapping=False,
+                    on_change=self._on_source_change,
+                ).classes("w-full h-full")
+            self.source_box.set_visibility(self._source_visible)
 
         ui.timer(0.4, self._apply_pending_source)
         self._rebuild_cards()
+        self._update_toolbar()
+
+    def _toggle_source(self) -> None:
+        self._source_visible = not self._source_visible
+        if self.source_box:
+            self.source_box.set_visibility(self._source_visible)
         self._update_toolbar()
 
     def _rebuild_cards(self) -> None:
@@ -255,7 +275,6 @@ class FlowEditor:
                             self._reference_picker(field, path)
                     if step_type == "agent":
                         self._history_select(step, base)
-                        inspector_buttons(step.get("agent_id"), step.get("task_id"))
 
                 if step_type == "script":
                     self._render_script_code(step)
@@ -343,7 +362,7 @@ class FlowEditor:
         options = self._options(source)
         if value is not None and str(value) not in options:
             options = options + [str(value)]
-        ui.select(
+        select = ui.select(
             options,
             value=None if value is None else str(value),
             label=label,
@@ -355,6 +374,9 @@ class FlowEditor:
                 self._set_structural(p, e.value) if s in ("agents", "tasks") else self._set(p, e.value)
             ),
         ).props("dense outlined options-dense").classes("min-w-[160px] flex-1 text-xs")
+        if source in ("agents", "tasks"):
+            with select.add_slot("append"):
+                edit_pencil(source, lambda sel=select: sel.value)
 
     # --- inline scripts ----------------------------------------------------
 
@@ -631,15 +653,28 @@ class FlowEditor:
 
     def _update_toolbar(self) -> None:
         if self.dirty_badge:
-            self.dirty_badge.set_visibility(self.dirty)
+            self.dirty_badge.set_text("● Unsaved" if self.dirty else "Saved")
+            self.dirty_badge.classes(
+                replace="text-xs font-semibold flex-none "
+                + ("text-amber-600" if self.dirty else "text-slate-400")
+            )
+        if self.save_button:
+            self.save_button.set_enabled(self.dirty)
+        if self.revert_button:
+            self.revert_button.set_enabled(self.dirty)
+        if self.source_toggle:
+            self.source_toggle.props(
+                f"color={'primary' if self._source_visible else 'grey-8'}"
+            )
         if not self.problems_label:
             return
+        base = "text-xs truncate flex-1 min-w-0 "
         if self._source_error:
             self.problems_label.set_text(f"Source: {self._source_error}")
-            self.problems_label.classes(replace="text-xs truncate flex-1 text-rose-600")
+            self.problems_label.classes(replace=base + "text-rose-600")
         elif self._report.count:
             self.problems_label.set_text(f"{self._report.count} problem(s) — see the marked cards")
-            self.problems_label.classes(replace="text-xs truncate flex-1 text-amber-700")
+            self.problems_label.classes(replace=base + "text-amber-700")
         else:
             self.problems_label.set_text("No problems")
-            self.problems_label.classes(replace="text-xs truncate flex-1 text-emerald-700")
+            self.problems_label.classes(replace=base + "text-emerald-700")

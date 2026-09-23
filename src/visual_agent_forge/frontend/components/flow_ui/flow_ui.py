@@ -123,6 +123,7 @@ class FlowUI:
         self.run_box: ui.column | None = None
         self.edit_box: ui.column | None = None
         self.run_controls: ui.row | None = None
+        self.edit_controls: ui.row | None = None
 
     # --- lifecycle ---------------------------------------------------------
 
@@ -535,6 +536,7 @@ class FlowUI:
             (self.run_box, not editing),
             (self.run_controls, not editing),
             (self.edit_box, editing),
+            (self.edit_controls, editing),
         ):
             if element:
                 element.set_visibility(visible)
@@ -543,6 +545,8 @@ class FlowUI:
         if not self.edit_box:
             return
         self.edit_box.clear()
+        if self.edit_controls:
+            self.edit_controls.clear()
         info = self.flows.get(self.flow_id) if self.flow_id else None
         if info is None:
             with self.edit_box:
@@ -554,7 +558,7 @@ class FlowUI:
             if err:
                 ui.label(f"Cannot edit {info.file_name}: {err}").classes("text-xs text-rose-600")
                 return
-            self.editor.render()
+            self.editor.render(toolbar=self.edit_controls)
 
     async def _after_save(self) -> None:
         """The file changed: reload definitions so the run view uses them."""
@@ -664,6 +668,10 @@ class FlowUI:
             "w-full bg-slate-100 p-2 rounded-lg border border-slate-200 gap-2 shadow-xs flex-none"
         ):
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                self.mode_toggle = ui.toggle(
+                    {"run": "Run", "edit": "Edit"}, value=self.mode, on_change=self._on_mode_changed
+                ).props("dense no-caps toggle-color=primary").classes("flex-none")
+
                 self.flow_select = ui.select(
                     options={}, label="Flow", on_change=self._on_flow_changed
                 ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[140px]")
@@ -672,14 +680,12 @@ class FlowUI:
                         "flat round dense color=primary size=sm"
                     ).tooltip("New flow").on("click.stop", lambda: None)
 
-                self.mode_toggle = ui.toggle(
-                    {"run": "Run", "edit": "Edit"}, value=self.mode, on_change=self._on_mode_changed
-                ).props("dense no-caps toggle-color=primary").classes("flex-none")
-
                 ui.button(icon="refresh", on_click=self._on_refresh).props(
                     "flat round dense color=grey-7"
                 ).tooltip("Reload flows")
 
+            # Second row: editor controls in edit mode (filled by FlowEditor)
+            self.edit_controls = ui.row().classes("w-full items-center gap-2 no-wrap")
             self.run_controls = ui.row().classes("w-full items-center gap-2 no-wrap")
             with self.run_controls:
                 self.session_select = ui.select(
