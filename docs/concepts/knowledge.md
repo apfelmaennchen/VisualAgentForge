@@ -29,9 +29,10 @@ like everything else (large binaries may belong into `.gitignore`).
 1. Open **Knowledge** in the sidebar. The **Folder** selector in the top
    bar chooses the folder the list, the index buttons and the search work
    on; each folder shows its number of files and how many still need
-   indexing. ➕ in the selector creates a sub-folder of the selected one, 🗑
-   deletes the selected folder with everything in it.
-2. **Upload** (⤒ in the top bar) adds files to the selected folder (a file with the same name
+   indexing. The icons in the selector: 🗑 deletes the selected folder with
+   everything in it, ➕ creates a sub-folder, the upload icon adds files, the
+   index icon (magnifier) updates the index. ↻ next to it only reloads the view.
+2. **Upload** (upload icon in the folder selector) adds files to the selected folder (a file with the same name
    is replaced) and updates the index afterwards. You can also copy files
    into the project's `knowledge/` folder directly. Indexed are **.md,
    .txt, .pdf and .docx**; PDFs without a text layer (scans) are read with
@@ -49,9 +50,9 @@ like everything else (large binaries may belong into `.gitignore`).
    | not supported | Another file type; ignored |
    | file deleted | Still in the index, but the file is gone |
 
-4. **Update index** (⟳) indexes new and changed files of the folder and removes
+4. **Update index** (magnifier icon in the folder selector) indexes new and changed files of the folder and removes
    deleted ones from the index; unchanged files are skipped. A bar shows
-   the progress; you can leave the page meanwhile. **Rebuild** (↺) indexes
+   the progress; you can leave the page meanwhile. **Rebuild** (construction icon next to the selector) indexes
    every file again — needed after changing the embeddings model or the
    chunk size.
 5. Click a file: the inspector column shows its **chunks**, the pieces the

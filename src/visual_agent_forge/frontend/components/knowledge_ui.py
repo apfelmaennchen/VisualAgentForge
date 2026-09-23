@@ -40,10 +40,10 @@ STATUS_STYLE: dict[str, tuple[str, str]] = {
     "missing": ("file deleted", "grey-7"),
 }
 STATUS_HELP = {
-    "changed": "The file changed after it was indexed; updating the index (⟳) indexes it again.",
-    "not_indexed": "Not in the index yet; updating the index (⟳) adds it.",
+    "changed": "The file changed after it was indexed; updating the index (🔍) indexes it again.",
+    "not_indexed": "Not in the index yet; updating the index (🔍) adds it.",
     "unsupported": "Only .md, .txt, .pdf and .docx files are indexed.",
-    "missing": "Still in the index, but the file is gone; updating the index (⟳) removes it.",
+    "missing": "Still in the index, but the file is gone; updating the index (🔍) removes it.",
 }
 LIMITS = {5: "5 hits", 10: "10 hits", 20: "20 hits"}
 POLL_RUNNING = 1.0
@@ -131,19 +131,20 @@ class KnowledgeUI:
                           on_change=self._on_mode).props("dense no-caps toggle-color=primary").classes("flex-none")
                 self.folder_select = ui.select(
                     {"": breadcrumb("")}, value=self.folder, label="Folder", on_change=self._on_folder
-                ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[160px]")
+                ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[220px]")
                 with self.folder_select.add_slot("append"):
                     delete_button(None, "Delete the selected folder with its files").on(
                         "click.stop", self._delete_folder_dialog
                     )
                     add_button("New folder in the selected one").on("click.stop", self._new_folder_dialog)
-                ui.button(icon="upload_file", on_click=self._upload_dialog).props(
-                    "flat round dense color=primary"
-                ).tooltip("Upload files into this folder")
-                ui.button(icon="sync", on_click=lambda: self.start_indexing(False)).props(
-                    "round dense unelevated color=primary"
-                ).tooltip("Update index: index new and changed files of the folder, remove deleted ones")
-                ui.button(icon="restart_alt", on_click=self._confirm_rebuild).props(
+                    ui.button(icon="upload_file").props("flat round dense size=sm color=primary").tooltip(
+                        "Upload files into this folder"
+                    ).on("click.stop", self._upload_dialog)
+                    # Not an arrow icon: 'refresh' next to it only reloads the view
+                    ui.button(icon="manage_search").props("flat round dense size=sm color=primary").tooltip(
+                        "Update index: index new and changed files of the folder, remove deleted ones"
+                    ).on("click.stop", lambda: self.start_indexing(False))
+                ui.button(icon="construction", on_click=self._confirm_rebuild).props(
                     "flat round dense color=grey-7"
                 ).tooltip("Rebuild: index every file of the folder again")
                 ui.button(icon="refresh", on_click=lambda: self.refresh(force=True)).props(
@@ -276,7 +277,7 @@ class KnowledgeUI:
             ).classes("text-xs text-slate-600")
             with ui.row().classes("w-full justify-end gap-2"):
                 ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
-                ui.button("Rebuild", icon="restart_alt", on_click=lambda: dialog.submit(True)).props(
+                ui.button("Rebuild", icon="construction", on_click=lambda: dialog.submit(True)).props(
                     "color=primary"
                 )
         confirmed = await dialog
@@ -493,7 +494,7 @@ class KnowledgeUI:
             if not self.status.files:
                 ui.label(
                     "No files here yet. Add documents (.md, .txt, .pdf, .docx) with the upload button, "
-                    "or copy them into this folder and update the index (⟳)."
+                    "or copy them into this folder and update the index (🔍)."
                 ).classes("text-xs text-slate-500 p-2")
             for info in files:
                 self._file_row(info)
