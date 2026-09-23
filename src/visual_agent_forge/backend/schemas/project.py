@@ -8,11 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 
 class CreateProjectRequest(BaseModel):
-    name: str = Field(..., example="My Agent Project")
+    name: str = Field(..., examples=["My Agent Project"])
     slug: str = Field(
         ...,
-        example="my_agent_project",
-        description="Ordnername (ohne Leer- / Sonderzeichen)",
+        examples=["my_agent_project"],
+        description="Folder name: lower-case letters, digits, '_' and '-'",
+        pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$",
     )
 
 

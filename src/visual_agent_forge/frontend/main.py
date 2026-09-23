@@ -4,10 +4,6 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from visual_agent_forge.frontend.components.chat_ui.session_job_store import (
-    SessionJobStore,
-)
-
 # ---------------------------------------------------------------------------
 # Level 1 & 2 Env Loading (Beim App-Start einmalig für den Prozess)
 # ---------------------------------------------------------------------------
@@ -46,22 +42,25 @@ from visual_agent_forge.backend.core.vaf_exceptions import (
     InvalidAPIKeyError,
     ProjectConfigError,
 )
-from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
+from visual_agent_forge.config import settings
+from visual_agent_forge.frontend.components.project_selector import (
+    open_project_dialog,
+    render_project_selector,
+)
+from visual_agent_forge.frontend.project_workspace import ProjectKeyring, ProjectWorkspace
 from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClient
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.event_bus import bus
-from visual_agent_forge.frontend.components.flow_ui import FlowRunStore, FlowUI
+from visual_agent_forge.frontend.components.flow_ui import FlowUI
 from visual_agent_forge.frontend.components.task_inspector import TaskInspectorEditor
 from visual_agent_forge.frontend.components.frontmatter_card import (
     FlexibleFrontmatterCard,
 )
 
-# API Client Instance
-api_client = BackendApiClient(api_key="vaf_live_OwqCalJSbIcan-FuLPBlGzJROw9Jhytr")
-ollama_client = OllamaClient()
-session_job_store = SessionJobStore(api_client=api_client)
-flow_run_store = FlowRunStore(api_client=api_client)
+# Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
+# API client and job/flow-run store per project
+projects = ProjectWorkspace(ProjectKeyring(settings.PROJECT_KEYS_JSON))
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -110,6 +109,9 @@ async def health_check():
 async def main_dashboard():
     ui.colors(primary='#0284c7')
 
+    bundle = await projects.active()
+    api_client = bundle.api_client if bundle else None
+
     # State variable for active view tracking
     active_view: dict[str, object] = {"name": "workbench"}
 
@@ -131,12 +133,12 @@ async def main_dashboard():
 
         with main_view_container:
             if view_name == "workbench":
-                chat = ChatUI(api_client=api_client, job_store=session_job_store)
+                chat = ChatUI(api_client=api_client, job_store=bundle.job_store)
                 active_view["component"] = chat
                 chat.render()
                 await chat.initialize()
             elif view_name == "flows":
-                flow = FlowUI(api_client=api_client, run_store=flow_run_store)
+                flow = FlowUI(api_client=api_client, run_store=bundle.flow_run_store)
                 active_view["component"] = flow
                 flow.render()
                 await flow.initialize()
@@ -148,13 +150,7 @@ async def main_dashboard():
             ui.image('/assets/img/vaf_logo.png').classes(
                 'w-full h-auto object-contain py-2 border-b border-slate-200')
 
-            # Dummy Project Selector
-            ui.select(
-                options=['Default Project', 'Marketing Automation', 'Code Analysis'],
-                value='Default Project',
-                label='Active Project',
-                on_change=lambda e: ui.notify(f"Switched project to: {e.value}", color="info")
-            ).props('dense options-dense outlined bg-white icon=folder').classes('w-full text-xs')
+            render_project_selector(projects, bundle.project.id if bundle else None)
 
             ui.separator()
 
@@ -192,6 +188,20 @@ async def main_dashboard():
         inspector_panel = ui.column().classes(
             'w-[calc(45%-0.5rem)] h-full bg-white border border-slate-200 rounded-lg p-4 flex-none gap-3 items-stretch'
         )
+
+    if bundle is None:
+        # No project yet: nothing else can work without one
+        inspector_panel.set_visibility(False)
+        with main_view_container:
+            with ui.card().classes("w-full p-6 gap-3 items-start"):
+                ui.label("Welcome to Visual Agent Forge").classes("text-lg font-bold")
+                ui.label(
+                    "Create your first project. It comes with example agents, tasks, "
+                    "skills and flows to start from."
+                ).classes("text-sm text-slate-600")
+                ui.button("Create project", icon="add_circle",
+                          on_click=lambda: open_project_dialog(projects)).props("color=primary")
+        return
 
     # Initial view load
     await switch_view('workbench')

@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     HOME_DIR: Path = Field(default_factory=Path.home)
     VAF_DIR: Path = Field(default_factory=lambda: Path.home() / "VisualAgentForge")
     PROJECTS_JSON: Path = Field(default_factory=lambda: Path.home() / "VisualAgentForge" / "projects.json")
+    # API keys of the projects, for the UI (the backend keeps only hashes)
+    PROJECT_KEYS_JSON: Path = Field(
+        default_factory=lambda: Path.home() / "VisualAgentForge" / "project_keys.json"
+    )
     PROJECTS_DIR: Path = Field(default_factory=lambda: Path.home() / "VisualAgentForge" / "projects")
 
     # Ollama Configuration

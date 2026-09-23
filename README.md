@@ -132,10 +132,13 @@ uv sync
 uv run visual-agent-forge
 ```
 
-Open **http://localhost:8000** and create a project. It comes with example
-agents, tasks, skills and flows. The REST API is documented at
-http://localhost:8000/docs.
+Open **http://localhost:8000** and create a project (➕ next to the project
+selector in the sidebar). It comes with example agents, tasks, skills and
+flows. The REST API is documented at http://localhost:8000/docs.
 
+Every project has its own API key. The backend keeps only a hash of it
+(`~/VisualAgentForge/projects.json`); the UI keeps the keys of your projects
+in `~/VisualAgentForge/project_keys.json`, readable by your user only.
 Projects live in `~/VisualAgentForge/projects/<slug>/`:
 
 ```text
