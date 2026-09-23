@@ -36,7 +36,8 @@ from visual_agent_forge.schemas.flow_runs import (
     StepRunState,
     utc_now,
 )
-from visual_agent_forge.schemas.flows import FlowConfig
+from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
+from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem
 
 
 class FlowRunNotFound(Exception):
@@ -45,6 +46,14 @@ class FlowRunNotFound(Exception):
 
 class FlowRunConflict(Exception):
     """The requested action is not possible in the run's current state."""
+
+
+class FlowCheckFailed(Exception):
+    """The consistency check found errors; the run was not started."""
+
+    def __init__(self, problems: list[FlowProblem]) -> None:
+        self.problems = problems
+        super().__init__(f"{len(problems)} problem(s) found")
 
 
 def flow_channel(execution_id: str) -> str:
@@ -131,6 +140,13 @@ class FlowRunManager:
         self, project: ProjectContext, flow_ref: str, request: FlowRunRequest
     ) -> FlowRunState:
         flow_config = await self._load_flow(project, flow_ref)
+        if not request.skip_checks:
+            problems = await asyncio.to_thread(check_flow, flow_config, project, request.inputs)
+            errors = [p for p in problems if p.severity == "error"]
+            if errors:
+                # Nothing is started: better now than after the first steps
+                # already spent LLM time
+                raise FlowCheckFailed(errors)
         run = FlowRunState(
             execution_id=str(uuid.uuid4()),
             flow_id=flow_ref,

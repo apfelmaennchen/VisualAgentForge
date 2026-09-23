@@ -29,7 +29,11 @@ from visual_agent_forge.backend.services.flows.flow_loader_service import (
     FlowLoaderError,
     FlowNotFoundError,
 )
+from pydantic import ValidationError
+
+from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
 from visual_agent_forge.backend.services.flows.flow_run_manager import (
+    FlowCheckFailed,
     FlowRunConflict,
     FlowRunNotFound,
     flow_channel,
@@ -44,7 +48,12 @@ from visual_agent_forge.schemas.flow_runs import (
     FlowSnapshotEvent,
     FlowStopEvent,
 )
-from visual_agent_forge.schemas.flows import FlowInfo
+from visual_agent_forge.schemas.flows import (
+    FlowCheckRequest,
+    FlowCheckResponse,
+    FlowInfo,
+    FlowProblem,
+)
 
 router = APIRouter()
 manager = flow_run_manager
@@ -62,6 +71,14 @@ def _response(run: FlowRunState) -> FlowRunResponse:
 def _http_error(exc: Exception) -> HTTPException:
     if isinstance(exc, (FlowRunNotFound, FlowNotFoundError)):
         return HTTPException(status.HTTP_404_NOT_FOUND, detail=f"Not found: {exc}")
+    if isinstance(exc, FlowCheckFailed):
+        return HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "message": "The flow has mapping errors and was not started.",
+                "problems": [p.model_dump() for p in exc.problems],
+            },
+        )
     if isinstance(exc, FlowRunConflict):
         return HTTPException(status.HTTP_409_CONFLICT, detail=str(exc))
     if isinstance(exc, FlowLoaderError):
@@ -84,6 +101,22 @@ async def list_flows(project: CurrentProject) -> list[FlowInfo]:
     return await asyncio.to_thread(
         manager.executor.flow_loader.list_flow_infos, Path(project.path)
     )
+
+
+@router.post("/check", response_model=FlowCheckResponse, summary="Check a flow for mapping errors")
+async def check_flow_text(req: FlowCheckRequest, project: CurrentProject) -> FlowCheckResponse:
+    """Checks flow file content (e.g. unsaved editor content) for variable
+    mapping problems. With `inputs`, referenced flow inputs must be present."""
+    loader = manager.executor.flow_loader
+    try:
+        config = await asyncio.to_thread(loader.load_flow_from_text, req.text, req.flow_id or "flow")
+    except ValidationError:
+        # Schema errors are reported by the editor itself
+        return FlowCheckResponse(problems=[])
+    except Exception as exc:
+        return FlowCheckResponse(problems=[FlowProblem(severity="error", message=str(exc))])
+    problems = await asyncio.to_thread(check_flow, config, project, req.inputs)
+    return FlowCheckResponse(problems=problems)
 
 
 # --------------------------------------------------------------------------

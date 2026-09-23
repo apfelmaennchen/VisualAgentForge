@@ -168,6 +168,10 @@ class FlowRunRequest(BaseModel):
         validation_alias=AliasChoices("inputs", "initial_inputs"),
     )
     auto_pause_after_step: bool = False
+    skip_checks: bool = Field(
+        default=False,
+        description="Start even if the consistency check reports errors",
+    )
 
 
 class FlowRestartRequest(BaseModel):

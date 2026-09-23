@@ -91,7 +91,7 @@ def test_run_completes_is_persisted_and_streams_snapshot(env):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
             echo.gate = asyncio.Event()
-            res = await c.post("/flows/demo/run", json={"inputs": {"topic": "tesa"}})
+            res = await c.post("/flows/demo/run", json={"inputs": {"topic": "tesa"}, "skip_checks": True})
             assert res.status_code == 202
             run_id = res.json()["execution_id"]
             assert res.json()["status"] == "running"
@@ -128,7 +128,7 @@ def test_stream_of_finished_run_is_snapshot_plus_stop(env):
     async def scenario():
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
-            run_id = (await c.post("/flows/demo/run", json={})).json()["execution_id"]
+            run_id = (await c.post("/flows/demo/run", json={"skip_checks": True})).json()["execution_id"]
             while manager.is_active(run_id):
                 await asyncio.sleep(0.01)
             return parse_sse((await c.get(f"/flows/executions/{run_id}/stream")).text)
@@ -153,7 +153,7 @@ def test_failure_resume_restart_and_cancel(env):
                 raise AssertionError("run did not finish")
 
             echo.fail_paths = {"second"}
-            run_id = (await c.post("/flows/demo/run", json={})).json()["execution_id"]
+            run_id = (await c.post("/flows/demo/run", json={"skip_checks": True})).json()["execution_id"]
             failed = await wait_idle(run_id)
 
             echo.fail_paths = set()
@@ -169,7 +169,7 @@ def test_failure_resume_restart_and_cancel(env):
             restarted_calls = [p for p, _ in echo.calls]
 
             echo.gate = asyncio.Event()
-            run2 = (await c.post("/flows/demo/run", json={})).json()["execution_id"]
+            run2 = (await c.post("/flows/demo/run", json={"skip_checks": True})).json()["execution_id"]
             await asyncio.sleep(0.05)
             cancelled = (await c.post(f"/flows/executions/{run2}/cancel")).json()
             cancelled_state = await wait_idle(run2)
@@ -204,7 +204,7 @@ def test_delete_run(env):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
             echo.gate = asyncio.Event()
-            run_id = (await c.post("/flows/demo/run", json={})).json()["execution_id"]
+            run_id = (await c.post("/flows/demo/run", json={"skip_checks": True})).json()["execution_id"]
             while_running = await c.delete(f"/flows/executions/{run_id}")
             echo.gate.set()
             while manager.is_active(run_id):

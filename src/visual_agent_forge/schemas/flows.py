@@ -199,3 +199,39 @@ class FlowInfo(BaseModel):
     file_name: str
     file_path: str
     config: FlowConfig
+
+
+# --- Consistency check (see backend flow_check_service) ---
+
+
+class FlowProblem(BaseModel):
+    """A problem found before running a flow. Errors block a run (they would
+    fail at runtime, usually after earlier steps already spent LLM time);
+    warnings are hints."""
+
+    severity: str = Field(..., description="'error' or 'warning'")
+    message: str
+    step_id: str | None = None
+    step_path: list[int] = Field(
+        default_factory=list,
+        description="Index path of the step, e.g. [1, 0] = steps[1].steps[0]; "
+        "empty for flow-level problems",
+    )
+    field: str | None = Field(default=None, description="e.g. 'inputs.topic'")
+
+
+class FlowCheckRequest(BaseModel):
+    text: str = Field(..., description="Complete flow file (may be unsaved)")
+    flow_id: str | None = None
+    inputs: dict[str, Any] | None = Field(
+        default=None,
+        description="Run inputs; when given, referenced flow inputs must be present",
+    )
+
+
+class FlowCheckResponse(BaseModel):
+    problems: list[FlowProblem] = Field(default_factory=list)
+
+    @property
+    def errors(self) -> list[FlowProblem]:
+        return [p for p in self.problems if p.severity == "error"]

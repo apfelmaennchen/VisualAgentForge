@@ -1,0 +1,281 @@
+"""
+Visual Agent Forge - Flow Consistency Check
+===========================================
+Finds variable-mapping mistakes in a flow *before* it runs, so they surface
+in the editor and block a run instead of failing halfway through (after
+earlier steps already spent LLM time).
+
+What is checked, mirroring the runtime behaviour:
+- agent steps: agent/task files exist; every variable the task prompt uses
+  (StrictUndefined at render time) and every declared input_variable is
+  mapped in the step's inputs; inputs the task does not use are hinted
+- inline script steps: the function exists; its required parameters are
+  mapped, and no input is passed that it cannot accept (it is called with
+  fn(**inputs))
+- references in input values and loop targets:
+  - {{ steps.<id> }} must be an earlier step in the same or an enclosing
+    scope (later steps and steps inside other loops have no result yet)
+  - {{ steps.<id>.<field> }} is compared with the task's output_schema
+  - {{ inputs.<name> }} / bare names: when run inputs are given they must be
+    provided; bare names may also be loop variables
+- Jinja syntax errors
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from jinja2 import TemplateSyntaxError, meta
+from jinja2.sandbox import SandboxedEnvironment
+
+from visual_agent_forge.backend.core.task_loader import TaskLoader
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
+    JobExecutionFactory,
+)
+from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.schemas.task import TaskConfig
+from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep
+
+_ENV = SandboxedEnvironment()
+# steps.<id>[.<field>] and inputs.<name> (also steps['id'] is rare; not covered)
+_STEPS_REF = re.compile(r"\bsteps\.(\w+)(?:\.(\w+))?")
+_INPUTS_REF = re.compile(r"\b(?:inputs|initial_inputs)\.(\w+)")
+_BUILTIN_NAMES = {"steps", "inputs", "initial_inputs", "loop", "range", "dict", "lipsum", "cycler", "joiner", "namespace"}
+
+
+@dataclass
+class _Scope:
+    earlier_steps: dict[str, FlowStep] = field(default_factory=dict)
+    loop_vars: set[str] = field(default_factory=set)
+
+
+class FlowChecker:
+    def __init__(self, flow: FlowConfig, project: ProjectContext, inputs: dict[str, Any] | None):
+        self.flow = flow
+        self.project = project
+        self.project_dir = Path(project.path)
+        self.inputs = inputs
+        self.problems: list[FlowProblem] = []
+        self._tasks: dict[str, TaskConfig | None] = {}
+
+    # --- entry ---------------------------------------------------------------
+
+    def run(self) -> list[FlowProblem]:
+        self._check_steps(self.flow.steps, (), _Scope())
+        return self.problems
+
+    def _add(self, severity: str, message: str, step: FlowStep | None = None,
+             path: tuple[int, ...] = (), field_name: str | None = None) -> None:
+        self.problems.append(FlowProblem(
+            severity=severity, message=message, step_id=step.id if step else None,
+            step_path=list(path), field=field_name,
+        ))
+
+    # --- steps ---------------------------------------------------------------
+
+    def _check_steps(self, steps: list[FlowStep], prefix: tuple[int, ...], scope: _Scope) -> None:
+        visible = dict(scope.earlier_steps)
+        for index, step in enumerate(steps):
+            path = prefix + (index,)
+            step_scope = _Scope(earlier_steps=dict(visible), loop_vars=set(scope.loop_vars))
+
+            for key, value in (step.inputs or {}).items():
+                self._check_value(value, step, path, f"inputs.{key}", step_scope)
+
+            if step.type.value == "agent":
+                self._check_agent(step, path)
+            elif step.type.value == "script":
+                self._check_script(step, path)
+            elif step.type.value == "loop":
+                target = step.loop_over if step.loop_over is not None else (step.over or step.items)
+                self._check_value(target, step, path, "over", step_scope)
+                if step.steps:
+                    inner = _Scope(
+                        earlier_steps=dict(visible),
+                        loop_vars=set(scope.loop_vars) | {step.item_var or "item", "loop"},
+                    )
+                    # Loop inputs are part of every iteration's variables
+                    inner.loop_vars |= set((step.inputs or {}).keys())
+                    self._check_steps(step.steps, path, inner)
+
+            visible[step.id] = step
+
+    def _check_agent(self, step: FlowStep, path: tuple[int, ...]) -> None:
+        try:
+            JobExecutionFactory.resolve_agent_file(self.project, step.agent_id or "default_agent")
+        except Exception:
+            self._add("error", f"Agent '{step.agent_id}' not found in agents/.", step, path, "agent_id")
+
+        task = self._task(step.task_id)
+        if task is None:
+            if step.task_id:
+                self._add("error", f"Task '{step.task_id}' not found in tasks/.", step, path, "task_id")
+            return
+
+        mapped = set((step.inputs or {}).keys())
+        needed = list(task.input_variables)
+        for name in _template_variables(task.prompt_template):
+            if name not in needed:
+                needed.append(name)
+        for name in needed:
+            if name not in mapped:
+                self._add(
+                    "error",
+                    f"Task '{step.task_id}' needs input '{name}', but it is not mapped.",
+                    step, path, f"inputs.{name}",
+                )
+        used = set(needed)
+        for name in mapped - used:
+            self._add(
+                "warning",
+                f"Input '{name}' is not used by task '{step.task_id}'.",
+                step, path, f"inputs.{name}",
+            )
+
+    def _check_script(self, step: FlowStep, path: tuple[int, ...]) -> None:
+        if step.execution_mode == "cli":
+            return
+        code = self.flow.inline_scripts.get(step.script or "")
+        if code is None:
+            return  # disk script or CLI command: not analysed
+        function = _find_function(code, step.script or "")
+        if function is None:
+            self._add("error", f"Inline function '{step.script}' is not defined.", step, path, "script")
+            return
+        params, required, accepts_any = function
+        mapped = set((step.inputs or {}).keys())
+        for name in required:
+            if name not in mapped:
+                self._add(
+                    "error",
+                    f"Function '{step.script}' requires argument '{name}', but it is not mapped.",
+                    step, path, f"inputs.{name}",
+                )
+        if not accepts_any:
+            for name in sorted(mapped - set(params)):
+                self._add(
+                    "error",
+                    f"Function '{step.script}' has no parameter '{name}'.",
+                    step, path, f"inputs.{name}",
+                )
+
+    # --- references ------------------------------------------------------------
+
+    def _check_value(self, value: Any, step: FlowStep, path: tuple[int, ...],
+                     field_name: str, scope: _Scope) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                self._check_value(item, step, path, f"{field_name}.{key}", scope)
+            return
+        if isinstance(value, list):
+            for item in value:
+                self._check_value(item, step, path, field_name, scope)
+            return
+        if not isinstance(value, str) or "{" not in value:
+            return
+
+        try:
+            names = meta.find_undeclared_variables(_ENV.parse(value))
+        except TemplateSyntaxError as exc:
+            self._add("error", f"Template error: {exc.message}", step, path, field_name)
+            return
+
+        for step_id, attr in _STEPS_REF.findall(value):
+            target = scope.earlier_steps.get(step_id)
+            if target is None:
+                self._add(
+                    "error",
+                    f"'steps.{step_id}' is not available here (unknown, later, or "
+                    "inside another loop).",
+                    step, path, field_name,
+                )
+            elif attr:
+                fields = self._output_fields(target)
+                if fields is not None and attr not in fields and attr not in _DICT_METHODS:
+                    self._add(
+                        "warning",
+                        f"'{attr}' is not in the output_schema of step '{step_id}' "
+                        f"(fields: {', '.join(sorted(fields)) or '-'}).",
+                        step, path, field_name,
+                    )
+
+        for name in _INPUTS_REF.findall(value):
+            if self.inputs is not None and name not in self.inputs:
+                self._add("error", f"Flow input '{name}' is not provided.", step, path, field_name)
+
+        for name in names:
+            if name in _BUILTIN_NAMES or name in scope.loop_vars:
+                continue
+            if self.inputs is not None and name in self.inputs:
+                continue
+            severity = "error" if self.inputs is not None else "warning"
+            self._add(
+                severity,
+                f"Unknown variable '{name}' (not a loop variable; use "
+                f"'inputs.{name}' for a flow input).",
+                step, path, field_name,
+            )
+
+    # --- lookups -----------------------------------------------------------------
+
+    def _task(self, task_id: str | None) -> TaskConfig | None:
+        if not task_id:
+            return None
+        if task_id not in self._tasks:
+            try:
+                self._tasks[task_id] = TaskLoader.load_from_file(
+                    JobExecutionFactory.resolve_task_file(self.project_dir, task_id)
+                )
+            except Exception:
+                self._tasks[task_id] = None
+        return self._tasks[task_id]
+
+    def _output_fields(self, step: FlowStep) -> set[str] | None:
+        """Fields of a step's structured result, if known (agent task with an
+        object output_schema)."""
+        if step.type.value != "agent":
+            return None
+        task = self._task(step.task_id)
+        schema = task.output_schema if task else None
+        if isinstance(schema, dict) and isinstance(schema.get("properties"), dict):
+            return set(schema["properties"])
+        return None
+
+
+_DICT_METHODS = {"items", "keys", "values", "get"}
+
+
+def _template_variables(template: str) -> list[str]:
+    try:
+        return sorted(meta.find_undeclared_variables(_ENV.parse(template or "")))
+    except TemplateSyntaxError:
+        return []
+
+
+def _find_function(code: str, name: str) -> tuple[list[str], list[str], bool] | None:
+    """(all parameter names, required ones, accepts **kwargs) of a top-level
+    function in the given code."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return None
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
+            args = node.args
+            positional = args.posonlyargs + args.args
+            defaults_from = len(positional) - len(args.defaults)
+            params = [a.arg for a in positional] + [a.arg for a in args.kwonlyargs]
+            required = [a.arg for i, a in enumerate(positional) if i < defaults_from]
+            required += [a.arg for a, d in zip(args.kwonlyargs, args.kw_defaults) if d is None]
+            return params, required, args.kwarg is not None
+    return None
+
+
+def check_flow(
+    flow: FlowConfig, project: ProjectContext, inputs: dict[str, Any] | None = None
+) -> list[FlowProblem]:
+    return FlowChecker(flow, project, inputs).run()

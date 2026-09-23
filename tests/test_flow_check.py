@@ -1,0 +1,172 @@
+"""Consistency check: mapping errors are found before a flow runs."""
+
+import asyncio
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from flow_helpers import make_project
+from visual_agent_forge.backend.api.v1.endpoints import flows as flows_endpoint
+from visual_agent_forge.backend.core.project_loader import get_current_project
+from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
+from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
+from visual_agent_forge.backend.services.flows.flow_run_manager import FlowRunManager
+
+TASK_SEARCH = """---
+name: Search
+input_variables:
+  - topic
+output_format: json
+output_schema:
+  type: object
+  properties:
+    summary: {type: string}
+    sources: {type: array}
+---
+Research {{ topic }} in {{ language }}.
+"""
+
+FLOW_OK = """---
+name: OK
+steps:
+  - id: search
+    type: agent
+    agent_id: a
+    task_id: search
+    inputs:
+      topic: "{{ inputs.topic }}"
+      language: "{{ inputs.language }}"
+  - id: shout
+    type: script
+    script: shout
+    inputs:
+      text: "{{ steps.search.summary }}"
+---
+
+```python
+def shout(text, suffix="!"):
+    return text.upper() + suffix
+```
+"""
+
+
+@pytest.fixture
+def project(tmp_path):
+    project = make_project(tmp_path)
+    for folder in ("agents", "tasks", "flows"):
+        (tmp_path / folder).mkdir()
+    (tmp_path / "agents" / "a.md").write_text("---\nname: a\nmodel: m\n---\nYou help.\n")
+    (tmp_path / "tasks" / "search.md").write_text(TASK_SEARCH)
+    return project
+
+
+def problems(project, text, inputs=None):
+    flow = FlowLoaderService().load_flow_from_text(text, "f")
+    return [(p.severity, p.step_id, p.field, p.message) for p in check_flow(flow, project, inputs)]
+
+
+def test_valid_flow_has_no_problems(project):
+    assert problems(project, FLOW_OK) == []
+    assert problems(project, FLOW_OK, {"topic": "x", "language": "de"}) == []
+
+
+def test_missing_task_variable_and_prompt_variable(project):
+    text = FLOW_OK.replace('      language: "{{ inputs.language }}"\n', "")
+    found = problems(project, text)
+    assert ("error", "search", "inputs.language",
+            "Task 'search' needs input 'language', but it is not mapped.") in found
+
+
+def test_unused_input_is_a_warning(project):
+    text = FLOW_OK.replace('      language:', '      extra: "x"\n      language:')
+    assert ("warning", "search", "inputs.extra", "Input 'extra' is not used by task 'search'.") \
+        in problems(project, text)
+
+
+def test_script_parameters(project):
+    missing = FLOW_OK.replace('      text: "{{ steps.search.summary }}"', '      other: "x"')
+    found = problems(project, missing)
+    assert any(p[0] == "error" and "requires argument 'text'" in p[3] for p in found)
+    assert any(p[0] == "error" and "has no parameter 'other'" in p[3] for p in found)
+
+
+def test_step_references_scope_and_output_schema(project):
+    later = FLOW_OK.replace('"{{ inputs.topic }}"', '"{{ steps.shout }}"')
+    assert any("'steps.shout' is not available here" in p[3] for p in problems(project, later))
+
+    wrong_field = FLOW_OK.replace("steps.search.summary", "steps.search.summry")
+    assert any(p[0] == "warning" and "'summry' is not in the output_schema" in p[3]
+               for p in problems(project, wrong_field))
+
+
+def test_loop_scope_and_flow_inputs(project):
+    text = """---
+name: L
+steps:
+  - id: topics
+    type: script
+    script: topics
+  - id: loop
+    type: loop
+    over: "{{ steps.topics }}"
+    item_var: company
+    steps:
+      - id: search
+        type: agent
+        agent_id: a
+        task_id: search
+        inputs:
+          topic: "{{ company }} {{ loop.index }}"
+          language: "{{ lang }}"
+  - id: after
+    type: script
+    script: topics
+    inputs:
+      x: "{{ steps.search }}"
+---
+```python
+def topics(**kwargs):
+    return []
+```
+"""
+    found = problems(project, text)
+    assert any(p[1] == "after" and "'steps.search' is not available" in p[3] for p in found)
+    assert ("warning", "search", "inputs.language",
+            "Unknown variable 'lang' (not a loop variable; use 'inputs.lang' for a flow input).") in found
+    # With run inputs: bare flow input is fine, missing ones are errors
+    assert not any(p[1] == "search" and "lang" in p[3] for p in problems(project, text, {"lang": "de"}))
+    assert any(p[0] == "error" and "lang" in p[3] for p in problems(project, text, {}))
+
+
+def test_missing_files_and_template_syntax(project):
+    text = FLOW_OK.replace("agent_id: a", "agent_id: ghost").replace(
+        '"{{ inputs.topic }}"', '"{{ inputs.topic "')
+    found = problems(project, text)
+    assert any("Agent 'ghost' not found" in p[3] for p in found)
+    assert any(p[3].startswith("Template error") for p in found)
+
+
+def test_run_is_blocked_before_any_step(project, monkeypatch):
+    (Path(project.path) / "flows" / "f.md").write_text(FLOW_OK)
+    manager = FlowRunManager()
+    monkeypatch.setattr(flows_endpoint, "manager", manager)
+    app = FastAPI()
+    app.include_router(flows_endpoint.router, prefix="/flows")
+    app.dependency_overrides[get_current_project] = lambda: project
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            blocked = await c.post("/flows/f/run", json={"inputs": {"topic": "x"}})
+            check = await c.post("/flows/check", json={"text": FLOW_OK, "inputs": {"topic": "x"}})
+            runs = await c.get("/flows/executions")
+            return blocked, check, runs
+
+    blocked, check, runs = asyncio.run(scenario())
+    assert blocked.status_code == 422
+    detail = blocked.json()["detail"]
+    assert [p["message"] for p in detail["problems"]] == ["Flow input 'language' is not provided."]
+    assert runs.json() == []  # nothing was started
+    assert [p["severity"] for p in check.json()["problems"]] == ["error"]

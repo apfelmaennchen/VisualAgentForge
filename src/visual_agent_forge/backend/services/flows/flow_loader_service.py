@@ -132,6 +132,20 @@ class FlowLoaderService:
 
         return frontmatter, inline_scripts, documentation
 
+    def load_flow_from_text(self, text: str, flow_ref: str) -> FlowConfig:
+        """Parses flow file content that is not (yet) saved, e.g. from the
+        editor. Raises pydantic.ValidationError / FlowLoaderError."""
+        pseudo_path = Path(f"{flow_ref}.md")
+        raw_data, inline_scripts, documentation = self._extract_yaml_frontmatter_and_scripts(
+            text, pseudo_path
+        )
+        if "id" not in raw_data and "flow_id" not in raw_data:
+            raw_data["id"] = flow_ref
+        raw_data.setdefault("name", raw_data["id"])
+        raw_data["inline_scripts"] = inline_scripts
+        raw_data["documentation"] = documentation
+        return FlowConfig.model_validate(raw_data)
+
     def load_flow_from_file(self, file_path: Path) -> FlowConfig:
         """
         Loads a flow configuration from a Markdown file with YAML frontmatter (.md / .flow.md).
