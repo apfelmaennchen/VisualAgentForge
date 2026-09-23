@@ -67,8 +67,10 @@ def _mask(text: str, secret: str | None) -> str:
     description=(
         "Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns "
         "the response (JSON pretty-printed). An API key from the project configuration can "
-        "be attached by naming its variable; it is only sent to the hosts configured for it."
+        "be attached by naming its variable; it is only sent to the hosts configured for it. "
+        "Requests other than GET are approved by a person first."
     ),
+    requires_approval=lambda args: str(args.get("method") or "GET").upper() != "GET",
 )
 def generic_api_request(
     _project: ProjectContext,

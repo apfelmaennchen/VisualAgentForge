@@ -7,6 +7,29 @@ from pydantic import ValidationError
 
 from visual_agent_forge.backend.forge.tools.run_async_sync import run_async_sync
 
+# Context key of the approval function the job worker provides:
+# (tool_name, arguments) -> object with .approved, .comment, .status
+APPROVE_KEY = "_approve"
+# Context key of the agent's approval policy: {"require": [...], "auto": [...]}
+APPROVAL_POLICY_KEY = "_approval_policy"
+
+
+def needs_approval(func: Callable, tool_name: str, args: dict[str, Any], policy: dict[str, Any] | None) -> bool:
+    """Tool flag (True or a check on the arguments), extended by the agent's
+    'approval_required' and waived by its 'auto_approve' lists."""
+    policy = policy or {}
+    if tool_name in (policy.get("auto") or []):
+        return False
+    if tool_name in (policy.get("require") or []) or "*" in (policy.get("require") or []):
+        return True
+    flag = getattr(func, "requires_approval", False)
+    if callable(flag):
+        try:
+            return bool(flag(args))
+        except Exception:
+            return True  # when in doubt, ask
+    return bool(flag)
+
 
 # Library tools report soft failures by *returning* a message instead of
 # raising, e.g. "Error: File not found", "Security Error: ...",
@@ -129,7 +152,33 @@ class ToolExecutor:
         except Exception as sig_err:
             return ToolResult.error(f"Signature Error for tool '{tool_name}': {sig_err!s}")
 
-        # 5. Synchronous execution with transparent async bridge
+        # 5. Approval of sensitive calls (e.g. sending an email). The
+        # arguments are validated first, so nobody approves a call that
+        # would fail anyway.
+        llm_args = {k: v for k, v in args.items() if not k.startswith("_")}
+        if needs_approval(func, tool_name, llm_args, active_context.get(APPROVAL_POLICY_KEY)):
+            args_model = getattr(func, "args_model", None)
+            try:
+                if args_model is not None:
+                    args_model(**llm_args)
+            except ValidationError as ve:
+                return _invalid_arguments(tool_name, ve)
+            approve = active_context.get(APPROVE_KEY)
+            if approve is None:
+                return ToolResult.error(
+                    f"'{tool_name}' needs a person's approval, which is not possible in this run. "
+                    "Do not retry; report what you wanted to do instead."
+                )
+            decision = approve(tool_name, llm_args)
+            if not decision.approved:
+                reason = {
+                    "expired": "No decision was made in time",
+                    "cancelled": "The job was stopped",
+                }.get(getattr(decision, "status", ""), "The user rejected this call")
+                note = f" Note from the user: {decision.comment}" if decision.comment else ""
+                return ToolResult.error(f"{reason}; '{tool_name}' was not executed.{note} Do not retry it unless asked.")
+
+        # 6. Synchronous execution with transparent async bridge
         try:
             is_async = inspect.iscoroutinefunction(func) or inspect.iscoroutinefunction(
                 getattr(func, "__wrapped__", None)
@@ -144,10 +193,13 @@ class ToolExecutor:
             return ToolResult.from_tool_output(result)
 
         except ValidationError as ve:
-            problems = "; ".join(
-                f"{'.'.join(str(part) for part in err['loc']) or 'arguments'}: {err['msg']}"
-                for err in ve.errors()
-            )
-            return ToolResult.error(f"Invalid arguments for tool '{tool_name}': {problems}")
+            return _invalid_arguments(tool_name, ve)
         except Exception as e:
             return ToolResult.error(f"Execution error in tool '{tool_name}': {e!s}")
+
+def _invalid_arguments(tool_name: str, error: ValidationError) -> ToolResult:
+    problems = "; ".join(
+        f"{'.'.join(str(part) for part in err['loc']) or 'arguments'}: {err['msg']}"
+        for err in error.errors()
+    )
+    return ToolResult.error(f"Invalid arguments for tool '{tool_name}': {problems}")

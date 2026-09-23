@@ -58,6 +58,27 @@ class StepTool(BaseModel):
     is_error: bool = False
 
 
+class StepApproval(BaseModel):
+    """A tool call that waits for (or got) a person's decision. Stays in the
+    step list after the decision, so the turn history records who allowed
+    or refused what."""
+
+    type: Literal["approval"] = "approval"
+    approval_id: str
+    job_id: str
+    tool: str
+    args: dict[str, Any] = Field(default_factory=dict)
+    status: Literal["pending", "approved", "rejected", "expired", "cancelled"] = "pending"
+    comment: str | None = None
+
+
+class ApprovalDecisionRequest(BaseModel):
+    """Body of POST /jobs/{job_id}/approvals/{approval_id}."""
+
+    approved: bool
+    comment: str | None = Field(default=None, description="Optional note for the agent")
+
+
 class StepContent(BaseModel):
     """Completed final answer text — only appears in the persisted history
     (StreamSequencer.finalize()), NEVER in a running stream_update event."""
@@ -74,7 +95,7 @@ class StepContentLive(BaseModel):
 
 
 Step = Annotated[
-    StepThinking | StepThinkingLive | StepTool | StepContent | StepContentLive,
+    StepThinking | StepThinkingLive | StepTool | StepApproval | StepContent | StepContentLive,
     Field(discriminator="type"),
 ]
 

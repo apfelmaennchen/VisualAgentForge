@@ -405,7 +405,12 @@ def imap_move_email(
 
 @ollama_tool(
     name="imap_set_flags",
-    description="Adds or removes an IMAP flag (\\Seen, \\Answered, \\Flagged, \\Draft, \\Deleted) on one email.",
+    description=(
+        "Adds or removes an IMAP flag (\\Seen, \\Answered, \\Flagged, \\Draft, \\Deleted) "
+        "on one email. Setting \\Deleted needs a person's approval."
+    ),
+    requires_approval=lambda args: str(args.get("flag", "")).lower() == "\\deleted"
+    and str(args.get("action", "add")).lower() == "add",
 )
 def imap_set_flags(
     _project: ProjectContext,
@@ -430,8 +435,9 @@ def imap_set_flags(
     name="imap_delete_email",
     description=(
         "Deletes one email: moves it to the trash folder if the server has one, "
-        "otherwise marks it as deleted."
+        "otherwise marks it as deleted. A person approves every deletion."
     ),
+    requires_approval=True,
 )
 def imap_delete_email(
     _project: ProjectContext,

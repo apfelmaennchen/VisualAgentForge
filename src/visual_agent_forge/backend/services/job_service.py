@@ -26,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,12 @@ from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import 
 from visual_agent_forge.backend.forge.ollama_agent.stream_sequencer import (
     StreamSequencer,
 )
+from visual_agent_forge.backend.forge.tools.tool_executor import APPROVE_KEY
 from visual_agent_forge.backend.models import AgentJob
+from visual_agent_forge.backend.services.approval_service import (
+    ApprovalDecision,
+    approval_registry,
+)
 from visual_agent_forge.backend.models.chat import Base
 from visual_agent_forge.backend.services.db_services import (
     complete_turn_history,
@@ -56,6 +62,9 @@ from visual_agent_forge.schemas.job_stream_event import (
 
 # Active background asyncio tasks indexed by their unique job_id
 RUNNING_TASKS: dict[str, asyncio.Task[Any]] = {}
+
+# How long a tool call waits for a person's approval before it is refused
+APPROVAL_TIMEOUT_SECONDS = 30 * 60
 
 
 async def run_agent_worker(job_ctx: JobContext) -> Any:
@@ -138,6 +147,52 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 "_agent_id": job_ctx.agent_id,
             }
 
+            sequencer = StreamSequencer()
+
+            def publish_steps() -> None:
+                asyncio.run_coroutine_threadsafe(
+                    broadcaster.publish(job_id, StreamUpdateEvent(steps=sequencer.get_active_steps())),
+                    loop,
+                )
+
+            def approve(tool_name: str, args: dict[str, Any]) -> ApprovalDecision:
+                """Called by the ToolExecutor (in this worker thread) before a
+                sensitive tool runs: shows the call as an approval step and
+                waits for the decision, the job's cancellation or a timeout.
+                The step stays in the turn's history as a record."""
+                pending = approval_registry.register(job_id, tool_name, args)
+                step: dict[str, Any] = {
+                    "type": "approval",
+                    "approval_id": pending.approval_id,
+                    "job_id": job_id,
+                    "tool": tool_name,
+                    "args": args,
+                    "status": "pending",
+                    "comment": None,
+                }
+                sequencer.add_step(step)
+                publish_steps()
+                logger.info(f"Job '{job_id}' waits for approval of '{tool_name}' ({pending.approval_id}).")
+
+                deadline = time.monotonic() + APPROVAL_TIMEOUT_SECONDS
+                decision: ApprovalDecision | None = None
+                while decision is None:
+                    if pending.event.wait(0.5):
+                        decision = pending.decision
+                    elif cancel_event.is_set():
+                        decision = ApprovalDecision(approved=False, status="cancelled")
+                    elif time.monotonic() > deadline:
+                        decision = ApprovalDecision(approved=False, status="expired")
+                approval_registry.remove(pending.approval_id)
+
+                step["status"] = decision.status
+                step["comment"] = decision.comment
+                publish_steps()
+                logger.info(f"Approval {pending.approval_id} for '{tool_name}': {decision.status}.")
+                return decision
+
+            tool_context[APPROVE_KEY] = job_ctx.approve or approve
+
             factory = AgentFactory(project_dir=Path(job_ctx.project.path))
             orchestrator = factory.create_from_file(
                 agent_file_path=job_ctx.agent_file_path,
@@ -150,7 +205,6 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
             )
 
             # --- 4. STREAM EXECUTION LOOP ---
-            sequencer = StreamSequencer()
             stream_gen = orchestrator.run_turn_stream(
                 turn_index=current_turn_index,
                 messages=messages,

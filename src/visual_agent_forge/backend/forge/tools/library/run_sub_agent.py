@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import Field
 
@@ -101,6 +101,7 @@ async def run_sub_agent(
             description="Optional image file names from the work or knowledge folder, or base64 data.",
         ),
     ] = None,
+    _approve: Any = None,
 ) -> str:
     if not str(prompt or "").strip():
         raise ValueError("The sub-agent needs a prompt.")
@@ -119,6 +120,8 @@ async def run_sub_agent(
         images=resolved_images or None,
         isolated=True,
     )
+    # Approvals of the sub-agent are asked in the calling job (visible to the user)
+    job_ctx.approve = _approve
     logger.info(f"Running sub-agent '{job_ctx.agent_id}' (job {job_ctx.job_id}, session {sub_session_id})")
 
     result = await run_agent_worker(job_ctx)

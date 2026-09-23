@@ -6,10 +6,18 @@ from typing import Any, get_type_hints
 from pydantic import BaseModel, create_model
 
 
-def ollama_tool(name: str | None = None, description: str | None = None):
+def ollama_tool(
+    name: str | None = None,
+    description: str | None = None,
+    requires_approval: bool | Callable[[dict[str, Any]], bool] = False,
+):
     """
     Decorator that converts a Python function into an Ollama-compatible tool.
     Extracts type hints, generates a Pydantic input schema, and attached metadata.
+
+    requires_approval: True, or a function of the call's arguments (e.g.
+    only for non-GET requests). Such calls wait for a person's approval
+    (see ToolExecutor); agents can extend or waive this per tool.
     """
     def decorator(func: Callable) -> Callable:
         tool_name = name or func.__name__
@@ -87,6 +95,7 @@ def ollama_tool(name: str | None = None, description: str | None = None):
         wrapper.get_description = lambda: tool_desc
         wrapper.get_summary = get_summary
         wrapper.format_display = lambda max_len=60: f"{tool_name} — {get_summary(max_len=max_len)}"
+        wrapper.requires_approval = requires_approval
 
         return wrapper
 

@@ -44,6 +44,9 @@ class JobContext:
     task_id: str | None = None
     flow_id: str | None = None
     flow_exec_id: str | None = None
+    # Approval function of a calling job (sub-agents ask where the user
+    # watches, i.e. in the parent job); None = the job asks itself
+    approve: Any = None
 
 
 class JobExecutionFactory:

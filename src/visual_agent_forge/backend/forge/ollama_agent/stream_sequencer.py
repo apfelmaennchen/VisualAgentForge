@@ -63,6 +63,13 @@ class StreamSequencer:
 
         return self.get_active_steps()
 
+    def add_step(self, step: Dict[str, Any]) -> Dict[str, Any]:
+        """Appends a step produced outside the model stream (e.g. an approval
+        request during a tool call), after any thinking still being streamed."""
+        self._flush_thinking()
+        self.steps.append(step)
+        return step
+
     def _flush_thinking(self):
         """Closes the current thinking block and appends it to the steps."""
         if self._current_thinking.strip():

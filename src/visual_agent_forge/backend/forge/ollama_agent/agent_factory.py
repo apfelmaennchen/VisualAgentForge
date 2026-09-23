@@ -72,8 +72,16 @@ class AgentFactory:
         # Fallback for agent_id if not explicitly provided in call
         resolved_agent_id = agent_id or agent.id
 
-        # The skill tools only load skills assigned to this agent
-        tool_context = {**(tool_context or {}), "_allowed_skills": list(agent.skills or [])}
+        # The skill tools only load skills assigned to this agent; sensitive
+        # tools follow the agent's approval lists (see ToolExecutor)
+        tool_context = {
+            **(tool_context or {}),
+            "_allowed_skills": list(agent.skills or []),
+            "_approval_policy": {
+                "require": list(agent.approval_required or []),
+                "auto": list(agent.auto_approve or []),
+            },
+        }
 
         # Instantiate and return the ReActOrchestrator object
         return ReActOrchestrator(

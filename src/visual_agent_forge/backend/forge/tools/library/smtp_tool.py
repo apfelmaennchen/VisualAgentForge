@@ -86,8 +86,10 @@ def check_addresses(addresses: list[str] | None, label: str) -> list[str]:
     name="smtp_send_email",
     description=(
         "Sends an email to one or more recipients, as plain text or HTML, optionally with "
-        "attachments (file names from the session's work folder or the knowledge folder)."
+        "attachments (file names from the session's work folder or the knowledge folder). "
+        "A person approves every email before it is sent."
     ),
+    requires_approval=True,
 )
 def smtp_send_email(
     _project: ProjectContext,

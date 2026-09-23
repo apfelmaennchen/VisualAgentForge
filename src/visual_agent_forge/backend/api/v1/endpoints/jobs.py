@@ -31,6 +31,8 @@ from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import 
     JobExecutionFactory,
 )
 from visual_agent_forge.backend.models import AgentJob
+from visual_agent_forge.backend.services.approval_service import approval_registry
+from visual_agent_forge.schemas.job_stream_event import ApprovalDecisionRequest, StepApproval
 from visual_agent_forge.schemas.jobs import JobRequest, JobStartResponse
 from visual_agent_forge.backend.services.job_service import (
     RUNNING_TASKS,
@@ -147,6 +149,15 @@ async def cleanup_finished_jobs(
     }
 
 
+@router.get("/approvals", response_model=list[StepApproval])
+async def list_pending_approvals(project: CurrentProject) -> list[StepApproval]:
+    """Tool calls currently waiting for a person's decision (all jobs)."""
+    return [
+        StepApproval(approval_id=p.approval_id, job_id=p.job_id, tool=p.tool, args=p.args)
+        for p in approval_registry.pending()
+    ]
+
+
 # --------------------------------------------------------------------------
 # 3. Dynamic Path Parameters (GET /jobs/{job_id}, POST /jobs/{job_id}/cancel, GET /jobs/{job_id}/stream)
 # --------------------------------------------------------------------------
@@ -207,6 +218,22 @@ async def cancel_job(
         "status": "cancelled",
         "message": f"Job '{job_id}' cancellation requested.",
     }
+
+
+@router.post("/{job_id}/approvals/{approval_id}")
+async def decide_approval(
+    job_id: str,
+    approval_id: str,
+    req: ApprovalDecisionRequest,
+    project: CurrentProject,
+) -> dict[str, str]:
+    """Approves or rejects a waiting tool call; the job continues right away."""
+    if not approval_registry.decide(job_id, approval_id, req.approved, req.comment):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No pending approval with this id (already decided, expired or job ended).",
+        )
+    return {"approval_id": approval_id, "status": "approved" if req.approved else "rejected"}
 
 
 @router.get("/{job_id}/stream")

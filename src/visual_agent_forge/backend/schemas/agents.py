@@ -34,7 +34,15 @@ class AgentConfig(BaseModel):
     model: str = settings.DEFAULT_MODEL
     max_tool_turns: int = 1
     tools: List[str] = Field(default_factory=list)
-    skills: List[str] = Field(default_factory=list)  # Exklusive Skill-Auswahl aus skills/
+    skills: List[str] = Field(default_factory=list)  # skills/ this agent may load ('*' = all)
+    approval_required: List[str] = Field(
+        default_factory=list,
+        description="Tools whose calls always wait for a person's approval ('*' = every tool)",
+    )
+    auto_approve: List[str] = Field(
+        default_factory=list,
+        description="Tools that normally need approval but run without asking for this agent",
+    )
     options: OllamaOptionsSchema = Field(default_factory=OllamaOptionsSchema)
     system_prompt: str
     include_thinking_history: bool = False
