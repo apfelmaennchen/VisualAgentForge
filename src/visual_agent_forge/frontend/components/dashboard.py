@@ -118,9 +118,17 @@ class DashboardUI:
                 "shadow-xs no-wrap flex-none"
             ):
                 ui.icon("dashboard", color="primary").classes("text-xl")
-                ui.label("Dashboard").classes("text-sm font-bold text-slate-700")
+                ui.label("Dashboard").classes("text-sm font-bold text-slate-700 mr-2")
+                # Filters of the run list, in the top bar like the chat's and
+                # the flow view's selectors
+                self.status_toggle = ui.toggle(
+                    STATUS_FILTERS, value=self.status_filter, on_change=self._on_status_filter
+                ).props("dense no-caps toggle-color=primary").classes("bg-white")
+                ui.toggle(KIND_FILTERS, value=self.kind_filter, on_change=self._on_kind_filter).props(
+                    "dense no-caps toggle-color=primary"
+                ).classes("bg-white")
                 ui.space()
-                self.updated_label = ui.label("").classes("text-xs text-slate-400")
+                self.updated_label = ui.label("").classes("text-xs text-slate-400 whitespace-nowrap")
                 ui.select(WINDOWS, value=self.days, on_change=self._on_window_changed).props(
                     "dense options-dense outlined bg-white"
                 ).classes("w-28").tooltip("Time window of the list, counts and usage")
@@ -137,15 +145,7 @@ class DashboardUI:
                     ui.label("WAITING FOR YOU").classes("text-xs font-bold text-slate-600")
                     self.waiting_box = ui.column().classes("w-full gap-1")
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
-                    with ui.row().classes("w-full items-center gap-2"):
-                        ui.label("RUNS AND CHATS").classes("text-xs font-bold text-slate-600")
-                        ui.space()
-                        self.status_toggle = ui.toggle(
-                            STATUS_FILTERS, value=self.status_filter, on_change=self._on_status_filter
-                        ).props("dense no-caps size=sm toggle-color=primary")
-                        ui.toggle(KIND_FILTERS, value=self.kind_filter, on_change=self._on_kind_filter).props(
-                            "dense no-caps size=sm toggle-color=primary"
-                        )
+                    ui.label("RUNS AND CHATS").classes("text-xs font-bold text-slate-600")
                     self.activity_box = ui.column().classes("w-full gap-0")
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("MODEL USAGE").classes("text-xs font-bold text-slate-600")
