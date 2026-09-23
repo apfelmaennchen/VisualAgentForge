@@ -28,8 +28,8 @@ trace them.
   and act *inside* the steps. You can step through a run, pause, resume or
   restart it from any step. A check catches wrong variable mappings *before*
   expensive LLM time is spent.
-- **Batteries included.** About 30 ready-to-use tools, a local knowledge base
-  and sub-agents, so you can start right away.
+- **Batteries included.** 36 ready-to-use tools, a local knowledge base and
+  sub-agents, so you can start right away.
 
 | | crewAI | OpenClaw | **Visual Agent Forge** |
 |---|---|---|---|
@@ -61,10 +61,17 @@ file.
 markitdown, chunks them and indexes them in SQLite (sqlite-vec). Agents search
 them with hybrid search (vector + full text) scoped to sub-folders.
 
-**Tools**: web search and scraping, PDF, OCR and images, spreadsheets
-(CSV/XLSX/ODS), IMAP/SMTP mail, file download, generic API requests,
-OpenStreetMap geocoding and routing, calculator, date and time, memory,
-knowledge search, sub-agents, skill loading, and more.
+**Tools**: 36 built in. Each agent gets only the tools you allow.
+
+| Area | What agents can do |
+|---|---|
+| Mail | Read, flag, move, delete and file emails (IMAP), list and create folders, download attachments, send mail (SMTP) |
+| Spreadsheets | Analyse, search and compare CSV/XLSX/ODS files, add columns, append rows, update cells in batches |
+| Documents | Analyse PDFs, OCR images, download files |
+| Knowledge | Browse the knowledge folders, hybrid search, fetch chunks with their surrounding context |
+| Web | Web search, scrape pages, LinkedIn X-ray search, generic API requests |
+| Places | OpenStreetMap geocoding and route planning |
+| Agent helpers | Run sub-agents, load skills and their resources, remember facts across sessions, calculator, date and time |
 
 A flow looks like this:
 

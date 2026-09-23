@@ -27,8 +27,8 @@ What is already there and sets VAF apart:
 
 - Everything is a file: agents, tasks, skills (`SKILL.md`), flows, knowledge
   folders. The UI edits those files and keeps comments and formatting.
-- "Batteries included": about 30 LLM-callable tools (files, PDF, OCR, tables,
-  web, mail, OSM, generic API, knowledge search, sub-agents, ...).
+- "Batteries included": 36 LLM-callable tools (mail, spreadsheets, PDF, OCR,
+  web, OSM, generic API, knowledge search, memory, skills, sub-agents).
 - Per-agent limits for tools and skills, per-step model choice, structured
   output (JSON schema).
 - Sub-agents as a tool, so the LLM controls its own context (e.g. image
