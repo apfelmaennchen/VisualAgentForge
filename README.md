@@ -1,110 +1,55 @@
 # Visual Agent Forge
 
-**Your AI co-worker for repeatable knowledge work. It runs on your own machine, keeps every step on record and stores all its settings as plain files.**
+**Put your Ollama models to work.** Agents that read your mail, work through
+spreadsheets, search your documents and draft the reply, all running on
+your own machine. Organise the work in flows you can repeat, check and trace.
+Nothing important happens without your OK.
 
-Research briefs, proposals from tenders, weekly client reports, invoice and
-mail processing: most small teams still do this by hand with Excel and email.
-You could hand it to a cloud agent, but then client data leaves the building
-and nobody can say afterwards how a result was produced.
+![Local first](https://img.shields.io/badge/runs%20on-Ollama-black)
+![Files](https://img.shields.io/badge/config-Markdown%20%2B%20git-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-Visual Agent Forge (VAF) turns that work into **agents, tasks and flows** that
-run locally on [Ollama](https://ollama.com/). You can read, change, repeat and
-trace them.
+You have pulled a few good models. Chatting with them is nice, but the real
+work is still the same: research briefs, proposals from tenders, weekly
+client reports, invoices, the inbox. Visual Agent Forge (VAF) turns that
+work into **agents, tasks and flows** that run on
+[Ollama](https://ollama.com/), with 36 built-in tools, a local knowledge
+base and a UI to build, run and watch them.
+
+![An agent waits for approval before it sends an email](docs/img/chat-approval.png)
+*The agent drafted the email and waits. You see recipient, subject,
+attachment and text, and decide.*
 
 ---
 
-## Why VAF
+## Why Ollama users like it
 
-- **Private by default.** Models run locally via Ollama. Documents, mails and
-  client data stay on your machine.
-- **Everything is a file.** Agents, tasks, skills and flows are Markdown files
-  with a YAML header, and every project is a git repository. Diff them, review
-  them, roll them back, share them. The UI edits the same files and keeps your
+- **Your models, your choice.** Every agent names its own model: a small
+  fast one for triage, a big one for writing, a vision model for scans.
+  Model options such as `num_ctx` go in the agent file. `OLLAMA_HOST` works
+  as usual, e.g. for a GPU box in the next room.
+- **Tools that actually do things.** Mail (IMAP/SMTP), spreadsheets,
+  PDFs, OCR, web search and scraping, REST APIs, OpenStreetMap, knowledge
+  search, sub-agents: 36 tools, and every agent only gets the ones you allow.
+- **Nothing leaves without your OK.** Sending an email, deleting mail or
+  writing to an API waits for your approval. You see the exact arguments,
+  and the decision is kept in the history.
+- **Everything is a file.** Agents, tasks, skills and flows are Markdown
+  files with a YAML header, in a git repository per project. Diff them,
+  review them, roll them back. The UI edits the same files and keeps your
   comments.
-- **Traceable results.** Every run is stored step by step: the prompt, the tool
-  calls, the model, tokens and timing. Next to the git history of the files
-  that defined it, you can show how a result came about.
-- **Processes you control.** A flow fixes the order of the work; agents think
-  and act *inside* the steps. You can step through a run, pause, resume or
-  restart it from any step, add review steps where the run waits for you,
-  and a check catches wrong variable mappings *before* expensive LLM time is
-  spent.
-- **Nothing leaves without your OK.** Sensitive actions (sending an email,
-  deleting mail, writing to an API) wait for your approval, in the chat and
-  in flows, and the decision is kept in the session history.
-- **Batteries included.** 36 ready-to-use tools, a local knowledge base and
-  sub-agents, so you can start right away.
+- **Processes, not just chats.** A flow fixes the order of the work;
+  agents think and act inside the steps. Loops, conditions and review steps
+  where the run waits for you. Pause, step through, restart from any step.
+- **Traceable.** Every run is stored step by step: prompt, thinking, tool
+  calls, model, tokens and timing.
+- **Private by default, cloud when you want it.** Ollama cloud models
+  (`gpt-oss:120b-cloud` and friends) are off until a project allows them,
+  and answers computed in the cloud are marked.
 
-| | crewAI | OpenClaw | **Visual Agent Forge** |
-|---|---|---|---|
-| Built for | Python developers | Personal assistant | Freelancers and small teams |
-| You define work in | Code | Chat, the agent decides | Markdown files + visual editor |
-| Runs | Cloud LLMs by default | Locally, autonomously | Locally, as explicit flows |
-| Knowledge base | Bring your own | Memory files | Built-in, over your folders |
-| Audit trail | Limited | Limited | Built in: runs + git history |
-
----
-
-## What's inside
-
-**Agents** (`agents/*.md`): model, system prompt, allowed tools and skills,
-model options. Each agent can have its own model.
-
-**Tasks** (`tasks/*.md`): a prompt template with input variables and an
-optional JSON schema for structured output.
-
-**Skills** (`skills/*/SKILL.md`): domain know-how an agent loads when needed,
-e.g. "how to analyse a spreadsheet" or "when to use OCR and when a vision
-sub-agent".
-
-**Flows** (`flows/*.md`): agent, script, loop and condition steps chained into
-a process, plus human review steps where the run waits for your answer. With
-live run view, sessions and a card editor that writes back to the `.md` file.
-
-**Knowledge** (`knowledge/`): drop files into folders. VAF converts them with
-markitdown, chunks them and indexes them in SQLite (sqlite-vec). Agents search
-them with hybrid search (vector + full text) scoped to sub-folders.
-
-**Tools**: 36 built in. Each agent gets only the tools you allow.
-
-| Area | What agents can do |
-|---|---|
-| Mail | Read, flag, move, delete and file emails (IMAP), list and create folders, download attachments, send mail (SMTP) |
-| Spreadsheets | Analyse, search and compare CSV/XLSX/ODS files, add columns, append rows, update cells in batches |
-| Documents | Analyse PDFs, OCR images, download files |
-| Knowledge | Browse the knowledge folders, hybrid search, fetch chunks with their surrounding context |
-| Web | Web search, scrape pages, LinkedIn X-ray search, generic API requests |
-| Places | OpenStreetMap geocoding and route planning |
-| Agent helpers | Run sub-agents, load skills and their resources, remember facts across sessions, calculator, date and time |
-
-A flow looks like this:
-
-```yaml
----
-name: Parallel Topic Research
-steps:
-  - id: generate_topics
-    type: script
-    script: get_topics          # inline Python in the same file
-  - id: research_loop
-    type: loop
-    over: "{{ steps.generate_topics }}"
-    item_var: topic
-    steps:
-      - id: websearch
-        type: agent
-        agent_id: default_agent
-        task_id: websearch_task
-        inputs:
-          topic: "{{ topic }}"
-  - id: summarize
-    type: agent
-    agent_id: default_agent
-    task_id: summarize_task
-    inputs:
-      research_data: "{{ steps.research_loop }}"
----
-```
+![A flow waits for a person to review the research](docs/img/flow-review.png)
+*A flow run: the agent's draft is done, the review step waits for your
+decision, and a condition picks the next step based on your answer.*
 
 ---
 
@@ -115,73 +60,168 @@ You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/).
 ```bash
 uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
 
-ollama pull qwen3.5:9b            # default chat model
-ollama pull qwen3-embedding:4b    # default embedding model for the knowledge base
+ollama pull qwen3.5:9b            # a chat model with tool calling (use any you like)
+ollama pull qwen3-embedding:4b    # embeddings for the knowledge base
 
 visual-agent-forge
 ```
 
-Update later with `uv tool upgrade visual-agent-forge`.
+Open **http://localhost:8000** and create a project (➕ next to the project
+selector). It comes with example agents, tasks, skills and flows. Open an
+example agent in the inspector and pick one of your models; models that
+are not installed are marked red.
 
-To work on VAF itself, run it from a clone instead:
+Update with `uv tool upgrade visual-agent-forge`. To work on VAF itself:
 
 ```bash
 git clone https://github.com/apfelmaennchen/VisualAgentForge.git
-cd VisualAgentForge
-uv sync
-uv run visual-agent-forge
+cd VisualAgentForge && uv sync && uv run visual-agent-forge
 ```
 
-Open **http://localhost:8000** and create a project (➕ next to the project
-selector in the sidebar). It comes with example agents, tasks, skills and
-flows. The REST API is documented at http://localhost:8000/docs.
+**Model tips.** Agents need a model with tool calling. Give them context:
+tool results (a spreadsheet, a PDF) fill it quickly, so raise `num_ctx` in
+the agent's `options`. The telemetry panel under each answer shows how full
+the context window was.
 
-Every project has its own API key. The backend keeps only a hash of it
-(`~/VisualAgentForge/projects.json`); the UI keeps the keys of your projects
-in `~/VisualAgentForge/project_keys.json`, readable by your user only.
-Projects live in `~/VisualAgentForge/projects/<slug>/`:
+---
+
+## The building blocks
+
+An **agent** is a Markdown file: model, options, allowed tools and skills in
+the header, the system prompt below.
+
+```yaml
+---
+name: mail_assistant
+model: qwen3.5:9b
+max_tool_turns: 10
+tools: [imap_read_emails, smtp_send_email, knowledge_search]
+skills: [offer_writing]
+options:
+  num_ctx: 32768
+---
+You answer customer mails. Look up prices and terms in the knowledge base.
+```
+
+| Building block | What it is |
+|---|---|
+| **Agents** `agents/*.md` | Model, options, system prompt, allowed tools and skills |
+| **Tasks** `tasks/*.md` | A prompt template with input variables, optional JSON schema for structured output |
+| **Skills** `skills/*/SKILL.md` | Know-how an agent loads when needed, e.g. "how to analyse a spreadsheet" |
+| **Flows** `flows/*.md` | Agent, script, loop, condition and review steps; card editor and live run view |
+| **Knowledge** `knowledge/` | Drop in files; VAF converts, chunks and indexes them for hybrid search (vector + full text) |
+| **Sub-agents** | An agent hands a self-contained job to another agent, e.g. a vision model for a scan |
+
+A flow is a Markdown file too:
+
+```yaml
+---
+name: Research with review
+steps:
+  - id: draft
+    type: agent
+    agent_id: default_agent
+    task_id: websearch_task
+    inputs:
+      topic: "{{ inputs.topic }}"
+  - id: review                     # the run waits for your answer
+    type: hitl
+    message: "Please review the research on **{{ inputs.topic }}**."
+    show: "{{ steps.draft }}"
+    form:
+      - name: decision
+        type: choice
+        options: [approve, rework]
+  - id: route
+    type: condition
+    condition: "steps.review.decision == 'approve'"
+    then:
+      - id: summary
+        type: agent
+        agent_id: default_agent
+        task_id: summarize_task
+        inputs:
+          research_data: "{{ steps.draft }}"
+---
+```
+
+Before a run starts, a check catches wrong agent/task names and unmapped
+variables, so no LLM time is wasted on a flow that would fail at step 5.
+
+### Tools
+
+| Area | What agents can do |
+|---|---|
+| Mail | Search, read, flag, move, delete and file emails (IMAP), manage folders, save attachments, send mail (SMTP) |
+| Spreadsheets | Analyse, search and compare CSV/XLSX/ODS, add columns, append rows, update cells in batches |
+| Documents | Analyse PDFs, OCR images, download files |
+| Knowledge | Browse folders, hybrid search, fetch chunks with their context |
+| Web | Web search, read pages, LinkedIn X-ray search, REST API requests |
+| Places | OpenStreetMap geocoding and route planning |
+| Helpers | Sub-agents, skills, memory across sessions, calculator, date and time |
+
+Safety rules apply to every tool: files only inside the project's work
+folders, web tools reach public hosts only (not your router, not
+`localhost`), API keys are only sent to the hosts you bind them to.
+
+---
+
+## Projects and configuration
+
+Each project is a folder in `~/VisualAgentForge/projects/` and a git
+repository:
 
 ```text
-<slug>/
-├── agents/  tasks/  skills/  flows/   # your definitions (git-tracked)
+<project>/
+├── agents/  tasks/  skills/  flows/   # your definitions (in git)
 ├── knowledge/                         # files for the knowledge base
-├── workbench/                         # working files of sessions and runs
-├── .env                               # project secrets, never in git
+├── .env                               # secrets: mail accounts, API keys (never in git)
 ├── .env.example                       # every setting the tools read, with examples
-└── .forge/db/forge.db                 # sessions, runs, knowledge index
+└── .forge/                            # runtime state (not in git)
+    ├── db/forge.db                    #   sessions, runs, knowledge index
+    └── workbench/                     #   working files of sessions and runs
 ```
 
-**Configuration** has two levels:
+- **Project settings** go into the project's `.env`; `.env.example` lists
+  all of them (IMAP, SMTP, API keys, `ALLOW_CLOUD_MODELS`,
+  `ALLOW_PRIVATE_HOSTS`). Settings shared by all projects can live in
+  `~/VisualAgentForge/.env`.
+- **App settings** are `VAF_*` variables there or in the shell, e.g.
+  `VAF_DEFAULT_MODEL` or `VAF_APPROVAL_TIMEOUT_SECONDS`; all of them with
+  their defaults are in [`config.py`](src/visual_agent_forge/config.py).
 
-- **Project settings** (mail accounts, API keys, rules such as cloud models
-  or local hosts) go into the project's `.env`. `.env.example` lists all of
-  them. Settings shared by all projects can go into
-  `~/VisualAgentForge/.env`; the project's `.env` wins.
-- **App settings** are `VAF_*` variables in `~/VisualAgentForge/.env` or the
-  shell, e.g. `VAF_DEFAULT_MODEL=qwen3.5:9b`, `VAF_DIR` (data folder),
-  `VAF_APPROVAL_TIMEOUT_SECONDS`. Ollama is found via `OLLAMA_HOST`, as
-  for the `ollama` command. All app settings with their defaults are in
-  [`config.py`](src/visual_agent_forge/config.py).
+**Cloud models for heavy lifting.** After `ollama signin`, set
+`ALLOW_CLOUD_MODELS=true` in a project's `.env`. A good pattern: keep your
+main agent local and let it hand one prompt to a cloud agent via
+`run_sub_agent`, so only that prompt leaves your machine.
 
-**Optional: Ollama cloud models for heavy lifting.** After `ollama signin`,
-an agent can use a cloud model (`model: gpt-oss:120b-cloud`). Cloud models are
-off by default; a project allows them with `ALLOW_CLOUD_MODELS=true` in its
-`.env`. Answers computed in the cloud are marked in the chat and the flow run
-view. A good pattern: keep your main agent local and let it hand one prompt to
-a cloud agent via `run_sub_agent`, so only that prompt leaves your machine.
+---
+
+## How it compares
+
+| | crewAI | OpenClaw | **Visual Agent Forge** |
+|---|---|---|---|
+| Built for | Python developers | Personal assistant | Freelancers and small teams |
+| You define work in | Code | Chat, the agent decides | Markdown files + visual editor |
+| Runs | Cloud LLMs by default | Locally, autonomously | Locally on Ollama, as explicit flows |
+| Human in the loop | In code | Chat | Approval gate + review steps in flows |
+| Knowledge base | Bring your own | Memory files | Built in, over your folders |
+| Audit trail | Limited | Limited | Every step stored, definitions in git |
 
 ---
 
 ## Status and roadmap
 
-VAF is in active development (0.x). Coming next: declared flow inputs, a
-CLI to run flows from cron, a dashboard for jobs and runs, a UI for the
-knowledge base and a full audit trail. See
+VAF is young (0.x) and moving fast. Coming next: declared flow inputs with a
+start form, a CLI to run flows from cron, a dashboard for jobs and runs, a
+UI for the knowledge base and a full audit trail. See
 [`docs/plans/roadmap.md`](docs/plans/roadmap.md).
 
 **Under the hood:** FastAPI backend and NiceGUI frontend in one process,
-talking over a versioned REST + SSE API. The ReAct orchestrator streams
-thinking, tool calls and results live; SQLite stores the runtime state.
+talking over a versioned REST + SSE API (docs at
+http://localhost:8000/docs). A ReAct orchestrator streams thinking, tool
+calls and results live; SQLite (with sqlite-vec) stores runtime state and
+the knowledge index.
 
 ## License
 
