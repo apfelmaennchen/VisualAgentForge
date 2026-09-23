@@ -75,7 +75,8 @@ class Settings(BaseSettings):
     ENV: str = Field(default="production", description="'development' starts uvicorn with --reload")
 
     # --- models ----------------------------------------------------------------
-    DEFAULT_MODEL: str = "qwen3.5:9b"
+    DEFAULT_MODEL: str = "qwen3.5:9b"  # agents with `model: default`
+    DEFAULT_VISION_MODEL: str = "gemma3:12b"  # agents with `model: default-vision`
     DEFAULT_MAX_TOOL_TURNS: int = 10
     DEFAULT_EMBEDDINGS_MODEL: str = "qwen3-embedding:4b"
     DEFAULT_EMBEDDINGS_TOKENIZER: str = "Qwen/Qwen3-Embedding-4B"

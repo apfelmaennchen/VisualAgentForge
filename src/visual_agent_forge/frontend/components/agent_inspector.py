@@ -5,7 +5,7 @@ from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import delete_button, delete_definition
 from visual_agent_forge.config import settings
-from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
+from visual_agent_forge.schemas.models import CLOUD_SETTING, MODEL_ALIASES, is_cloud_model, resolve_model
 
 
 class AgentInspectorEditor:
@@ -150,16 +150,20 @@ class AgentInspectorEditor:
         available_skills = await self._fetch_available_skills()
         available_tools = await self._fetch_available_tools()
 
-        # 3. Validate if current model is installed locally
+        # 3. Validate if current model is installed locally; the aliases
+        # 'default' / 'default-vision' stand for the configured models
         requested_model = self._extract_requested_model(md_content)
-        all_model_options = list(local_models)
+        resolved_model = resolve_model(
+            requested_model, settings.DEFAULT_MODEL, settings.DEFAULT_VISION_MODEL
+        ) if requested_model else None
+        all_model_options = list(MODEL_ALIASES) + sorted(local_models)
         is_missing = False
 
         if requested_model and requested_model not in all_model_options:
             all_model_options.append(requested_model)
-            all_model_options = sorted(all_model_options)
+        if resolved_model and local_models and resolved_model not in local_models:
             # Cloud models run on ollama.com and need not be pulled locally
-            is_missing = not is_cloud_model(requested_model)
+            is_missing = not is_cloud_model(resolved_model)
 
         # 4. Define field metadata schema
         agent_fields = [
@@ -199,7 +203,7 @@ class AgentInspectorEditor:
         # 5. Build UI inside container
         with self.container:
             self.render_header(filename)
-            if is_cloud_model(requested_model):
+            if is_cloud_model(resolved_model):
                 with ui.row().classes(
                     "w-full items-center gap-2 p-2 mb-2 rounded-md bg-sky-50 border border-sky-200 no-wrap"
                 ):
@@ -214,5 +218,10 @@ class AgentInspectorEditor:
                 initial_content=md_content
             )
 
-            if is_missing and requested_model:
-                self.card.set_field_error('model', f"Model '{requested_model}' is not installed in local Ollama!")
+            if is_missing and resolved_model:
+                self.card.set_field_error('model', f"Model '{resolved_model}' is not installed in local Ollama!")
+            if requested_model in MODEL_ALIASES:
+                self.card.inputs['model'].tooltip(
+                    f"'{requested_model}' = {resolved_model} (VAF_DEFAULT_"
+                    f"{'VISION_' if requested_model != 'default' else ''}MODEL in ~/VisualAgentForge/.env)"
+                )

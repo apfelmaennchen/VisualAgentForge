@@ -1,6 +1,7 @@
-from typing import List, Optional
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Any, List, Optional
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from visual_agent_forge.config import settings
+from visual_agent_forge.schemas.models import resolve_model
 
 class OllamaOptionsSchema(BaseModel):
     """
@@ -31,7 +32,7 @@ class OllamaOptionsSchema(BaseModel):
 class AgentConfig(BaseModel):
     """Full representation of an Agent."""
     name: str
-    model: str = settings.DEFAULT_MODEL
+    model: str = Field(default="default", validate_default=True)  # alias, see resolve_model
     max_tool_turns: int = 1
     tools: List[str] = Field(default_factory=list)
     skills: List[str] = Field(default_factory=list)  # skills/ this agent may load ('*' = all)
@@ -46,6 +47,12 @@ class AgentConfig(BaseModel):
     options: OllamaOptionsSchema = Field(default_factory=OllamaOptionsSchema)
     system_prompt: str
     include_thinking_history: bool = False
+
+    @field_validator("model", mode="before")
+    @classmethod
+    def _resolve_model_alias(cls, value: Any) -> str:
+        """'default' / 'default-vision' -> the configured models."""
+        return resolve_model(value, settings.DEFAULT_MODEL, settings.DEFAULT_VISION_MODEL)
 
 class AgentInfo(BaseModel):
     """Summary representation of an Agent file inside a project."""

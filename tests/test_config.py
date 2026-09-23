@@ -104,3 +104,27 @@ def test_new_project_gets_template_files_and_an_empty_env(tmp_path, monkeypatch)
     assert (project / ".gitignore").exists()
     assert dotenv_values(project / ".env") == {}
     assert "client_miller" in (tmp_path / "projects.json").read_text(encoding="utf-8")
+
+
+# --- model aliases: the example agents run with the configured models ---------------
+
+
+def test_model_aliases_resolve_to_the_settings(monkeypatch):
+    from visual_agent_forge.backend.schemas.agents import AgentConfig
+
+    monkeypatch.setattr(settings, "DEFAULT_MODEL", "llama3.3:70b")
+    monkeypatch.setattr(settings, "DEFAULT_VISION_MODEL", "qwen2.5vl:7b")
+    agent = lambda model: AgentConfig(name="a", model=model, system_prompt="x").model  # noqa: E731
+    assert agent("default") == agent("DEFAULT") == agent("") == "llama3.3:70b"
+    assert agent("default-vision") == "qwen2.5vl:7b"
+    assert agent("gpt-oss:120b-cloud") == "gpt-oss:120b-cloud"
+    assert AgentConfig(name="a", system_prompt="x").model == "llama3.3:70b"
+
+
+def test_template_agents_use_the_aliases():
+    from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument
+    from visual_agent_forge.schemas.models import MODEL_ALIASES
+
+    for path in sorted((TEMPLATE / "agents").glob("*.md")):
+        model = FrontmatterDocument(path.read_text(encoding="utf-8")).get(["model"])
+        assert model in MODEL_ALIASES, f"{path.name}: use 'default' or 'default-vision', not '{model}'"

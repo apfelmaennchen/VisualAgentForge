@@ -1,6 +1,6 @@
 ---
 name: "tabular_file_agent"
-model: "qwen3.8:27b"
+model: "default"
 max_tool_turns: 25
 include_thinking_history: false
 tools:
