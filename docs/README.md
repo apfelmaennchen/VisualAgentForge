@@ -35,6 +35,7 @@ Newest first. Details are in the pages above and in the git log.
   of the last days (also from `vaf`/cron) with filters, retry for failed
   flow runs, model usage per agent; a badge in the sidebar counts what
   waits ([getting started](getting-started.md#keeping-track-the-dashboard)).
+  It is the start page.
 - Built-in help: agents with the `vaf_help` skill answer questions about
   VAF from these pages (shipped with the installed version); new
   [getting started](getting-started.md) page.

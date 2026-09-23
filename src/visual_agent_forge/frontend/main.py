@@ -96,7 +96,7 @@ async def main_dashboard():
     api_client = bundle.api_client if bundle else None
 
     # State variable for active view tracking
-    active_view: dict[str, object] = {"name": "workbench"}
+    active_view: dict[str, object] = {"name": "dashboard"}
 
     # Dynamic UI container references
     main_view_container: ui.column | None = None
@@ -243,7 +243,7 @@ async def main_dashboard():
     inspector_state: dict[str, Any] = {"open": ("agent_config", "default_agent")}
 
     # Initial view load
-    await switch_view('workbench')
+    await switch_view('dashboard')
 
     # Instantiate the editor manager
     agent_editor = AgentInspectorEditor(

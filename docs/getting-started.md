@@ -24,7 +24,7 @@ the UI shows the same as a banner with *Pull* buttons. From the terminal
 at any time: `vaf setup` (add `--with-vision` for the optional image
 model).
 
-Open **http://localhost:8000**.
+Open **http://localhost:8000**. It starts on the *Dashboard* (see below).
 
 Update later with `uv tool upgrade visual-agent-forge`. To work on VAF
 itself: `git clone …`, `uv sync`, `uv run visual-agent-forge`.
@@ -65,7 +65,7 @@ any editor. From a terminal: `vaf flow run example_review -i topic="…"`.
 
 ## Keeping track: the dashboard
 
-*Dashboard* in the sidebar shows the project at a glance:
+*Dashboard*, the start page, shows the project at a glance:
 
 - **Waiting for you:** review steps of flow runs and tool calls waiting for
   approval (e.g. an email to send). *Open* leads to the run or the chat
