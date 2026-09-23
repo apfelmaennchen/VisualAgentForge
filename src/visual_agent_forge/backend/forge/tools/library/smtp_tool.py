@@ -1,153 +1,157 @@
 """
-Visual Agent Forge - SMTP Email Tools Module
-=============================================
-Provides LLM tools for sending plain-text and HTML emails with attachments
-via standard SMTP connections using project-isolated credentials.
+Visual Agent Forge - SMTP Email Tool
+====================================
+Sends plain-text or HTML emails, optionally with attachments from the
+session folders or the knowledge folder.
+
+- Attachments are resolved with the tool path rules: files outside the
+  workbench/knowledge folder (e.g. ~/.ssh, the project's .env) can never be
+  attached.
+- Messages are built with email.message.EmailMessage (default policy):
+  line breaks in headers are rejected instead of injecting headers.
+- Credentials come from the project configuration: SMTP_SERVER, SMTP_USER,
+  SMTP_PASSWORD, optional SMTP_PORT (587), SMTP_USE_TLS (true),
+  SMTP_USE_SSL (false) and SMTP_SENDER_EMAIL (default: SMTP_USER).
 
 License:        SPDX-License-Identifier: MIT
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
-Review Status:  Under Review
-AI Provenance:  AI-Assisted
 """
 
-import os
+from __future__ import annotations
+
+import mimetypes
+import re
 import smtplib
-from email.header import Header
-from email.mime.application import MIMEApplication
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
-from pathlib import Path
-from typing import Annotated, Optional
+from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid, parseaddr
+from typing import Annotated
 
 from pydantic import Field
 
+from visual_agent_forge.backend.forge.tools.path_resolver import resolve_input_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
+MAX_ATTACHMENTS_MB = 20  # all attachments together
+MAX_RECIPIENTS = 20
+TIMEOUT_SECONDS = 30
 
-def _get_smtp_connection(project: ProjectContext) -> smtplib.SMTP:
-    """Initializes, secures (STARTTLS/SSL), and authenticates an SMTP connection."""
-    server_host = project.get_env("SMTP_SERVER")
+_ADDRESS = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$")
+
+
+def _truthy(value: str | None, default: bool) -> bool:
+    return default if value is None else value.strip().lower() in ("true", "1", "yes")
+
+
+def smtp_connection(project: ProjectContext) -> smtplib.SMTP:
+    """Connected and authenticated SMTP client (use as context manager)."""
+    host = project.get_env("SMTP_SERVER")
     username = project.get_env("SMTP_USER")
     password = project.get_env("SMTP_PASSWORD")
-    port_str = project.get_env("SMTP_PORT", "587")
-    use_tls_str = project.get_env("SMTP_USE_TLS", "true").lower()
-    use_ssl_str = project.get_env("SMTP_USE_SSL", "false").lower()
-
-    if not all([server_host, username, password]):
-        raise ValueError("Missing SMTP environment variables (SMTP_SERVER, SMTP_USER, SMTP_PASSWORD).")
-
+    if not all([host, username, password]):
+        raise ValueError("SMTP is not configured (SMTP_SERVER, SMTP_USER, SMTP_PASSWORD in the project's .env).")
     try:
-        port = int(port_str)
+        port = int(project.get_env("SMTP_PORT") or 587)
     except ValueError:
         port = 587
 
-    use_tls = use_tls_str in ("true", "1", "yes")
-    use_ssl = use_ssl_str in ("true", "1", "yes")
-
-    if use_ssl or port == 465:
-        smtp = smtplib.SMTP_SSL(server_host, port, timeout=30)
+    if _truthy(project.get_env("SMTP_USE_SSL"), False) or port == 465:
+        smtp: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=TIMEOUT_SECONDS)
     else:
-        smtp = smtplib.SMTP(server_host, port, timeout=30)
-        if use_tls:
+        smtp = smtplib.SMTP(host, port, timeout=TIMEOUT_SECONDS)
+        if _truthy(project.get_env("SMTP_USE_TLS"), True):
             smtp.starttls()
-
-    smtp.login(username, password)
+    try:
+        smtp.login(username, password)
+    except Exception:
+        smtp.close()
+        raise
     return smtp
+
+
+def check_addresses(addresses: list[str] | None, label: str) -> list[str]:
+    """Plain, valid addresses ("Anna <anna@x.de>" is accepted as anna@x.de)."""
+    result = []
+    for raw in addresses or []:
+        if re.search(r"[\r\n]", str(raw)):
+            raise ValueError(f"Invalid {label} address {raw!r}.")
+        _, address = parseaddr(str(raw))
+        if not _ADDRESS.match(address):
+            raise ValueError(f"Invalid {label} address {raw!r}.")
+        result.append(address)
+    return result
 
 
 @ollama_tool(
     name="smtp_send_email",
     description=(
-        "Send an email to one or more recipients with optional attachments and HTML formatting. "
-        "Attachments can be specified as simple filenames (located in session workbench) or relative/absolute paths."
+        "Sends an email to one or more recipients, as plain text or HTML, optionally with "
+        "attachments (file names from the session's work folder or the knowledge folder)."
     ),
 )
 def smtp_send_email(
     _project: ProjectContext,
-    _session_id: str,  # Injected framework parameter (Session ID)
-    to_addresses: Annotated[
-        list[str], Field(description="List of recipient email addresses (e.g. ['user@example.com'])")
-    ],
-    subject: Annotated[str, Field(description="Subject line of the email")],
-    body: Annotated[str, Field(description="Email message body text")],
-    is_html: Annotated[
-        bool, Field(default=False, description="Set to True if the body contains HTML markup")
-    ] = False,
+    _session_id: str,
+    to_addresses: Annotated[list[str], Field(description="Recipients, e.g. ['anna@example.com']")],
+    subject: Annotated[str, Field(description="Subject line")],
+    body: Annotated[str, Field(description="Message text")],
+    is_html: Annotated[bool, Field(default=False, description="True if the body is HTML")] = False,
     attachments: Annotated[
-        Optional[list[str]],
-        Field(
-            default=None,
-            description="Optional list of filenames or paths to attach",
-        ),
+        list[str] | None,
+        Field(default=None, description="File names or paths to attach, e.g. ['offer.pdf']"),
     ] = None,
     cc_addresses: Annotated[
-        Optional[list[str]], Field(default=None, description="Optional list of CC recipient addresses")
+        list[str] | None, Field(default=None, description="CC recipients")
     ] = None,
 ) -> str:
-    try:
-        sender_email = _project.get_env("SMTP_SENDER_EMAIL") or _project.get_env("SMTP_USER")
-        if not sender_email:
-            return "Error: Sender email address is not configured (SMTP_SENDER_EMAIL or SMTP_USER missing)."
+    to = check_addresses(to_addresses, "recipient")
+    cc = check_addresses(cc_addresses, "CC")
+    if not to:
+        raise ValueError("At least one recipient is required.")
+    if len(to) + len(cc) > MAX_RECIPIENTS:
+        raise ValueError(f"At most {MAX_RECIPIENTS} recipients per email.")
+    if re.search(r"[\r\n]", subject or ""):
+        raise ValueError("The subject must be a single line.")
 
-        msg = MIMEMultipart()
-        msg["From"] = sender_email
-        msg["To"] = ", ".join(to_addresses)
-        msg["Subject"] = Header(subject, "utf-8").encode()
+    sender = _project.get_env("SMTP_SENDER_EMAIL") or _project.get_env("SMTP_USER")
+    if not sender:
+        raise ValueError("No sender address configured (SMTP_SENDER_EMAIL or SMTP_USER).")
+    sender_name, sender_address = parseaddr(sender)
 
-        all_recipients = list(to_addresses)
+    message = EmailMessage()
+    message["From"] = formataddr((sender_name, sender_address)) if sender_name else sender_address
+    message["To"] = ", ".join(to)
+    if cc:
+        message["Cc"] = ", ".join(cc)
+    message["Subject"] = subject or ""
+    message["Date"] = formatdate(localtime=True)
+    message["Message-ID"] = make_msgid(domain=sender_address.split("@")[-1])
+    if is_html:
+        # Plain-text alternative for clients that do not show HTML
+        plain = re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>|</p>", "\n", body or "", flags=re.I))
+        message.set_content(plain.strip() or " ")
+        message.add_alternative(body or "", subtype="html")
+    else:
+        message.set_content(body or "")
 
-        if cc_addresses:
-            msg["Cc"] = ", ".join(cc_addresses)
-            all_recipients.extend(cc_addresses)
+    total = 0
+    attached = []
+    for name in attachments or []:
+        path = resolve_input_path(_project, _session_id, name)
+        total += path.stat().st_size
+        if total > MAX_ATTACHMENTS_MB * 1024 * 1024:
+            raise ValueError(f"Attachments exceed {MAX_ATTACHMENTS_MB} MB in total.")
+        mime_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        maintype, subtype = mime_type.split("/", 1)
+        message.add_attachment(path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name)
+        attached.append(path.name)
 
-        # Attach message body
-        mime_type = "html" if is_html else "plain"
-        msg.attach(MIMEText(body, mime_type, "utf-8"))
+    with smtp_connection(_project) as smtp:
+        refused = smtp.send_message(message, from_addr=sender_address, to_addrs=to + cc)
 
-        # Process attachments with session path resolution
-        attached_files = []
-        if attachments:
-            workbench_path = Path(_project.workbench_dir)
-            session_workbench_path = workbench_path / _session_id
-
-            for attach_name in attachments:
-                raw_path = Path(attach_name)
-
-                # Hierarchische Pfadauflösung:
-                # 1. Look in session workbench dir (workbench/<session_id>/<filename>)
-                # 2. Look in root workbench dir (workbench/<filename>)
-                # 3. Raw / Absolute Path
-                if (session_workbench_path / raw_path.name).is_file():
-                    file_path = session_workbench_path / raw_path.name
-                elif (workbench_path / raw_path.name).is_file():
-                    file_path = workbench_path / raw_path.name
-                elif raw_path.is_file():
-                    file_path = raw_path
-                else:
-                    return f"Error: Attachment file '{attach_name}' not found in session workbench ({session_workbench_path})."
-
-                file_size_mb = file_path.stat().st_size / (1024 * 1024)
-                if file_size_mb > 20:
-                    return f"Error: Attachment '{file_path.name}' ({file_size_mb:.1f} MB) exceeds 20 MB limit."
-
-                with open(file_path, "rb") as f:
-                    part = MIMEApplication(f.read(), Name=file_path.name)
-
-                part[
-                    "Content-Disposition"
-                ] = f'attachment; filename="{Header(file_path.name, "utf-8").encode()}"'
-                msg.attach(part)
-                attached_files.append(file_path.name)
-
-        # Connect and send
-        with _get_smtp_connection(_project) as smtp:
-            smtp.sendmail(sender_email, all_recipients, msg.as_string())
-
-        attachment_msg = (
-            f" with attachments: {', '.join(attached_files)}" if attached_files else ""
-        )
-        return f"Successfully sent email to {', '.join(to_addresses)}{attachment_msg}."
-
-    except Exception as e:
-        return f"Failed to send email via SMTP: {e!s}"
+    result = f"Email sent to {', '.join(to)}" + (f" (CC: {', '.join(cc)})" if cc else "")
+    if attached:
+        result += f" with attachment(s): {', '.join(attached)}"
+    if refused:
+        result += f". Refused by the server: {', '.join(refused)}"
+    return result + "."
