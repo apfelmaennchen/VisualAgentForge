@@ -71,6 +71,7 @@ $ echo $?
 | `vaf flow run <flow>` | Starts a run and waits for its end; prints progress and a report |
 | `vaf flow runs [<flow>]` | Recent runs: time, status, flow, session, run id, error |
 | `vaf knowledge reindex` | (Re)indexes the project's `knowledge/` folder or one sub-folder |
+| `vaf setup` | Checks Ollama and the configured models, pulls missing ones |
 
 `<flow>` is the flow's id: its file name in `flows/` without `.md`.
 
@@ -86,7 +87,35 @@ $ echo $?
 | `--json` | `flow run` | Print only the final run state as JSON (for scripts) |
 | `--status`, `--limit` | `flow runs` | Filter by status; number of runs (default 20) |
 | `--folder` | `knowledge reindex` | Only this sub-folder of `knowledge/` |
+| `--yes`, `-y` | `setup` | Pull without asking (scripts, provisioning) |
+| `--with-vision` | `setup` | Also pull the optional vision model |
 | `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |
+
+### Setting up models
+
+`vaf setup` checks that Ollama answers (at `OLLAMA_HOST`) and that the
+models VAF is configured to use are installed:
+
+```console
+$ vaf setup
+Ollama: http://localhost:11434
+  ✘ qwen3.5:9b                   chat – agents with model: default
+  ✔ qwen3-embedding:4b           embeddings – the knowledge base
+  · gemma3:12b                   vision – the image analyzer (model: default-vision) (optional)
+Pull qwen3.5:9b? [Y/n]
+   qwen3.5:9b: pulling 1a2b                   35% of 6.1 GB
+   …
+   ✔ qwen3.5:9b installed
+```
+
+The models are `VAF_DEFAULT_MODEL`, `VAF_DEFAULT_EMBEDDINGS_MODEL` and,
+optional, `VAF_DEFAULT_VISION_MODEL` (see
+[configuration](configuration.md#app-settings)). Cloud models (`…-cloud`)
+are never pulled. Without a terminal, `vaf setup` only reports unless you
+pass `--yes`. Exit code 0 when all required models are there.
+
+The same check runs when `visual-agent-forge` starts (it asks in the
+terminal, or prints a hint), and the UI shows a banner with *Pull* buttons.
 
 ### Inputs
 

@@ -1,0 +1,128 @@
+"""Setup check: Ollama reachable? models installed? pull with progress (fake Ollama)."""
+
+import asyncio
+import json
+
+import httpx
+import pytest
+
+from visual_agent_forge import cli, setup_check
+from visual_agent_forge.config import settings
+
+_REAL_CLIENT, _REAL_ASYNC_CLIENT = httpx.Client, httpx.AsyncClient
+
+
+class FakeOllama:
+    def __init__(self, installed, fail_pull=None):
+        self.installed = list(installed)
+        self.fail_pull = fail_pull
+        self.pulled = []
+
+    def handler(self, request):
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"model": m} for m in self.installed]})
+        if request.url.path == "/api/pull":
+            name = json.loads(request.content)["model"]
+            if name == self.fail_pull:
+                lines = [{"status": "pulling manifest"}, {"error": f"pull model manifest: file does not exist"}]
+            else:
+                self.pulled.append(name)
+                self.installed.append(name)
+                lines = [
+                    {"status": "pulling manifest"},
+                    {"status": "pulling abc", "digest": "sha256:abc", "total": 2000, "completed": 1000},
+                    {"status": "pulling abc", "digest": "sha256:abc", "total": 2000, "completed": 2000},
+                    {"status": "success"},
+                ]
+            return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines) + "\n")
+        return httpx.Response(404)
+
+
+@pytest.fixture
+def ollama(monkeypatch):
+    monkeypatch.setattr(settings, "DEFAULT_MODEL", "qwen3.5:9b")
+    monkeypatch.setattr(settings, "DEFAULT_EMBEDDINGS_MODEL", "qwen3-embedding:4b")
+    monkeypatch.setattr(settings, "DEFAULT_VISION_MODEL", "gemma3:12b")
+    fake = FakeOllama(installed=["qwen3-embedding:4b", "llama3:latest"])
+    transport = httpx.MockTransport(fake.handler)
+    monkeypatch.setattr(setup_check.httpx, "Client", lambda *a, **k: _REAL_CLIENT(transport=transport, **k))
+    monkeypatch.setattr(setup_check.httpx, "AsyncClient",
+                        lambda *a, **k: _REAL_ASYNC_CLIENT(transport=transport, **k))
+    return fake
+
+
+def test_status_lists_missing_models(ollama):
+    status = setup_check.check()
+    assert status.reachable and not status.ok
+    assert [m.name for m in status.missing] == ["qwen3.5:9b", "gemma3:12b"]
+    assert [m.name for m in status.missing_required] == ["qwen3.5:9b"]
+
+
+def test_tag_matching_and_cloud_models(ollama, monkeypatch):
+    assert setup_check.is_installed("llama3", ["llama3:latest"])
+    assert not setup_check.is_installed("llama3:70b", ["llama3:latest"])
+    monkeypatch.setattr(settings, "DEFAULT_MODEL", "gpt-oss:120b-cloud")
+    status = setup_check.check()
+    assert "gpt-oss:120b-cloud" not in [m.name for m in status.missing]  # nothing to pull
+
+
+def test_unreachable_ollama(monkeypatch):
+    def refuse(request):
+        raise httpx.ConnectError("Connection refused")
+
+    transport = httpx.MockTransport(refuse)
+    monkeypatch.setattr(setup_check.httpx, "Client", lambda *a, **k: _REAL_CLIENT(transport=transport, **k))
+    status = setup_check.check()
+    assert not status.reachable and not status.ok and "does not answer" in status.error
+
+
+def test_pull_reports_progress_and_errors(ollama):
+    steps = list(setup_check.pull("qwen3.5:9b"))
+    assert [s.status for s in steps] == ["pulling manifest", "pulling abc", "pulling abc", "success"]
+    assert steps[1].fraction == 0.5 and steps[2].fraction == 1.0
+    ollama.fail_pull = "nope:1b"
+    with pytest.raises(RuntimeError, match="file does not exist"):
+        list(setup_check.pull("nope:1b"))
+
+
+def test_async_check_and_pull(ollama):
+    async def scenario():
+        status = await setup_check.check_async()
+        steps = [p async for p in setup_check.pull_async(status.missing_required[0].name)]
+        return status, steps, await setup_check.check_async()
+
+    before, steps, after = asyncio.run(scenario())
+    assert before.missing_required and steps[-1].status == "success" and after.ok
+
+
+def test_first_start_asks_in_a_terminal(ollama):
+    answers = iter(["", "n"])  # required model: default yes; vision: declined
+    lines = []
+    status = setup_check.first_start(interactive=True, ask=lambda q: next(answers), out=lines.append)
+    assert ollama.pulled == ["qwen3.5:9b"] and status.ok
+    assert any(" 50% of 2.0 KB" in line for line in lines)
+
+
+def test_first_start_without_terminal_only_hints(ollama):
+    lines = []
+    setup_check.first_start(interactive=False, ask=lambda q: pytest.fail("must not ask"), out=lines.append)
+    assert ollama.pulled == [] and any("vaf setup" in line for line in lines)
+
+
+def test_first_start_is_silent_when_the_required_models_are_there(ollama):
+    ollama.installed += ["qwen3.5:9b"]  # the optional vision model is still missing
+    lines = []
+    setup_check.first_start(interactive=True, ask=lambda q: pytest.fail("must not ask"), out=lines.append)
+    assert lines == []
+
+
+def test_vaf_setup(ollama, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    assert cli.main(["setup"]) == cli.EXIT_FAILED  # unattended without --yes: report only
+    assert ollama.pulled == []
+    assert cli.main(["setup", "--yes"]) == cli.EXIT_OK
+    assert ollama.pulled == ["qwen3.5:9b"]  # the optional vision model only on request
+    assert cli.main(["setup", "--yes", "--with-vision"]) == cli.EXIT_OK
+    assert ollama.pulled == ["qwen3.5:9b", "gemma3:12b"]
+    assert cli.main(["setup"]) == cli.EXIT_OK
+    assert "All required models are installed" in capsys.readouterr().out

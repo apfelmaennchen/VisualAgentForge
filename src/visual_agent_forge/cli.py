@@ -13,6 +13,7 @@ mode), so CLI runs show up in the UI's run history.
                               [--inputs-file f.json] [--skip-checks] [--json]
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
     vaf knowledge reindex [--project P] [--folder F]
+    vaf setup          [--yes] [--with-vision]
 
 Exit codes of `flow run` (for cron): 0 completed, 1 failed or cancelled,
 2 not started (unknown flow, invalid inputs, check errors), 3 waiting for
@@ -387,6 +388,30 @@ async def cmd_knowledge_reindex(args) -> int:
     return EXIT_OK
 
 
+async def cmd_setup(args) -> int:
+    """Checks Ollama and the configured models; pulls missing ones."""
+    from visual_agent_forge import setup_check
+
+    status = await asyncio.to_thread(setup_check.check)
+    print(f"Ollama: {status.ollama_url}")
+    setup_check.describe(status)
+    if not status.reachable:
+        return EXIT_FAILED
+    wanted = [m for m in status.missing if m.required or args.with_vision]
+    if not wanted:
+        print("✔ All required models are installed.")
+        return EXIT_OK
+    if not args.yes:
+        if not sys.stdin.isatty():
+            print("Missing models; run 'vaf setup --yes' to pull them.", file=sys.stderr)
+            return EXIT_FAILED
+        names = ", ".join(m.name for m in wanted)
+        if input(f"Pull {names}? [Y/n] ").strip().lower() not in ("", "y", "yes", "j", "ja"):
+            return EXIT_FAILED
+    results = [await asyncio.to_thread(setup_check.pull_in_terminal, m.name) for m in wanted]
+    return EXIT_OK if all(results) else EXIT_FAILED
+
+
 async def cmd_projects(args) -> int:
     active = _active_project_id()
     for info in _registered_projects():
@@ -436,6 +461,12 @@ def build_parser() -> argparse.ArgumentParser:
                       help="only runs with this status")
     runs.add_argument("--limit", type=int, default=20, help="number of runs (default 20)")
     runs.set_defaults(func=cmd_flow_runs)
+
+    setup = sub.add_parser("setup", help="check Ollama and pull missing models")
+    setup.add_argument("--yes", "-y", action="store_true", help="pull without asking (e.g. in scripts)")
+    setup.add_argument("--with-vision", action="store_true",
+                       help="also pull the optional vision model (VAF_DEFAULT_VISION_MODEL)")
+    setup.set_defaults(func=cmd_setup)
 
     knowledge = sub.add_parser("knowledge", help="knowledge base").add_subparsers(dest="knowledge_command", required=True)
     reindex = with_project(knowledge.add_parser("reindex", help="(re)index the knowledge folder"))

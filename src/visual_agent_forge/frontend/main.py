@@ -34,6 +34,7 @@ from visual_agent_forge.frontend.components.agent_inspector import AgentInspecto
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
+from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
 from visual_agent_forge.frontend.components.task_inspector import TaskInspectorEditor
 from visual_agent_forge.frontend.components.frontmatter_card import (
     FlexibleFrontmatterCard,
@@ -159,6 +160,13 @@ async def main_dashboard():
             ui.separator()
 
         ui.label('v1.0.0').classes('text-xs text-slate-400 text-center w-full')
+
+    # Ollama down or configured models missing: a banner with Pull buttons.
+    # Loaded after the page is shown (an unreachable Ollama host takes seconds).
+    setup_box = ui.column().classes("w-full px-2 pt-2 gap-0")
+    setup_box.set_visibility(False)
+    model_banner = ModelSetupBanner(setup_box)
+    ui.timer(0.1, model_banner.load, once=True)
 
     # 2. MAIN WORKSPACE (55 / 45 Split)
     with ui.row().classes('w-full h-[calc(100vh-50px)] p-2 bg-slate-50 gap-2 items-stretch no-wrap justify-start'):

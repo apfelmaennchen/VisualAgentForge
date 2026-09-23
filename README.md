@@ -67,6 +67,10 @@ ollama pull gemma3:12b            # optional: vision model for the image analyze
 visual-agent-forge
 ```
 
+Missing a model? On start, `visual-agent-forge` offers to pull the
+configured models, the UI shows them with a *Pull* button, and
+`vaf setup` does the same from the terminal.
+
 Open **http://localhost:8000** and create a project (➕ next to the project
 selector). It comes with example agents, tasks, skills and flows, ready to
 chat. The example agents say `model: default` (or `default-vision`), so

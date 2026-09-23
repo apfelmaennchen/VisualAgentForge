@@ -29,6 +29,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-23**
+- First start: the launcher checks Ollama and the configured models and
+  offers to pull missing ones; `vaf setup`; a banner with *Pull* buttons and
+  progress in the UI (the download continues when the page is closed).
 - `vaf` command: `flow run/check/list/runs`, `knowledge reindex`, exit codes
   for cron, approvals in the terminal or rejected when unattended.
 - Declared flow inputs: `inputs:` in the flow file, typed start form,

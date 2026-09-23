@@ -2,27 +2,21 @@
 
 import sys
 import subprocess
-import urllib.request
 
+from visual_agent_forge import setup_check
 from visual_agent_forge.config import settings
-
-
-def check_ollama() -> bool:
-    """True if the Ollama server (OLLAMA_HOST) answers."""
-    try:
-        with urllib.request.urlopen(settings.OLLAMA_URL + "/", timeout=2) as response:
-            return response.status == 200
-    except Exception:
-        return False
 
 
 def main():
     print("🚀 Starting Visual Agent Forge...")
 
-    # A hint for the user; VAF also starts without Ollama
-    if not check_ollama():
-        print(f"⚠️  Ollama does not answer at {settings.OLLAMA_URL}.")
-        print("   Please make sure Ollama is running ('ollama serve').\n")
+    # Ollama and the configured models; in a terminal missing models can be
+    # pulled right away. VAF also starts without them (the UI shows a banner).
+    try:
+        setup_check.first_start(interactive=sys.stdin.isatty())
+    except KeyboardInterrupt:
+        print("\n   Skipped; pull later with 'vaf setup' or in the UI.")
+    print()
 
     # uvicorn from the same Python environment (e.g. the uv tool install)
     cmd = [
