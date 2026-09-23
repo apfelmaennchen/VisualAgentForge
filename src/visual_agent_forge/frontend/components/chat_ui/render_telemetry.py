@@ -39,10 +39,13 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
     )
 
     tool_exec = 0.0
+    model_wall = 0.0
     for p in phases:
         p_type_str = str(_get_val(p, "phase_type", "")).lower()
         if "tool_execution" in p_type_str:
             tool_exec += _get_val(p, "wall_duration", 0.0) or 0.0
+        else:
+            model_wall += _get_val(p, "wall_duration", 0.0) or 0.0
 
     total_wall = _get_val(turn_telemetry, "total_wall_time", None)
     if total_wall is None:
@@ -58,6 +61,14 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
     total_gen_tokens = sum(
         _get_val(p, "eval_tokens", _get_val(p, "gen_tokens", 0)) or 0 for p in phases
     )
+
+    # Cloud models report token counts but no load/prefill/eval durations.
+    # Then only the wall-clock time of the model calls is known.
+    no_model_timings = (
+        cold_load == 0 and total_pure_gpu == 0 and (total_prompt_tokens or total_gen_tokens) > 0
+    )
+    if no_model_timings:
+        system_overhead = max(0.0, total_wall - (model_wall + tool_exec))
 
     # Rates
     avg_prefill_tps = (total_prompt_tokens / gpu_prefill) if gpu_prefill > 0 else 0.0
@@ -83,7 +94,7 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
                         "text-slate-500 text-sm"
                     )
 
-                ui.linear_progress(value=min(1.0, ctx_pct), color=bar_color).props(
+                ui.linear_progress(value=min(1.0, ctx_pct), show_value=False, color=bar_color).props(
                     "instant-feedback stripe animated"
                 ).classes("h-2 rounded w-full")
 
@@ -91,12 +102,21 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
 
             ui.label("⏱️ Timings").classes("font-bold text-sm")
             with ui.grid(columns=2).classes("w-full gap-x-4 gap-y-1 text-slate-700 text-sm"):
-                ui.label(f"🧊 Load: {cold_load:.2f}s").classes("text-sm")
-                ui.label(f"⚡ Prefill: {gpu_prefill:.2f}s ({total_prompt_tokens} Tok @ {avg_prefill_tps:.1f} T/s)").classes("text-sm")
-                ui.label(f"🚀 Gen: {gpu_eval:.2f}s ({total_gen_tokens} Tok @ {avg_gen_tps:.1f} T/s)").classes("text-sm")
+                if no_model_timings:
+                    ui.label(f"☁️ Model: {model_wall:.2f}s").classes("text-sm")
+                    ui.label(f"🔢 Tokens: {total_prompt_tokens:,} in · {total_gen_tokens:,} out").classes("text-sm")
+                else:
+                    ui.label(f"🧊 Load: {cold_load:.2f}s").classes("text-sm")
+                    ui.label(f"⚡ Prefill: {gpu_prefill:.2f}s ({total_prompt_tokens} Tok @ {avg_prefill_tps:.1f} T/s)").classes("text-sm")
+                    ui.label(f"🚀 Gen: {gpu_eval:.2f}s ({total_gen_tokens} Tok @ {avg_gen_tps:.1f} T/s)").classes("text-sm")
                 ui.label(f"🛠️ Tools: {tool_exec:.2f}s").classes("text-sm")
                 ui.label(f"🐢 Overhead: {system_overhead:.2f}s").classes("text-sm")
                 ui.label(f"🎯 Total: {total_wall:.2f}s").classes("font-bold text-slate-900 text-sm")
+            if no_model_timings:
+                ui.label(
+                    "The model reported no load/prefill/generation timings (cloud model); "
+                    "'Model' is the wall-clock time of its calls, including the network."
+                ).classes("text-xs text-slate-500")
 
 
 def _get_val(obj: Any, key: str, default: Any = None) -> Any:
