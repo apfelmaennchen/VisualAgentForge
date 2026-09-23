@@ -257,12 +257,14 @@ def test_endpoint_errors(app):
 
 
 def test_view_helpers():
-    tree = view.folder_tree([FolderInfo(path="", files=5, pending=1), FolderInfo(path="contracts", files=3),
-                             FolderInfo(path="contracts/2026", files=1, pending=1), FolderInfo(path="notes")])
-    assert tree == [{"id": "/", "label": "knowledge · 5 · 1 to index", "children": [
-        {"id": "contracts", "label": "contracts · 3", "children": [
-            {"id": "contracts/2026", "label": "2026 · 1 · 1 to index", "children": []}]},
-        {"id": "notes", "label": "notes · 0", "children": []}]}]
+    options = view.folder_options([FolderInfo(path="contracts", files=3), FolderInfo(path="", files=5, pending=1),
+                                   FolderInfo(path="contracts/2026", files=1, pending=1)])
+    assert options == {
+        "": "knowledge/ · 5 files · 1 to index",
+        "contracts": "knowledge/contracts/ · 3 files",
+        "contracts/2026": "knowledge/contracts/2026/ · 1 file · 1 to index",
+    }
+    assert view.folder_options([]) == {"": "knowledge/"}
     assert view.breadcrumb("") == "knowledge/" and view.breadcrumb("a/b") == "knowledge/a/b/"
     assert view.short_path("contracts/2026/a.pdf", "contracts") == "2026/a.pdf"
     assert view.short_path("contracts/a.pdf", "") == "contracts/a.pdf"

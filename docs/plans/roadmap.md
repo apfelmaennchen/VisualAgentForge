@@ -157,7 +157,7 @@ vaf knowledge reindex [--project P] [--folder F]
    - ✅ Search playground: the tools' hybrid search with the vector and
      full-text rank and the RRF score per hit, opening the chunk.
    - ✅ Chunk viewer per file in the inspector column.
-   - ✅ Upload and delete files, folder tree with new/delete folder.
+   - ✅ Upload and delete files, new/delete folder in the folder selector.
    - Open: moving/renaming files, exact token counts with the
      chunker's tokenizer, chunk settings per project, detecting an index
      built with another embeddings model.

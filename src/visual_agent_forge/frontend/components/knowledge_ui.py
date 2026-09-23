@@ -5,10 +5,9 @@ The project's knowledge base (files in knowledge/, indexed for the agents'
 knowledge_search tool):
 
 - Files: every file of a folder with its index status, upload and delete,
-  (re)indexing with progress.
-- The inspector column: the folder tree (selects the folder the list,
-  indexing and search work on; new and delete folder) and the chunks of a
-  file.
+  (re)indexing with progress. The folder selector in the top bar chooses
+  the folder the list, indexing and search work on (with new and delete
+  folder); the chunks of a file open in the inspector column.
 - Search: the same hybrid search the agents use, with the rank of both
   halves (meaning/vector and keywords/full text) per hit, to see why a
   chunk was found or not.
@@ -21,6 +20,7 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.dashboard import ago, plural, size
+from visual_agent_forge.frontend.components.definition_files import add_button, delete_button
 from visual_agent_forge.schemas.knowledge import (
     SUPPORTED_SUFFIXES,
     FileChunks,
@@ -40,10 +40,10 @@ STATUS_STYLE: dict[str, tuple[str, str]] = {
     "missing": ("file deleted", "grey-7"),
 }
 STATUS_HELP = {
-    "changed": "The file changed after it was indexed; 'Update index' indexes it again.",
-    "not_indexed": "Not in the index yet; 'Update index' adds it.",
+    "changed": "The file changed after it was indexed; updating the index (⟳) indexes it again.",
+    "not_indexed": "Not in the index yet; updating the index (⟳) adds it.",
     "unsupported": "Only .md, .txt, .pdf and .docx files are indexed.",
-    "missing": "Still in the index, but the file is gone; 'Update index' removes it.",
+    "missing": "Still in the index, but the file is gone; updating the index (⟳) removes it.",
 }
 LIMITS = {5: "5 hits", 10: "10 hits", 20: "20 hits"}
 POLL_RUNNING = 1.0
@@ -56,28 +56,15 @@ def approx_tokens(text: str) -> int:
     return max(1, round(len(text) / 4))
 
 
-ROOT_KEY = "/"  # the tree's key of knowledge/ itself (an empty key does not select)
-
-
 def folder_label(info: FolderInfo) -> str:
-    name = "knowledge" if not info.path else info.path.rsplit("/", 1)[-1]
-    label = f"{name} · {info.files}"
+    label = f"{breadcrumb(info.path)} · {plural(info.files, 'file')}"
     return label + (f" · {info.pending} to index" if info.pending else "")
 
 
-def folder_tree(infos: list[FolderInfo]) -> list[dict[str, Any]]:
-    """Nested nodes for ui.tree: knowledge/ with its sub-folders."""
-    nodes: dict[str, dict[str, Any]] = {}
-    root: dict[str, Any] | None = None
-    for info in sorted(infos, key=lambda i: i.path):
-        node = {"id": info.path or ROOT_KEY, "label": folder_label(info), "children": []}
-        nodes[info.path] = node
-        if not info.path:
-            root = node
-        else:
-            parent = info.path.rsplit("/", 1)[0] if "/" in info.path else ""
-            nodes.get(parent, root or node)["children"].append(node)
-    return [root] if root else []
+def folder_options(infos: list[FolderInfo]) -> dict[str, str]:
+    """Selector options: knowledge/ and every sub-folder with its files."""
+    options = {info.path: folder_label(info) for info in sorted(infos, key=lambda i: i.path)}
+    return options or {"": breadcrumb("")}
 
 
 def breadcrumb(folder: str) -> str:
@@ -120,10 +107,7 @@ class KnowledgeUI:
         self.open_file: str | None = None
         self.open_chunk: int | None = None
 
-        self.folder_label: ui.label | None = None
-        self.tree: ui.tree | None = None
-        self.tree_box: ui.column | None = None
-        self._tree_json: str | None = None
+        self.folder_select: ui.select | None = None
         self.progress_box: ui.column | None = None
         self.files_box: ui.column | None = None
         self.search_box: ui.column | None = None
@@ -145,17 +129,20 @@ class KnowledgeUI:
             ):
                 ui.toggle({"files": "Files", "search": "Search"}, value=self.mode,
                           on_change=self._on_mode).props("dense no-caps toggle-color=primary").classes("flex-none")
-                with ui.row().classes("flex-1 min-w-0 items-center gap-1 no-wrap"):
-                    ui.icon("folder_open", color="grey-7").classes("text-lg flex-none")
-                    self.folder_label = ui.label(breadcrumb(self.folder)).classes(
-                        "text-sm text-slate-700 truncate"
-                    ).tooltip("Choose the folder in the folder tree on the right")
-                ui.button("Upload", icon="upload", on_click=self._upload_dialog).props(
-                    "dense no-caps outline color=primary"
-                ).tooltip("Add files to this folder")
-                ui.button("Update index", icon="sync", on_click=lambda: self.start_indexing(False)).props(
-                    "dense no-caps color=primary"
-                ).tooltip("Index new and changed files of the folder, remove deleted ones")
+                self.folder_select = ui.select(
+                    {"": breadcrumb("")}, value=self.folder, label="Folder", on_change=self._on_folder
+                ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[160px]")
+                with self.folder_select.add_slot("append"):
+                    delete_button(None, "Delete the selected folder with its files").on(
+                        "click.stop", self._delete_folder_dialog
+                    )
+                    add_button("New folder in the selected one").on("click.stop", self._new_folder_dialog)
+                ui.button(icon="upload_file", on_click=self._upload_dialog).props(
+                    "flat round dense color=primary"
+                ).tooltip("Upload files into this folder")
+                ui.button(icon="sync", on_click=lambda: self.start_indexing(False)).props(
+                    "round dense unelevated color=primary"
+                ).tooltip("Update index: index new and changed files of the folder, remove deleted ones")
                 ui.button(icon="restart_alt", on_click=self._confirm_rebuild).props(
                     "flat round dense color=grey-7"
                 ).tooltip("Rebuild: index every file of the folder again")
@@ -195,18 +182,6 @@ class KnowledgeUI:
 
         if self.side is not None:
             with self.side:
-                with ui.row().classes("w-full items-center gap-2 no-wrap"):
-                    ui.icon("account_tree", color="primary").classes("text-xl")
-                    ui.label("FOLDERS").classes("text-xs font-bold text-slate-600 flex-1")
-                    ui.button(icon="create_new_folder", on_click=self._new_folder_dialog).props(
-                        "flat round dense size=sm color=primary"
-                    ).tooltip("New folder in the selected one")
-                    ui.button(icon="folder_delete", on_click=self._delete_folder_dialog).props(
-                        "flat round dense size=sm color=negative"
-                    ).tooltip("Delete the selected folder")
-                self.tree_box = ui.column().classes(
-                    "w-full max-h-[35%] overflow-y-auto gap-0 flex-none border-b border-slate-200 pb-2"
-                )
                 with ui.row().classes("w-full items-center gap-2 no-wrap"):
                     ui.icon("segment", color="primary").classes("text-xl")
                     ui.label("CHUNKS").classes("text-xs font-bold text-slate-600")
@@ -259,21 +234,18 @@ class KnowledgeUI:
         self._render_progress()
         self._render_files()
 
-    async def _on_tree_select(self, e: Any) -> None:
-        if e.value is None:
-            # Clicking the selected folder again would clear the selection
-            if self.tree:
-                self.tree.select(self.folder or ROOT_KEY)
-            return
-        await self.select_folder("" if e.value == ROOT_KEY else e.value)
+    async def _on_folder(self, e: Any) -> None:
+        await self.select_folder(e.value or "")
 
     async def select_folder(self, folder: str) -> None:
         if folder == self.folder:
             return
         self.folder = folder
         self.status_filter = None
-        if self.folder_label:
-            self.folder_label.set_text(breadcrumb(folder))
+        if self.folder_select and self.folder_select.value != folder:
+            if folder not in self.folder_select.options:  # e.g. a new folder
+                self.folder_select.set_options({**self.folder_select.options, folder: breadcrumb(folder)})
+            self.folder_select.set_value(folder)
         await self.refresh(force=True)
 
     def _on_mode(self, e: Any) -> None:
@@ -458,20 +430,10 @@ class KnowledgeUI:
     # --- rendering ---------------------------------------------------------
 
     def _render_folders(self) -> None:
-        if self.tree_box is None or not self.status:
-            return
-        nodes = folder_tree(self.status.folder_infos)
-        as_json = repr(nodes)
-        if as_json == self._tree_json and self.tree is not None:
-            return
-        self._tree_json = as_json
-        self.tree_box.clear()
-        with self.tree_box:
-            self.tree = ui.tree(nodes, on_select=self._on_tree_select).props(
-                "dense no-transition selected-color=primary"
-            ).classes("w-full text-sm")
-            self.tree.expand()
-            self.tree.select(self.folder or ROOT_KEY)
+        if self.folder_select and self.status:
+            options = folder_options(self.status.folder_infos)
+            if options != self.folder_select.options:
+                self.folder_select.set_options(options, value=self.folder)
 
     def _render_progress(self) -> None:
         state = self.status.ingestion if self.status else None
@@ -530,8 +492,8 @@ class KnowledgeUI:
         with self.list_box:
             if not self.status.files:
                 ui.label(
-                    "No files here yet. Add documents (.md, .txt, .pdf, .docx) with 'Upload', "
-                    "or copy them into this folder and press 'Update index'."
+                    "No files here yet. Add documents (.md, .txt, .pdf, .docx) with the upload button, "
+                    "or copy them into this folder and update the index (⟳)."
                 ).classes("text-xs text-slate-500 p-2")
             for info in files:
                 self._file_row(info)

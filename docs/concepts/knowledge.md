@@ -26,12 +26,12 @@ like everything else (large binaries may belong into `.gitignore`).
 
 ## Walkthrough
 
-1. Open **Knowledge** in the sidebar. The **folder tree** on the right
-   (where the inspector usually is) chooses the folder the list, the index
-   buttons and the search work on; each folder shows its number of files and
-   how many still need indexing. ➕ creates a sub-folder, 🗑 deletes the
-   selected one with everything in it.
-2. **Upload** adds files to the selected folder (a file with the same name
+1. Open **Knowledge** in the sidebar. The **Folder** selector in the top
+   bar chooses the folder the list, the index buttons and the search work
+   on; each folder shows its number of files and how many still need
+   indexing. ➕ in the selector creates a sub-folder of the selected one, 🗑
+   deletes the selected folder with everything in it.
+2. **Upload** (⤒ in the top bar) adds files to the selected folder (a file with the same name
    is replaced) and updates the index afterwards. You can also copy files
    into the project's `knowledge/` folder directly. Indexed are **.md,
    .txt, .pdf and .docx**; PDFs without a text layer (scans) are read with
@@ -49,12 +49,12 @@ like everything else (large binaries may belong into `.gitignore`).
    | not supported | Another file type; ignored |
    | file deleted | Still in the index, but the file is gone |
 
-4. **Update index** indexes new and changed files of the folder and removes
+4. **Update index** (⟳) indexes new and changed files of the folder and removes
    deleted ones from the index; unchanged files are skipped. A bar shows
    the progress; you can leave the page meanwhile. **Rebuild** (↺) indexes
    every file again — needed after changing the embeddings model or the
    chunk size.
-5. Click a file: below the folder tree you see its **chunks**, the pieces the
+5. Click a file: the inspector column shows its **chunks**, the pieces the
    search returns, with their heading path and approximate size.
 6. **Search** runs the same search the agents' tool runs, in the selected
    folder. Each hit shows its score and why it was found: its rank by
