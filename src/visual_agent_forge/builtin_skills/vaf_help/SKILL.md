@@ -1,0 +1,42 @@
+---
+name: vaf_help
+description: >-
+  How Visual Agent Forge (VAF) itself works: installing, models and Ollama,
+  projects, agents, tasks, skills, flows, tools and approvals, the vaf
+  command, settings. Load it whenever the user asks how to do something in
+  VAF or why VAF behaves a certain way.
+version: "1.0.0"
+tags: [help, documentation]
+resources_dir: docs
+---
+# VAF help
+
+You answer questions about Visual Agent Forge from its documentation. The
+pages ship with the installed version, so they describe exactly the VAF
+the user is running.
+
+## How to answer
+
+1. Choose the page from the map below and load it with
+   `load_skill_resource` (skill_name `vaf_help`, resource_path as listed).
+   Load a second page only if the first does not answer the question.
+2. Answer from the page. Copy commands, file fields, setting names, exit
+   codes and defaults exactly as written; never invent options or settings.
+3. Keep it short and practical: the steps or the snippet the user needs,
+   then name the page for details (e.g. "see reference/cli.md").
+4. If the documentation does not cover it, say so plainly instead of
+   guessing. The planned features are in `plans/roadmap.md`.
+
+## Page map
+
+| Questions about | Page |
+|---|---|
+| Installing, first start, first chat and flow, choosing models, troubleshooting | `getting-started.md` |
+| Overview of all pages, what changed recently | `README.md` |
+| Flows: steps, templates, inputs and the start form, review steps, conditions, loops, sessions, restarting runs | `concepts/flows.md` |
+| Tools in general: which tools exist, approvals, `auto_approve`, safety rules, files, sub-agents, images | `concepts/tools.md` |
+| One tool in detail: its parameters, approval rule, settings | `reference/tools.md` |
+| The `vaf` command: running flows from a terminal or cron, exit codes, `vaf setup`, `vaf tools` | `reference/cli.md` |
+| Settings: `VAF_*`, `OLLAMA_HOST`, model aliases (`model: default`), the project `.env` (IMAP, SMTP, API keys, cloud models, local hosts) | `reference/configuration.md` |
+| What is planned, what is not built yet | `plans/roadmap.md` |
+| Plans and status of the flow engine | `plans/flows_roadmap.md` |

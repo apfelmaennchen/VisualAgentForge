@@ -8,6 +8,7 @@ developer's.
 
 | Page | Status |
 |---|---|
+| [Getting started](getting-started.md): install, first project, chat and flow, models, troubleshooting | written |
 | **Concepts** | |
 | [Flows](concepts/flows.md): steps, templates, declared inputs, review steps, runs | written |
 | [Tools](concepts/tools.md): the tools, approvals, safety rules, sub-agents | written |
@@ -30,6 +31,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-23**
+- Built-in help: agents with the `vaf_help` skill answer questions about
+  VAF from these pages (shipped with the installed version); new
+  [getting started](getting-started.md) page.
 - Tool reference generated from the tools' own metadata
   ([reference/tools.md](reference/tools.md)); `vaf tools [<tool>]` shows the
   same in the terminal.
@@ -63,3 +67,10 @@ Docs change together with the code they describe: a change to the `vaf`
 command updates `reference/cli.md`, a new setting goes into
 `reference/configuration.md` (and `.env.example` or `config.py`), and every
 user-visible change gets a line under *Recent changes*.
+
+These pages are also the agents' help: the built-in `vaf_help` skill
+(`src/visual_agent_forge/builtin_skills/vaf_help/SKILL.md`) serves them,
+and the wheel ships them. So updating a page updates the help. A **new**
+page needs a row in the skill's page map, and a new top-level folder an
+entry in `pyproject.toml` (`force-include`); `tests/test_vaf_help_skill.py`
+fails until both are there.

@@ -15,6 +15,9 @@
   - a tool added or changed → regenerate `docs/reference/tools.md` with
     `uv run vaf tools --markdown > docs/reference/tools.md` (a test checks it)
   - a dated line under "Recent changes" in `docs/README.md`
+- The docs pages are also the agents' help (built-in skill `vaf_help`): a new page needs a row in the
+  page map of `src/visual_agent_forge/builtin_skills/vaf_help/SKILL.md`, a new top-level docs folder a
+  `force-include` entry in `pyproject.toml` (`tests/test_vaf_help_skill.py` checks both).
 - Roadmaps in `docs/plans/` mark finished items with ✅.
 
 ## Conventions

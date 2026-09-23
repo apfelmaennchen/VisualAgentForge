@@ -10,7 +10,12 @@ that belong to a skill (templates, references, examples).
   prefix fallback only when it is unambiguous.
 - Resource files are read only from inside their skill folder (paths are
   resolved, so '..' and symlinks cannot leave it), as text, with a size
-  limit.
+  limit. A skill may keep its files in a sub-folder (`resources_dir`).
+- Built-in skills ship with VAF (BUILTIN_SKILLS_DIR) and are offered in
+  every project next to its own skills; a project skill with the same name
+  wins. They always match the installed version, e.g. `vaf_help`, whose
+  files are the docs/ pages: packaged into the wheel, read from the
+  repository's docs/ when running from a source checkout.
 """
 
 from __future__ import annotations
@@ -23,9 +28,15 @@ import yaml
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.schemas.skills import SkillInfo, SkillMD
+from visual_agent_forge.config import PACKAGE_DIR
 
 MAX_RESOURCE_CHARS = 60_000
 MIN_FUZZY_LENGTH = 3
+BUILTIN_SKILLS_DIR = PACKAGE_DIR / "builtin_skills"
+# A source checkout (src/visual_agent_forge -> repository root with pyproject.toml)
+_REPO_ROOT = PACKAGE_DIR.parents[1]
+# Not text: listed nowhere, never loaded
+_BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".pdf", ".zip"}
 
 _FRONTMATTER = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)(.*)\Z", re.DOTALL)
 
@@ -65,16 +76,16 @@ class SkillLoader:
             tools=str_list(frontmatter.get("tools")),
             tags=str_list(frontmatter.get("tags")),
             version=str(frontmatter.get("version") or "1.0.0"),
+            resources_dir=str(frontmatter["resources_dir"]) if frontmatter.get("resources_dir") else None,
             instructions=match.group(2).strip(),
         )
 
     @classmethod
-    def list_skills_in_project(cls, skills_dir: Path) -> list[SkillInfo]:
-        """All parseable SKILL.md files below skills_dir (broken ones are logged)."""
-        if not skills_dir.exists():
+    def _scan(cls, root: Path, builtin: bool) -> list[SkillInfo]:
+        if not root.exists():
             return []
         skills: list[SkillInfo] = []
-        for file_path in sorted(skills_dir.rglob("SKILL.md")):
+        for file_path in sorted(root.rglob("SKILL.md")):
             try:
                 skill_md = cls.load_from_file(file_path)
             except Exception as exc:
@@ -83,11 +94,38 @@ class SkillLoader:
             skills.append(
                 SkillInfo(
                     name=skill_md.name,
-                    file_path=str(file_path.relative_to(skills_dir)),
+                    file_path=str(file_path.relative_to(root)),
                     skill_md=skill_md,
+                    builtin=builtin,
                 )
             )
         return skills
+
+    @classmethod
+    def list_skills_in_project(cls, skills_dir: Path) -> list[SkillInfo]:
+        """The project's skills (parseable SKILL.md files below skills_dir;
+        broken ones are logged) plus the built-in skills it does not override."""
+        skills = cls._scan(skills_dir, builtin=False)
+        taken = set().union(*(cls._keys(s) for s in skills)) if skills else set()
+        skills += [s for s in cls._scan(BUILTIN_SKILLS_DIR, builtin=True) if not cls._keys(s) & taken]
+        return skills
+
+    @classmethod
+    def skill_folder(cls, skill: SkillInfo, skills_dir: Path) -> Path:
+        root = BUILTIN_SKILLS_DIR if skill.builtin else skills_dir
+        return (root / skill.file_path).parent.resolve()
+
+    @classmethod
+    def resource_root(cls, skill: SkillInfo, skills_dir: Path) -> Path:
+        """Where the skill's files are: its folder, or its resources_dir."""
+        folder = cls.skill_folder(skill, skills_dir)
+        sub = skill.skill_md.resources_dir
+        if not sub:
+            return folder
+        root = (folder / sub).resolve()
+        if not root.is_dir() and skill.builtin and (_REPO_ROOT / "pyproject.toml").is_file():
+            root = (_REPO_ROOT / sub).resolve()  # source checkout: the repository's folder
+        return root
 
     @classmethod
     def get_available_skills(cls, skills_dir: Path) -> list[str]:
@@ -152,6 +190,8 @@ class SkillLoader:
                 continue
             if any(part.startswith(".") or part == "__pycache__" for part in relative.parts):
                 continue
+            if file_path.suffix.lower() in _BINARY_SUFFIXES:
+                continue
             resources.append(relative.as_posix())
         return resources
 
@@ -174,8 +214,7 @@ class SkillLoader:
     ) -> str:
         """Instructions of a skill plus the list of its resource files."""
         skill = cls._find(skill_name, skills_dir, allowed)
-        skill_folder = (skills_dir / skill.file_path).parent.resolve()
-        resources = cls.list_skill_resources(skill_folder)
+        resources = cls.list_skill_resources(cls.resource_root(skill, skills_dir))
 
         output = f"Loaded Skill Profile [{skill.name}]:\n\n{skill.skill_md.instructions}"
         if resources:
@@ -194,7 +233,7 @@ class SkillLoader:
     ) -> str:
         """One text file from a skill folder."""
         skill = cls._find(skill_name, skills_dir, allowed)
-        skill_folder = (skills_dir / skill.file_path).parent.resolve()
+        skill_folder = cls.resource_root(skill, skills_dir)
         target = (skill_folder / str(resource_path or "").strip().lstrip("/\\")).resolve()
         if not target.is_relative_to(skill_folder) or target == skill_folder:
             raise PermissionError(f"'{resource_path}' is not a file of skill '{skill.name}'.")

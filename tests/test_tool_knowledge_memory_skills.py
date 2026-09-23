@@ -220,7 +220,8 @@ def skill_tool(tool, project, allowed, **args):
 def test_only_assigned_skills_can_be_loaded(skills):
     p = skills.project
     ok = skill_tool(load_skill_profile, p, ["mail_triage"], skill_name="Mail Triage")
-    assert "Instructions for mail_triage" in ok and "templates/reply.md" in ok and "logo.png" in ok
+    # images are not offered: they could not be loaded as text anyway (see below)
+    assert "Instructions for mail_triage" in ok and "templates/reply.md" in ok and "logo.png" not in ok
 
     denied = skill_tool(load_skill_profile, p, ["mail_triage"], skill_name="tabular_reports")
     assert denied.is_error and "Available: Mail Triage" in denied

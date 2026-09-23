@@ -1,0 +1,99 @@
+# Getting started
+
+**From nothing to a first chat and a first flow run in about ten minutes
+(plus the model download).**
+
+## What you need
+
+- [uv](https://docs.astral.sh/uv/) (installs VAF and its Python)
+- [Ollama](https://ollama.com/), running (`ollama serve` or the Ollama app)
+- Enough RAM or VRAM for the model you choose: the default is a 9B model
+  (several GB); smaller models and cloud models work too, see
+  *Choosing models*
+
+## Install and start
+
+```bash
+uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
+visual-agent-forge
+```
+
+On start, VAF checks Ollama and the models it is configured to use. In a
+terminal it offers to pull missing ones (`Pull qwen3.5:9b now? [Y/n]`);
+the UI shows the same as a banner with *Pull* buttons. From the terminal
+at any time: `vaf setup` (add `--with-vision` for the optional image
+model).
+
+Open **http://localhost:8000**.
+
+Update later with `uv tool upgrade visual-agent-forge`. To work on VAF
+itself: `git clone …`, `uv sync`, `uv run visual-agent-forge`.
+
+## First project
+
+Click ➕ next to *Active Project* in the sidebar, enter a name, *OK*. The
+project is a folder in `~/VisualAgentForge/projects/<name>/` and a git
+repository, with example agents, tasks, skills and flows:
+
+```text
+<project>/
+├── agents/  tasks/  skills/  flows/   # definitions (Markdown + YAML header)
+├── knowledge/                         # your files for the knowledge base
+├── .env                               # secrets (mail, API keys), not in git
+├── .env.example                       # every setting, with examples
+└── .forge/                            # sessions, runs, index, work files
+```
+
+## First chat
+
+*Workbench* is the chat. Pick an agent (e.g. `default_agent`) and ask. You
+see its thinking and tool calls live; attach files with the 📎 button, they
+land in the session's work folder where the agent can read them. A 👁 next
+to the agent opens its file in the inspector on the right: model, tools,
+skills, system prompt.
+
+Ask about VAF itself too — agents with the `vaf_help` skill answer from
+this documentation.
+
+## First flow
+
+*Flows › Run*, choose *Research with review*, type a topic in the start
+form, ▶. The agent drafts, the run stops at the review step for your
+decision, then continues. Switch to *Edit* to see how the flow is built
+(cards and the file side by side), or open `flows/example_review.md` in
+any editor. From a terminal: `vaf flow run example_review -i topic="…"`.
+
+## Choosing models
+
+Agent files say `model: default` (or `default-vision`) or name a model.
+The defaults are set in `~/VisualAgentForge/.env`:
+
+```bash
+VAF_DEFAULT_MODEL=qwen3.5:9b          # agents with model: default
+VAF_DEFAULT_VISION_MODEL=gemma3:12b   # the image analyzer
+```
+
+Agents need a model with **tool calling**. Tool results (a spreadsheet, a
+PDF) fill the context quickly: raise `num_ctx` in the agent's `options` if
+answers get cut off; the telemetry under each answer shows how full it was.
+Without suitable hardware, a project can allow Ollama cloud models
+(`ALLOW_CLOUD_MODELS=true` in its `.env`, after `ollama signin`); answers
+from the cloud are marked ☁.
+
+## Mail, APIs and other settings
+
+Copy what you need from the project's `.env.example` into its `.env`, e.g.
+`IMAP_SERVER`, `IMAP_USER`, `IMAP_PASSWORD` for the mail tools. Sending
+mail, deleting mail and writing to APIs wait for your approval by default.
+Details: [configuration](reference/configuration.md), [tools](concepts/tools.md).
+
+## When something does not work
+
+| Symptom | What to do |
+|---|---|
+| Banner "Ollama does not answer" | Start Ollama; for another machine set `OLLAMA_HOST` in `~/VisualAgentForge/.env` |
+| "Model … is not installed" | *Pull* in the banner, `vaf setup`, or `ollama pull <model>` |
+| Mail tools: "… is not configured" | Add the `IMAP_*` / `SMTP_*` settings to the project's `.env` |
+| A flow does not start ("mapping errors") | The consistency check lists the step and field; fix it in *Edit* |
+| An agent stops mid-answer | Raise `num_ctx` in the agent's `options`, or `max_tool_turns` |
+| A tool call waits | It needs your approval: *Approve* / *Reject* on the card |

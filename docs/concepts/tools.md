@@ -89,7 +89,10 @@ received mail or on a scraped page) cannot turn an agent against you:
   on a redirect, and are masked in responses.
 - **Mail** attachments can only come from the work or knowledge folder;
   message ids are real IMAP UIDs, ranges like `1:*` are refused.
-- **Skills** an agent may load are limited by its `skills:` list.
+- **Skills** an agent may load are limited by its `skills:` list. Besides
+  the project's `skills/`, VAF ships built-in skills, e.g. `vaf_help`
+  (answers questions about VAF from this documentation); a project skill
+  with the same name replaces it.
 
 ## Images and sub-agents
 
