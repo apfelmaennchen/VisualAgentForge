@@ -109,13 +109,22 @@ steps:
 You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/).
 
 ```bash
-git clone https://github.com/apfelmaennchen/VisualAgentForge.git
-cd VisualAgentForge
-uv sync
+uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
 
 ollama pull qwen3.5:9b            # default chat model
 ollama pull qwen3-embedding:4b    # default embedding model for the knowledge base
 
+visual-agent-forge
+```
+
+Update later with `uv tool upgrade visual-agent-forge`.
+
+To work on VAF itself, run it from a clone instead:
+
+```bash
+git clone https://github.com/apfelmaennchen/VisualAgentForge.git
+cd VisualAgentForge
+uv sync
 uv run visual-agent-forge
 ```
 

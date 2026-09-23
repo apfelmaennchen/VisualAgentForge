@@ -46,9 +46,10 @@ knowledge base, and a consistent, reviewed code base.
 
 ## 2. Decisions
 
-- **Installation stays `git clone` + `uv`.** Prerequisites are uv and Ollama,
-  both easy to install; `uv run visual-agent-forge` starts the app. A
-  packaged installer is not planned for now.
+- **Installation via uv.** Prerequisites are uv and Ollama;
+  `uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git`
+  installs the `visual-agent-forge` command (developers: clone + `uv sync`).
+  A packaged installer is not planned for now.
 - **No built-in scheduler.** Scheduled work runs through a CLI that cron,
   systemd timers or the Windows Task Scheduler call (workstream C).
 - **Files remain the source of truth**; the database holds runtime state
