@@ -75,11 +75,8 @@ class FlowEditor:
         self.cards_box: ui.column | None = None
         self.source: ui.codemirror | None = None
         self.dirty_badge: ui.label | None = None
-        self.source_box: ui.column | None = None
-        self.source_toggle: ui.button | None = None
         self.save_button: ui.button | None = None
         self.revert_button: ui.button | None = None
-        self._source_visible = False
         self.problems_label: ui.label | None = None
         self._error_labels: dict[StepPath, ui.label] = {}
         self._header_errors: ui.label | None = None
@@ -144,10 +141,6 @@ class FlowEditor:
         with toolbar if toolbar is not None else ui.row().classes("w-full items-center gap-2"):
             self.dirty_badge = ui.label("").classes("text-xs font-semibold flex-none")
             self.problems_label = ui.label("").classes("text-xs truncate flex-1 min-w-0")
-            self.source_toggle = ui.button(
-                "Source", icon="code", on_click=self._toggle_source
-            ).props("flat dense no-caps color=grey-8").classes("text-xs flex-none")
-            self.source_toggle.tooltip(f"Show / hide the file flows/{self.flow.file_name}")
             self.revert_button = ui.button(
                 "Revert", icon="undo", on_click=self.revert
             ).props("flat dense no-caps color=grey-8").classes("text-xs flex-none")
@@ -159,29 +152,30 @@ class FlowEditor:
             "w-full h-[calc(100vh-190px)] gap-0 flex-col no-wrap border border-slate-200 "
             "rounded-lg bg-slate-50 overflow-hidden"
         ):
-            with ui.scroll_area().classes("w-full flex-1 min-h-0"):
-                self.cards_box = ui.column().classes("w-full gap-2 p-2 items-stretch")
-            # The .md source is shown on demand (Source button)
-            self.source_box = ui.column().classes(
-                "w-full h-[40%] flex-none gap-0 border-t-2 border-slate-300 bg-white"
-            )
-            with self.source_box:
-                self.source = ui.codemirror(
-                    self.doc.text,
-                    language="Markdown",
-                    line_wrapping=False,
-                    on_change=self._on_source_change,
-                ).classes("w-full h-full")
-            self.source_box.set_visibility(self._source_visible)
+            # Plain scrolling column: q-scroll-area would grow with long code
+            # lines instead of letting the code editors scroll horizontally
+            with ui.column().classes(
+                "w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden gap-0"
+            ):
+                with ui.column().classes("w-full min-w-0 gap-2 p-2 items-stretch"):
+                    self.cards_box = ui.column().classes("w-full gap-2 p-0 items-stretch")
+                    # The file itself, for direct text editing when needed.
+                    # Kept outside cards_box: rebuilding the cards must never
+                    # replace the editor someone is typing in.
+                    with ui.expansion(
+                        f"flows/{self.flow.file_name}", icon="description", value=False
+                    ).classes(
+                        "w-full border border-slate-200 rounded-lg bg-white shadow-xs text-xs"
+                    ).props("dense header-class='px-2 py-1 font-mono'"):
+                        self.source = ui.codemirror(
+                            self.doc.text,
+                            language="Markdown",
+                            line_wrapping=False,
+                            on_change=self._on_source_change,
+                        ).classes("w-full h-[60vh]")
 
         ui.timer(0.4, self._apply_pending_source)
         self._rebuild_cards()
-        self._update_toolbar()
-
-    def _toggle_source(self) -> None:
-        self._source_visible = not self._source_visible
-        if self.source_box:
-            self.source_box.set_visibility(self._source_visible)
         self._update_toolbar()
 
     def _rebuild_cards(self) -> None:
@@ -194,7 +188,6 @@ class FlowEditor:
             self._render_header()
             steps = self.doc.get(["steps"]) or []
             self._render_step_list(steps if isinstance(steps, list) else [], ())
-            self._render_scripts_card()
         self._show_errors()
 
     def _render_header(self) -> None:
@@ -215,9 +208,16 @@ class FlowEditor:
         for index, step in enumerate(steps):
             if isinstance(step, dict):
                 self._render_step_card(step, parent + (index,), len(steps))
-        with ui.row().classes("w-full items-center gap-1"):
+        # Looks like an empty, collapsed step card
+        with ui.row().classes(
+            "w-full items-center gap-1 px-2 py-1 border-2 border-dashed border-slate-300 "
+            "rounded-lg bg-white/60 hover:border-sky-400 transition-colors"
+        ):
+            ui.icon("add_circle_outline").classes("text-lg text-slate-400")
             label = "Add step" if not parent else "Add step to loop"
-            ui.label(label).classes("text-[10px] uppercase font-bold text-slate-400 tracking-wider")
+            ui.label(label).classes(
+                "text-xs font-bold text-slate-500 flex-1"
+            )
             for step_type in STEP_TYPES:
                 ui.button(
                     step_type,
@@ -231,7 +231,7 @@ class FlowEditor:
         base = doc_path(path)
         number = ".".join(str(i + 1) for i in path)
 
-        expansion = ui.expansion(value=self._open.get(step_id, True)).classes(
+        expansion = ui.expansion(value=self._open.get(step_id, False)).classes(
             "w-full border border-slate-200 rounded-lg bg-white shadow-xs text-xs"
         ).props("dense header-class='px-2 py-1'")
         expansion.on_value_change(lambda e, sid=step_id: self._open.__setitem__(sid, e.value))
@@ -402,24 +402,6 @@ class FlowEditor:
         ).props("dense"):
             self._code_editor(block.index, block.code, height="h-48")
 
-    def _render_scripts_card(self) -> None:
-        blocks = script_blocks(self.doc.body)
-        with ui.expansion(
-            f"Inline Python scripts ({len(blocks)})", icon="code", value=False
-        ).classes("w-full border border-slate-200 rounded-lg bg-white shadow-xs text-xs"):
-            with ui.column().classes("w-full gap-2 p-2"):
-                ui.label(
-                    "```python blocks in the flow's Markdown part. Every function can be "
-                    "used as a script step; its arguments are the step's inputs."
-                ).classes("text-xs text-slate-500")
-                for block in blocks:
-                    title = ", ".join(block.functions) or "(no functions)"
-                    ui.label(title).classes("text-xs font-mono font-bold text-slate-700")
-                    self._code_editor(block.index, block.code, height="h-40")
-                ui.button(
-                    "Add script function", icon="add", on_click=self._ask_new_script
-                ).props("flat dense size=sm color=primary no-caps")
-
     def _code_editor(self, index: int, code: str, height: str) -> None:
         editor = ui.codemirror(
             code,
@@ -449,23 +431,6 @@ class FlowEditor:
             return
         self.doc.set_body(append_script(self.doc.body, name, params))
         self._changed(structural=True)
-
-    async def _ask_new_script(self) -> None:
-        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[300px]"):
-            ui.label("New script function").classes("text-sm font-bold")
-            name = ui.input("Function name", placeholder="e.g. parse_invoice").props(
-                "dense outlined autofocus"
-            )
-            with ui.row().classes("w-full justify-end gap-2"):
-                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
-                ui.button("Create", on_click=lambda: dialog.submit(name.value)).props("color=primary")
-        result = await dialog
-        dialog.delete()
-        result = (result or "").strip()
-        if result and not result.isidentifier():
-            ui.notify(f"'{result}' is not a valid Python function name.", color="warning")
-        elif result:
-            self._create_script(result, [])
 
     def _reference_picker(self, field: ui.input, path: StepPath) -> None:
         """Small menu next to a value field that inserts a valid reference
@@ -662,10 +627,6 @@ class FlowEditor:
             self.save_button.set_enabled(self.dirty)
         if self.revert_button:
             self.revert_button.set_enabled(self.dirty)
-        if self.source_toggle:
-            self.source_toggle.props(
-                f"color={'primary' if self._source_visible else 'grey-8'}"
-            )
         if not self.problems_label:
             return
         base = "text-xs truncate flex-1 min-w-0 "
