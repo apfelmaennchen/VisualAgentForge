@@ -156,9 +156,7 @@ Checklist per area:
 - Tests without Ollama; UI logic tested without a browser where possible,
   plus a few browser smoke tests for the main views.
 
-Small known items: `pyproject.toml` description still says Streamlit;
-`README.md` describes Streamlit and is wrapped in a stray code fence; the
-example flow's tag `#pdate`.
+Small known item: the example flow's script tag `#pdate`.
 
 ### F. Audit trail (designed, postponed)
 
