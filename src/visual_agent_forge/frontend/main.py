@@ -32,6 +32,7 @@ from visual_agent_forge.frontend.project_workspace import ProjectKeyring, Projec
 from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClient
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
+from visual_agent_forge.frontend.components.dashboard import DashboardUI
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
 from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
@@ -99,9 +100,25 @@ async def main_dashboard():
 
     # Dynamic UI container references
     main_view_container: ui.column | None = None
+    inspector_panel: ui.column | None = None
 
-    async def switch_view(view_name: str) -> None:
-        """Swaps out the active UI component inside main_view_container."""
+    def set_wide(wide: bool) -> None:
+        """The dashboard uses the full width; the other views share it with
+        the inspector (shown again only if a file was open in it)."""
+        main_view_container.classes(
+            add="w-full" if wide else "w-[55%]", remove="w-[55%]" if wide else "w-full"
+        )
+        if inspector_panel is not None:
+            inspector_panel.set_visibility(not wide and inspector_state.get("open") is not None)
+
+    async def open_target(target: dict[str, Any]) -> None:
+        """A dashboard row: the flow run in Flows or the session in the Workbench."""
+        view = target.pop("view")
+        await switch_view(view, **target)
+
+    async def switch_view(view_name: str, **target: Any) -> None:
+        """Swaps out the active UI component inside main_view_container.
+        `target` opens a given session (workbench) or run (flows)."""
         if not main_view_container:
             return
 
@@ -113,17 +130,29 @@ async def main_dashboard():
             previous.dispose()
         main_view_container.clear()
 
+        set_wide(view_name == "dashboard")
         with main_view_container:
             if view_name == "workbench":
-                chat = ChatUI(api_client=api_client, job_store=bundle.job_store)
+                chat_target = {k: v for k, v in target.items() if k in ("session_id", "agent_id") and v}
+                chat = ChatUI(api_client=api_client, job_store=bundle.job_store, **chat_target)
                 active_view["component"] = chat
                 chat.render()
                 await chat.initialize()
             elif view_name == "flows":
-                flow = FlowUI(api_client=api_client, run_store=bundle.flow_run_store)
+                flow = FlowUI(
+                    api_client=api_client,
+                    run_store=bundle.flow_run_store,
+                    flow_id=target.get("flow_id"),
+                    execution_id=target.get("execution_id"),
+                )
                 active_view["component"] = flow
                 flow.render()
                 await flow.initialize()
+            elif view_name == "dashboard":
+                dashboard = DashboardUI(api_client=api_client, on_open=open_target)
+                active_view["component"] = dashboard
+                dashboard.render()
+                await dashboard.initialize()
 
     # 1. SIDEBAR
     with ui.left_drawer(value=True).classes(
@@ -137,6 +166,14 @@ async def main_dashboard():
             ui.separator()
 
             with ui.column().classes('w-full gap-1'):
+                with ui.button('Dashboard', icon='dashboard', on_click=lambda: switch_view('dashboard')).props(
+                    'flat align=left color=grey-9'
+                ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60'):
+                    # Review steps and approvals waiting for a person
+                    waiting_badge = ui.badge('', color='warning').props('floating rounded')
+                    waiting_badge.set_visibility(False)
+                    waiting_badge.tooltip('Waiting for you: review steps and approvals')
+
                 ui.button('Agents', icon='smart_toy').props('flat align=left color=grey-9').classes(
                     'w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
@@ -192,6 +229,19 @@ async def main_dashboard():
                           on_click=lambda: open_project_dialog(projects)).props("color=primary")
         return
 
+    async def update_waiting_badge() -> None:
+        data, err = await api_client.dashboard.get(days=1, limit=1)
+        if err or data is None:
+            return
+        waiting = data.counts.waiting
+        waiting_badge.set_text(str(waiting))
+        waiting_badge.set_visibility(waiting > 0)
+
+    ui.timer(10.0, update_waiting_badge)
+    ui.timer(0.5, update_waiting_badge, once=True)
+
+    inspector_state: dict[str, Any] = {"open": ("agent_config", "default_agent")}
+
     # Initial view load
     await switch_view('workbench')
 
@@ -206,8 +256,6 @@ async def main_dashboard():
     task_editor = TaskInspectorEditor(
         container=inspector_panel, api_client=api_client, card_cls=FlexibleFrontmatterCard
     )
-    inspector_state: dict[str, Any] = {"open": ("agent_config", "default_agent")}
-
     # Initial load of default agent content
     await agent_editor.render(agent_id="default_agent")
 

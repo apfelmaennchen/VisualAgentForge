@@ -1,0 +1,347 @@
+"""
+Visual Agent Forge - Dashboard
+==============================
+One page for what is running, what ran, what waits for a person and what it
+cost: flow runs and chat jobs of the project (also those started by the
+`vaf` CLI or cron), review steps and tool approvals waiting for a decision,
+and model usage per agent.
+
+Rows open the run in *Flows* or the session in the *Workbench* through the
+`on_open` callback of the page, which swaps the main view.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timezone
+from typing import Any
+
+from nicegui import ui
+
+from visual_agent_forge.frontend.components.flow_ui.flow_ui import RUN_STATUS_COLOR
+from visual_agent_forge.schemas.dashboard import ActivityItem, DashboardResponse, WaitingItem
+
+OpenTarget = dict[str, Any]
+REFRESH_SECONDS = 5.0
+WINDOWS = {1: "24 hours", 7: "7 days", 30: "30 days"}
+STATUS_FILTERS = {
+    "all": "All",
+    "running": "Running",
+    "awaiting_input": "Waiting",
+    "failed": "Failed",
+    "completed": "Completed",
+}
+KIND_FILTERS = {"all": "All", "flow_run": "Flows", "chat_job": "Chats"}
+STATUS_LABEL = {"awaiting_input": "waiting", "running": "running"}
+
+
+def ago(moment: datetime | None, now: datetime | None = None) -> str:
+    """'just now', '5 min ago', '3 h ago', '2 d ago'."""
+    if moment is None:
+        return ""
+    seconds = ((now or datetime.now(timezone.utc)) - moment).total_seconds()
+    if seconds < 60:
+        return "just now"
+    if seconds < 3600:
+        return f"{int(seconds // 60)} min ago"
+    if seconds < 86400:
+        return f"{int(seconds // 3600)} h ago"
+    return f"{int(seconds // 86400)} d ago"
+
+
+def duration(item: ActivityItem, now: datetime | None = None) -> str:
+    """Run time so far (running) or until the end: '45s', '3m 05s', '2h 10m'.
+    Empty for runs that wait (paused, review step): they have no end yet."""
+    if item.status in ("paused", "awaiting_input"):
+        return ""
+    end = item.finished_at or now or datetime.now(timezone.utc)
+    seconds = max(0, int((end - item.started_at).total_seconds()))
+    if seconds < 60:
+        return f"{seconds}s"
+    if seconds < 3600:
+        return f"{seconds // 60}m {seconds % 60:02d}s"
+    return f"{seconds // 3600}h {seconds % 3600 // 60:02d}m"
+
+
+def tokens(count: int) -> str:
+    if count >= 1_000_000:
+        return f"{count / 1_000_000:.1f}M"
+    if count >= 10_000:
+        return f"{count / 1000:.0f}k"
+    if count >= 1000:
+        return f"{count / 1000:.1f}k"
+    return str(count)
+
+
+def filter_activity(items: list[ActivityItem], status: str, kind: str) -> list[ActivityItem]:
+    return [
+        item for item in items
+        if (status == "all" or item.status == status) and (kind == "all" or item.kind == kind)
+    ]
+
+
+def open_target(item: ActivityItem | WaitingItem) -> OpenTarget:
+    """Where a row leads: the flow run in Flows, or the session in the Workbench."""
+    if isinstance(item, WaitingItem):
+        if item.execution_id:
+            return {"view": "flows", "flow_id": item.flow_id, "execution_id": item.execution_id}
+        return {"view": "workbench", "session_id": item.session_id, "agent_id": item.title}
+    if item.kind == "flow_run":
+        return {"view": "flows", "flow_id": item.title, "execution_id": item.id}
+    return {"view": "workbench", "session_id": item.session_id, "agent_id": item.title}
+
+
+class DashboardUI:
+    def __init__(self, api_client: Any, on_open: Callable[[OpenTarget], Awaitable[None]]):
+        self.api_client = api_client
+        self.on_open = on_open
+        self.days = 7
+        self.status_filter = "all"
+        self.kind_filter = "all"
+        self.data: DashboardResponse | None = None
+        self._last_json: str | None = None
+        self._loading = False
+
+        self.tiles_box: ui.row | None = None
+        self.waiting_box: ui.column | None = None
+        self.activity_box: ui.column | None = None
+        self.usage_box: ui.column | None = None
+        self.updated_label: ui.label | None = None
+        self.status_toggle: ui.toggle | None = None
+
+    # --- lifecycle ---------------------------------------------------------
+
+    def render(self) -> None:
+        with ui.column().classes("w-full h-full p-0 gap-2 items-stretch no-wrap"):
+            with ui.row().classes(
+                "w-full items-center gap-2 bg-slate-100 p-2 rounded-lg border border-slate-200 "
+                "shadow-xs no-wrap flex-none"
+            ):
+                ui.icon("dashboard", color="primary").classes("text-xl")
+                ui.label("Dashboard").classes("text-sm font-bold text-slate-700")
+                ui.space()
+                self.updated_label = ui.label("").classes("text-xs text-slate-400")
+                ui.select(WINDOWS, value=self.days, on_change=self._on_window_changed).props(
+                    "dense options-dense outlined bg-white"
+                ).classes("w-28").tooltip("Time window of the list, counts and usage")
+                ui.button(icon="refresh", on_click=lambda: self.refresh(force=True)).props(
+                    "flat round dense color=grey-7"
+                ).tooltip("Reload")
+
+            with ui.column().classes(
+                "w-full flex-1 overflow-y-auto p-3 bg-slate-50 border border-slate-200 rounded-lg "
+                "gap-3 items-stretch no-wrap"
+            ):
+                self.tiles_box = ui.row().classes("w-full gap-2 no-wrap")
+                with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
+                    ui.label("WAITING FOR YOU").classes("text-xs font-bold text-slate-600")
+                    self.waiting_box = ui.column().classes("w-full gap-1")
+                with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
+                    with ui.row().classes("w-full items-center gap-2"):
+                        ui.label("RUNS AND CHATS").classes("text-xs font-bold text-slate-600")
+                        ui.space()
+                        self.status_toggle = ui.toggle(
+                            STATUS_FILTERS, value=self.status_filter, on_change=self._on_status_filter
+                        ).props("dense no-caps size=sm toggle-color=primary")
+                        ui.toggle(KIND_FILTERS, value=self.kind_filter, on_change=self._on_kind_filter).props(
+                            "dense no-caps size=sm toggle-color=primary"
+                        )
+                    self.activity_box = ui.column().classes("w-full gap-0")
+                with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
+                    ui.label("MODEL USAGE").classes("text-xs font-bold text-slate-600")
+                    self.usage_box = ui.column().classes("w-full gap-0")
+
+        ui.timer(REFRESH_SECONDS, self.refresh)
+
+    async def initialize(self) -> None:
+        await self.refresh(force=True)
+
+    def dispose(self) -> None:
+        """Nothing process-wide to release; the timer goes with the elements."""
+
+    # --- data --------------------------------------------------------------
+
+    async def refresh(self, force: bool = False) -> None:
+        if self._loading or self.tiles_box is None:
+            return
+        self._loading = True
+        try:
+            data, err = await self.api_client.dashboard.get(days=self.days)
+        finally:
+            self._loading = False
+        if err:
+            if force:
+                ui.notify(f"Dashboard: {err}", color="warning")
+            return
+        if self.updated_label:
+            self.updated_label.set_text(f"updated {datetime.now():%H:%M:%S}")
+        as_json = data.model_dump_json()
+        # Rebuild only on changes: a rebuild every few seconds would flicker
+        # and close open tooltips. Running rows still need their clock.
+        if not force and as_json == self._last_json and not data.counts.running:
+            return
+        self._last_json = as_json
+        self.data = data
+        self._render_all()
+
+    async def _on_window_changed(self, e: Any) -> None:
+        self.days = int(e.value)
+        await self.refresh(force=True)
+
+    def _on_status_filter(self, e: Any) -> None:
+        self.status_filter = e.value or "all"
+        self._render_tiles()
+        self._render_activity()
+
+    def _on_kind_filter(self, e: Any) -> None:
+        self.kind_filter = e.value or "all"
+        self._render_activity()
+
+    async def _open(self, target: OpenTarget) -> None:
+        await self.on_open(target)
+
+    async def _retry(self, item: ActivityItem) -> None:
+        _, err = await self.api_client.flows.resume(item.id)
+        if err:
+            ui.notify(f"Could not retry: {err}", color="negative")
+            return
+        ui.notify(f"'{item.title}' continues at the failed step.", color="positive")
+        await self.refresh(force=True)
+
+    # --- rendering ---------------------------------------------------------
+
+    def _render_all(self) -> None:
+        self._render_tiles()
+        self._render_waiting()
+        self._render_activity()
+        self._render_usage()
+
+    def _tile(self, label: str, value: int, icon: str, color: str, status: str) -> None:
+        active = self.status_filter == status
+        with ui.card().classes(
+            "flex-1 p-3 gap-0 shadow-xs cursor-pointer hover:bg-slate-50 "
+            + ("ring-2 ring-sky-400" if active else "")
+        ).on("click", lambda s=status: self._select_status(s)):
+            with ui.row().classes("items-center gap-2 no-wrap"):
+                ui.icon(icon, color=color if value else "grey-5").classes("text-2xl")
+                ui.label(str(value)).classes("text-2xl font-bold text-slate-800")
+            ui.label(label).classes("text-xs text-slate-500")
+
+    def _select_status(self, status: str) -> None:
+        self.status_filter = "all" if self.status_filter == status else status
+        if self.status_toggle:
+            self.status_toggle.set_value(self.status_filter)  # re-renders via on_change
+
+    def _render_tiles(self) -> None:
+        if not self.tiles_box or not self.data:
+            return
+        counts = self.data.counts
+        self.tiles_box.clear()
+        with self.tiles_box:
+            self._tile("running", counts.running, "play_circle", "primary", "running")
+            self._tile("waiting for you", counts.waiting, "front_hand", "warning", "awaiting_input")
+            self._tile(f"failed ({WINDOWS.get(self.days, f'{self.days} days')})", counts.failed,
+                       "error", "negative", "failed")
+            self._tile("completed", counts.completed, "check_circle", "positive", "completed")
+
+    def _render_waiting(self) -> None:
+        if not self.waiting_box or not self.data:
+            return
+        self.waiting_box.clear()
+        with self.waiting_box:
+            if not self.data.waiting:
+                ui.label("Nothing waits for you.").classes("text-xs text-slate-400")
+            for item in self.data.waiting:
+                review = item.kind == "review"
+                with ui.row().classes(
+                    "w-full items-center gap-2 no-wrap p-2 rounded-md bg-amber-50 border border-amber-200"
+                ):
+                    ui.icon("rate_review" if review else "gpp_maybe", color="warning").classes("text-lg")
+                    with ui.column().classes("gap-0 flex-1 min-w-0"):
+                        ui.label(
+                            f"{item.title} · {'review step' if review else 'approval'}: {item.detail}"
+                        ).classes("text-sm text-slate-800 truncate")
+                        sub = f"session {item.session_id} · {ago(item.since)}"
+                        if item.arguments:
+                            sub = f"{item.arguments} · {sub}"
+                        ui.label(sub).classes("text-xs text-slate-500 truncate")
+                    ui.button("Open", icon="open_in_new",
+                              on_click=lambda i=item: self._open(open_target(i))).props(
+                        "dense no-caps color=warning"
+                    )
+
+    def _render_activity(self) -> None:
+        if not self.activity_box or not self.data:
+            return
+        items = filter_activity(self.data.activity, self.status_filter, self.kind_filter)
+        now = datetime.now(timezone.utc)
+        self.activity_box.clear()
+        with self.activity_box:
+            if not items:
+                ui.label("No runs or chats in this window." if not self.data.activity
+                         else "Nothing matches the filter.").classes("text-xs text-slate-400")
+            for item in items:
+                self._activity_row(item, now)
+
+    def _activity_row(self, item: ActivityItem, now: datetime) -> None:
+        flow = item.kind == "flow_run"
+        with ui.row().classes(
+            "w-full items-center gap-2 no-wrap px-1 py-1.5 border-b border-slate-100 "
+            "hover:bg-slate-50 cursor-pointer"
+        ).on("click", lambda i=item: self._open(open_target(i))):
+            ui.icon("account_tree" if flow else "chat", color="grey-7").classes("text-base").tooltip(
+                "Flow run" if flow else "Chat"
+            )
+            ui.badge(STATUS_LABEL.get(item.status, item.status),
+                     color=RUN_STATUS_COLOR.get(item.status, "grey-6")).classes("w-20 justify-center")
+            with ui.column().classes("gap-0 flex-1 min-w-0"):
+                title = item.title + (f" · {item.progress}" if item.progress else "")
+                ui.label(title).classes("text-sm text-slate-800 truncate")
+                if item.error:
+                    ui.label(item.error).classes("text-xs text-rose-600 truncate").tooltip(item.error)
+                else:
+                    ui.label(f"session {item.session_id}").classes("text-xs text-slate-500 truncate")
+            ui.label(ago(item.started_at, now)).classes("text-xs text-slate-500 w-20 text-right")
+            ui.label(duration(item, now)).classes("text-xs text-slate-500 w-16 text-right").tooltip(
+                "running for" if item.status == "running" else "duration"
+            )
+            if flow and item.status == "failed":
+                ui.button(icon="replay").props("flat round dense size=sm color=negative").tooltip(
+                    "Retry: continue at the failed step"
+                ).on("click.stop", lambda i=item: self._retry(i))
+            else:
+                ui.element("div").classes("w-8")
+
+    def _render_usage(self) -> None:
+        if not self.usage_box or not self.data:
+            return
+        self.usage_box.clear()
+        with self.usage_box:
+            if not self.data.usage:
+                ui.label("No model calls in this window.").classes("text-xs text-slate-400")
+                return
+            columns = [
+                {"name": "agent", "label": "Agent", "field": "agent", "align": "left"},
+                {"name": "model", "label": "Model", "field": "model", "align": "left"},
+                {"name": "turns", "label": "Turns", "field": "turns"},
+                {"name": "prompt", "label": "Prompt tokens", "field": "prompt"},
+                {"name": "output", "label": "Output tokens", "field": "output"},
+                {"name": "avg", "label": "Avg. time", "field": "avg"},
+                {"name": "total", "label": "Total time", "field": "total"},
+            ]
+            rows = [
+                {
+                    "id": f"{u.agent_id}|{u.model}",
+                    "agent": u.agent_id,
+                    "model": u.model,
+                    "turns": u.turns,
+                    "prompt": tokens(u.prompt_tokens),
+                    "output": tokens(u.output_tokens),
+                    "avg": f"{u.avg_seconds:.1f}s",
+                    "total": f"{u.wall_seconds / 60:.1f} min" if u.wall_seconds >= 60 else f"{u.wall_seconds:.0f}s",
+                }
+                for u in self.data.usage
+            ]
+            ui.table(columns=columns, rows=rows, row_key="id").props("dense flat").classes(
+                "w-full text-xs"
+            )

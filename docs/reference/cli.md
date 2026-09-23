@@ -20,8 +20,8 @@ or `uv sync` in a clone; in a clone call it as `uv run vaf …`).
   variables without spending LLM time, e.g. before committing a flow.
 
 Use the UI when you want to watch a run step by step, answer review steps or
-approve tool calls: a CLI run is a separate process, so the UI shows it in
-the run list (after a reload) but not live.
+approve tool calls: a CLI run is a separate process, so the UI lists it (in
+the *Dashboard* and the flow's run list) but does not stream it live.
 
 ## Walkthrough
 

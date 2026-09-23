@@ -63,6 +63,23 @@ decision, then continues. Switch to *Edit* to see how the flow is built
 (cards and the file side by side), or open `flows/example_review.md` in
 any editor. From a terminal: `vaf flow run example_review -i topic="…"`.
 
+## Keeping track: the dashboard
+
+*Dashboard* in the sidebar shows the project at a glance:
+
+- **Waiting for you:** review steps of flow runs and tool calls waiting for
+  approval (e.g. an email to send). *Open* leads to the run or the chat
+  where you decide. The badge on *Dashboard* counts them on every page.
+- **Runs and chats** of the last 24 hours, 7 or 30 days, newest first, also
+  those started by `vaf` from a terminal or cron: status, progress, how long
+  they took, the error of failed ones. Filter by status or by flows/chats; a
+  click opens the run in *Flows* or the session in the *Workbench*;
+  ↻ on a failed flow run continues it at the failed step.
+- **Model usage** per agent and model: turns, prompt and output tokens,
+  average and total time.
+
+It refreshes every few seconds.
+
 ## Choosing models
 
 Agent files say `model: default` (or `default-vision`) or name a model.

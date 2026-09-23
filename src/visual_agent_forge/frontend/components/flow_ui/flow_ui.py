@@ -99,13 +99,23 @@ def parse_input_value(raw: str) -> Any:
 
 
 class FlowUI:
-    def __init__(self, api_client: Any, run_store: FlowRunStore, app_instance: Any = None):
+    def __init__(
+        self,
+        api_client: Any,
+        run_store: FlowRunStore,
+        app_instance: Any = None,
+        flow_id: str | None = None,
+        execution_id: str | None = None,
+    ):
+        """`flow_id` / `execution_id` open that flow and run (e.g. from the
+        dashboard) instead of the first flow and its latest run."""
         self.api_client = api_client
         self.store = run_store
         self.app = app_instance
 
         self.flows: dict[str, FlowInfo] = {}
-        self.flow_id: str | None = None
+        self.flow_id: str | None = flow_id
+        self._open_run: str | None = execution_id
         self.execution_id: str | None = None
         self.inputs: dict[str, str] = {}
         self.declared_inputs: list[dict[str, Any]] = []
@@ -212,6 +222,10 @@ class FlowUI:
         self.flows = {f.id: f for f in flows or []}
         if self.flow_select:
             self.flow_select.set_options({f.id: f.name for f in self.flows.values()})
+        if self._open_run and self.flow_id not in self.flows:
+            # A run of a flow file that was deleted or renamed since
+            ui.notify(f"The flow '{self.flow_id}' of this run no longer exists.", color="warning")
+            self._open_run = None
         if self.flow_id not in self.flows:
             self.flow_id = next(iter(self.flows), None)
         if self.flow_select:
@@ -221,7 +235,13 @@ class FlowUI:
     async def _load_flow(self) -> None:
         self.execution_id = None
         self._build_flow()
-        await self._refresh_runs(select_latest=True)
+        wanted, self._open_run = self._open_run, None
+        await self._refresh_runs(select_latest=wanted is None)
+        if wanted:
+            await self._select_run(wanted)
+            session = self._run_sessions.get(wanted)
+            if session:
+                await self._refresh_sessions(select=session)
 
     async def _refresh_runs(self, select_latest: bool = False) -> None:
         if not self.flow_id or not self.run_select:

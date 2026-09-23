@@ -18,6 +18,7 @@ from __future__ import annotations
 import threading
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 
@@ -37,6 +38,7 @@ class PendingApproval:
     args: dict[str, Any]
     event: threading.Event = field(default_factory=threading.Event)
     decision: ApprovalDecision | None = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class ApprovalRegistry:

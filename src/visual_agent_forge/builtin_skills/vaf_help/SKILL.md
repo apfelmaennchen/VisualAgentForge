@@ -31,7 +31,7 @@ the user is running.
 
 | Questions about | Page |
 |---|---|
-| Installing, first start, first chat and flow, choosing models, troubleshooting | `getting-started.md` |
+| Installing, first start, first chat and flow, the dashboard (what runs, what waits, model usage), choosing models, troubleshooting | `getting-started.md` |
 | Overview of all pages, what changed recently | `README.md` |
 | Flows: steps, templates, inputs and the start form, review steps, conditions, loops, sessions, restarting runs | `concepts/flows.md` |
 | Tools in general: which tools exist, approvals, `auto_approve`, safety rules, files, sub-agents, images | `concepts/tools.md` |

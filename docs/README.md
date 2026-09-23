@@ -8,7 +8,7 @@ developer's.
 
 | Page | Status |
 |---|---|
-| [Getting started](getting-started.md): install, first project, chat and flow, models, troubleshooting | written |
+| [Getting started](getting-started.md): install, first project, chat and flow, dashboard, models, troubleshooting | written |
 | **Concepts** | |
 | [Flows](concepts/flows.md): steps, templates, declared inputs, review steps, runs | written |
 | [Tools](concepts/tools.md): the tools, approvals, safety rules, sub-agents | written |
@@ -31,6 +31,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-23**
+- Dashboard: what waits for you (review steps, approvals), runs and chats
+  of the last days (also from `vaf`/cron) with filters, retry for failed
+  flow runs, model usage per agent; a badge in the sidebar counts what
+  waits ([getting started](getting-started.md#keeping-track-the-dashboard)).
 - Built-in help: agents with the `vaf_help` skill answer questions about
   VAF from these pages (shipped with the installed version); new
   [getting started](getting-started.md) page.

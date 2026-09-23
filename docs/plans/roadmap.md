@@ -138,12 +138,16 @@ vaf knowledge reindex [--project P] [--folder F]
 
 ### D. UI
 
-1. **Dashboard:** one page for what is running, what ran and what waits:
-   - Active and recent jobs and flow runs (status, duration, project,
-     session), filterable, with links into the run view and chat.
-   - Runs waiting for input (HITL) with a badge in the sidebar.
-   - Failures with the error and a *restart from step* shortcut.
-   - Token usage and latency per agent / model from the telemetry.
+1. ✅ **Dashboard:** one page for what is running, what ran and what waits
+   (`GET /api/v1/dashboard`, `frontend/components/dashboard.py`):
+   - ✅ Recent flow runs and chat jobs (also from the CLI) with status,
+     progress, duration and error, filterable, opening the run or chat.
+   - ✅ Review steps and tool approvals waiting for a person, with a badge
+     in the sidebar.
+   - ✅ Failed flow runs: retry at the failed step (resume).
+   - ✅ Tokens and time per agent / model from the turn telemetry.
+   - Open: live progress of CLI runs (another process), cost per flow run,
+     charts over time, approve/reject directly in the dashboard.
 2. **Knowledge UI** for the RAG system:
    - Folders / collections with index status (files, chunks, last indexed,
      errors), *reindex* per folder.
@@ -153,7 +157,7 @@ vaf knowledge reindex [--project P] [--folder F]
    - Chunk viewer per file (how markitdown + chunker split it) to tune the
      chunker.
 3. **Further UI elements** (collect here):
-   - Start form for declared flow inputs (A/M2), HITL panel (A/M3).
+   - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
    - Skill inspector, like the agent and task inspectors.
    - Tools overview: which tools exist, which agents may use them.
    - Drag & drop for flow steps (optional; up/down exists).
@@ -181,7 +185,7 @@ Checklist per area:
 - Tests without Ollama; UI logic tested without a browser where possible,
   plus a few browser smoke tests for the main views.
 
-Small known item: the example flow's script tag `#pdate`.
+✅ Small known item: the example flow's script tag `#pdate` (now `#hello`).
 
 ### F. Audit trail (designed, postponed)
 
@@ -211,7 +215,7 @@ client report, research brief, mail triage).
 | 2 | ✅ Conditions + HITL, ✅ declared flow inputs | Unblocks real flows and the CLI's `--input` |
 | 3 | ✅ C CLI (`flow run/check`, `knowledge reindex`) | Scheduled runs without a scheduler |
 | 4 | ✅ A/M3 tool approval gate | Needed before unattended runs send mails or call APIs |
-| 5 | D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
+| 5 | ✅ D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
 | 6 | D.2 Knowledge UI | Makes the RAG system visible and tunable |
 | 7 | F Audit trail | Builds on runs, HITL and RAG provenance |
 | 8 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |

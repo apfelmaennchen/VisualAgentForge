@@ -3,6 +3,7 @@ from typing import Optional, Any
 import httpx
 
 from visual_agent_forge.frontend.api_clients.backend_api_client.agents_client import AgentsClient
+from visual_agent_forge.frontend.api_clients.backend_api_client.dashboard_client import DashboardClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.files_client import FilesClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.flows_client import FlowsClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.jobs_client import JobsClient
@@ -59,6 +60,7 @@ class BackendApiClient:
         self.files = FilesClient(self._client, self.api_url)
         self.tools = ToolsClient(self._client, self.api_url)
         self.flows = FlowsClient(self._client, self.api_url)
+        self.dashboard = DashboardClient(self._client, self.api_url)
 
     async def close(self):
         """Close the async HTTP Client session."""
