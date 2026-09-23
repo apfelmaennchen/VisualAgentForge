@@ -1,7 +1,7 @@
 [project]
 name = "visual-agent-forge"
 version = "0.1.0"
-description = "Ollama based local-first AI agent orchestration framework with multi-turn tool calling, structured outputs, and Streamlit UI and FastAPI"
+description = "Local-first AI co-worker for repeatable knowledge work: agents, tasks, skills and flows as Markdown files, running on Ollama"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
