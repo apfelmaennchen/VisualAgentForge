@@ -56,12 +56,12 @@ def open_in_inspector(kind: str, name: Any) -> None:
 
 
 def edit_pencil(kind: str, get_name: Callable[[], Any]) -> ui.button:
-    """The pencil used in ChatUI's agent selector: small, inside the field.
+    """The inspector button used in ChatUI's agent selector: small, inside the field.
     Put it into a select's "append" slot; click.stop keeps the dropdown closed."""
     return (
-        ui.button(icon="edit")
+        ui.button(icon="preview")
         .props("flat round dense color=primary size=sm")
-        .tooltip(f"Edit {kind[:-1]} in the inspector")
+        .tooltip(f"Open {kind[:-1]} in the inspector")
         .on("click.stop", lambda: open_in_inspector(kind, get_name()))
     )
 

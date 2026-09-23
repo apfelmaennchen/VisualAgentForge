@@ -653,10 +653,10 @@ class ChatUI:
                 with self.agent_select.add_slot("append"):
                     self.edit_agent_button = (
                         ui.button(
-                            icon="edit",
+                            icon="preview",
                         )
                         .props("flat round dense color=primary size=sm")
-                        .tooltip("Edit agent configuration")
+                        .tooltip("Open agent in the inspector")
                         .on("click.stop", self._emit_edit_agent)
                     )
 

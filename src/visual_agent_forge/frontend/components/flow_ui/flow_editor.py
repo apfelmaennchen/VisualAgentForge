@@ -19,6 +19,7 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
+    FIELD_HINTS,
     STEP_FIELDS,
     STEP_TYPES,
     append_script,
@@ -78,7 +79,6 @@ class FlowEditor:
         self._open: dict[str, bool] = {}  # step id -> card expanded
 
         self.cards_box: ui.column | None = None
-        self.source: ui.codemirror | None = None
         self.dirty_badge: ui.label | None = None
         self.save_button: ui.button | None = None
         self.revert_button: ui.button | None = None
@@ -87,6 +87,9 @@ class FlowEditor:
         self._header_errors: ui.label | None = None
         # block index -> code editors showing that block (node + scripts card)
         self._code_editors: dict[int, list[ui.codemirror]] = {}
+        # Called with the full file text after every change made here; the
+        # flow inspector (file view) listens to stay in sync
+        self.on_text_changed: Callable[[str], None] | None = None
 
     # --- loading / saving ----------------------------------------------------
 
@@ -169,9 +172,9 @@ class FlowEditor:
         row of the flow view's top bar) so there is no extra toolbar line.
         Status on the left, actions on the right, Save as primary action."""
         with toolbar if toolbar is not None else ui.row().classes("w-full items-center gap-2"):
-            self.save_button = ui.button(
-                "Save flow", icon="save", on_click=self.save
-            ).props("unelevated dense no-caps color=primary").classes("text-xs flex-none px-2")
+            self.save_button = ui.button(icon="save", on_click=self.save).props(
+                "unelevated dense round color=primary size=sm"
+            ).classes("flex-none").tooltip("Save flow")
             self.dirty_badge = ui.label("").classes("text-xs font-semibold flex-none")
             self.problems_label = ui.label("").classes("text-xs truncate min-w-0")
             self.revert_button = ui.button(
@@ -187,23 +190,8 @@ class FlowEditor:
             with ui.column().classes(
                 "w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden gap-0"
             ):
-                with ui.column().classes("w-full min-w-0 gap-2 p-2 items-stretch"):
-                    # The file itself, for direct text editing when needed (on
-                    # top, like the documentation in run mode). Kept outside
-                    # cards_box: rebuilding the cards must never replace the
-                    # editor someone is typing in.
-                    with ui.expansion(
-                        f"flows/{self.flow.file_name}", icon="description", value=False
-                    ).classes(
-                        "w-full border border-slate-200 rounded-lg bg-white shadow-xs text-xs"
-                    ).props("dense header-class='px-2 py-1 font-mono'"):
-                        self.source = ui.codemirror(
-                            self.doc.text,
-                            language="Markdown",
-                            line_wrapping=False,
-                            on_change=self._on_source_change,
-                        ).classes("w-full h-[60vh]")
-                    self.cards_box = ui.column().classes("w-full gap-2 p-0 items-stretch")
+                # The full file is edited in the flow inspector (right panel)
+                self.cards_box = ui.column().classes("w-full min-w-0 gap-2 p-2 items-stretch")
 
         ui.timer(0.4, self._apply_pending_source)
         ui.timer(0.8, self._run_server_check)
@@ -225,23 +213,21 @@ class FlowEditor:
 
     def _render_header(self) -> None:
         with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
-            name = self._text_field(["name"], "Flow name", classes="w-full")
-            with name.add_slot("prepend"):
-                ui.icon("account_tree").classes("text-lg text-slate-500")
+            with ui.row().classes("w-full items-center gap-3 no-wrap"):
+                name = self._text_field(["name"], "Flow name", classes="flex-1 min-w-0")
+                name.tooltip(FIELD_HINTS["flow_name"])
+                with name.add_slot("prepend"):
+                    ui.icon("account_tree").classes("text-lg text-slate-500")
+                ui.checkbox(
+                    "Expose session history by default",
+                    value=bool(self.doc.get(["session_history"])),
+                    # Always written explicitly (true/false), never removed
+                    on_change=lambda e: self._set_structural(["session_history"], bool(e.value)),
+                ).props("dense").classes("text-xs flex-none").tooltip(FIELD_HINTS["session_history"])
             description = self._text_field(["description"], "Description", classes="w-full")
+            description.tooltip(FIELD_HINTS["flow_description"])
             with description.add_slot("prepend"):
                 ui.icon("notes").classes("text-lg text-slate-500")
-            ui.checkbox(
-                "Expose session history by default",
-                value=bool(self.doc.get(["session_history"])),
-                # Always written explicitly (true/false), never removed
-                on_change=lambda e: self._set_structural(["session_history"], bool(e.value)),
-            ).props("dense").classes("text-xs").tooltip(
-                "session_history: true — agent steps also get the earlier messages "
-                "of the session (previous steps and previous runs in the same "
-                "session). false — each agent step only sees its task prompt. "
-                "Single agent steps can override this."
-            )
             self._header_errors = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
 
     def _render_step_list(self, steps: list[Any], parent: StepPath) -> None:
@@ -299,14 +285,18 @@ class FlowEditor:
         with expansion:
             with ui.column().classes("w-full gap-2 p-2 border-t border-slate-100"):
                 with ui.row().classes("w-full gap-2 no-wrap"):
-                    self._text_field(base + ["id"], "Step id", classes="w-1/3", on_blur_only=True)
-                    self._text_field(base + ["name"], "Display name", classes="flex-1")
+                    self._text_field(
+                        base + ["id"], "Step id", classes="w-1/3", on_blur_only=True
+                    ).tooltip(FIELD_HINTS["id"])
+                    self._text_field(base + ["name"], "Display name", classes="flex-1").tooltip(
+                        FIELD_HINTS["name"]
+                    )
                     ui.select(
                         STEP_TYPES if step_type in STEP_TYPES else STEP_TYPES + [step_type],
                         value=step_type or None,
                         label="Type",
                         on_change=lambda e, b=base: self._set_structural(b + ["type"], e.value),
-                    ).props("dense outlined options-dense").classes("w-28")
+                    ).props("dense outlined options-dense").classes("w-28").tooltip(FIELD_HINTS["type"])
 
                 with ui.row().classes("w-full gap-2 items-center"):
                     for key, label, widget, source in STEP_FIELDS.get(step_type, []):
@@ -344,11 +334,12 @@ class FlowEditor:
                     with ui.row().classes("w-full items-center gap-2 no-wrap"):
                         ui.input(value=str(name)).props("dense outlined").classes(
                             "w-1/3 font-mono text-xs"
-                        ).on(
+                        ).tooltip(FIELD_HINTS["input_name"]).on(
                             "blur",
                             lambda e, n=name, b=base, k=key: self._rename_input(b + [k, n], e),
                         )
                         value_field = self._text_field(base + [key, name], None, classes="flex-1")
+                        value_field.tooltip(FIELD_HINTS["input_value"])
                         self._reference_picker(value_field, path)
                         ui.button(
                             icon="delete",
@@ -386,18 +377,24 @@ class FlowEditor:
     def _step_field(
         self, step: dict[str, Any], base: list, key: str, label: str, widget: str, source: Any
     ) -> ui.input | None:
+        hint = FIELD_HINTS.get(key)
         if key == "__loop_target__":
             key = loop_target_key(step)
         path = base + [key]
         value = step.get(key)
 
         if widget == "number":
-            ui.number(label, value=value, on_change=lambda e, p=path: self._set(
+            number = ui.number(label, value=value, on_change=lambda e, p=path: self._set(
                 p, None if e.value is None else int(e.value) if float(e.value).is_integer() else e.value
             )).props("dense outlined").classes("w-28 text-xs")
-            return
+            if hint:
+                number.tooltip(hint)
+            return None
         if widget == "text":
-            return self._text_field(path, label, classes="flex-1 min-w-[140px]")
+            text = self._text_field(path, label, classes="flex-1 min-w-[140px]")
+            if hint:
+                text.tooltip(hint)
+            return text
 
         options = self._options(source)
         if value is not None and str(value) not in options:
@@ -416,6 +413,8 @@ class FlowEditor:
                 else self._set(p, e.value)
             ),
         ).props("dense outlined options-dense").classes("min-w-[160px] flex-1 text-xs")
+        if hint:
+            select.tooltip(hint)
         if source in ("agents", "tasks"):
             with select.add_slot("append"):
                 edit_pencil(source, lambda sel=select: sel.value)
@@ -507,7 +506,9 @@ class FlowEditor:
             on_change=lambda e, b=base: self._set_structural(
                 b + ["session_history"], {"inherit": None, "on": True, "off": False}[e.value]
             ),
-        ).props("dense outlined options-dense").classes("min-w-[170px] text-xs")
+        ).props("dense outlined options-dense").classes("min-w-[170px] text-xs").tooltip(
+            FIELD_HINTS["step_session_history"]
+        )
 
     def _options(self, source: Any) -> list[str]:
         if source == "agents":
@@ -642,18 +643,18 @@ class FlowEditor:
     # --- source view ---------------------------------------------------------
 
     def _push_source(self) -> None:
-        if self.source is None:
-            return
-        self._syncing = True
-        try:
-            self.source.value = self.doc.text
-        finally:
-            self._syncing = False
+        """Tells the file view (flow inspector) about the new text."""
+        if self.on_text_changed:
+            self.on_text_changed(self.doc.text)
 
-    def _on_source_change(self, e: Any) -> None:
-        if self._syncing:
-            return
-        self._pending_source = e.value
+    def apply_text_now(self, text: str) -> None:
+        self._pending_source = text
+        self._apply_pending_source()
+
+    def apply_text(self, text: str) -> None:
+        """Full file text edited elsewhere (flow inspector); applied on the
+        next timer tick, invalid YAML is reported instead of applied."""
+        self._pending_source = text
 
     def _apply_pending_source(self) -> None:
         text, self._pending_source = self._pending_source, None

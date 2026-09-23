@@ -46,6 +46,37 @@ STEP_FIELDS: dict[str, list[tuple[str, str, str, Any]]] = {
 
 StepPath = tuple[int, ...]  # (2,) = steps[2]; (2, 0) = steps[2].steps[0]
 
+# Mouse-over hints for the editor fields
+FIELD_HINTS: dict[str, str] = {
+    "flow_name": "Display name of the flow (the file name is its id).",
+    "flow_description": "What the flow does; shown above the steps in run mode.",
+    "session_history": "true: agent steps also get the earlier messages of the session "
+    "(previous steps and previous runs in the same session). false: each agent step "
+    "only sees its task prompt. Single agent steps can override this.",
+    "id": "Unique id of the step. Later steps use its result as {{ steps.<id> }}.",
+    "name": "Optional label shown on the card and in the run view.",
+    "type": "agent: an agent works on a task · script: a Python function or CLI "
+    "command · loop: runs the nested steps once per item.",
+    "agent_id": "Agent from agents/ (model, tools, skills, system prompt).",
+    "task_id": "Task from tasks/ (prompt template, input variables, output format). "
+    "Selecting a task maps its input variables.",
+    "step_session_history": "Flow default: use the flow setting · Expose: the agent "
+    "also sees the session's earlier messages · Isolated: only its task prompt.",
+    "script": "Inline Python function of this flow (arguments = the inputs), or a "
+    "script from scripts/ / a CLI command.",
+    "execution_mode": "auto: inline function, then scripts/ file, then CLI command · "
+    "python: Python only · cli: run as command.",
+    "timeout": "Maximum run time of the script in seconds.",
+    "__loop_target__": "List to iterate over, e.g. {{ steps.<id> }} or a JSON list.",
+    "item_var": "Name of the current item inside the loop, e.g. {{ topic }}.",
+    "concurrency": "How many iterations run at the same time (keep it at or below "
+    "OLLAMA_NUM_PARALLEL).",
+    "output_mode": "all: the loop result is the list of all iteration results · "
+    "last_only: only the last one.",
+    "input_name": "Name the task (template variable) or function (argument) receives.",
+    "input_value": "Text or template, e.g. {{ inputs.topic }} or {{ steps.search.summary }}.",
+}
+
 _PY_FUNC = re.compile(r"^def\s+([A-Za-z_]\w*)\s*\(", re.MULTILINE)
 _PY_BLOCK = re.compile(r"```python[^\n]*\n(.*?)```", re.DOTALL)
 _PY_BLOCK_SPAN = re.compile(r"```python([^\n]*)\n(.*?)```", re.DOTALL)

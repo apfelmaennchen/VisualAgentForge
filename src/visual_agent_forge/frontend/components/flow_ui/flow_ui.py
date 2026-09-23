@@ -18,7 +18,9 @@ from typing import Any
 
 from nicegui import Client, background_tasks, ui
 
+from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
+from visual_agent_forge.frontend.components.flow_ui.flow_inspector import FlowInspector
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     new_flow_text,
     slugify,
@@ -104,6 +106,7 @@ class FlowUI:
         self._run_sessions: dict[str, str] = {}  # execution_id -> session_id
         self._run_select_guard = False
         self.editor: FlowEditor | None = None
+        self._inspector: FlowInspector | None = None
 
         # UI references
         self.flow_select: ui.select | None = None
@@ -629,12 +632,72 @@ class FlowUI:
                 ui.label("No flow selected.").classes("text-xs text-slate-500 italic")
             return
         self.editor = FlowEditor(self.api_client, info, on_saved=self._after_save)
+        self.editor.on_text_changed = self._editor_text_changed
         err = await self.editor.load()
         with self.edit_box:
             if err:
                 ui.label(f"Cannot edit {info.file_name}: {err}").classes("text-xs text-rose-600")
                 return
             self.editor.render(toolbar=self.edit_controls)
+
+    # --- flow inspector (right panel) -----------------------------------------
+
+    def _open_flow_inspector(self) -> None:
+        if self.flow_id:
+            bus.emit(
+                "open_inspector",
+                {"mode": "flow_config", "flow_id": self.flow_id, "controller": self},
+            )
+
+    def _editing(self, flow_id: str) -> bool:
+        return bool(self.mode == "edit" and self.editor and self.editor.flow.id == flow_id)
+
+    async def render_inspector(self, container: ui.column, card_cls: Any) -> None:
+        """Called by the page's inspector handler for mode "flow_config"."""
+        info = self.flows.get(self.flow_id) if self.flow_id else None
+        if info is None:
+            return
+        linked = self._editing(info.id)
+        if linked:
+            text = self.editor.doc.text
+        else:
+            text, err = await self.api_client.files.download_as_text("flows", info.file_name)
+            if err:
+                ui.notify(f"Cannot open {info.file_name}: {err}", color="negative")
+                return
+        self._inspector = FlowInspector(
+            container,
+            card_cls,
+            info.file_name,
+            text or "",
+            on_change=lambda t, fid=info.id: self._inspector_changed(fid, t),
+            on_save=lambda t, fid=info.id, name=info.file_name: self._inspector_save(fid, name, t),
+            linked_to_editor=linked,
+        )
+
+    def _inspector_changed(self, flow_id: str, text: str) -> None:
+        if self._editing(flow_id):
+            self.editor.apply_text(text)
+
+    async def _inspector_save(self, flow_id: str, file_name: str, text: str) -> None:
+        if self._editing(flow_id):
+            self.editor.apply_text_now(text)
+            await self.editor.save()
+            return
+        _, err = await self.api_client.files.save_file_content("flows", file_name, text)
+        if err:
+            ui.notify(f"Could not save: {err}", color="negative")
+            return
+        ui.notify(f"Saved {file_name}", color="positive")
+        await self._after_save()
+
+    def _editor_text_changed(self, text: str) -> None:
+        inspector = self._inspector
+        if (
+            inspector and inspector.alive and self.editor
+            and inspector.file_name == self.editor.flow.file_name
+        ):
+            inspector.set_text(text)
 
     async def _after_save(self) -> None:
         """The file changed: reload definitions so the run view uses them."""
@@ -767,6 +830,11 @@ class FlowUI:
                 options={}, label="Flow", on_change=self._on_flow_changed
             ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[140px]")
             with self.flow_select.add_slot("append"):
+                ui.button(icon="preview").props(
+                    "flat round dense color=primary size=sm"
+                ).tooltip("Open the flow file in the inspector").on(
+                    "click.stop", self._open_flow_inspector
+                )
                 ui.button(icon="add_circle", on_click=self.new_flow).props(
                     "flat round dense color=primary size=sm"
                 ).tooltip("New flow").on("click.stop", lambda: None)

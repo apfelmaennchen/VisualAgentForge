@@ -226,16 +226,19 @@ async def main_dashboard():
         if sender is not None and sender is not page_client:
             return
         mode = data.get("mode", "agent_config")
-        target = (
-            data.get("task_id") if mode == "task_config" else data.get("agent_id", "default_agent")
-        )
+        target = {
+            "task_config": data.get("task_id"),
+            "flow_config": data.get("flow_id"),
+        }.get(mode, data.get("agent_id", "default_agent"))
 
         # Same file already open -> toggle close; otherwise load it
         if inspector_panel.visible and inspector_state.get("open") == (mode, target):
             inspector_panel.set_visibility(False)
             inspector_state["open"] = None
             return
-        if mode == "task_config" and target:
+        if mode == "flow_config" and data.get("controller"):
+            await data["controller"].render_inspector(inspector_panel, FlexibleFrontmatterCard)
+        elif mode == "task_config" and target:
             await task_editor.render(task_id=target)
         else:
             await agent_editor.render(agent_id=target)
