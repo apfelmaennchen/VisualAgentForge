@@ -31,8 +31,8 @@ like everything else (large binaries may belong into `.gitignore`).
    on; each folder shows its number of files and how many still need
    indexing. The icons in the selector: 🗑 deletes the selected folder with
    everything in it, ➕ creates a sub-folder, the upload icon adds files, the
-   index icon (magnifier) updates the index, the construction icon rebuilds
-   it. ↻ next to the selector only reloads the view.
+   index icon (magnifier) updates the index of the folder. ↻ right of the
+   selector only reloads the view.
 2. **Upload** (upload icon in the folder selector) adds files to the selected folder (a file with the same name
    is replaced) and updates the index afterwards. You can also copy files
    into the project's `knowledge/` folder directly. Indexed are **.md,
@@ -53,8 +53,8 @@ like everything else (large binaries may belong into `.gitignore`).
 
 4. **Update index** (magnifier icon in the folder selector) indexes new and changed files of the folder and removes
    deleted ones from the index; unchanged files are skipped. A bar shows
-   the progress; you can leave the page meanwhile. **Rebuild** (construction icon in the folder selector) indexes
-   every file again — needed after changing the embeddings model or the
+   the progress; you can leave the page meanwhile. **Rebuild** (construction icon left of the folder selector) indexes
+   every file of `knowledge/` again, whichever folder is selected — needed after changing the embeddings model or the
    chunk size.
 5. Click a file: the inspector column shows its **chunks**, the pieces the
    search returns, with their heading path and approximate size.

@@ -129,6 +129,10 @@ class KnowledgeUI:
             ):
                 ui.toggle({"files": "Files", "search": "Search"}, value=self.mode,
                           on_change=self._on_mode).props("dense no-caps toggle-color=primary").classes("flex-none")
+                # Not bound to the selected folder: rebuilds the whole index
+                ui.button(icon="construction", on_click=self._confirm_rebuild).props(
+                    "flat round dense color=grey-7"
+                ).tooltip("Rebuild the whole index: every file of knowledge/ again")
                 self.folder_select = ui.select(
                     {"": breadcrumb("")}, value=self.folder, label="Folder", on_change=self._on_folder
                 ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[220px]")
@@ -144,9 +148,6 @@ class KnowledgeUI:
                     ui.button(icon="manage_search").props("flat round dense size=sm color=primary").tooltip(
                         "Update index: index new and changed files of the folder, remove deleted ones"
                     ).on("click.stop", lambda: self.start_indexing(False))
-                    ui.button(icon="construction").props("flat round dense size=sm color=grey-7").tooltip(
-                        "Rebuild: index every file of the folder again"
-                    ).on("click.stop", self._confirm_rebuild)
                 ui.button(icon="refresh", on_click=lambda: self.refresh(force=True)).props(
                     "flat round dense color=grey-7"
                 ).tooltip("Reload")
@@ -258,8 +259,10 @@ class KnowledgeUI:
             self.files_box.set_visibility(self.mode == "files")
             self.search_box.set_visibility(self.mode == "search")
 
-    async def start_indexing(self, force: bool) -> None:
-        state, err = await self.api_client.knowledge.index(self.folder, force=force)
+    async def start_indexing(self, force: bool, folder: str | None = None) -> None:
+        """`folder` None: the selected one."""
+        target = self.folder if folder is None else folder
+        state, err = await self.api_client.knowledge.index(target, force=force)
         if err:
             ui.notify(err, color="warning")
             return
@@ -269,11 +272,11 @@ class KnowledgeUI:
 
     async def _confirm_rebuild(self) -> None:
         with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[420px]"):
-            ui.label(f"Rebuild knowledge/{self.folder}?").classes("text-sm font-bold")
+            ui.label("Rebuild the whole index?").classes("text-sm font-bold")
             ui.label(
-                "Every file of the folder is converted, chunked and embedded again, also the "
-                "unchanged ones. Needed after changing the embeddings model or the chunk size; "
-                "takes a while for many files."
+                "Every file of knowledge/ (all folders) is converted, chunked and embedded again, "
+                "also the unchanged ones. Needed after changing the embeddings model or the chunk "
+                "size; takes a while for many files."
             ).classes("text-xs text-slate-600")
             with ui.row().classes("w-full justify-end gap-2"):
                 ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
@@ -283,7 +286,7 @@ class KnowledgeUI:
         confirmed = await dialog
         dialog.delete()
         if confirmed:
-            await self.start_indexing(True)
+            await self.start_indexing(True, folder="")
 
     # --- files and folders ---------------------------------------------------
 
