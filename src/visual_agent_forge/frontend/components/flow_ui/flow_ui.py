@@ -1,0 +1,510 @@
+"""
+Visual Agent Forge - Flow Run View
+==================================
+Pick a flow, fill in its inputs, run it and watch it live: one card per step
+with status, resolved inputs, results and the agent's live reasoning. Runs
+can be paused, resumed, cancelled and restarted from any top-level step;
+earlier runs of the flow can be re-opened from the run selector.
+
+State lives in the process-wide FlowRunStore; this component only renders
+it (updated from a UI timer, cards are changed in place).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from nicegui import Client, background_tasks, ui
+
+from visual_agent_forge.frontend.components.flow_ui.flow_run_store import (
+    FlowRunStore,
+    RunView,
+)
+from visual_agent_forge.frontend.components.flow_ui.step_card import StepCard
+from visual_agent_forge.schemas.flow_runs import FlowRunStatus
+from visual_agent_forge.schemas.flows import FlowInfo, FlowStep
+
+_ITERATION_PATH = re.compile(r"^(?P<parent>.+)\[(?P<index>\d+)\]$")
+_INPUT_REF = re.compile(r"\binputs\.(\w+)")
+_BARE_REF = re.compile(r"\{\{\s*(\w+)\s*[|}]")
+_RESERVED_NAMES = {"steps", "inputs", "initial_inputs", "loop"}
+
+RUN_STATUS_COLOR = {
+    "running": "primary",
+    "paused": "warning",
+    "awaiting_input": "warning",
+    "completed": "positive",
+    "failed": "negative",
+    "cancelled": "grey-7",
+}
+
+
+def guess_input_names(steps: list[FlowStep]) -> list[str]:
+    """Collects flow input names referenced in step input templates
+    (until flows declare their inputs explicitly, roadmap M2)."""
+    names: list[str] = []
+    local_vars: set[str] = set()
+
+    def walk(step_list: list[FlowStep]) -> None:
+        for step in step_list:
+            if step.type.value == "loop":
+                local_vars.add(step.item_var)
+            texts = [json.dumps(step.inputs)]
+            if isinstance(step.loop_over, str):
+                texts.append(step.loop_over)
+            for text in texts:
+                for name in _INPUT_REF.findall(text) + _BARE_REF.findall(text):
+                    if name not in names:
+                        names.append(name)
+            if step.steps:
+                walk(step.steps)
+
+    walk(steps)
+    return [n for n in names if n not in _RESERVED_NAMES and n not in local_vars]
+
+
+def parse_input_value(raw: str) -> Any:
+    text = raw.strip()
+    if text[:1] in ("[", "{"):
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            pass
+    return raw
+
+
+class FlowUI:
+    def __init__(self, api_client: Any, run_store: FlowRunStore, app_instance: Any = None):
+        self.api_client = api_client
+        self.store = run_store
+        self.app = app_instance
+
+        self.flows: dict[str, FlowInfo] = {}
+        self.flow_id: str | None = None
+        self.execution_id: str | None = None
+        self.inputs: dict[str, str] = {}
+
+        self._client: Client | None = None
+        self._subscribed = False
+        self._dirty = False
+        self._last_version: int = -1
+        self._cards: dict[str, StepCard] = {}
+        self._last_status: FlowRunStatus | None = None
+
+        # UI references
+        self.flow_select: ui.select | None = None
+        self.run_select: ui.select | None = None
+        self.step_mode: ui.checkbox | None = None
+        self.btn_run: ui.button | None = None
+        self.btn_pause: ui.button | None = None
+        self.btn_stop: ui.button | None = None
+        self.pause_tooltip: ui.tooltip | None = None
+        self.header_box: ui.column | None = None
+        self.inputs_box: ui.column | None = None
+        self.steps_box: ui.column | None = None
+        self.status_badge: ui.badge | None = None
+        self.status_label: ui.label | None = None
+        self.error_label: ui.label | None = None
+
+    # --- lifecycle ---------------------------------------------------------
+
+    async def initialize(self) -> None:
+        await self.refresh_flows()
+
+    def dispose(self) -> None:
+        if self._subscribed:
+            self.store.unsubscribe(self._on_store_update)
+            self._subscribed = False
+
+    def _on_store_update(self, execution_id: str) -> None:
+        if execution_id == self.execution_id:
+            self._dirty = True
+
+    # --- data loading ------------------------------------------------------
+
+    async def refresh_flows(self) -> None:
+        flows, err = await self.api_client.flows.list()
+        if err:
+            ui.notify(f"Flows error: {err}", color="warning")
+            return
+        self.flows = {f.id: f for f in flows or []}
+        if self.flow_select:
+            self.flow_select.set_options({f.id: f.name for f in self.flows.values()})
+        if self.flow_id not in self.flows:
+            self.flow_id = next(iter(self.flows), None)
+        if self.flow_select:
+            self.flow_select.set_value(self.flow_id)
+        await self._load_flow()
+
+    async def _load_flow(self) -> None:
+        self.execution_id = None
+        self._build_flow()
+        await self._refresh_runs(select_latest=True)
+
+    async def _refresh_runs(self, select_latest: bool = False) -> None:
+        if not self.flow_id or not self.run_select:
+            return
+        runs, err = await self.api_client.flows.list_runs(flow_id=self.flow_id, limit=30)
+        if err:
+            ui.notify(f"Runs error: {err}", color="warning")
+            return
+        options = {
+            r.execution_id: f"{r.created_at.astimezone():%d.%m. %H:%M} · {r.status.value}"
+            for r in runs or []
+        }
+        self.run_select.set_options(options)
+        if select_latest and options:
+            await self._select_run(next(iter(options)))
+        elif self.execution_id in options:
+            self.run_select.set_value(self.execution_id)
+        self._update_controls()
+
+    async def _select_run(self, execution_id: str | None) -> None:
+        if execution_id == self.execution_id:
+            return
+        self.execution_id = execution_id
+        self._last_status = None
+        if self.run_select and self.run_select.value != execution_id:
+            self.run_select.set_value(execution_id)
+        self._build_steps()
+        if execution_id:
+            await self.store.attach(execution_id)
+        self._dirty = True
+
+    # --- actions -----------------------------------------------------------
+
+    async def start_run(self) -> None:
+        if not self.flow_id:
+            return
+        inputs = {k: parse_input_value(v) for k, v in self.inputs.items() if k.strip()}
+        execution_id, err = await self.store.start(
+            self.flow_id,
+            inputs,
+            auto_pause_after_step=bool(self.step_mode and self.step_mode.value),
+        )
+        if err:
+            ui.notify(f"Could not start flow: {err}", color="negative")
+            return
+        self.execution_id = None  # force re-selection
+        await self._refresh_runs()
+        await self._select_run(execution_id)
+
+    async def toggle_pause(self) -> None:
+        view = self._view()
+        if not view:
+            return
+        if view.run.status is FlowRunStatus.RUNNING:
+            err = await self.store.pause(view.run.execution_id)
+            if not err:
+                ui.notify("Pausing after the current step…", color="info")
+        else:
+            err = await self.store.resume(view.run.execution_id)
+        if err:
+            ui.notify(err, color="negative")
+
+    async def cancel_run(self) -> None:
+        view = self._view()
+        if view:
+            err = await self.store.cancel(view.run.execution_id)
+            if err:
+                ui.notify(err, color="negative")
+
+    async def restart_from(self, path: str) -> None:
+        view = self._view()
+        if not view:
+            return
+        # Restart for the top-level step owning this card
+        step_id = path.split(".")[0].split("[")[0]
+        err = await self.store.restart(view.run.execution_id, step_id)
+        if err:
+            ui.notify(err, color="negative")
+            return
+        self._build_steps()
+        self._dirty = True
+
+    # --- rendering ---------------------------------------------------------
+
+    def _view(self) -> RunView | None:
+        return self.store.get(self.execution_id) if self.execution_id else None
+
+    def _build_flow(self) -> None:
+        """Header, inputs and step cards for the selected flow definition."""
+        info = self.flows.get(self.flow_id) if self.flow_id else None
+        if self.header_box:
+            self.header_box.clear()
+            with self.header_box:
+                if info is None:
+                    ui.label("No flows found in this project's flows/ folder.").classes(
+                        "text-xs text-slate-500 italic"
+                    )
+                else:
+                    ui.label(info.name).classes("text-sm font-bold text-slate-800")
+                    if info.config.description:
+                        ui.label(info.config.description).classes("text-xs text-slate-600")
+                    ui.label(info.file_name).classes("text-[10px] font-mono text-slate-400")
+                    if info.config.documentation:
+                        with ui.expansion("Documentation", icon="menu_book").classes(
+                            "w-full text-xs"
+                        ).props("dense"):
+                            ui.markdown(info.config.documentation).classes("text-sm")
+
+        names = guess_input_names(info.config.steps) if info else []
+        self.inputs = {name: self.inputs.get(name, "") for name in names}
+        self._render_inputs()
+        self._build_steps()
+
+    def _render_inputs(self) -> None:
+        if not self.inputs_box:
+            return
+        self.inputs_box.clear()
+        with self.inputs_box:
+            for key in list(self.inputs):
+                with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                    ui.input(value=key).props("dense outlined readonly").classes(
+                        "w-1/3 text-xs font-mono"
+                    )
+                    ui.input(
+                        value=self.inputs[key],
+                        placeholder='text, or JSON like ["a", "b"]',
+                        on_change=lambda e, k=key: self.inputs.__setitem__(k, e.value),
+                    ).props("dense outlined").classes("flex-1 text-xs")
+                    ui.button(
+                        icon="close", on_click=lambda k=key: self._remove_input(k)
+                    ).props("flat round dense size=sm color=grey-6")
+            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                new_key = ui.input(placeholder="new input name").props("dense outlined").classes(
+                    "w-1/3 text-xs font-mono"
+                )
+                ui.button(
+                    "Add input", icon="add", on_click=lambda: self._add_input(new_key.value)
+                ).props("flat dense size=sm color=primary")
+
+    def _add_input(self, name: str | None) -> None:
+        name = (name or "").strip()
+        if name and name not in self.inputs:
+            self.inputs[name] = ""
+            self._render_inputs()
+
+    def _remove_input(self, name: str) -> None:
+        self.inputs.pop(name, None)
+        self._render_inputs()
+
+    def _build_steps(self) -> None:
+        """(Re)creates the top-level step cards from the flow definition."""
+        self._cards = {}
+        self._last_version = -1
+        if not self.steps_box:
+            return
+        self.steps_box.clear()
+        info = self.flows.get(self.flow_id) if self.flow_id else None
+        if not info:
+            return
+        with self.steps_box:
+            for index, step in enumerate(info.config.steps):
+                self._cards[step.id] = StepCard(
+                    title=f"{index + 1}. {step.name or step.id}",
+                    path=step.id,
+                    step_def=step,
+                    step_type=step.type.value,
+                    on_restart=self.restart_from,
+                )
+
+    def _card_for(self, path: str, step_type: str) -> StepCard | None:
+        """Finds or lazily creates the card for a (possibly nested) step path,
+        e.g. "loop[2].websearch" inside the loop card's iteration 3."""
+        card = self._cards.get(path)
+        if card is not None:
+            return card
+
+        if "." not in path:
+            # Top-level step not in the current definition (file changed)
+            if not self.steps_box:
+                return None
+            with self.steps_box:
+                card = StepCard(title=path, path=path, step_def=None, step_type=step_type)
+            self._cards[path] = card
+            return card
+
+        prefix, sub_id = path.rsplit(".", 1)
+        match = _ITERATION_PATH.match(prefix)
+        if not match:
+            return None
+        parent_path, index = match["parent"], int(match["index"])
+        parent = self._cards.get(parent_path)
+        if parent is None or not hasattr(parent, "iterations_box"):
+            return None
+
+        parent_def = parent.step_def
+        sub_def = next(
+            (s for s in (parent_def.steps or []) if s.id == sub_id), None
+        ) if parent_def else None
+        with parent.iteration_container(index):
+            card = StepCard(
+                title=sub_def.name or sub_id if sub_def else sub_id,
+                path=path,
+                step_def=sub_def,
+                step_type=step_type,
+                compact=True,
+            )
+        self._cards[path] = card
+        return card
+
+    def _tick(self) -> None:
+        view = self._view()
+        version = view.version if view else -1
+        if not self._dirty and version == self._last_version:
+            return
+        self._dirty = False
+        self._last_version = version
+        self._sync(view)
+
+    def _sync(self, view: RunView | None) -> None:
+        run = view.run if view else None
+        can_restart = bool(run and not (view and view.streaming) and run.status is not FlowRunStatus.RUNNING)
+
+        if run:
+            if not self.inputs and run.inputs:
+                self.inputs = {k: v if isinstance(v, str) else json.dumps(v) for k, v in run.inputs.items()}
+                self._render_inputs()
+            for path, state in run.steps.items():
+                card = self._card_for(path, state.step_type)
+                if card:
+                    card.update(state, view.live_steps.get(path), can_restart)
+            for path, card in self._cards.items():
+                if path not in run.steps:
+                    card.update(None, None, False)
+        else:
+            for card in self._cards.values():
+                card.update(None, None, False)
+
+        self._update_status(run)
+        self._update_controls()
+
+        status = run.status if run else None
+        if status != self._last_status:
+            # Keep the run selector labels ("… · completed") current
+            if self._last_status is not None:
+                background_tasks.create(self._refresh_runs())
+            self._last_status = status
+
+    def _update_status(self, run) -> None:
+        if not self.status_badge or not self.status_label or not self.error_label:
+            return
+        if run is None:
+            self.status_badge.set_text("no run")
+            self.status_badge.props("color=grey-6")
+            self.status_label.set_text("Fill in the inputs and press play to start a run.")
+            self.error_label.set_text("")
+            return
+        status = run.status.value
+        self.status_badge.set_text(status)
+        self.status_badge.props(f"color={RUN_STATUS_COLOR.get(status, 'grey-6')}")
+        done = sum(1 for p, s in run.steps.items() if "." not in p and s.status.value == "completed")
+        self.status_label.set_text(
+            f"{done}/{run.total_steps} steps · session {run.session_id}"
+        )
+        self.error_label.set_text(run.error or "")
+
+    def _update_controls(self) -> None:
+        view = self._view()
+        status = view.run.status if view else None
+        running = status is FlowRunStatus.RUNNING
+        if self.btn_run:
+            self.btn_run.set_enabled(bool(self.flow_id) and not running)
+        if self.btn_pause:
+            resumable = bool(status and status.can_resume)
+            self.btn_pause.set_enabled(running or resumable)
+            self.btn_pause.props(f"icon={'pause' if running else 'play_circle'}")
+            if self.pause_tooltip:
+                self.pause_tooltip.set_text(
+                    "Pause after current step" if running else "Resume run"
+                )
+        if self.btn_stop:
+            self.btn_stop.set_enabled(
+                status in (FlowRunStatus.RUNNING, FlowRunStatus.PAUSED, FlowRunStatus.FAILED)
+            )
+
+    async def _on_flow_changed(self, e: Any) -> None:
+        if e.value and e.value != self.flow_id:
+            self.flow_id = e.value
+            self.inputs = {}
+            await self._load_flow()
+
+    async def _on_run_changed(self, e: Any) -> None:
+        if e.value != self.execution_id:
+            self.inputs = {}
+            await self._select_run(e.value)
+
+    def render(self) -> None:
+        self._client = ui.context.client
+        if not self._subscribed:
+            self.store.subscribe(self._on_store_update)
+            self._subscribed = True
+            self._client.on_delete(self.dispose)
+
+        ui.timer(0.2, self._tick)
+
+        with ui.column().classes("w-full h-full p-0 gap-1.5 flex-col items-stretch"):
+            # --- TOP CONTROL BAR ---
+            with ui.row().classes(
+                "w-full items-center bg-slate-100 p-2 rounded-lg border border-slate-200 "
+                "gap-2 shadow-xs flex-none flex-nowrap"
+            ):
+                self.flow_select = ui.select(
+                    options={}, label="Flow", on_change=self._on_flow_changed
+                ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[140px]")
+
+                self.run_select = ui.select(
+                    options={}, label="Run", on_change=self._on_run_changed
+                ).props("dense options-dense outlined bg-white clearable").classes(
+                    "flex-1 min-w-[150px]"
+                )
+
+                with ui.row().classes(
+                    "items-center gap-0.5 bg-white border border-slate-300 rounded-md p-1 "
+                    "shadow-xs flex-none"
+                ):
+                    self.btn_run = ui.button(icon="play_arrow", on_click=self.start_run).props(
+                        "flat round dense color=positive size=md"
+                    ).tooltip("Start a new run")
+                    self.btn_pause = ui.button(icon="pause", on_click=self.toggle_pause).props(
+                        "flat round dense color=warning size=md"
+                    )
+                    with self.btn_pause:
+                        self.pause_tooltip = ui.tooltip("Pause after current step")
+                    self.btn_stop = ui.button(icon="stop", on_click=self.cancel_run).props(
+                        "flat round dense color=negative size=md"
+                    ).tooltip("Cancel run")
+                self.step_mode = ui.checkbox("Step mode").props("dense").classes(
+                    "text-xs flex-none"
+                ).tooltip("Pause after every step")
+                ui.button(icon="refresh", on_click=self.refresh_flows).props(
+                    "flat round dense color=grey-7"
+                ).tooltip("Reload flows")
+
+            # --- FEED ---
+            with ui.column().classes(
+                "w-full h-[calc(100vh-230px)] overflow-y-auto p-3 bg-slate-50 "
+                "border border-slate-200 rounded-lg gap-3 items-stretch"
+            ):
+                with ui.card().classes("w-full p-3 gap-1 shadow-xs"):
+                    self.header_box = ui.column().classes("w-full gap-1")
+                with ui.expansion("INPUTS", icon="tune", value=True).classes(
+                    "w-full border border-slate-200 rounded-lg bg-white text-xs font-bold "
+                    "text-slate-700 shadow-xs"
+                ):
+                    self.inputs_box = ui.column().classes("w-full gap-2 p-2 font-normal")
+                self.steps_box = ui.column().classes("w-full gap-2 items-stretch")
+
+            # --- STATUS BAR ---
+            with ui.row().classes(
+                "w-full items-center gap-2 bg-white p-2 border border-slate-300 rounded-lg "
+                "shadow-xs flex-none no-wrap"
+            ):
+                self.status_badge = ui.badge("no run", color="grey-6")
+                self.status_label = ui.label("").classes("text-xs text-slate-600 truncate")
+                self.error_label = ui.label("").classes("text-xs text-rose-600 truncate flex-1")
+
+        self._update_controls()

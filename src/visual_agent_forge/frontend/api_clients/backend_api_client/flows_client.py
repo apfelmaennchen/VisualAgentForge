@@ -1,0 +1,146 @@
+"""Sub-client for all /api/v1/flows/... endpoints (flow definitions and runs)."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncGenerator
+from typing import Any, TypeVar
+
+import httpx
+from pydantic import BaseModel, TypeAdapter, ValidationError
+
+from visual_agent_forge.schemas.flow_runs import (
+    FlowRestartRequest,
+    FlowRunRequest,
+    FlowRunResponse,
+    FlowRunState,
+    FlowRunSummary,
+    FlowStopEvent,
+    FlowStreamEvent,
+    FlowStreamEventAdapter,
+    FlowRunStatus,
+)
+from visual_agent_forge.schemas.flows import FlowInfo
+
+T = TypeVar("T")
+Result = tuple[T | None, str | None]
+
+_FlowInfoList = TypeAdapter(list[FlowInfo])
+_RunSummaryList = TypeAdapter(list[FlowRunSummary])
+
+
+class FlowsClient:
+    def __init__(self, client: httpx.AsyncClient, base_url: str):
+        self._client = client
+        self._base = f"{base_url}/api/v1/flows"
+
+    async def _call(
+        self,
+        method: str,
+        path: str,
+        parse: Any,
+        json: BaseModel | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> Result:
+        try:
+            res = await self._client.request(
+                method,
+                f"{self._base}{path}",
+                json=json.model_dump(mode="json", exclude_none=True) if json else None,
+                params=params,
+                timeout=15.0,
+            )
+        except httpx.HTTPError as e:
+            return None, f"Error connecting to backend: {e}"
+
+        if res.status_code >= 400:
+            try:
+                detail = res.json().get("detail", res.text)
+            except Exception:
+                detail = res.text
+            return None, f"{detail} ({res.status_code})"
+        try:
+            return parse(res.json()), None
+        except ValidationError as e:
+            return None, f"Unexpected response: {e}"
+
+    # --- definitions ---
+
+    async def list(self) -> Result[list[FlowInfo]]:
+        return await self._call("GET", "", _FlowInfoList.validate_python)
+
+    async def get(self, flow_id: str) -> Result[FlowInfo]:
+        return await self._call("GET", f"/{flow_id}", FlowInfo.model_validate)
+
+    # --- runs ---
+
+    async def run(self, flow_id: str, request: FlowRunRequest) -> Result[FlowRunResponse]:
+        return await self._call(
+            "POST", f"/{flow_id}/run", FlowRunResponse.model_validate, json=request
+        )
+
+    async def list_runs(
+        self, flow_id: str | None = None, limit: int = 20
+    ) -> Result[list[FlowRunSummary]]:
+        params: dict[str, Any] = {"limit": limit}
+        if flow_id:
+            params["flow_id"] = flow_id
+        return await self._call(
+            "GET", "/executions", _RunSummaryList.validate_python, params=params
+        )
+
+    async def get_run(self, execution_id: str) -> Result[FlowRunState]:
+        return await self._call(
+            "GET", f"/executions/{execution_id}", FlowRunState.model_validate
+        )
+
+    async def pause(self, execution_id: str) -> Result[FlowRunResponse]:
+        return await self._control(execution_id, "pause")
+
+    async def resume(self, execution_id: str) -> Result[FlowRunResponse]:
+        return await self._control(execution_id, "resume")
+
+    async def cancel(self, execution_id: str) -> Result[FlowRunResponse]:
+        return await self._control(execution_id, "cancel")
+
+    async def restart(
+        self, execution_id: str, request: FlowRestartRequest
+    ) -> Result[FlowRunResponse]:
+        return await self._call(
+            "POST",
+            f"/executions/{execution_id}/restart",
+            FlowRunResponse.model_validate,
+            json=request,
+        )
+
+    async def _control(self, execution_id: str, action: str) -> Result[FlowRunResponse]:
+        return await self._call(
+            "POST", f"/executions/{execution_id}/{action}", FlowRunResponse.model_validate
+        )
+
+    async def stream(self, execution_id: str) -> AsyncGenerator[FlowStreamEvent, None]:
+        """Streams run events: a snapshot first, then updates until a stop
+        event. Transport or schema problems end the stream with a FlowStopEvent
+        (status failed) carrying the error text."""
+        url = f"{self._base}/executions/{execution_id}/stream"
+        try:
+            async with self._client.stream("GET", url, timeout=None) as response:
+                if response.status_code != 200:
+                    await response.aread()
+                    yield FlowStopEvent(
+                        status=FlowRunStatus.FAILED,
+                        error=f"Stream failed ({response.status_code}): {response.text}",
+                    )
+                    return
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue  # keep-alive comments / blank lines
+                    try:
+                        yield FlowStreamEventAdapter.validate_json(line[5:].strip())
+                    except ValidationError as e:
+                        yield FlowStopEvent(
+                            status=FlowRunStatus.FAILED,
+                            error=f"Malformed stream event: {e}",
+                        )
+                        return
+        except httpx.HTTPError as e:
+            yield FlowStopEvent(status=FlowRunStatus.FAILED, error=f"Stream error: {e}")

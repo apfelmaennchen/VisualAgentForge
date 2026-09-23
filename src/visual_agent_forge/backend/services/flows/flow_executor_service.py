@@ -152,7 +152,10 @@ class FlowExecutorService:
             raise
 
         except StepFailedError as exc:
-            logger.warning(f"Flow run '{run.execution_id}': {exc}", exc_info=exc.cause)
+            # A failing step is an expected outcome (bad input, script error,
+            # model error); the traceback is only useful when debugging.
+            logger.warning(f"Flow run '{run.execution_id}': {exc}")
+            logger.debug("Step failure details", exc_info=exc.cause)
             await self._set_status(context, FlowRunStatus.FAILED, error=str(exc))
             return run
 

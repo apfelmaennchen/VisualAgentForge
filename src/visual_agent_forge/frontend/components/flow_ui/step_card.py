@@ -1,0 +1,243 @@
+"""
+Visual Agent Forge - Flow Step Card
+===================================
+One card per flow step in the run view. Shows what the step is (type,
+agent/task/script, input templates), its run state (status, duration,
+attempt), resolved inputs, result or error, the live agent stream while an
+agent step runs, and for loops one nested section per iteration.
+
+Cards are updated in place (no rebuild per tick): the detail area is only
+re-rendered when the step's status/attempt changes, the live stream is
+appended incrementally.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from nicegui import ui
+
+from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
+from visual_agent_forge.schemas.flow_runs import StepRunState
+from visual_agent_forge.schemas.flows import FlowStep
+
+MAX_VALUE_CHARS = 20_000
+
+BASE_CLASSES = "w-full border rounded-lg shadow-xs text-xs text-slate-700"
+
+STATUS_STYLE: dict[str, tuple[str, str]] = {
+    # status: (card classes, badge color)
+    "pending": ("border-slate-200 bg-white", "grey-6"),
+    "running": ("border-sky-400 bg-sky-50/40 ring-1 ring-sky-300", "primary"),
+    "completed": ("border-emerald-300 bg-emerald-50/30", "positive"),
+    "failed": ("border-rose-300 bg-rose-50/40", "negative"),
+    "cancelled": ("border-amber-300 bg-amber-50/30", "warning"),
+}
+
+TYPE_ICON = {
+    "agent": "smart_toy",
+    "script": "terminal",
+    "loop": "repeat",
+    "condition": "call_split",
+}
+
+
+def format_value(value: Any) -> tuple[str, bool]:
+    """Returns (text, is_markdown). Structured values become pretty JSON."""
+    if isinstance(value, str):
+        text, is_md = value, True
+    else:
+        try:
+            text = json.dumps(value, indent=2, ensure_ascii=False, default=str)
+        except Exception:
+            text = str(value)
+        is_md = False
+    if len(text) > MAX_VALUE_CHARS:
+        text = text[:MAX_VALUE_CHARS] + f"\n… ({len(text) - MAX_VALUE_CHARS} more characters)"
+    return text, is_md
+
+
+def render_value(label: str, value: Any, tone: str = "slate") -> None:
+    ui.label(label).classes("text-[10px] font-bold uppercase tracking-wider text-slate-500")
+    text, is_md = format_value(value)
+    if is_md:
+        ui.markdown(text).classes(
+            f"w-full text-sm text-slate-800 bg-white border border-{tone}-200 "
+            "rounded-md p-2 break-words overflow-x-auto"
+        )
+    else:
+        ui.code(text, language="json").classes("w-full text-xs max-h-96 overflow-auto")
+
+
+class StepCard:
+    def __init__(
+        self,
+        *,
+        title: str,
+        path: str,
+        step_def: FlowStep | None,
+        step_type: str,
+        on_restart: Callable[[str], Awaitable[None]] | None = None,
+        compact: bool = False,
+    ) -> None:
+        self.path = path
+        self.step_def = step_def
+        self.step_type = step_type
+        self.compact = compact
+        self._on_restart = on_restart
+        self._signature: tuple | None = None
+        self._live_job_id: str | None = None
+        self._iterations: dict[int, ui.column] = {}
+
+        self.expansion = ui.expansion(value=False).classes(
+            f"{BASE_CLASSES} {STATUS_STYLE['pending'][0]}"
+        ).props("dense header-class='px-2 py-1'")
+
+        with self.expansion.add_slot("header"):
+            with ui.row().classes("w-full items-center gap-2 no-wrap min-w-0"):
+                ui.icon(TYPE_ICON.get(step_type, "radio_button_unchecked")).classes(
+                    "text-lg text-slate-500"
+                )
+                with ui.column().classes("gap-0 min-w-0 flex-1"):
+                    ui.label(title).classes("font-bold text-xs text-slate-800 truncate")
+                    subtitle = self._subtitle()
+                    if subtitle:
+                        ui.label(subtitle).classes("text-[10px] text-slate-500 font-mono truncate")
+                self.spinner = ui.spinner(size="xs", color="primary")
+                self.spinner.set_visibility(False)
+                self.meta_label = ui.label("").classes("text-[10px] text-slate-500 font-mono")
+                self.status_badge = ui.badge("pending", color=STATUS_STYLE["pending"][1]).props(
+                    "outline"
+                )
+
+        with self.expansion:
+            with ui.column().classes("w-full gap-2 p-2 bg-white/70 border-t border-slate-200"):
+                if not compact and step_def is not None:
+                    self._render_definition()
+                self.details = ui.column().classes("w-full gap-2")
+                self.live_container = ui.column().classes("w-full gap-1")
+                self.live_view = LiveStepsView(self.live_container)
+                if step_type == "loop":
+                    self.iterations_box = ui.column().classes("w-full gap-2")
+                if on_restart is not None:
+                    with ui.row().classes("w-full justify-end"):
+                        self.restart_button = ui.button(
+                            "Restart from here",
+                            icon="replay",
+                            on_click=lambda: self._on_restart(self.path),
+                        ).props("flat dense size=sm color=primary")
+                        self.restart_button.set_enabled(False)
+
+    # --- static parts --------------------------------------------------------
+
+    def _subtitle(self) -> str:
+        d = self.step_def
+        if d is None:
+            return ""
+        if d.type.value == "agent":
+            return f"agent: {d.agent_id} · task: {d.task_id}"
+        if d.type.value == "script":
+            return f"script: {d.script} ({d.execution_mode})"
+        if d.type.value == "loop":
+            over = d.loop_over if isinstance(d.loop_over, str) else json.dumps(d.loop_over)
+            return f"over {over} as {d.item_var} · concurrency {d.concurrency}"
+        return d.type.value
+
+    def _render_definition(self) -> None:
+        if self.step_def and self.step_def.inputs:
+            with ui.expansion("Input mapping", icon="alt_route").classes(
+                "w-full text-xs bg-slate-50 border border-slate-200 rounded-md"
+            ).props("dense"):
+                ui.code(
+                    json.dumps(self.step_def.inputs, indent=2, ensure_ascii=False),
+                    language="json",
+                ).classes("w-full text-xs")
+
+    # --- dynamic parts -------------------------------------------------------
+
+    def iteration_container(self, index: int) -> ui.column:
+        box = self._iterations.get(index)
+        if box is None:
+            with self.iterations_box:
+                box = ui.column().classes(
+                    "w-full gap-1 border-l-2 border-slate-300 pl-2"
+                )
+                with box:
+                    ui.label(f"Iteration {index + 1}").classes(
+                        "text-[10px] font-bold uppercase tracking-wider text-slate-500"
+                    )
+            self._iterations[index] = box
+        return box
+
+    def update(
+        self,
+        state: StepRunState | None,
+        live_steps: list[dict[str, Any]] | None,
+        can_restart: bool,
+    ) -> None:
+        status = state.status.value if state else "pending"
+        classes, color = STATUS_STYLE.get(status, STATUS_STYLE["pending"])
+
+        signature = (
+            status,
+            state.attempt if state else 0,
+            state.finished_at if state else None,
+            state.job_id if state else None,
+        )
+        if signature != self._signature:
+            self._signature = signature
+            self.expansion.classes(replace=f"{BASE_CLASSES} {classes}")
+            self.status_badge.set_text(status)
+            self.status_badge.props(f"color={color}")
+            self.spinner.set_visibility(status == "running")
+            self.meta_label.set_text(self._meta_text(state))
+            self._render_details(state)
+            if status in ("running", "failed"):
+                self.expansion.value = True
+
+        if hasattr(self, "restart_button"):
+            self.restart_button.set_enabled(can_restart and state is not None)
+
+        # Live agent stream: reset per job (a retry is a new job)
+        job_id = state.job_id if state else None
+        if job_id != self._live_job_id:
+            self.live_view.reset()
+            self._live_job_id = job_id
+        if live_steps:
+            self.live_view.update(live_steps)
+            if status != "running":
+                self.live_view.finish()
+
+    @staticmethod
+    def _meta_text(state: StepRunState | None) -> str:
+        if state is None:
+            return ""
+        parts = []
+        if state.duration is not None:
+            parts.append(f"{state.duration:.1f}s")
+        if state.attempt > 1:
+            parts.append(f"attempt {state.attempt}")
+        return " · ".join(parts)
+
+    def _render_details(self, state: StepRunState | None) -> None:
+        self.details.clear()
+        if state is None:
+            return
+        with self.details:
+            if state.inputs:
+                with ui.expansion("Resolved inputs", icon="input").classes(
+                    "w-full text-xs bg-slate-50 border border-slate-200 rounded-md"
+                ).props("dense"):
+                    ui.code(
+                        format_value(state.inputs)[0], language="json"
+                    ).classes("w-full text-xs max-h-72 overflow-auto")
+            if state.error:
+                render_value("Error", state.error, tone="rose")
+            if state.status.value == "completed" and self.step_type != "loop":
+                render_value("Result", state.result, tone="emerald")
+            if state.job_id and self.step_type == "agent":
+                ui.label(f"job {state.job_id} · session {state.session_id}").classes(
+                    "text-[10px] font-mono text-slate-400"
+                )

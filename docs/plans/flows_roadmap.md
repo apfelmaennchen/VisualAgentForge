@@ -90,6 +90,20 @@ Further findings from the review:
 Goal: the existing agent/script/loop example flows can be started from the UI
 and watched live.
 
+> **Status: done** (backend `76e71ee`, frontend run view in the following commit).
+> Decisions made on the way:
+> - The addressable flow id is the **file name** (without `.md`/`.flow.md`);
+>   the frontmatter `id` is metadata only.
+> - Loop iterations run in sub-sessions `<session>/<loop_step_id>_<i>`.
+> - `restart_from_step` works on top-level steps; the restarted step starts
+>   again at attempt 1. *Resume* after a failure retries the step (attempt + 1).
+> - Step mode (`auto_pause_after_step`) belongs to the run, not to the UI toggle.
+>
+> Open follow-ups: migrate `ChatUI._render_live_job` to `LiveStepsView`;
+> `example_flow.md` tags a code block `#pdate` whose function is `hello`;
+> the chat's session dropdown does not group flow sub-sessions yet; delete the
+> now unused `chat_ui/stream_renderer.py`.
+
 1. **Explicit run state** instead of `hasattr`/`setattr`:
    - `FlowRunState`: `status` (`running`, `paused`, `awaiting_input`,
      `completed`, `failed`, `cancelled`), `error`, inputs, current position.

@@ -50,7 +50,7 @@ from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClie
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.event_bus import bus
-from visual_agent_forge.frontend.components.flow_ui import FlowUI
+from visual_agent_forge.frontend.components.flow_ui import FlowRunStore, FlowUI
 from visual_agent_forge.frontend.components.frontmatter_card import (
     FlexibleFrontmatterCard,
 )
@@ -59,6 +59,7 @@ from visual_agent_forge.frontend.components.frontmatter_card import (
 api_client = BackendApiClient(api_key="vaf_live_OwqCalJSbIcan-FuLPBlGzJROw9Jhytr")
 ollama_client = OllamaClient()
 session_job_store = SessionJobStore(api_client=api_client)
+flow_run_store = FlowRunStore(api_client=api_client)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -133,7 +134,7 @@ async def main_dashboard():
                 chat.render()
                 await chat.initialize()
             elif view_name == "flows":
-                flow = FlowUI(api_client=api_client)
+                flow = FlowUI(api_client=api_client, run_store=flow_run_store)
                 active_view["component"] = flow
                 flow.render()
                 await flow.initialize()

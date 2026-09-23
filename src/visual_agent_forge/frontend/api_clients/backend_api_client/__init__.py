@@ -4,6 +4,7 @@ import httpx
 
 from visual_agent_forge.frontend.api_clients.backend_api_client.agents_client import AgentsClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.files_client import FilesClient
+from visual_agent_forge.frontend.api_clients.backend_api_client.flows_client import FlowsClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.jobs_client import JobsClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.knowledge_client import KnowledgeClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.projects_client import ProjectsClient
@@ -57,6 +58,7 @@ class BackendApiClient:
         self.skills = SkillsClient(self._client, self.api_url)
         self.files = FilesClient(self._client, self.api_url)
         self.tools = ToolsClient(self._client, self.api_url)
+        self.flows = FlowsClient(self._client, self.api_url)
 
     async def close(self):
         """Close the async HTTP Client session."""
