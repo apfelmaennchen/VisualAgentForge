@@ -48,8 +48,9 @@ def smtp_connection(project: ProjectContext) -> smtplib.SMTP:
     host = project.get_env("SMTP_SERVER")
     username = project.get_env("SMTP_USER")
     password = project.get_env("SMTP_PASSWORD")
-    if not all([host, username, password]):
-        raise ValueError("SMTP is not configured (SMTP_SERVER, SMTP_USER, SMTP_PASSWORD in the project's .env).")
+    missing = [n for n, v in (("SMTP_SERVER", host), ("SMTP_USER", username), ("SMTP_PASSWORD", password)) if not v]
+    if missing:
+        raise ValueError(project.missing_env_message("SMTP", missing, "SMTP_"))
     try:
         port = int(project.get_env("SMTP_PORT") or 587)
     except ValueError:
@@ -117,7 +118,7 @@ def smtp_send_email(
 
     sender = _project.get_env("SMTP_SENDER_EMAIL") or _project.get_env("SMTP_USER")
     if not sender:
-        raise ValueError("No sender address configured (SMTP_SENDER_EMAIL or SMTP_USER).")
+        raise ValueError(_project.missing_env_message("The sender address", ["SMTP_SENDER_EMAIL or SMTP_USER"], "SMTP_"))
     sender_name, sender_address = parseaddr(sender)
 
     message = EmailMessage()

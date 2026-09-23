@@ -3,7 +3,8 @@ import os
 from pathlib import Path
 from typing import Dict, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from dotenv import dotenv_values
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 
 class CreateProjectRequest(BaseModel):
@@ -45,10 +46,46 @@ class ProjectContext(BaseModel):
     tasks_dir: str | Path
     flows_dir: str | Path
 
-    # Level-3 Secrets isoliert im Speicher
+    # Project secrets/settings from <project>/.env (kept in memory only)
     env_vars: Dict[str, str] = Field(default_factory=dict)
 
     model_config = ConfigDict(extra="allow")
+
+    # Modification time of the .env the env_vars were read from
+    _env_mtime: float | None = PrivateAttr(default=None)
+
+    @property
+    def env_file(self) -> Path:
+        return Path(self.path) / ".env"
+
+    def refresh_env(self) -> None:
+        """Re-reads the project's .env if it changed since it was last read.
+
+        The context is cached per API key for the server's lifetime; without
+        this, values added to .env while the app runs (e.g. SMTP settings
+        next to working IMAP settings) were only seen after a restart.
+        """
+        try:
+            mtime = self.env_file.stat().st_mtime
+        except OSError:
+            return  # no .env: keep what was given (e.g. in tests)
+        if mtime != self._env_mtime:
+            self.env_vars = {k: v for k, v in dotenv_values(self.env_file).items() if k and v is not None}
+            self._env_mtime = mtime
+
+    def env_names(self, prefix: str) -> list[str]:
+        """Names (never values) of the configured variables with a prefix,
+        for error messages."""
+        self.refresh_env()
+        names = set(self.env_vars) | set(os.environ)
+        return sorted(n for n in names if n.startswith(prefix))
+
+    def missing_env_message(self, what: str, missing: list[str], prefix: str) -> str:
+        found = self.env_names(prefix)
+        return (
+            f"{what} is not configured: {', '.join(missing)} missing in {self.env_file}. "
+            f"Found {prefix}* settings: {', '.join(found) if found else 'none'}."
+        )
 
     def ensure_directories(self) -> None:
         """Iterates all folders and paths in the context and creates them if non-existent."""
@@ -67,6 +104,7 @@ class ProjectContext(BaseModel):
         2. Level-1 / Level-2 (Process os.environ)
         3. Default Fallback
         """
+        self.refresh_env()
         if key in self.env_vars:
             return self.env_vars[key]
         return os.environ.get(key, default)
@@ -76,6 +114,7 @@ class ProjectContext(BaseModel):
         Erstellt ein vollständiges Environment-Dict für Subprozesse.
         Kombiniert os.environ mit den projekt-spezifischen Overrides.
         """
+        self.refresh_env()
         merged = os.environ.copy()
         merged.update(self.env_vars)
         return merged

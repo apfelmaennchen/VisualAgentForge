@@ -60,8 +60,9 @@ def imap_connection(project: ProjectContext) -> Generator[imaplib.IMAP4, None, N
     server = project.get_env("IMAP_SERVER")
     username = project.get_env("IMAP_USER")
     password = project.get_env("IMAP_PASSWORD")
-    if not all([server, username, password]):
-        raise ValueError("IMAP is not configured (IMAP_SERVER, IMAP_USER, IMAP_PASSWORD in the project's .env).")
+    missing = [n for n, v in (("IMAP_SERVER", server), ("IMAP_USER", username), ("IMAP_PASSWORD", password)) if not v]
+    if missing:
+        raise ValueError(project.missing_env_message("IMAP", missing, "IMAP_"))
 
     use_ssl = (project.get_env("IMAP_USE_SSL", "true") or "true").lower() in ("true", "1", "yes")
     default_port = 993 if use_ssl else 143
