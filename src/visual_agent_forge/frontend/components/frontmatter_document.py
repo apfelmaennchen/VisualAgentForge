@@ -1,0 +1,202 @@
+"""
+Visual Agent Forge - Frontmatter Document
+=========================================
+Editable model of a Markdown file with YAML frontmatter, shared by all
+form/card editors and their source view. Built on a ruamel.yaml round-trip
+document, so edits only change what was edited: comments, key order,
+quoting and the Markdown body stay as they are, and an unchanged document
+is written back byte-exact.
+
+Values are addressed by paths, e.g. ("steps", 2, "agent_id").
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
+from ruamel.yaml.error import YAMLError
+from ruamel.yaml.scalarstring import DoubleQuotedScalarString, ScalarString
+
+from visual_agent_forge.frontend.components.frontmatter_card import (
+    dump_yaml,
+    join_frontmatter,
+    make_round_trip_yaml,
+    split_frontmatter,
+)
+
+Path = Sequence[str | int]
+_MISSING = object()
+
+
+class FrontmatterError(ValueError):
+    """The text could not be parsed as frontmatter document."""
+
+
+class FrontmatterDocument:
+    def __init__(self, text: str = "") -> None:
+        self.yaml = make_round_trip_yaml()
+        self.data: CommentedMap = CommentedMap()
+        self.body: str = ""
+        self.version = 0  # bumped on every change
+        self.set_text(text)
+
+    # --- whole document ------------------------------------------------------
+
+    def set_text(self, text: str) -> None:
+        """Replaces the document. On a parse error the previous state is kept
+        and FrontmatterError is raised."""
+        parts = split_frontmatter(text)
+        if parts is None:
+            if text.strip():
+                raise FrontmatterError("The file must start with a '---' frontmatter block.")
+            data, body = CommentedMap(), ""
+        else:
+            yaml_text, body = parts
+            try:
+                data = self.yaml.load(yaml_text) if yaml_text.strip() else CommentedMap()
+            except YAMLError as exc:
+                raise FrontmatterError(f"Invalid YAML: {exc}") from exc
+            if not isinstance(data, CommentedMap):
+                raise FrontmatterError("The frontmatter must be a mapping of keys to values.")
+        self.data, self.body = data, body
+        self.version += 1
+
+    @property
+    def text(self) -> str:
+        yaml_text = dump_yaml(self.yaml, self.data) if self.data else ""
+        return join_frontmatter(yaml_text, self.body)
+
+    def to_plain(self) -> dict[str, Any]:
+        """Deep copy as plain dicts/lists (e.g. for pydantic validation)."""
+        return _plain(self.data)
+
+    # --- path access ---------------------------------------------------------
+
+    def get(self, path: Path, default: Any = None) -> Any:
+        node: Any = self.data
+        for key in path:
+            try:
+                node = node[key]
+            except (KeyError, IndexError, TypeError):
+                return default
+        return node
+
+    def set(self, path: Path, value: Any) -> None:
+        """Sets a value, creating missing parent mappings. Keeps the quoting
+        style of the value it replaces (e.g. "{{ topic }}" stays quoted)."""
+        parent = self._container(path[:-1], create=True)
+        key = path[-1]
+        old = _get_child(parent, key)
+        if isinstance(value, str) and not isinstance(value, ScalarString):
+            if isinstance(old, ScalarString):
+                value = type(old)(value)
+            elif "{{" in value:
+                # Template expressions are written "{{ like this }}", as in
+                # the hand-written flow files
+                value = DoubleQuotedScalarString(value)
+        parent[key] = _to_commented(value)
+        self.version += 1
+
+    def delete(self, path: Path) -> None:
+        parent = self._container(path[:-1], create=False)
+        if parent is None:
+            return
+        key = path[-1]
+        if _get_child(parent, key) is not _MISSING:
+            del parent[key]
+            self.version += 1
+
+    def rename_key(self, path: Path, new_key: str) -> None:
+        """Renames a mapping key in place (position and comments stay)."""
+        parent = self._container(path[:-1], create=False)
+        old_key = path[-1]
+        if not isinstance(parent, CommentedMap) or old_key not in parent or new_key in parent:
+            return
+        position = list(parent.keys()).index(old_key)
+        value = parent.pop(old_key)
+        parent.insert(position, new_key, value)
+        self.version += 1
+
+    # --- list operations -----------------------------------------------------
+
+    def insert(self, list_path: Path, index: int, value: Any) -> None:
+        seq = self._sequence(list_path, create=True)
+        seq.insert(max(0, min(index, len(seq))), _to_commented(value))
+        self.version += 1
+
+    def append(self, list_path: Path, value: Any) -> None:
+        seq = self._sequence(list_path, create=True)
+        self.insert(list_path, len(seq), value)
+
+    def remove(self, list_path: Path, index: int) -> None:
+        seq = self._sequence(list_path, create=False)
+        if seq is not None and 0 <= index < len(seq):
+            del seq[index]
+            self.version += 1
+
+    def move(self, list_path: Path, index: int, new_index: int) -> None:
+        seq = self._sequence(list_path, create=False)
+        if seq is None or not (0 <= index < len(seq)) or not (0 <= new_index < len(seq)):
+            return
+        if index == new_index:
+            return
+        item = seq.pop(index)
+        seq.insert(new_index, item)
+        self.version += 1
+
+    # --- internals -----------------------------------------------------------
+
+    def _container(self, path: Path, create: bool) -> Any:
+        node: Any = self.data
+        for key in path:
+            child = _get_child(node, key)
+            if child is _MISSING or child is None:
+                if not create or not isinstance(key, str):
+                    return None
+                child = CommentedMap()
+                node[key] = child
+            node = child
+        return node
+
+    def _sequence(self, path: Path, create: bool) -> CommentedSeq | None:
+        seq = self.get(path)
+        if isinstance(seq, list):
+            return seq
+        if not create:
+            return None
+        seq = CommentedSeq()
+        self.set(path, seq)
+        return self.get(path)
+
+
+def _get_child(node: Any, key: str | int) -> Any:
+    try:
+        return node[key]
+    except (KeyError, IndexError, TypeError):
+        return _MISSING
+
+
+def _to_commented(value: Any) -> Any:
+    """Plain dicts/lists become ruamel containers (block style on dump)."""
+    if isinstance(value, (CommentedMap, CommentedSeq)):
+        return value
+    if isinstance(value, dict):
+        result = CommentedMap()
+        for k, v in value.items():
+            result[k] = _to_commented(v)
+        return result
+    if isinstance(value, list):
+        return CommentedSeq(_to_commented(v) for v in value)
+    return value
+
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_plain(v) for v in value]
+    if isinstance(value, ScalarString):
+        return str(value)
+    return value

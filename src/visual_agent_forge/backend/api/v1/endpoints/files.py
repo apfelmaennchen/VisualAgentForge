@@ -86,6 +86,21 @@ def _validate_extension(file_type: FileType, filename: str) -> None:
         )
 
 
+@router.get("/{file_type}", response_model=list[str])
+async def list_markdown_files(file_type: FileType, project: CurrentProject) -> list[str]:
+    """Lists the .md files of a definition folder (agents, tasks, flows,
+    skills) as paths relative to that folder, e.g. for selectors in editors."""
+    if file_type in (FileType.WORKBENCH, FileType.KNOWLEDGE):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Listing is only available for definition folders, not '{file_type.value}'.",
+        )
+    base_dir = Path(getattr(project, f"{file_type.value}_dir"))
+    if not base_dir.is_dir():
+        return []
+    return sorted(p.relative_to(base_dir).as_posix() for p in base_dir.rglob("*.md") if p.is_file())
+
+
 @router.post("/{file_type}", response_model=UploadResponse)
 async def upload_file(
     file_type: FileType,

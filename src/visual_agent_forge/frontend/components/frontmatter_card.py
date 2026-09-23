@@ -61,10 +61,16 @@ class FlexibleFrontmatterCard(ui.card):
         self.fields = fields
         self.on_change_callback = on_change
 
-        self.yaml = make_round_trip_yaml()
+        # Imported here: frontmatter_document imports the helpers of this module
+        from visual_agent_forge.frontend.components.frontmatter_document import (
+            FrontmatterDocument,
+        )
 
-        self.current_yaml_data = None
-        self.markdown_body = ""
+        self.doc = FrontmatterDocument()
+        self.yaml = self.doc.yaml
+        # False while the editor text cannot be parsed: form edits would
+        # otherwise overwrite the user's text with the last valid state.
+        self._doc_valid = True
         self.inputs = {}
         self._updating = False
 
@@ -161,25 +167,16 @@ class FlexibleFrontmatterCard(ui.card):
                     comp.props(remove='error error-message')
                 comp.update()
 
-    def _parse_raw(self, full_text: str):
-        parts = split_frontmatter(full_text)
-        if parts is not None:
-            yaml_str, body = parts
-            try:
-                data = self.yaml.load(yaml_str) if yaml_str.strip() else None
-                if not isinstance(data, dict):
-                    data = self.yaml.load("{}")
-                return data, body
-            except Exception:
-                pass
+    @property
+    def current_yaml_data(self):
+        return self.doc.data
 
-        return self.yaml.load("{}"), full_text
+    @property
+    def markdown_body(self) -> str:
+        return self.doc.body
 
     def _build_full_text(self) -> str:
-        if self.current_yaml_data is None:
-            self.current_yaml_data = self.yaml.load("{}")
-
-        return join_frontmatter(dump_yaml(self.yaml, self.current_yaml_data), self.markdown_body)
+        return self.doc.text
 
     def _sync_to_form(self):
         """Updates GUI input components to reflect current internal YAML data."""
@@ -211,10 +208,13 @@ class FlexibleFrontmatterCard(ui.card):
     def _update_from_form(self, key: str, value):
         if self._updating:
             return
+        if not self._doc_valid:
+            ui.notify("Fix the YAML in the editor first", color="warning")
+            self._updating = True  # resetting the field must not re-enter here
+            self._sync_to_form()
+            self._updating = False
+            return
         self._updating = True
-
-        if self.current_yaml_data is None:
-            self.current_yaml_data = self.yaml.load("{}")
 
         field_def = next((f for f in self.fields if f['key'] == key), None)
 
@@ -227,9 +227,9 @@ class FlexibleFrontmatterCard(ui.card):
                 yaml_val = DoubleQuotedScalarString(clean_ui_val) if clean_ui_val is not None else None
 
             self.inputs[key].value = clean_ui_val
-            self.current_yaml_data[key] = yaml_val
+            self.doc.set([key], yaml_val)
         else:
-            self.current_yaml_data[key] = value
+            self.doc.set([key], value)
 
         full_content = self._build_full_text()
         self.full_editor.value = full_content
@@ -242,9 +242,14 @@ class FlexibleFrontmatterCard(ui.card):
             return
         self._updating = True
 
-        data, body = self._parse_raw(full_text)
-        self.current_yaml_data = data if data is not None else self.yaml.load("{}")
-        self.markdown_body = body
+        try:
+            self.doc.set_text(full_text)
+            self._doc_valid = True
+        except ValueError:
+            # Keep the last valid state while the user is still typing
+            self._doc_valid = False
+            self._updating = False
+            return
 
         self._sync_to_form()
         self._trigger_on_change()
@@ -258,10 +263,12 @@ class FlexibleFrontmatterCard(ui.card):
     def set_content(self, content: str):
         self._updating = True
         normalized = (content or "").replace('\r\n', '\n')
-        data, body = self._parse_raw(normalized)
-
-        self.current_yaml_data = data if data is not None else self.yaml.load("{}")
-        self.markdown_body = body
+        try:
+            self.doc.set_text(normalized)
+            self._doc_valid = True
+        except ValueError:
+            self.doc.set_text("")
+            self._doc_valid = False
         self.full_editor.value = normalized
 
         self._sync_to_form()
