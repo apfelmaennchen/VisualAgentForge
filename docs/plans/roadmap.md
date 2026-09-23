@@ -65,8 +65,8 @@ Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
 
 1. ✅ **Condition and HITL steps**, strict native input resolver, replay of
    completed steps on resume.
-2. **M2 rest:** declared flow `inputs:` with a start form, sub-flow node,
-   loop error policy.
+2. **M2 rest:** ✅ declared flow `inputs:` with a start form; open: sub-flow
+   node, loop error policy.
 3. **M3 rest:** edit inputs & retry, skip with manual result. (✅ Approval
    gate per tool is done, see B.)
 4. **M5 Dynamic sub-flows** (later).
@@ -201,7 +201,7 @@ client report, research brief, mail triage).
 | # | What | Why now |
 |---|---|---|
 | 1 | ✅ B Tool review (path safety, robustness, tests) | Security; small, clear scope |
-| 2 | ✅ Conditions + HITL; next: declared flow inputs | Unblocks real flows and the CLI's `--input` |
+| 2 | ✅ Conditions + HITL, ✅ declared flow inputs | Unblocks real flows and the CLI's `--input` |
 | 3 | C CLI (`flow run/check`, `knowledge reindex`) | Scheduled runs without a scheduler |
 | 4 | ✅ A/M3 tool approval gate | Needed before unattended runs send mails or call APIs |
 | 5 | D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |

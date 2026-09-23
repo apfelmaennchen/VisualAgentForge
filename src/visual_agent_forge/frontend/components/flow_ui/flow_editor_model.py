@@ -26,7 +26,7 @@ STEP_TYPES = ["agent", "script", "loop", "condition", "hitl"]
 # addressed without marker ((2, 0) = steps[2].steps[0]), branches with one
 # ((2, "then", 0) = steps[2].then[0]); the backend check uses the same paths.
 BRANCHES = ("then", "else")
-FORM_FIELD_TYPES = ["text", "textarea", "number", "bool", "choice"]
+FORM_FIELD_TYPES = ["text", "textarea", "number", "bool", "choice", "list"]
 
 INPUT_KEYS = ("inputs", "task_inputs", "input_mapping")
 LOOP_TARGET_KEYS = ("over", "loop_over", "items")
@@ -64,6 +64,12 @@ StepPath = tuple[int | str, ...]
 FIELD_HINTS: dict[str, str] = {
     "flow_name": "Display name of the flow (the file name is its id).",
     "flow_description": "What the flow does; shown above the steps in run mode.",
+    "flow_inputs": "What a run asks for: the start form in run mode, and what the CLI's "
+    "--input accepts. Values are checked (type, required) when a run starts; steps use "
+    "them as {{ inputs.<name> }}.",
+    "declare_inputs": "Declares every {{ inputs.<name> }} the steps use but the flow "
+    "does not declare yet (a loop's 'over' becomes a list input).",
+    "input_default": "Used when the start form leaves the field empty.",
     "session_history": "true: agent steps also get the earlier messages of the session "
     "(previous steps and previous runs in the same session). false: each agent step "
     "only sees its task prompt. Single agent steps can override this.",
@@ -483,3 +489,39 @@ def _split_loc(loc: tuple[Any, ...]) -> tuple[StepPath, str]:
         rest = rest[2:]
     field_name = ".".join(str(part) for part in rest)
     return tuple(step_path), field_name
+
+
+_INPUT_REF = re.compile(r"\b(?:inputs|initial_inputs)\.(\w+)")
+
+
+def undeclared_input_refs(steps: Any, declared: Any) -> list[tuple[str, str]]:
+    """(name, type) for every inputs.<name> the steps reference but the flow
+    does not declare, in order of appearance. An input a loop iterates over
+    ('over'/'loop_over') is declared as a list."""
+    known = {str(f.get("name")) for f in declared or [] if isinstance(f, dict)}
+    found: dict[str, str] = {}
+
+    def scan(value: Any, kind: str) -> None:
+        if isinstance(value, dict):
+            for item in value.values():
+                scan(item, kind)
+        elif isinstance(value, list):
+            for item in value:
+                scan(item, kind)
+        elif isinstance(value, str):
+            for name in _INPUT_REF.findall(value):
+                if name not in known and (name not in found or kind == "list"):
+                    found[name] = kind
+
+    def walk(step_list: Any) -> None:
+        for step in step_list if isinstance(step_list, list) else []:
+            if not isinstance(step, dict):
+                continue
+            for key, value in step.items():
+                if key in ("steps", "then", "else"):
+                    walk(value)
+                else:
+                    scan(value, "list" if key in ("over", "loop_over", "items") else "text")
+
+    walk(steps)
+    return list(found.items())

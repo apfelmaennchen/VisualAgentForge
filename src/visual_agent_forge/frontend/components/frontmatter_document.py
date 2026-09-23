@@ -112,6 +112,20 @@ class FrontmatterDocument:
             _attach_trailing_blank_lines(parent, key, blank_lines)
         self.version += 1
 
+    def ensure_key_before(self, path: Path, value: Any, before: str) -> None:
+        """Creates the key at `path` (if missing) right before the sibling
+        key `before`, e.g. a flow's 'inputs:' above its 'steps:' instead of
+        at the end of the file."""
+        parent = self._container(path[:-1], create=True)
+        key = path[-1]
+        if _get_child(parent, key) is not _MISSING:
+            return
+        if isinstance(parent, CommentedMap) and before in parent:
+            parent.insert(list(parent.keys()).index(before), key, _to_commented(value))
+            self.version += 1
+        else:
+            self.set(path, value)
+
     def delete(self, path: Path) -> None:
         parent = self._container(path[:-1], create=False)
         if parent is None:

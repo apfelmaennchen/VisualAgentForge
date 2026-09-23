@@ -104,13 +104,16 @@ class FlowsClient:
             )
         except httpx.HTTPError as e:
             return None, f"Error connecting to backend: {e}", []
-        if res.status_code == 422:
-            detail = res.json().get("detail")
-            if isinstance(detail, dict) and "problems" in detail:
+        if res.status_code >= 400:
+            try:
+                detail = res.json().get("detail", res.text)
+            except ValueError:
+                detail = res.text
+            if res.status_code == 422 and isinstance(detail, dict) and "problems" in detail:
                 problems = [FlowProblem.model_validate(p) for p in detail["problems"]]
                 return None, detail.get("message", "Flow check failed"), problems
-        if res.status_code >= 400:
-            return None, f"{res.text} ({res.status_code})", []
+            # e.g. "Flow inputs: 'Topic' is required." for declared inputs
+            return None, str(detail), []
         try:
             return FlowRunResponse.model_validate(res.json()), None, []
         except ValidationError as e:

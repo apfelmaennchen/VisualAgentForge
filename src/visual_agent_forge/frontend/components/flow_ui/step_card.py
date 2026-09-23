@@ -321,44 +321,27 @@ class StepCard:
                 )
 
 
-class HitlForm:
-    """What a waiting HITL step asks: message, the content to review and the
-    form. Submitting sends the answer; the run then continues."""
+class FormFields:
+    """Input widgets for form fields (FormField dicts): a HITL form or a
+    flow's start form. values() returns the raw values; the backend checks
+    and converts them (validate_form_values)."""
 
-    def __init__(
-        self,
-        path: str,
-        request: dict[str, Any],
-        on_submit: Callable[[str, dict[str, Any]], Awaitable[str | None]] | None,
-    ) -> None:
-        self.path = path
-        self._on_submit = on_submit
+    def __init__(self, fields: list[dict[str, Any]], values: dict[str, Any] | None = None) -> None:
         self._fields: dict[str, tuple[str, Any]] = {}
+        for spec in fields:
+            self._field(spec, (values or {}).get(spec["name"], spec.get("default")))
 
-        with ui.column().classes(
-            "w-full gap-2 p-3 bg-amber-50 border border-amber-300 rounded-md"
-        ):
-            with ui.row().classes("items-center gap-2"):
-                ui.icon("front_hand").classes("text-amber-600 text-lg")
-                ui.label("Your input is needed").classes("text-sm font-bold text-amber-800")
-            if request.get("message"):
-                ui.markdown(str(request["message"])).classes("w-full text-sm text-slate-800")
-            if request.get("show") is not None:
-                render_value("To review", request["show"], tone="amber")
-            for spec in request.get("form") or []:
-                self._field(spec)
-            label = "Submit" if self._fields else "Continue"
-            self.button = ui.button(label, icon="send", on_click=self._submit).props(
-                "unelevated dense color=primary"
-            ).classes("self-end px-3")
+    def __bool__(self) -> bool:
+        return bool(self._fields)
 
-    def _field(self, spec: dict[str, Any]) -> None:
+    def _field(self, spec: dict[str, Any], default: Any) -> None:
         name, kind = spec["name"], spec.get("type", "text")
         label = spec.get("label") or name
         if spec.get("required", True) and kind != "bool":
             label += " *"
-        default = spec.get("default")
-        if default is not None and kind in ("text", "textarea") and not isinstance(default, str):
+        if kind == "list" and isinstance(default, (list, tuple)):
+            default = "\n".join(str(item) for item in default)
+        elif default is not None and kind in ("text", "textarea", "list") and not isinstance(default, str):
             default = format_value(default)[0]
 
         if kind == "bool":
@@ -373,15 +356,52 @@ class HitlForm:
                 element = ui.select(options, label=label, value=value).props("dense outlined")
         elif kind == "number":
             element = ui.number(label, value=default).props("dense outlined")
-        elif kind == "textarea":
+        elif kind in ("textarea", "list"):
             element = ui.textarea(label, value=default or "").props("dense outlined autogrow")
+            if kind == "list":
+                element.props('placeholder="One item per line"')
         else:
             element = ui.input(label, value=default or "").props("dense outlined")
         element.classes("w-full" if kind not in ("bool", "choice") else "")
+        if spec.get("description"):
+            ui.label(spec["description"]).classes("text-[11px] text-slate-500 -mt-1")
         self._fields[name] = (kind, element)
 
     def values(self) -> dict[str, Any]:
         return {name: element.value for name, (_, element) in self._fields.items()}
+
+
+class HitlForm:
+    """What a waiting HITL step asks: message, the content to review and the
+    form. Submitting sends the answer; the run then continues."""
+
+    def __init__(
+        self,
+        path: str,
+        request: dict[str, Any],
+        on_submit: Callable[[str, dict[str, Any]], Awaitable[str | None]] | None,
+    ) -> None:
+        self.path = path
+        self._on_submit = on_submit
+
+        with ui.column().classes(
+            "w-full gap-2 p-3 bg-amber-50 border border-amber-300 rounded-md"
+        ):
+            with ui.row().classes("items-center gap-2"):
+                ui.icon("front_hand").classes("text-amber-600 text-lg")
+                ui.label("Your input is needed").classes("text-sm font-bold text-amber-800")
+            if request.get("message"):
+                ui.markdown(str(request["message"])).classes("w-full text-sm text-slate-800")
+            if request.get("show") is not None:
+                render_value("To review", request["show"], tone="amber")
+            self.form = FormFields(request.get("form") or [])
+            label = "Submit" if self.form else "Continue"
+            self.button = ui.button(label, icon="send", on_click=self._submit).props(
+                "unelevated dense color=primary"
+            ).classes("self-end px-3")
+
+    def values(self) -> dict[str, Any]:
+        return self.form.values()
 
     async def _submit(self) -> None:
         if self._on_submit is None:

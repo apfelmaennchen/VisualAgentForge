@@ -155,9 +155,11 @@ and watched live.
 5. **Input resolver:** a pure expression such as `{{ steps.x }}` returns the
    native Python object (no text round-trip); `StrictUndefined` makes typos
    fail visibly.
-6. **Declared flow inputs** in the frontmatter (`inputs:` with name, type,
-   default, description). The UI builds the start form from it; the hard-coded
-   `{"topic": "AI Market Trends"}` goes away.
+6. ✅ **Declared flow inputs** in the frontmatter (`inputs:` with the same
+   fields as a review form, plus a `list` type). Validated when a run starts
+   (UI, API, CLI), checked against the steps by the consistency check; the
+   run view builds a typed start form, the editor has an inputs card with
+   *Declare from steps*.
 
 ### M3: Human-in-the-loop and recovery
 

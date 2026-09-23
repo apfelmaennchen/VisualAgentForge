@@ -42,6 +42,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     script_names,
     task_output_fields,
     task_variables,
+    undeclared_input_refs,
     validate_flow,
 )
 from visual_agent_forge.frontend.components.definition_files import add_button, create_definition
@@ -243,6 +244,7 @@ class FlowEditor:
                     on_change=lambda e: self._set_structural(["session_history"], bool(e.value)),
                 ).props("dense").classes("text-xs flex-none").tooltip(FIELD_HINTS["session_history"])
             description = self._text_field(["description"], "Description", classes="w-full")
+            self._render_flow_inputs()
             description.tooltip(FIELD_HINTS["flow_description"])
             with description.add_slot("prepend"):
                 ui.icon("notes").classes("text-lg text-slate-500")
@@ -410,10 +412,55 @@ class FlowEditor:
                     on_click=lambda p=form_path, f=form: self._add_form_field(p, f),
                 ).props("flat dense size=sm color=primary no-caps").tooltip(FIELD_HINTS["form"])
 
+    def _render_flow_inputs(self) -> None:
+        """The flow's declared inputs (start form), same field editor."""
+        fields = self.doc.get(["inputs"])
+        fields = fields if isinstance(fields, list) else []
+        missing = undeclared_input_refs(self.doc.get(["steps"]), fields)
+        with ui.expansion(
+            f"Flow inputs ({len(fields)})", icon="input", value=bool(fields or missing)
+        ).classes("w-full bg-slate-50 border border-slate-200 rounded-md").props("dense") as box:
+            box.tooltip(FIELD_HINTS["flow_inputs"])
+            with ui.column().classes("w-full gap-1 p-1"):
+                if not fields:
+                    ui.label(
+                        "Not declared: runs accept any inputs. Declare them to get a start "
+                        "form and checked values."
+                    ).classes("text-[11px] text-slate-500")
+                for index, spec in enumerate(fields):
+                    if isinstance(spec, dict):
+                        self._render_form_field(spec, ["inputs", index], ["inputs"], index, None)
+                with ui.row().classes("items-center gap-1"):
+                    ui.button(
+                        "Add input", icon="add",
+                        on_click=lambda f=fields: self._add_flow_input(f),
+                    ).props("flat dense size=sm color=primary no-caps")
+                    if missing:
+                        ui.button(
+                            f"Declare from steps ({', '.join(n for n, _ in missing)})",
+                            icon="playlist_add",
+                            on_click=lambda m=missing: self._declare_inputs(m),
+                        ).props("flat dense size=sm color=primary no-caps").tooltip(
+                            FIELD_HINTS["declare_inputs"]
+                        )
+
+    def _declare_inputs(self, missing: list[tuple[str, str]]) -> None:
+        if not self._can_edit():
+            return
+        self.doc.ensure_key_before(["inputs"], [], before="steps")
+        for name, kind in missing:
+            self.doc.append(["inputs"], {"name": name, "type": kind})
+        ui.notify(f"Declared {', '.join(n for n, _ in missing)} — set types and defaults.", color="info")
+        self._changed(structural=True)
+
     def _render_form_field(
-        self, spec: dict[str, Any], field_path: list, form_path: list, index: int, path: StepPath
+        self, spec: dict[str, Any], field_path: list, form_path: list, index: int,
+        path: StepPath | None,
     ) -> None:
+        """One field of a HITL form (path = the step) or of the flow's
+        inputs (path None: literal defaults, a description)."""
         kind = str(spec.get("type") or "text")
+        flow_input = path is None
         with ui.row().classes(
             "w-full items-center gap-1 p-1 bg-white border border-slate-200 rounded"
         ):
@@ -435,8 +482,11 @@ class FlowEditor:
                 )
             elif kind != "bool":
                 default = self._text_field(field_path + ["default"], "Default", classes="flex-1 min-w-[160px]")
-                default.tooltip(FIELD_HINTS["form_default"])
-                self._reference_picker(default, path)
+                if flow_input:
+                    default.tooltip(FIELD_HINTS["input_default"])
+                else:
+                    default.tooltip(FIELD_HINTS["form_default"])
+                    self._reference_picker(default, path)
             if kind != "bool":
                 ui.checkbox(
                     "required",
@@ -449,15 +499,23 @@ class FlowEditor:
             ui.button(
                 icon="delete", on_click=lambda p=form_path, i=index: self._remove_form_field(p, i)
             ).props("flat round dense size=sm color=red").tooltip("Remove field")
+            if flow_input:
+                self._text_field(field_path + ["description"], "Description (shown in the start form)",
+                                 classes="w-full")
 
-    def _add_form_field(self, form_path: list, form: list) -> None:
+    def _add_flow_input(self, fields: list) -> None:
+        if self._can_edit():
+            self.doc.ensure_key_before(["inputs"], [], before="steps")
+            self._add_form_field(["inputs"], fields, prefix="input")
+
+    def _add_form_field(self, form_path: list, form: list, prefix: str = "field") -> None:
         if not self._can_edit():
             return
         names = {f.get("name") for f in form if isinstance(f, dict)}
         number = 1
-        while f"field_{number}" in names:
+        while f"{prefix}_{number}" in names:
             number += 1
-        self.doc.append(form_path, {"name": f"field_{number}", "type": "text"})
+        self.doc.append(form_path, {"name": f"{prefix}_{number}", "type": "text"})
         self._changed(structural=True)
 
     def _remove_form_field(self, form_path: list, index: int) -> None:

@@ -34,7 +34,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_run_store import (
     FlowRunStore,
     RunView,
 )
-from visual_agent_forge.frontend.components.flow_ui.step_card import StepCard
+from visual_agent_forge.frontend.components.flow_ui.step_card import FormFields, StepCard
 from visual_agent_forge.schemas.flow_runs import FlowRunStatus
 from visual_agent_forge.schemas.flows import FlowInfo, FlowStep
 
@@ -108,6 +108,8 @@ class FlowUI:
         self.flow_id: str | None = None
         self.execution_id: str | None = None
         self.inputs: dict[str, str] = {}
+        self.declared_inputs: list[dict[str, Any]] = []
+        self.start_form: FormFields | None = None
 
         self._client: Client | None = None
         self._subscribed = False
@@ -268,12 +270,17 @@ class FlowUI:
     async def start_run(self, skip_checks: bool = False) -> None:
         if not self.flow_id:
             return
-        # Empty fields count as "not provided", so the check can flag them
-        inputs = {
-            k: parse_input_value(v)
-            for k, v in self.inputs.items()
-            if k.strip() and str(v).strip()
-        }
+        if self.start_form is not None:
+            # Declared inputs: the backend checks types, required fields and
+            # applies defaults
+            inputs = self.start_form.values()
+        else:
+            # Empty fields count as "not provided", so the check can flag them
+            inputs = {
+                k: parse_input_value(v)
+                for k, v in self.inputs.items()
+                if k.strip() and str(v).strip()
+            }
         execution_id, err, problems = await self.store.start(
             self.flow_id,
             inputs,
@@ -421,8 +428,12 @@ class FlowUI:
                         ).props("dense"):
                             ui.markdown(info.config.documentation).classes("text-sm")
 
-        names = guess_input_names(info.config.steps) if info else []
-        self.inputs = {name: self.inputs.get(name, "") for name in names}
+        # Declared inputs: a typed start form; otherwise names guessed from
+        # the steps in a free-form editor
+        self.declared_inputs = [f.model_dump(mode="json") for f in info.config.inputs] if info else []
+        if not self.declared_inputs:
+            names = guess_input_names(info.config.steps) if info else []
+            self.inputs = {name: self.inputs.get(name, "") for name in names}
         self._render_inputs()
         self._build_steps()
 
@@ -430,6 +441,11 @@ class FlowUI:
         if not self.inputs_box:
             return
         self.inputs_box.clear()
+        if self.declared_inputs:
+            with self.inputs_box:
+                self.start_form = FormFields(self.declared_inputs)
+            return
+        self.start_form = None
         with self.inputs_box:
             for key in list(self.inputs):
                 with ui.row().classes("w-full items-center gap-2 no-wrap"):

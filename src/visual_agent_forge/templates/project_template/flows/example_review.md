@@ -2,6 +2,11 @@
 name: Research with review
 description: An agent drafts, a person reviews, the answer decides how the flow continues.
 session_history: false
+inputs:
+  - name: topic
+    type: text
+    label: Topic
+    description: What to research; you review the draft before it is summarised
 steps:
   - id: draft
     type: agent

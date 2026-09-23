@@ -163,3 +163,30 @@ def test_duplicate_declarations_are_rejected():
 
     with pytest.raises(ValueError, match="declared twice: topic"):
         FlowConfig(id="f", name="f", steps=[], inputs=[{"name": "topic"}, {"name": "topic"}])
+
+
+# --- editor helpers ------------------------------------------------------------------------
+
+from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import undeclared_input_refs  # noqa: E402
+from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument  # noqa: E402
+
+
+def test_declare_from_steps_finds_undeclared_inputs_and_list_types():
+    doc = FrontmatterDocument(FLOW_MD.replace("inputs:\n  - name: topics", "inputs:\n  - name: other", 1))
+    assert undeclared_input_refs(doc.get(["steps"]), doc.get(["inputs"])) == [("topics", "list")]
+    branchy = [{"id": "c", "type": "condition", "condition": "inputs.mode == 'x'",
+                "then": [{"id": "a", "inputs": {"t": "{{ inputs.topic }}"}}]}]
+    assert undeclared_input_refs(branchy, []) == [("mode", "text"), ("topic", "text")]
+
+
+def test_new_inputs_key_goes_above_the_steps_and_keeps_comments():
+    text = "---\nname: F  # keep me\nsteps:\n  - id: a\n    type: agent\n---\nBody\n"
+    doc = FrontmatterDocument(text)
+    doc.ensure_key_before(["inputs"], [], before="steps")
+    doc.append(["inputs"], {"name": "topic", "type": "text"})
+    assert doc.text == (
+        "---\nname: F  # keep me\ninputs:\n  - name: topic\n    type: text\n"
+        "steps:\n  - id: a\n    type: agent\n---\nBody\n"
+    )
+    doc.ensure_key_before(["inputs"], [], before="steps")  # existing key: unchanged
+    assert doc.get(["inputs"]) == [{"name": "topic", "type": "text"}]

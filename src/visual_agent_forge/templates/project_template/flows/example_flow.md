@@ -2,6 +2,11 @@
 id: example_flow
 name: Visual Agent Forge - example workflow
 description: This workflow demonstrates input and variable handling as well as cli and python inline scrips.
+inputs:
+  - name: topic
+    type: text
+    label: Topic
+    description: What to research, e.g. 'heat pumps in older buildings'
 steps:
   - id: websearch
     type: agent
