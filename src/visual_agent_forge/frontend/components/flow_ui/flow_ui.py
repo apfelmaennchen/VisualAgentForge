@@ -719,6 +719,9 @@ class FlowUI:
                     self.btn_stop = ui.button(icon="stop", on_click=self.cancel_run).props(
                         "flat round dense color=negative size=md"
                     ).tooltip("Cancel run")
-                self.step_mode = ui.checkbox("Step mode").props("dense").classes(
-                    "text-xs flex-none"
-                ).tooltip("Pause after every step")
+                # Label above the box, like the floating labels of the selects
+                with ui.column().classes("items-center gap-0 flex-none"):
+                    ui.label("Step mode").classes("text-[10px] text-slate-500 leading-none")
+                    self.step_mode = ui.checkbox().props("dense").tooltip(
+                        "Pause after every step"
+                    )
