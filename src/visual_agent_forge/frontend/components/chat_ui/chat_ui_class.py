@@ -71,6 +71,7 @@ class ChatUI:
         self.session_select: ui.select | None = None
         self.new_session_button: ui.button | None = None
         self.edit_agent_button: ui.button | None = None
+        self._checking_jobs = False
 
         # The store observer is registered in render() (once a client exists)
         # and removed again in dispose().
@@ -80,6 +81,27 @@ class ChatUI:
 
     async def initialize(self) -> None:
         await self.refresh_all()
+        await self._follow_running_job()
+
+    async def _follow_running_job(self) -> None:
+        """Shows a job that runs in this session but was started elsewhere
+        (an agent step of a flow, another tab) live, like a chat job.
+        Called on open, on session switch and by a timer while idle: a flow
+        starts a new job for every agent step."""
+        if self._checking_jobs or self.job_store.get_active_job_for_session(self.session_id):
+            return
+        self._checking_jobs = True
+        session_id = self.session_id
+        try:
+            job, err = await self.api_client.jobs.running_in_session(session_id)
+        finally:
+            self._checking_jobs = False
+        if err or not job or session_id != self.session_id:
+            return
+        # History first: it holds the job's prompt, the live area follows it
+        await self.fetch_remote_history()
+        self.job_store.attach(session_id, job["id"], job.get("agent_id") or "")
+        self._update_ui_state()
 
     def dispose(self) -> None:
         """Unsubscribes from the (process-wide) job store. Called when the view
@@ -634,6 +656,7 @@ class ChatUI:
 
         await self.fetch_remote_history()
         self._update_ui_state()
+        await self._follow_running_job()
 
     def _on_agent_changed(self, e: Any) -> None:
         val = e.value if hasattr(e, "value") else e
@@ -663,6 +686,8 @@ class ChatUI:
 
         # Polling timer so live events are rendered smoothly on the main thread
         ui.timer(0.1, self._poll_store_state)
+        # Jobs started elsewhere in this session (flow steps)
+        ui.timer(2.0, self._follow_running_job)
 
         with ui.column().classes("w-full h-full p-0 gap-1.5 flex-col items-stretch"):
             # --- TOP CONTROL BAR (without project selector) ---

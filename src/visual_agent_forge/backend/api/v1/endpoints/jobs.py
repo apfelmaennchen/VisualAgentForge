@@ -92,12 +92,16 @@ async def list_jobs(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     job_status: str | None = Query(default=None, alias="status"),
+    session_id: str | None = Query(default=None),
 ) -> dict[str, Any]:
-    """Retrieves a paginated list of agent jobs for the current project scope."""
+    """Retrieves a paginated list of agent jobs for the current project scope,
+    optionally of one session (e.g. to find the job a flow runs in it)."""
     query = db.query(AgentJob)
 
     if job_status:
         query = query.filter(AgentJob.status == job_status)
+    if session_id:
+        query = query.filter(AgentJob.session_id == session_id)
 
     total_count = query.count()
     jobs = (
@@ -252,16 +256,32 @@ def _serialize_event(event: Any) -> tuple[str, str | None]:
     return json.dumps(jsonable_encoder(event), default=str), event_type
 
 
+FINAL_JOB_STATUSES = ("completed", "error", "cancelled")
+
+
 @router.get("/{job_id}/stream")
 async def stream_job(
     job_id: str,
     project: CurrentProject,
+    db: Session = Depends(get_db),
 ) -> StreamingResponse:
     """Server-Sent Events (SSE) endpoint providing real-time stream updates for a job."""
 
+    # A job that already ended publishes nothing any more: end the stream
+    # right away instead of sending keep-alives forever. The worker stores
+    # the final status before it publishes the stop event, so checking
+    # after subscribing cannot miss it. No row yet is normal: the worker
+    # writes it after /jobs/run has returned the id.
+    q = broadcaster.subscribe(job_id)
+    job = db.query(AgentJob).filter(AgentJob.id == job_id).first()
+    ended = job is not None and job.status in FINAL_JOB_STATUSES
+    ended_reason = "cancelled" if ended and job.status == "cancelled" else None
+
     async def event_generator() -> AsyncGenerator[str, None]:
-        q = broadcaster.subscribe(job_id)
         try:
+            if ended:
+                yield f"data: {StopEvent(reason=ended_reason).model_dump_json(exclude_none=True)}\n\n"
+                return
             while True:
                 try:
                     event = await asyncio.wait_for(q.get(), timeout=2.0)

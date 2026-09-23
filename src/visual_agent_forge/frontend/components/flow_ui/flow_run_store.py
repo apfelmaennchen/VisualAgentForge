@@ -209,8 +209,7 @@ class FlowRunStore:
 
     def _sync_job_stream(self, execution_id: str, step: StepRunState) -> None:
         """Follows the job of a running agent step; stops following once the
-        step left 'running' (a job stream never ends on its own for clients
-        that subscribed after the job finished)."""
+        step left 'running' (no need to wait for the job's own stop event)."""
         key = (execution_id, step.path)
         task = self._job_tasks.get(key)
         running = step.status is StepRunStatus.RUNNING and step.step_type == "agent"

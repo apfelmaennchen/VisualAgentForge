@@ -85,3 +85,103 @@ def test_broken_connection_becomes_an_error_event():
     events = asyncio.run(scenario())
     assert len(events) == 1 and isinstance(events[0], ErrorEvent)
     assert "Lost the connection" in events[0].message
+
+
+# --- following jobs started elsewhere (flow steps shown in the chat) ---------------
+
+
+def _jobs_app(tmp_path, *jobs):
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.models import AgentJob
+    from visual_agent_forge.backend.models.chat import Base
+
+    project = make_project(tmp_path)
+    db = get_session_by_path(project.db_path)
+    Base.metadata.create_all(bind=db.get_bind())
+    for job_id, session_id, status in jobs:
+        db.add(AgentJob(id=job_id, session_id=session_id, agent_id="writer", status=status))
+    db.commit()
+    db.close()
+    app = FastAPI()
+    app.include_router(jobs_endpoint.router, prefix="/api/v1/jobs")
+    app.dependency_overrides[get_current_project] = lambda: project
+    return app
+
+
+def _client(app):
+    return JobsClient(httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t"), "http://t")
+
+
+def test_running_job_of_a_session_is_found(tmp_path):
+
+    app = _jobs_app(
+        tmp_path,
+        ("job-old", "flow-s", "completed"),
+        ("job-run", "flow-s", "started"),
+        ("job-other", "chat-s", "started"),
+    )
+    client = _client(app)
+    job, err = asyncio.run(client.running_in_session("flow-s"))
+    assert err is None and job["id"] == "job-run" and job["agent_id"] == "writer"
+    assert asyncio.run(client.running_in_session("idle-s")) == (None, None)
+
+
+def test_stream_of_an_ended_job_stops_at_once(tmp_path):
+    app = _jobs_app(tmp_path, ("job-done", "s", "completed"), ("job-stopped", "s", "cancelled"))
+    client = _client(app)
+
+    async def collect(job_id):
+        return [event async for event in client.stream(job_id)]
+
+    done = asyncio.run(asyncio.wait_for(collect("job-done"), 5))
+    assert len(done) == 1 and isinstance(done[0], StopEvent) and done[0].reason is None
+    stopped = asyncio.run(asyncio.wait_for(collect("job-stopped"), 5))
+    assert stopped[0].reason == "cancelled"
+
+
+def test_stream_waits_for_a_job_whose_row_is_not_written_yet(tmp_path):
+    """/jobs/run returns the id before the worker writes the job row: a
+    client that subscribes at once must get the job's events."""
+    app = _jobs_app(tmp_path)
+    client = _client(app)
+
+    async def scenario():
+        async def publish():
+            await asyncio.sleep(0.3)
+            await broadcaster.publish("job-new", StopEvent(telemetry=TurnTelemetrySummary(payload="hi")))
+
+        task = asyncio.create_task(publish())
+        events = [event async for event in client.stream("job-new")]
+        await task
+        return events
+
+    events = asyncio.run(asyncio.wait_for(scenario(), 5))
+    assert events[-1].telemetry.payload == "hi"
+
+
+def test_chat_store_attaches_to_a_job_started_elsewhere():
+    from visual_agent_forge.frontend.components.chat_ui.session_job_store import SessionJobStore
+    from visual_agent_forge.schemas.job_stream_event import StreamUpdateEvent
+
+    class FakeJobs:
+        async def stream(self, job_id):
+            yield StreamUpdateEvent(steps=[])
+            yield StopEvent(telemetry=TurnTelemetrySummary(payload="flow step result"))
+
+    class FakeApi:
+        jobs = FakeJobs()
+
+    async def scenario():
+        store = SessionJobStore(FakeApi())
+        seen = []
+        store.subscribe(lambda session_id, state: seen.append((state.status, state.final_answer)))
+        state = store.attach("flow-s", "job-1", "writer")
+        assert store.attach("flow-s", "job-2", "writer") is state  # one live job per session
+        assert store.get_active_job_for_session("flow-s").job_id == "job-1"
+        for _ in range(20):
+            await asyncio.sleep(0.01)
+        return store, seen
+
+    store, seen = asyncio.run(scenario())
+    assert seen[-1] == ("finished", "flow step result")
+    assert store.get_active_job_for_session("flow-s") is None  # cleaned up after the end

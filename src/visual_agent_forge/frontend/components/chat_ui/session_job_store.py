@@ -120,6 +120,22 @@ class SessionJobStore:
             self._notify(session_id, state)
             self._cleanup_job(session_id, state.job_id)
 
+    def attach(self, session_id: str, job_id: str, agent_id: str) -> JobState:
+        """Follows a job started elsewhere (a flow step, another tab) so the
+        chat shows it live. No-op if the session already has an active job."""
+        active = self.get_active_job_for_session(session_id)
+        if active is not None:
+            return active
+        state = JobState(job_id=job_id, session_id=session_id, agent_id=agent_id, status="running")
+        self._jobs[job_id] = state
+        self._session_active_job[session_id] = job_id
+        state.version += 1
+        self._notify(session_id, state)
+        task = asyncio.create_task(self._stream_worker(state))
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
+        return state
+
     async def _stream_worker(self, state: JobState):
         try:
             async for event in self.api_client.jobs.stream(state.job_id):

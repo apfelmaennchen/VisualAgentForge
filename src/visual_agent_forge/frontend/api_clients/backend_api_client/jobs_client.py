@@ -52,6 +52,20 @@ class JobsClient:
         except httpx.HTTPError as e:
             return None, f"Error cancelling job: {e}"
 
+    async def running_in_session(self, session_id: str) -> Tuple[Optional[dict], Optional[str]]:
+        """The newest running job of a session (e.g. an agent step of a flow),
+        or None. Returns (job, error); job has 'id', 'agent_id', 'session_id'."""
+        url = f"{self._base_url}/api/v1/jobs"
+        params = {"session_id": session_id, "status": "started", "limit": 1}
+        try:
+            res = await self._client.get(url, params=params, timeout=5.0)
+        except httpx.HTTPError as e:
+            return None, f"Error listing jobs: {e}"
+        if res.status_code != 200:
+            return None, f"Failed to list jobs ({res.status_code}): {res.text}"
+        jobs = res.json().get("jobs") or []
+        return (jobs[0] if jobs else None), None
+
     async def decide_approval(
         self, job_id: str, approval_id: str, approved: bool, comment: str | None = None
     ) -> Optional[str]:
