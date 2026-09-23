@@ -59,7 +59,7 @@ class FlowsClient:
                 detail = res.text
             return None, f"{detail} ({res.status_code})"
         try:
-            return parse(res.json()), None
+            return parse(res.json() if res.content else None), None
         except ValidationError as e:
             return None, f"Unexpected response: {e}"
 
@@ -91,6 +91,11 @@ class FlowsClient:
     async def get_run(self, execution_id: str) -> Result[FlowRunState]:
         return await self._call(
             "GET", f"/executions/{execution_id}", FlowRunState.model_validate
+        )
+
+    async def delete_run(self, execution_id: str) -> Result[bool]:
+        return await self._call(
+            "DELETE", f"/executions/{execution_id}", lambda _body: True
         )
 
     async def pause(self, execution_id: str) -> Result[FlowRunResponse]:

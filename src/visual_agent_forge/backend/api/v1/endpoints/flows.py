@@ -114,6 +114,15 @@ async def get_run(execution_id: str, project: CurrentProject) -> FlowRunState:
         raise _http_error(exc) from exc
 
 
+@router.delete("/executions/{execution_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_run(execution_id: str, project: CurrentProject) -> None:
+    """Removes a run from the run history (its session and jobs are kept)."""
+    try:
+        await manager.delete(project, execution_id)
+    except Exception as exc:
+        raise _http_error(exc) from exc
+
+
 @router.post("/executions/{execution_id}/pause", response_model=FlowRunResponse)
 async def pause_run(execution_id: str) -> FlowRunResponse:
     """Pauses the run after the currently executing top-level step."""

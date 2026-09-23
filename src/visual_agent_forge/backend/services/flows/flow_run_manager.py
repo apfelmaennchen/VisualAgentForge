@@ -178,6 +178,14 @@ class FlowRunManager:
         await self._launch(project, run, flow_config)
         return run
 
+    async def delete(self, project: ProjectContext, execution_id: str) -> None:
+        """Removes a finished/paused run from the history. The session with
+        the agent turns is not touched."""
+        if self.is_active(execution_id):
+            raise FlowRunConflict("Cancel the run before deleting it.")
+        if not await asyncio.to_thread(repo.delete_run, project.db_path, execution_id):
+            raise FlowRunNotFound(execution_id)
+
     def request_pause(self, execution_id: str) -> FlowRunState:
         active = self._active.get(execution_id)
         if not active:

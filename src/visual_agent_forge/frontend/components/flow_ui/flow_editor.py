@@ -158,10 +158,10 @@ class FlowEditor:
                 "w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden gap-0"
             ):
                 with ui.column().classes("w-full min-w-0 gap-2 p-2 items-stretch"):
-                    self.cards_box = ui.column().classes("w-full gap-2 p-0 items-stretch")
-                    # The file itself, for direct text editing when needed.
-                    # Kept outside cards_box: rebuilding the cards must never
-                    # replace the editor someone is typing in.
+                    # The file itself, for direct text editing when needed (on
+                    # top, like the documentation in run mode). Kept outside
+                    # cards_box: rebuilding the cards must never replace the
+                    # editor someone is typing in.
                     with ui.expansion(
                         f"flows/{self.flow.file_name}", icon="description", value=False
                     ).classes(
@@ -173,6 +173,7 @@ class FlowEditor:
                             line_wrapping=False,
                             on_change=self._on_source_change,
                         ).classes("w-full h-[60vh]")
+                    self.cards_box = ui.column().classes("w-full gap-2 p-0 items-stretch")
 
         ui.timer(0.4, self._apply_pending_source)
         self._rebuild_cards()
@@ -192,16 +193,26 @@ class FlowEditor:
 
     def _render_header(self) -> None:
         with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
-            with ui.row().classes("w-full gap-2 no-wrap"):
-                self._text_field(["name"], "Flow name", classes="flex-1")
-            self._text_field(["description"], "Description", classes="w-full")
-            ui.checkbox(
-                "Agents see the session history (earlier steps and runs in the same session)",
-                value=bool(self.doc.get(["session_history"])),
-                on_change=lambda e: self._set_structural(
-                    ["session_history"], True if e.value else None
-                ),
-            ).props("dense").classes("text-xs")
+            name = self._text_field(["name"], "Flow name", classes="w-full")
+            with name.add_slot("prepend"):
+                ui.icon("account_tree").classes("text-lg text-slate-500")
+            description = self._text_field(["description"], "Description", classes="w-full")
+            with description.add_slot("prepend"):
+                ui.icon("notes").classes("text-lg text-slate-500")
+            with ui.row().classes("w-full items-center gap-2 no-wrap pl-1"):
+                ui.icon("history").classes("text-lg text-slate-500")
+                ui.checkbox(
+                    "Agents see the chat history of the session",
+                    value=bool(self.doc.get(["session_history"])),
+                    on_change=lambda e: self._set_structural(
+                        ["session_history"], True if e.value else None
+                    ),
+                ).props("dense").classes("text-xs").tooltip(
+                    "session_history: true — agent steps also get the earlier messages "
+                    "of the session (previous steps and previous runs in the same "
+                    "session). Off: each agent step only sees its task prompt. "
+                    "Single agent steps can override this."
+                )
             self._header_errors = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
 
     def _render_step_list(self, steps: list[Any], parent: StepPath) -> None:
@@ -210,14 +221,12 @@ class FlowEditor:
                 self._render_step_card(step, parent + (index,), len(steps))
         # Looks like an empty, collapsed step card
         with ui.row().classes(
-            "w-full items-center gap-1 px-2 py-1 border-2 border-dashed border-slate-300 "
-            "rounded-lg bg-white/60 hover:border-sky-400 transition-colors"
+            "w-full items-center justify-center gap-1 px-2 py-1 border-2 border-dashed "
+            "border-slate-300 rounded-lg bg-white/60 hover:border-sky-400 transition-colors"
         ):
             ui.icon("add_circle_outline").classes("text-lg text-slate-400")
             label = "Add step" if not parent else "Add step to loop"
-            ui.label(label).classes(
-                "text-xs font-bold text-slate-500 flex-1"
-            )
+            ui.label(label).classes("text-xs font-bold text-slate-500 mr-2")
             for step_type in STEP_TYPES:
                 ui.button(
                     step_type,
@@ -311,9 +320,9 @@ class FlowEditor:
                         value_field = self._text_field(base + [key, name], None, classes="flex-1")
                         self._reference_picker(value_field, path)
                         ui.button(
-                            icon="close",
+                            icon="delete",
                             on_click=lambda b=base, k=key, n=name: self._set_structural(b + [k, n], None),
-                        ).props("flat round dense size=sm color=grey-6")
+                        ).props("flat round dense size=sm color=red").tooltip("Remove input")
                 with ui.row().classes("gap-1"):
                     ui.button(
                         "Add input", icon="add",

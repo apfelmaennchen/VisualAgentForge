@@ -195,3 +195,22 @@ def test_orphaned_running_run_is_reported_as_interrupted(env):
     state = call(app, "GET", "/flows/executions/orphan").json()
     assert state["status"] == "failed"
     assert "Interrupted" in state["error"]
+
+
+def test_delete_run(env):
+    app, manager, echo, project = env
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            echo.gate = asyncio.Event()
+            run_id = (await c.post("/flows/demo/run", json={})).json()["execution_id"]
+            while_running = await c.delete(f"/flows/executions/{run_id}")
+            echo.gate.set()
+            while manager.is_active(run_id):
+                await asyncio.sleep(0.01)
+            deleted = await c.delete(f"/flows/executions/{run_id}")
+            gone = await c.get(f"/flows/executions/{run_id}")
+            return while_running.status_code, deleted.status_code, gone.status_code
+
+    assert asyncio.run(scenario()) == (409, 204, 404)

@@ -39,6 +39,20 @@ def save_run(db_path: str | Path, run: FlowRunState, state_json: str) -> None:
         db.close()
 
 
+def delete_run(db_path: str | Path, execution_id: str) -> bool:
+    """Removes a run from the run history (its session and jobs stay)."""
+    db = get_session_by_path(db_path)
+    try:
+        row = db.get(FlowRun, execution_id)
+        if row is None:
+            return False
+        db.delete(row)
+        db.commit()
+        return True
+    finally:
+        db.close()
+
+
 def load_run(db_path: str | Path, execution_id: str) -> FlowRunState | None:
     db = get_session_by_path(db_path)
     try:

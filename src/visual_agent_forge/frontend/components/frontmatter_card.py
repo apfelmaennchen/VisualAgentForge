@@ -138,8 +138,6 @@ class FlexibleFrontmatterCard(ui.card):
                             new_value_mode=field.get('new_value_mode'),
                             on_change=lambda e, k=key: self._handle_select_change(k, e.value)
                         ).classes('w-64' if is_multiple else 'w-48')
-                        if field.get('new_value_mode'):
-                            self.inputs[key].props('use-chips hide-dropdown-icon')
 
                     elif f_type == 'checkbox':
                         self.inputs[key] = ui.checkbox(

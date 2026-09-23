@@ -102,6 +102,7 @@ class FlowUI:
         self.mode = "run"  # "run" | "edit"
         self.session_choice = NEW_SESSION
         self._run_sessions: dict[str, str] = {}  # execution_id -> session_id
+        self._run_select_guard = False
         self.editor: FlowEditor | None = None
 
         # UI references
@@ -209,11 +210,17 @@ class FlowUI:
             for r in runs or []
         }
         self._run_sessions = {r.execution_id: r.session_id for r in runs or []}
-        self.run_select.set_options(options)
+        # Setting options/value programmatically makes the select report a
+        # change; the guard keeps that echo from re-selecting runs
+        # (which ended in a select/echo ping-pong after deleting a run).
+        self._run_select_guard = True
+        try:
+            value = self.execution_id if self.execution_id in options else None
+            self.run_select.set_options(options, value=value)
+        finally:
+            self._run_select_guard = False
         if select_latest and options:
             await self._select_run(next(iter(options)))
-        elif self.execution_id in options:
-            self.run_select.set_value(self.execution_id)
         self._update_controls()
 
     async def _select_run(self, execution_id: str | None) -> None:
@@ -222,7 +229,11 @@ class FlowUI:
         self.execution_id = execution_id
         self._last_status = None
         if self.run_select and self.run_select.value != execution_id:
-            self.run_select.set_value(execution_id)
+            self._run_select_guard = True
+            try:
+                self.run_select.set_value(execution_id)
+            finally:
+                self._run_select_guard = False
 
         self._build_steps()
         if execution_id:
@@ -247,6 +258,35 @@ class FlowUI:
         self.execution_id = None  # force re-selection
         await self._refresh_runs()
         await self._select_run(execution_id)
+
+    async def delete_run(self) -> None:
+        view = self._view()
+        if not self.execution_id:
+            return
+        if view and view.run.status is FlowRunStatus.RUNNING:
+            ui.notify("Cancel the run before deleting it.", color="warning")
+            return
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[380px]"):
+            ui.label("Delete this run from the history?").classes("text-sm font-bold")
+            ui.label(
+                "Only the run record is removed. The session with the agents' "
+                "messages stays and can still be opened in the chat."
+            ).classes("text-xs text-slate-500")
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
+                ui.button("Delete", on_click=lambda: dialog.submit(True)).props("color=negative")
+        confirmed = await dialog
+        dialog.delete()
+        if not confirmed:
+            return
+        _, err = await self.api_client.flows.delete_run(self.execution_id)
+        if err:
+            ui.notify(f"Could not delete run: {err}", color="negative")
+            return
+        self.execution_id = None
+        self._build_steps()
+        await self._refresh_runs(select_latest=True)
+        self._dirty = True
 
     async def toggle_pause(self) -> None:
         view = self._view()
@@ -328,8 +368,8 @@ class FlowUI:
                         on_change=lambda e, k=key: self.inputs.__setitem__(k, e.value),
                     ).props("dense outlined").classes("flex-1 text-xs")
                     ui.button(
-                        icon="close", on_click=lambda k=key: self._remove_input(k)
-                    ).props("flat round dense size=sm color=grey-6")
+                        icon="delete", on_click=lambda k=key: self._remove_input(k)
+                    ).props("flat round dense size=sm color=red").tooltip("Remove input")
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
                 new_key = ui.input(placeholder="new input name").props("dense outlined").classes(
                     "w-1/3 text-xs font-mono"
@@ -613,6 +653,18 @@ class FlowUI:
         self._apply_mode()
 
     async def _on_run_changed(self, e: Any) -> None:
+        if self._run_select_guard:
+            return
+        if e.value is None or e.value not in (self.run_select.options or {}):
+            # Stale value echoed by the browser (e.g. a just deleted run); the
+            # selector cannot be cleared by the user. Show the actual run again.
+            if self.execution_id in (self.run_select.options or {}):
+                self._run_select_guard = True
+                try:
+                    self.run_select.set_value(self.execution_id)
+                finally:
+                    self._run_select_guard = False
+            return
         if e.value != self.execution_id:
             self.inputs = {}
             await self._select_run(e.value)
@@ -701,9 +753,13 @@ class FlowUI:
 
                 self.run_select = ui.select(
                     options={}, label="Run", on_change=self._on_run_changed
-                ).props("dense options-dense outlined bg-white clearable").classes(
+                ).props("dense options-dense outlined bg-white").classes(
                     "flex-1 min-w-[150px]"
                 )
+                with self.run_select.add_slot("append"):
+                    ui.button(icon="delete", on_click=self.delete_run).props(
+                        "flat round dense size=sm color=red"
+                    ).tooltip("Delete this run from the history").on("click.stop", lambda: None)
                 with ui.row().classes(
                     "items-center gap-0.5 bg-white border border-slate-300 rounded-md p-1 "
                     "shadow-xs flex-none"
@@ -723,7 +779,7 @@ class FlowUI:
                 # label toggles the box like a regular checkbox label
                 with ui.row().classes("items-center gap-1 no-wrap flex-none"):
                     step_label = ui.label("Step\nmode").classes(
-                        "text-[11px] text-slate-600 leading-tight text-right "
+                        "text-[11px] text-slate-600 leading-tight text-left "
                         "whitespace-pre-line cursor-pointer select-none"
                     )
                     self.step_mode = ui.checkbox().props("dense").tooltip(
