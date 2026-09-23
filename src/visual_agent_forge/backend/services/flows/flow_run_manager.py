@@ -24,7 +24,11 @@ from visual_agent_forge.backend.services.flows import flow_run_repository as rep
 from visual_agent_forge.backend.services.flows.flow_executor_service import (
     FlowExecutorService,
 )
+from visual_agent_forge.backend.services.flows.step_handlers.hitl_handler import (
+    validate_answer,
+)
 from visual_agent_forge.schemas.flow_runs import (
+    FlowInputRequest,
     FlowRestartRequest,
     FlowRunRequest,
     FlowRunState,
@@ -34,6 +38,7 @@ from visual_agent_forge.schemas.flow_runs import (
     FlowStepEvent,
     FlowStopEvent,
     StepRunState,
+    StepRunStatus,
     utc_now,
 )
 from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
@@ -46,6 +51,10 @@ class FlowRunNotFound(Exception):
 
 class FlowRunConflict(Exception):
     """The requested action is not possible in the run's current state."""
+
+
+class FlowInputInvalid(Exception):
+    """A submitted HITL answer does not match the step's form."""
 
 
 class FlowCheckFailed(Exception):
@@ -191,6 +200,29 @@ class FlowRunManager:
 
         run.top_level_steps = step_ids
         run.purge_from(index)
+        await self._launch(project, run, flow_config)
+        return run
+
+    async def submit_input(
+        self, project: ProjectContext, execution_id: str, request: FlowInputRequest
+    ) -> FlowRunState:
+        """Stores a human answer as the result of an awaiting step and
+        continues the run (the step is then replayed as completed)."""
+        run = await self._get_inactive(project, execution_id)
+        if run.status is not FlowRunStatus.AWAITING_INPUT:
+            raise FlowRunConflict(f"Run is {run.status.value}, not awaiting input.")
+        state = run.steps.get(request.path)
+        if state is None or state.status is not StepRunStatus.AWAITING_INPUT or state.request is None:
+            raise FlowRunConflict(f"Step '{request.path}' is not awaiting input.")
+        try:
+            answer = validate_answer(state.request.get("form") or [], request.values)
+        except ValueError as exc:
+            raise FlowInputInvalid(str(exc)) from exc
+
+        state.result = answer
+        state.status = StepRunStatus.COMPLETED
+        state.finished_at = utc_now()
+        flow_config = await self._load_flow(project, run.flow_id)
         await self._launch(project, run, flow_config)
         return run
 

@@ -4,7 +4,13 @@ Visual Agent Forge - Step Runner
 Runs a single flow step with full state bookkeeping: creates/updates its
 StepRunState, resolves inputs, dispatches to the handler, records the result
 or error and notifies the listener. Used for top-level steps by the executor
-and for nested steps by container handlers (loop, later condition/sub-flow).
+and for nested steps by container handlers (loop, condition).
+
+Replay: a step whose state is already COMPLETED is not executed again; its
+stored result is reused. This is what makes resuming cheap and safe: after a
+failure, a pause or a human answer, the container step (loop, condition)
+runs again, but only its unfinished children do real work. Restarting from a
+step removes the states first (FlowRunState.purge_from).
 """
 
 from __future__ import annotations
@@ -28,6 +34,15 @@ if TYPE_CHECKING:
     from visual_agent_forge.backend.services.flows.step_handlers.dispatcher import (
         NodeDispatcher,
     )
+
+
+class AwaitingInputError(Exception):
+    """A step waits for a human answer (HITL). Not a failure: the run stops
+    with status awaiting_input and continues once the answer is submitted."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        super().__init__(f"Step '{path}' awaits input")
 
 
 class StepFailedError(Exception):
@@ -56,7 +71,12 @@ async def run_step(
     after the step has been marked as cancelled.
     """
     path = context.path_for(step.id)
-    state = context.run.steps.get(path) or StepRunState(
+    existing = context.run.steps.get(path)
+    if existing is not None and existing.status is StepRunStatus.COMPLETED:
+        context.scope_results[step.id] = existing.result
+        return existing.result
+
+    state = existing or StepRunState(
         path=path,
         step_id=step.id,
         step_type=step.type.value,
@@ -69,6 +89,7 @@ async def run_step(
     state.inputs = None
     state.result = None
     state.error = None
+    state.request = None
     state.started_at = utc_now()
     state.finished_at = None
     context.run.steps[path] = state
@@ -93,6 +114,11 @@ async def run_step(
         state.finished_at = utc_now()
         await context.notify_step(state)
         raise
+    except AwaitingInputError:
+        # The HITL step itself or a step nested in this container waits.
+        state.status = StepRunStatus.AWAITING_INPUT
+        await context.notify_step(state)
+        raise
     except StepFailedError as exc:
         # A nested step failed; mark this container step failed as well but
         # keep reporting the innermost path.
@@ -110,6 +136,20 @@ async def run_step(
     context.scope_results[step.id] = result
     await context.notify_step(state)
     return result
+
+
+async def run_step_sequence(
+    dispatcher: NodeDispatcher,
+    input_resolver: InputResolverService,
+    steps: list[FlowStep],
+    context: FlowExecutionContext,
+) -> Any:
+    """Runs a block of steps (loop body, condition branch) one after another
+    in the given context and returns the last result."""
+    last_result: Any = None
+    for index, step in enumerate(steps):
+        last_result = await run_step(dispatcher, input_resolver, step, index, context)
+    return last_result
 
 
 def _mark_failed(state: StepRunState, exc: BaseException) -> None:

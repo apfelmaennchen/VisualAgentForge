@@ -24,7 +24,8 @@ from visual_agent_forge.backend.services.flows.step_handlers.base import (
     FlowExecutionContext,
 )
 from visual_agent_forge.backend.services.flows.step_handlers.step_runner import (
-    run_step,
+    AwaitingInputError,
+    run_step_sequence,
 )
 from visual_agent_forge.schemas.flows import FlowStep
 
@@ -44,6 +45,9 @@ class LoopStepHandler(BaseStepHandler):
     - Iterations see the flow's results/inputs but cannot overwrite them.
     - concurrency > 1 runs iterations in parallel (asyncio.Semaphore); if one
       iteration fails, the remaining ones are cancelled (asyncio.TaskGroup).
+    - An iteration that reaches a HITL step waits; the other iterations
+      still run, then the loop (and the run) waits for input. On resume,
+      completed iterations are replayed from their stored results.
     - output_mode 'all' returns the list of iteration results, 'last_only'
       only the last one.
     """
@@ -105,16 +109,16 @@ class LoopStepHandler(BaseStepHandler):
                 scope_inputs=iteration_inputs,
             )
 
-            last_result: Any = None
-            for sub_index, sub_step in enumerate(sub_steps):
-                last_result = await run_step(
-                    self.dispatcher,
-                    self.input_resolver,
-                    sub_step,
-                    sub_index,
-                    iter_context,
+            try:
+                return await run_step_sequence(
+                    self.dispatcher, self.input_resolver, sub_steps, iter_context
                 )
-            return last_result
+            except AwaitingInputError as exc:
+                # The other iterations keep working; the loop waits at the end.
+                waiting.append(exc)
+                return None
+
+        waiting: list[AwaitingInputError] = []
 
         if concurrency > 1:
             semaphore = asyncio.Semaphore(concurrency)
@@ -139,6 +143,8 @@ class LoopStepHandler(BaseStepHandler):
                 await _execute_iteration(i, item) for i, item in enumerate(items)
             ]
 
+        if waiting:
+            raise waiting[0]
         if step.output_mode == "last_only":
             return results[-1] if results else None
         return results
@@ -165,12 +171,10 @@ class LoopStepHandler(BaseStepHandler):
 
         # Evaluate Jinja expressions such as "{{ steps.generate_topics }}"
         if isinstance(raw_items, str) and "{{" in raw_items:
-            jinja_context = {
-                "steps": context.scope_results,
-                "inputs": context.scope_inputs,
-                **context.scope_inputs,
-            }
-            raw_items = self.input_resolver._resolve_value(raw_items, jinja_context)
+            jinja_context = self.input_resolver.build_context(
+                context.scope_results, context.scope_inputs
+            )
+            raw_items = self.input_resolver.resolve_value(raw_items, jinja_context, "over")
 
         # Parse stringified lists rendered by Jinja (e.g. "['a', 'b']")
         if isinstance(raw_items, str):

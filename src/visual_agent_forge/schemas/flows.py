@@ -16,7 +16,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 
 class StepType(str, Enum):
@@ -24,6 +24,40 @@ class StepType(str, Enum):
     SCRIPT = "script"
     CONDITION = "condition"
     LOOP = "loop"
+    HITL = "hitl"
+
+
+class FormFieldType(str, Enum):
+    TEXT = "text"
+    TEXTAREA = "textarea"
+    NUMBER = "number"
+    BOOL = "bool"
+    CHOICE = "choice"
+
+
+class FormField(BaseModel):
+    """One field of a human-in-the-loop form."""
+
+    name: str = Field(..., description="Key of the value in the step result")
+    type: FormFieldType = FormFieldType.TEXT
+    label: str | None = Field(default=None, description="Shown above the field (default: name)")
+    options: list[str] = Field(
+        default_factory=list, description="Choices ('choice' fields only)"
+    )
+    default: Any = Field(
+        default=None,
+        description="Pre-filled value; may be a template, e.g. '{{ steps.draft }}' "
+        "to let the reviewer edit a draft",
+    )
+    required: bool = Field(
+        default=True, description="Must be filled in ('bool' fields are never empty)"
+    )
+
+    @model_validator(mode="after")
+    def validate_choice(self) -> FormField:
+        if self.type is FormFieldType.CHOICE and not self.options:
+            raise ValueError(f"Choice field '{self.name}' requires 'options'.")
+        return self
 
 
 class FlowStep(BaseModel):
@@ -62,9 +96,36 @@ class FlowStep(BaseModel):
     )
 
     # --- Control Flow Requirements (Condition / Loop) ---
-    condition_expr: str | None = Field(
+    condition: str | None = Field(
         default=None,
-        description="Jinja2 or Python expression evaluating to bool (required for 'condition' steps)",
+        validation_alias=AliasChoices("condition", "condition_expr"),
+        description="Condition steps: expression on earlier results, e.g. "
+        "\"steps.classify.category == 'invoice'\" ({{ }} optional)",
+    )
+    then_steps: list[FlowStep] | None = Field(
+        default=None,
+        validation_alias=AliasChoices("then", "then_steps"),
+        description="Condition steps: executed if the condition is true (YAML key 'then')",
+    )
+    else_steps: list[FlowStep] | None = Field(
+        default=None,
+        validation_alias=AliasChoices("else", "else_steps"),
+        description="Condition steps: executed if the condition is false (YAML key 'else')",
+    )
+
+    # --- Human-in-the-loop ---
+    message: str | None = Field(
+        default=None,
+        description="HITL steps: text shown to the reviewer (template)",
+    )
+    show: Any | None = Field(
+        default=None,
+        description="HITL steps: what to review, e.g. '{{ steps.draft }}'",
+    )
+    form: list[FormField] | None = Field(
+        default=None,
+        description="HITL steps: fields the reviewer fills in; the step result is "
+        "a dict of their values (no form = just 'Continue')",
     )
 
     # Loop Target Expressions & Aliases
@@ -154,10 +215,19 @@ class FlowStep(BaseModel):
                 raise ValueError(f"Script step '{self.id}' requires 'script'.")
 
         elif self.type == StepType.CONDITION:
-            if not self.condition_expr:
+            if not self.condition:
+                raise ValueError(f"Condition step '{self.id}' requires 'condition'.")
+            if not self.then_steps and not self.else_steps:
                 raise ValueError(
-                    f"Condition step '{self.id}' requires 'condition_expr'."
+                    f"Condition step '{self.id}' requires 'then' and/or 'else' steps."
                 )
+
+        elif self.type == StepType.HITL:
+            if not self.message:
+                raise ValueError(f"HITL step '{self.id}' requires a 'message'.")
+            names = [f.name for f in self.form or []]
+            if len(names) != len(set(names)):
+                raise ValueError(f"HITL step '{self.id}' has duplicate form field names.")
 
         elif self.type == StepType.LOOP:
             target = self.loop_over or self.over or self.items

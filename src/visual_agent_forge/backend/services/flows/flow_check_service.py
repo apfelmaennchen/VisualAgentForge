@@ -18,6 +18,10 @@ What is checked, mirroring the runtime behaviour:
   - {{ steps.<id>.<field> }} is compared with the task's output_schema
   - {{ inputs.<name> }} / bare names: when run inputs are given they must be
     provided; bare names may also be loop variables
+- condition steps: the condition's references; both branches are checked
+  like a nested block (branch results are not visible after the condition)
+- HITL steps: references in message, show and form defaults; later
+  {{ steps.<hitl>.<field> }} are compared with the form fields
 - Jinja syntax errors
 """
 
@@ -101,6 +105,23 @@ class FlowChecker:
                     # Loop inputs are part of every iteration's variables
                     inner.loop_vars |= set((step.inputs or {}).keys())
                     self._check_steps(step.steps, path, inner)
+            elif step.type.value == "condition":
+                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}))
+                self._check_value(_as_expression(step.condition), step, path, "condition", own)
+                # Branch steps are addressed like nested steps: [i, 0] = then,
+                # [i, 1] = else, then the index inside the branch.
+                for branch_index, branch in enumerate((step.then_steps, step.else_steps)):
+                    if branch:
+                        inner = _Scope(earlier_steps=dict(visible), loop_vars=set(own.loop_vars))
+                        self._check_steps(branch, path + (branch_index,), inner)
+            elif step.type.value == "hitl":
+                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}))
+                self._check_value(step.message, step, path, "message", own)
+                self._check_value(step.show, step, path, "show", own)
+                for form_field in step.form or []:
+                    self._check_value(
+                        form_field.default, step, path, f"form.{form_field.name}", own
+                    )
 
             visible[step.id] = step
 
@@ -236,7 +257,9 @@ class FlowChecker:
 
     def _output_fields(self, step: FlowStep) -> set[str] | None:
         """Fields of a step's structured result, if known (agent task with an
-        object output_schema)."""
+        object output_schema, or a HITL form)."""
+        if step.type.value == "hitl":
+            return {f.name for f in step.form or []}
         if step.type.value != "agent":
             return None
         task = self._task(step.task_id)
@@ -247,6 +270,13 @@ class FlowChecker:
 
 
 _DICT_METHODS = {"items", "keys", "values", "get"}
+
+
+def _as_expression(value: str | None) -> str | None:
+    """Conditions may be written with or without {{ }}."""
+    if value is None or "{{" in value:
+        return value
+    return "{{ " + value + " }}"
 
 
 def _template_variables(template: str) -> list[str]:

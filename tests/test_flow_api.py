@@ -128,7 +128,7 @@ def test_stream_of_finished_run_is_snapshot_plus_stop(env):
     async def scenario():
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
-            run_id = (await c.post("/flows/demo/run", json={"skip_checks": True})).json()["execution_id"]
+            run_id = (await c.post("/flows/demo/run", json={"inputs": {"topic": "x"}, "skip_checks": True})).json()["execution_id"]
             while manager.is_active(run_id):
                 await asyncio.sleep(0.01)
             return parse_sse((await c.get(f"/flows/executions/{run_id}/stream")).text)
@@ -153,7 +153,7 @@ def test_failure_resume_restart_and_cancel(env):
                 raise AssertionError("run did not finish")
 
             echo.fail_paths = {"second"}
-            run_id = (await c.post("/flows/demo/run", json={"skip_checks": True})).json()["execution_id"]
+            run_id = (await c.post("/flows/demo/run", json={"inputs": {"topic": "x"}, "skip_checks": True})).json()["execution_id"]
             failed = await wait_idle(run_id)
 
             echo.fail_paths = set()
@@ -169,7 +169,7 @@ def test_failure_resume_restart_and_cancel(env):
             restarted_calls = [p for p, _ in echo.calls]
 
             echo.gate = asyncio.Event()
-            run2 = (await c.post("/flows/demo/run", json={"skip_checks": True})).json()["execution_id"]
+            run2 = (await c.post("/flows/demo/run", json={"inputs": {"topic": "x"}, "skip_checks": True})).json()["execution_id"]
             await asyncio.sleep(0.05)
             cancelled = (await c.post(f"/flows/executions/{run2}/cancel")).json()
             cancelled_state = await wait_idle(run2)
@@ -204,7 +204,7 @@ def test_delete_run(env):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
             echo.gate = asyncio.Event()
-            run_id = (await c.post("/flows/demo/run", json={"skip_checks": True})).json()["execution_id"]
+            run_id = (await c.post("/flows/demo/run", json={"inputs": {"topic": "x"}, "skip_checks": True})).json()["execution_id"]
             while_running = await c.delete(f"/flows/executions/{run_id}")
             echo.gate.set()
             while manager.is_active(run_id):
@@ -214,3 +214,95 @@ def test_delete_run(env):
             return while_running.status_code, deleted.status_code, gone.status_code
 
     assert asyncio.run(scenario()) == (409, 204, 404)
+
+
+HITL_FLOW_MD = """---
+name: Review
+steps:
+  - id: draft
+    type: agent
+    agent_id: a
+    task_id: t
+    inputs:
+      text: "Draft about {{ topic }}"
+  - id: review
+    type: hitl
+    message: "Please review the draft about {{ topic }}."
+    show: "{{ steps.draft }}"
+    form:
+      - name: decision
+        type: choice
+        options: [approve, reject]
+      - name: text
+        type: textarea
+        default: "{{ steps.draft.text }}"
+      - name: urgent
+        type: bool
+        required: false
+  - id: route
+    type: condition
+    condition: "steps.review.decision == 'approve'"
+    then:
+      - id: send
+        type: agent
+        agent_id: a
+        task_id: t
+        inputs:
+          body: "{{ steps.review.text }}"
+---
+"""
+
+
+def test_hitl_waits_validates_and_continues(env):
+    app, manager, echo, project = env
+    (project.path / "flows" / "review.md").write_text(HITL_FLOW_MD, encoding="utf-8")
+
+    async def wait_idle(run_id):
+        while manager.is_active(run_id):
+            await asyncio.sleep(0.01)
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            run_id = (await c.post(
+                "/flows/review/run", json={"inputs": {"topic": "tesa"}, "skip_checks": True}
+            )).json()["execution_id"]
+            await wait_idle(run_id)
+            waiting = (await c.get(f"/flows/executions/{run_id}")).json()
+
+            # resume is not the way to continue; wrong answers are rejected
+            resume = await c.post(f"/flows/executions/{run_id}/resume")
+            bad_choice = await c.post(f"/flows/executions/{run_id}/input", json={
+                "path": "review", "values": {"decision": "maybe", "text": "x"}})
+            unknown = await c.post(f"/flows/executions/{run_id}/input", json={
+                "path": "review", "values": {"decision": "approve", "text": "x", "oops": 1}})
+            wrong_path = await c.post(f"/flows/executions/{run_id}/input", json={
+                "path": "draft", "values": {}})
+
+            ok = await c.post(f"/flows/executions/{run_id}/input", json={
+                "path": "review", "values": {"decision": "approve", "text": "Edited", "urgent": "true"}})
+            await wait_idle(run_id)
+            done = (await c.get(f"/flows/executions/{run_id}")).json()
+            return waiting, resume, bad_choice, unknown, wrong_path, ok, done
+
+    waiting, resume, bad_choice, unknown, wrong_path, ok, done = asyncio.run(scenario())
+
+    assert waiting["status"] == "awaiting_input"
+    step = waiting["steps"]["review"]
+    assert step["status"] == "awaiting_input"
+    assert step["request"]["message"] == "Please review the draft about tesa."
+    assert step["request"]["show"] == {"step": "draft", "text": "Draft about tesa"}
+    assert step["request"]["form"][1]["default"] == "Draft about tesa"
+    assert "route" not in waiting["steps"]
+
+    assert resume.status_code == 409
+    assert bad_choice.status_code == 422 and "approve" in bad_choice.json()["detail"]
+    assert unknown.status_code == 422 and "oops" in unknown.json()["detail"]
+    assert wrong_path.status_code == 409
+
+    assert ok.status_code == 202
+    assert done["status"] == "completed"
+    assert done["results"]["review"] == {"decision": "approve", "text": "Edited", "urgent": True}
+    assert done["steps"]["route.then.send"]["inputs"] == {"body": "Edited"}
+    # the draft was not produced twice
+    assert [c[0] for c in echo.calls] == ["draft", "route.then.send"]

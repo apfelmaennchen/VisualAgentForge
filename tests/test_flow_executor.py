@@ -133,10 +133,10 @@ def test_loop_paths_sessions_and_results(tmp_path, concurrency):
 
     assert run.status is FlowRunStatus.COMPLETED
     assert [r["topic"] for r in run.results["loop"]] == ["x", "y", "z"]
-    assert run.steps["loop[1].research"].inputs == {"topic": "y", "n": "2"}
+    assert run.steps["loop[1].research"].inputs == {"topic": "y", "n": 2}
     assert run.steps["loop[2].research"].session_id == "sess/loop_2"
     assert "research" not in run.results  # iteration results stay in their scope
-    assert run.results["summary"]["data"] == "3"
+    assert run.results["summary"]["data"] == 3
 
 
 def test_loop_failure_reports_innermost_path(tmp_path):

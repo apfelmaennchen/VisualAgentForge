@@ -34,12 +34,14 @@ from pydantic import ValidationError
 from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
 from visual_agent_forge.backend.services.flows.flow_run_manager import (
     FlowCheckFailed,
+    FlowInputInvalid,
     FlowRunConflict,
     FlowRunNotFound,
     flow_channel,
     flow_run_manager,
 )
 from visual_agent_forge.schemas.flow_runs import (
+    FlowInputRequest,
     FlowRestartRequest,
     FlowRunRequest,
     FlowRunResponse,
@@ -79,6 +81,8 @@ def _http_error(exc: Exception) -> HTTPException:
                 "problems": [p.model_dump() for p in exc.problems],
             },
         )
+    if isinstance(exc, FlowInputInvalid):
+        return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
     if isinstance(exc, FlowRunConflict):
         return HTTPException(status.HTTP_409_CONFLICT, detail=str(exc))
     if isinstance(exc, FlowLoaderError):
@@ -198,6 +202,22 @@ async def restart_run(
     """Forgets the results from the given top-level step on and runs again from there."""
     try:
         return _response(await manager.restart(project, execution_id, req))
+    except Exception as exc:
+        raise _http_error(exc) from exc
+
+
+@router.post(
+    "/executions/{execution_id}/input",
+    response_model=FlowRunResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def submit_input(
+    execution_id: str, req: FlowInputRequest, project: CurrentProject
+) -> FlowRunResponse:
+    """Answers a step that awaits input (HITL) and continues the run.
+    422 if the values do not match the step's form."""
+    try:
+        return _response(await manager.submit_input(project, execution_id, req))
     except Exception as exc:
         raise _http_error(exc) from exc
 

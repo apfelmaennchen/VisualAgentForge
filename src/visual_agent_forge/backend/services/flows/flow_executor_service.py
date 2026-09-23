@@ -35,10 +35,17 @@ from visual_agent_forge.backend.services.flows.step_handlers import (
     NodeDispatcher,
     ScriptStepHandler,
 )
+from visual_agent_forge.backend.services.flows.step_handlers.condition_handler import (
+    ConditionStepHandler,
+)
+from visual_agent_forge.backend.services.flows.step_handlers.hitl_handler import (
+    HitlStepHandler,
+)
 from visual_agent_forge.backend.services.flows.step_handlers.loop_handler import (
     LoopStepHandler,
 )
 from visual_agent_forge.backend.services.flows.step_handlers.step_runner import (
+    AwaitingInputError,
     StepFailedError,
     run_step,
 )
@@ -71,7 +78,7 @@ class FlowExecutorService:
         self._register_default_handlers()
 
     def _register_default_handlers(self) -> None:
-        """Registers built-in step handlers for AGENT, SCRIPT and LOOP steps."""
+        """Registers the built-in step handlers."""
         self.dispatcher.register_handler(StepType.AGENT, AgentStepHandler())
         self.dispatcher.register_handler(
             StepType.SCRIPT,
@@ -83,6 +90,16 @@ class FlowExecutorService:
                 dispatcher=self.dispatcher,
                 input_resolver=self.input_resolver,
             ),
+        )
+        self.dispatcher.register_handler(
+            StepType.CONDITION,
+            ConditionStepHandler(
+                dispatcher=self.dispatcher,
+                input_resolver=self.input_resolver,
+            ),
+        )
+        self.dispatcher.register_handler(
+            StepType.HITL, HitlStepHandler(input_resolver=self.input_resolver)
         )
 
     def register_custom_handler(
@@ -104,6 +121,8 @@ class FlowExecutorService:
 
         - A failing step sets the run to FAILED; current_index stays on that
           step, so resuming retries it.
+        - A HITL step sets the run to AWAITING_INPUT and returns; after the
+          answer is stored, execute() is called again and continues there.
         - Pausing (auto_pause_after_step or pause_requested()) takes effect
           between top-level steps.
         - Cancellation (asyncio.CancelledError, e.g. from task.cancel()) marks
@@ -150,6 +169,11 @@ class FlowExecutorService:
             logger.info(f"Flow run '{run.execution_id}' cancelled.")
             await self._set_status(context, FlowRunStatus.CANCELLED)
             raise
+
+        except AwaitingInputError as exc:
+            logger.info(f"Flow run '{run.execution_id}' awaits input at '{exc.path}'.")
+            await self._set_status(context, FlowRunStatus.AWAITING_INPUT)
+            return run
 
         except StepFailedError as exc:
             # A failing step is an expected outcome (bad input, script error,

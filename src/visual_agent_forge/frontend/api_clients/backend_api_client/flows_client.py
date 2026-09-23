@@ -9,6 +9,7 @@ import httpx
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from visual_agent_forge.schemas.flow_runs import (
+    FlowInputRequest,
     FlowRestartRequest,
     FlowRunRequest,
     FlowRunResponse,
@@ -150,6 +151,17 @@ class FlowsClient:
         return await self._call(
             "POST",
             f"/executions/{execution_id}/restart",
+            FlowRunResponse.model_validate,
+            json=request,
+        )
+
+    async def submit_input(
+        self, execution_id: str, request: FlowInputRequest
+    ) -> Result[FlowRunResponse]:
+        """Answers a step that awaits input; the run continues."""
+        return await self._call(
+            "POST",
+            f"/executions/{execution_id}/input",
             FlowRunResponse.model_validate,
             json=request,
         )

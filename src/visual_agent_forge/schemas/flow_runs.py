@@ -14,6 +14,7 @@ Every executed step has a path that is unique within the run:
 
 - top-level step:          "summarize"
 - step inside a loop body: "research_loop[2].websearch"  (iteration index 0-based)
+- step inside a condition branch: "route.then.draft" / "route.else.notify"
 
 Paths are the key of FlowRunState.steps, are used in stream events and are
 what the UI and restart logic address.
@@ -47,12 +48,14 @@ class FlowRunStatus(str, Enum):
 
     @property
     def can_resume(self) -> bool:
+        # A run awaiting input continues through POST .../input instead.
         return self in (FlowRunStatus.PAUSED, FlowRunStatus.FAILED)
 
 
 class StepRunStatus(str, Enum):
     PENDING = "pending"
     RUNNING = "running"
+    AWAITING_INPUT = "awaiting_input"
     COMPLETED = "completed"
     FAILED = "failed"
     CANCELLED = "cancelled"
@@ -84,6 +87,11 @@ class StepRunState(BaseModel):
     )
     result: Any = None
     error: str | None = None
+    request: dict[str, Any] | None = Field(
+        default=None,
+        description="HITL steps: what the reviewer sees, rendered when the step "
+        "was reached: {'message': str, 'show': Any, 'form': [FormField dicts]}",
+    )
     attempt: int = 0
     started_at: datetime | None = None
     finished_at: datetime | None = None
@@ -179,6 +187,13 @@ class FlowRestartRequest(BaseModel):
 
     step_id: str | None = None
     step_index: int | None = None
+
+
+class FlowInputRequest(BaseModel):
+    """Answer for a step that awaits input; the run continues afterwards."""
+
+    path: str = Field(..., description="Path of the awaiting step")
+    values: dict[str, Any] = Field(default_factory=dict)
 
 
 class FlowRunResponse(BaseModel):

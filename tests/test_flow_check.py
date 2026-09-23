@@ -170,3 +170,64 @@ def test_run_is_blocked_before_any_step(project, monkeypatch):
     assert [p["message"] for p in detail["problems"]] == ["Flow input 'language' is not provided."]
     assert runs.json() == []  # nothing was started
     assert [p["severity"] for p in check.json()["problems"]] == ["error"]
+
+
+FLOW_BRANCHES = """---
+name: Branches
+steps:
+  - id: search
+    type: agent
+    agent_id: a
+    task_id: search
+    inputs:
+      topic: x
+      language: de
+  - id: route
+    type: condition
+    condition: "steps.search.sumary != ''"
+    then:
+      - id: review
+        type: hitl
+        message: "Check {{ steps.search.summary }}"
+        form:
+          - name: decision
+            type: choice
+            options: [approve, reject]
+    else:
+      - id: late
+        type: script
+        script: shout
+        inputs:
+          text: "{{ steps.review.decision }}"
+  - id: after
+    type: script
+    script: shout
+    inputs:
+      text: "{{ steps.review }}"
+---
+
+```python
+def shout(text, suffix="!"):
+    return text.upper() + suffix
+```
+"""
+
+
+def test_condition_and_hitl_references(project):
+    found = problems(project, FLOW_BRANCHES)
+    # condition: unknown output field is a hint
+    assert any(p[1] == "route" and p[2] == "condition" and "sumary" in p[3] for p in found)
+    # else branch cannot see the then branch; after the condition no branch step is visible
+    assert any(p[1] == "late" and "steps.review" in p[3] for p in found)
+    assert any(p[1] == "after" and "steps.review" in p[3] for p in found)
+    assert not [p for p in found if p[1] == "review"]
+
+
+def test_hitl_form_fields_are_output_fields(project):
+    text = FLOW_BRANCHES.replace("steps.search.sumary", "steps.search.summary")
+    text = text.replace('text: "{{ steps.review }}"', 'text: "{{ steps.route.decison }}"')
+    flow = FlowLoaderService().load_flow_from_text(text, "f")
+    # route's result is not typed (last branch result); hitl field names are
+    hitl = flow.steps[1].then_steps[0]
+    from visual_agent_forge.backend.services.flows.flow_check_service import FlowChecker
+    assert FlowChecker(flow, project, None)._output_fields(hitl) == {"decision"}
