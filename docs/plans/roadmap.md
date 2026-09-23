@@ -67,8 +67,8 @@ Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
    completed steps on resume.
 2. **M2 rest:** declared flow `inputs:` with a start form, sub-flow node,
    loop error policy.
-3. **M3 rest:** edit inputs & retry, skip with manual result, and an optional
-   **approval gate per tool** (e.g. `smtp_send`) that reuses the HITL form.
+3. **M3 rest:** edit inputs & retry, skip with manual result. (✅ Approval
+   gate per tool is done, see B.)
 4. **M5 Dynamic sub-flows** (later).
 
 ### B. Tool review and hardening — done
@@ -98,8 +98,9 @@ Follow-ups:
    (part of the knowledge/RAG review, E).
 3. Verify the OSM tools against the live services (Nominatim, FOSSGIS
    routing); the sandbox could not reach them.
-4. Approval gate for sensitive tools (A/M3): flag in `@ollama_tool`,
-   waiting in `ToolExecutor`, no orchestrator change needed.
+4. ✅ Approval gate for sensitive tools: `@ollama_tool(requires_approval=...)`,
+   per-agent `approval_required` / `auto_approve`, waiting in the job worker,
+   approval card in chat and flow run view, decision kept in the history.
 
 ### C. CLI for headless runs
 
@@ -195,7 +196,7 @@ client report, research brief, mail triage).
 | 1 | ✅ B Tool review (path safety, robustness, tests) | Security; small, clear scope |
 | 2 | ✅ Conditions + HITL; next: declared flow inputs | Unblocks real flows and the CLI's `--input` |
 | 3 | C CLI (`flow run/check`, `knowledge reindex`) | Scheduled runs without a scheduler |
-| 4 | A/M3 tool approval gate (HITL itself is done) | Needed before unattended runs send mails or call APIs |
+| 4 | ✅ A/M3 tool approval gate | Needed before unattended runs send mails or call APIs |
 | 5 | D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
 | 6 | D.2 Knowledge UI | Makes the RAG system visible and tunable |
 | 7 | F Audit trail | Builds on runs, HITL and RAG provenance |

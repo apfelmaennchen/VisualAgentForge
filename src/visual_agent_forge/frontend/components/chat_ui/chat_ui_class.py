@@ -8,6 +8,7 @@ from nicegui import Client, ui
 
 from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
 from visual_agent_forge.frontend.components.chat_ui.file_staging import FileStaging
+from visual_agent_forge.frontend.components.approval_card import ApprovalCard
 from visual_agent_forge.frontend.components.chat_ui.render_message_step import render_message_step
 from visual_agent_forge.frontend.components.chat_ui.render_telemetry import render_extended_telemetry
 from visual_agent_forge.frontend.components.event_bus import bus
@@ -387,6 +388,11 @@ class ChatUI:
             else:
                 self._pending_finalize = False
 
+    async def _decide_approval(
+        self, job_id: str, approval_id: str, approved: bool, comment: str | None
+    ) -> str | None:
+        return await self.api_client.jobs.decide_approval(job_id, approval_id, approved, comment)
+
     def _render_live_job(self, active_job: JobState | None) -> None:
         """Renders the running job INCREMENTALLY into its own persistent
         container — unlike _render_messages(), nothing is thrown away and
@@ -457,6 +463,13 @@ class ChatUI:
                 # as "thinking_live" — without normalisation they would hit the
                 # (None, None) fallback and not be rendered at all.
                 raw_type = str(step_data.get("type", "thinking")).lower()
+                if raw_type == "approval":
+                    with self._live_steps_container:
+                        card = ApprovalCard(step_data, self._decide_approval)
+                    self._live_rendered_steps.append(
+                        {"exp": None, "md": None, "type": raw_type, "last_text": None, "card": card}
+                    )
+                    continue
                 normalized_step = step_data
                 if raw_type == "thinking_live":
                     normalized_step = dict(step_data)
@@ -480,6 +493,9 @@ class ChatUI:
                 if idx >= len(self._live_rendered_steps):
                     continue
                 entry = self._live_rendered_steps[idx]
+                if entry.get("card") is not None:
+                    entry["card"].update(step_data)
+                    continue
                 md_elem = entry.get("md")
                 if not md_elem:
                     continue

@@ -356,6 +356,12 @@ class FlowUI:
             if err:
                 ui.notify(err, color="negative")
 
+    async def decide_approval(
+        self, job_id: str, approval_id: str, approved: bool, comment: str | None
+    ) -> str | None:
+        """Approves or rejects a tool call an agent step waits for."""
+        return await self.api_client.jobs.decide_approval(job_id, approval_id, approved, comment)
+
     async def submit_input(self, path: str, values: dict[str, Any]) -> str | None:
         """Sends a HITL answer. Returns the error text (shown by the form)."""
         view = self._view()
@@ -464,6 +470,7 @@ class FlowUI:
                     step_type=step.type.value,
                     on_restart=self.restart_from,
                     on_submit=self.submit_input,
+                    on_decide=self.decide_approval,
                     code=self._script_code(step),
                 )
 
@@ -518,6 +525,7 @@ class FlowUI:
                 step_def=sub_def,
                 step_type=step_type,
                 on_submit=self.submit_input,
+                on_decide=self.decide_approval,
                 compact=True,
                 code=self._script_code(sub_def),
             )

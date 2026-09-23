@@ -26,8 +26,12 @@ trace them.
   that defined it, you can show how a result came about.
 - **Processes you control.** A flow fixes the order of the work; agents think
   and act *inside* the steps. You can step through a run, pause, resume or
-  restart it from any step. A check catches wrong variable mappings *before*
-  expensive LLM time is spent.
+  restart it from any step, add review steps where the run waits for you,
+  and a check catches wrong variable mappings *before* expensive LLM time is
+  spent.
+- **Nothing leaves without your OK.** Sensitive actions (sending an email,
+  deleting mail, writing to an API) wait for your approval, in the chat and
+  in flows, and the decision is kept in the session history.
 - **Batteries included.** 36 ready-to-use tools, a local knowledge base and
   sub-agents, so you can start right away.
 

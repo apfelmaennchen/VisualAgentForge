@@ -175,7 +175,8 @@ class ToolExecutor:
                     "expired": "No decision was made in time",
                     "cancelled": "The job was stopped",
                 }.get(getattr(decision, "status", ""), "The user rejected this call")
-                note = f" Note from the user: {decision.comment}" if decision.comment else ""
+                comment = (decision.comment or "").strip().rstrip(".")
+                note = f" Note from the user: {comment}." if comment else ""
                 return ToolResult.error(f"{reason}; '{tool_name}' was not executed.{note} Do not retry it unless asked.")
 
         # 6. Synchronous execution with transparent async bridge

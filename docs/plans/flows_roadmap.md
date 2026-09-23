@@ -163,7 +163,7 @@ and watched live.
 
 > Status: items 1, 2 and 4 done; *Retry* exists as resume of a failed run
 > (completed steps are replayed). Open: *Edit inputs & retry*, *Skip with
-> manual result*, the tool approval gate (touches the ReAct orchestrator).
+> manual result*. The tool approval gate is done (in the tool executor and job worker, without touching the ReAct orchestrator).
 
 1. **`type: hitl`** with `message` (Jinja), `show` (what to review, e.g.
    `{{ steps.draft }}`) and `form` (text, choice, bool, json fields). The
@@ -176,7 +176,7 @@ and watched live.
 4. **Persistence:** `awaiting_input` is stored like any other run state, so a
    waiting run survives a restart and can be continued from the UI, also when
    it was started by the CLI (see [`roadmap.md`](roadmap.md) §C).
-5. **Tool approval gate:** an optional `requires_approval` per tool (e.g.
+5. ✅ **Tool approval gate:** an optional `requires_approval` per tool (e.g.
    `smtp_send`, `generic_api_request`) or per agent. The call pauses the job
    and shows the arguments in the same HITL panel; approve runs the tool,
    reject returns an error result to the agent. The decision is recorded in
@@ -370,7 +370,7 @@ open items:
 2. ✅ Hybrid editor (M4), feedback round 1, variable mapping safety.
 3. ✅ Condition, HITL, resolver fixes, replay.
 4. M2 rest → declared flow inputs (start form), sub-flow, loop `on_error`.
-5. M3 rest → edit inputs & retry, skip with manual result, tool approval gate.
+5. M3 rest → edit inputs & retry, skip with manual result (✅ tool approval gate done).
 6. M5 → dynamic sub-flows.
 
 How this fits with the CLI, dashboard and the rest: see the order in

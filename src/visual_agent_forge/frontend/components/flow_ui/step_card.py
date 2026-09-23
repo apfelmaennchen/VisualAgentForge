@@ -21,6 +21,7 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.approval_card import Decider
 from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
 from visual_agent_forge.schemas.flow_runs import StepRunState
 from visual_agent_forge.schemas.flows import FlowStep
@@ -109,6 +110,7 @@ class StepCard:
         step_type: str,
         on_restart: Callable[[str], Awaitable[None]] | None = None,
         on_submit: Callable[[str, dict[str, Any]], Awaitable[str | None]] | None = None,
+        on_decide: Decider | None = None,
         compact: bool = False,
         code: str | None = None,
     ) -> None:
@@ -161,7 +163,7 @@ class StepCard:
                                 edit_pencil(kind, lambda n=name: n)
                 self.details = ui.column().classes("w-full gap-2")
                 self.live_container = ui.column().classes("w-full gap-1")
-                self.live_view = LiveStepsView(self.live_container)
+                self.live_view = LiveStepsView(self.live_container, on_decide)
                 if step_type == "loop":
                     self.iterations_box = ui.column().classes("w-full gap-2")
                 if step_type == "condition":

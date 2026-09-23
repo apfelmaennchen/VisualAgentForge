@@ -94,5 +94,12 @@ def render_message_step(
 
         return exp, None
 
+    # 3. APPROVAL OF A TOOL CALL (history: outcome only, no buttons)
+    elif step_type == "approval":
+        from visual_agent_forge.frontend.components.approval_card import ApprovalCard
+
+        ApprovalCard(step)
+        return None, None
+
     # Ignore content and text steps within step rendering
     return None, None

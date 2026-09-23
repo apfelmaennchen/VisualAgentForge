@@ -15,14 +15,16 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.approval_card import ApprovalCard, Decider
 from visual_agent_forge.frontend.components.chat_ui.render_message_step import (
     render_message_step,
 )
 
 
 class LiveStepsView:
-    def __init__(self, container: ui.column) -> None:
+    def __init__(self, container: ui.column, on_decide: Decider | None = None) -> None:
         self.container = container
+        self._on_decide = on_decide
         self._rendered: list[dict[str, Any]] = []
         self._answer_md: ui.markdown | None = None
         self._answer_text: str = ""
@@ -64,6 +66,10 @@ class LiveStepsView:
                         entry["exp"].value = False
 
                 raw_type = str(step_data.get("type", "thinking")).lower()
+                if raw_type == "approval":
+                    card = ApprovalCard(step_data, self._on_decide)
+                    self._rendered.append({"exp": None, "md": None, "type": raw_type, "last": None, "card": card})
+                    continue
                 # render_message_step only knows "thinking"/"thought"; running
                 # thinking blocks arrive as "thinking_live".
                 normalized = dict(step_data)
@@ -74,6 +80,9 @@ class LiveStepsView:
                 self._rendered.append({"exp": exp, "md": md, "type": raw_type, "last": None})
 
             for entry, step_data in zip(self._rendered, steps):
+                if entry.get("card") is not None:
+                    entry["card"].update(step_data)
+                    continue
                 md = entry["md"]
                 if md is None:
                     continue

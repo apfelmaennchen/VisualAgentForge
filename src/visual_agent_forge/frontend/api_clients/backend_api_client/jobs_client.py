@@ -4,6 +4,7 @@ import httpx
 from pydantic import ValidationError
 
 from visual_agent_forge.schemas.job_stream_event import (
+    ApprovalDecisionRequest,
     ErrorEvent,
     JobStreamEvent,
     JobStreamEventAdapter,
@@ -50,6 +51,24 @@ class JobsClient:
             return None, f"Failed to cancel job ({res.status_code}): {res.text}"
         except httpx.HTTPError as e:
             return None, f"Error cancelling job: {e}"
+
+    async def decide_approval(
+        self, job_id: str, approval_id: str, approved: bool, comment: str | None = None
+    ) -> Optional[str]:
+        """Approves or rejects a tool call waiting for a person; returns an error text."""
+        url = f"{self._base_url}/api/v1/jobs/{job_id}/approvals/{approval_id}"
+        body = ApprovalDecisionRequest(approved=approved, comment=comment or None)
+        try:
+            res = await self._client.post(url, json=body.model_dump(mode="json"), timeout=10.0)
+        except httpx.HTTPError as e:
+            return f"Error sending the decision: {e}"
+        if res.status_code == 200:
+            return None
+        try:
+            detail = res.json().get("detail", res.text)
+        except Exception:
+            detail = res.text
+        return str(detail)
 
     async def stream(self, job_id: str) -> AsyncGenerator[JobStreamEvent, None]:
         """Streams events for a running job via SSE.
