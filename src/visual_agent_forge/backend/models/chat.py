@@ -1,7 +1,16 @@
-from datetime import datetime
-from typing import List, Optional
+"""
+Visual Agent Forge - Database Models for Chat Sessions and Telemetry
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from typing import Any
+
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from visual_agent_forge.backend.models import Base
 
 
@@ -13,18 +22,44 @@ class SessionTurn(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
     turn_index: Mapped[int] = mapped_column(Integer, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
-    # Telemetry is stored exclusively on the turn level, isolated from chat history
-    telemetry_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Telemetry stored exclusively on the turn level (AgentTurnTelemetry serialized as JSON)
+    telemetry_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Ordered relationship to messages/steps belonging to this turn
-    messages: Mapped[List["SessionMessage"]] = relationship(
+    messages: Mapped[list[SessionMessage]] = relationship(
         "SessionMessage",
         back_populates="turn",
         cascade="all, delete-orphan",
         order_by="SessionMessage.step_index",
     )
+
+    @property
+    def telemetry(self) -> dict[str, Any] | None:
+        """Helper property to parse stored JSON telemetry into a dictionary."""
+        if self.telemetry_json:
+            try:
+                return json.loads(self.telemetry_json)
+            except json.JSONDecodeError:
+                return None
+        return None
+
+    @telemetry.setter
+    def telemetry(self, value: dict[str, Any] | Any | None) -> None:
+        """Helper setter to accept dicts or Pydantic models (like AgentTurnTelemetry)."""
+        if value is None:
+            self.telemetry_json = None
+        elif hasattr(value, "model_dump_json"):
+            self.telemetry_json = value.model_dump_json(exclude_none=True)
+        elif isinstance(value, dict):
+            self.telemetry_json = json.dumps(value)
+        elif isinstance(value, str):
+            self.telemetry_json = value
 
 
 class SessionMessage(Base):
@@ -33,10 +68,16 @@ class SessionMessage(Base):
     __tablename__ = "session_messages"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    turn_id: Mapped[int] = mapped_column(ForeignKey("session_turns.id"), nullable=False)
+    turn_id: Mapped[int] = mapped_column(
+        ForeignKey("session_turns.id", ondelete="CASCADE"), nullable=False
+    )
     step_index: Mapped[int] = mapped_column(Integer, nullable=False)
-    role: Mapped[str] = mapped_column(String, nullable=False)  # 'user', 'assistant', 'system'
-    content: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    steps_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # Sequencer steps array
+    role: Mapped[str] = mapped_column(
+        String, nullable=False
+    )  # 'user', 'assistant', 'system'
+    content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    steps_json: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )  # StreamSequencer steps array
 
     turn: Mapped[SessionTurn] = relationship("SessionTurn", back_populates="messages")

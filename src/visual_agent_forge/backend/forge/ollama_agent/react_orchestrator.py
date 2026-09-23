@@ -49,16 +49,20 @@ class ReActOrchestrator:
     """
 
     def __init__(
-            self,
-            model: str,
-            system_instructions: str | None = None,
-            host: str | None = None,
-            max_tool_turns: int = 8,
-            options: dict[str, Any] | None = None,
-            tool_executor: ToolExecutor | None = None,
-            response_format: dict[str, Any] | type[BaseModel] | None = None,
-            tool_context: dict[str, Any] | None = None,
-            include_thinking_history: bool = False,
+        self,
+        model: str,
+        system_instructions: str | None = None,
+        host: str | None = None,
+        max_tool_turns: int = 8,
+        options: dict[str, Any] | None = None,
+        tool_executor: ToolExecutor | None = None,
+        response_format: dict[str, Any] | type[BaseModel] | None = None,
+        tool_context: dict[str, Any] | None = None,
+        include_thinking_history: bool = False,
+        job_id: str | None = None,
+        agent_id: str | None = None,
+        task_id: str | None = None,
+        flow_id: str | None = None,
     ):
         """
         Initializes the ReActOrchestrator instance.
@@ -82,6 +86,12 @@ class ReActOrchestrator:
         self.tool_context = tool_context or {}
         self.raw_response_format = response_format
         self.include_thinking_history = include_thinking_history
+
+        # Meta Context Speicherung
+        self.job_id = job_id
+        self.agent_id = agent_id
+        self.task_id = task_id
+        self.flow_id = flow_id
 
         # Convert Pydantic BaseModel to JSON Schema if provided as a class type
         if isinstance(response_format, type) and issubclass(response_format, BaseModel):
@@ -250,7 +260,12 @@ class ReActOrchestrator:
         """
         turn_telemetry = AgentTurnTelemetry(
             turn_index=turn_index,
-            context_limit=self.options.get("num_ctx", 2048)
+            context_limit=self.options.get("num_ctx", 2048),
+            job_id=self.job_id,
+            agent_id=self.agent_id,
+            task_id=self.task_id,
+            flow_id=self.flow_id,
+            model=self.model,
         )
 
         # 1. Convert incoming UI step history into native Ollama chat messages

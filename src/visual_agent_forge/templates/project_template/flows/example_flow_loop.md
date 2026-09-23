@@ -12,8 +12,8 @@ steps:
     type: loop
     over: "{{ steps.generate_topics }}"
     item_var: topic
-    concurrency: 2          # max. number of parallel execution
-    output_mode: all        # returns a list of all results
+    concurrency: 1          # max. number of parallel execution [depends on OLLAMA_NUM_PARALLEL]
+    output_mode: all        # returns a list of all results [all or last_only]
     steps:
       - id: websearch
         type: agent

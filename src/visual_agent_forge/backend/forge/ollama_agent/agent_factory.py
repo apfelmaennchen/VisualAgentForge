@@ -16,50 +16,61 @@ from visual_agent_forge.config import settings
 
 
 class AgentFactory:
-    """
-    Factory responsible for instantiating MultiTurnAgentOrchestrator runtimes
-    by resolving agent definitions (AGENT.md), assigned tools, and skill prompts.
+    """Factory responsible for instantiating ReActOrchestrator runtimes
+
+    by resolving agent definitions (AGENT.md), assigned tools, and skill
+    prompts.
     """
 
-    def __init__(self, project_dir: Path | None = None):
-        """
-        :param project_dir: Optional path to the active project workspace
-                            used to resolve local project resources (e.g., project-specific skills).
+    def __init__(self, project_dir: Path | None = None) -> None:
+        """ :param project_dir: Optional path to the active project workspace
+
+        used to resolve local project resources (e.g., project-specific
+        skills).
         """
         self.project_dir = project_dir
 
     def create_from_file(
-            self,
-            agent_file_path: Path,
-            tool_context: dict[str, Any] | None = None,
-            response_format: dict[str, Any] | type[BaseModel] | None = None,
+        self,
+        agent_file_path: Path,
+        tool_context: dict[str, Any] | None = None,
+        response_format: dict[str, Any] | type[BaseModel] | None = None,
+        job_id: str | None = None,
+        agent_id: str | None = None,
+        task_id: str | None = None,
+        flow_id: str | None = None,
     ) -> ReActOrchestrator:
+        """Loads an AGENT.md specification and constructs a clean, fully initialized
+
+        ReActOrchestrator instance with tracing metadata attached.
         """
-        Loads an AGENT.md specification and constructs a clean, fully initialized
-        MultiTurnAgentOrchestrator instance without embedding transient user tasks.
-        """
-        # Parse the AGENT.md file into a structured AgentSpec
+        # Parse the AGENT.md file into a structured AgentConfig
         agent: AgentConfig = AgentLoader.load_from_file(agent_file_path)
 
-        # Resolve requested tool names into executable Callables and instantiate the ToolExecutor
+        # Resolve requested tool names into executable Callables and instantiate ToolExecutor
         callables = resolve_tools(agent.tools)
         tool_executor = ToolExecutor(tools=callables) if callables else None
 
         # Get the summary of the selected skills for the system prompt
-        skills_dir = self.project_dir / settings.SKILLS_DIRNAME
         skills_summary = []
-        if agent.skills:
+        if self.project_dir and agent.skills:
+            skills_dir = self.project_dir / settings.SKILLS_DIRNAME
             skills_list = agent.skills
-            if skills_list[0] == "*":
+            if skills_list and skills_list[0] == "*":
                 skills_list = SkillLoader.get_available_skills(skills_dir)
-            skills_summary = SkillLoader.get_skills_summary(skills_list, skills_dir)
+            skills_summary = SkillLoader.get_skills_summary(
+                skills_list, skills_dir
+            )
 
         # Build pure static system instructions (Agent identity + injected skills)
         system_instructions = SystemPromptBuilder.build_prompt(
             base_prompt=agent.system_prompt,
             skills_list=skills_summary,
-            max_tool_turns=agent.max_tool_turns
+            max_tool_turns=agent.max_tool_turns,
         )
+
+        # Fallback for agent_id if not explicitly provided in call
+        resolved_agent_id = agent_id or agent.id
 
         # Instantiate and return the ReActOrchestrator object
         return ReActOrchestrator(
@@ -71,4 +82,8 @@ class AgentFactory:
             response_format=response_format,
             tool_context=tool_context,
             include_thinking_history=agent.include_thinking_history,
+            job_id=job_id,
+            agent_id=resolved_agent_id,
+            task_id=task_id,
+            flow_id=flow_id,
         )

@@ -1,4 +1,6 @@
-from typing import Any, Dict, List, Optional, Tuple
+from __future__ import annotations
+
+from typing import Any
 
 import httpx
 
@@ -6,31 +8,35 @@ import httpx
 class SessionsClient:
     """Sub-client for handling all /api/v1/sessions/... backend endpoints."""
 
-    def __init__(self, client: httpx.AsyncClient, base_url: str):
+    def __init__(self, client: httpx.AsyncClient, base_url: str) -> None:
         self._client = client
         self._base_url = base_url
 
-    async def fetch_available(self) -> Tuple[List[str], Optional[str]]:
+    async def fetch_available(self) -> tuple[list[str], str | None]:
         """Retrieves the list of all available session IDs from the database."""
         try:
             res = await self._client.get(
                 f"{self._base_url}/api/v1/sessions",
-                timeout=5.0
+                timeout=5.0,
             )
             if res.status_code == 200:
                 payload = res.json()
-                sessions = payload.get("sessions") if isinstance(payload, dict) else payload
+                sessions = (
+                    payload.get("sessions")
+                    if isinstance(payload, dict)
+                    else payload
+                )
                 return sessions or ["default_session"], None
             return [], f"Failed to fetch sessions ({res.status_code})"
         except httpx.HTTPError as e:
             return [], f"Error connecting to backend: {e}"
 
-    async def clear_history(self, session_id: str) -> Tuple[bool, Optional[str]]:
+    async def clear_history(self, session_id: str) -> tuple[bool, str | None]:
         """Clears the chat history and memories for a specific session."""
         try:
             res = await self._client.delete(
                 f"{self._base_url}/api/v1/sessions/{session_id}/history",
-                timeout=5.0
+                timeout=5.0,
             )
             if res.status_code in (200, 204):
                 return True, None
@@ -38,16 +44,36 @@ class SessionsClient:
         except httpx.HTTPError as e:
             return False, f"Error connecting to backend: {e}"
 
-    async def fetch_history(self, session_id: str, max_turns: int = 10) -> Tuple[List[Dict[str, Any]], Optional[str]]:
-        """
-        Fetches the message history for a session, guaranteeing that 'steps'
-        and 'telemetry' objects are preserved for assistant turns.
+    async def fetch_history(
+        self,
+        session_id: str,
+        max_turns: int | None = 10,
+        job_id: str | None = None,
+        flow_id: str | None = None,
+        flow_execution_id: str | None = None,
+    ) -> tuple[list[dict[str, Any]], str | None]:
+        """Fetches the message history for a session, preserving 'steps' and
+
+        'telemetry' objects for assistant turns.
+
+        Supports optional telemetry metadata filtering by job_id, flow_id, or
+        flow_execution_id.
         """
         try:
+            params: dict[str, Any] = {}
+            if max_turns is not None:
+                params["max_turns"] = max_turns
+            if job_id:
+                params["job_id"] = job_id
+            if flow_id:
+                params["flow_id"] = flow_id
+            if flow_execution_id:
+                params["flow_execution_id"] = flow_execution_id
+
             res = await self._client.get(
                 f"{self._base_url}/api/v1/sessions/{session_id}/history",
-                params={"max_turns": max_turns},
-                timeout=5.0
+                params=params,
+                timeout=5.0,
             )
             if res.status_code == 404:
                 return [], None
@@ -60,7 +86,7 @@ class SessionsClient:
                 elif isinstance(data, list):
                     raw_list = data
 
-                normalized_messages = []
+                normalized_messages: list[dict[str, Any]] = []
                 for item in raw_list:
                     if not isinstance(item, dict):
                         continue
@@ -83,14 +109,14 @@ class SessionsClient:
             return [], f"Error connecting to backend: {e}"
 
     async def fetch_jobs(
-        self, session_id: str, status: Optional[str] = None
-    ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
-        """
-        Retrieves all jobs associated with a given session, optionally filtered by status
+        self, session_id: str, status: str | None = None
+    ) -> tuple[list[dict[str, Any]], str | None]:
+        """Retrieves all jobs associated with a given session, optionally filtered by status
+
         (e.g., 'started', 'completed', 'error'). Useful for detecting active background jobs.
         """
         try:
-            params = {}
+            params: dict[str, Any] = {}
             if status:
                 params["status"] = status
 

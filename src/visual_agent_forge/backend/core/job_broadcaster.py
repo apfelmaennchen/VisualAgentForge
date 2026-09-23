@@ -1,5 +1,5 @@
 import asyncio
-from typing import Dict, Set
+from typing import Any, Dict, Set
 
 class JobBroadcaster:
     def __init__(self):
@@ -18,7 +18,10 @@ class JobBroadcaster:
             if not self._subscribers[job_id]:
                 del self._subscribers[job_id]
 
-    async def publish(self, job_id: str, event_data: dict):
+    async def publish(self, job_id: str, event_data: Any):
+        """event_data ist i.d.R. ein JobStreamEvent (Pydantic-Model, siehe
+        visual_agent_forge.schemas.job_stream_events) — plain dicts werden
+        weiterhin akzeptiert, /jobs/{id}/stream unterscheidet beim Senden."""
         if job_id in self._subscribers:
             for queue in list(self._subscribers[job_id]):
                 await queue.put(event_data)

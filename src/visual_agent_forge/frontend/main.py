@@ -1,6 +1,11 @@
 import sys
 from pathlib import Path
+
 from dotenv import load_dotenv
+
+from visual_agent_forge.frontend.components.chat_ui.session_job_store import (
+    SessionJobStore,
+)
 
 # ---------------------------------------------------------------------------
 # Level 1 & 2 Env Loading (Beim App-Start einmalig für den Prozess)
@@ -30,27 +35,30 @@ from fastapi.responses import JSONResponse
 from nicegui import app as nicegui_app
 from nicegui import ui
 
+from visual_agent_forge.backend.api.v1.router import api_router
+from visual_agent_forge.backend.core.database import (
+    cleanup_orphaned_jobs_all_projects,
+    close_all_engines,
+)
 from visual_agent_forge.backend.core.logger import logger, setup_logger
 from visual_agent_forge.backend.core.vaf_exceptions import (
     InvalidAPIKeyError,
     ProjectConfigError,
 )
+from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
 from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClient
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
+from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.flow_ui import FlowUI
 from visual_agent_forge.frontend.components.frontmatter_card import (
     FlexibleFrontmatterCard,
 )
 
-from visual_agent_forge.backend.api.v1.router import api_router
-from visual_agent_forge.backend.core.database import close_all_engines
-from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
-from visual_agent_forge.frontend.components.chat_ui import ChatUI
-from visual_agent_forge.frontend.components.flow_ui import FlowUI
-
 # API Client Instance
 api_client = BackendApiClient(api_key="vaf_live_OwqCalJSbIcan-FuLPBlGzJROw9Jhytr")
 ollama_client = OllamaClient()
+session_job_store = SessionJobStore(api_client=api_client)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -59,6 +67,11 @@ async def lifespan(app: FastAPI):
     log_path.parent.mkdir(parents=True, exist_ok=True)
     setup_logger(log_file=log_path)
     logger.info("Visual Agent Forge Backend starting up...")
+    cleaned_jobs = cleanup_orphaned_jobs_all_projects()
+    if cleaned_jobs > 0:
+        logger.info(
+            f"Startup cleanup complete: {cleaned_jobs} orphaned job(s) cancelled across all projects."
+        )
     yield
     close_all_engines()
     logger.info("Visual Agent Forge Backend shutting down...")
@@ -110,7 +123,7 @@ async def main_dashboard():
 
         with main_view_container:
             if view_name == "workbench":
-                chat = ChatUI(api_client=api_client)
+                chat = ChatUI(api_client=api_client, job_store=session_job_store)
                 chat.render()
                 await chat.initialize()
             elif view_name == "flows":

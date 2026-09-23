@@ -1,6 +1,4 @@
-"""
-Visual Agent Forge - Agent Step Handler
-"""
+"""Visual Agent Forge - Agent Step Handler."""
 
 from __future__ import annotations
 
@@ -19,7 +17,11 @@ from visual_agent_forge.backend.services.job_service import run_agent_worker
 
 
 class AgentStepHandler(BaseStepHandler):
-    """Executes an AGENT step using JobExecutionFactory and the central job worker."""
+    """Executes an AGENT step within a flow DAG using JobExecutionFactory
+
+    and the central job worker. Attaches flow_id and task_id tracing metadata
+    for downstream telemetry.
+    """
 
     async def execute(
         self,
@@ -46,10 +48,20 @@ class AgentStepHandler(BaseStepHandler):
             isolated=True,
         )
 
+        # 2. Attach DAG flow context metadata to JobContext for telemetry tracing
+        job_ctx.flow_id = getattr(context, "flow_id", None) or getattr(
+            context.tracker, "flow_id", None
+        )
+        job_ctx.flow_exec_id = getattr(
+            context, "flow_execution_id", None
+        ) or getattr(context, "execution_id", None)
+
+        job_ctx.task_id = step.task_id
+
         logger.info(
-            f"Executing Flow Step '{step.id}' (Job: {job_id}) via Factory & run_agent_worker "
-            f"with format constraint: {job_ctx.response_format}..."
+            f"Executing Flow Step '{step.id}' (Flow: {job_ctx.flow_id}, Job: {job_id}) "
+            f"via Factory & run_agent_worker with format constraint: {job_ctx.response_format}..."
         )
 
-        # 2. Pass single JobContext object to worker
+        # 3. Pass single JobContext object to worker
         return await run_agent_worker(job_ctx)

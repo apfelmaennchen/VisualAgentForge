@@ -1,10 +1,11 @@
 # visual_agent_forge/backend/core/database.py
+import json
 from pathlib import Path
 from typing import Any, Dict, Generator, Tuple, Union
 
 from fastapi import Depends
 import numpy as np
-from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy import Engine, create_engine, event, text, update
 from sqlalchemy.orm import Session, sessionmaker
 import sqlite_vec
 
@@ -13,7 +14,7 @@ from visual_agent_forge.backend.core.project_loader import (
     get_current_project,
     CurrentProject,
 )
-from visual_agent_forge.backend.models import Base
+from visual_agent_forge.backend.models import Base, AgentJob
 from visual_agent_forge.config import settings
 
 # Global cache for database engines and session factories: { db_path: (engine, session_factory) }
@@ -128,3 +129,74 @@ def close_all_engines() -> None:
     for engine, _ in _engine_cache.values():
         engine.dispose()
     _engine_cache.clear()
+
+def iter_all_project_db_paths() -> list[Path]:
+    """Iterates over PROJECTS_JSON and collects all existing project database paths."""
+    if not settings.PROJECTS_JSON.exists():
+        logger.warning(f"PROJECTS_JSON does not exist at: {settings.PROJECTS_JSON}")
+        return []
+
+    try:
+        with open(settings.PROJECTS_JSON, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception as err:
+        logger.error(f"Failed to read PROJECTS_JSON: {err}")
+        return []
+
+    projects: dict[str, dict[str, Any]] = data.get("projects", {})
+    db_paths: list[Path] = []
+
+    for proj_info in projects.values():
+        raw_path = proj_info.get("path")
+        if not raw_path:
+            continue
+
+        db_path = (
+            Path(raw_path)
+            / settings.FORGE_DIRNAME
+            / settings.DB_DIRNAME
+            / settings.DB_NAME
+        )
+        if db_path.exists():
+            db_paths.append(db_path)
+
+    return db_paths
+
+
+def cleanup_orphaned_jobs_all_projects() -> int:
+    """Iterates through all registered project DBs and marks orphaned running/started jobs as cancelled."""
+    db_paths = iter_all_project_db_paths()
+    if not db_paths:
+        logger.info("No project databases found for startup cleanup.")
+        return 0
+
+    active_statuses = ["started", "running", "executing", "pending"]
+    total_cleaned = 0
+
+    for db_path in db_paths:
+        try:
+            session = get_session_by_path(db_path)
+            with session:
+                stmt = (
+                    update(AgentJob)
+                    .where(AgentJob.status.in_(active_statuses))
+                    .values(
+                        status="cancelled",
+                        error_message="Job was cancelled due to backend restart or crash.",
+                    )
+                )
+                result = session.execute(stmt)
+                session.commit()
+
+                cleaned_count = result.rowcount
+                if cleaned_count > 0:
+                    logger.warning(
+                        f"Cleaned up {cleaned_count} orphaned job(s) in project DB: {db_path.name}"
+                    )
+                    total_cleaned += cleaned_count
+        except Exception as err:
+            logger.error(
+                f"Failed to perform job cleanup on project DB '{db_path}': {err}"
+            )
+
+    return total_cleaned

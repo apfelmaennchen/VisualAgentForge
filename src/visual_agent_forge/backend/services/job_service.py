@@ -47,21 +47,28 @@ from visual_agent_forge.backend.services.db_services import (
     get_ui_session_history,
     save_user_prompt_turn,
 )
+from visual_agent_forge.backend.schemas.job_stream_event import (
+    ErrorEvent,
+    StopEvent,
+    StreamUpdateEvent,
+    TurnTelemetrySummary,
+)
 
 # Active background asyncio tasks indexed by their unique job_id
 RUNNING_TASKS: dict[str, asyncio.Task[Any]] = {}
 
 
 async def run_agent_worker(job_ctx: JobContext) -> Any:
-    """
-    Executes an agent turn using a pre-validated JobContext payload.
+    """Executes an agent turn using a pre-validated JobContext payload.
 
-    Offloads blocking LLM inference and SQLite persistence to a dedicated OS thread
-    via `asyncio.to_thread()`, preventing event loop starvation during concurrent
-    multi-agent tasks or streaming chat turns.
+    Offloads blocking LLM inference and SQLite persistence to a dedicated OS
+    thread via `asyncio.to_thread()`, preventing event loop starvation during
+    concurrent multi-agent tasks or streaming chat turns.
 
-    :param job_ctx: Resolved context payload containing runtime parameters and project configuration.
-    :return: Final generated output payload (structured JSON dict or text content).
+    :param job_ctx: Resolved context payload containing runtime parameters and
+        project configuration.
+    :return: Final generated output payload (structured JSON dict or text
+        content).
     """
     job_id: str = job_ctx.job_id
     current_task: asyncio.Task[Any] | None = asyncio.current_task()
@@ -74,9 +81,10 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
     cancel_event = threading.Event()
 
     def _execute() -> Any:
-        """
-        Synchronous worker body executed within a background OS thread.
-        Handles isolated database connections, ReAct orchestration, and streaming event delivery.
+        """Synchronous worker body executed within a background OS thread.
+
+        Handles isolated database connections, ReAct orchestration, and
+        streaming event delivery.
         """
         db = get_session_by_path(job_ctx.project.db_path)
         job_record: AgentJob | None = None
@@ -122,7 +130,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 prompt=job_ctx.prompt,
             )
 
-            # --- 3. INITIALIZE AGENT ORCHESTRATOR ---
+            # --- 3. INITIALIZE AGENT ORCHESTRATOR WITH TRACING METADATA ---
             tool_context: dict[str, Any] = {
                 "_work_dir": job_ctx.project.workbench_dir,
                 "_project": job_ctx.project,
@@ -135,6 +143,10 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 agent_file_path=job_ctx.agent_file_path,
                 tool_context=tool_context,
                 response_format=job_ctx.response_format,
+                job_id=job_id,
+                agent_id=job_ctx.agent_id,
+                task_id=getattr(job_ctx, "task_id", None),
+                flow_id=getattr(job_ctx, "flow_id", None),
             )
 
             # --- 4. STREAM EXECUTION LOOP ---
@@ -163,7 +175,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                     asyncio.run_coroutine_threadsafe(
                         broadcaster.publish(
                             job_id,
-                            {"type": "stream_update", "steps": active_steps},
+                            StreamUpdateEvent(steps=active_steps),
                         ),
                         loop,
                     )
@@ -222,16 +234,15 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
             asyncio.run_coroutine_threadsafe(
                 broadcaster.publish(
                     job_id,
-                    {
-                        "type": "stop",
-                        "telemetry": {
-                            "project": job_ctx.project.slug,
-                            "status": "completed",
-                            "payload": final_result,
-                            "steps": final_steps,
-                            "metrics": telemetry_data,
-                        },
-                    },
+                    StopEvent(
+                        telemetry=TurnTelemetrySummary(
+                            project=job_ctx.project.slug,
+                            status="completed",
+                            payload=final_result,
+                            steps=final_steps,
+                            metrics=telemetry_data,
+                        )
+                    ),
                 ),
                 loop,
             )
@@ -264,11 +275,11 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 )
 
             asyncio.run_coroutine_threadsafe(
-                broadcaster.publish(job_id, {"type": "error", "message": str(e)}),
+                broadcaster.publish(job_id, ErrorEvent(message=str(e))),
                 loop,
             )
             asyncio.run_coroutine_threadsafe(
-                broadcaster.publish(job_id, {"type": "stop"}),
+                broadcaster.publish(job_id, StopEvent()),
                 loop,
             )
             raise e
@@ -283,7 +294,9 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
     except asyncio.CancelledError:
         # Trigger thread-safe flag to interrupt active stream iteration inside worker thread
         cancel_event.set()
-        logger.warning(f"[WORKER CANCELLED] Cancellation requested for Job '{job_id}'.")
+        logger.warning(
+            f"[WORKER CANCELLED] Cancellation requested for Job '{job_id}'."
+        )
 
         db_path = job_ctx.project.db_path
         if db_path:
@@ -304,7 +317,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
             finally:
                 db.close()
 
-        await broadcaster.publish(job_id, {"type": "stop", "reason": "cancelled"})
+        await broadcaster.publish(job_id, StopEvent(reason="cancelled"))
         raise
 
     finally:

@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import Optional
+from collections.abc import AsyncGenerator
+from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from fastapi.encoders import jsonable_encoder
@@ -48,7 +49,7 @@ async def start_job(
     req: JobRequest,
     background_tasks: BackgroundTasks,
     project: CurrentProject,
-):
+) -> dict[str, str]:
     """Resolves job context via factory and dispatches background worker execution."""
     try:
         job_ctx = JobExecutionFactory.resolve_from_request(
@@ -57,11 +58,15 @@ async def start_job(
             session_id=req.session_id,
         )
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        )
     except FileNotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(e)
+        )
 
-    # Pass unified JobContext object to background worker task
+    # Pass unified JobContext object (including tracing metadata) to background worker task
     background_tasks.add_task(run_agent_worker, job_ctx)
 
     return {
@@ -82,13 +87,13 @@ async def list_jobs(
     db: Session = Depends(get_db),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    status: Optional[str] = Query(default=None),
-):
+    job_status: str | None = Query(default=None, alias="status"),
+) -> dict[str, Any]:
     """Retrieves a paginated list of agent jobs for the current project scope."""
     query = db.query(AgentJob)
 
-    if status:
-        query = query.filter(AgentJob.status == status)
+    if job_status:
+        query = query.filter(AgentJob.status == job_status)
 
     total_count = query.count()
     jobs = (
@@ -126,7 +131,7 @@ async def cleanup_finished_jobs(
         default=True,
         description="If True, cleans up 'error' jobs alongside 'completed' and 'cancelled'.",
     ),
-):
+) -> dict[str, Any]:
     """Deletes all completed (and optionally failed/cancelled) agent jobs from the database."""
     target_statuses = ["completed", "cancelled"]
     if include_errors:
@@ -156,7 +161,7 @@ async def get_job_status(
     job_id: str,
     project: CurrentProject,
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Fetches status and metadata for a specific agent execution job."""
     job = db.query(AgentJob).filter(AgentJob.id == job_id).first()
     if not job:
@@ -182,7 +187,7 @@ async def cancel_job(
     job_id: str,
     project: CurrentProject,
     db: Session = Depends(get_db),
-):
+) -> dict[str, str]:
     """Cancels/stops an actively running agent job."""
     job = db.query(AgentJob).filter(AgentJob.id == job_id).first()
     if not job:
@@ -212,10 +217,10 @@ async def cancel_job(
 async def stream_job(
     job_id: str,
     project: CurrentProject,
-):
+) -> StreamingResponse:
     """Server-Sent Events (SSE) endpoint providing real-time stream updates for a job."""
 
-    async def event_generator():
+    async def event_generator() -> AsyncGenerator[str, None]:
         q = broadcaster.subscribe(job_id)
         try:
             while True:
@@ -238,7 +243,7 @@ async def stream_job(
                     if event_type == "stop":
                         break
 
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     yield ": keep-alive\n\n"
 
         except asyncio.CancelledError:

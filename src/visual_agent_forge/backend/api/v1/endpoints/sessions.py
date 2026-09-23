@@ -45,7 +45,10 @@ def get_sessions_endpoint(
     response_model=UISessionHistoryResponse,
     response_model_exclude_none=False,
     summary="Get UI Chat History",
-    description="Retrieves formatted chat messages, sequencer steps, and telemetry metrics.",
+    description=(
+        "Retrieves formatted chat messages, sequencer steps, and telemetry metrics. "
+        "Supports filtering by job_id, flow_id, or flow_execution_id."
+    ),
 )
 def get_session_history_endpoint(
     session_id: str,
@@ -54,10 +57,29 @@ def get_session_history_endpoint(
         ge=1,
         description="Number of recent turns to retrieve. If omitted, all available turns will be loaded.",
     ),
+    job_id: str | None = Query(
+        default=None,
+        description="Filter history messages belonging to a specific agent job ID.",
+    ),
+    flow_id: str | None = Query(
+        default=None,
+        description="Filter history messages belonging to a specific DAG flow blueprint ID.",
+    ),
+    flow_execution_id: str | None = Query(
+        default=None,
+        description="Filter history messages belonging to a specific DAG flow execution run.",
+    ),
     db: Session = Depends(get_db),
 ):
     decoded_session_id = unquote(session_id)
-    history = get_ui_session_history(db=db, session_id=decoded_session_id, max_turns=max_turns)
+    history = get_ui_session_history(
+        db=db,
+        session_id=decoded_session_id,
+        max_turns=max_turns,
+        job_id=job_id,
+        flow_id=flow_id,
+        flow_execution_id=flow_execution_id,
+    )
 
     return UISessionHistoryResponse(
         session_id=decoded_session_id,
@@ -81,6 +103,7 @@ def delete_session_history_endpoint(
     clear_session_history(
         db=db, session_id=decoded_session_id, workbench_root=workbench_root
     )
+
 
 # -----------------------------------------------------------------------------
 # 3. Session Jobs Endpoint

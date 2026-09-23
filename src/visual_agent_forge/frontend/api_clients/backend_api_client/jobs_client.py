@@ -1,6 +1,14 @@
-import json
-from typing import AsyncGenerator, Dict, Any, Optional, Tuple
+from typing import AsyncGenerator, Optional, Tuple
 import httpx
+
+from pydantic import ValidationError
+
+# ToDo No backend imports in the frontend
+from visual_agent_forge.backend.schemas.job_stream_event import (
+    ErrorEvent,
+    JobStreamEvent,
+    JobStreamEventAdapter,
+)
 
 
 class JobsClient:
@@ -22,7 +30,7 @@ class JobsClient:
         except httpx.HTTPError as e:
             return None, f"Error starting job: {e}"
 
-    async def cancel(self, job_id: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    async def cancel(self, job_id: str) -> Tuple[Optional[dict], Optional[str]]:
         """Bricht einen laufenden Job ab."""
         url = f"{self._base_url}/api/v1/jobs/{job_id}/cancel"
         try:
@@ -33,35 +41,34 @@ class JobsClient:
         except httpx.HTTPError as e:
             return None, f"Error cancelling job: {e}"
 
-    async def stream(self, job_id: str) -> AsyncGenerator[Dict[str, Any], None]:
-        """Streamt Events für einen laufenden Job via SSE."""
+    async def stream(self, job_id: str) -> AsyncGenerator[JobStreamEvent, None]:
+        """Streamt Events für einen laufenden Job via SSE.
+
+        Jedes Event wird gegen das gemeinsame Schema
+        (visual_agent_forge.schemas.job_stream_events) validiert und als
+        typisiertes Objekt (StreamUpdateEvent/StopEvent/ErrorEvent)
+        geliefert — kein Dict-Key-Raten mehr. Ein Schema-Mismatch
+        zwischen Backend und diesem Client wird dadurch als sichtbares
+        ErrorEvent zugestellt, statt lautlos ins Leere zu laufen.
+        """
         url = f"{self._base_url}/api/v1/jobs/{job_id}/stream"
 
         async with self._client.stream("GET", url, timeout=None) as response:
             if response.status_code != 200:
-                yield {
-                    "type": "error",
-                    "message": f"Stream failed with status {response.status_code}",
-                }
+                yield ErrorEvent(
+                    message=f"Stream failed with status {response.status_code}"
+                )
                 return
 
-            current_event_type = None
-
             async for line in response.aiter_lines():
-                if not line:
+                if not line or not line.startswith("data:"):
+                    # Backend sendet ausschließlich data:-Zeilen (siehe jobs.py
+                    # stream_job), keine event:-Zeilen — leere/Keep-Alive-
+                    # Kommentarzeilen (": keep-alive") landen ebenfalls hier.
                     continue
 
-                if line.startswith("event:"):
-                    current_event_type = line[6:].strip()
-                elif line.startswith("data:"):
-                    data_str = line[5:].strip()
-                    try:
-                        data = json.loads(data_str)
-                        if isinstance(data, dict) and current_event_type:
-                            data.setdefault("type", current_event_type)
-                        yield data if isinstance(data, dict) else {"type": "message", "content": data}
-                    except json.JSONDecodeError:
-                        yield {"type": current_event_type or "message", "raw_data": data_str}
-
-                # Resette Event-Typ nach der Verarbeitung
-                current_event_type = None
+                data_str = line[5:].strip()
+                try:
+                    yield JobStreamEventAdapter.validate_json(data_str)
+                except ValidationError as exc:
+                    yield ErrorEvent(message=f"Malformed stream event: {exc}")

@@ -1,6 +1,10 @@
+from __future__ import annotations
+
 from enum import Enum
-from pydantic import BaseModel, computed_field, Field
-from typing import Any, Dict, List, Optional
+from typing import Any
+
+from pydantic import BaseModel, Field, computed_field
+
 
 class PhaseType(str, Enum):
     AGENT_REASONING = "agent_reasoning"
@@ -8,15 +12,16 @@ class PhaseType(str, Enum):
     TOOL_EXECUTION = "tool_execution"
     FINAL_SYNTHESIS = "final_synthesis"
 
+
 class PhaseTelemetry(BaseModel):
     phase_type: PhaseType
     name: str
 
-    # E2E Wall-Clock
+    # E2E Wall-Clock Latenzen
     wall_duration: float = 0.0
     ttft_wall: float = 0.0
 
-    # Native Ollama Telemetrie (Sekunden)
+    # Native Ollama Telemetrie (in Sekunden umgerechnet)
     gpu_load_sec: float = 0.0
     gpu_prefill_sec: float = 0.0
     gpu_eval_sec: float = 0.0
@@ -31,11 +36,11 @@ class PhaseTelemetry(BaseModel):
         cls,
         phase_type: PhaseType,
         name: str,
-        chunk_dict: Dict[str, Any],
+        chunk_dict: dict[str, Any],
         wall_duration: float,
         ttft_wall: float,
-    ) -> "PhaseTelemetry":
-        """Factory-Methode zur Extraktion der nativen Ollama-Metriken."""
+    ) -> PhaseTelemetry:
+        """Factory-Methode zur Extraktion und Konvertierung der nativen Ollama-Metriken."""
         return cls(
             phase_type=phase_type,
             name=name,
@@ -68,9 +73,27 @@ class PhaseTelemetry(BaseModel):
 
 
 class AgentTurnTelemetry(BaseModel):
+    # Context & Tracing Metadata
+    job_id: str | None = Field(
+        default=None, description="Unique ID of the executing AgentJob"
+    )
+    agent_id: str | None = Field(
+        default=None, description="ID of the executing agent"
+    )
+    task_id: str | None = Field(
+        default=None, description="ID of the executed task template"
+    )
+    flow_id: str | None = Field(
+        default=None, description="ID of the parent flow if executed within DAG"
+    )
+    model: str | None = Field(
+        default=None, description="Name of the LLM model used"
+    )
+
+    # Runtime Execution Details
     turn_index: int
-    context_limit: int = 32768  # Dynamisch aus den Agent/Ollama-Settings
-    phases: List[PhaseTelemetry] = Field(default_factory=list)
+    context_limit: int = 32768
+    phases: list[PhaseTelemetry] = Field(default_factory=list)
 
     @computed_field
     @property
@@ -93,15 +116,15 @@ class AgentTurnTelemetry(BaseModel):
         """Echter Füllstand des Kontextfensters im aktuellsten/letzten LLM-Call."""
         if not self.phases:
             return 0
-        # Sucht die letzte Reasoning- oder Synthesis-Phase mit Prompt-Tokens
         for p in reversed(self.phases):
             if p.prompt_tokens > 0:
                 return p.prompt_tokens + p.eval_tokens
         return 0
 
+
 class StreamEvent(BaseModel):
     phase_type: PhaseType
     content_delta: str = ""
     thinking_delta: str = ""
-    tool_call: Optional[Dict[str, Any]] = None
-    phase_completed: Optional[PhaseTelemetry] = None
+    tool_call: dict[str, Any] | None = None
+    phase_completed: PhaseTelemetry | None = None
