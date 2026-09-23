@@ -3,7 +3,47 @@ from io import StringIO
 from ruamel.yaml import YAML
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 from nicegui import ui
-from typing import Optional
+from typing import Any, Optional
+
+# "---\n<yaml>---\n<body>"; the YAML part keeps its trailing newline and the
+# body is taken verbatim, so an unchanged document is written back byte-exact.
+_FRONTMATTER = re.compile(r"^---[ \t]*\n(.*?\n)?---[ \t]*(?:\n|$)(.*)$", re.DOTALL)
+
+
+def make_round_trip_yaml() -> YAML:
+    """ruamel.yaml configured to reproduce frontmatter files unchanged:
+    comments, quoting, key order, `- key: value` list items and long lines
+    (no re-wrapping) survive a load/dump cycle."""
+    yaml = YAML(typ="rt")
+    yaml.preserve_quotes = True
+    # seq_map=True keeps "- id: x" on one line (False would emit "-\n  id: x")
+    yaml.compact(seq_seq=False, seq_map=True)
+    yaml.indent(mapping=2, sequence=4, offset=2)
+    yaml.whitespace_after_sequence_item = True
+    yaml.width = 4096  # never re-wrap long values
+    return yaml
+
+
+def split_frontmatter(text: str) -> tuple[str, str] | None:
+    """Splits a document into (yaml_text, body). Returns None if the text has
+    no frontmatter block. Only CRLF line endings are normalized."""
+    normalized = (text or "").replace("\r\n", "\n")
+    match = _FRONTMATTER.match(normalized.lstrip("\ufeff"))
+    if not match:
+        return None
+    return match.group(1) or "", match.group(2)
+
+
+def join_frontmatter(yaml_text: str, body: str) -> str:
+    if yaml_text and not yaml_text.endswith("\n"):
+        yaml_text += "\n"
+    return f"---\n{yaml_text}---\n{body}"
+
+
+def dump_yaml(yaml: YAML, data: Any) -> str:
+    stream = StringIO()
+    yaml.dump(data, stream)
+    return stream.getvalue()
 
 
 class FlexibleFrontmatterCard(ui.card):
@@ -21,11 +61,7 @@ class FlexibleFrontmatterCard(ui.card):
         self.fields = fields
         self.on_change_callback = on_change
 
-        self.yaml = YAML(typ='rt')
-        self.yaml.preserve_quotes = True
-        self.yaml.compact(seq_seq=False, seq_map=False)
-        self.yaml.indent(mapping=2, sequence=4, offset=2)
-        self.yaml.whitespace_after_sequence_item = True
+        self.yaml = make_round_trip_yaml()
 
         self.current_yaml_data = None
         self.markdown_body = ""
@@ -126,15 +162,11 @@ class FlexibleFrontmatterCard(ui.card):
                 comp.update()
 
     def _parse_raw(self, full_text: str):
-        normalized_text = (full_text or "").replace('\r\n', '\n').strip()
-        pattern = r'^---\s*\n(.*?)\n---\s*\n?(.*)$'
-        match = re.search(pattern, normalized_text, re.DOTALL)
-
-        if match:
-            yaml_str = match.group(1)
-            body = match.group(2)
+        parts = split_frontmatter(full_text)
+        if parts is not None:
+            yaml_str, body = parts
             try:
-                data = self.yaml.load(yaml_str)
+                data = self.yaml.load(yaml_str) if yaml_str.strip() else None
                 if not isinstance(data, dict):
                     data = self.yaml.load("{}")
                 return data, body
@@ -147,11 +179,7 @@ class FlexibleFrontmatterCard(ui.card):
         if self.current_yaml_data is None:
             self.current_yaml_data = self.yaml.load("{}")
 
-        stream = StringIO()
-        self.yaml.dump(self.current_yaml_data, stream)
-        yaml_str = stream.getvalue()
-
-        return f"---\n{yaml_str}---\n{self.markdown_body}"
+        return join_frontmatter(dump_yaml(self.yaml, self.current_yaml_data), self.markdown_body)
 
     def _sync_to_form(self):
         """Updates GUI input components to reflect current internal YAML data."""
