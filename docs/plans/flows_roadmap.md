@@ -7,6 +7,9 @@ plus the documentation effort that goes with it. It supersedes the earlier
 draft ("Architecture refactoring & design / new node types / dynamic
 sub-agents") and is based on a review of the code at commit `5426444`.
 
+The project-level plan (tools, CLI, dashboard, knowledge UI, audit trail,
+review) is in [`roadmap.md`](roadmap.md).
+
 ---
 
 ## 1. What a flow is (and is not)
@@ -138,6 +141,10 @@ and watched live.
 2. **Condition node:** `condition_expr` (sandboxed Jinja), `then_steps`,
    `else_steps`. Merging back is implicit: the branch is a block, the flow
    continues at step N+1. The condition's result is the last branch result.
+   Conditions are **deterministic expressions on step results**, typically
+   fields of a structured output (`{{ steps.classify.category == "invoice" }}`),
+   not an LLM judgement. The consistency check validates the referenced
+   fields against the task's `output_schema` before the run.
 3. **Sub-flow node** `type: flow` with `flow_ref` and a recursion depth limit.
    The loop's `flow_ref` uses it, which fixes the silent `[]` return.
 4. **Loop hardening:** `on_error: fail | continue | collect`, per-iteration
@@ -159,6 +166,14 @@ and watched live.
 3. **Recovery:** a failing step pauses the run. The UI offers *Retry*,
    *Edit inputs & retry* and *Skip with manual result*, all based on
    `restart_from_step(path, input_overrides)`.
+4. **Persistence:** `awaiting_input` is stored like any other run state, so a
+   waiting run survives a restart and can be continued from the UI, also when
+   it was started by the CLI (see [`roadmap.md`](roadmap.md) §C).
+5. **Tool approval gate:** an optional `requires_approval` per tool (e.g.
+   `smtp_send`, `generic_api_request`) or per agent. The call pauses the job
+   and shows the arguments in the same HITL panel; approve runs the tool,
+   reject returns an error result to the agent. The decision is recorded in
+   the run (audit trail).
 
 ### M4: Flow frontend (built alongside M1 to M3)
 
@@ -308,26 +323,24 @@ pages follow the review of the remaining components.
 
 ## 6. Review and test backlog (outside flows)
 
-The rest of the code base gets the same treatment, one area at a time, each
-with tests and docs: tools library, knowledge/RAG (chunker, ingestor, search),
-session/DB services, agent/task loaders, agent inspector, project handling.
+Moved to [`roadmap.md`](roadmap.md) (workstreams B and E). Flow-specific
+open items:
 
-Known open items from the jobs work:
-
-- Cancellation only takes effect between orchestrator `yield`s (accepted for
-  now: Ollama calls cannot be interrupted and tool calls are short).
 - `render_message_step` understands `thinking`/`thought` but not
-  `thinking_live`; the chat UI normalises it. Can be cleaned up once
-  `StepStreamView` exists.
+  `thinking_live`; the chat UI normalises it. Clean up when `ChatUI` uses
+  `LiveStepsView`.
+- Cancellation only takes effect between orchestrator `yield`s (accepted:
+  Ollama calls cannot be interrupted and tool calls are short).
 
 ---
 
 ## 7. Suggested order
 
-1. M1 together with the run view of M4 → example flows run visibly in the UI.
-2. Hybrid editor (M4) → flows can be built without touching YAML by hand.
-3. M2 → condition, sub-flow, resolver fixes.
-4. M3 → HITL and recovery.
+1. ✅ M1 together with the run view of M4.
+2. ✅ Hybrid editor (M4), feedback round 1, variable mapping safety.
+3. M2 → condition, sub-flow, resolver fixes, declared flow inputs.
+4. M3 → HITL, recovery, tool approval gate.
 5. M5 → dynamic sub-flows.
 
-Documentation pages are written as each part lands.
+How this fits with the CLI, dashboard and the rest: see the order in
+[`roadmap.md`](roadmap.md) §4.

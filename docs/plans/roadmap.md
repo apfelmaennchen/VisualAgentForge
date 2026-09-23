@@ -1,0 +1,197 @@
+# Visual Agent Forge Roadmap
+
+> Status: draft · Last update: 2026-09-23
+
+This is the project-level plan. It groups the open work into workstreams and
+suggests an order. Detailed plans live in their own files:
+
+- Flows: [`flows_roadmap.md`](flows_roadmap.md)
+
+---
+
+## 1. Positioning (why the order below)
+
+VAF is a **local-first, git-ops agent workbench** for people and small teams
+who do repeatable knowledge work (research, proposals, reports, document and
+mail processing) and cannot or do not want to send client data to the cloud.
+
+| | crewAI | OpenClaw | **Visual Agent Forge** |
+|---|---|---|---|
+| Built for | Python developers | Individuals, always-on assistant | Freelancers and small teams |
+| Work is defined in | Code | Chat + skills; the agent decides | `.md` files (agents, tasks, skills, flows) + UI |
+| Control | Code | Autonomous | Explicit flows; agents act inside the steps |
+| Knowledge | Bring your own | Memory files | Built-in RAG over git-tracked folders |
+| Traceability | Limited | Limited | **Audit trail: file versions → knowledge → tools → output** |
+
+What is already there and sets VAF apart:
+
+- Everything is a file: agents, tasks, skills (`SKILL.md`), flows, knowledge
+  folders. The UI edits those files and keeps comments and formatting.
+- "Batteries included": about 30 LLM-callable tools (files, PDF, OCR, tables,
+  web, mail, OSM, generic API, knowledge search, sub-agents, ...).
+- Per-agent limits for tools and skills, per-step model choice, structured
+  output (JSON schema).
+- Sub-agents as a tool, so the LLM controls its own context (e.g. image
+  analysis via OCR, sub-agent or both, steered by a domain skill).
+- RAG: markitdown → custom chunker → sqlite-vec, hybrid search (vector +
+  full text) scoped to sub-folders.
+- Flows with run state, pause/resume/restart, a card editor and a consistency
+  check before any LLM time is spent.
+
+The gaps are less about features than about **operating and trusting** the
+system: HITL, scheduled runs, an overview of what ran, a UI for the
+knowledge base, and a consistent, reviewed code base.
+
+---
+
+## 2. Decisions
+
+- **Installation stays `git clone` + `uv`.** Prerequisites are uv and Ollama,
+  both easy to install; `uv run visual-agent-forge` starts the app. A
+  packaged installer is not planned for now.
+- **No built-in scheduler.** Scheduled work runs through a CLI that cron,
+  systemd timers or the Windows Task Scheduler call (workstream C).
+- **Files remain the source of truth**; the database holds runtime state
+  (sessions, jobs, runs, knowledge index) only.
+
+---
+
+## 3. Workstreams
+
+### A. Flows: control flow and HITL
+
+Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
+
+1. **M2 Conditions and inputs:** condition node, sub-flow node, loop error
+   policy, strict input resolver, declared flow `inputs:` with a start form.
+2. **M3 HITL and recovery:** `hitl` node, `awaiting_input` run state,
+   approve / edit / reject, retry / skip on failed steps, plus an optional
+   **approval gate per tool** (e.g. `smtp_send`) that reuses the same UI.
+3. **M5 Dynamic sub-flows** (later).
+
+### B. Tool review and hardening
+
+The tools grew one by one, so they do not follow the same rules yet. The
+path helpers in `forge/tools/path_resolver.py` (session dir, ancestor rules,
+size limits) are the reference; so far only `tabular_file_tool` uses them.
+
+1. **Path safety (first):** move every tool that touches the file system onto
+   the path helpers: `pdf_file_tool`, `ocr_image_tool`, `file_download_tool`
+   (write target), `imap_tool` / `smtp_tool` (attachments),
+   `skill_loader_tool`, `knowledge_search`, `run_sub_agent` (paths passed
+   through).
+2. **One parametrised test suite** that runs traversal cases (`../`,
+   absolute paths, symlinks, sibling sub-sessions) against every file tool,
+   so a new tool cannot skip the check.
+3. **Network tools:** review `generic_api_request_tool` and
+   `file_download_tool` for request limits (timeouts, size, allowed schemes;
+   local addresses only if intended).
+4. **Consistent contract:** every tool returns `ToolResult` with `is_error`,
+   has English docstrings that work as LLM descriptions, and declares its
+   context parameters the same way.
+5. `docs/developer/writing-tools.md` describes these rules.
+
+### C. CLI for headless runs
+
+A `vaf` command next to the app, so cron and scripts can use VAF without the
+UI and without a scheduler of our own.
+
+```text
+vaf flow run <flow> [--project P] [--session S] [--input key=value ...] [--inputs-file f.json]
+vaf flow check <flow> [--project P]
+vaf flow runs [--project P] [--status failed]
+vaf job run --agent A --task T [--input key=value ...]
+vaf knowledge reindex [--project P] [--folder F]
+```
+
+- Runs **in-process** (same executor, same SQLite), so CLI runs show up in the
+  UI and the dashboard like any other run. SQLite in WAL mode for the
+  UI + CLI in parallel.
+- Runs the consistency check first; exit codes for cron (`0` ok, `1` failed,
+  `2` check failed, `3` waiting for input).
+- A lock per flow + session prevents overlapping cron runs.
+- A run that reaches a HITL step stops in `awaiting_input` and is continued
+  in the UI (depends on A/M3).
+- Output as a readable run report (text/Markdown) or `--json`.
+
+### D. UI
+
+1. **Dashboard:** one page for what is running, what ran and what waits:
+   - Active and recent jobs and flow runs (status, duration, project,
+     session), filterable, with links into the run view and chat.
+   - Runs waiting for input (HITL) with a badge in the sidebar.
+   - Failures with the error and a *restart from step* shortcut.
+   - Token usage and latency per agent / model from the telemetry.
+2. **Knowledge UI** for the RAG system:
+   - Folders / collections with index status (files, chunks, last indexed,
+     errors), *reindex* per folder.
+   - Search playground: query with the same hybrid search the tools use,
+     showing vector and full-text scores, the matched chunks and the source
+     file.
+   - Chunk viewer per file (how markitdown + chunker split it) to tune the
+     chunker.
+3. **Further UI elements** (collect here):
+   - Start form for declared flow inputs (A/M2), HITL panel (A/M3).
+   - Skill inspector, like the agent and task inspectors.
+   - Tools overview: which tools exist, which agents may use them.
+   - Drag & drop for flow steps (optional; up/down exists).
+   - Group loop sub-sessions under their parent in the chat session list.
+4. **Clean-up:** `ChatUI` uses the shared `LiveStepsView` instead of its own
+   live rendering; remove the unused `stream_renderer.py`.
+
+### E. Code review and tests
+
+Modules were built as needs came up, so conventions differ between areas.
+Review one area at a time; each review ships tests and a docs page.
+
+Areas: tools (see B), knowledge / RAG (ingestor, chunker, search), sessions and
+DB services, memory, agent / task / skill loaders, project handling, chat UI,
+launcher.
+
+Checklist per area:
+
+- Shared contracts in `schemas/`, no hand-built dicts on the wire.
+- English comments and docstrings (e.g. `launcher.py` is still German).
+- Errors are visible (no silent fallbacks, no `hasattr` probing).
+- Tests without Ollama; UI logic tested without a browser where possible,
+  plus a few browser smoke tests for the main views.
+
+Small known items: `pyproject.toml` description still says Streamlit;
+`README.md` describes Streamlit and is wrapped in a stray code fence; the
+example flow's tag `#pdate`.
+
+### F. Audit trail (designed, postponed)
+
+Goal: for every output, show exactly what produced it.
+
+- Per job / flow run: git `HEAD`, dirty flag and a content hash of every
+  agent, task, flow and skill file used.
+- RAG provenance: chunk ids, source file and file hash per retrieval.
+- HITL decisions and edits (who, when, what changed) as part of the run.
+- An exportable run report.
+
+### G. Docs and examples
+
+Started. Structure and page template are in
+[`flows_roadmap.md` §5](flows_roadmap.md#5-documentation-workstream):
+user perspective first, developer perspective last. Examples should run
+end-to-end on a typical laptop model (e.g. proposal from a tender, weekly
+client report, research brief, mail triage).
+
+---
+
+## 4. Suggested order
+
+| # | What | Why now |
+|---|---|---|
+| 1 | B.1–B.2 Path safety for file tools | Security; small, clear scope |
+| 2 | A/M2 Conditions + declared flow inputs | Unblocks real flows and the CLI's `--input` |
+| 3 | C CLI (`flow run/check`, `knowledge reindex`) | Scheduled runs without a scheduler |
+| 4 | A/M3 HITL + tool approval gate | Needed before unattended runs send mails or call APIs |
+| 5 | D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
+| 6 | D.2 Knowledge UI | Makes the RAG system visible and tunable |
+| 7 | F Audit trail | Builds on runs, HITL and RAG provenance |
+| 8 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
+
+Running alongside: E (review + tests, one area at a time), G (docs and
+examples), D.3/D.4 (small UI items when they fit).
