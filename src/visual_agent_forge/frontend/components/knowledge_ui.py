@@ -144,9 +144,9 @@ class KnowledgeUI:
                     ui.button(icon="manage_search").props("flat round dense size=sm color=primary").tooltip(
                         "Update index: index new and changed files of the folder, remove deleted ones"
                     ).on("click.stop", lambda: self.start_indexing(False))
-                ui.button(icon="construction", on_click=self._confirm_rebuild).props(
-                    "flat round dense color=grey-7"
-                ).tooltip("Rebuild: index every file of the folder again")
+                    ui.button(icon="construction").props("flat round dense size=sm color=grey-7").tooltip(
+                        "Rebuild: index every file of the folder again"
+                    ).on("click.stop", self._confirm_rebuild)
                 ui.button(icon="refresh", on_click=lambda: self.refresh(force=True)).props(
                     "flat round dense color=grey-7"
                 ).tooltip("Reload")
