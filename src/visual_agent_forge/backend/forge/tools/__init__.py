@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Dict, List, Optional
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
-from visual_agent_forge.backend.forge.tools.tool_executor import ToolExecutor
+from visual_agent_forge.backend.forge.tools.tool_executor import ToolExecutor, ToolResult
 
 # Type hints for static analyzers (PyCharm / MyPy / VS Code)
 # Avoids "Unresolved reference" warnings without causing runtime circular imports
@@ -18,6 +18,7 @@ __all__ = [
     "ALL_TOOLS_MAP",
     "DEFAULT_TOOLS",
     "ToolExecutor",
+    "ToolResult",
     "get_all_tools",
     "get_all_tools_map",
     "get_default_tools",

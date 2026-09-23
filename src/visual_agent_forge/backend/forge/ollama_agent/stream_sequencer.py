@@ -1,35 +1,37 @@
 from typing import List, Dict, Any, Optional
 
+from visual_agent_forge.backend.forge.tools.tool_executor import ToolResult
+
 class StreamSequencer:
     def __init__(self):
         self.steps: List[Dict[str, Any]] = []
         self._current_thinking: str = ""
         self._current_synthesis: str = ""
         self._thinking_counter: int = 1
-        self.telemetry: Optional[Any] = None  # Telemetrie-Speicher
+        self.telemetry: Optional[Any] = None  # telemetry of the current turn
 
     def set_telemetry(self, telemetry: Any):
-        """Speichert das Telemetrie-Objekt des Turns."""
+        """Stores the telemetry object of the turn."""
         self.telemetry = telemetry
 
     def consume(self, event) -> List[Dict[str, Any]]:
-        """Verarbeitet ein einzelnes StreamEvent und gibt die aktuelle Step-Liste zurück."""
+        """Consumes a single StreamEvent and returns the current step list."""
         if not event:
             return self.steps
 
-        # 1. Thinking Delta akkumulieren
+        # 1. Accumulate thinking delta
         thinking_delta = getattr(event, "thinking_delta", None)
         if thinking_delta:
             self._current_thinking += thinking_delta
 
-        # 2. Content / Synthesis Delta akkumulieren
+        # 2. Accumulate content / synthesis delta
         content_delta = getattr(event, "content_delta", None)
         if content_delta:
-            # Falls zuvor gedacht wurde, Thinking-Schritt abschließen
+            # Close a pending thinking block before content starts
             self._flush_thinking()
             self._current_synthesis += content_delta
 
-        # 3. Phasen-Abschlüsse verarbeiten
+        # 3. Handle phase completions
         phase_type = getattr(event, "phase_type", None)
         phase_completed = getattr(event, "phase_completed", None)
 
@@ -40,13 +42,19 @@ class StreamSequencer:
             self._flush_thinking()
             tool_call = getattr(event, "tool_call", None)
             if tool_call and phase_completed:
-                tool_result = str(tool_call.get("result", ""))
-                is_error = tool_result.startswith("Error") or "Exception" in tool_result
+                raw_result = tool_call.get("result", "")
+                # ToolExecutor / ReActOrchestrator deliver a ToolResult with a
+                # structured flag. Plain strings (e.g. from a custom executor)
+                # fall back to the soft-error prefix convention.
+                if not isinstance(raw_result, ToolResult):
+                    raw_result = ToolResult.from_tool_output(raw_result)
+                is_error = raw_result.is_error
+                tool_result = str(raw_result)
                 tool_duration = getattr(phase_completed, "wall_duration", 0.0) or 0.0
 
                 self.steps.append({
                     "type": "tool",
-                    "name": tool_call.get("name", "Unbekannt"),
+                    "name": tool_call.get("name", "unknown"),
                     "args": tool_call.get("args", {}),
                     "result": tool_result,
                     "duration": tool_duration,
@@ -56,7 +64,7 @@ class StreamSequencer:
         return self.get_active_steps()
 
     def _flush_thinking(self):
-        """Schließt einen Denkblock ab und schiebt ihn in die Schritte."""
+        """Closes the current thinking block and appends it to the steps."""
         if self._current_thinking.strip():
             self.steps.append({
                 "type": "thinking",
@@ -67,7 +75,7 @@ class StreamSequencer:
             self._current_thinking = ""
 
     def finalize(self) -> List[Dict[str, Any]]:
-        """Wird am Ende des Streams aufgerufen, um noch offene Puffer zu leeren."""
+        """Called at the end of the stream to flush any pending buffers."""
         self._flush_thinking()
         if self._current_synthesis.strip():
             self.steps.append({
@@ -78,7 +86,7 @@ class StreamSequencer:
         return self.steps
 
     def get_active_steps(self) -> List[Dict[str, Any]]:
-        """Liefert fertige Steps plus die aktuell noch gestreamten Deltas für das Live-Rendering."""
+        """Returns finished steps plus the still-streaming deltas for live rendering."""
         active = list(self.steps)
         if self._current_thinking.strip():
             active.append({

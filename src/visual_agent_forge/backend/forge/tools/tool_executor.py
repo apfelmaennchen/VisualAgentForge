@@ -1,10 +1,50 @@
 import inspect
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 from pydantic import ValidationError
 
 from visual_agent_forge.backend.forge.tools.run_async_sync import run_async_sync
+
+
+# Library tools report soft failures by *returning* a message instead of
+# raising, e.g. "Error: File not found", "Security Error: ...",
+# "HTTP Error 404 ...", "Unexpected error during API request: ...".
+# A result counts as a soft error if it starts with "Error", or if "error"
+# appears in a short label before the first colon ("Security Error: ...",
+# "Unexpected error during API request: ..."). Results that merely mention
+# "error" or "Exception" further down (web pages, log files, ...) are not
+# flagged.
+_SOFT_ERROR_PREFIX = re.compile(
+    r"^\s*(?:error\b|[^:\n]{0,40}\berror\b[^:\n]{0,40}:)", re.IGNORECASE
+)
+
+
+class ToolResult(str):
+    """Tool output as seen by the LLM, plus a structured `is_error` flag.
+
+    Subclasses str so every existing consumer (orchestrator message history,
+    str() calls, JSON serialisation) keeps working unchanged; only code that
+    cares about the flag (StreamSequencer) reads `is_error`.
+    """
+
+    is_error: bool
+
+    def __new__(cls, content: Any = "", is_error: bool = False) -> "ToolResult":
+        obj = super().__new__(cls, content)
+        obj.is_error = is_error
+        return obj
+
+    @classmethod
+    def error(cls, message: str) -> "ToolResult":
+        return cls(message, is_error=True)
+
+    @classmethod
+    def from_tool_output(cls, output: Any) -> "ToolResult":
+        """Wraps a tool's return value, flagging it by the soft-error convention."""
+        text = str(output)
+        return cls(text, is_error=bool(_SOFT_ERROR_PREFIX.match(text)))
 
 
 class ToolExecutor:
@@ -45,13 +85,18 @@ class ToolExecutor:
         tool_name: str,
         raw_args: Any,
         execution_context: dict[str, Any] | None = None,
-    ) -> str:
+    ) -> ToolResult:
         """
         Executes a registered tool synchronously.
         If the tool is asynchronous (like run_sub_agent), runs and waits for it seamlessly.
+
+        Infrastructure failures (unknown tool, bad arguments, raised exceptions)
+        are always flagged as errors; plain return values are flagged by the
+        soft-error prefix convention (see ToolResult.from_tool_output). New
+        tools should prefer raising an exception for failures.
         """
         if tool_name not in self.registry:
-            return f"Error: Tool '{tool_name}' is not registered in active tools."
+            return ToolResult.error(f"Error: Tool '{tool_name}' is not registered in active tools.")
 
         func = self.registry[tool_name]
 
@@ -60,13 +105,13 @@ class ToolExecutor:
             try:
                 args = json.loads(raw_args)
             except json.JSONDecodeError:
-                return f"Error: Arguments for '{tool_name}' must be a valid JSON object."
+                return ToolResult.error(f"Error: Arguments for '{tool_name}' must be a valid JSON object.")
         elif isinstance(raw_args, dict):
             args = raw_args.copy()
         elif raw_args is None:
             args = {}
         else:
-            return f"Error: Invalid argument type passed to tool."
+            return ToolResult.error("Error: Invalid argument type passed to tool.")
 
         # 2. Merge context
         active_context = {**self.context, **(execution_context or {})}
@@ -78,7 +123,7 @@ class ToolExecutor:
                 if param_name.startswith("_") and param_name in active_context:
                     args[param_name] = active_context[param_name]
         except Exception as sig_err:
-            return f"Signature Error for tool '{tool_name}': {sig_err!s}"
+            return ToolResult.error(f"Signature Error for tool '{tool_name}': {sig_err!s}")
 
         # 4. Synchronous execution with transparent Async bridge
         try:
@@ -92,9 +137,9 @@ class ToolExecutor:
             else:
                 result = func(**args)
 
-            return str(result)
+            return ToolResult.from_tool_output(result)
 
         except ValidationError as ve:
-            return f"Validation Error for tool '{tool_name}': {ve.errors()}"
+            return ToolResult.error(f"Validation Error for tool '{tool_name}': {ve.errors()}")
         except Exception as e:
-            return f"Execution error in tool '{tool_name}': {e!s}"
+            return ToolResult.error(f"Execution error in tool '{tool_name}': {e!s}")

@@ -32,7 +32,7 @@ from visual_agent_forge.backend.forge.ollama_agent.phase_telemetry import (
 from visual_agent_forge.backend.forge.ollama_agent.think_tag_filter import (
     ThinkTagFilter,
 )
-from visual_agent_forge.backend.forge.tools import ToolExecutor
+from visual_agent_forge.backend.forge.tools import ToolExecutor, ToolResult
 from visual_agent_forge.backend.schemas.agents import OllamaOptionsSchema
 
 # Execution payload return strategies
@@ -440,9 +440,9 @@ class ReActOrchestrator:
                                 execution_context=self.tool_context
                             )
                         else:
-                            tool_result = "Error: No ToolExecutor provided."
+                            tool_result = ToolResult.error("Error: No ToolExecutor provided.")
                     except Exception as e:
-                        tool_result = f"Tool Execution Error: {str(e)}"
+                        tool_result = ToolResult.error(f"Tool Execution Error: {str(e)}")
 
                     exec_wall = time.perf_counter() - exec_start
 
