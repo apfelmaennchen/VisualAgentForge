@@ -1,45 +1,46 @@
-import os
+"""Starts Visual Agent Forge (the `visual-agent-forge` command)."""
+
 import sys
 import subprocess
-import time
 import urllib.request
-from typing import NoReturn
+
+from visual_agent_forge.config import settings
+
 
 def check_ollama() -> bool:
-    """Prüft, ob Ollama lokal erreichbar ist."""
+    """True if the Ollama server (OLLAMA_HOST) answers."""
     try:
-        req = urllib.request.urlopen("http://localhost:11434/", timeout=2)
-        return req.status == 200
+        with urllib.request.urlopen(settings.OLLAMA_URL + "/", timeout=2) as response:
+            return response.status == 200
     except Exception:
         return False
 
+
 def main():
-    print("🚀 Starte Visual Agent Forge...")
+    print("🚀 Starting Visual Agent Forge...")
 
-    # 1. Ollama-Check (Sanity Check für den User)
+    # A hint for the user; VAF also starts without Ollama
     if not check_ollama():
-        print("⚠️  WARNUNG: Ollama ist scheinbar nicht erreichbar unter http://localhost:11434")
-        print("   Bitte stelle sicher, dass Ollama gestartet ist.\n")
+        print(f"⚠️  Ollama does not answer at {settings.OLLAMA_URL}.")
+        print("   Please make sure Ollama is running ('ollama serve').\n")
 
-    # 2. Pfad zum FastAPI-Einstiegspunkt ermitteln
-    # Wir nutzen das aktuelle Python-Executable aus der isolierten uv-Umgebung
+    # uvicorn from the same Python environment (e.g. the uv tool install)
     cmd = [
         sys.executable,
         "-m", "uvicorn",
-        "visual_agent_forge.frontend.main:app",  # Import-Pfad zu deiner FastAPI-App
+        "visual_agent_forge.frontend.main:app",
         "--host", "::",
         "--port", "8000",
     ]
 
-    # Optional: Reload nur aktivieren, wenn im Dev-Modus
-    if os.environ.get("VAF_ENV") == "development":
+    # VAF_ENV=development: reload on code changes
+    if settings.ENV == "development":
         cmd.append("--reload")
 
     try:
-        # Startet Uvicorn blockierend als Hauptprozess
         subprocess.run(cmd, check=True)
     except KeyboardInterrupt:
-        print("\n👋 Visual Agent Forge beendet.")
+        print("\n👋 Visual Agent Forge stopped.")
         sys.exit(0)
 
 if __name__ == "__main__":

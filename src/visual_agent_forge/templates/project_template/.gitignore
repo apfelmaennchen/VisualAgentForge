@@ -1,0 +1,5 @@
+# Secrets of this project (see .env.example)
+.env
+
+# Runtime state: sessions, runs, work files, knowledge index
+.forge/

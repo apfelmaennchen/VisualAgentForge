@@ -1,4 +1,4 @@
-import os
+from visual_agent_forge.config import settings
 from typing import Optional, Any
 import httpx
 
@@ -26,7 +26,7 @@ class BackendApiClient:
         app: Optional[Any] = None,
         timeout: float = 30.0,
     ):
-        self.api_url = (api_url or os.getenv("VAF_API_URL", "http://localhost:8000")).rstrip("/")
+        self.api_url = (api_url or settings.API_URL).rstrip("/")
         self.app = app
 
         headers = {

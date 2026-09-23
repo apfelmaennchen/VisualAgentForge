@@ -1,35 +1,82 @@
-# src/visual_agent_forge/config.py
+"""
+Visual Agent Forge - Configuration
+==================================
+VAF has two levels of configuration:
+
+1. App settings (this file): where VAF keeps its data, default models,
+   Ollama host, timeouts. Defaults are below; each can be overridden with
+   an environment variable ``VAF_<NAME>`` (e.g. ``VAF_DEFAULT_MODEL``) in
+   the shell or in ``~/VisualAgentForge/.env``. Ollama's own ``OLLAMA_HOST``
+   is used as is, so the ollama library and VAF always talk to the same
+   server.
+
+2. Project settings: credentials and rules of one project (IMAP, SMTP, API
+   keys, cloud models, local hosts) in ``<project>/.env``. Tools read them
+   with ``project.get_env(NAME)``; every name is documented in the project
+   template's ``.env.example`` (a test checks that no name is missing).
+   Lookup order: ``<project>/.env`` → ``~/VisualAgentForge/.env`` → shell
+   environment → ``~/.env``.
+
+Add new app settings here, new project settings to ``.env.example``; do not
+read ``os.environ`` elsewhere.
+"""
+
+from __future__ import annotations
+
+import os
 from pathlib import Path
 
-from pydantic import Field
+from dotenv import load_dotenv
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+
+
+def _default_vaf_dir() -> Path:
+    return Path(os.environ.get("VAF_DIR") or Path.home() / "VisualAgentForge").expanduser()
+
+
+def load_app_env() -> None:
+    """Loads ~/.env (does not override the shell), then
+    ~/VisualAgentForge/.env (overrides it) into the process environment.
+    Project .env files are not loaded here (see ProjectContext.get_env)."""
+    home_env = Path.home() / ".env"
+    if home_env.is_file():
+        load_dotenv(home_env, override=False)
+    app_env = _default_vaf_dir() / ".env"
+    if app_env.is_file():
+        load_dotenv(app_env, override=True)
+
+
+load_app_env()
 
 
 class Settings(BaseSettings):
-    """Global application settings and directory configurations."""
+    """App settings; override with VAF_<NAME> environment variables."""
 
-    # Core Directories & Paths
-    ROOT_PATH: Path = Field(default_factory=lambda: Path(__file__).resolve().parent)
-    PACKAGE_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent)
-    TEMPLATES_DIR: Path = Field(
-        default_factory=lambda: Path(__file__).resolve().parent / "templates" / "project_template"
+    model_config = SettingsConfigDict(env_prefix="VAF_", extra="ignore")
+
+    # --- where VAF keeps its data ------------------------------------------
+    DIR: Path = Field(default_factory=_default_vaf_dir, description="Data folder (projects, keys, logs)")
+
+    # --- servers -------------------------------------------------------------
+    OLLAMA_HOST: str = Field(
+        default="http://localhost:11434",
+        validation_alias=AliasChoices("OLLAMA_HOST", "VAF_OLLAMA_HOST"),
+        description="Ollama server; the same variable the ollama library uses",
     )
-
-    # Home & Global Workspace Storage
-    HOME_DIR: Path = Field(default_factory=Path.home)
-    VAF_DIR: Path = Field(default_factory=lambda: Path.home() / "VisualAgentForge")
-    PROJECTS_JSON: Path = Field(default_factory=lambda: Path.home() / "VisualAgentForge" / "projects.json")
-    # API keys of the projects, for the UI (the backend keeps only hashes)
-    PROJECT_KEYS_JSON: Path = Field(
-        default_factory=lambda: Path.home() / "VisualAgentForge" / "project_keys.json"
+    API_URL: str = Field(
+        default="http://localhost:8000", description="VAF REST API as seen by the UI"
     )
-    PROJECTS_DIR: Path = Field(default_factory=lambda: Path.home() / "VisualAgentForge" / "projects")
+    API_KEY: str | None = Field(
+        default=None, description="Project key the UI imports on its first start (optional)"
+    )
+    ENV: str = Field(default="production", description="'development' starts uvicorn with --reload")
 
-    # Ollama Configuration
-    DEFAULT_OLLAMA_HOST: str = "http://localhost:11434"
+    # --- models ----------------------------------------------------------------
     DEFAULT_MODEL: str = "qwen3.5:9b"
-
-    # Embeddings Configuration
+    DEFAULT_MAX_TOOL_TURNS: int = 10
     DEFAULT_EMBEDDINGS_MODEL: str = "qwen3-embedding:4b"
     DEFAULT_EMBEDDINGS_TOKENIZER: str = "Qwen/Qwen3-Embedding-4B"
     DEFAULT_EMBEDDINGS_DIM: int = 2560
@@ -37,7 +84,13 @@ class Settings(BaseSettings):
     DEFAULT_CHUNK_MAX_TOKENS: int = 500
     DEFAULT_SNIPPET_LENGTH: int = 300
 
-    # Project Sub-Directory Naming Standards
+    # --- behaviour -------------------------------------------------------------
+    APPROVAL_TIMEOUT_SECONDS: int = Field(
+        default=30 * 60, description="How long a tool call waits for approval before it is denied"
+    )
+
+    # --- package files and project layout (not meant to be changed) ------------
+    TEMPLATES_DIR: Path = PACKAGE_DIR / "templates" / "project_template"
     FORGE_DIRNAME: str = ".forge"
     DB_DIRNAME: str = "db"
     DB_NAME: str = "forge.db"
@@ -45,13 +98,46 @@ class Settings(BaseSettings):
     AGENTS_DIRNAME: str = "agents"
     KNOWLEDGE_DIRNAME: str = "knowledge"
     SKILLS_DIRNAME: str = "skills"
-    TOOLS_DIRNAME: str = "tools"
     TASKS_DIRNAME: str = "tasks"
     FLOWS_DIRNAME: str = "flows"
     SCRIPTS_DIRNAME: str = "scripts"
 
-    model_config = SettingsConfigDict(env_file="../../.env", extra="ignore")
+    # --- derived from DIR ----------------------------------------------------------
+    @property
+    def VAF_DIR(self) -> Path:
+        return self.DIR
+
+    @property
+    def PROJECTS_DIR(self) -> Path:
+        return self.DIR / "projects"
+
+    @property
+    def PROJECTS_JSON(self) -> Path:
+        """Registered projects with API key hashes (backend)."""
+        return self.DIR / "projects.json"
+
+    @property
+    def PROJECT_KEYS_JSON(self) -> Path:
+        """API keys of the projects, for the UI."""
+        return self.DIR / "project_keys.json"
+
+    @property
+    def LOG_FILE(self) -> Path:
+        return self.DIR / "log" / "vaf.log"
+
+    @property
+    def OLLAMA_URL(self) -> str:
+        """OLLAMA_HOST as a URL: Ollama also accepts '0.0.0.0:11434' or 'host'."""
+        host = self.OLLAMA_HOST.strip().rstrip("/")
+        if "://" not in host:
+            host = f"http://{host}"
+        scheme, rest = host.split("://", 1)
+        if rest.startswith("0.0.0.0"):
+            rest = "localhost" + rest[len("0.0.0.0"):]
+        if ":" not in rest.rsplit("]", 1)[-1]:
+            rest += ":11434"
+        return f"{scheme}://{rest}"
 
 
-# Global Singleton Instance
+# Global singleton
 settings = Settings()

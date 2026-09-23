@@ -4,6 +4,7 @@ from ruamel.yaml import YAML
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import delete_button, delete_definition
+from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
 
 
@@ -13,9 +14,8 @@ class AgentInspectorEditor:
     inside the right-side inspector panel.
     """
 
-    # TODO Retrieve defaults from config.py
-    DEFAULT_MODEL = "qwen2.5:32b"
-    DEFAULT_MAX_TURNS = 10
+    DEFAULT_MODEL = settings.DEFAULT_MODEL
+    DEFAULT_MAX_TURNS = settings.DEFAULT_MAX_TOOL_TURNS
 
     def __init__(self, container: ui.column, api_client: Any, ollama_client_cls: Any, card_cls: Any):
         self.container = container

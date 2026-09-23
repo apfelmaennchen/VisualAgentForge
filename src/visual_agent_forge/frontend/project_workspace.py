@@ -25,6 +25,7 @@ from typing import Any, Callable
 
 from pydantic import BaseModel
 
+from visual_agent_forge.config import settings
 from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
 from visual_agent_forge.frontend.components.chat_ui.session_job_store import SessionJobStore
 from visual_agent_forge.frontend.components.flow_ui.flow_run_store import FlowRunStore
@@ -194,8 +195,8 @@ class ProjectWorkspace:
 
     async def _import_keys(self) -> None:
         """First start with an empty keyring: take over the key from the
-        environment (VAF_API_KEY) or the formerly hard-coded one."""
-        for key in (os.getenv("VAF_API_KEY"), LEGACY_API_KEY):
+        settings (VAF_API_KEY) or the formerly hard-coded one."""
+        for key in (settings.API_KEY, LEGACY_API_KEY):
             if key:
                 entry, _ = await self.connect(key)
                 if entry:

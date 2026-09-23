@@ -45,7 +45,9 @@ class FakeClient:
 
 
 def make_workspace(tmp_path, monkeypatch):
-    monkeypatch.delenv("VAF_API_KEY", raising=False)
+    from visual_agent_forge.frontend import project_workspace
+
+    monkeypatch.setattr(project_workspace.settings, "API_KEY", None)
     log = []
     ws = ProjectWorkspace(ProjectKeyring(tmp_path / "project_keys.json"), lambda key: FakeClient(key, log))
     return ws, log
@@ -116,8 +118,10 @@ def test_one_client_and_store_per_project(tmp_path, monkeypatch):
 
 
 def test_first_start_imports_key_from_environment(tmp_path, monkeypatch):
+    from visual_agent_forge.frontend import project_workspace
+
     ws, _ = make_workspace(tmp_path, monkeypatch)
-    monkeypatch.setenv("VAF_API_KEY", "vaf_live_a")
+    monkeypatch.setattr(project_workspace.settings, "API_KEY", "vaf_live_a")
     assert run(ws.active()).project.id == "proj_a_1"
 
 

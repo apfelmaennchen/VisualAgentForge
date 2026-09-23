@@ -53,6 +53,7 @@ from visual_agent_forge.backend.services.db_services import (
     get_ui_session_history,
     save_user_prompt_turn,
 )
+from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed
 from visual_agent_forge.schemas.job_stream_event import (
     ErrorEvent,
@@ -65,7 +66,6 @@ from visual_agent_forge.schemas.job_stream_event import (
 RUNNING_TASKS: dict[str, asyncio.Task[Any]] = {}
 
 # How long a tool call waits for a person's approval before it is refused
-APPROVAL_TIMEOUT_SECONDS = 30 * 60
 
 
 async def run_agent_worker(job_ctx: JobContext) -> Any:
@@ -175,7 +175,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 publish_steps()
                 logger.info(f"Job '{job_id}' waits for approval of '{tool_name}' ({pending.approval_id}).")
 
-                deadline = time.monotonic() + APPROVAL_TIMEOUT_SECONDS
+                deadline = time.monotonic() + settings.APPROVAL_TIMEOUT_SECONDS
                 decision: ApprovalDecision | None = None
                 while decision is None:
                     if pending.event.wait(0.5):

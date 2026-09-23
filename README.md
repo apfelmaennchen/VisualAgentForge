@@ -146,11 +146,22 @@ Projects live in `~/VisualAgentForge/projects/<slug>/`:
 ├── agents/  tasks/  skills/  flows/   # your definitions (git-tracked)
 ├── knowledge/                         # files for the knowledge base
 ├── workbench/                         # working files of sessions and runs
-├── .env                               # project secrets (e.g. mail credentials)
+├── .env                               # project secrets, never in git
+├── .env.example                       # every setting the tools read, with examples
 └── .forge/db/forge.db                 # sessions, runs, knowledge index
 ```
 
-Default models and paths are set in `src/visual_agent_forge/config.py`.
+**Configuration** has two levels:
+
+- **Project settings** (mail accounts, API keys, rules such as cloud models
+  or local hosts) go into the project's `.env`. `.env.example` lists all of
+  them. Settings shared by all projects can go into
+  `~/VisualAgentForge/.env`; the project's `.env` wins.
+- **App settings** are `VAF_*` variables in `~/VisualAgentForge/.env` or the
+  shell, e.g. `VAF_DEFAULT_MODEL=qwen3.5:9b`, `VAF_DIR` (data folder),
+  `VAF_APPROVAL_TIMEOUT_SECONDS`. Ollama is found via `OLLAMA_HOST`, as
+  for the `ollama` command. All app settings with their defaults are in
+  [`config.py`](src/visual_agent_forge/config.py).
 
 **Optional: Ollama cloud models for heavy lifting.** After `ollama signin`,
 an agent can use a cloud model (`model: gpt-oss:120b-cloud`). Cloud models are

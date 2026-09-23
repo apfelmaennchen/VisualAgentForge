@@ -224,7 +224,7 @@ def test_rejected_and_expired_calls_do_not_run(job, monkeypatch):
     result, _ = run_job_with(job, reject)
     assert "rejected" in result and "not now" in result and not CALLS
 
-    monkeypatch.setattr(job_service, "APPROVAL_TIMEOUT_SECONDS", 0.3)
+    monkeypatch.setattr(job_service.settings, "APPROVAL_TIMEOUT_SECONDS", 0.3)
     job.job_id = job.job_id + "-2"
     result, events = run_job_with(job, None)
     assert "No decision was made in time" in result and not CALLS
