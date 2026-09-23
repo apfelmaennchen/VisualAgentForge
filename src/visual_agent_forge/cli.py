@@ -1,0 +1,472 @@
+"""
+Visual Agent Forge - Command Line (`vaf`)
+=========================================
+Runs flows and maintenance jobs without the UI, e.g. from cron, systemd
+timers or the Windows Task Scheduler. Everything runs in this process with
+the same engine and the same project database as the UI (SQLite in WAL
+mode), so CLI runs show up in the UI's run history.
+
+    vaf projects
+    vaf flow list      [--project P]
+    vaf flow check     <flow> [--project P] [--input k=v ...] [--inputs-file f.json]
+    vaf flow run       <flow> [--project P] [--session S] [--input k=v ...]
+                              [--inputs-file f.json] [--skip-checks] [--json]
+    vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
+    vaf knowledge reindex [--project P] [--folder F]
+
+Exit codes of `flow run` (for cron): 0 completed, 1 failed or cancelled,
+2 not started (unknown flow, invalid inputs, check errors), 3 waiting for
+input (continue in the UI), 4 the same flow is already running in this
+session.
+
+Tool approvals: nobody can approve from the UI (another process). In a
+terminal the CLI asks; unattended (no terminal) sensitive tools are
+rejected at once, unless the agent lists them in `auto_approve`.
+
+License:        SPDX-License-Identifier: MIT
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator
+
+from visual_agent_forge.config import settings
+
+EXIT_OK, EXIT_FAILED, EXIT_NOT_STARTED, EXIT_WAITING, EXIT_LOCKED = 0, 1, 2, 3, 4
+
+
+class CliError(Exception):
+    """A user error: printed without traceback, exit code 2."""
+
+
+# --- projects ---------------------------------------------------------------------------
+
+
+def _registered_projects() -> list[dict[str, Any]]:
+    try:
+        data = json.loads(settings.PROJECTS_JSON.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    return sorted(data.get("projects", {}).values(), key=lambda p: p.get("slug", ""))
+
+
+def _active_project_id() -> str | None:
+    try:
+        return json.loads(settings.PROJECT_KEYS_JSON.read_text(encoding="utf-8")).get("active")
+    except (FileNotFoundError, ValueError):
+        return None
+
+
+def resolve_project(ref: str | None):
+    """Project by slug or id; default: the UI's active project, or the only one."""
+    from visual_agent_forge.backend.core.project_loader import build_project_context
+
+    projects = _registered_projects()
+    if not projects:
+        raise CliError(f"No projects yet ({settings.PROJECTS_JSON}). Create one in the UI first.")
+    if ref:
+        match = [p for p in projects if ref in (p.get("slug"), p.get("id"))]
+        if not match:
+            raise CliError(
+                f"Unknown project '{ref}'. Projects: {', '.join(p['slug'] for p in projects)}."
+            )
+        info = match[0]
+    else:
+        active = _active_project_id()
+        info = next((p for p in projects if p.get("id") == active), None)
+        if info is None:
+            if len(projects) > 1:
+                raise CliError(
+                    "Several projects: choose one with --project "
+                    f"({', '.join(p['slug'] for p in projects)})."
+                )
+            info = projects[0]
+    project = build_project_context(
+        project_id=info.get("id", ""), name=info.get("name", ""),
+        slug=info.get("slug", ""), raw_path=info.get("path", ""),
+    )
+    project.ensure_directories()
+    return project
+
+
+# --- inputs -----------------------------------------------------------------------------
+
+
+def parse_inputs(pairs: list[str] | None, inputs_file: str | None) -> dict[str, Any]:
+    """--inputs-file (a JSON object) first, then --input key=value pairs.
+    A value starting with '[' or '{' is read as JSON; everything else is
+    text (declared inputs are converted to their type when the run starts)."""
+    inputs: dict[str, Any] = {}
+    if inputs_file:
+        try:
+            data = json.loads(Path(inputs_file).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise CliError(f"Cannot read --inputs-file: {exc}") from exc
+        if not isinstance(data, dict):
+            raise CliError("--inputs-file must contain a JSON object, e.g. {\"topic\": \"...\"}.")
+        inputs.update(data)
+    for pair in pairs or []:
+        key, sep, value = pair.partition("=")
+        if not sep or not key.strip():
+            raise CliError(f"--input needs key=value, got '{pair}'.")
+        text = value.strip()
+        if text[:1] in ("[", "{"):
+            try:
+                inputs[key.strip()] = json.loads(text)
+                continue
+            except ValueError:
+                pass
+        inputs[key.strip()] = value
+    return inputs
+
+
+# --- approvals without a UI ---------------------------------------------------------------
+
+
+def install_approval_decider(interactive: bool) -> None:
+    from visual_agent_forge.backend.services.approval_service import (
+        ApprovalDecision,
+        approval_registry,
+    )
+
+    def decide(tool: str, args: dict[str, Any]) -> ApprovalDecision:
+        if not interactive:
+            return ApprovalDecision(
+                approved=False, status="rejected",
+                comment="Unattended run (vaf CLI): nobody can approve. Run it in the UI, "
+                "or add the tool to the agent's auto_approve.",
+            )
+        print(f"\n⚠️  Approval needed: {tool}", file=sys.stderr)
+        for key, value in args.items():
+            print(f"   {key}: {value}", file=sys.stderr)
+        answer = input("   Approve? [y/N] ").strip().lower()
+        approved = answer in ("y", "yes", "j", "ja")
+        return ApprovalDecision(
+            approved=approved, status="approved" if approved else "rejected",
+            comment=None if approved else "Rejected in the terminal.",
+        )
+
+    approval_registry.decider = decide
+
+
+# --- lock (one run per flow and session) -----------------------------------------------------
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+@contextmanager
+def run_lock(project, flow_id: str, session_id: str | None) -> Iterator[None]:
+    """Prevents overlapping cron runs of the same flow in the same session.
+    Runs in a new session each time (no --session) never overlap."""
+    if not session_id:
+        yield
+        return
+    folder = Path(project.path) / settings.FORGE_DIRNAME / "locks"
+    folder.mkdir(parents=True, exist_ok=True)
+    safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in f"{flow_id}__{session_id}")
+    lock = folder / f"{safe}.lock"
+    for _ in range(2):
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            try:
+                pid = int(lock.read_text().strip() or 0)
+            except (OSError, ValueError):
+                pid = 0
+            if pid and _pid_alive(pid):
+                raise LockedError(f"Flow '{flow_id}' is already running in session '{session_id}' (pid {pid}).")
+            lock.unlink(missing_ok=True)  # stale lock of a crashed run
+    else:
+        raise LockedError(f"Cannot lock {lock}.")
+    try:
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+class LockedError(Exception):
+    pass
+
+
+# --- output ---------------------------------------------------------------------------------
+
+
+def _short(value: Any, limit: int = 300) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def print_report(run) -> None:
+    print(f"\nRun {run.execution_id} · flow {run.flow_id} · session {run.session_id}")
+    print(f"Status: {run.status.value}" + (f" · {run.error}" if run.error else ""))
+    for path, step in run.steps.items():
+        indent = "  " * (path.count(".") + path.count("["))
+        duration = f" ({step.duration:.1f}s)" if step.duration is not None else ""
+        model = f" · {step.model}" if step.model else ""
+        print(f"  {indent}{step.status.value:<15} {path}{model}{duration}")
+        if step.error:
+            print(f"  {indent}  error: {_short(step.error)}")
+    final = [run.results[s] for s in run.top_level_steps if s in run.results]
+    if final:
+        print(f"\nResult of the last step:\n{_short(final[-1], 2000)}")
+
+
+def print_problems(problems) -> None:
+    for problem in problems:
+        where = problem.step_id or "flow"
+        field = f".{problem.field}" if problem.field else ""
+        print(f"  {problem.severity:<7} {where}{field}: {problem.message}")
+
+
+# --- commands --------------------------------------------------------------------------------
+
+
+async def cmd_flow_run(args) -> int:
+    from visual_agent_forge.backend.core.job_broadcaster import broadcaster
+    from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderError
+    from visual_agent_forge.backend.services.flows.flow_run_manager import (
+        FlowCheckFailed,
+        FlowInputInvalid,
+        FlowRunManager,
+        flow_channel,
+    )
+    from visual_agent_forge.schemas.flow_runs import (
+        FlowRunRequest,
+        FlowRunStatus,
+        FlowStepEvent,
+        FlowStopEvent,
+    )
+
+    project = resolve_project(args.project)
+    install_approval_decider(interactive=sys.stdin.isatty() and not args.json)
+    request = FlowRunRequest(
+        session_id=args.session, inputs=parse_inputs(args.input, args.inputs_file),
+        skip_checks=args.skip_checks,
+    )
+    manager = FlowRunManager()
+    try:
+        with run_lock(project, args.flow, args.session):
+            try:
+                run = await manager.start(project, args.flow, request)
+            except FlowCheckFailed as exc:
+                print(f"Flow '{args.flow}' was not started, the check found errors:", file=sys.stderr)
+                print_problems(exc.problems)
+                return EXIT_NOT_STARTED
+            except (FlowInputInvalid, FlowLoaderError) as exc:
+                print(f"Flow '{args.flow}' was not started: {exc}", file=sys.stderr)
+                return EXIT_NOT_STARTED
+
+            queue = broadcaster.subscribe(flow_channel(run.execution_id))
+            if not args.json:
+                print(f"▶ {args.flow} · run {run.execution_id} · session {run.session_id}")
+            shown: dict[str, str] = {}  # path -> last printed status
+            try:
+                waiter = asyncio.create_task(manager.wait(run.execution_id))
+                while not waiter.done() or not queue.empty():
+                    try:
+                        event = await asyncio.wait_for(queue.get(), timeout=0.5)
+                    except TimeoutError:
+                        continue
+                    if isinstance(event, FlowStepEvent) and not args.json:
+                        step = event.step
+                        status = step.status.value
+                        if status in ("running", "completed", "failed", "awaiting_input") \
+                                and shown.get(step.path) != status:
+                            shown[step.path] = status
+                            print(f"  {status:<15} {step.path}", flush=True)
+                    elif isinstance(event, FlowStopEvent):
+                        break
+                await waiter
+            finally:
+                broadcaster.unsubscribe(flow_channel(run.execution_id), queue)
+    except LockedError as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_LOCKED
+
+    run = await manager.get(project, run.execution_id)
+    if args.json:
+        print(run.model_dump_json(indent=2, fallback=str))
+    else:
+        print_report(run)
+        if run.status is FlowRunStatus.AWAITING_INPUT:
+            print("\nThe run waits for your input: open it in the UI (Flows › Run) to continue.")
+    if run.status is FlowRunStatus.COMPLETED:
+        return EXIT_OK
+    if run.status is FlowRunStatus.AWAITING_INPUT:
+        return EXIT_WAITING
+    return EXIT_FAILED
+
+
+async def cmd_flow_check(args) -> int:
+    from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
+    from visual_agent_forge.backend.services.flows.flow_loader_service import (
+        FlowLoaderError,
+        FlowLoaderService,
+    )
+    from visual_agent_forge.schemas.flows import validate_form_values
+
+    project = resolve_project(args.project)
+    try:
+        flow = FlowLoaderService().load_flow_by_id(args.flow, Path(project.path))
+    except FlowLoaderError as exc:
+        print(f"Cannot load flow '{args.flow}': {exc}", file=sys.stderr)
+        return EXIT_NOT_STARTED
+    inputs = parse_inputs(args.input, args.inputs_file) if (args.input or args.inputs_file) else None
+    if inputs is not None and flow.inputs:
+        try:
+            inputs = validate_form_values(flow.inputs, inputs, use_defaults=True)
+        except ValueError as exc:
+            print(f"Flow inputs: {exc}", file=sys.stderr)
+            return EXIT_NOT_STARTED
+    problems = check_flow(flow, project, inputs)
+    if not problems:
+        print(f"✔ {args.flow}: no problems")
+        return EXIT_OK
+    print_problems(problems)
+    return EXIT_NOT_STARTED if any(p.severity == "error" for p in problems) else EXIT_OK
+
+
+async def cmd_flow_list(args) -> int:
+    from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
+
+    project = resolve_project(args.project)
+    for info in FlowLoaderService().list_flow_infos(Path(project.path)):
+        declared = ", ".join(
+            f"{f.name}{'' if f.required else '?'}:{f.type.value}" for f in info.config.inputs
+        )
+        print(f"{info.id:<30} {info.name}" + (f"  [inputs: {declared}]" if declared else ""))
+    return EXIT_OK
+
+
+async def cmd_flow_runs(args) -> int:
+    from visual_agent_forge.backend.services.flows.flow_run_manager import FlowRunManager
+
+    project = resolve_project(args.project)
+    runs = await FlowRunManager().list(project, args.flow, args.limit)
+    for run in runs:
+        if args.status and run.status.value != args.status:
+            continue
+        stamp = run.updated_at.strftime("%Y-%m-%d %H:%M")
+        error = f"  {_short(run.error, 80)}" if run.error else ""
+        print(f"{stamp}  {run.status.value:<15} {run.flow_id:<25} {run.session_id:<30} {run.execution_id}{error}")
+    return EXIT_OK
+
+
+async def cmd_knowledge_reindex(args) -> int:
+    from visual_agent_forge.backend.forge.tools.library.knowledge_search import with_knowledge
+    from visual_agent_forge.backend.services.knowledge.knowledge_service import normalize_sub_path
+
+    project = resolve_project(args.project)
+    folder = normalize_sub_path(args.folder).rstrip("/") if args.folder else None
+    count = await asyncio.to_thread(
+        with_knowledge, project, lambda s: s.ingest_directory(Path(project.knowledge_dir), folder)
+    )
+    print(f"Indexed {count} file(s) in knowledge/{folder or ''}")
+    return EXIT_OK
+
+
+async def cmd_projects(args) -> int:
+    active = _active_project_id()
+    for info in _registered_projects():
+        mark = "*" if info.get("id") == active else " "
+        print(f"{mark} {info.get('slug', ''):<25} {info.get('name', ''):<30} {info.get('path', '')}")
+    return EXIT_OK
+
+
+# --- entry point -----------------------------------------------------------------------------
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="vaf", description="Visual Agent Forge without the UI.")
+    parser.add_argument("-v", "--verbose", action="store_true", help="log to stderr")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def with_project(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
+        p.add_argument("--project", "-p", help="project slug or id (default: the UI's active project)")
+        return p
+
+    def with_inputs(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--input", "-i", action="append", metavar="KEY=VALUE", help="flow input (repeatable)")
+        p.add_argument("--inputs-file", metavar="FILE", help="JSON object with flow inputs")
+
+    with_project(sub.add_parser("projects", help="list projects")).set_defaults(func=cmd_projects)
+
+    flow = sub.add_parser("flow", help="run and inspect flows").add_subparsers(dest="flow_command", required=True)
+    with_project(flow.add_parser("list", help="list flows and their inputs")).set_defaults(func=cmd_flow_list)
+
+    check = with_project(flow.add_parser("check", help="consistency check (no LLM calls)"))
+    check.add_argument("flow")
+    with_inputs(check)
+    check.set_defaults(func=cmd_flow_check)
+
+    run = with_project(flow.add_parser("run", help="run a flow and wait for the end"))
+    run.add_argument("flow")
+    run.add_argument("--session", "-s", help="session to run in (default: a new one)")
+    with_inputs(run)
+    run.add_argument("--skip-checks", action="store_true", help="start despite check errors")
+    run.add_argument("--json", action="store_true", help="print the final run state as JSON")
+    run.set_defaults(func=cmd_flow_run)
+
+    runs = with_project(flow.add_parser("runs", help="recent runs"))
+    runs.add_argument("flow", nargs="?")
+    runs.add_argument("--status", choices=["running", "paused", "awaiting_input", "completed", "failed", "cancelled"])
+    runs.add_argument("--limit", type=int, default=20)
+    runs.set_defaults(func=cmd_flow_runs)
+
+    knowledge = sub.add_parser("knowledge", help="knowledge base").add_subparsers(dest="knowledge_command", required=True)
+    reindex = with_project(knowledge.add_parser("reindex", help="(re)index the knowledge folder"))
+    reindex.add_argument("--folder", help="only this sub-folder, e.g. 'contracts'")
+    reindex.set_defaults(func=cmd_knowledge_reindex)
+    return parser
+
+
+def _quiet_logging(verbose: bool) -> None:
+    """Logs go to stderr (stdout is for results, e.g. --json); only
+    warnings unless --verbose."""
+    import logging
+
+    from visual_agent_forge.backend.core.logger import logger
+
+    for handler in logger.handlers:
+        if isinstance(handler, logging.StreamHandler) and not isinstance(handler, logging.FileHandler):
+            handler.setStream(sys.__stderr__)
+    logger.setLevel(logging.INFO if verbose else logging.WARNING)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    _quiet_logging(args.verbose)
+    try:
+        return asyncio.run(args.func(args))
+    except CliError as exc:
+        print(f"vaf: {exc}", file=sys.stderr)
+        return EXIT_NOT_STARTED
+    except KeyboardInterrupt:
+        print("\nInterrupted.", file=sys.stderr)
+        return EXIT_FAILED
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,7 +1,7 @@
 ---
 id: example_flow
 name: Visual Agent Forge - example workflow
-description: This workflow demonstrates input and variable handling as well as cli and python inline scrips.
+description: This workflow demonstrates input and variable handling as well as CLI and Python inline scripts.
 inputs:
   - name: topic
     type: text
@@ -39,11 +39,11 @@ steps:
 ---
 
 ### Visual Agent Forge - example workflow
-This workflow demonstrates input and variable handling as well as cli and python inline scrips.
+This workflow demonstrates input and variable handling as well as CLI and Python inline scripts.
 
 ### Inline Python Scripts
 
-```python #pdate
+```python #hello
 import datetime
 
 def hello():

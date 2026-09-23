@@ -120,6 +120,13 @@ class FlowRunManager:
     def is_active(self, execution_id: str) -> bool:
         return execution_id in self._active
 
+    async def wait(self, execution_id: str) -> None:
+        """Returns when the run's current drive ends (completed, failed,
+        cancelled, paused or waiting for input); used by the CLI."""
+        active = self._active.get(execution_id)
+        if active and active.task:
+            await asyncio.shield(active.task)
+
     async def get(self, project: ProjectContext, execution_id: str) -> FlowRunState:
         active = self._active.get(execution_id)
         if active:

@@ -7,6 +7,10 @@ The ToolExecutor runs inside the job's worker thread and blocks there
 until a person decides; the decision arrives through the API on the event
 loop. The registry connects both sides with a threading.Event per approval
 and is safe to use from any thread.
+
+Without a UI in the process (the `vaf` CLI) nobody could decide, and a job
+would wait for the timeout. The CLI therefore installs a `decider`: it asks
+in the terminal, or rejects at once when run unattended (cron).
 """
 
 from __future__ import annotations
@@ -14,7 +18,7 @@ from __future__ import annotations
 import threading
 import uuid
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 
 @dataclass
@@ -38,6 +42,8 @@ class PendingApproval:
 class ApprovalRegistry:
     def __init__(self) -> None:
         self._pending: dict[str, PendingApproval] = {}
+        # (tool, args) -> decision; set by the CLI, None = wait for the UI
+        self.decider: Callable[[str, dict[str, Any]], ApprovalDecision] | None = None
         self._lock = threading.Lock()
 
     def register(self, job_id: str, tool: str, args: dict[str, Any]) -> PendingApproval:

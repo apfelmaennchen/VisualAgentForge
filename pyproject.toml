@@ -72,5 +72,6 @@ dev = [
 
 [project.scripts]
 visual-agent-forge = "visual_agent_forge.launcher:main"
+vaf = "visual_agent_forge.cli:main"
 
 

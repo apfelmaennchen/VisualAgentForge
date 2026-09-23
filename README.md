@@ -167,6 +167,28 @@ Safety rules apply to every tool: files only inside the project's work
 folders, web tools reach public hosts only (not your router, not
 `localhost`), API keys are only sent to the hosts you bind them to.
 
+### Run flows from cron
+
+The `vaf` command runs flows without the UI, in the same projects and with
+the same run history:
+
+```bash
+vaf flow list                                      # flows and their declared inputs
+vaf flow check weekly_report -i client=miller      # consistency check, no LLM time
+vaf flow run weekly_report -i client=miller        # run and wait; prints a report
+vaf flow runs --status failed                      # what went wrong lately
+vaf knowledge reindex --folder contracts           # refresh the knowledge index
+```
+
+```cron
+# every Monday 7:00: exit code 0 ok, 1 failed, 2 not started, 3 waits for input
+0 7 * * 1  vaf flow run weekly_report -i client=miller --session weekly-miller
+```
+
+A run that reaches a review step stops and waits in the UI. Sensitive tools
+need a person: in a terminal `vaf` asks, under cron they are rejected unless
+the agent lists them in `auto_approve`.
+
 ---
 
 ## Projects and configuration
@@ -215,9 +237,8 @@ main agent local and let it hand one prompt to a cloud agent via
 
 ## Status and roadmap
 
-VAF is young (0.x) and moving fast. Coming next: declared flow inputs with a
-start form, a CLI to run flows from cron, a dashboard for jobs and runs, a
-UI for the knowledge base and a full audit trail. See
+VAF is young (0.x) and moving fast. Coming next: a dashboard for jobs and
+runs, a UI for the knowledge base and a full audit trail. See
 [`docs/plans/roadmap.md`](docs/plans/roadmap.md).
 
 **Under the hood:** FastAPI backend and NiceGUI frontend in one process,

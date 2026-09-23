@@ -161,6 +161,17 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 sensitive tool runs: shows the call as an approval step and
                 waits for the decision, the job's cancellation or a timeout.
                 The step stays in the turn's history as a record."""
+                if approval_registry.decider is not None:
+                    # No UI in this process (CLI): terminal prompt or rejection
+                    decision = approval_registry.decider(tool_name, args)
+                    sequencer.add_step({
+                        "type": "approval", "approval_id": f"cli-{job_id}", "job_id": job_id,
+                        "tool": tool_name, "args": args, "status": decision.status,
+                        "comment": decision.comment,
+                    })
+                    publish_steps()
+                    logger.info(f"Approval for '{tool_name}' decided without UI: {decision.status}.")
+                    return decision
                 pending = approval_registry.register(job_id, tool_name, args)
                 step: dict[str, Any] = {
                     "type": "approval",

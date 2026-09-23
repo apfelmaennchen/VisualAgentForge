@@ -1,0 +1,139 @@
+"""vaf CLI: projects, inputs, lock, approvals without UI, flow run exit codes."""
+
+import json
+import os
+
+import pytest
+
+from visual_agent_forge import cli
+from visual_agent_forge.config import settings
+
+SCRIPT_FLOW = '''---
+name: Greeting
+inputs:
+  - name: who
+    type: text
+  - name: times
+    type: number
+    default: 2
+    required: false
+steps:
+  - id: greet
+    type: script
+    script: greet
+    inputs:
+      who: "{{ inputs.who }}"
+      times: "{{ inputs.times }}"
+---
+
+```python #greet
+def greet(who, times):
+    return " ".join(["hello " + who] * times)
+```
+'''
+
+REVIEW_FLOW = '''---
+name: Needs a person
+steps:
+  - id: ask
+    type: hitl
+    message: "Please confirm."
+    form:
+      - name: ok
+        type: bool
+---
+'''
+
+
+@pytest.fixture
+def vaf_home(tmp_path, monkeypatch):
+    """A data folder with one registered project 'demo'."""
+    monkeypatch.setattr(settings, "DIR", tmp_path)
+    project = tmp_path / "projects" / "demo"
+    (project / "flows").mkdir(parents=True)
+    (project / "flows" / "greeting.md").write_text(SCRIPT_FLOW, encoding="utf-8")
+    (project / "flows" / "review.md").write_text(REVIEW_FLOW, encoding="utf-8")
+    (tmp_path / "projects.json").write_text(json.dumps({"projects": {"p1": {
+        "id": "p1", "name": "Demo", "slug": "demo", "path": str(project), "api_key_hash": "x",
+    }}}), encoding="utf-8")
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)  # unattended, like cron
+    return project
+
+
+def test_parse_inputs(tmp_path):
+    file = tmp_path / "in.json"
+    file.write_text('{"who": "file", "tags": ["a"]}')
+    assert cli.parse_inputs(["who=Anna", 'list=["x", "y"]', "eq=a=b"], str(file)) == {
+        "who": "Anna", "tags": ["a"], "list": ["x", "y"], "eq": "a=b",
+    }
+    with pytest.raises(cli.CliError, match="key=value"):
+        cli.parse_inputs(["nokey"], None)
+
+
+def test_project_resolution(vaf_home):
+    assert cli.resolve_project(None).slug == "demo"  # the only project
+    assert cli.resolve_project("p1").slug == "demo"
+    with pytest.raises(cli.CliError, match="Unknown project 'x'. Projects: demo"):
+        cli.resolve_project("x")
+
+
+def test_run_completes_with_declared_inputs(vaf_home, capsys):
+    assert cli.main(["flow", "run", "greeting", "--input", "who=Anna"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "completed       greet" in out and "hello Anna hello Anna" in out  # default times=2
+
+
+def test_json_output_is_clean(vaf_home, capsys):
+    assert cli.main(["flow", "run", "greeting", "-i", "who=Bo", "-i", "times=1", "--json"]) == 0
+    state = json.loads(capsys.readouterr().out)
+    assert state["status"] == "completed" and state["results"]["greet"] == "hello Bo"
+    assert state["inputs"] == {"who": "Bo", "times": 1}
+
+
+def test_invalid_inputs_and_unknown_flow_do_not_start(vaf_home, capsys):
+    assert cli.main(["flow", "run", "greeting"]) == cli.EXIT_NOT_STARTED
+    assert "'who' is required" in capsys.readouterr().err
+    assert cli.main(["flow", "run", "nope"]) == cli.EXIT_NOT_STARTED
+    assert cli.main(["flow", "run", "greeting", "--project", "other"]) == cli.EXIT_NOT_STARTED
+
+
+def test_waiting_for_input_exits_with_3(vaf_home, capsys):
+    assert cli.main(["flow", "run", "review"]) == cli.EXIT_WAITING
+    assert "open it in the UI" in capsys.readouterr().out
+    cli.main(["flow", "runs", "review"])
+    assert "awaiting_input" in capsys.readouterr().out
+
+
+def test_lock_prevents_overlapping_runs(vaf_home):
+    project = cli.resolve_project("demo")
+    with cli.run_lock(project, "greeting", "nightly"):
+        with pytest.raises(cli.LockedError, match="already running"):
+            with cli.run_lock(project, "greeting", "nightly"):
+                pass
+        with cli.run_lock(project, "greeting", "other-session"):
+            pass  # other sessions are independent
+    # a stale lock of a crashed run is taken over
+    lock = vaf_home / ".forge" / "locks" / "greeting__nightly.lock"
+    lock.write_text("999999999")
+    with cli.run_lock(project, "greeting", "nightly"):
+        assert lock.read_text() == str(os.getpid())
+    assert not lock.exists()
+
+
+def test_unattended_approvals_are_rejected_at_once():
+    from visual_agent_forge.backend.services.approval_service import approval_registry
+
+    try:
+        cli.install_approval_decider(interactive=False)
+        decision = approval_registry.decider("smtp_send_email", {"to_addresses": ["a@b.c"]})
+        assert not decision.approved and decision.status == "rejected"
+        assert "auto_approve" in decision.comment
+    finally:
+        approval_registry.decider = None
+
+
+def test_check_and_list(vaf_home, capsys):
+    assert cli.main(["flow", "check", "greeting"]) == 0
+    assert cli.main(["flow", "list"]) == 0
+    out = capsys.readouterr().out
+    assert "greeting" in out and "who:text" in out and "times?:number" in out

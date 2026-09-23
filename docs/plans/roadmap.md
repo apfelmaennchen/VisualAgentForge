@@ -106,7 +106,14 @@ Follow-ups:
    per-agent `approval_required` / `auto_approve`, waiting in the job worker,
    approval card in chat and flow run view, decision kept in the history.
 
-### C. CLI for headless runs
+### C. CLI for headless runs — done (first version)
+
+`vaf` (src/visual_agent_forge/cli.py): `projects`, `flow list/check/run/runs`,
+`knowledge reindex`; exit codes 0/1/2/3/4, `--json`, lock per flow + session,
+approvals asked in the terminal or rejected when unattended. Open: `job run`
+(single agent/task), live progress of CLI runs in the UI (another process).
+
+Original plan:
 
 A `vaf` command next to the app, so cron and scripts can use VAF without the
 UI and without a scheduler of our own.
@@ -202,7 +209,7 @@ client report, research brief, mail triage).
 |---|---|---|
 | 1 | ✅ B Tool review (path safety, robustness, tests) | Security; small, clear scope |
 | 2 | ✅ Conditions + HITL, ✅ declared flow inputs | Unblocks real flows and the CLI's `--input` |
-| 3 | C CLI (`flow run/check`, `knowledge reindex`) | Scheduled runs without a scheduler |
+| 3 | ✅ C CLI (`flow run/check`, `knowledge reindex`) | Scheduled runs without a scheduler |
 | 4 | ✅ A/M3 tool approval gate | Needed before unattended runs send mails or call APIs |
 | 5 | D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
 | 6 | D.2 Knowledge UI | Makes the RAG system visible and tunable |
