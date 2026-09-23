@@ -19,6 +19,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
 from visual_agent_forge.schemas.flow_runs import StepRunState
 from visual_agent_forge.schemas.flows import FlowStep
@@ -42,6 +43,27 @@ TYPE_ICON = {
     "loop": "repeat",
     "condition": "call_split",
 }
+
+
+def inspector_buttons(agent_id: Any, task_id: Any) -> None:
+    """One-click buttons that open a step's agent / task file in the
+    inspector panel on the right."""
+    if agent_id:
+        ui.button(
+            str(agent_id),
+            icon="smart_toy",
+            on_click=lambda a=str(agent_id): bus.emit(
+                "open_inspector", {"mode": "agent_config", "agent_id": a}
+            ),
+        ).props("flat dense no-caps size=sm color=primary").tooltip("Open agent in the inspector")
+    if task_id:
+        ui.button(
+            str(task_id),
+            icon="assignment",
+            on_click=lambda t=str(task_id): bus.emit(
+                "open_inspector", {"mode": "task_config", "task_id": t}
+            ),
+        ).props("flat dense no-caps size=sm color=primary").tooltip("Open task in the inspector")
 
 
 def format_value(value: Any) -> tuple[str, bool]:
@@ -81,6 +103,7 @@ class StepCard:
         step_type: str,
         on_restart: Callable[[str], Awaitable[None]] | None = None,
         compact: bool = False,
+        code: str | None = None,
     ) -> None:
         self.path = path
         self.step_def = step_def
@@ -116,6 +139,15 @@ class StepCard:
             with ui.column().classes("w-full gap-2 p-2 bg-white/70 border-t border-slate-200"):
                 if not compact and step_def is not None:
                     self._render_definition()
+                if code:
+                    with ui.expansion("Script code", icon="code").classes(
+                        "w-full text-xs bg-slate-50 border border-slate-200 rounded-md"
+                    ).props("dense"):
+                        ui.code(code, language="python").classes("w-full text-xs")
+                if step_def is not None and step_def.type.value == "agent":
+                    with ui.row().classes("w-full gap-1 items-center"):
+                        ui.label("Open:").classes("text-[10px] uppercase font-bold text-slate-400")
+                        inspector_buttons(step_def.agent_id, step_def.task_id)
                 self.details = ui.column().classes("w-full gap-2")
                 self.live_container = ui.column().classes("w-full gap-1")
                 self.live_view = LiveStepsView(self.live_container)

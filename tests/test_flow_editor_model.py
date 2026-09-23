@@ -85,3 +85,66 @@ def test_new_script_step_uses_first_inline_function():
     step = new_step("script", all_step_ids(doc), script_names(doc.body))
     assert step["script"] == "get_topics"
     assert new_step("script", set())["script"] == "my_script"
+
+
+def test_script_blocks_find_replace_append():
+    from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
+        append_script,
+        block_for_script,
+        replace_block_code,
+        script_blocks,
+    )
+
+    body = "Intro\n\n```python #pdate\ndef hello():\n    return 1\n```\n\nOutro\n"
+    assert [b.functions for b in script_blocks(body)] == [["hello"]]
+    assert block_for_script(body, "hello").index == 0
+    assert block_for_script(body, "pdate").index == 0  # explicit tag
+    assert block_for_script(body, "nope") is None
+
+    changed = replace_block_code(body, 0, "def hello():\n    return 2")
+    assert changed == body.replace("return 1", "return 2")
+
+    added = append_script(changed, "shout", ["word", "not valid"])
+    assert added.endswith("```python\ndef shout(word):\n"
+                          "    # Arguments are the step's resolved inputs; the return value is the step result.\n"
+                          "    return None\n```\n")
+    assert block_for_script(added, "shout").index == 1
+    assert "Outro\n\n```python" in added
+
+
+def test_available_references_respect_scope():
+    from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
+        available_references,
+    )
+
+    doc = FrontmatterDocument('''---
+name: F
+steps:
+  - id: a
+    type: script
+    script: x
+    inputs:
+      t: "{{ inputs.topic }}"
+  - id: loop
+    type: loop
+    over: "{{ steps.a }}"
+    item_var: company
+    steps:
+      - id: first
+        type: script
+        script: y
+      - id: second
+        type: script
+        script: z
+  - id: last
+    type: script
+    script: w
+---
+''')
+    exprs = lambda path: [e for _, e in available_references(doc, path)]
+    assert exprs((0,)) == ["{{ inputs.topic }}"]
+    assert exprs((1, 1)) == [
+        "{{ inputs.topic }}", "{{ steps.a }}",
+        "{{ company }}", "{{ loop.index }}", "{{ steps.first }}",
+    ]
+    assert exprs((2,)) == ["{{ inputs.topic }}", "{{ steps.a }}", "{{ steps.loop }}"]

@@ -159,3 +159,18 @@ def test_loop_flow_ref_fails_loudly(tmp_path):
     run_sync(executor.execute(run, cfg, make_project(tmp_path)))
     assert run.status is FlowRunStatus.FAILED
     assert "flow_ref" in run.error
+
+
+def test_session_history_setting():
+    from visual_agent_forge.backend.services.flows.step_handlers.agent_handler import (
+        uses_session_history,
+    )
+
+    cfg = flow(agent("a"), {**agent("b"), "session_history": True})
+    assert uses_session_history(cfg.steps[0], cfg) is False
+    assert uses_session_history(cfg.steps[1], cfg) is True
+
+    cfg_on = flow(agent("a"), {**agent("b"), "session_history": False})
+    cfg_on.session_history = True
+    assert uses_session_history(cfg_on.steps[0], cfg_on) is True
+    assert uses_session_history(cfg_on.steps[1], cfg_on) is False

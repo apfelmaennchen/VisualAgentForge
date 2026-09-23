@@ -48,6 +48,7 @@ StepPath = tuple[int, ...]  # (2,) = steps[2]; (2, 0) = steps[2].steps[0]
 
 _PY_FUNC = re.compile(r"^def\s+([A-Za-z_]\w*)\s*\(", re.MULTILINE)
 _PY_BLOCK = re.compile(r"```python[^\n]*\n(.*?)```", re.DOTALL)
+_PY_BLOCK_SPAN = re.compile(r"```python([^\n]*)\n(.*?)```", re.DOTALL)
 _SLUG = re.compile(r"[^a-z0-9_]+")
 
 
@@ -80,6 +81,68 @@ def script_names(body: str) -> list[str]:
             if name not in names and not name.startswith("_"):
                 names.append(name)
     return names
+
+
+@dataclass
+class ScriptBlock:
+    """A ```python block in the flow body; start/end delimit its code."""
+
+    index: int
+    start: int
+    end: int
+    tag: str
+    code: str
+
+    @property
+    def functions(self) -> list[str]:
+        return [n for n in _PY_FUNC.findall(self.code) if not n.startswith("_")]
+
+
+def script_blocks(body: str) -> list[ScriptBlock]:
+    blocks = []
+    for index, match in enumerate(_PY_BLOCK_SPAN.finditer(body or "")):
+        blocks.append(
+            ScriptBlock(
+                index=index,
+                start=match.start(2),
+                end=match.end(2),
+                tag=match.group(1).strip(),
+                code=match.group(2),
+            )
+        )
+    return blocks
+
+
+def block_for_script(body: str, name: str) -> ScriptBlock | None:
+    """The block that defines `name` (explicit "#name" tag or `def name(`)."""
+    for block in script_blocks(body):
+        if block.tag == f"#{name}" or name in block.functions:
+            return block
+    return None
+
+
+def replace_block_code(body: str, index: int, code: str) -> str:
+    blocks = script_blocks(body)
+    if not 0 <= index < len(blocks):
+        return body
+    block = blocks[index]
+    if code and not code.endswith("\n"):
+        code += "\n"
+    return body[: block.start] + code + body[block.end :]
+
+
+def append_script(body: str, name: str, params: list[str]) -> str:
+    """Appends a new inline function (in its own ```python block)."""
+    signature = ", ".join(p for p in params if p.isidentifier())
+    block = (
+        f"```python\n"
+        f"def {name}({signature}):\n"
+        f"    # Arguments are the step's resolved inputs; the return value is the step result.\n"
+        f"    return None\n"
+        f"```\n"
+    )
+    separator = "" if not body or body.endswith("\n\n") else ("\n" if body.endswith("\n") else "\n\n")
+    return f"{body}{separator}{block}"
 
 
 def task_variables(task_text: str) -> list[str]:
@@ -126,6 +189,57 @@ def new_step(
         "item_var": "item",
         "steps": [],
     }
+
+
+_INPUT_REFERENCE = re.compile(r"\binputs\.(\w+)")
+
+
+def available_references(doc: FrontmatterDocument, step_path: StepPath) -> list[tuple[str, str]]:
+    """(label, expression) pairs a step can use in its inputs: flow inputs,
+    results of earlier steps in its scope, and loop variables of enclosing
+    loops. Later steps are not offered (their results do not exist yet)."""
+    refs: list[tuple[str, str]] = []
+
+    flow_inputs: list[str] = []
+    for name in _INPUT_REFERENCE.findall(dump_frontmatter_values(doc)):
+        if name not in flow_inputs:
+            flow_inputs.append(name)
+    refs += [(f"flow input: {n}", f"{{{{ inputs.{n} }}}}") for n in flow_inputs]
+
+    steps: Any = doc.get(["steps"]) or []
+    for depth, index in enumerate(step_path):
+        if not isinstance(steps, list):
+            break
+        for earlier in steps[:index]:
+            if isinstance(earlier, dict) and earlier.get("id"):
+                refs.append((f"result of {earlier['id']}", f"{{{{ steps.{earlier['id']} }}}}"))
+        current = steps[index] if index < len(steps) else None
+        if depth < len(step_path) - 1 and isinstance(current, dict):
+            item_var = str(current.get("item_var") or "item")
+            refs += [
+                (f"loop item ({current.get('id')})", f"{{{{ {item_var} }}}}"),
+                ("loop index (1-based)", "{{ loop.index }}"),
+            ]
+            steps = current.get("steps") or []
+    return refs
+
+
+def dump_frontmatter_values(doc: FrontmatterDocument) -> str:
+    """All string values of the frontmatter joined, for reference scanning."""
+    values: list[str] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+        elif isinstance(node, str):
+            values.append(node)
+
+    walk(doc.to_plain())
+    return "\n".join(values)
 
 
 def slugify(name: str) -> str:

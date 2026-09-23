@@ -219,6 +219,25 @@ pub/sub, like `SessionJobStore`) → render components.
 
 ---
 
+### Feedback round 1 (after first test of the branch) — done
+
+- **Sessions:** the run view has a session selector ("new session per run"
+  by default, an existing session, or a new named one). Picking an earlier
+  run selects its session. `session_history: true` in the flow (or per agent
+  step) lets agents see the session's chat history, including earlier runs
+  in the same session; default is isolated.
+- **Inline scripts** are edited inside their script node (the ```python
+  block that defines the function), plus an "Inline Python scripts" card for
+  all blocks; a node whose function does not exist offers to create it.
+- **Inspector:** agent and task buttons on step cards (run and edit mode)
+  open the file in the right panel; new task inspector.
+- **Typo safety:** agent/task selectors only accept existing files; a
+  reference picker next to input values offers flow inputs, earlier steps in
+  scope and loop variables.
+- **Ordering:** up/down buttons in each card header (drag & drop still open).
+
+---
+
 ## 5. Documentation workstream
 
 Docs are written **from the user to the developer**: every page starts with a

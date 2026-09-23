@@ -36,6 +36,8 @@ _INPUT_REF = re.compile(r"\binputs\.(\w+)")
 _BARE_REF = re.compile(r"\{\{\s*(\w+)\s*[|}]")
 _RESERVED_NAMES = {"steps", "inputs", "initial_inputs", "loop"}
 
+NEW_SESSION = "__new__"
+
 RUN_STATUS_COLOR = {
     "running": "primary",
     "paused": "warning",
@@ -98,6 +100,8 @@ class FlowUI:
         self._cards: dict[str, StepCard] = {}
         self._last_status: FlowRunStatus | None = None
         self.mode = "run"  # "run" | "edit"
+        self.session_choice = NEW_SESSION
+        self._run_sessions: dict[str, str] = {}  # execution_id -> session_id
         self.editor: FlowEditor | None = None
 
         # UI references
@@ -115,6 +119,7 @@ class FlowUI:
         self.status_label: ui.label | None = None
         self.error_label: ui.label | None = None
         self.mode_toggle: ui.toggle | None = None
+        self.session_select: ui.select | None = None
         self.run_box: ui.column | None = None
         self.edit_box: ui.column | None = None
         self.run_controls: ui.row | None = None
@@ -122,7 +127,44 @@ class FlowUI:
     # --- lifecycle ---------------------------------------------------------
 
     async def initialize(self) -> None:
+        await self._refresh_sessions()
         await self.refresh_flows()
+
+    async def _refresh_sessions(self, select: str | None = None) -> None:
+        """Offers the top-level sessions (loop iterations run in
+        '<session>/<loop>_<i>' sub-sessions, those are not listed)."""
+        if not self.session_select:
+            return
+        sessions, err = await self.api_client.sessions.fetch_available()
+        if err:
+            ui.notify(f"Sessions error: {err}", color="warning")
+            sessions = []
+        options = {NEW_SESSION: "New session per run"}
+        options.update({s: s for s in sorted(sessions or []) if "/" not in s})
+        wanted = select or self.session_choice
+        if wanted not in options:
+            options[wanted] = wanted  # e.g. a new named session not used yet
+        self.session_select.set_options(options, value=wanted)
+        self.session_choice = wanted
+
+    async def _new_session(self) -> None:
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[320px]"):
+            ui.label("New session").classes("text-sm font-bold")
+            ui.label(
+                "Runs in the same session share it. With 'session history' enabled "
+                "in the flow, agents see earlier runs of this session."
+            ).classes("text-xs text-slate-500")
+            name = ui.input("Session name", placeholder="e.g. invoices-2026-09").props(
+                "dense outlined autofocus"
+            )
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
+                ui.button("Create", on_click=lambda: dialog.submit(name.value)).props("color=primary")
+        session = await dialog
+        dialog.delete()
+        session = (session or "").strip().replace("/", "-")
+        if session:
+            await self._refresh_sessions(select=session)
 
     def dispose(self) -> None:
         if self._subscribed:
@@ -165,6 +207,7 @@ class FlowUI:
             r.execution_id: f"{r.created_at.astimezone():%d.%m. %H:%M} · {r.status.value}"
             for r in runs or []
         }
+        self._run_sessions = {r.execution_id: r.session_id for r in runs or []}
         self.run_select.set_options(options)
         if select_latest and options:
             await self._select_run(next(iter(options)))
@@ -179,6 +222,7 @@ class FlowUI:
         self._last_status = None
         if self.run_select and self.run_select.value != execution_id:
             self.run_select.set_value(execution_id)
+
         self._build_steps()
         if execution_id:
             await self.store.attach(execution_id)
@@ -193,6 +237,7 @@ class FlowUI:
         execution_id, err = await self.store.start(
             self.flow_id,
             inputs,
+            session_id=None if self.session_choice == NEW_SESSION else self.session_choice,
             auto_pause_after_step=bool(self.step_mode and self.step_mode.value),
         )
         if err:
@@ -320,7 +365,14 @@ class FlowUI:
                     step_def=step,
                     step_type=step.type.value,
                     on_restart=self.restart_from,
+                    code=self._script_code(step),
                 )
+
+    def _script_code(self, step: FlowStep | None) -> str | None:
+        info = self.flows.get(self.flow_id) if self.flow_id else None
+        if not info or not step or step.type.value != "script" or not step.script:
+            return None
+        return info.config.inline_scripts.get(step.script)
 
     def _card_for(self, path: str, step_type: str) -> StepCard | None:
         """Finds or lazily creates the card for a (possibly nested) step path,
@@ -358,6 +410,7 @@ class FlowUI:
                 step_def=sub_def,
                 step_type=step_type,
                 compact=True,
+                code=self._script_code(sub_def),
             )
         self._cards[path] = card
         return card
@@ -559,6 +612,10 @@ class FlowUI:
         if e.value != self.execution_id:
             self.inputs = {}
             await self._select_run(e.value)
+            session = self._run_sessions.get(e.value or "")
+            if session:
+                # Picking a run on purpose: "run again" continues in its session
+                await self._refresh_sessions(select=session)
 
     def render(self) -> None:
         self._client = ui.context.client
@@ -603,24 +660,39 @@ class FlowUI:
         self._update_controls()
 
     def _render_top_bar(self) -> None:
-        with ui.row().classes(
-            "w-full items-center bg-slate-100 p-2 rounded-lg border border-slate-200 "
-            "gap-2 shadow-xs flex-none flex-nowrap"
+        with ui.column().classes(
+            "w-full bg-slate-100 p-2 rounded-lg border border-slate-200 gap-2 shadow-xs flex-none"
         ):
-            self.flow_select = ui.select(
-                options={}, label="Flow", on_change=self._on_flow_changed
-            ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[140px]")
-            with self.flow_select.add_slot("append"):
-                ui.button(icon="add_circle", on_click=self.new_flow).props(
-                    "flat round dense color=primary size=sm"
-                ).tooltip("New flow").on("click.stop", lambda: None)
+            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                self.flow_select = ui.select(
+                    options={}, label="Flow", on_change=self._on_flow_changed
+                ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[140px]")
+                with self.flow_select.add_slot("append"):
+                    ui.button(icon="add_circle", on_click=self.new_flow).props(
+                        "flat round dense color=primary size=sm"
+                    ).tooltip("New flow").on("click.stop", lambda: None)
 
-            self.mode_toggle = ui.toggle(
-                {"run": "Run", "edit": "Edit"}, value=self.mode, on_change=self._on_mode_changed
-            ).props("dense no-caps toggle-color=primary").classes("flex-none")
+                self.mode_toggle = ui.toggle(
+                    {"run": "Run", "edit": "Edit"}, value=self.mode, on_change=self._on_mode_changed
+                ).props("dense no-caps toggle-color=primary").classes("flex-none")
 
-            self.run_controls = ui.row().classes("items-center gap-2 flex-1 no-wrap")
+                ui.button(icon="refresh", on_click=self._on_refresh).props(
+                    "flat round dense color=grey-7"
+                ).tooltip("Reload flows")
+
+            self.run_controls = ui.row().classes("w-full items-center gap-2 no-wrap")
             with self.run_controls:
+                self.session_select = ui.select(
+                    options={NEW_SESSION: "New session per run"},
+                    value=NEW_SESSION,
+                    label="Session",
+                    on_change=lambda e: setattr(self, "session_choice", e.value or NEW_SESSION),
+                ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[150px]")
+                with self.session_select.add_slot("append"):
+                    ui.button(icon="add_circle", on_click=self._new_session).props(
+                        "flat round dense color=primary size=sm"
+                    ).tooltip("New named session").on("click.stop", lambda: None)
+
                 self.run_select = ui.select(
                     options={}, label="Run", on_change=self._on_run_changed
                 ).props("dense options-dense outlined bg-white clearable").classes(
@@ -644,7 +716,3 @@ class FlowUI:
                 self.step_mode = ui.checkbox("Step mode").props("dense").classes(
                     "text-xs flex-none"
                 ).tooltip("Pause after every step")
-
-            ui.button(icon="refresh", on_click=self._on_refresh).props(
-                "flat round dense color=grey-7"
-            ).tooltip("Reload flows")

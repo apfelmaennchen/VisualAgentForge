@@ -63,6 +63,11 @@ class FrontmatterDocument:
         self.data, self.body = data, body
         self.version += 1
 
+    def set_body(self, body: str) -> None:
+        """Replaces the Markdown part below the frontmatter."""
+        self.body = body
+        self.version += 1
+
     @property
     def text(self) -> str:
         yaml_text = dump_yaml(self.yaml, self.data) if self.data else ""

@@ -97,6 +97,14 @@ class FlowStep(BaseModel):
         description="External flow reference ID to execute per loop iteration",
     )
 
+    # --- Session history ---
+    session_history: bool | None = Field(
+        default=None,
+        description="Agent steps only: let the agent see the session's chat "
+        "history (previous steps and runs in the same session). Overrides the "
+        "flow's session_history; unset = use the flow setting.",
+    )
+
     # --- Input Mapping & Storage ---
     inputs: dict[str, Any] = Field(
         default_factory=dict,
@@ -169,6 +177,12 @@ class FlowConfig(BaseModel):
     id: str
     name: str
     description: str | None = None
+    session_history: bool = Field(
+        default=False,
+        description="If true, agent steps see the chat history of the session "
+        "the flow runs in, including earlier runs in the same session. "
+        "Default: every agent step runs isolated (only its task prompt).",
+    )
     steps: list[FlowStep]
     inline_scripts: dict[str, str] = Field(
         default_factory=dict,

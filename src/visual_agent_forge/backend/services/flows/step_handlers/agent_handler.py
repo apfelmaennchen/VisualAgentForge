@@ -13,14 +13,20 @@ from visual_agent_forge.backend.services.flows.step_handlers.base import (
     FlowExecutionContext,
 )
 from visual_agent_forge.backend.services.job_service import run_agent_worker
-from visual_agent_forge.schemas.flows import FlowStep
+from visual_agent_forge.schemas.flows import FlowConfig, FlowStep
+
+
+def uses_session_history(step: FlowStep, flow: FlowConfig) -> bool:
+    """Step setting wins over the flow setting; default is isolated."""
+    return step.session_history if step.session_history is not None else flow.session_history
 
 
 class AgentStepHandler(BaseStepHandler):
     """Executes an AGENT step as a regular job via JobExecutionFactory and the
-    central job worker. The job runs isolated (no chat history) in the
-    context's session and carries flow_id / flow_exec_id / task_id tracing
-    metadata, so it can be found again in the session history.
+    central job worker, in the context's session. By default the job runs
+    isolated (only its task prompt); with session_history it also sees the
+    session's earlier turns. Jobs carry flow_id / flow_exec_id / task_id
+    tracing metadata, so they can be found again in the session history.
     """
 
     async def execute(
@@ -43,7 +49,7 @@ class AgentStepHandler(BaseStepHandler):
             agent_id=agent_id,
             task_id=step.task_id,
             task_inputs=resolved_inputs,
-            isolated=True,
+            isolated=not uses_session_history(step, context.flow_config),
         )
         job_ctx.flow_id = context.run.flow_id
         job_ctx.flow_exec_id = context.run.execution_id

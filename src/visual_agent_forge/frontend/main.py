@@ -1,4 +1,5 @@
 import sys
+from typing import Any
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -51,6 +52,7 @@ from visual_agent_forge.frontend.components.agent_inspector import AgentInspecto
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui import FlowRunStore, FlowUI
+from visual_agent_forge.frontend.components.task_inspector import TaskInspectorEditor
 from visual_agent_forge.frontend.components.frontmatter_card import (
     FlexibleFrontmatterCard,
 )
@@ -202,26 +204,47 @@ async def main_dashboard():
         card_cls=FlexibleFrontmatterCard
     )
 
+    task_editor = TaskInspectorEditor(
+        container=inspector_panel, api_client=api_client, card_cls=FlexibleFrontmatterCard
+    )
+    inspector_state: dict[str, Any] = {"open": ("agent_config", "default_agent")}
+
     # Initial load of default agent content
     await agent_editor.render(agent_id="default_agent")
+
+    page_client = ui.context.client
 
     async def handle_open_inspector(data: dict):
         """
         EventBus listener to toggle or switch mode inside inspector panel.
+        The bus is process-wide: only react to events emitted by this page.
         """
+        try:
+            sender = ui.context.client
+        except RuntimeError:
+            sender = None
+        if sender is not None and sender is not page_client:
+            return
         mode = data.get("mode", "agent_config")
-        agent_id = data.get("agent_id", "default_agent")
+        target = (
+            data.get("task_id") if mode == "task_config" else data.get("agent_id", "default_agent")
+        )
 
-        # If already open with the exact same agent, toggle close; otherwise reload/switch
-        if inspector_panel.visible and agent_editor.current_agent_id == agent_id:
+        # Same file already open -> toggle close; otherwise load it
+        if inspector_panel.visible and inspector_state.get("open") == (mode, target):
             inspector_panel.set_visibility(False)
+            inspector_state["open"] = None
+            return
+        if mode == "task_config" and target:
+            await task_editor.render(task_id=target)
         else:
-            if mode == "agent_config":
-                await agent_editor.render(agent_id=agent_id)
-            inspector_panel.set_visibility(True)
+            await agent_editor.render(agent_id=target)
+        inspector_state["open"] = (mode, target)
+        inspector_panel.set_visibility(True)
 
     # Register EventBus listener
     bus.on("open_inspector", handle_open_inspector)
+    page_client.on_delete(lambda: bus.off("open_inspector", handle_open_inspector))
 
 
 ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")

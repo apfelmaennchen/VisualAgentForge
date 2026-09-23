@@ -18,10 +18,14 @@ from typing import Any
 
 from nicegui import ui
 
-from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     STEP_FIELDS,
     STEP_TYPES,
+    append_script,
+    available_references,
+    block_for_script,
+    replace_block_code,
+    script_blocks,
     StepPath,
     ValidationReport,
     all_step_ids,
@@ -34,7 +38,10 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     task_variables,
     validate_flow,
 )
-from visual_agent_forge.frontend.components.flow_ui.step_card import TYPE_ICON
+from visual_agent_forge.frontend.components.flow_ui.step_card import (
+    TYPE_ICON,
+    inspector_buttons,
+)
 from visual_agent_forge.frontend.components.frontmatter_document import (
     FrontmatterDocument,
     FrontmatterError,
@@ -71,6 +78,8 @@ class FlowEditor:
         self.problems_label: ui.label | None = None
         self._error_labels: dict[StepPath, ui.label] = {}
         self._header_errors: ui.label | None = None
+        # block index -> code editors showing that block (node + scripts card)
+        self._code_editors: dict[int, list[ui.codemirror]] = {}
 
     # --- loading / saving ----------------------------------------------------
 
@@ -160,10 +169,12 @@ class FlowEditor:
             return
         self.cards_box.clear()
         self._error_labels = {}
+        self._code_editors = {}
         with self.cards_box:
             self._render_header()
             steps = self.doc.get(["steps"]) or []
             self._render_step_list(steps if isinstance(steps, list) else [], ())
+            self._render_scripts_card()
         self._show_errors()
 
     def _render_header(self) -> None:
@@ -171,6 +182,13 @@ class FlowEditor:
             with ui.row().classes("w-full gap-2 no-wrap"):
                 self._text_field(["name"], "Flow name", classes="flex-1")
             self._text_field(["description"], "Description", classes="w-full")
+            ui.checkbox(
+                "Agents see the session history (earlier steps and runs in the same session)",
+                value=bool(self.doc.get(["session_history"])),
+                on_change=lambda e: self._set_structural(
+                    ["session_history"], True if e.value else None
+                ),
+            ).props("dense").classes("text-xs")
             self._header_errors = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
 
     def _render_step_list(self, steps: list[Any], parent: StepPath) -> None:
@@ -206,15 +224,17 @@ class FlowEditor:
                 )
                 ui.badge(step_type or "?", color="grey-6").props("outline")
                 with ui.row().classes("gap-0 no-wrap").on("click.stop", lambda: None):
-                    ui.button(
+                    up = ui.button(
                         icon="arrow_upward", on_click=lambda p=path: self._move_step(p, -1)
-                    ).props("flat round dense size=sm").set_enabled(path[-1] > 0)
-                    ui.button(
+                    ).props("flat round dense size=sm").tooltip("Move up")
+                    up.set_enabled(path[-1] > 0)
+                    down = ui.button(
                         icon="arrow_downward", on_click=lambda p=path: self._move_step(p, 1)
-                    ).props("flat round dense size=sm").set_enabled(path[-1] < siblings - 1)
+                    ).props("flat round dense size=sm").tooltip("Move down")
+                    down.set_enabled(path[-1] < siblings - 1)
                     ui.button(
                         icon="delete", on_click=lambda p=path: self._delete_step(p)
-                    ).props("flat round dense size=sm color=negative")
+                    ).props("flat round dense size=sm color=negative").tooltip("Delete step")
 
         with expansion:
             with ui.column().classes("w-full gap-2 p-2 border-t border-slate-100"):
@@ -230,18 +250,17 @@ class FlowEditor:
 
                 with ui.row().classes("w-full gap-2 items-center"):
                     for key, label, widget, source in STEP_FIELDS.get(step_type, []):
-                        self._step_field(step, base, key, label, widget, source)
-                    if step_type == "agent" and step.get("agent_id"):
-                        ui.button(
-                            icon="open_in_new",
-                            on_click=lambda a=str(step["agent_id"]): bus.emit(
-                                "open_inspector", {"mode": "agent_config", "agent_id": a}
-                            ),
-                        ).props("flat round dense size=sm color=primary").tooltip(
-                            "Open agent in the inspector"
-                        )
+                        field = self._step_field(step, base, key, label, widget, source)
+                        if key == "__loop_target__" and field is not None:
+                            self._reference_picker(field, path)
+                    if step_type == "agent":
+                        self._history_select(step, base)
+                        inspector_buttons(step.get("agent_id"), step.get("task_id"))
 
-                self._render_inputs(step, base, step_type)
+                if step_type == "script":
+                    self._render_script_code(step)
+
+                self._render_inputs(step, base, step_type, path)
 
                 self._error_labels[path] = ui.label("").classes(
                     "text-xs text-rose-600 whitespace-pre-line"
@@ -252,7 +271,9 @@ class FlowEditor:
                     with ui.column().classes("w-full gap-2 border-l-2 border-sky-200 pl-2"):
                         self._render_step_list(nested if isinstance(nested, list) else [], path)
 
-    def _render_inputs(self, step: dict[str, Any], base: list, step_type: str) -> None:
+    def _render_inputs(
+        self, step: dict[str, Any], base: list, step_type: str, path: StepPath
+    ) -> None:
         key = inputs_key(step)
         mapping = step.get(key)
         mapping = mapping if isinstance(mapping, dict) else {}
@@ -268,7 +289,8 @@ class FlowEditor:
                             "blur",
                             lambda e, n=name, b=base, k=key: self._rename_input(b + [k, n], e),
                         )
-                        self._text_field(base + [key, name], None, classes="flex-1")
+                        value_field = self._text_field(base + [key, name], None, classes="flex-1")
+                        self._reference_picker(value_field, path)
                         ui.button(
                             icon="close",
                             on_click=lambda b=base, k=key, n=name: self._set_structural(b + [k, n], None),
@@ -304,7 +326,7 @@ class FlowEditor:
 
     def _step_field(
         self, step: dict[str, Any], base: list, key: str, label: str, widget: str, source: Any
-    ) -> None:
+    ) -> ui.input | None:
         if key == "__loop_target__":
             key = loop_target_key(step)
         path = base + [key]
@@ -316,8 +338,7 @@ class FlowEditor:
             )).props("dense outlined").classes("w-28 text-xs")
             return
         if widget == "text":
-            self._text_field(path, label, classes="flex-1 min-w-[140px]")
-            return
+            return self._text_field(path, label, classes="flex-1 min-w-[140px]")
 
         options = self._options(source)
         if value is not None and str(value) not in options:
@@ -327,11 +348,135 @@ class FlowEditor:
             value=None if value is None else str(value),
             label=label,
             with_input=True,
-            new_value_mode="add-unique" if isinstance(source, str) else None,
+            # Agents/tasks only from the project's files (no typos); scripts
+            # may also name a CLI command
+            new_value_mode="add-unique" if source == "scripts" else None,
             on_change=lambda e, p=path, s=source: (
                 self._set_structural(p, e.value) if s in ("agents", "tasks") else self._set(p, e.value)
             ),
         ).props("dense outlined options-dense").classes("min-w-[160px] flex-1 text-xs")
+
+    # --- inline scripts ----------------------------------------------------
+
+    def _render_script_code(self, step: dict[str, Any]) -> None:
+        name = str(step.get("script") or "")
+        if not name or step.get("execution_mode") == "cli":
+            return
+        block = block_for_script(self.doc.body, name)
+        if block is None:
+            with ui.row().classes("w-full items-center gap-2"):
+                ui.label(f"No inline function '{name}' in this flow.").classes(
+                    "text-xs text-slate-500"
+                )
+                params = list((step.get(inputs_key(step)) or {}).keys())
+                ui.button(
+                    f"Create def {name}(...)",
+                    icon="add",
+                    on_click=lambda n=name, p=params: self._create_script(n, p),
+                ).props("flat dense size=sm color=primary no-caps")
+            return
+        with ui.expansion(f"Code · {name}", icon="code", value=True).classes(
+            "w-full bg-slate-50 border border-slate-200 rounded-md"
+        ).props("dense"):
+            self._code_editor(block.index, block.code, height="h-48")
+
+    def _render_scripts_card(self) -> None:
+        blocks = script_blocks(self.doc.body)
+        with ui.expansion(
+            f"Inline Python scripts ({len(blocks)})", icon="code", value=False
+        ).classes("w-full border border-slate-200 rounded-lg bg-white shadow-xs text-xs"):
+            with ui.column().classes("w-full gap-2 p-2"):
+                ui.label(
+                    "```python blocks in the flow's Markdown part. Every function can be "
+                    "used as a script step; its arguments are the step's inputs."
+                ).classes("text-xs text-slate-500")
+                for block in blocks:
+                    title = ", ".join(block.functions) or "(no functions)"
+                    ui.label(title).classes("text-xs font-mono font-bold text-slate-700")
+                    self._code_editor(block.index, block.code, height="h-40")
+                ui.button(
+                    "Add script function", icon="add", on_click=self._ask_new_script
+                ).props("flat dense size=sm color=primary no-caps")
+
+    def _code_editor(self, index: int, code: str, height: str) -> None:
+        editor = ui.codemirror(
+            code,
+            language="Python",
+            on_change=lambda e, i=index: self._on_code_change(i, e.value),
+        ).classes(f"w-full {height} border border-slate-200 rounded")
+        self._code_editors.setdefault(index, []).append(editor)
+
+    def _on_code_change(self, index: int, code: str) -> None:
+        if self._syncing or not self._can_edit():
+            return
+        if code == script_blocks(self.doc.body)[index].code:
+            return
+        self.doc.set_body(replace_block_code(self.doc.body, index, code))
+        # Keep the other view of the same block (node / scripts card) in sync
+        self._syncing = True
+        try:
+            for editor in self._code_editors.get(index, []):
+                if editor.value != code:
+                    editor.value = code
+        finally:
+            self._syncing = False
+        self._changed(structural=False)
+
+    def _create_script(self, name: str, params: list[str]) -> None:
+        if not self._can_edit():
+            return
+        self.doc.set_body(append_script(self.doc.body, name, params))
+        self._changed(structural=True)
+
+    async def _ask_new_script(self) -> None:
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[300px]"):
+            ui.label("New script function").classes("text-sm font-bold")
+            name = ui.input("Function name", placeholder="e.g. parse_invoice").props(
+                "dense outlined autofocus"
+            )
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
+                ui.button("Create", on_click=lambda: dialog.submit(name.value)).props("color=primary")
+        result = await dialog
+        dialog.delete()
+        result = (result or "").strip()
+        if result and not result.isidentifier():
+            ui.notify(f"'{result}' is not a valid Python function name.", color="warning")
+        elif result:
+            self._create_script(result, [])
+
+    def _reference_picker(self, field: ui.input, path: StepPath) -> None:
+        """Small menu next to a value field that inserts a valid reference
+        (flow input, earlier step result, loop variable)."""
+        references = available_references(self.doc, path)
+        with ui.button(icon="data_object").props("flat round dense size=sm color=primary") as button:
+            button.tooltip("Insert a reference")
+            with ui.menu().props("dense"):
+                if not references:
+                    ui.menu_item("Nothing to reference yet").props("disable")
+                for label, expression in references:
+                    ui.menu_item(
+                        f"{expression}  ·  {label}",
+                        on_click=lambda _, f=field, e=expression: self._insert_reference(f, e),
+                    ).classes("text-xs font-mono")
+
+    @staticmethod
+    def _insert_reference(field: ui.input, expression: str) -> None:
+        current = (field.value or "").strip()
+        # Setting the value triggers the field's normal change handling
+        field.value = expression if not current else f"{current} {expression}"
+
+    def _history_select(self, step: dict[str, Any], base: list) -> None:
+        current = step.get("session_history")
+        value = "inherit" if current is None else ("on" if current else "off")
+        ui.select(
+            {"inherit": "History: flow default", "on": "With session history", "off": "Isolated"},
+            value=value,
+            label="Chat history",
+            on_change=lambda e, b=base: self._set_structural(
+                b + ["session_history"], {"inherit": None, "on": True, "off": False}[e.value]
+            ),
+        ).props("dense outlined options-dense").classes("min-w-[170px] text-xs")
 
     def _options(self, source: Any) -> list[str]:
         if source == "agents":
