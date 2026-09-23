@@ -169,14 +169,14 @@ class FlowEditor:
         row of the flow view's top bar) so there is no extra toolbar line.
         Status on the left, actions on the right, Save as primary action."""
         with toolbar if toolbar is not None else ui.row().classes("w-full items-center gap-2"):
-            self.dirty_badge = ui.label("").classes("text-xs font-semibold flex-none")
-            self.problems_label = ui.label("").classes("text-xs truncate flex-1 min-w-0")
-            self.revert_button = ui.button(
-                "Revert", icon="undo", on_click=self.revert
-            ).props("flat dense no-caps color=grey-8").classes("text-xs flex-none")
             self.save_button = ui.button(
                 "Save flow", icon="save", on_click=self.save
             ).props("unelevated dense no-caps color=primary").classes("text-xs flex-none px-2")
+            self.dirty_badge = ui.label("").classes("text-xs font-semibold flex-none")
+            self.problems_label = ui.label("").classes("text-xs truncate min-w-0")
+            self.revert_button = ui.button(
+                "Revert", icon="undo", on_click=self.revert
+            ).props("flat dense no-caps color=grey-8").classes("text-xs flex-none")
 
         with ui.column().classes(
             "w-full h-[calc(100vh-190px)] gap-0 flex-col no-wrap border border-slate-200 "
@@ -231,20 +231,17 @@ class FlowEditor:
             description = self._text_field(["description"], "Description", classes="w-full")
             with description.add_slot("prepend"):
                 ui.icon("notes").classes("text-lg text-slate-500")
-            with ui.row().classes("w-full items-center gap-2 no-wrap pl-1"):
-                ui.icon("history").classes("text-lg text-slate-500")
-                ui.checkbox(
-                    "Agents see the chat history of the session",
-                    value=bool(self.doc.get(["session_history"])),
-                    on_change=lambda e: self._set_structural(
-                        ["session_history"], True if e.value else None
-                    ),
-                ).props("dense").classes("text-xs").tooltip(
-                    "session_history: true — agent steps also get the earlier messages "
-                    "of the session (previous steps and previous runs in the same "
-                    "session). Off: each agent step only sees its task prompt. "
-                    "Single agent steps can override this."
-                )
+            ui.checkbox(
+                "Expose session history by default",
+                value=bool(self.doc.get(["session_history"])),
+                # Always written explicitly (true/false), never removed
+                on_change=lambda e: self._set_structural(["session_history"], bool(e.value)),
+            ).props("dense").classes("text-xs").tooltip(
+                "session_history: true — agent steps also get the earlier messages "
+                "of the session (previous steps and previous runs in the same "
+                "session). false — each agent step only sees its task prompt. "
+                "Single agent steps can override this."
+            )
             self._header_errors = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
 
     def _render_step_list(self, steps: list[Any], parent: StepPath) -> None:
@@ -252,19 +249,21 @@ class FlowEditor:
             if isinstance(step, dict):
                 self._render_step_card(step, parent + (index,), len(steps))
         # Looks like an empty, collapsed step card
-        with ui.row().classes(
-            "w-full items-center justify-center gap-1 px-2 py-1 border-2 border-dashed "
+        with ui.column().classes(
+            "w-full items-center gap-0 px-2 py-1 border-2 border-dashed "
             "border-slate-300 rounded-lg bg-white/60 hover:border-sky-400 transition-colors"
         ):
-            ui.icon("add_circle_outline").classes("text-lg text-slate-400")
-            label = "Add step" if not parent else "Add step to loop"
-            ui.label(label).classes("text-xs font-bold text-slate-500 mr-2")
-            for step_type in STEP_TYPES:
-                ui.button(
-                    step_type,
-                    icon=TYPE_ICON.get(step_type),
-                    on_click=lambda t=step_type, p=parent, n=len(steps): self._insert_step(p, n, t),
-                ).props("flat dense size=sm color=primary no-caps")
+            with ui.row().classes("items-center gap-1"):
+                ui.icon("add_circle_outline").classes("text-lg text-slate-400")
+                label = "Add step" if not parent else "Add step to loop"
+                ui.label(label).classes("text-xs font-bold text-slate-500")
+            with ui.row().classes("items-center justify-center gap-1"):
+                for step_type in STEP_TYPES:
+                    ui.button(
+                        step_type,
+                        icon=TYPE_ICON.get(step_type),
+                        on_click=lambda t=step_type, p=parent, n=len(steps): self._insert_step(p, n, t),
+                    ).props("flat dense size=sm color=primary no-caps")
 
     def _render_step_card(self, step: dict[str, Any], path: StepPath, siblings: int) -> None:
         step_type = str(step.get("type", ""))
@@ -502,9 +501,9 @@ class FlowEditor:
         current = step.get("session_history")
         value = "inherit" if current is None else ("on" if current else "off")
         ui.select(
-            {"inherit": "History: flow default", "on": "With session history", "off": "Isolated"},
+            {"inherit": "Flow default", "on": "Expose", "off": "Isolated"},
             value=value,
-            label="Chat history",
+            label="Session history",
             on_change=lambda e, b=base: self._set_structural(
                 b + ["session_history"], {"inherit": None, "on": True, "off": False}[e.value]
             ),
@@ -726,7 +725,7 @@ class FlowEditor:
             self.revert_button.set_enabled(self.dirty)
         if not self.problems_label:
             return
-        base = "text-xs truncate flex-1 min-w-0 "
+        base = "text-xs truncate min-w-0 "
         if self._source_error:
             self.problems_label.set_text(f"Source: {self._source_error}")
             self.problems_label.classes(replace=base + "text-rose-600")

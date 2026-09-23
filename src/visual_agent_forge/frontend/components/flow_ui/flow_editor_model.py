@@ -272,6 +272,7 @@ def new_flow_text(name: str) -> str:
         "---\n"
         f"name: {name}\n"
         "description: \n"
+        "session_history: false\n"
         "steps:\n"
         "  - id: first_step\n"
         "    type: agent\n"
