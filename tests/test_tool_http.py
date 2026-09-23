@@ -162,3 +162,95 @@ def test_method_url_and_size_checks(workbench, monkeypatch):
 )
 def test_host_allowed(host, patterns, allowed):
     assert host_allowed(host, patterns) is allowed
+
+
+# --- public hosts only ---------------------------------------------------------------
+
+from visual_agent_forge.backend.forge.tools import http_utils  # noqa: E402
+from visual_agent_forge.backend.forge.tools.http_utils import (  # noqa: E402
+    check_public_host,
+    is_public_address,
+)
+from visual_agent_forge.backend.forge.tools.library import trafilatura_tool  # noqa: E402
+
+FAKE_DNS = {
+    "example.com": ["93.184.215.14"],
+    "localhost": ["127.0.0.1", "::1"],
+    "rebind.evil.com": ["8.8.8.8", "192.168.0.1"],  # one private answer is enough
+    "nas.local": ["192.168.178.20"],
+}
+
+
+@pytest.fixture
+def fake_dns(monkeypatch):
+    monkeypatch.setattr(http_utils, "_resolve", lambda host: FAKE_DNS.get(host, []))
+
+
+@pytest.mark.parametrize(
+    "address, public",
+    [
+        ("93.184.215.14", True), ("2a00:1450:4001:82a::200e", True),
+        ("127.0.0.1", False), ("127.8.8.8", False), ("::1", False), ("0.0.0.0", False), ("::", False),
+        ("10.0.0.1", False), ("172.16.5.4", False), ("192.168.178.1", False), ("100.64.0.1", False),
+        ("169.254.169.254", False), ("fe80::1%eth0", False), ("fd00::1", False),
+        ("::ffff:127.0.0.1", False), ("224.0.0.1", False),
+    ],
+)
+def test_is_public_address(address, public):
+    assert is_public_address(address) is public
+
+
+@pytest.mark.parametrize(
+    "host", ["localhost", "127.0.0.1", "[::1]", "::1", "LOCALHOST.", "rebind.evil.com", "nas.local", "169.254.169.254"]
+)
+def test_private_hosts_are_refused(fake_dns, host):
+    with pytest.raises(PermissionError, match="ALLOW_PRIVATE_HOSTS"):
+        check_public_host(host)
+
+
+def test_public_and_allowed_hosts_pass(fake_dns):
+    check_public_host("example.com")
+    check_public_host("unresolvable.example")  # fails later, in the request itself
+    check_public_host("nas.local", ["nas.local"])
+    check_public_host("192.168.178.20", ["192.168.178.20"])
+
+
+def test_tools_refuse_local_urls(workbench, fake_dns, monkeypatch):
+    calls = []
+    mock_http(monkeypatch, lambda r: calls.append(str(r.url)) or httpx.Response(200, json={}))
+    for tool, url in (
+        (download_file, "http://localhost:8000/api/v1/projects/resolve"),
+        (generic_api_request, "http://127.0.0.1:8000/api/v1/projects/"),
+        (generic_api_request, "http://[::1]:11434/api/tags"),
+        (trafilatura_tool.scrape_website, "http://192.168.178.1/"),
+    ):
+        result = run_tool(tool, workbench.project, url=url)
+        assert result.is_error and "private address" in result, (tool, result)
+    assert calls == []
+
+
+def test_redirects_to_local_hosts_are_refused(workbench, fake_dns, monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(str(request.url))
+        if request.url.host == "example.com":
+            return httpx.Response(302, headers={"Location": "http://localhost:8000/api/v1/sessions"})
+        return httpx.Response(200, content=b"internal")
+
+    mock_http(monkeypatch, handler)
+    for tool in (download_file, generic_api_request, trafilatura_tool.scrape_website):
+        result = run_tool(tool, workbench.project, url="https://example.com/go")
+        assert result.is_error and "private address" in result, (tool, result)
+    assert all("localhost" not in c for c in calls)
+    assert not list((workbench.root / "s1" / "child").glob("sessions*"))
+
+
+def test_project_can_allow_a_local_service(workbench, fake_dns, monkeypatch):
+    mock_http(monkeypatch, lambda r: httpx.Response(200, json={"ok": True}))
+    assert run_tool(generic_api_request, workbench.project, url="http://nas.local/api").is_error
+    workbench.project.env_vars["ALLOW_PRIVATE_HOSTS"] = "nas.local, printer.lan"
+    result = run_tool(generic_api_request, workbench.project, url="http://nas.local/api")
+    assert not result.is_error and '"ok": true' in result
+    # only the listed hosts
+    assert run_tool(generic_api_request, workbench.project, url="http://localhost/api").is_error

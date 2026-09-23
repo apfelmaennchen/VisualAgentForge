@@ -24,9 +24,10 @@ from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.http_utils import (
     host_allowed,
+    public_request_hooks,
     read_limited,
     split_hosts,
-    validate_url,
+    validate_public_url,
 )
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
@@ -103,7 +104,7 @@ def generic_api_request(
     ] = None,
     timeout: Annotated[int, Field(default=10, description="Timeout in seconds (1 to 30)")] = 10,
 ) -> str:
-    parsed = validate_url(url)
+    parsed = validate_public_url(url, _project)
     method_upper = str(method or "GET").upper()
     if method_upper not in METHODS:
         raise ValueError(f"Unsupported HTTP method '{method}'. Use one of: {', '.join(METHODS)}.")
@@ -130,7 +131,11 @@ def generic_api_request(
     # With a key attached, redirects are not followed: the key must not
     # travel to another host (httpx keeps custom headers and query
     # parameters on redirects).
-    with httpx.Client(timeout=timeout_seconds, follow_redirects=secret is None) as client, client.stream(
+    with httpx.Client(
+        timeout=timeout_seconds,
+        follow_redirects=secret is None,
+        event_hooks=public_request_hooks(_project),
+    ) as client, client.stream(
         method_upper,
         url,
         params=request_params,

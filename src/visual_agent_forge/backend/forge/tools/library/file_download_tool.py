@@ -23,7 +23,8 @@ from pydantic import Field
 from visual_agent_forge.backend.forge.tools.http_utils import (
     content_length,
     format_size,
-    validate_url,
+    public_request_hooks,
+    validate_public_url,
 )
 from visual_agent_forge.backend.forge.tools.path_resolver import (
     display_path,
@@ -94,16 +95,18 @@ def download_file(
         ),
     ] = None,
 ) -> str:
-    validate_url(url)
+    validate_public_url(url, _project)
     target_dir = session_dir(_project, _session_id, create=True)
     max_bytes = MAX_FILE_SIZE_MB * 1024 * 1024
 
     with httpx.Client(
-        timeout=TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT}, follow_redirects=True
+        timeout=TIMEOUT_SECONDS,
+        headers={"User-Agent": USER_AGENT},
+        follow_redirects=True,
+        event_hooks=public_request_hooks(_project),  # redirects stay public too
     ) as client, client.stream("GET", url) as response:
         if response.status_code >= 400:
             raise ValueError(f"HTTP {response.status_code} {response.reason_phrase} for '{url}'.")
-        validate_url(str(response.url))  # redirects must stay on http(s)
 
         announced = content_length(response.headers)
         if announced is not None and announced > max_bytes:

@@ -1,6 +1,4 @@
 # backend/api/v1/endpoints/projects.py
-import json
-
 from fastapi import APIRouter, HTTPException, status
 
 from visual_agent_forge.backend.core.project_loader import (
@@ -10,10 +8,8 @@ from visual_agent_forge.backend.core.project_loader import (
 from visual_agent_forge.backend.schemas.project import (
     CreateProjectRequest,
     CreateProjectResponse,
-    ProjectInfoResponse,
     ResolvedProjectResponse,
 )
-from visual_agent_forge.config import settings
 
 router = APIRouter()
 
@@ -36,25 +32,3 @@ def create_project(req: CreateProjectRequest) -> CreateProjectResponse:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         ) from e
-
-
-@router.get("/", response_model=list[ProjectInfoResponse])
-def list_projects() -> list[ProjectInfoResponse]:
-    """Lists all registered projects without exposing sensitive API key hashes."""
-    if not settings.PROJECTS_JSON.exists():
-        return []
-
-    with open(settings.PROJECTS_JSON, "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    projects_list: list[ProjectInfoResponse] = []
-    for proj_id, info in data.get("projects", {}).items():
-        projects_list.append(ProjectInfoResponse(
-            id=info["id"],
-            name=info["name"],
-            slug=info["slug"],
-            path=info["path"],
-            created_at=info.get("created_at", "")
-        ))
-
-    return projects_list

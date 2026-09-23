@@ -88,7 +88,11 @@ test_path_resolver.py). Rules every tool now follows:
 Security fixes found on the way: secrets via `generic_api_request` (now
 host-bound through `<VAR>_HOSTS`), arbitrary files as mail attachments,
 IMAP ID ranges (`1:*`), skill limits only in the prompt, cross-session
-reads in PDF/OCR/sub-agent tools, agent/task ids with `../`.
+reads in PDF/OCR/sub-agent tools, agent/task ids with `../`, web tools
+reaching localhost and the local network (now public hosts only, checked on
+every redirect; a project allows local services with
+`ALLOW_PRIVATE_HOSTS=<host>`), project slugs with `../`, an unauthenticated
+project list and `.env` values in `/projects/resolve`.
 
 Follow-ups:
 
@@ -147,6 +151,9 @@ vaf knowledge reindex [--project P] [--folder F]
    - Tools overview: which tools exist, which agents may use them.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.
+   - Idea: a **UI agent** in the chat that does what the UI does (create an
+     agent, start a flow, look up a run) through dedicated tools with the
+     approval gate, never through raw HTTP calls to the local API.
 4. **Clean-up:** `ChatUI` uses the shared `LiveStepsView` instead of its own
    live rendering; remove the unused `stream_renderer.py`.
 

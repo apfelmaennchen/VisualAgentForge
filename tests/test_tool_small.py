@@ -6,7 +6,7 @@ import re
 import httpx
 import pytest
 
-from tool_helpers import mock_http, run_tool
+from tool_helpers import mock_http, run_tool, workbench  # noqa: F401
 from visual_agent_forge.backend.forge.tools import get_all_tools, get_tool_name
 from visual_agent_forge.backend.forge.tools.library import (
     ddgs_websearch_tool,
@@ -108,14 +108,23 @@ def test_websearch_and_linkedin_limits(monkeypatch):
     assert build_query("CEO", None, " ") == 'site:linkedin.com/in/ "CEO" -job -jobs -dir'
 
 
-def test_scrape_website(monkeypatch):
-    monkeypatch.setattr(trafilatura_tool.trafilatura, "fetch_url", lambda url: "<html>")
+def test_scrape_website(workbench, monkeypatch):
+    requested = []
+
+    def page(request):
+        requested.append(str(request.url))
+        return httpx.Response(200, content=b"<html><body>text</body></html>")
+
+    mock_http(monkeypatch, page)
     monkeypatch.setattr(trafilatura_tool.trafilatura, "extract", lambda *a, **k: "# Title\n" + "x" * 1000)
-    short = call(trafilatura_tool.scrape_website, url="https://e.com", max_chars=10)
+    short = run_tool(trafilatura_tool.scrape_website, workbench.project, url="https://e.com", max_chars=10)
     assert short.startswith("# Title\n" + "x" * 492) and "cut after 500" in short
-    assert call(trafilatura_tool.scrape_website, url="file:///etc/passwd").is_error
-    monkeypatch.setattr(trafilatura_tool.trafilatura, "fetch_url", lambda url: None)
-    assert "Could not load" in call(trafilatura_tool.scrape_website, url="https://e.com")
+    assert requested == ["https://e.com"]
+    assert run_tool(trafilatura_tool.scrape_website, workbench.project, url="file:///etc/passwd").is_error
+    assert "private address" in run_tool(trafilatura_tool.scrape_website, workbench.project, url="http://127.0.0.1:8000/")
+
+    mock_http(monkeypatch, lambda r: httpx.Response(404))
+    assert "Could not load" in run_tool(trafilatura_tool.scrape_website, workbench.project, url="https://e.com")
 
 
 # --- OSM -------------------------------------------------------------------------------------

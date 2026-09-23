@@ -26,14 +26,6 @@ class CreateProjectResponse(BaseModel):
     message: str
 
 
-class ProjectInfoResponse(BaseModel):
-    id: str
-    name: str
-    slug: str
-    path: str | Path
-    created_at: str
-
-
 class ProjectContext(BaseModel):
     id: str
     name: str
@@ -122,4 +114,7 @@ class ProjectContext(BaseModel):
 
 
 class ResolvedProjectResponse(ProjectContext):
+    """Project metadata and folders for API clients; never the .env values."""
+
     model_config = ConfigDict(extra="ignore")
+    env_vars: Dict[str, str] = Field(default_factory=dict, exclude=True)

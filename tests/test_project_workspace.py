@@ -124,3 +124,26 @@ def test_first_start_imports_key_from_environment(tmp_path, monkeypatch):
 def test_first_start_without_keys_has_no_project(tmp_path, monkeypatch):
     ws, _ = make_workspace(tmp_path, monkeypatch)
     assert run(ws.active()) is None
+
+
+def test_resolve_response_never_contains_env_values(tmp_path):
+    from flow_helpers import make_project
+
+    from visual_agent_forge.backend.schemas.project import ResolvedProjectResponse
+
+    project = make_project(tmp_path)
+    project.env_vars["SMTP_PASSWORD"] = "secret"
+    body = ResolvedProjectResponse.model_validate(project.model_dump()).model_dump_json()
+    assert "secret" not in body and "env_vars" not in body and project.slug in body
+
+
+def test_projects_cannot_be_listed_without_a_key():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from visual_agent_forge.backend.api.v1.router import api_router
+
+    app = FastAPI()
+    app.include_router(api_router, prefix="/api/v1")
+    response = TestClient(app).get("/api/v1/projects/")
+    assert response.status_code == 405  # only POST (create) remains
