@@ -127,6 +127,62 @@ def resolve_read_path(_project: ProjectContext, _session_id: str, file_path: str
     )
 
 
+def resolve_input_path(
+    _project: ProjectContext,
+    _session_id: str,
+    file_path: str,
+    extensions: set[str] | None = None,
+    max_mb: float = MAX_FILE_SIZE_MB,
+) -> Path:
+    """A file a tool reads as input: from the session hierarchy (see
+    resolve_read_path) or from anywhere in the project's knowledge folder,
+    which is shared by all sessions.
+
+    `extensions` (lower case, with dot) restricts the file type; `max_mb`
+    can lower the size limit for expensive formats (e.g. images for OCR).
+    """
+    try:
+        path = resolve_read_path(_project, _session_id, file_path)
+    except FileNotFoundError:
+        path = _resolve_knowledge_path(_project, file_path)
+
+    if extensions and path.suffix.lower() not in extensions:
+        raise ValueError(
+            f"Unsupported file type '{path.suffix or '(none)'}' for '{path.name}'. "
+            f"Allowed: {', '.join(sorted(extensions))}."
+        )
+    if path.stat().st_size > max_mb * 1024 * 1024:
+        raise ValueError(f"File '{path.name}' exceeds the size limit of {max_mb:g} MB.")
+    return path
+
+
+def _resolve_knowledge_path(project: ProjectContext, file_path: str) -> Path:
+    knowledge = Path(project.knowledge_dir).resolve()
+    raw_path = Path(str(file_path).strip())
+    candidates = [raw_path] if raw_path.is_absolute() else [knowledge / raw_path]
+    if raw_path.parts and raw_path.parts[0] == knowledge.name:
+        # "knowledge/docs/a.pdf": the folder name given as part of the path
+        candidates.append(knowledge.parent / raw_path)
+    for candidate in candidates:
+        resolved = candidate.resolve()
+        if resolved.is_file() and resolved.is_relative_to(knowledge):
+            check_file_limits(resolved)
+            return resolved
+    raise FileNotFoundError(
+        f"File '{file_path}' not found in the session folders or the knowledge folder."
+    )
+
+
+def display_path(project: ProjectContext, path: Path) -> str:
+    """Path as shown to the LLM/user: relative to the workbench or knowledge
+    folder instead of an absolute server path."""
+    for label, base in (("workbench", project.workbench_dir), ("knowledge", project.knowledge_dir)):
+        base_path = Path(base).resolve()
+        if path.is_relative_to(base_path):
+            return f"{label}/{path.relative_to(base_path).as_posix()}"
+    return path.name
+
+
 def resolve_write_path(_project: ProjectContext, _session_id: str, file_path: str) -> Path:
     """Target for writing: an existing readable file is updated in place, a
     new file is created in the session folder (under its plain file name)."""

@@ -55,3 +55,35 @@ class Workbench:
 @pytest.fixture
 def workbench(tmp_path: Path) -> Workbench:
     return Workbench(tmp_path)
+
+
+def run_tool(tool, project, session_id: str = "s1/child", **args):
+    """Runs a tool the way the orchestrator does: through ToolExecutor with
+    the job's context, so injection, argument validation and error
+    handling are part of the test."""
+    from visual_agent_forge.backend.forge.tools import ToolExecutor, get_tool_name
+
+    executor = ToolExecutor(
+        [tool],
+        context={
+            "_project": project,
+            "_session_id": session_id,
+            "_work_dir": project.workbench_dir,
+            "_agent_id": "test_agent",
+        },
+    )
+    return executor.execute(get_tool_name(tool), args)
+
+
+def make_pdf(path: Path, pages: list[str]) -> Path:
+    """PDF with one text page per entry ("" = page without text layer)."""
+    import pymupdf
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with pymupdf.open() as doc:
+        for text in pages:
+            page = doc.new_page()
+            if text:
+                page.insert_text((72, 72), text, fontsize=14)
+        doc.save(path)
+    return path
