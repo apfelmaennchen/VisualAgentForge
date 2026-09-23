@@ -3,6 +3,8 @@ from typing import List, Any, Optional
 from ruamel.yaml import YAML
 from nicegui import ui
 
+from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
+
 
 class AgentInspectorEditor:
     """
@@ -57,7 +59,9 @@ class AgentInspectorEditor:
         async with self.ollama_client_cls() as ollama:
             (local_models, _), ollama_err = await ollama.get_local_models()
             if ollama_err:
-                ui.notify(f"Ollama Warning: {ollama_err}", type='warning', icon='warning')
+                # Called from a background task: notify needs an explicit slot
+                with self.container:
+                    ui.notify(f"Ollama Warning: {ollama_err}", type='warning', icon='warning')
                 return [], ollama_err
             return list(local_models), None
 
@@ -65,7 +69,8 @@ class AgentInspectorEditor:
         """Fetches list of available skills."""
         skills, err = await self.api_client.skills.fetch_available()
         if err:
-            ui.notify(f"⚠️ Skills error: {err}", color="warning")
+            with self.container:
+                ui.notify(f"⚠️ Skills error: {err}", color="warning")
             return []
         return skills
 
@@ -73,7 +78,8 @@ class AgentInspectorEditor:
         """Fetches list of available tools."""
         tools, err = await self.api_client.tools.fetch_available()
         if err:
-            ui.notify(f"⚠️ Tools error: {err}", color="warning")
+            with self.container:
+                ui.notify(f"⚠️ Tools error: {err}", color="warning")
             return []
         return tools
 
@@ -141,12 +147,15 @@ class AgentInspectorEditor:
         if requested_model and requested_model not in all_model_options:
             all_model_options.append(requested_model)
             all_model_options = sorted(all_model_options)
-            is_missing = True
+            # Cloud models run on ollama.com and need not be pulled locally
+            is_missing = not is_cloud_model(requested_model)
 
         # 4. Define field metadata schema
         agent_fields = [
             {'key': 'name', 'label': 'Agent name', 'type': 'text'},
-            {'key': 'model', 'label': 'Ollama model', 'type': 'select', 'options': all_model_options},
+            # Typing is allowed, e.g. for a cloud model ("gpt-oss:120b-cloud")
+            {'key': 'model', 'label': 'Ollama model', 'type': 'select', 'options': all_model_options,
+             'new_value_mode': 'add-unique'},
             {
                 'key': 'max_tool_turns',
                 'label': 'Max Tool Turns',
@@ -179,6 +188,15 @@ class AgentInspectorEditor:
         # 5. Build UI inside container
         with self.container:
             self.render_header(filename)
+            if is_cloud_model(requested_model):
+                with ui.row().classes(
+                    "w-full items-center gap-2 p-2 mb-2 rounded-md bg-sky-50 border border-sky-200 no-wrap"
+                ):
+                    ui.icon("cloud").classes("text-sky-700 text-lg")
+                    ui.label(
+                        f"Cloud model: prompts to this agent are processed on ollama.com. "
+                        f"The project must allow it ({CLOUD_SETTING}=true in its .env)."
+                    ).classes("text-xs text-sky-900")
 
             self.card = self.card_cls(
                 fields=agent_fields,

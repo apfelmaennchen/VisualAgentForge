@@ -36,6 +36,7 @@ from typing import Any
 from jinja2 import TemplateSyntaxError, meta
 from jinja2.sandbox import SandboxedEnvironment
 
+from visual_agent_forge.backend.core.agent_loader import AgentLoader
 from visual_agent_forge.backend.core.task_loader import TaskLoader
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
     JobExecutionFactory,
@@ -43,6 +44,7 @@ from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import 
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task import TaskConfig
 from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep
+from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed, is_cloud_model
 
 _ENV = SandboxedEnvironment()
 # steps.<id>[.<field>] and inputs.<name> (also steps['id'] is rare; not covered)
@@ -126,9 +128,11 @@ class FlowChecker:
 
     def _check_agent(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
         try:
-            JobExecutionFactory.resolve_agent_file(self.project, step.agent_id or "default_agent")
+            _, agent_file = JobExecutionFactory.resolve_agent_file(self.project, step.agent_id or "default_agent")
         except Exception:
             self._add("error", f"Agent '{step.agent_id}' not found in agents/.", step, path, "agent_id")
+        else:
+            self._check_cloud_model(step, path, agent_file)
 
         task = self._task(step.task_id)
         if task is None:
@@ -154,6 +158,19 @@ class FlowChecker:
                 "warning",
                 f"Input '{name}' is not used by task '{step.task_id}'.",
                 step, path, f"inputs.{name}",
+            )
+
+    def _check_cloud_model(self, step: FlowStep, path: tuple[int | str, ...], agent_file: Path) -> None:
+        try:
+            model = AgentLoader.load_from_file(agent_file).model
+        except Exception:
+            return  # a broken agent file is reported when the step runs
+        if is_cloud_model(model) and not cloud_allowed(self.project.get_env(CLOUD_SETTING)):
+            self._add(
+                "error",
+                f"Agent '{step.agent_id}' uses the cloud model '{model}', but cloud models are "
+                f"disabled for this project ({CLOUD_SETTING}=true in the project's .env allows them).",
+                step, path, "agent_id",
             )
 
     def _check_script(self, step: FlowStep, path: tuple[int | str, ...]) -> None:

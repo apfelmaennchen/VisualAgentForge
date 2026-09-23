@@ -25,6 +25,7 @@ from visual_agent_forge.frontend.components.approval_card import Decider
 from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
 from visual_agent_forge.schemas.flow_runs import StepRunState
 from visual_agent_forge.schemas.flows import FlowStep
+from visual_agent_forge.schemas.models import is_cloud_model
 
 MAX_VALUE_CHARS = 20_000
 
@@ -285,6 +286,8 @@ class StepCard:
         if state is None:
             return ""
         parts = []
+        if state.model:
+            parts.append(f"☁ {state.model} (cloud)" if is_cloud_model(state.model) else state.model)
         if state.step_type == "condition" and state.inputs and "branch" in state.inputs:
             parts.append(f"→ {state.inputs['branch']}")
         if state.duration is not None:

@@ -82,6 +82,9 @@ class StepRunState(BaseModel):
     session_id: str | None = Field(
         default=None, description="Session the step's job ran in"
     )
+    model: str | None = Field(
+        default=None, description="Agent steps: model of the agent (cloud models end in '-cloud')"
+    )
     inputs: dict[str, Any] | None = Field(
         default=None, description="Resolved inputs of the last attempt"
     )

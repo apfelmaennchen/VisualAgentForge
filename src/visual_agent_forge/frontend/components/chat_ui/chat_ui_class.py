@@ -9,6 +9,7 @@ from nicegui import Client, ui
 from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
 from visual_agent_forge.frontend.components.chat_ui.file_staging import FileStaging
 from visual_agent_forge.frontend.components.approval_card import ApprovalCard
+from visual_agent_forge.schemas.models import is_cloud_model
 from visual_agent_forge.frontend.components.chat_ui.render_message_step import render_message_step
 from visual_agent_forge.frontend.components.chat_ui.render_telemetry import render_extended_telemetry
 from visual_agent_forge.frontend.components.event_bus import bus
@@ -305,6 +306,9 @@ class ChatUI:
                     flow_exec_id = telemetry.get("flow_exec_id")
 
                     audit_parts = [f"AGENT: {agent_name}"]
+                    if is_cloud_model(telemetry.get("model")):
+                        # Visible record that this answer was computed on ollama.com
+                        audit_parts.append(f"☁ CLOUD: {telemetry.get('model')}")
                     if job_id:
                         audit_parts.append(f"JOB: {job_id[:8] if len(job_id) > 8 else job_id}")
                     if flow_id:

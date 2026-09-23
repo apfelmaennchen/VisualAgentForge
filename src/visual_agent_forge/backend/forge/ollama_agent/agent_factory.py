@@ -11,8 +11,13 @@ from visual_agent_forge.backend.forge.ollama_agent.system_prompt_builder import 
 )
 from visual_agent_forge.backend.forge.tools import resolve_tools
 from visual_agent_forge.backend.forge.tools.tool_executor import ToolExecutor
+from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
 from visual_agent_forge.backend.schemas.agents import AgentConfig
 from visual_agent_forge.config import settings
+
+
+class CloudModelNotAllowedError(ValueError):
+    """The agent uses an Ollama cloud model and the project does not allow them."""
 
 
 class AgentFactory:
@@ -39,6 +44,7 @@ class AgentFactory:
         agent_id: str | None = None,
         task_id: str | None = None,
         flow_id: str | None = None,
+        allow_cloud: bool = True,
     ) -> ReActOrchestrator:
         """Loads an AGENT.md specification and constructs a clean, fully initialized
 
@@ -46,6 +52,12 @@ class AgentFactory:
         """
         # Parse the AGENT.md file into a structured AgentConfig
         agent: AgentConfig = AgentLoader.load_from_file(agent_file_path)
+        if is_cloud_model(agent.model) and not allow_cloud:
+            raise CloudModelNotAllowedError(
+                f"Agent '{agent.name}' uses the cloud model '{agent.model}', but cloud models are "
+                f"disabled for this project. Set {CLOUD_SETTING}=true in the project's .env to "
+                "allow them (prompts to this agent then leave this machine)."
+            )
 
         # Resolve requested tool names into executable Callables and instantiate ToolExecutor
         callables = resolve_tools(agent.tools)
@@ -70,7 +82,7 @@ class AgentFactory:
         )
 
         # Fallback for agent_id if not explicitly provided in call
-        resolved_agent_id = agent_id or agent.id
+        resolved_agent_id = agent_id or agent.name
 
         # The skill tools only load skills assigned to this agent; sensitive
         # tools follow the agent's approval lists (see ToolExecutor)

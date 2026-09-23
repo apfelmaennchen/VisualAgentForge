@@ -149,6 +149,13 @@ Projects live in `~/VisualAgentForge/projects/<slug>/`:
 
 Default models and paths are set in `src/visual_agent_forge/config.py`.
 
+**Optional: Ollama cloud models for heavy lifting.** After `ollama signin`,
+an agent can use a cloud model (`model: gpt-oss:120b-cloud`). Cloud models are
+off by default; a project allows them with `ALLOW_CLOUD_MODELS=true` in its
+`.env`. Answers computed in the cloud are marked in the chat and the flow run
+view. A good pattern: keep your main agent local and let it hand one prompt to
+a cloud agent via `run_sub_agent`, so only that prompt leaves your machine.
+
 ---
 
 ## Status and roadmap

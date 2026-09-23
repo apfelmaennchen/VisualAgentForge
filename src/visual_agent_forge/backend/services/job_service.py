@@ -53,6 +53,7 @@ from visual_agent_forge.backend.services.db_services import (
     get_ui_session_history,
     save_user_prompt_turn,
 )
+from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed
 from visual_agent_forge.schemas.job_stream_event import (
     ErrorEvent,
     StopEvent,
@@ -202,6 +203,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 agent_id=job_ctx.agent_id,
                 task_id=job_ctx.task_id,
                 flow_id=job_ctx.flow_id,
+                allow_cloud=cloud_allowed(job_ctx.project.get_env(CLOUD_SETTING)),
             )
 
             # --- 4. STREAM EXECUTION LOOP ---
