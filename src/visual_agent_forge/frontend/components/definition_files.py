@@ -1,0 +1,200 @@
+"""
+Visual Agent Forge - Create and delete definition files
+=======================================================
+Shared "new" and "delete" actions for agents/*.md, tasks/*.md and
+flows/*.md, used by the chat UI, the flow editor and the inspectors.
+
+After a change, the event ``definitions_changed`` is emitted on the bus
+with ``{"kind", "name", "action", "client"}``; views of the same browser
+tab (``client``) reload their selectors.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from typing import Any
+
+from nicegui import ui
+
+from visual_agent_forge.config import settings
+from visual_agent_forge.frontend.components.event_bus import bus
+
+DEFINITIONS_CHANGED = "definitions_changed"
+
+# The chat and new flows fall back to this agent; it cannot be deleted
+PROTECTED = {("agents", "default_agent")}
+
+LABELS = {"agents": "agent", "tasks": "task", "flows": "flow"}
+
+_SLUG = re.compile(r"[^a-z0-9_]+")
+
+
+def definition_slug(name: str) -> str:
+    """File name stem for a display name: 'Invoice Check' -> 'invoice_check'."""
+    return _SLUG.sub("_", (name or "").strip().lower()).strip("_")
+
+
+def _yaml_string(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def new_agent_text(name: str) -> str:
+    return (
+        "---\n"
+        f"name: {_yaml_string(name)}\n"
+        f"model: {_yaml_string(settings.DEFAULT_MODEL)}\n"
+        "max_tool_turns: 10\n"
+        "include_thinking_history: false\n"
+        "tools: []\n"
+        "skills: []\n"
+        "---\n"
+        "You are a helpful assistant.\n"
+    )
+
+
+def new_task_text(name: str) -> str:
+    return (
+        "---\n"
+        f"name: {_yaml_string(name)}\n"
+        "description: \n"
+        "input_variables:\n"
+        "  - topic\n"
+        "---\n"
+        "Describe the task here. Use input variables like this: {{ topic }}\n"
+    )
+
+
+NEW_TEXT = {"agents": new_agent_text, "tasks": new_task_text}
+
+
+def _walk_steps(steps: Iterable[Any] | None) -> Iterable[Any]:
+    for step in steps or []:
+        yield step
+        for children in (step.steps, step.then_steps, step.else_steps):
+            yield from _walk_steps(children)
+
+
+def flows_using(flows: Iterable[Any], kind: str, name: str) -> list[str]:
+    """Names of the flows (FlowInfo) whose steps use agent/task `name`."""
+    attribute = {"agents": "agent_id", "tasks": "task_id"}.get(kind)
+    if not attribute:
+        return []
+    return [
+        flow.name
+        for flow in flows
+        if any(getattr(step, attribute, None) == name for step in _walk_steps(flow.config.steps))
+    ]
+
+
+def _notify_changed(kind: str, name: str, action: str) -> None:
+    try:
+        client = ui.context.client
+    except RuntimeError:
+        client = None
+    bus.emit(DEFINITIONS_CHANGED, {"kind": kind, "name": name, "action": action, "client": client})
+
+
+def is_own_event(data: Any, client: Any) -> bool:
+    """True if a definitions_changed event comes from this browser tab."""
+    return isinstance(data, dict) and data.get("client") is client
+
+
+async def create_definition(api_client: Any, kind: str, existing: Iterable[str]) -> str | None:
+    """Asks for a name, writes agents/<slug>.md or tasks/<slug>.md from a
+    template and returns the slug (None if cancelled or failed)."""
+    label = LABELS[kind]
+    existing = {str(e).removesuffix(".md") for e in existing}
+    with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[320px]"):
+        ui.label(f"New {label}").classes("text-sm font-bold")
+        name = ui.input("Name", placeholder=f"e.g. Invoice check").props("dense outlined autofocus")
+        file_label = ui.label("").classes("text-[10px] font-mono text-slate-500")
+
+        def show_file(e: Any) -> None:
+            slug = definition_slug(e.value)
+            taken = " (exists already)" if slug in existing else ""
+            file_label.set_text(f"{kind}/{slug}.md{taken}" if slug else "")
+
+        name.on_value_change(show_file)
+        name.on("keydown.enter", lambda: dialog.submit(name.value))
+        with ui.row().classes("w-full justify-end gap-2"):
+            ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
+            ui.button("Create", on_click=lambda: dialog.submit(name.value)).props("color=primary")
+    display_name = await dialog
+    dialog.delete()
+    slug = definition_slug(display_name or "")
+    if not slug:
+        return None
+    if slug in existing:
+        ui.notify(f"A {label} '{slug}' exists already.", color="warning")
+        return None
+    _, err = await api_client.files.save_file_content(
+        kind, f"{slug}.md", NEW_TEXT[kind](display_name.strip())
+    )
+    if err:
+        ui.notify(f"Could not create {kind}/{slug}.md: {err}", color="negative")
+        return None
+    ui.notify(f"Created {kind}/{slug}.md", color="positive")
+    _notify_changed(kind, slug, "created")
+    return slug
+
+
+async def delete_definition(api_client: Any, kind: str, name: str) -> bool:
+    """Asks for confirmation (listing the flows that use it) and deletes
+    <kind>/<name>.md. Returns True if the file was deleted."""
+    label = LABELS[kind]
+    if (kind, name) in PROTECTED:
+        ui.notify(f"'{name}' is the fallback {label} and cannot be deleted.", color="warning")
+        return False
+
+    used_in: list[str] = []
+    if kind in ("agents", "tasks"):
+        flows, err = await api_client.flows.list()
+        if not err:
+            used_in = flows_using(flows or [], kind, name)
+
+    with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[400px]"):
+        ui.label(f"Delete {kind}/{name}.md?").classes("text-sm font-bold")
+        if used_in:
+            ui.label(
+                f"Used by {len(used_in)} flow(s): {', '.join(used_in)}. "
+                "Those steps fail until they get another " + label + "."
+            ).classes("text-xs text-amber-700")
+        if kind == "flows":
+            ui.label(
+                "Its run history stays, but runs cannot be restarted without the file."
+            ).classes("text-xs text-slate-500")
+        ui.label(
+            "The file is removed from the project folder; if the project is a git "
+            "repository and the file was committed, git can restore it."
+        ).classes("text-xs text-slate-500")
+        with ui.row().classes("w-full justify-end gap-2"):
+            ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
+            ui.button("Delete", on_click=lambda: dialog.submit(True)).props("color=negative")
+    confirmed = await dialog
+    dialog.delete()
+    if not confirmed:
+        return False
+
+    _, err = await api_client.files.delete_file(kind, f"{name}.md")
+    if err:
+        ui.notify(f"Could not delete {kind}/{name}.md: {err}", color="negative")
+        return False
+    ui.notify(f"Deleted {kind}/{name}.md", color="positive")
+    _notify_changed(kind, name, "deleted")
+    return True
+
+
+def delete_button(on_click: Any, tooltip: str) -> ui.button:
+    """Red dustbin, the same everywhere (sessions, runs, inspectors)."""
+    return (
+        ui.button(icon="delete", on_click=on_click)
+        .props("flat round dense size=sm color=red")
+        .tooltip(tooltip)
+    )
+
+
+def add_button(tooltip: str) -> ui.button:
+    """Blue 'new' button for a select's append slot. Attach the handler
+    with .on("click.stop", ...) so the dropdown stays closed."""
+    return ui.button(icon="add_circle").props("flat round dense color=primary size=sm").tooltip(tooltip)

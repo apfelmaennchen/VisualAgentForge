@@ -12,6 +12,13 @@ from visual_agent_forge.frontend.components.approval_card import ApprovalCard
 from visual_agent_forge.schemas.models import is_cloud_model
 from visual_agent_forge.frontend.components.chat_ui.render_message_step import render_message_step
 from visual_agent_forge.frontend.components.chat_ui.render_telemetry import render_extended_telemetry
+from visual_agent_forge.frontend.components.definition_files import (
+    DEFINITIONS_CHANGED,
+    add_button,
+    create_definition,
+    delete_button,
+    is_own_event,
+)
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.chat_ui.session_job_store import SessionJobStore, JobState
 
@@ -81,7 +88,17 @@ class ChatUI:
         keep receiving callbacks. Safe to call more than once."""
         if self._subscribed:
             self.job_store.unsubscribe(self._poll_store_state)
+            bus.off(DEFINITIONS_CHANGED, self._on_definitions_changed)
             self._subscribed = False
+
+    async def _on_definitions_changed(self, data: Any) -> None:
+        """Agents created or deleted in this tab (e.g. in the inspector)."""
+        if is_own_event(data, self._client) and data["kind"] == "agents":
+            if data["action"] == "deleted" and data["name"] == self.agent_id:
+                self.agent_id = "default_agent"
+                if self.agent_select and self.agent_select._is_safe_to_interact():
+                    self.agent_select.set_value(self.agent_id)
+            await self.fetch_available_agents()
 
     # --- STORE OBSERVER & MAIN-THREAD POLLING ---
 
@@ -137,6 +154,17 @@ class ChatUI:
     def _emit_edit_agent(self) -> None:
         self._emit_inspector_event(mode="agent_config")
 
+    async def _create_agent(self) -> None:
+        options = list(self.agent_select.options) if self.agent_select else []
+        slug = await create_definition(self.api_client, "agents", options)
+        if not slug:
+            return
+        await self.fetch_available_agents()
+        self.agent_id = slug
+        if self.agent_select and self.agent_select._is_safe_to_interact():
+            self.agent_select.set_value(slug)
+        self._emit_edit_agent()
+
     def _scroll_to_bottom(self) -> None:
         if self._feed_container and self._feed_container._is_safe_to_interact():
             self._feed_container.run_method(
@@ -169,6 +197,20 @@ class ChatUI:
             ui.notify(
                 "Cannot clear session while a job is running in it.", color="warning"
             )
+            return
+
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[380px]"):
+            ui.label(f"Clear the history of '{self.session_id}'?").classes("text-sm font-bold")
+            ui.label(
+                "The agents' messages in this session are removed; files in its "
+                "work folder stay."
+            ).classes("text-xs text-slate-500")
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
+                ui.button("Clear", on_click=lambda: dialog.submit(True)).props("color=negative")
+        confirmed = await dialog
+        dialog.delete()
+        if not confirmed:
             return
 
         _, err = await self.api_client.sessions.clear_history(self.session_id)
@@ -615,6 +657,7 @@ class ChatUI:
         self._client = ui.context.client
         if not self._subscribed:
             self.job_store.subscribe(self._poll_store_state)
+            bus.on(DEFINITIONS_CHANGED, self._on_definitions_changed)
             self._subscribed = True
             self._client.on_delete(self.dispose)
 
@@ -640,14 +683,9 @@ class ChatUI:
                 )
 
                 with self.session_select.add_slot("append"):
-                    self.reset_button = (
-                        ui.button(
-                            icon="delete_sweep",
-                            on_click=self.clear_session,
-                        )
-                        .props("flat round dense color=red size=sm")
-                        .tooltip("Clear session history")
-                    )
+                    self.reset_button = delete_button(
+                        None, "Clear session history"
+                    ).on("click.stop", self.clear_session)
 
                     self.new_session_button = (
                         ui.button(
@@ -679,6 +717,7 @@ class ChatUI:
                         .tooltip("Open agent in the inspector")
                         .on("click.stop", self._emit_edit_agent)
                     )
+                    add_button("New agent").on("click.stop", self._create_agent)
 
                 # MEDIA PLAYER CONTROL BOX (Stop Button)
                 with ui.row().classes(

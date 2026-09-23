@@ -18,6 +18,11 @@ from typing import Any
 
 from nicegui import Client, background_tasks, ui
 
+from visual_agent_forge.frontend.components.definition_files import (
+    DEFINITIONS_CHANGED,
+    delete_definition,
+    is_own_event,
+)
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_inspector import FlowInspector
@@ -183,7 +188,13 @@ class FlowUI:
     def dispose(self) -> None:
         if self._subscribed:
             self.store.unsubscribe(self._on_store_update)
+            bus.off(DEFINITIONS_CHANGED, self._on_definitions_changed)
             self._subscribed = False
+
+    async def _on_definitions_changed(self, data: Any) -> None:
+        """Agents/tasks created or deleted in this tab (chat, inspector)."""
+        if is_own_event(data, self._client) and data["kind"] in ("agents", "tasks") and self.editor:
+            await self.editor.reload_options()
 
     def _on_store_update(self, execution_id: str) -> None:
         if execution_id == self.execution_id:
@@ -724,7 +735,27 @@ class FlowUI:
             on_change=lambda t, fid=info.id: self._inspector_changed(fid, t),
             on_save=lambda t, fid=info.id, name=info.file_name: self._inspector_save(fid, name, t),
             linked_to_editor=linked,
+            on_delete=lambda fid=info.id, name=info.file_name: self._delete_flow(fid, name),
         )
+
+    async def _delete_flow(self, flow_id: str, file_name: str) -> None:
+        view = self._view()
+        if flow_id == self.flow_id and view and view.run.status is FlowRunStatus.RUNNING:
+            ui.notify("Cancel the running run before deleting its flow.", color="warning")
+            return
+        if not await delete_definition(self.api_client, "flows", file_name.removesuffix(".md")):
+            return
+        if self._inspector:
+            self._inspector.container.clear()
+            self._inspector.container.set_visibility(False)
+            self._inspector = None
+        if self.editor and self.editor.flow.id == flow_id:
+            self.editor = None  # nothing left to save
+        if self.flow_id == flow_id:
+            self.flow_id = None
+        await self.refresh_flows()
+        if self.mode == "edit":
+            await self._open_editor()
 
     def _inspector_changed(self, flow_id: str, text: str) -> None:
         if self._editing(flow_id):
@@ -827,6 +858,7 @@ class FlowUI:
         self._client = ui.context.client
         if not self._subscribed:
             self.store.subscribe(self._on_store_update)
+            bus.on(DEFINITIONS_CHANGED, self._on_definitions_changed)
             self._subscribed = True
             self._client.on_delete(self.dispose)
 

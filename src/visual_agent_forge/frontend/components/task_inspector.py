@@ -13,6 +13,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.definition_files import delete_button, delete_definition
 from visual_agent_forge.frontend.components.frontmatter_document import (
     FrontmatterDocument,
     FrontmatterError,
@@ -92,9 +93,18 @@ class TaskInspectorEditor:
                 ui.button("Save", icon="save", on_click=lambda: self.save(filename)).props(
                     "dense flat color=primary"
                 ).classes("text-xs font-semibold")
+                delete_button(self.delete, "Delete this task")
                 ui.button(icon="close", on_click=lambda: self.container.set_visibility(False)).props(
                     "flat round dense color=grey-7"
                 ).tooltip("Close panel")
+
+    async def delete(self) -> None:
+        if self.current_task_id and await delete_definition(
+            self.api_client, "tasks", self.current_task_id
+        ):
+            self.card = None
+            self.container.clear()
+            self.container.set_visibility(False)
 
     async def save(self, filename: str) -> None:
         if not self.card:

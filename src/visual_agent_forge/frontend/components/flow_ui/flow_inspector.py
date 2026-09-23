@@ -17,6 +17,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.definition_files import delete_button
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import FIELD_HINTS
 
 FLOW_FIELDS = [
@@ -37,6 +38,7 @@ class FlowInspector:
         on_change: Callable[[str], None],
         on_save: Callable[[str], Awaitable[None]],
         linked_to_editor: bool,
+        on_delete: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.container = container
         self.file_name = file_name
@@ -56,6 +58,8 @@ class FlowInspector:
                     ui.button("Save", icon="save", on_click=self._save).props(
                         "dense flat color=primary"
                     ).classes("text-xs font-semibold").tooltip("Save flow")
+                    if on_delete:
+                        delete_button(on_delete, "Delete this flow")
                     ui.button(
                         icon="close", on_click=lambda: container.set_visibility(False)
                     ).props("flat round dense color=grey-7").tooltip("Close panel")

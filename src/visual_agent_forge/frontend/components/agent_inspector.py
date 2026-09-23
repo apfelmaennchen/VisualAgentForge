@@ -3,6 +3,7 @@ from typing import List, Any, Optional
 from ruamel.yaml import YAML
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.definition_files import delete_button, delete_definition
 from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
 
 
@@ -99,6 +100,14 @@ class AgentInspectorEditor:
         else:
             ui.notify(f"Successfully saved {filename}", type='positive', icon='check_circle')
 
+    async def delete_agent(self):
+        if self.current_agent_id and await delete_definition(
+            self.api_client, "agents", self.current_agent_id
+        ):
+            self.card = None
+            self.container.clear()
+            self.container.set_visibility(False)
+
     def render_header(self, filename: str):
         """Renders the top bar containing action buttons."""
         with ui.row().classes(
@@ -113,6 +122,8 @@ class AgentInspectorEditor:
                     icon='save',
                     on_click=lambda: self.save_agent(filename)
                 ).props('dense flat color=primary').classes('text-xs font-semibold')
+
+                delete_button(self.delete_agent, 'Delete this agent')
 
                 ui.button(
                     icon='close',

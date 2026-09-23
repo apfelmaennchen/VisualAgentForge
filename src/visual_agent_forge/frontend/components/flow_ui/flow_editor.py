@@ -44,9 +44,11 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     task_variables,
     validate_flow,
 )
+from visual_agent_forge.frontend.components.definition_files import add_button, create_definition
 from visual_agent_forge.frontend.components.flow_ui.step_card import (
     TYPE_ICON,
     edit_pencil,
+    open_in_inspector,
 )
 from visual_agent_forge.frontend.components.frontmatter_document import (
     FrontmatterDocument,
@@ -106,15 +108,25 @@ class FlowEditor:
         except FrontmatterError as exc:
             return str(exc)
 
-        agents, _ = await self.api_client.agents.fetch_available()
-        self.agents = [a.removesuffix(".md") for a in agents or []]
-        tasks, _ = await self.api_client.files.list_files("tasks")
-        self.tasks = [t.removesuffix(".md") for t in tasks or []]
+        await self._fetch_options()
         for task_id in self._referenced_tasks():
             await self._task_details(task_id)
         self.dirty = False
         self._validate()
         return None
+
+    async def _fetch_options(self) -> None:
+        agents, _ = await self.api_client.agents.fetch_available()
+        self.agents = [a.removesuffix(".md") for a in agents or []]
+        tasks, _ = await self.api_client.files.list_files("tasks")
+        self.tasks = [t.removesuffix(".md") for t in tasks or []]
+
+    async def reload_options(self) -> None:
+        """Agents or tasks were created/deleted: refresh the selectors."""
+        before = (self.agents, self.tasks)
+        await self._fetch_options()
+        if (self.agents, self.tasks) != before:
+            self._rebuild_cards()
 
     def _referenced_tasks(self) -> list[str]:
         found: list[str] = []
@@ -519,6 +531,28 @@ class FlowEditor:
         if source in ("agents", "tasks"):
             with select.add_slot("append"):
                 edit_pencil(source, lambda sel=select: sel.value)
+                add_button(f"New {source[:-1]}").on(
+                    "click.stop",
+                    lambda s=source, st=step, b=base, p=path: self._create_for(s, st, b, p),
+                )
+
+    async def _create_for(self, source: str, step: dict[str, Any], base: list, path: list) -> None:
+        """Creates a new agent/task file, uses it in this step and opens it
+        in the inspector."""
+        if not self._can_edit():
+            return
+        slug = await create_definition(self.api_client, source, self._options(source))
+        if not slug:
+            return
+        options = self.agents if source == "agents" else self.tasks
+        if slug not in options:
+            options.append(slug)
+            options.sort()
+        if source == "tasks":
+            await self._on_task_selected(base, step, slug)
+        else:
+            self._set_structural(path, slug)
+        open_in_inspector(source, slug)
 
     # --- inline scripts ----------------------------------------------------
 
