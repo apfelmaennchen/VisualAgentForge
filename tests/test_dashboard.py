@@ -16,10 +16,12 @@ from visual_agent_forge.backend.models.flows import FlowRun
 from visual_agent_forge.backend.models.jobs import AgentJob
 from visual_agent_forge.backend.models.knowledge import ChunkModel
 from visual_agent_forge.backend.services.approval_service import ApprovalRegistry, PendingApproval
-from visual_agent_forge.backend.services.dashboard_service import build_dashboard, project_stats
+from visual_agent_forge.backend.services.dashboard_service import build_dashboard, cleanup, project_stats
 from visual_agent_forge.frontend.components import dashboard as view
 from visual_agent_forge.schemas.dashboard import (
     ActivityItem,
+    CleanupRequest,
+    CleanupResponse,
     DashboardResponse,
     OllamaStatus,
     ProjectStats,
@@ -312,3 +314,66 @@ def test_system_lines():
     assert view.definitions_line(info) == "1 agent · 2 tasks · 0 flows · 1 skill (+1 built-in)"
     assert view.knowledge_line(info) == "5 files, 4 indexed · 1 chunk"
     assert view.size(0) == "0 B" and view.size(2048) == "2.0 KB"
+
+
+# --- cleanup ------------------------------------------------------------------
+
+
+def remaining(project):
+    db = get_session_by_path(project.db_path)
+    try:
+        return ({r.id for r in db.query(FlowRun).all()}, {j.id for j in db.query(AgentJob).all()},
+                db.query(SessionTurn).count())
+    finally:
+        db.close()
+
+
+def test_cleanup_keeps_running_waiting_and_history(tmp_path):
+    project = make_project(tmp_path)
+    fill(project)
+    db = get_session_by_path(project.db_path)
+    add_run(db, "r-live", "running", ago(days=40))  # e.g. a CLI run of another process
+    add_run(db, "r-driven", "failed", ago(days=40))  # stored as failed, but driven right now
+    db.commit()
+    db.close()
+
+    result = cleanup(project.db_path, CleanupRequest(), active_runs=["r-driven"], now=NOW)
+    runs, jobs, turns = remaining(project)
+    assert runs == {"r-review", "r-live", "r-driven"}
+    assert jobs == {"j-live"}
+    assert (result.flow_runs, result.chat_jobs) == (3, 5)
+    assert turns == 4  # chat history and usage stay
+
+
+def test_cleanup_by_age_and_kind(tmp_path):
+    project = make_project(tmp_path)
+    fill(project)
+    result = cleanup(project.db_path, CleanupRequest(older_than_days=7, chat_jobs=False), now=NOW)
+    runs, jobs, _ = remaining(project)
+    assert result.flow_runs == 1 and "r-old" not in runs and "r-fail" in runs
+    assert result.chat_jobs == 0 and "j-old" in jobs
+
+
+def test_cleanup_waiting_runs_only_when_asked(tmp_path):
+    project = make_project(tmp_path)
+    fill(project)
+    cleanup(project.db_path, CleanupRequest(flow_runs=False, chat_jobs=False, waiting_runs=True), now=NOW)
+    runs, _, _ = remaining(project)
+    assert "r-review" not in runs and {"r-done", "r-fail", "r-old"} <= runs
+
+
+def test_cleanup_endpoint(tmp_path, monkeypatch):
+    project = make_project(tmp_path)
+    fill(project)
+    app = FastAPI()
+    app.include_router(dashboard_endpoint.router, prefix="/api/v1/dashboard")
+    app.dependency_overrides[get_current_project] = lambda: project
+
+    async def post():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+            return await client.post("/api/v1/dashboard/cleanup", json={"chat_jobs": False})
+
+    res = asyncio.run(post())
+    assert res.status_code == 200, res.text
+    assert CleanupResponse.model_validate(res.json()).flow_runs == 3

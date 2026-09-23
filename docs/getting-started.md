@@ -76,6 +76,10 @@ any editor. From a terminal: `vaf flow run example_review -i topic="…"`.
   status, by flows/chats and by period; a click opens the run in *Flows* or
   the session in the *Workbench*; ↻ on a failed flow run continues it at
   the failed step.
+- **Clean up** (🧹 in the top bar) removes finished flow runs and chat jobs
+  from the list, by age, and on request also runs waiting for a review
+  (their review can then no longer be answered). Running work is never
+  touched; chat histories, work files and the model usage stay.
 - On the right, instead of the inspector, **system and statistics**:
   - model usage per agent and model: turns, prompt and output tokens,
     average and total time;

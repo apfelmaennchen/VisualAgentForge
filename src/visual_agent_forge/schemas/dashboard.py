@@ -129,3 +129,25 @@ class SystemInfo(BaseModel):
     vaf_dir: str
     ollama: OllamaStatus
     project: ProjectStats
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/dashboard/cleanup: tidy the run history
+# ---------------------------------------------------------------------------
+
+
+class CleanupRequest(BaseModel):
+    """Removes entries from the run history. Running runs and jobs are never
+    touched; chat histories, work files and the model usage stay."""
+
+    older_than_days: int = Field(default=0, ge=0, description="0: any age; else by last update")
+    flow_runs: bool = Field(default=True, description="Completed, failed and cancelled flow runs")
+    chat_jobs: bool = Field(default=True, description="Completed, failed and cancelled chat jobs")
+    waiting_runs: bool = Field(
+        default=False, description="Also runs waiting at a review step or paused (cannot be continued then)"
+    )
+
+
+class CleanupResponse(BaseModel):
+    flow_runs: int = 0
+    chat_jobs: int = 0

@@ -120,6 +120,10 @@ class FlowRunManager:
     def is_active(self, execution_id: str) -> bool:
         return execution_id in self._active
 
+    def active_ids(self) -> list[str]:
+        """Runs a worker of this process is driving right now."""
+        return list(self._active)
+
     async def wait(self, execution_id: str) -> None:
         """Returns when the run's current drive ends (completed, failed,
         cancelled, paused or waiting for input); used by the CLI."""

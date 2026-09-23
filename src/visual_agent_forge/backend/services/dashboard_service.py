@@ -32,6 +32,8 @@ from visual_agent_forge.backend.services.approval_service import PendingApproval
 from visual_agent_forge.schemas.dashboard import (
     JOB_STATUS_MAP,
     ActivityItem,
+    CleanupRequest,
+    CleanupResponse,
     DashboardCounts,
     DashboardResponse,
     ProjectStats,
@@ -266,3 +268,48 @@ def project_stats(project: ProjectContext) -> ProjectStats:
         db_bytes=sum(_size(p) for p in db_files if p.exists()),
         workbench_bytes=sum(_size(p) for p in _files(project.workbench_dir)),
     )
+
+
+FINISHED_RUN_STATUSES = ("completed", "failed", "cancelled")
+WAITING_RUN_STATUSES = ("awaiting_input", "paused")
+FINISHED_JOB_STATUSES = ("completed", "error", "cancelled")
+
+
+def cleanup(
+    db_path: str | Path,
+    request: CleanupRequest,
+    active_runs: Iterable[str] = (),
+    now: datetime | None = None,
+) -> CleanupResponse:
+    """Deletes history rows only: flow runs and job records. `active_runs`
+    are runs a worker of this process drives; they are kept whatever their
+    stored status says."""
+    cutoff = None
+    if request.older_than_days:
+        cutoff = ((now or datetime.now(timezone.utc)) - timedelta(days=request.older_than_days)).replace(tzinfo=None)
+    result = CleanupResponse()
+    db = get_session_by_path(db_path)
+    try:
+        if request.flow_runs or request.waiting_runs:
+            statuses = (FINISHED_RUN_STATUSES if request.flow_runs else ()) + (
+                WAITING_RUN_STATUSES if request.waiting_runs else ())
+            query = db.query(FlowRun).filter(FlowRun.status.in_(statuses))
+            if cutoff is not None:
+                query = query.filter(FlowRun.updated_at < cutoff)
+            active = set(active_runs)
+            if active:
+                query = query.filter(FlowRun.id.notin_(active))
+            result.flow_runs = query.delete(synchronize_session=False)
+        if request.chat_jobs:
+            query = db.query(AgentJob).filter(AgentJob.status.in_(FINISHED_JOB_STATUSES))
+            if cutoff is not None:
+                query = query.filter(AgentJob.updated_at < cutoff)
+            result.chat_jobs = query.delete(synchronize_session=False)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+    logger.info(f"Cleanup: removed {result.flow_runs} flow run(s) and {result.chat_jobs} job(s).")
+    return result

@@ -23,6 +23,7 @@ from nicegui import ui
 from visual_agent_forge.frontend.components.flow_ui.flow_ui import RUN_STATUS_COLOR
 from visual_agent_forge.schemas.dashboard import (
     ActivityItem,
+    CleanupRequest,
     DashboardResponse,
     SystemInfo,
     WaitingItem,
@@ -41,6 +42,7 @@ STATUS_FILTERS = {
     "failed": "Failed",
     "completed": "Completed",
 }
+CLEANUP_AGES = {0: "any age", 1: "older than 1 day", 7: "older than 7 days", 30: "older than 30 days"}
 KIND_FILTERS = {"all": "All", "flow_run": "Flows", "chat_job": "Chats"}
 STATUS_LABEL = {"awaiting_input": "waiting", "running": "running"}
 
@@ -157,7 +159,6 @@ class DashboardUI:
                 "w-full items-center gap-2 bg-slate-100 p-2 rounded-lg border border-slate-200 "
                 "shadow-xs no-wrap flex-none"
             ):
-                ui.icon("dashboard", color="primary").classes("text-xl").tooltip("Dashboard")
                 # Filters of the run list, in the top bar like the chat's and
                 # the flow view's selectors
                 select_props = "dense options-dense outlined bg-white"
@@ -173,6 +174,9 @@ class DashboardUI:
                 ).props(select_props).classes("flex-1 min-w-[100px]").tooltip(
                     "Time window of the list, counts and usage"
                 )
+                ui.button(icon="cleaning_services", on_click=self._cleanup_dialog).props(
+                    "flat round dense color=grey-7"
+                ).tooltip("Clean up the run history")
                 with ui.button(icon="refresh", on_click=self._reload_all).props(
                     "flat round dense color=grey-7"
                 ):
@@ -278,6 +282,44 @@ class DashboardUI:
 
     async def _open(self, target: OpenTarget) -> None:
         await self.on_open(target)
+
+    async def _cleanup_dialog(self) -> None:
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[360px] max-w-[460px]"):
+            ui.label("Clean up the run history").classes("text-sm font-bold")
+            flow_runs = ui.checkbox("Finished flow runs (completed, failed, cancelled)", value=True)
+            chat_jobs = ui.checkbox("Finished chat jobs", value=True)
+            waiting = ui.checkbox("Also runs waiting for a review or paused", value=False)
+            ui.label("Their review can no longer be answered.").classes(
+                "text-xs text-amber-700 -mt-2 ml-10"
+            ).bind_visibility_from(waiting, "value")
+            age = ui.select(CLEANUP_AGES, value=1, label="Last update").props(
+                "dense options-dense outlined"
+            ).classes("w-full")
+            ui.label(
+                "Running runs and chats stay. Chat histories, work files and the model "
+                "usage are kept; runs removed here can no longer be restarted."
+            ).classes("text-xs text-slate-500")
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
+                ui.button("Clean up", icon="cleaning_services", on_click=lambda: dialog.submit(CleanupRequest(
+                    older_than_days=age.value or 0,
+                    flow_runs=flow_runs.value,
+                    chat_jobs=chat_jobs.value,
+                    waiting_runs=waiting.value,
+                ))).props("color=negative")
+        request = await dialog
+        dialog.delete()
+        if request is None:
+            return
+        result, err = await self.api_client.dashboard.cleanup(request)
+        if err or result is None:
+            ui.notify(err or "Cleanup failed.", color="negative")
+            return
+        ui.notify(
+            f"Removed {plural(result.flow_runs, 'flow run')} and {plural(result.chat_jobs, 'chat job')}.",
+            color="positive",
+        )
+        await self.refresh(force=True)
 
     async def _retry(self, item: ActivityItem) -> None:
         _, err = await self.api_client.flows.resume(item.id)

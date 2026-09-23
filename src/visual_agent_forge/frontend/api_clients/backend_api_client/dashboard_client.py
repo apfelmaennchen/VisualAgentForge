@@ -5,7 +5,12 @@ from __future__ import annotations
 import httpx
 from pydantic import ValidationError
 
-from visual_agent_forge.schemas.dashboard import DashboardResponse, SystemInfo
+from visual_agent_forge.schemas.dashboard import (
+    CleanupRequest,
+    CleanupResponse,
+    DashboardResponse,
+    SystemInfo,
+)
 
 
 class DashboardClient:
@@ -38,3 +43,15 @@ class DashboardClient:
             return SystemInfo.model_validate(res.json()), None
         except ValidationError as e:
             return None, f"Unexpected system info: {e}"
+
+    async def cleanup(self, request: CleanupRequest) -> tuple[CleanupResponse | None, str | None]:
+        try:
+            res = await self._client.post(f"{self._url}/cleanup", json=request.model_dump(), timeout=30.0)
+        except httpx.HTTPError as e:
+            return None, f"Error connecting to backend: {e}"
+        if res.status_code != 200:
+            return None, f"Cleanup failed ({res.status_code}): {res.text}"
+        try:
+            return CleanupResponse.model_validate(res.json()), None
+        except ValidationError as e:
+            return None, f"Unexpected cleanup response: {e}"

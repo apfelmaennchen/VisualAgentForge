@@ -17,8 +17,11 @@ from visual_agent_forge.config import settings
 
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.services.approval_service import approval_registry
-from visual_agent_forge.backend.services.dashboard_service import build_dashboard, project_stats
+from visual_agent_forge.backend.services.dashboard_service import build_dashboard, cleanup, project_stats
+from visual_agent_forge.backend.services.flows.flow_run_manager import flow_run_manager
 from visual_agent_forge.schemas.dashboard import (
+    CleanupRequest,
+    CleanupResponse,
     DashboardResponse,
     ModelStatus,
     OllamaStatus,
@@ -66,3 +69,10 @@ async def get_dashboard(
     return await asyncio.to_thread(
         build_dashboard, project.db_path, approval_registry.pending(), days, limit
     )
+
+
+@router.post("/cleanup", response_model=CleanupResponse, summary="Remove old entries from the run history")
+async def cleanup_history(req: CleanupRequest, project: CurrentProject) -> CleanupResponse:
+    """Deletes finished (optionally also waiting) flow runs and finished job
+    records. Sessions, chat histories, work files and usage data stay."""
+    return await asyncio.to_thread(cleanup, project.db_path, req, flow_run_manager.active_ids())
