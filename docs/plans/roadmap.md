@@ -71,27 +71,35 @@ Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
    **approval gate per tool** (e.g. `smtp_send`) that reuses the HITL form.
 4. **M5 Dynamic sub-flows** (later).
 
-### B. Tool review and hardening
+### B. Tool review and hardening — done
 
-The tools grew one by one, so they do not follow the same rules yet. The
-path helpers in `forge/tools/path_resolver.py` (session dir, ancestor rules,
-size limits) are the reference; so far only `tabular_file_tool` uses them.
+All 36 tools, `path_resolver`, the tool decorator and executor were reviewed
+for path safety, robustness, English comments and tests (tests/test_tool_*.py,
+test_path_resolver.py). Rules every tool now follows:
 
-1. **Path safety (first):** move every tool that touches the file system onto
-   the path helpers: `pdf_file_tool`, `ocr_image_tool`, `file_download_tool`
-   (write target), `imap_tool` / `smtp_tool` (attachments),
-   `skill_loader_tool`, `knowledge_search`, `run_sub_agent` (paths passed
-   through).
-2. **One parametrised test suite** that runs traversal cases (`../`,
-   absolute paths, symlinks, sibling sub-sessions) against every file tool,
-   so a new tool cannot skip the check.
-3. **Network tools:** review `generic_api_request_tool` and
-   `file_download_tool` for request limits (timeouts, size, allowed schemes;
-   local addresses only if intended).
-4. **Consistent contract:** every tool returns `ToolResult` with `is_error`,
-   has English docstrings that work as LLM descriptions, and declares its
-   context parameters the same way.
-5. `docs/developer/writing-tools.md` describes these rules.
+- Files only through `path_resolver`: reads from the session hierarchy or
+  the knowledge folder, new files in the session folder, shared files are
+  copied on write, no absolute server paths in tool output.
+- Errors are raised (the executor flags them); arguments are validated and
+  converted; `_` context parameters cannot be set by the LLM.
+- A registry test fails for any new tool with a file-like parameter until
+  its path rules are tested.
+
+Security fixes found on the way: secrets via `generic_api_request` (now
+host-bound through `<VAR>_HOSTS`), arbitrary files as mail attachments,
+IMAP ID ranges (`1:*`), skill limits only in the prompt, cross-session
+reads in PDF/OCR/sub-agent tools, agent/task ids with `../`.
+
+Follow-ups:
+
+1. `docs/developer/writing-tools.md` describing these rules.
+2. Knowledge search quality: the full-text part searches the whole query
+   as one phrase (`"a b c"*`), so it rarely matches; split into terms
+   (part of the knowledge/RAG review, E).
+3. Verify the OSM tools against the live services (Nominatim, FOSSGIS
+   routing); the sandbox could not reach them.
+4. Approval gate for sensitive tools (A/M3): flag in `@ollama_tool`,
+   waiting in `ToolExecutor`, no orchestrator change needed.
 
 ### C. CLI for headless runs
 
@@ -184,7 +192,7 @@ client report, research brief, mail triage).
 
 | # | What | Why now |
 |---|---|---|
-| 1 | B.1–B.2 Path safety for file tools | Security; small, clear scope |
+| 1 | ✅ B Tool review (path safety, robustness, tests) | Security; small, clear scope |
 | 2 | ✅ Conditions + HITL; next: declared flow inputs | Unblocks real flows and the CLI's `--input` |
 | 3 | C CLI (`flow run/check`, `knowledge reindex`) | Scheduled runs without a scheduler |
 | 4 | A/M3 tool approval gate (HITL itself is done) | Needed before unattended runs send mails or call APIs |
