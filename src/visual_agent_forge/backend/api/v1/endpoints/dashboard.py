@@ -8,15 +8,53 @@ for a person and model usage of the current project.
 from __future__ import annotations
 
 import asyncio
+from importlib.metadata import PackageNotFoundError, version
 
 from fastapi import APIRouter, Query
 
+from visual_agent_forge import setup_check
+from visual_agent_forge.config import settings
+
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.services.approval_service import approval_registry
-from visual_agent_forge.backend.services.dashboard_service import build_dashboard
-from visual_agent_forge.schemas.dashboard import DashboardResponse
+from visual_agent_forge.backend.services.dashboard_service import build_dashboard, project_stats
+from visual_agent_forge.schemas.dashboard import (
+    DashboardResponse,
+    ModelStatus,
+    OllamaStatus,
+    SystemInfo,
+)
 
 router = APIRouter()
+
+
+def _version() -> str:
+    try:
+        return version("visual-agent-forge")
+    except PackageNotFoundError:
+        return "dev"
+
+
+@router.get("/system", response_model=SystemInfo, summary="Ollama, models and project statistics")
+async def get_system(project: CurrentProject) -> SystemInfo:
+    status, stats = await asyncio.gather(
+        setup_check.check_async(), asyncio.to_thread(project_stats, project)
+    )
+    return SystemInfo(
+        version=_version(),
+        vaf_dir=str(settings.VAF_DIR),
+        ollama=OllamaStatus(
+            url=status.ollama_url,
+            reachable=status.reachable,
+            error=status.error,
+            models=[
+                ModelStatus(role=m.role, name=m.name, required=m.required, purpose=m.purpose,
+                            installed=m.installed)
+                for m in status.models
+            ],
+        ),
+        project=stats,
+    )
 
 
 @router.get("", response_model=DashboardResponse, summary="Runs, jobs, waiting items and usage")

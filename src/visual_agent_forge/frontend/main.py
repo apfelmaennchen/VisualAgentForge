@@ -102,14 +102,19 @@ async def main_dashboard():
     main_view_container: ui.column | None = None
     inspector_panel: ui.column | None = None
 
-    def set_wide(wide: bool) -> None:
-        """The dashboard uses the full width; the other views share it with
-        the inspector (shown again only if a file was open in it)."""
-        main_view_container.classes(
-            add="w-full" if wide else "w-[55%]", remove="w-[55%]" if wide else "w-full"
-        )
-        if inspector_panel is not None:
-            inspector_panel.set_visibility(not wide and inspector_state.get("open") is not None)
+    editors: dict[str, Any] = {}
+
+    async def set_inspector(view_name: str) -> None:
+        """The dashboard fills the inspector column with system information
+        and statistics; leaving it brings back the default agent's file."""
+        if view_name == "dashboard":
+            inspector_panel.clear()
+            inspector_state["open"] = ("system", None)
+            inspector_panel.set_visibility(True)
+        elif inspector_state.get("open") == ("system", None):
+            await editors["agent"].render(agent_id="default_agent")
+            inspector_state["open"] = ("agent_config", "default_agent")
+            inspector_panel.set_visibility(True)
 
     async def open_target(target: dict[str, Any]) -> None:
         """A dashboard row: the flow run in Flows or the session in the Workbench."""
@@ -130,7 +135,7 @@ async def main_dashboard():
             previous.dispose()
         main_view_container.clear()
 
-        set_wide(view_name == "dashboard")
+        await set_inspector(view_name)
         with main_view_container:
             if view_name == "workbench":
                 chat_target = {k: v for k, v in target.items() if k in ("session_id", "agent_id") and v}
@@ -149,7 +154,7 @@ async def main_dashboard():
                 flow.render()
                 await flow.initialize()
             elif view_name == "dashboard":
-                dashboard = DashboardUI(api_client=api_client, on_open=open_target)
+                dashboard = DashboardUI(api_client=api_client, on_open=open_target, side=inspector_panel)
                 active_view["component"] = dashboard
                 dashboard.render()
                 await dashboard.initialize()
@@ -240,10 +245,7 @@ async def main_dashboard():
     ui.timer(10.0, update_waiting_badge)
     ui.timer(0.5, update_waiting_badge, once=True)
 
-    inspector_state: dict[str, Any] = {"open": ("agent_config", "default_agent")}
-
-    # Initial view load
-    await switch_view('dashboard')
+    inspector_state: dict[str, Any] = {"open": None}
 
     # Instantiate the editor manager
     agent_editor = AgentInspectorEditor(
@@ -252,12 +254,14 @@ async def main_dashboard():
         ollama_client_cls=OllamaClient,
         card_cls=FlexibleFrontmatterCard
     )
+    editors["agent"] = agent_editor
 
     task_editor = TaskInspectorEditor(
         container=inspector_panel, api_client=api_client, card_cls=FlexibleFrontmatterCard
     )
-    # Initial load of default agent content
-    await agent_editor.render(agent_id="default_agent")
+
+    # Initial view load
+    await switch_view('dashboard')
 
     page_client = ui.context.client
 

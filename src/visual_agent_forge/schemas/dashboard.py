@@ -85,3 +85,47 @@ class DashboardResponse(BaseModel):
     waiting: list[WaitingItem] = Field(default_factory=list)
     activity: list[ActivityItem] = Field(default_factory=list, description="Newest first")
     usage: list[UsageRow] = Field(default_factory=list, description="Most turns first")
+
+
+# ---------------------------------------------------------------------------
+# GET /api/v1/dashboard/system: shown next to the dashboard
+# ---------------------------------------------------------------------------
+
+
+class ModelStatus(BaseModel):
+    role: str = Field(..., description="chat, embeddings or vision")
+    name: str
+    required: bool
+    purpose: str
+    installed: bool
+
+
+class OllamaStatus(BaseModel):
+    url: str
+    reachable: bool
+    error: str | None = None
+    models: list[ModelStatus] = Field(default_factory=list)
+
+
+class ProjectStats(BaseModel):
+    name: str
+    slug: str
+    path: str
+    agents: int = 0
+    tasks: int = 0
+    flows: int = 0
+    skills: int = Field(default=0, description="The project's own skills")
+    builtin_skills: int = 0
+    knowledge_files: int = Field(default=0, description="Files in the knowledge folder")
+    indexed_files: int = Field(default=0, description="Files in the search index")
+    chunks: int = 0
+    sessions: int = Field(default=0, description="Chat and flow sessions (without sub-sessions)")
+    db_bytes: int = 0
+    workbench_bytes: int = Field(default=0, description="Work files of all sessions")
+
+
+class SystemInfo(BaseModel):
+    version: str
+    vaf_dir: str
+    ollama: OllamaStatus
+    project: ProjectStats

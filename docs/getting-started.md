@@ -72,13 +72,20 @@ any editor. From a terminal: `vaf flow run example_review -i topic="…"`.
   where you decide. The badge on *Dashboard* counts them on every page.
 - **Runs and chats** of the last 24 hours, 7 or 30 days, newest first, also
   those started by `vaf` from a terminal or cron: status, progress, how long
-  they took, the error of failed ones. Filter by status or by flows/chats; a
-  click opens the run in *Flows* or the session in the *Workbench*;
-  ↻ on a failed flow run continues it at the failed step.
-- **Model usage** per agent and model: turns, prompt and output tokens,
-  average and total time.
+  they took, the error of failed ones. The selectors on top filter by
+  status, by flows/chats and by period; a click opens the run in *Flows* or
+  the session in the *Workbench*; ↻ on a failed flow run continues it at
+  the failed step.
+- On the right, instead of the inspector, **system and statistics**:
+  - model usage per agent and model: turns, prompt and output tokens,
+    average and total time;
+  - the project: folder, agents, tasks, flows and skills, the knowledge
+    folder and its search index (files, chunks), sessions, database and
+    work file sizes;
+  - Ollama and the configured models (installed, missing, optional) and
+    the VAF version.
 
-It refreshes every few seconds.
+It refreshes every few seconds (Ollama every 30 seconds).
 
 ## Choosing models
 

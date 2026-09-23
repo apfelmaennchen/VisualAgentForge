@@ -7,7 +7,9 @@ cost: flow runs and chat jobs of the project (also those started by the
 and model usage per agent.
 
 Rows open the run in *Flows* or the session in the *Workbench* through the
-`on_open` callback of the page, which swaps the main view.
+`on_open` callback of the page, which swaps the main view. The inspector
+column (`side`) shows Ollama and the models, project statistics and the
+model usage while the dashboard is open.
 """
 
 from __future__ import annotations
@@ -19,10 +21,18 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.flow_ui.flow_ui import RUN_STATUS_COLOR
-from visual_agent_forge.schemas.dashboard import ActivityItem, DashboardResponse, WaitingItem
+from visual_agent_forge.schemas.dashboard import (
+    ActivityItem,
+    DashboardResponse,
+    SystemInfo,
+    WaitingItem,
+)
+from visual_agent_forge.setup_check import format_size
 
 OpenTarget = dict[str, Any]
 REFRESH_SECONDS = 5.0
+# Checking Ollama costs a request (seconds when it does not answer)
+SYSTEM_REFRESH_SECONDS = 30.0
 WINDOWS = {1: "24 hours", 7: "7 days", 30: "30 days"}
 STATUS_FILTERS = {
     "all": "All",
@@ -73,6 +83,26 @@ def tokens(count: int) -> str:
     return str(count)
 
 
+def size(count: int) -> str:
+    return format_size(count) if count else "0 B"
+
+
+def plural(count: int, word: str) -> str:
+    return f"{count} {word}" + ("" if count == 1 else "s")
+
+
+def definitions_line(info: SystemInfo) -> str:
+    p = info.project
+    line = " · ".join(plural(n, w) for n, w in
+                      ((p.agents, "agent"), (p.tasks, "task"), (p.flows, "flow"), (p.skills, "skill")))
+    return line + (f" (+{p.builtin_skills} built-in)" if p.builtin_skills else "")
+
+
+def knowledge_line(info: SystemInfo) -> str:
+    p = info.project
+    return f"{plural(p.knowledge_files, 'file')}, {p.indexed_files} indexed · {plural(p.chunks, 'chunk')}"
+
+
 def filter_activity(items: list[ActivityItem], status: str, kind: str) -> list[ActivityItem]:
     return [
         item for item in items
@@ -92,9 +122,17 @@ def open_target(item: ActivityItem | WaitingItem) -> OpenTarget:
 
 
 class DashboardUI:
-    def __init__(self, api_client: Any, on_open: Callable[[OpenTarget], Awaitable[None]]):
+    def __init__(
+        self,
+        api_client: Any,
+        on_open: Callable[[OpenTarget], Awaitable[None]],
+        side: ui.column | None = None,
+    ):
         self.api_client = api_client
         self.on_open = on_open
+        self.side = side
+        self.system: SystemInfo | None = None
+        self._loading_system = False
         self.days = 7
         self.status_filter = "all"
         self.kind_filter = "all"
@@ -106,8 +144,10 @@ class DashboardUI:
         self.waiting_box: ui.column | None = None
         self.activity_box: ui.column | None = None
         self.usage_box: ui.column | None = None
+        self.system_box: ui.column | None = None
+        self.project_box: ui.column | None = None
         self.updated_label: ui.label | None = None
-        self.status_toggle: ui.toggle | None = None
+        self.status_toggle: ui.select | None = None
 
     # --- lifecycle ---------------------------------------------------------
 
@@ -117,29 +157,33 @@ class DashboardUI:
                 "w-full items-center gap-2 bg-slate-100 p-2 rounded-lg border border-slate-200 "
                 "shadow-xs no-wrap flex-none"
             ):
-                ui.icon("dashboard", color="primary").classes("text-xl")
-                ui.label("Dashboard").classes("text-sm font-bold text-slate-700 mr-2")
+                ui.icon("dashboard", color="primary").classes("text-xl").tooltip("Dashboard")
                 # Filters of the run list, in the top bar like the chat's and
                 # the flow view's selectors
-                self.status_toggle = ui.toggle(
-                    STATUS_FILTERS, value=self.status_filter, on_change=self._on_status_filter
-                ).props("dense no-caps toggle-color=primary").classes("bg-white")
-                ui.toggle(KIND_FILTERS, value=self.kind_filter, on_change=self._on_kind_filter).props(
-                    "dense no-caps toggle-color=primary"
-                ).classes("bg-white")
-                ui.space()
-                self.updated_label = ui.label("").classes("text-xs text-slate-400 whitespace-nowrap")
-                ui.select(WINDOWS, value=self.days, on_change=self._on_window_changed).props(
-                    "dense options-dense outlined bg-white"
-                ).classes("w-28").tooltip("Time window of the list, counts and usage")
-                ui.button(icon="refresh", on_click=lambda: self.refresh(force=True)).props(
+                select_props = "dense options-dense outlined bg-white"
+                self.status_toggle = ui.select(
+                    STATUS_FILTERS, value=self.status_filter, label="Status",
+                    on_change=self._on_status_filter,
+                ).props(select_props).classes("flex-1 min-w-[110px]")
+                ui.select(
+                    KIND_FILTERS, value=self.kind_filter, label="Show", on_change=self._on_kind_filter
+                ).props(select_props).classes("flex-1 min-w-[90px]")
+                ui.select(
+                    WINDOWS, value=self.days, label="Period", on_change=self._on_window_changed
+                ).props(select_props).classes("flex-1 min-w-[100px]").tooltip(
+                    "Time window of the list, counts and usage"
+                )
+                with ui.button(icon="refresh", on_click=self._reload_all).props(
                     "flat round dense color=grey-7"
-                ).tooltip("Reload")
+                ):
+                    with ui.tooltip():
+                        self.updated_label = ui.label("Reload")
 
-            with ui.column().classes(
+            body = ui.column().classes(
                 "w-full flex-1 overflow-y-auto p-3 bg-slate-50 border border-slate-200 rounded-lg "
                 "gap-3 items-stretch no-wrap"
-            ):
+            )
+            with body:
                 self.tiles_box = ui.row().classes("w-full gap-2 no-wrap")
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("WAITING FOR YOU").classes("text-xs font-bold text-slate-600")
@@ -147,14 +191,49 @@ class DashboardUI:
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("RUNS AND CHATS").classes("text-xs font-bold text-slate-600")
                     self.activity_box = ui.column().classes("w-full gap-0")
+
+        # Statistics and system information in the inspector column; without
+        # one (e.g. a narrow layout) below the list
+        with self.side if self.side is not None else body:
+            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                ui.icon("monitor_heart", color="primary").classes("text-xl")
+                ui.label("SYSTEM AND STATISTICS").classes("text-xs font-bold text-slate-600")
+            with ui.column().classes("w-full flex-1 overflow-y-auto gap-3 items-stretch no-wrap"):
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("MODEL USAGE").classes("text-xs font-bold text-slate-600")
                     self.usage_box = ui.column().classes("w-full gap-0")
+                with ui.card().classes("w-full p-3 gap-1 shadow-xs"):
+                    ui.label("PROJECT").classes("text-xs font-bold text-slate-600")
+                    self.project_box = ui.column().classes("w-full gap-1")
+                with ui.card().classes("w-full p-3 gap-1 shadow-xs"):
+                    ui.label("OLLAMA AND MODELS").classes("text-xs font-bold text-slate-600")
+                    self.system_box = ui.column().classes("w-full gap-1")
 
         ui.timer(REFRESH_SECONDS, self.refresh)
+        ui.timer(SYSTEM_REFRESH_SECONDS, self.refresh_system)
 
     async def initialize(self) -> None:
         await self.refresh(force=True)
+        await self.refresh_system()
+
+    async def _reload_all(self) -> None:
+        await self.refresh(force=True)
+        await self.refresh_system()
+
+    async def refresh_system(self) -> None:
+        if self._loading_system or self.system_box is None:
+            return
+        self._loading_system = True
+        try:
+            info, err = await self.api_client.dashboard.system()
+        finally:
+            self._loading_system = False
+        if err or info is None:
+            return
+        if self.system is not None and info.model_dump_json() == self.system.model_dump_json():
+            return
+        self.system = info
+        self._render_system()
 
     def dispose(self) -> None:
         """Nothing process-wide to release; the timer goes with the elements."""
@@ -174,7 +253,7 @@ class DashboardUI:
                 ui.notify(f"Dashboard: {err}", color="warning")
             return
         if self.updated_label:
-            self.updated_label.set_text(f"updated {datetime.now():%H:%M:%S}")
+            self.updated_label.set_text(f"Reload (updated {datetime.now():%H:%M:%S})")
         as_json = data.model_dump_json()
         # Rebuild only on changes: a rebuild every few seconds would flicker
         # and close open tooltips. Running rows still need their clock.
@@ -240,7 +319,7 @@ class DashboardUI:
         with self.tiles_box:
             self._tile("running", counts.running, "play_circle", "primary", "running")
             self._tile("waiting for you", counts.waiting, "front_hand", "warning", "awaiting_input")
-            self._tile(f"failed ({WINDOWS.get(self.days, f'{self.days} days')})", counts.failed,
+            self._tile("failed", counts.failed,
                        "error", "negative", "failed")
             self._tile("completed", counts.completed, "check_circle", "positive", "completed")
 
@@ -293,16 +372,20 @@ class DashboardUI:
                 "Flow run" if flow else "Chat"
             )
             ui.badge(STATUS_LABEL.get(item.status, item.status),
-                     color=RUN_STATUS_COLOR.get(item.status, "grey-6")).classes("w-20 justify-center")
-            with ui.column().classes("gap-0 flex-1 min-w-0"):
+                     color=RUN_STATUS_COLOR.get(item.status, "grey-6")).classes("w-20 flex-none justify-center")
+            with ui.column().classes("gap-0 flex-1 min-w-0 overflow-hidden"):
                 title = item.title + (f" · {item.progress}" if item.progress else "")
-                ui.label(title).classes("text-sm text-slate-800 truncate")
+                ui.label(title).classes("w-full text-sm text-slate-800 truncate")
                 if item.error:
-                    ui.label(item.error).classes("text-xs text-rose-600 truncate").tooltip(item.error)
+                    ui.label(item.error).classes("w-full text-xs text-rose-600 truncate").tooltip(item.error)
                 else:
-                    ui.label(f"session {item.session_id}").classes("text-xs text-slate-500 truncate")
-            ui.label(ago(item.started_at, now)).classes("text-xs text-slate-500 w-20 text-right")
-            ui.label(duration(item, now)).classes("text-xs text-slate-500 w-16 text-right").tooltip(
+                    ui.label(f"session {item.session_id}").classes("w-full text-xs text-slate-500 truncate")
+            ui.label(ago(item.started_at, now)).classes(
+                "text-xs text-slate-500 w-16 flex-none text-right whitespace-nowrap"
+            )
+            ui.label(duration(item, now)).classes(
+                "text-xs text-slate-500 w-14 flex-none text-right whitespace-nowrap"
+            ).tooltip(
                 "running for" if item.status == "running" else "duration"
             )
             if flow and item.status == "failed":
@@ -320,28 +403,53 @@ class DashboardUI:
             if not self.data.usage:
                 ui.label("No model calls in this window.").classes("text-xs text-slate-400")
                 return
-            columns = [
-                {"name": "agent", "label": "Agent", "field": "agent", "align": "left"},
-                {"name": "model", "label": "Model", "field": "model", "align": "left"},
-                {"name": "turns", "label": "Turns", "field": "turns"},
-                {"name": "prompt", "label": "Prompt tokens", "field": "prompt"},
-                {"name": "output", "label": "Output tokens", "field": "output"},
-                {"name": "avg", "label": "Avg. time", "field": "avg"},
-                {"name": "total", "label": "Total time", "field": "total"},
-            ]
-            rows = [
-                {
-                    "id": f"{u.agent_id}|{u.model}",
-                    "agent": u.agent_id,
-                    "model": u.model,
-                    "turns": u.turns,
-                    "prompt": tokens(u.prompt_tokens),
-                    "output": tokens(u.output_tokens),
-                    "avg": f"{u.avg_seconds:.1f}s",
-                    "total": f"{u.wall_seconds / 60:.1f} min" if u.wall_seconds >= 60 else f"{u.wall_seconds:.0f}s",
-                }
-                for u in self.data.usage
-            ]
-            ui.table(columns=columns, rows=rows, row_key="id").props("dense flat").classes(
-                "w-full text-xs"
-            )
+            for u in self.data.usage:
+                total = f"{u.wall_seconds / 60:.1f} min" if u.wall_seconds >= 60 else f"{u.wall_seconds:.0f}s"
+                with ui.column().classes("w-full gap-0 py-1 border-b border-slate-100"):
+                    with ui.row().classes("w-full items-baseline gap-2 no-wrap"):
+                        ui.label(u.agent_id).classes("text-sm text-slate-800 truncate")
+                        ui.label(u.model).classes("text-xs text-slate-500 truncate")
+                    ui.label(
+                        f"{plural(u.turns, 'turn')} · {tokens(u.prompt_tokens)} in / "
+                        f"{tokens(u.output_tokens)} out tokens · avg {u.avg_seconds:.1f}s · total {total}"
+                    ).classes("text-xs text-slate-600")
+            ui.label(f"Last {WINDOWS.get(self.days, f'{self.days} days')}, all agents incl. flow steps "
+                     "and sub-agents.").classes("text-[11px] text-slate-400")
+
+    def _fact(self, icon: str, text: str, tooltip: str | None = None, color: str = "grey-7") -> None:
+        with ui.row().classes("w-full items-center gap-2 no-wrap"):
+            ui.icon(icon, color=color).classes("text-base")
+            label = ui.label(text).classes("text-xs text-slate-700 truncate")
+            if tooltip:
+                label.tooltip(tooltip)
+
+    def _render_system(self) -> None:
+        info = self.system
+        if info is None or self.system_box is None or self.project_box is None:
+            return
+        p = info.project
+        self.project_box.clear()
+        with self.project_box:
+            self._fact("folder", f"{p.name} · {p.path}", p.path)
+            self._fact("description", definitions_line(info))
+            self._fact("menu_book", f"Knowledge: {knowledge_line(info)}",
+                       "Files in knowledge/ and in the search index (vaf knowledge reindex)")
+            self._fact("forum", f"{plural(p.sessions, 'session')} · database {size(p.db_bytes)} · "
+                                f"work files {size(p.workbench_bytes)}")
+        ollama = info.ollama
+        self.system_box.clear()
+        with self.system_box:
+            if ollama.reachable:
+                self._fact("check_circle", f"Ollama answers at {ollama.url}", color="positive")
+            else:
+                self._fact("error", f"Ollama does not answer at {ollama.url}", ollama.error, color="negative")
+            for model in ollama.models:
+                if model.installed:
+                    icon, color, state = "check_circle", "positive", "installed"
+                elif not ollama.reachable:
+                    icon, color, state = "help", "grey-5", "unknown"
+                else:
+                    icon, color = ("error", "negative") if model.required else ("remove_circle_outline", "grey-5")
+                    state = "missing" if model.required else "not installed (optional)"
+                self._fact(icon, f"{model.name} · {model.role} · {state}", model.purpose, color=color)
+            self._fact("info", f"Visual Agent Forge {info.version} · data in {info.vaf_dir}")

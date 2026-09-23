@@ -18,9 +18,13 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
+from sqlalchemy import func
 
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.core.skill_loader import SkillLoader
+from visual_agent_forge.backend.models.knowledge import ChunkModel
+from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.models.chat import SessionTurn
 from visual_agent_forge.backend.models.flows import FlowRun
 from visual_agent_forge.backend.models.jobs import AgentJob
@@ -30,6 +34,7 @@ from visual_agent_forge.schemas.dashboard import (
     ActivityItem,
     DashboardCounts,
     DashboardResponse,
+    ProjectStats,
     UsageRow,
     WaitingItem,
 )
@@ -214,3 +219,50 @@ def build_dashboard(
         usage=_usage(turns),
     )
 
+
+
+def _files(folder: str | Path, pattern: str = "*") -> list[Path]:
+    root = Path(folder)
+    if not root.is_dir():
+        return []
+    return [p for p in root.rglob(pattern) if p.is_file() and not p.name.startswith(".")]
+
+
+def _size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0  # e.g. a work file deleted while counting
+
+
+def project_stats(project: ProjectContext) -> ProjectStats:
+    """Definitions, knowledge index, sessions and disk use of a project."""
+    skills = SkillLoader.list_skills_in_project(Path(project.skills_dir))
+    db = get_session_by_path(project.db_path)
+    try:
+        indexed = db.query(func.count(func.distinct(ChunkModel.file_path))).scalar() or 0
+        chunks = db.query(func.count(ChunkModel.id)).scalar() or 0
+        sessions = {
+            session for (session,) in db.query(SessionTurn.session_id).distinct() if "/" not in session
+        }
+    finally:
+        db.close()
+    db_path = Path(project.db_path)
+    # SQLite in WAL mode keeps recent writes next to the database file
+    db_files = [db_path, db_path.with_name(db_path.name + "-wal")]
+    return ProjectStats(
+        name=project.name,
+        slug=project.slug,
+        path=str(project.path),
+        agents=len(_files(project.agents_dir, "*.md")),
+        tasks=len(_files(project.tasks_dir, "*.md")),
+        flows=len(_files(project.flows_dir, "*.md")),
+        skills=sum(1 for s in skills if not s.builtin),
+        builtin_skills=sum(1 for s in skills if s.builtin),
+        knowledge_files=len(_files(project.knowledge_dir)),
+        indexed_files=indexed,
+        chunks=chunks,
+        sessions=len(sessions),
+        db_bytes=sum(_size(p) for p in db_files if p.exists()),
+        workbench_bytes=sum(_size(p) for p in _files(project.workbench_dir)),
+    )

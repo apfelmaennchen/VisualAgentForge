@@ -14,16 +14,25 @@ from visual_agent_forge.backend.core.project_loader import get_current_project
 from visual_agent_forge.backend.models.chat import SessionTurn
 from visual_agent_forge.backend.models.flows import FlowRun
 from visual_agent_forge.backend.models.jobs import AgentJob
+from visual_agent_forge.backend.models.knowledge import ChunkModel
 from visual_agent_forge.backend.services.approval_service import ApprovalRegistry, PendingApproval
-from visual_agent_forge.backend.services.dashboard_service import build_dashboard
+from visual_agent_forge.backend.services.dashboard_service import build_dashboard, project_stats
 from visual_agent_forge.frontend.components import dashboard as view
-from visual_agent_forge.schemas.dashboard import ActivityItem, DashboardResponse, WaitingItem
+from visual_agent_forge.schemas.dashboard import (
+    ActivityItem,
+    DashboardResponse,
+    OllamaStatus,
+    ProjectStats,
+    SystemInfo,
+    WaitingItem,
+)
 from visual_agent_forge.schemas.flow_runs import (
     FlowRunState,
     FlowRunStatus,
     StepRunState,
     StepRunStatus,
 )
+from visual_agent_forge.setup_check import RequiredModel, SetupStatus
 
 NOW = datetime(2026, 9, 23, 12, 0, tzinfo=timezone.utc)
 
@@ -237,3 +246,69 @@ def test_filter_and_targets():
 def test_waiting_runs_have_no_duration():
     assert view.duration(item(status="awaiting_input"), NOW) == ""
     assert view.duration(item(status="paused"), NOW) == ""
+
+
+# --- system information -------------------------------------------------------
+
+
+def test_project_stats(tmp_path):
+    project = make_project(tmp_path)
+    fill(project)
+    for folder, names in (("agents", ["a.md", "b.md", "notes.txt"]), ("tasks", ["t.md"]),
+                          ("flows", ["f.md", "sub/g.md"]), ("knowledge", ["x.pdf", "y/z.md", ".hidden"])):
+        for name in names:
+            path = tmp_path / folder / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x")
+    (tmp_path / "skills" / "reporting").mkdir(parents=True)
+    (tmp_path / "skills" / "reporting" / "SKILL.md").write_text("---\nname: reporting\n---\nWrite.\n")
+    (tmp_path / "workbench" / "session-1").mkdir(parents=True)
+    (tmp_path / "workbench" / "session-1" / "out.csv").write_bytes(b"x" * 1000)
+    db = get_session_by_path(project.db_path)
+    db.add_all([ChunkModel(file_path="x.pdf", chunk_index=i, content="c") for i in range(3)]
+               + [ChunkModel(file_path="y/z.md", chunk_index=0, content="c")])
+    db.add(SessionTurn(session_id="session-1/sub_1", turn_index=0))
+    db.commit()
+    db.close()
+
+    stats = project_stats(project)
+    assert (stats.agents, stats.tasks, stats.flows) == (2, 1, 2)
+    assert (stats.skills, stats.builtin_skills) == (1, 1)  # reporting, vaf_help
+    assert (stats.knowledge_files, stats.indexed_files, stats.chunks) == (2, 2, 4)
+    # session-1, flow-r-done, session-2, session-4; not the sub-agent's session
+    assert stats.sessions == 4
+    assert stats.workbench_bytes == 1000 and stats.db_bytes > 0
+
+
+def test_system_endpoint(tmp_path, monkeypatch):
+    project = make_project(tmp_path)
+
+    async def fake_check():
+        return SetupStatus(ollama_url="http://localhost:11434", reachable=False, error="refused",
+                           models=[RequiredModel("chat", "qwen3.5:9b", True, "agents")])
+
+    monkeypatch.setattr(dashboard_endpoint.setup_check, "check_async", fake_check)
+    app = FastAPI()
+    app.include_router(dashboard_endpoint.router, prefix="/api/v1/dashboard")
+    app.dependency_overrides[get_current_project] = lambda: project
+
+    async def get():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+            return await client.get("/api/v1/dashboard/system")
+
+    res = asyncio.run(get())
+    assert res.status_code == 200, res.text
+    info = SystemInfo.model_validate(res.json())
+    assert not info.ollama.reachable and info.ollama.models[0].name == "qwen3.5:9b"
+    assert info.project.slug == "test" and info.version
+
+
+def test_system_lines():
+    info = SystemInfo(version="0.1.0", vaf_dir="/v", ollama=OllamaStatus(url="u", reachable=True),
+                      project=ProjectStats(name="Demo", slug="demo", path="/p", agents=1, tasks=2,
+                                           flows=0, skills=1, builtin_skills=1, knowledge_files=5,
+                                           indexed_files=4, chunks=1))
+    assert view.definitions_line(info) == "1 agent · 2 tasks · 0 flows · 1 skill (+1 built-in)"
+    assert view.knowledge_line(info) == "5 files, 4 indexed · 1 chunk"
+    assert view.size(0) == "0 B" and view.size(2048) == "2.0 KB"
