@@ -113,10 +113,14 @@ class ToolExecutor:
         else:
             return ToolResult.error("Error: Invalid argument type passed to tool.")
 
-        # 2. Merge context
+        # 2. "_" parameters are infrastructure context, never set by the LLM
+        # (e.g. "_allowed_skills": ["*"] or "_session_id": "../other")
+        args = {k: v for k, v in args.items() if not str(k).startswith("_")}
+
+        # 3. Merge context
         active_context = {**self.context, **(execution_context or {})}
 
-        # 3. Inject underscores context variables
+        # 4. Inject the context parameters the tool declares
         try:
             func_sig = inspect.signature(func)
             for param_name in func_sig.parameters:
@@ -125,7 +129,7 @@ class ToolExecutor:
         except Exception as sig_err:
             return ToolResult.error(f"Signature Error for tool '{tool_name}': {sig_err!s}")
 
-        # 4. Synchronous execution with transparent Async bridge
+        # 5. Synchronous execution with transparent async bridge
         try:
             is_async = inspect.iscoroutinefunction(func) or inspect.iscoroutinefunction(
                 getattr(func, "__wrapped__", None)
@@ -140,6 +144,10 @@ class ToolExecutor:
             return ToolResult.from_tool_output(result)
 
         except ValidationError as ve:
-            return ToolResult.error(f"Validation Error for tool '{tool_name}': {ve.errors()}")
+            problems = "; ".join(
+                f"{'.'.join(str(part) for part in err['loc']) or 'arguments'}: {err['msg']}"
+                for err in ve.errors()
+            )
+            return ToolResult.error(f"Invalid arguments for tool '{tool_name}': {problems}")
         except Exception as e:
             return ToolResult.error(f"Execution error in tool '{tool_name}': {e!s}")

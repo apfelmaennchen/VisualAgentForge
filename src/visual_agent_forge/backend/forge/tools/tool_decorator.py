@@ -57,13 +57,19 @@ def ollama_tool(name: str | None = None, description: str | None = None):
         # 3. Main execution wrapper
         @wraps(func)
         def wrapper(*args, **kwargs):
-            # Filter out internal infrastructure arguments (e.g., _context, _session_id)
-            # to validate only the payload arguments provided by the LLM
+            # Only the LLM's arguments are validated; "_" parameters are
+            # injected infrastructure context (_project, _session_id, ...)
             llm_kwargs = {k: v for k, v in kwargs.items() if not k.startswith("_")}
-            input_model(**llm_kwargs)
-
-            # Execute the underlying function with all arguments, including infrastructure context
-            return func(*args, **kwargs)
+            unknown = sorted(set(llm_kwargs) - set(fields))
+            if unknown:
+                raise ValueError(
+                    f"Unknown argument(s) {', '.join(unknown)} for '{tool_name}'. "
+                    f"Valid: {', '.join(fields) or 'none'}."
+                )
+            validated = input_model(**llm_kwargs)
+            # Pass the validated (converted) values: "5" -> 5, "false" -> False
+            converted = {name: getattr(validated, name) for name in llm_kwargs}
+            return func(*args, **{**kwargs, **converted})
 
         # 4. Helpers & Exports
         def get_summary(max_len: int = 60) -> str:

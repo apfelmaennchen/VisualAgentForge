@@ -1,14 +1,31 @@
+"""
+Visual Agent Forge - Calculator Tool
+====================================
+Evaluates arithmetic expressions safely: the expression is parsed into a
+Python AST and only numbers, arithmetic operators and a small set of math
+functions are evaluated (no eval, no names, no attributes). Huge numbers
+(e.g. 9**9**9) are refused instead of blocking the worker.
+
+License:        SPDX-License-Identifier: MIT
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
 import ast
 import math
 import operator
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 
-# (Die Definitionen für SAFE_OPERATORS und SAFE_FUNCTIONS bleiben wie gehabt)
-SAFE_OPERATORS = {
+MAX_EXPRESSION_CHARS = 1000
+MAX_INT_BITS = 4096  # about 1233 decimal digits
+MAX_EXPONENT = 10_000
+
+OPERATORS = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
@@ -20,12 +37,12 @@ SAFE_OPERATORS = {
     ast.UAdd: operator.pos,
 }
 
-SAFE_FUNCTIONS = {
+FUNCTIONS = {
     "abs": abs,
     "round": round,
     "min": min,
     "max": max,
-    "sum": sum,
+    "sum": lambda *values: sum(values[0]) if len(values) == 1 and isinstance(values[0], list) else sum(values),
     "sqrt": math.sqrt,
     "sin": math.sin,
     "cos": math.cos,
@@ -35,74 +52,91 @@ SAFE_FUNCTIONS = {
     "exp": math.exp,
     "ceil": math.ceil,
     "floor": math.floor,
-    "pi": math.pi,
-    "e": math.e,
 }
 
-def _eval_node(node):
-    if isinstance(node, ast.Constant):
-        if isinstance(node.value, (int, float)):
-            return node.value
-        raise ValueError(f"Nicht-numerischer Wert: {node.value}")
-    elif isinstance(node, ast.BinOp):
-        op_type = type(node.op)
-        if op_type in SAFE_OPERATORS:
-            return SAFE_OPERATORS[op_type](_eval_node(node.left), _eval_node(node.right))
-        raise ValueError(f"Nicht erlaubter Operator: {op_type.__name__}")
-    elif isinstance(node, ast.UnaryOp):
-        op_type = type(node.op)
-        if op_type in SAFE_OPERATORS:
-            return SAFE_OPERATORS[op_type](_eval_node(node.operand))
-        raise ValueError(f"Nicht erlaubter unärer Operator: {op_type.__name__}")
-    elif isinstance(node, ast.Name):
-        if node.id in SAFE_FUNCTIONS:
-            return SAFE_FUNCTIONS[node.id]
-        raise ValueError(f"Unbekannte Konstante/Variable: {node.id}")
-    elif isinstance(node, ast.Call):
-        func = _eval_node(node.func)
-        args = [_eval_node(arg) for arg in node.args]
-        if callable(func):
-            return func(*args)
-        raise ValueError("Nicht aufrufbare Funktion.")
-    else:
-        raise ValueError(f"Nicht unterstützter Ausdruckstyp: {type(node).__name__}")
+CONSTANTS = {"pi": math.pi, "e": math.e}
+
+
+def _check_size(value: Any) -> Any:
+    if isinstance(value, int) and value.bit_length() > MAX_INT_BITS:
+        raise ValueError("The result is too large.")
+    return value
+
+
+def _evaluate(node: ast.AST) -> Any:
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in OPERATORS:
+        left, right = _evaluate(node.left), _evaluate(node.right)
+        if isinstance(node.op, ast.Pow) and isinstance(right, (int, float)) and abs(right) > MAX_EXPONENT and abs(left) > 1:
+            raise ValueError(f"Exponent {right} is too large.")
+        return _check_size(OPERATORS[type(node.op)](left, right))
+    if isinstance(node, ast.UnaryOp) and type(node.op) in OPERATORS:
+        return OPERATORS[type(node.op)](_evaluate(node.operand))
+    if isinstance(node, ast.Name):
+        if node.id in CONSTANTS:
+            return CONSTANTS[node.id]
+        raise ValueError(f"Unknown name '{node.id}'.")
+    if isinstance(node, ast.Tuple):
+        raise ValueError("Use '.' for decimals (16.5, not 16,5); commas only separate function arguments.")
+    if isinstance(node, ast.List):
+        return [_evaluate(item) for item in node.elts]
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
+        args = [_evaluate(arg) for arg in node.args]
+        kwargs = {kw.arg: _evaluate(kw.value) for kw in node.keywords if kw.arg}
+        return _check_size(FUNCTIONS[node.func.id](*args, **kwargs))
+    if isinstance(node, ast.Call):
+        name = getattr(node.func, "id", "?")
+        raise ValueError(f"Unknown function '{name}'. Available: {', '.join(FUNCTIONS)}.")
+    raise ValueError(f"Not allowed in an expression: {type(node).__name__}.")
+
+
+def evaluate(expression: str) -> int | float:
+    text = str(expression or "").strip()
+    if not text:
+        raise ValueError("The expression is empty.")
+    if len(text) > MAX_EXPRESSION_CHARS:
+        raise ValueError(f"The expression is longer than {MAX_EXPRESSION_CHARS} characters.")
+    try:
+        tree = ast.parse(text, mode="eval")
+    except SyntaxError:
+        raise ValueError(
+            f"'{text}' is not a valid expression. Use '.' for decimals and no units or text."
+        ) from None
+    result = _evaluate(tree.body)
+    if isinstance(result, bool) or not isinstance(result, (int, float)):
+        raise ValueError("The expression does not produce a number.")
+    return result
+
+
+def format_number(value: int | float) -> str:
+    if isinstance(value, float):
+        if math.isnan(value) or math.isinf(value):
+            return str(value)
+        if value.is_integer() and abs(value) < 1e15:
+            return str(int(value))
+        return f"{value:.12g}"
+    return str(value)
 
 
 @ollama_tool(
     name="calculator",
     description=(
-        "Safely evaluate mathematical expressions and perform precise numeric calculations. "
-        "Use this tool whenever you need to compute values, percentages, consumption, ranges, estimates, "
-        "or multi-step math problems. ALWAYS use this tool instead of mental arithmetic.\n\n"
-        "SYNTAX RULES FOR 'expression':\n"
-        "- Must be a single, valid Python mathematical string expression.\n"
-        "- Use '.' for decimals (e.g., '16.5', NOT '16,5').\n"
-        "- Use standard operators: '+', '-', '*', '/', and '**' for powers (e.g., '2**3').\n"
-        "- Do NOT include units, text, or variable assignments (e.g., pass '75.4 * 0.70', NOT '75.4 kWh * 70%').\n"
-        "- Supported functions: round(val, digits), sqrt(val), abs(val), min(), max().\n\n"
-        "EXAMPLES:\n"
-        "- Valid: '75.4 * 0.70'\n"
-        "- Valid: '220 * (16.5 * 1.40) / 100'\n"
-        "- Valid: 'round(77.3 * 0.85 - (220 * 21.0 * 1.40 / 100), 2)'"
-    )
+        "Evaluates a math expression exactly. Use it for every calculation instead of "
+        "mental arithmetic (percentages, sums, unit conversions, multi-step math).\n"
+        "Rules: one Python-style expression; '.' for decimals (16.5, not 16,5); operators "
+        "+ - * / // % and ** for powers; no units, text or assignments.\n"
+        "Functions: round(x, digits), sqrt, abs, min, max, sum, log, log10, exp, sin, cos, "
+        "tan, ceil, floor; constants pi, e.\n"
+        "Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1, 2)'"
+    ),
 )
 def calculator(
-    expression: Annotated[
-        str, 
-        Field(description="The strict Python math expression string obeying the tool description rules.")
-    ]
+    expression: Annotated[str, Field(description="The expression, e.g. 'round(19.99 * 1.19, 2)'")],
 ) -> str:
     try:
-        clean_expr = expression.strip()
-        parsed_ast = ast.parse(clean_expr, mode='eval')
-        result = _eval_node(parsed_ast.body)
-        
-        if isinstance(result, float):
-            result = round(result, 4)
-            
-        return f"Calculation Result: {result}"
-
+        return f"Result: {format_number(evaluate(expression))}"
     except ZeroDivisionError:
-        return "Math Error: Division by zero is not allowed."
-    except Exception as e:
-        return f"Calculation failed: {str(e)}. Ensure you follow the python syntax rules (e.g., use '.' for decimals, no text/units)."
+        raise ValueError("Division by zero.") from None
+    except (OverflowError, TypeError) as exc:
+        raise ValueError(f"Cannot calculate '{expression}': {exc}") from None

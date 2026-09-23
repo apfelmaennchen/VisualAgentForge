@@ -101,3 +101,31 @@ def test_sequencer_uses_structured_flag(result, expected):
     assert steps[-1]["type"] == "tool"
     assert steps[-1]["is_error"] is expected
     assert type(steps[-1]["result"]) is str
+
+
+@ollama_tool()
+def typed(count: int, flag: bool = False) -> str:
+    """Returns the types it received."""
+    return f"{type(count).__name__}:{count} {type(flag).__name__}:{flag}"
+
+
+def test_arguments_are_converted_and_unknown_ones_named():
+    executor = ToolExecutor(tools=[typed])
+    assert executor.execute("typed", {"count": "5", "flag": "false"}) == "int:5 bool:False"
+    unknown = executor.execute("typed", {"count": 1, "colour": "red"})
+    assert unknown.is_error and "Unknown argument(s) colour" in unknown and "Valid: count, flag" in unknown
+    invalid = executor.execute("typed", {"count": "many"})
+    assert invalid.is_error and "Invalid arguments for tool 'typed': count:" in invalid
+
+
+@ollama_tool()
+def secret_scope(query: str, _allowed_skills: list | None = None) -> str:
+    """Reports the injected scope."""
+    return f"{query}:{_allowed_skills}"
+
+
+def test_llm_cannot_set_context_parameters():
+    executor = ToolExecutor(tools=[secret_scope])
+    assert executor.execute("secret_scope", {"query": "q", "_allowed_skills": ["*"]}) == "q:None"
+    scoped = ToolExecutor(tools=[secret_scope], context={"_allowed_skills": ["a"]})
+    assert scoped.execute("secret_scope", {"query": "q", "_allowed_skills": ["*"]}) == "q:['a']"

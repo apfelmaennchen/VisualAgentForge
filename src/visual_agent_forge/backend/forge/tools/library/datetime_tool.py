@@ -1,15 +1,35 @@
+"""
+Visual Agent Forge - Date and Time Tool
+=======================================
+Current local date and time of the machine VAF runs on.
+
+License:        SPDX-License-Identifier: MIT
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
 import datetime
+
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 
+
 @ollama_tool(
-        name="get_current_datetime", 
-        description=(
-                    "Retrieves the precise current system date, time, year, and day of the week. "
-                    "Use this tool FIRST whenever a user query requires real-time accuracy, "
-                    "time-sensitive data, or before performing web searches on current, "
-                    "latest or recent news, events or information."
-                )
-        )
+    name="get_current_datetime",
+    description=(
+        "Returns the current date, time, weekday, calendar week and time zone. Use it "
+        "first whenever the answer depends on today's date, e.g. before searching for "
+        "current or recent news, events or information."
+    ),
+)
 def get_current_datetime() -> str:
-        now = datetime.datetime.now()
-        return now.strftime("Date: %Y-%m-%d, Day of the Week: %A")
+    now = datetime.datetime.now().astimezone()
+    offset = now.strftime("%z")
+    name = now.tzname() or ""
+    zone = f"UTC{offset[:3]}:{offset[3:]}" + (f" ({name})" if name.isalpha() else "")
+    return (
+        f"Date: {now:%Y-%m-%d} ({now:%A})\n"
+        f"Time: {now:%H:%M}\n"
+        f"Calendar week: {now.isocalendar().week}\n"
+        f"Time zone: {zone}"
+    )
