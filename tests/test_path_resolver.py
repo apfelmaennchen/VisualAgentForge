@@ -97,3 +97,55 @@ def test_unique_path(tmp_path):
     (tmp_path / "a_1.txt").write_text("x")
     assert unique_path(tmp_path, "a.txt").name == "a_2.txt"
     assert unique_path(tmp_path, "b.txt").name == "b.txt"
+
+
+# --- sub-agents work with their caller's files --------------------------------------
+
+from visual_agent_forge.backend.forge.tools.path_resolver import (  # noqa: E402
+    copy_on_write_path,
+    file_session_id,
+)
+
+SUB = "sub_0123abcd"
+
+
+@pytest.mark.parametrize(
+    "session, expected",
+    [
+        (f"s1/{SUB}", "s1"),
+        (f"s1/child/{SUB}/sub_89abcdef", "s1/child"),  # nested sub-agents
+        (f"s1/loop_2/{SUB}", "s1/loop_2"),              # sub-agent inside a loop iteration
+        ("s1/loop_2", "s1/loop_2"),                      # loop iterations stay isolated
+        ("s1/sub_notahex", "s1/sub_notahex"),            # only real sub-agent ids
+        (SUB, SUB),                                      # never the workbench root
+    ],
+)
+def test_file_session_id(session, expected):
+    assert file_session_id(session) == expected
+
+
+def test_sub_agent_reads_the_callers_subfolders(workbench):
+    """An image or spreadsheet in a sub-folder of the caller's session."""
+    deep = workbench.root / "s1" / "sub" / "deep.txt"
+    with pytest.raises(FileNotFoundError):  # a loop iteration of s1 must not
+        resolve_read_path(workbench.project, "s1/child", "sub/deep.txt")
+    assert resolve_read_path(workbench.project, f"s1/{SUB}", "sub/deep.txt") == deep.resolve()
+    assert resolve_read_path(workbench.project, f"s1/child/{SUB}", "c.txt") == (workbench.root / "s1/child/c.txt").resolve()
+
+
+def test_sub_agent_updates_shared_files_in_place_and_writes_next_to_the_caller(workbench):
+    shared = (workbench.root / "s1" / "a.txt").resolve()
+    assert copy_on_write_path(workbench.project, f"s1/{SUB}", shared) == shared
+    assert resolve_write_path(workbench.project, f"s1/{SUB}", "a.txt") == shared
+    assert resolve_write_path(workbench.project, f"s1/{SUB}", "chart.png") == (workbench.root / "s1" / "chart.png").resolve()
+    assert not (workbench.root / "s1" / SUB).exists()  # no stray folder for files
+
+
+def test_sub_agent_has_no_more_rights_than_its_caller(workbench):
+    for path in workbench.escapes() + ["../s2/secret.txt", "s2/secret.txt"]:
+        if path in ("../other/o.txt", "../sub/deep.txt"):
+            continue  # inside the caller s1: allowed for s1 and its sub-agents
+        with pytest.raises(FileNotFoundError):
+            resolve_read_path(workbench.project, f"s1/{SUB}", path)
+    with pytest.raises(PermissionError):
+        session_dir(workbench.project, f"../{SUB}")

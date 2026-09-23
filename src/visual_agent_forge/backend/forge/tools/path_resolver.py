@@ -7,6 +7,10 @@ Every tool that reads or writes files must use these helpers.
 Rules (relative to the project's workbench folder):
 - A job works in its session folder ``workbench/<session_id>``. Loop
   iterations of flows use sub-sessions (``workbench/<session>/<loop>_<i>``).
+- A sub-agent (``run_sub_agent``) works on behalf of its caller: its chat
+  history lives in ``<session>/sub_<id>``, but for files it uses the
+  caller's session folder, with the caller's rights (e.g. an image in a
+  sub-folder, or a shared spreadsheet it updates in place).
 - Reading is allowed
   - anywhere inside the session folder (including sub-folders), and
   - for files directly inside a parent session folder or the workbench root
@@ -46,8 +50,21 @@ def workbench_root(project: ProjectContext) -> Path:
     return Path(project.workbench_dir).resolve()
 
 
+_SUB_AGENT_SESSION = re.compile(r"^sub_[0-9a-f]{8}$")
+
+
+def file_session_id(session_id: str) -> str:
+    """The session whose folder a job works in: sub-agents
+    ('<session>/sub_<id>', nested ones too) use their caller's folder."""
+    parts = str(session_id or "").split("/")
+    while len(parts) > 1 and _SUB_AGENT_SESSION.match(parts[-1]):
+        parts.pop()
+    return "/".join(parts)
+
+
 def session_dir(project: ProjectContext, session_id: str, create: bool = False) -> Path:
-    """The session's folder inside the workbench (optionally created).
+    """The folder a session works in inside the workbench (optionally
+    created); for sub-agents the caller's folder (see file_session_id).
 
     Raises PermissionError for session ids that would leave the workbench
     (absolute paths, '..') or point at the workbench root itself.
@@ -55,7 +72,7 @@ def session_dir(project: ProjectContext, session_id: str, create: bool = False) 
     root = workbench_root(project)
     if not session_id or Path(session_id).is_absolute():
         raise PermissionError(f"Invalid session id '{session_id}'.")
-    directory = (root / session_id).resolve()
+    directory = (root / file_session_id(session_id)).resolve()
     if directory == root or not directory.is_relative_to(root):
         raise PermissionError(f"Session '{session_id}' lies outside the workbench.")
     if create:

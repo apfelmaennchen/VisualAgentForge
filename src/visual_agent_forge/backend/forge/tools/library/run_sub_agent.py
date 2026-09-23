@@ -5,9 +5,11 @@ Runs another agent (e.g. image_analyzer) for one self-contained task and
 returns its answer. The sub-agent starts with a fresh context, so the
 calling agent decides what it hands over and keeps its own context small.
 
-- The sub-agent runs in a sub-session of the caller
-  (<session>/sub_<id>): it can read the files of the calling session
-  (see path_resolver), and its own turns stay separate.
+- The sub-agent runs in a sub-session of the caller (<session>/sub_<id>),
+  so its turns stay separate, but it works with the caller's files and
+  rights: the caller's session folder including sub-folders, changes to
+  shared files in place, new files next to the caller's (see
+  path_resolver.file_session_id).
 - Images are file names (path rules apply: session folders or knowledge
   folder, image types, size limit) or base64 data.
 - Nesting is limited to MAX_DEPTH levels.
