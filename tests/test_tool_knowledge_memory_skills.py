@@ -115,6 +115,49 @@ def test_list_structure(knowledge):
     assert "- docs/2026/" in run_tool(knowledge_list_structure, knowledge, max_depth=2)
 
 
+# --- full-text half of the hybrid search -------------------------------------------------------
+
+from visual_agent_forge.backend.services.knowledge.knowledge_service import build_fts_query  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("What are the payment terms?", '"payment"* OR "terms"*'),
+        ("Wie hoch ist die Gebühr für Mahnungen?", '"hoch"* OR "gebühr"* OR "mahnungen"*'),
+        ('fee "; DROP TABLE chunks; --', '"fee"* OR "drop"* OR "table"* OR "chunks"*'),
+        ("invoice 2026 invoice", '"invoice"* OR "2026"*'),
+        ("the and of", None),
+        ("   ", None),
+    ],
+)
+def test_build_fts_query(query, expected):
+    assert build_fts_query(query) == expected
+
+
+def test_keywords_find_chunks_the_vector_search_misses(knowledge, monkeypatch):
+    """A question used to be searched as one phrase, so full text never
+    matched; now its words are searched, and RRF combines both sides."""
+    # the vector side points at the unrelated chunk (other/c.md)
+    monkeypatch.setattr(knowledge_service.KnowledgeService, "_get_embedding", lambda self, q: one_hot(4))
+    result = run_tool(knowledge_search, knowledge, query="How much is the late fee?", limit=2)
+    assert "Late payment costs a fee." in result, result
+
+
+def test_keyword_matches_rank_above_chunks_without_them(knowledge):
+    result = run_tool(knowledge_search, knowledge, query="What are the payment terms?", limit=5)
+    order = [line for line in result.splitlines() if line.startswith("Snippet:")]
+    position = lambda text: next(i for i, line in enumerate(order) if text in line)  # noqa: E731
+    assert "Payment terms elsewhere." in order[0]  # keywords + nearest vector
+    # all other chunks are equally far from the query vector: the keywords decide
+    assert position("Payment terms are 30 days.") < position("Contact the accounting team.")
+
+
+def test_query_without_significant_words_uses_the_vector_side_only(knowledge):
+    result = run_tool(knowledge_search, knowledge, query="what is it?", limit=1)
+    assert not result.is_error and "docs_x/b.md" in result
+
+
 # --- memory ----------------------------------------------------------------------------------
 
 

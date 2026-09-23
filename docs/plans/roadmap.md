@@ -97,9 +97,9 @@ project list and `.env` values in `/projects/resolve`.
 Follow-ups:
 
 1. `docs/developer/writing-tools.md` describing these rules.
-2. Knowledge search quality: the full-text part searches the whole query
-   as one phrase (`"a b c"*`), so it rarely matches; split into terms
-   (part of the knowledge/RAG review, E).
+2. ✅ Knowledge search quality: the full-text part searched the whole query
+   as one phrase and kept arbitrary matches; now significant words (OR,
+   BM25), best matches first, a larger candidate pool for RRF.
 3. Verify the OSM tools against the live services (Nominatim, FOSSGIS
    routing); the sandbox could not reach them.
 4. ✅ Approval gate for sensitive tools: `@ollama_tool(requires_approval=...)`,

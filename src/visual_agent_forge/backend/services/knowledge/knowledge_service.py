@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 from typing import Any, Dict, List, Optional, Union
 
 import ollama
@@ -10,6 +11,41 @@ from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeInge
 from visual_agent_forge.config import settings
 
 from visual_agent_forge.backend.core.database import quantize_to_int8
+
+
+# Words that match almost every chunk; they only add noise to the full-text
+# part (English and German, the languages the templates are written in)
+_STOPWORDS = frozenset(
+    """a an and are as at be by can do does for from how in is it of on or that the this to
+    was what when where which who why will with you your i we our me my
+    der die das den dem des ein eine einen einem einer und oder ist sind war wie was wer wo
+    wann warum mit von zu zum zur im in am an auf aus bei für fur über uber nicht es sie er
+    wir ich du ihr sich auch als so noch nur""".split()
+)
+_WORD = re.compile(r"\w+", re.UNICODE)
+MAX_FTS_TERMS = 16
+MIN_CANDIDATES = 20  # per side (vector / full text) before Reciprocal Rank Fusion
+
+
+def build_fts_query(query: str) -> str | None:
+    """FTS5 query for a natural-language question: the significant words,
+    each as a quoted prefix term, combined with OR (BM25 ranks chunks that
+    contain more and rarer words higher). None if nothing is left.
+
+    The whole question as one phrase (the old behaviour) almost never
+    matched, so the full-text half of the hybrid search contributed nothing.
+    """
+    terms: list[str] = []
+    for word in _WORD.findall((query or "").lower()):
+        if word in _STOPWORDS or (len(word) < 2 and not word.isdigit()) or word in terms:
+            continue
+        terms.append(word)
+        if len(terms) == MAX_FTS_TERMS:
+            break
+    if not terms:
+        return None
+    # Words only contain \w characters, so quoting makes them plain terms
+    return " OR ".join(f'"{term}"*' for term in terms)
 
 
 def normalize_sub_path(sub_path: str) -> str:
@@ -75,6 +111,21 @@ class KnowledgeService:
         path_condition_vec = "AND file_path >= :path_lo AND file_path < :path_hi" if sub_path else ""
         path_condition_fts = "AND file_path LIKE :path_filter ESCAPE '\\'" if sub_path else ""
 
+        fts_query = build_fts_query(query)
+        if fts_query:
+            # ORDER BY before LIMIT: keep the best matches, not arbitrary ones
+            fts_select = f"""
+                SELECT
+                    rowid as chunk_id,
+                    ROW_NUMBER() OVER (ORDER BY rank) as rank_fts
+                FROM chunks_fts
+                WHERE chunks_fts MATCH :query_fts
+                  {path_condition_fts}
+                ORDER BY rank
+                LIMIT :k_search"""
+        else:
+            fts_select = "SELECT NULL AS chunk_id, NULL AS rank_fts WHERE 0"
+
         sql = text(f"""
             WITH vec_matches AS (
                 SELECT 
@@ -87,13 +138,7 @@ class KnowledgeService:
                   {path_condition_vec}
             ),
             fts_matches AS (
-                SELECT 
-                    rowid as chunk_id,
-                    ROW_NUMBER() OVER (ORDER BY rank) as rank_fts
-                FROM chunks_fts
-                WHERE chunks_fts MATCH :query_fts
-                  {path_condition_fts}
-                LIMIT :k_search
+                {fts_select}
             )
             SELECT 
                 c.id as chunk_id,
@@ -110,17 +155,15 @@ class KnowledgeService:
             LIMIT :limit
         """)
 
-        escaped_query = query.replace('"', '""')
-        safe_fts_query = f'"{escaped_query}"*' if query.strip() else "*"
-
-        k_search = limit * 2
+        k_search = max(limit * 4, MIN_CANDIDATES)
 
         params = {
             "embedding": embedding_bytes,
-            "query_fts": safe_fts_query,
             "k_search": k_search,
             "limit": limit,
         }
+        if fts_query:
+            params["query_fts"] = fts_query
         if sub_path:
             prefix = normalize_sub_path(sub_path)
             # '_' and '%' in folder names are literal characters, not wildcards
