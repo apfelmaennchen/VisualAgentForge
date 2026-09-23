@@ -65,6 +65,9 @@ class FlowChecker:
         self.project = project
         self.project_dir = Path(project.path)
         self.inputs = inputs
+        # Declared flow inputs (the start form); empty = undeclared flow
+        self.declared = {field.name for field in flow.inputs}
+        self._used_inputs: set[str] = set()
         self.problems: list[FlowProblem] = []
         self._tasks: dict[str, TaskConfig | None] = {}
 
@@ -72,6 +75,14 @@ class FlowChecker:
 
     def run(self) -> list[FlowProblem]:
         self._check_steps(self.flow.steps, (), _Scope())
+        for field in self.flow.inputs:
+            if field.name not in self._used_inputs:
+                self._add(
+                    "warning",
+                    f"Flow input '{field.name}' is declared but no step uses it "
+                    f"(reference it as {{{{ inputs.{field.name} }}}}).",
+                    field_name=f"inputs.{field.name}",
+                )
         return self.problems
 
     def _add(self, severity: str, message: str, step: FlowStep | None = None,
@@ -241,7 +252,15 @@ class FlowChecker:
                     )
 
         for name in _INPUTS_REF.findall(value):
-            if self.inputs is not None and name not in self.inputs:
+            self._used_inputs.add(name)
+            if self.declared and name not in self.declared:
+                self._add(
+                    "error",
+                    f"Flow input '{name}' is not declared (add it to the flow's inputs: "
+                    f"{', '.join(sorted(self.declared))}).",
+                    step, path, field_name,
+                )
+            elif self.inputs is not None and name not in self.inputs:
                 self._add("error", f"Flow input '{name}' is not provided.", step, path, field_name)
 
         for name in names:

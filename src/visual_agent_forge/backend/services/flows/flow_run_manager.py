@@ -42,7 +42,7 @@ from visual_agent_forge.schemas.flow_runs import (
     utc_now,
 )
 from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
-from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem
+from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, validate_form_values
 
 
 class FlowRunNotFound(Exception):
@@ -54,7 +54,7 @@ class FlowRunConflict(Exception):
 
 
 class FlowInputInvalid(Exception):
-    """A submitted HITL answer does not match the step's form."""
+    """Run inputs or a HITL answer do not match the declared fields."""
 
 
 class FlowCheckFailed(Exception):
@@ -149,8 +149,16 @@ class FlowRunManager:
         self, project: ProjectContext, flow_ref: str, request: FlowRunRequest
     ) -> FlowRunState:
         flow_config = await self._load_flow(project, flow_ref)
+        inputs = request.inputs
+        if flow_config.inputs:
+            # Declared inputs: types, required fields and defaults are applied
+            # here, for the UI, the API and the CLI alike
+            try:
+                inputs = validate_form_values(flow_config.inputs, request.inputs, use_defaults=True)
+            except ValueError as exc:
+                raise FlowInputInvalid(f"Flow inputs: {exc}") from exc
         if not request.skip_checks:
-            problems = await asyncio.to_thread(check_flow, flow_config, project, request.inputs)
+            problems = await asyncio.to_thread(check_flow, flow_config, project, inputs)
             errors = [p for p in problems if p.severity == "error"]
             if errors:
                 # Nothing is started: better now than after the first steps
@@ -160,7 +168,7 @@ class FlowRunManager:
             execution_id=str(uuid.uuid4()),
             flow_id=flow_ref,
             session_id=request.session_id or f"flow-{flow_ref}-{uuid.uuid4().hex[:8]}",
-            inputs=request.inputs,
+            inputs=inputs,
             auto_pause_after_step=request.auto_pause_after_step,
             top_level_steps=[step.id for step in flow_config.steps],
         )

@@ -21,7 +21,7 @@ from visual_agent_forge.backend.services.flows.step_handlers.base import (
 from visual_agent_forge.backend.services.flows.step_handlers.step_runner import (
     AwaitingInputError,
 )
-from visual_agent_forge.schemas.flows import FlowStep, FormField, FormFieldType
+from visual_agent_forge.schemas.flows import FlowStep, validate_form_values
 
 
 class HitlStepHandler(BaseStepHandler):
@@ -67,47 +67,6 @@ class HitlStepHandler(BaseStepHandler):
 
 
 def validate_answer(form: list[dict[str, Any]], values: dict[str, Any]) -> dict[str, Any]:
-    """Checks and normalises an answer against the rendered form.
-
-    Returns the values to store as step result; raises ValueError with a
-    readable message otherwise. Unknown keys are rejected so typos in API
-    calls do not go unnoticed.
-    """
-    fields = [FormField.model_validate(f) for f in form]
-    known = {f.name for f in fields}
-    unknown = sorted(set(values) - known)
-    if unknown:
-        raise ValueError(f"Unknown field(s): {', '.join(unknown)}.")
-
-    answer: dict[str, Any] = {}
-    for field in fields:
-        value = values.get(field.name)
-        if field.type is FormFieldType.BOOL:
-            answer[field.name] = _to_bool(value)
-            continue
-        if value is None or (isinstance(value, str) and not value.strip()):
-            if field.required:
-                raise ValueError(f"'{field.label or field.name}' is required.")
-            answer[field.name] = None
-            continue
-        if field.type is FormFieldType.NUMBER:
-            try:
-                number = float(value)
-            except (TypeError, ValueError):
-                raise ValueError(f"'{field.label or field.name}' must be a number.") from None
-            answer[field.name] = int(number) if number.is_integer() else number
-        elif field.type is FormFieldType.CHOICE:
-            if value not in field.options:
-                raise ValueError(
-                    f"'{field.label or field.name}' must be one of: {', '.join(field.options)}."
-                )
-            answer[field.name] = value
-        else:
-            answer[field.name] = value if isinstance(value, str) else str(value)
-    return answer
-
-
-def _to_bool(value: Any) -> bool:
-    if isinstance(value, str):
-        return value.strip().lower() in ("true", "1", "yes", "on")
-    return bool(value)
+    """Checks and normalises an answer against the rendered form (see
+    validate_form_values; defaults were shown pre-filled in the form)."""
+    return validate_form_values(form, values)

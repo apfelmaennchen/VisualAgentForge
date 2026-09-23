@@ -13,6 +13,7 @@ AI Provenance:  AI-Assisted
 
 from __future__ import annotations
 
+import json
 from enum import Enum
 from typing import Any
 
@@ -33,10 +34,12 @@ class FormFieldType(str, Enum):
     NUMBER = "number"
     BOOL = "bool"
     CHOICE = "choice"
+    LIST = "list"  # one item per line (or a JSON array); value: list of strings
 
 
 class FormField(BaseModel):
-    """One field of a human-in-the-loop form."""
+    """One field of a form: a human-in-the-loop step's form, or a flow's
+    declared inputs (the start form)."""
 
     name: str = Field(..., description="Key of the value in the step result")
     type: FormFieldType = FormFieldType.TEXT
@@ -52,6 +55,7 @@ class FormField(BaseModel):
     required: bool = Field(
         default=True, description="Must be filled in ('bool' fields are never empty)"
     )
+    description: str | None = Field(default=None, description="Help text shown with the field")
 
     @model_validator(mode="after")
     def validate_choice(self) -> FormField:
@@ -247,6 +251,12 @@ class FlowConfig(BaseModel):
     id: str
     name: str
     description: str | None = None
+    inputs: list[FormField] = Field(
+        default_factory=list,
+        description="Declared flow inputs: the start form, checked at run start "
+        "(types, required, defaults) and by the consistency check. Without "
+        "declarations any inputs are accepted.",
+    )
     session_history: bool = Field(
         default=False,
         description="If true, agent steps see the chat history of the session "
@@ -261,6 +271,14 @@ class FlowConfig(BaseModel):
     documentation: str | None = Field(
         default="", description="Markdown body of the flow file (documentation)"
     )
+
+    @model_validator(mode="after")
+    def unique_input_names(self) -> FlowConfig:
+        names = [field.name for field in self.inputs]
+        duplicates = sorted({n for n in names if names.count(n) > 1})
+        if duplicates:
+            raise ValueError(f"Flow inputs declared twice: {', '.join(duplicates)}.")
+        return self
 
 
 class FlowInfo(BaseModel):
@@ -306,3 +324,86 @@ class FlowCheckResponse(BaseModel):
     @property
     def errors(self) -> list[FlowProblem]:
         return [p for p in self.problems if p.severity == "error"]
+
+
+# --- Form values (HITL answers and declared flow inputs) ---
+
+
+def _to_bool(value: Any) -> bool:
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "1", "yes", "on")
+    return bool(value)
+
+
+def _to_list(value: Any) -> list[str]:
+    if isinstance(value, (list, tuple)):
+        items = [str(v) for v in value]
+    else:
+        text = str(value).strip()
+        if text.startswith("["):
+            try:
+                parsed = json.loads(text)
+            except ValueError:
+                parsed = None
+            if isinstance(parsed, list):
+                return [str(v).strip() for v in parsed if str(v).strip()]
+        items = text.splitlines() if "\n" in text else text.split(",")
+    return [item.strip() for item in items if item.strip()]
+
+
+def _empty(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip()) or value == []
+
+
+def validate_form_values(
+    fields: list[FormField] | list[dict[str, Any]],
+    values: dict[str, Any] | None,
+    use_defaults: bool = False,
+) -> dict[str, Any]:
+    """Checks and normalises values against form fields (types, required,
+    choices); returns the normalised values or raises ValueError with a
+    readable message. Unknown names are rejected, so typos (in an API call
+    or a CLI --input) do not go unnoticed. With `use_defaults`, missing
+    values take the field's default (flow inputs; a HITL form shows its
+    defaults pre-filled instead)."""
+    fields = [f if isinstance(f, FormField) else FormField.model_validate(f) for f in fields]
+    values = dict(values or {})
+    known = {f.name for f in fields}
+    unknown = sorted(set(values) - known)
+    if unknown:
+        raise ValueError(
+            f"Unknown field(s): {', '.join(unknown)}. Known: {', '.join(sorted(known)) or '-'}."
+        )
+
+    result: dict[str, Any] = {}
+    for field in fields:
+        label = field.label or field.name
+        value = values.get(field.name)
+        if _empty(value) and use_defaults and field.default is not None:
+            value = field.default
+        if field.type is FormFieldType.BOOL:
+            result[field.name] = _to_bool(value)
+            continue
+        if _empty(value):
+            if field.required:
+                raise ValueError(f"'{label}' is required.")
+            result[field.name] = [] if field.type is FormFieldType.LIST else None
+            continue
+        if field.type is FormFieldType.NUMBER:
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                raise ValueError(f"'{label}' must be a number.") from None
+            result[field.name] = int(number) if number.is_integer() else number
+        elif field.type is FormFieldType.CHOICE:
+            if str(value) not in field.options:
+                raise ValueError(f"'{label}' must be one of: {', '.join(field.options)}.")
+            result[field.name] = str(value)
+        elif field.type is FormFieldType.LIST:
+            items = _to_list(value)
+            if not items and field.required:
+                raise ValueError(f"'{label}' needs at least one item.")
+            result[field.name] = items
+        else:
+            result[field.name] = value if isinstance(value, str) else str(value)
+    return result
