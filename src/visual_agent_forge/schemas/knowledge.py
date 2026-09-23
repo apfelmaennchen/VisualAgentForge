@@ -1,0 +1,106 @@
+"""
+Visual Agent Forge - Knowledge Base Schemas
+===========================================
+Contract of the knowledge endpoints the Knowledge view uses: index status of
+the files in knowledge/, (re)indexing with progress, the chunks of a file and
+search results with the scores of both halves of the hybrid search. Shared
+by the backend and the frontend KnowledgeClient (pydantic + stdlib only).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+# Files the ingestor can convert (markitdown; PDFs without text via OCR)
+SUPPORTED_SUFFIXES = (".md", ".txt", ".pdf", ".docx")
+
+FileStatus = Literal["indexed", "changed", "not_indexed", "failed", "unsupported", "missing"]
+
+
+class KnowledgeFileInfo(BaseModel):
+    path: str = Field(..., description="Relative to the knowledge folder, e.g. 'contracts/a.pdf'")
+    status: FileStatus
+    size: int = Field(default=0, description="Bytes on disk (0 for a missing file)")
+    modified_at: datetime | None = None
+    indexed_at: datetime | None = Field(default=None, description="None: not indexed or indexed before VAF kept track")
+    chunks: int = 0
+    error: str | None = None
+
+
+class KnowledgeCounts(BaseModel):
+    files: int = 0
+    indexed: int = 0
+    changed: int = 0
+    not_indexed: int = 0
+    failed: int = 0
+    unsupported: int = 0
+    missing: int = 0
+    chunks: int = 0
+
+
+class IngestionState(BaseModel):
+    """The (last) indexing run of a project in this process."""
+
+    folder: str = Field(default="", description="'' for the whole knowledge folder")
+    force: bool = False
+    running: bool = False
+    total: int = 0
+    done: int = 0
+    current: str | None = None
+    indexed: int = 0
+    skipped: int = Field(default=0, description="Unchanged files (not re-indexed)")
+    removed: int = Field(default=0, description="Files gone from disk, removed from the index")
+    errors: list[str] = Field(default_factory=list)
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class KnowledgeStatus(BaseModel):
+    folder: str = ""
+    folders: list[str] = Field(default_factory=list, description="All sub-folders, e.g. 'contracts/2026'")
+    files: list[KnowledgeFileInfo] = Field(default_factory=list)
+    counts: KnowledgeCounts = Field(default_factory=KnowledgeCounts)
+    ingestion: IngestionState | None = None
+    embeddings_model: str = ""
+
+
+class IndexRequest(BaseModel):
+    folder: str = Field(default="", description="Sub-folder of knowledge/, '' for all")
+    force: bool = Field(default=False, description="Re-index unchanged files too")
+
+
+class ChunkView(BaseModel):
+    id: int
+    chunk_index: int
+    header_path: str | None = None
+    content: str
+
+
+class FileChunks(BaseModel):
+    path: str
+    chunks: list[ChunkView] = Field(default_factory=list)
+
+
+class SearchRequest(BaseModel):
+    query: str
+    sub_path: str | None = None
+    limit: int = Field(default=5, ge=1, le=50)
+
+
+class SearchHit(BaseModel):
+    """One result of the hybrid search: Reciprocal Rank Fusion of the vector
+    rank and the full-text (BM25) rank; a side that did not find the chunk
+    has no rank."""
+
+    chunk_id: int
+    file_path: str
+    chunk_index: int | None = None
+    header_path: str | None = None
+    content: str
+    rrf_score: float
+    distance: float | None = None
+    rank_vec: int | None = None
+    rank_fts: int | None = None

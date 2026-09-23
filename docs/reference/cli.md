@@ -70,7 +70,7 @@ $ echo $?
 | `vaf flow check <flow>` | Consistency check without LLM calls; with `-i` also checks the inputs |
 | `vaf flow run <flow>` | Starts a run and waits for its end; prints progress and a report |
 | `vaf flow runs [<flow>]` | Recent runs: time, status, flow, session, run id, error |
-| `vaf knowledge reindex` | (Re)indexes the project's `knowledge/` folder or one sub-folder |
+| `vaf knowledge reindex` | Indexes new and changed files of the project's `knowledge/` folder (or one sub-folder), removes deleted ones; see [knowledge](../concepts/knowledge.md) |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
 
@@ -88,6 +88,7 @@ $ echo $?
 | `--json` | `flow run` | Print only the final run state as JSON (for scripts) |
 | `--status`, `--limit` | `flow runs` | Filter by status; number of runs (default 20) |
 | `--folder` | `knowledge reindex` | Only this sub-folder of `knowledge/` |
+| `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
 | `--yes`, `-y` | `setup` | Pull without asking (scripts, provisioning) |
 | `--with-vision` | `setup` | Also pull the optional vision model |
 | `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |

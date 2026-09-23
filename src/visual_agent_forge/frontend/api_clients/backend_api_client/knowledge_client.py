@@ -1,49 +1,61 @@
-from typing import Optional, Tuple, Dict, Any, List
+"""Sub-client for /api/v1/knowledge: index status, indexing, chunks and search."""
+
+from __future__ import annotations
+
+from typing import Any, TypeVar
 
 import httpx
+from pydantic import BaseModel, TypeAdapter, ValidationError
+
+from visual_agent_forge.schemas.knowledge import (
+    FileChunks,
+    IndexRequest,
+    IngestionState,
+    KnowledgeStatus,
+    SearchHit,
+    SearchRequest,
+)
+
+T = TypeVar("T")
+Result = tuple[T | None, str | None]
+_Hits = TypeAdapter(list[SearchHit])
 
 
 class KnowledgeClient:
-    """Sub-client for Knowledge Base operations (Ingestion & Search)."""
-
     def __init__(self, client: httpx.AsyncClient, base_url: str):
         self._client = client
-        self._base_url = base_url
+        self._base = f"{base_url}/api/v1/knowledge"
 
-    async def ingest(
-        self, sub_path: Optional[str] = None, timeout: float = 300.0
-    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-        """Triggers document ingestion and vector indexing in the backend."""
-        url = f"{self._base_url}/api/v1/knowledge/ingest"
-        payload = {"sub_path": sub_path} if sub_path else {}
-
+    async def _call(self, method: str, path: str, parse: Any, json: BaseModel | None = None,
+                    params: dict[str, Any] | None = None, timeout: float = 15.0) -> Result:
         try:
-            response = await self._client.post(url, json=payload, timeout=timeout)
-            if response.status_code == 200:
-                return response.json(), None
-            return None, f"HTTP {response.status_code}: {response.text}"
+            res = await self._client.request(
+                method, f"{self._base}{path}", params=params, timeout=timeout,
+                json=json.model_dump(mode="json") if json else None,
+            )
         except httpx.HTTPError as e:
-            return None, f"Verbindungsfehler bei Ingestion: {e}"
-
-    async def search(
-        self,
-        query: str,
-        sub_path: Optional[str] = None,
-        limit: int = 5,
-        timeout: float = 15.0,
-    ) -> Tuple[Optional[List[Dict[str, Any]]], Optional[str]]:
-        """Executes a hybrid vector search (RRF) against the Knowledge Base."""
-        url = f"{self._base_url}/api/v1/knowledge/search"
-        payload = {
-            "query": query,
-            "sub_path": sub_path,
-            "limit": limit,
-        }
-
+            return None, f"Error connecting to backend: {e}"
+        if res.status_code >= 400:
+            try:
+                detail = res.json().get("detail", res.text)
+            except Exception:
+                detail = res.text
+            return None, str(detail)
         try:
-            response = await self._client.post(url, json=payload, timeout=timeout)
-            if response.status_code == 200:
-                return response.json(), None
-            return None, f"HTTP {response.status_code}: {response.text}"
-        except httpx.HTTPError as e:
-            return None, f"Verbindungsfehler bei der Suche: {e}"
+            return parse(res.json()), None
+        except ValidationError as e:
+            return None, f"Unexpected response: {e}"
+
+    async def status(self, folder: str = "") -> Result[KnowledgeStatus]:
+        return await self._call("GET", "/status", KnowledgeStatus.model_validate, params={"folder": folder})
+
+    async def index(self, folder: str = "", force: bool = False) -> Result[IngestionState]:
+        return await self._call("POST", "/index", IngestionState.model_validate,
+                                json=IndexRequest(folder=folder, force=force))
+
+    async def chunks(self, path: str) -> Result[FileChunks]:
+        return await self._call("GET", "/chunks", FileChunks.model_validate, params={"path": path})
+
+    async def search(self, query: str, sub_path: str | None = None, limit: int = 5) -> Result[list[SearchHit]]:
+        return await self._call("POST", "/search", _Hits.validate_python, timeout=60.0,
+                                json=SearchRequest(query=query, sub_path=sub_path or None, limit=limit))

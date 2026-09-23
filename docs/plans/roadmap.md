@@ -148,14 +148,18 @@ vaf knowledge reindex [--project P] [--folder F]
    - ✅ Tokens and time per agent / model from the turn telemetry.
    - Open: live progress of CLI runs (another process), cost per flow run,
      charts over time, approve/reject directly in the dashboard.
-2. **Knowledge UI** for the RAG system:
-   - Folders / collections with index status (files, chunks, last indexed,
-     errors), *reindex* per folder.
-   - Search playground: query with the same hybrid search the tools use,
-     showing vector and full-text scores, the matched chunks and the source
-     file.
-   - Chunk viewer per file (how markitdown + chunker split it) to tune the
-     chunker.
+2. ✅ **Knowledge UI** for the RAG system (`frontend/components/knowledge_ui.py`,
+   [concepts/knowledge.md](../concepts/knowledge.md)):
+   - ✅ Files per folder with index status (indexed, changed, not indexed,
+     failed, not supported, deleted), chunks and last indexing; *Update
+     index* (incremental, removes deleted files) and *Rebuild* per folder
+     with progress.
+   - ✅ Search playground: the tools' hybrid search with the vector and
+     full-text rank and the RRF score per hit, opening the chunk.
+   - ✅ Chunk viewer per file in the inspector column.
+   - Open: upload/delete files from the view, exact token counts with the
+     chunker's tokenizer, chunk settings per project, detecting an index
+     built with another embeddings model.
 3. **Further UI elements** (collect here):
    - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
    - Skill inspector, like the agent and task inspectors.
@@ -216,7 +220,7 @@ client report, research brief, mail triage).
 | 3 | ✅ C CLI (`flow run/check`, `knowledge reindex`) | Scheduled runs without a scheduler |
 | 4 | ✅ A/M3 tool approval gate | Needed before unattended runs send mails or call APIs |
 | 5 | ✅ D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
-| 6 | D.2 Knowledge UI | Makes the RAG system visible and tunable |
+| 6 | ✅ D.2 Knowledge UI | Makes the RAG system visible and tunable |
 | 7 | F Audit trail | Builds on runs, HITL and RAG provenance |
 | 8 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
 

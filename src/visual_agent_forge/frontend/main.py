@@ -33,6 +33,7 @@ from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClie
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.dashboard import DashboardUI
+from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
 from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
@@ -40,6 +41,9 @@ from visual_agent_forge.frontend.components.task_inspector import TaskInspectorE
 from visual_agent_forge.frontend.components.frontmatter_card import (
     FlexibleFrontmatterCard,
 )
+
+# Views that use the inspector column for their own content
+VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge")
 
 # Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
 # API client and job/flow-run store per project
@@ -105,9 +109,10 @@ async def main_dashboard():
     editors: dict[str, Any] = {}
 
     async def set_inspector(view_name: str) -> None:
-        """The dashboard fills the inspector column with system information
-        and statistics; leaving it brings back the default agent's file."""
-        if view_name == "dashboard":
+        """The dashboard (system information, statistics) and the knowledge
+        view (chunks of a file) fill the inspector column themselves; leaving
+        them brings back the default agent's file."""
+        if view_name in VIEWS_WITH_OWN_INSPECTOR:
             inspector_panel.clear()
             inspector_state["open"] = ("system", None)
             inspector_panel.set_visibility(True)
@@ -153,6 +158,11 @@ async def main_dashboard():
                 active_view["component"] = flow
                 flow.render()
                 await flow.initialize()
+            elif view_name == "knowledge":
+                knowledge = KnowledgeUI(api_client=api_client, side=inspector_panel)
+                active_view["component"] = knowledge
+                knowledge.render()
+                await knowledge.initialize()
             elif view_name == "dashboard":
                 dashboard = DashboardUI(api_client=api_client, on_open=open_target, side=inspector_panel)
                 active_view["component"] = dashboard
@@ -196,7 +206,9 @@ async def main_dashboard():
                 ui.button('Skills', icon='extension').props('flat align=left color=grey-9').classes(
                     'w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-                ui.button('Knowledge', icon='menu_book').props('flat align=left color=grey-9').classes(
+                ui.button('Knowledge', icon='menu_book', on_click=lambda: switch_view('knowledge')).props(
+                    'flat align=left color=grey-9'
+                ).classes(
                     'w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
             ui.separator()

@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 import ollama
@@ -6,12 +9,25 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import quantize_to_int8
-from visual_agent_forge.backend.models.knowledge import ChunkModel
+from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
 from visual_agent_forge.backend.services.ocr_service import ocr_service
 from visual_agent_forge.config import settings
+from visual_agent_forge.schemas.knowledge import SUPPORTED_SUFFIXES
+
+ProgressCallback = Callable[[int, int, "str | None"], None]
+
+
+@dataclass
+class IngestResult:
+    total: int = 0
+    indexed: int = 0
+    skipped: int = 0
+    removed: int = 0
+    errors: list[str] = field(default_factory=list)
 
 
 class KnowledgeIngestor:
@@ -36,119 +52,154 @@ class KnowledgeIngestor:
         response = ollama.embed(model=self.embedding_model, input=text_input)
         return response["embeddings"][0]
 
+    # --- directory -----------------------------------------------------------
+
     def ingest_directory(
-        self, target_dir: Path | str, sub_path: str | None = None
-    ) -> int:
+        self,
+        target_dir: Path | str,
+        sub_path: str | None = None,
+        force: bool = False,
+        progress: ProgressCallback | None = None,
+    ) -> IngestResult:
+        """Brings the index of `target_dir` (the knowledge folder), or of its
+        `sub_path`, in line with the files: new and changed files are indexed,
+        unchanged ones skipped (all with `force`), files gone from disk are
+        removed from the index. `progress(done, total, current_file)` is
+        called before each file and at the end."""
         base_path = Path(target_dir)
         scan_path = base_path / sub_path if sub_path else base_path
-
         if not scan_path.exists():
             raise FileNotFoundError(f"Path '{scan_path}' does not exist.")
 
-        processed_files = 0
-        patterns = ["*.md", "*.txt", "*.pdf", "*.docx"]
-        files = []
-        for pattern in patterns:
-            files.extend(scan_path.rglob(pattern))
+        files = sorted(
+            p for p in scan_path.rglob("*")
+            if p.is_file() and p.suffix.lower() in SUPPORTED_SUFFIXES
+            and not any(part.startswith(".") for part in p.relative_to(base_path).parts)
+        )
+        result = IngestResult(total=len(files))
+        records = {r.file_path: r for r in self.db.query(KnowledgeFile).all()}
 
-        conn = self.db.connection()
-
-        for file_path in files:
-            # Relevanter Pfad bezogen auf base_path (behält den sub_path Prefix)
+        for done, file_path in enumerate(files):
             rel_path = file_path.relative_to(base_path).as_posix()
+            if progress:
+                progress(done, len(files), rel_path)
+            stat = file_path.stat()
+            record = records.get(rel_path)
+            if (not force and record is not None and record.error is None
+                    and record.size == stat.st_size and record.mtime == stat.st_mtime):
+                result.skipped += 1
+                continue
+            error = self._ingest_file(file_path, rel_path, stat.st_size, stat.st_mtime)
+            if error:
+                result.errors.append(f"{rel_path}: {error}")
+            else:
+                result.indexed += 1
 
-            try:
-                result = self.markitdown.convert(str(file_path))
-                markdown_content = result.text_content
+        result.removed = self._remove_missing(base_path, sub_path)
+        if progress:
+            progress(len(files), len(files), None)
+        return result
 
-                # OCR Fallback für gescannte PDFs ohne Text-Layer
-                if (
-                    file_path.suffix.lower() == ".pdf"
-                    and (not markdown_content or not markdown_content.strip())
-                ):
-                    markdown_content = ocr_service.extract_text_from_pdf(file_path)
+    def _ingest_file(self, file_path: Path, rel_path: str, size: int, mtime: float) -> str | None:
+        """Indexes one file and records the attempt; returns the error."""
+        conn = self.db.connection()
+        chunk_count = 0
+        try:
+            result = self.markitdown.convert(str(file_path))
+            markdown_content = result.text_content
 
-                if not markdown_content or not markdown_content.strip():
-                    continue
+            # OCR fallback for scanned PDFs without a text layer
+            if (
+                file_path.suffix.lower() == ".pdf"
+                and (not markdown_content or not markdown_content.strip())
+            ):
+                markdown_content = ocr_service.extract_text_from_pdf(file_path)
 
-                chunks = self.chunker.chunk_markdown(markdown_content)
+            # Replace the file's old chunks (also when it has no text any more)
+            self._delete_chunks(rel_path)
+            if not markdown_content or not markdown_content.strip():
+                self._record(rel_path, size, mtime, 0, "No text found in the file.")
+                self.db.commit()
+                return "No text found in the file."
 
-                # Idempotenz: Alte Einträge über SQLAlchemy löschen
-                existing_chunks = (
-                    self.db.query(ChunkModel.id)
-                    .filter(ChunkModel.file_path == rel_path)
-                    .all()
+            chunks = self.chunker.chunk_markdown(markdown_content)
+            for chunk_idx, chunk in enumerate(chunks):
+                content = chunk["content"]
+                header_path = chunk["header_path"]
+
+                new_chunk = ChunkModel(
+                    file_path=rel_path,
+                    chunk_index=chunk_idx,
+                    header_path=header_path,
+                    content=content,
+                )
+                self.db.add(new_chunk)
+                self.db.flush()  # assigns new_chunk.id
+
+                conn.execute(
+                    text(
+                        "INSERT INTO chunks_fts (rowid, content, file_path, header_path) "
+                        "VALUES (:id, :content, :file_path, :header_path)"
+                    ),
+                    {"id": new_chunk.id, "content": content, "file_path": rel_path, "header_path": header_path},
                 )
 
-                if existing_chunks:
-                    ids_to_delete = [c.id for c in existing_chunks]
+                # Vector index (file_path as auxiliary column for pre-filtering)
+                embedding_bytes = quantize_to_int8(self._get_embedding(content))
+                conn.execute(
+                    text(
+                        "INSERT INTO vec_chunks (chunk_id, embedding, file_path) "
+                        "VALUES (:chunk_id, vec_int8(:embedding), :file_path)"
+                    ),
+                    {"chunk_id": new_chunk.id, "embedding": embedding_bytes, "file_path": rel_path},
+                )
+            chunk_count = len(chunks)
+            self._record(rel_path, size, mtime, chunk_count, None)
+            self.db.commit()
+            return None
 
-                    # 1. ORM Cleanup
-                    self.db.query(ChunkModel).filter(
-                        ChunkModel.id.in_(ids_to_delete)
-                    ).delete(synchronize_session=False)
-
-                    # 2. Virtual Tables Cleanup
-                    delete_params = [{"id": cid} for cid in ids_to_delete]
-                    conn.execute(
-                        text("DELETE FROM vec_chunks WHERE chunk_id = :id"),
-                        delete_params,
-                    )
-                    conn.execute(
-                        text("DELETE FROM chunks_fts WHERE rowid = :id"),
-                        delete_params,
-                    )
-
-                # Chunks einfügen
-                for chunk_idx, chunk in enumerate(chunks):
-                    content = chunk["content"]
-                    header_path = chunk["header_path"]
-
-                    # 1. ORM Model Chunk
-                    new_chunk = ChunkModel(
-                        file_path=rel_path,
-                        chunk_index=chunk_idx,
-                        header_path=header_path,
-                        content=content,
-                    )
-                    self.db.add(new_chunk)
-                    self.db.flush()  # Erzeugt new_chunk.id
-
-                    # 2. Full-Text-Search Index
-                    conn.execute(
-                        text(
-                            "INSERT INTO chunks_fts (rowid, content, file_path, header_path) "
-                            "VALUES (:id, :content, :file_path, :header_path)"
-                        ),
-                        {
-                            "id": new_chunk.id,
-                            "content": content,
-                            "file_path": rel_path,
-                            "header_path": header_path,
-                        },
-                    )
-
-                    # 3. Vector Index (Inkl. file_path Auxiliary Column für Pre-Filtering)
-                    embedding = self._get_embedding(content)
-                    embedding_bytes = quantize_to_int8(embedding)
-
-                    conn.execute(
-                        text(
-                            "INSERT INTO vec_chunks (chunk_id, embedding, file_path) "
-                            "VALUES (:chunk_id, vec_int8(:embedding), :file_path)"
-                        ),
-                        {
-                            "chunk_id": new_chunk.id,
-                            "embedding": embedding_bytes,
-                            "file_path": rel_path,
-                        },
-                    )
-
+        except Exception as e:
+            self.db.rollback()
+            logger.warning(f"Knowledge: could not index {rel_path}: {e}")
+            # The old chunks stay (rolled back); the failure is recorded
+            try:
+                self._record(rel_path, size, mtime, 0, str(e) or type(e).__name__)
                 self.db.commit()
-                processed_files += 1
-
-            except Exception as e:
+            except Exception:
                 self.db.rollback()
-                print(f"Error processing file {rel_path}: {e}")
+            return str(e) or type(e).__name__
 
-        return processed_files
+    def _record(self, rel_path: str, size: int, mtime: float, chunks: int, error: str | None) -> None:
+        record = self.db.get(KnowledgeFile, rel_path) or KnowledgeFile(file_path=rel_path)
+        record.size, record.mtime, record.chunks, record.error = size, mtime, chunks, error
+        record.indexed_at = datetime.now(timezone.utc)
+        self.db.add(record)
+
+    def _delete_chunks(self, rel_path: str) -> int:
+        ids = [c.id for c in self.db.query(ChunkModel.id).filter(ChunkModel.file_path == rel_path).all()]
+        if not ids:
+            return 0
+        self.db.query(ChunkModel).filter(ChunkModel.id.in_(ids)).delete(synchronize_session=False)
+        params = [{"id": cid} for cid in ids]
+        conn = self.db.connection()
+        conn.execute(text("DELETE FROM vec_chunks WHERE chunk_id = :id"), params)
+        conn.execute(text("DELETE FROM chunks_fts WHERE rowid = :id"), params)
+        return len(ids)
+
+    def _remove_missing(self, base_path: Path, sub_path: str | None) -> int:
+        """Removes files from the index that are no longer on disk (within
+        the scanned folder)."""
+        prefix = sub_path.strip("/") + "/" if sub_path else ""
+        known = {r.file_path for r in self.db.query(KnowledgeFile.file_path).all()}
+        known |= {c.file_path for c in self.db.query(ChunkModel.file_path).distinct().all()}
+        removed = 0
+        for rel_path in sorted(known):
+            if prefix and not rel_path.startswith(prefix):
+                continue
+            if (base_path / rel_path).is_file():
+                continue
+            self._delete_chunks(rel_path)
+            self.db.query(KnowledgeFile).filter(KnowledgeFile.file_path == rel_path).delete()
+            removed += 1
+        self.db.commit()
+        return removed

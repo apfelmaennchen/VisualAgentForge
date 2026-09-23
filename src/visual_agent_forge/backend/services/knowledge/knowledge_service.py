@@ -7,7 +7,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.models.knowledge import ChunkModel
-from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor
+from visual_agent_forge.backend.services.knowledge.ingestor import (
+    IngestResult,
+    KnowledgeIngestor,
+    ProgressCallback,
+)
 from visual_agent_forge.config import settings
 
 from visual_agent_forge.backend.core.database import quantize_to_int8
@@ -92,9 +96,13 @@ class KnowledgeService:
         )
 
     def ingest_directory(
-            self, target_dir: Union[Path, str], sub_path: Optional[str] = None
-    ) -> int:
-        return self.ingestor.ingest_directory(target_dir, sub_path)
+            self,
+            target_dir: Union[Path, str],
+            sub_path: Optional[str] = None,
+            force: bool = False,
+            progress: ProgressCallback | None = None,
+    ) -> IngestResult:
+        return self.ingestor.ingest_directory(target_dir, sub_path, force=force, progress=progress)
 
     def search_hybrid(
             self, query: str, sub_path: Optional[str] = None, limit: int = 5
@@ -143,9 +151,12 @@ class KnowledgeService:
             SELECT 
                 c.id as chunk_id,
                 c.file_path,
+                c.chunk_index,
                 c.header_path,
                 c.content,
                 COALESCE(v.distance, 1.0) as distance,
+                v.rank_vec,
+                f.rank_fts,
                 (COALESCE(1.0 / (60 + v.rank_vec), 0.0) + COALESCE(1.0 / (60 + f.rank_fts), 0.0)) as rrf_score
             FROM chunks c
             LEFT JOIN vec_matches v ON c.id = v.chunk_id

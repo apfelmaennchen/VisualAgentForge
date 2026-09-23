@@ -12,7 +12,7 @@ mode), so CLI runs show up in the UI's run history.
     vaf flow run       <flow> [--project P] [--session S] [--input k=v ...]
                               [--inputs-file f.json] [--skip-checks] [--json]
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
-    vaf knowledge reindex [--project P] [--folder F]
+    vaf knowledge reindex [--project P] [--folder F] [--force]
     vaf setup          [--yes] [--with-vision]
     vaf tools          [<tool>] [--markdown]
 
@@ -382,11 +382,21 @@ async def cmd_knowledge_reindex(args) -> int:
 
     project = resolve_project(args.project)
     folder = normalize_sub_path(args.folder).rstrip("/") if args.folder else None
-    count = await asyncio.to_thread(
-        with_knowledge, project, lambda s: s.ingest_directory(Path(project.knowledge_dir), folder)
+    def progress(done: int, total: int, current: str | None) -> None:
+        if current:
+            print(f"  [{done + 1}/{total}] {current}", file=sys.stderr, flush=True)
+
+    result = await asyncio.to_thread(
+        with_knowledge, project,
+        lambda s: s.ingest_directory(Path(project.knowledge_dir), folder, force=args.force, progress=progress),
     )
-    print(f"Indexed {count} file(s) in knowledge/{folder or ''}")
-    return EXIT_OK
+    print(
+        f"knowledge/{folder or ''}: {result.indexed} indexed, {result.skipped} unchanged, "
+        f"{result.removed} removed, {len(result.errors)} failed"
+    )
+    for error in result.errors:
+        print(f"  ✘ {error}")
+    return EXIT_FAILED if result.errors else EXIT_OK
 
 
 async def cmd_setup(args) -> int:
@@ -491,6 +501,8 @@ def build_parser() -> argparse.ArgumentParser:
     knowledge = sub.add_parser("knowledge", help="knowledge base").add_subparsers(dest="knowledge_command", required=True)
     reindex = with_project(knowledge.add_parser("reindex", help="(re)index the knowledge folder"))
     reindex.add_argument("--folder", help="only this sub-folder, e.g. 'contracts'")
+    reindex.add_argument("--force", action="store_true",
+                         help="re-index unchanged files too (e.g. after changing the embeddings model)")
     reindex.set_defaults(func=cmd_knowledge_reindex)
     return parser
 

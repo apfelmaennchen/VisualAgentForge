@@ -42,14 +42,14 @@ Override any of them with `VAF_<NAME>`:
 | `VAF_DEFAULT_MODEL` | `qwen3.5:9b` | What `model: default` in an agent file means |
 | `VAF_DEFAULT_VISION_MODEL` | `gemma3:12b` | What `model: default-vision` means (image analyzer) |
 | `VAF_DEFAULT_MAX_TOOL_TURNS` | `10` | Tool turns of new agents |
-| `VAF_DEFAULT_EMBEDDINGS_MODEL` | `qwen3-embedding:4b` | Embeddings for the knowledge base |
+| `VAF_DEFAULT_EMBEDDINGS_MODEL` | `qwen3-embedding:4b` | Embeddings for the knowledge base; after a change, *Rebuild* the index ([knowledge](../concepts/knowledge.md)) |
 | `VAF_APPROVAL_TIMEOUT_SECONDS` | `1800` | How long a tool call waits for approval in the UI before it is denied |
 | `VAF_API_URL` | `http://localhost:8000` | The REST API as seen by the UI |
 | `VAF_API_KEY` | – | A project key the UI imports on its very first start |
 | `VAF_ENV` | `production` | `development` starts uvicorn with `--reload` |
 
-Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS`, …) and the project folder
-layout are in `config.py` too; the folder names are not meant to be changed.
+Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS`, …; a change needs a
+*Rebuild* of the index) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
 
 ### Model aliases
 

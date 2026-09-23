@@ -12,7 +12,8 @@ developer's.
 | **Concepts** | |
 | [Flows](concepts/flows.md): steps, templates, declared inputs, review steps, runs | written |
 | [Tools](concepts/tools.md): the tools, approvals, safety rules, sub-agents | written |
-| Projects, agents, tasks, skills, knowledge | planned |
+| [Knowledge](concepts/knowledge.md): documents for the agents, indexing, search, the Knowledge view | written |
+| Projects, agents, tasks, skills | planned |
 | **Reference** | |
 | [The `vaf` command](reference/cli.md): run flows from a terminal or cron | written |
 | [Configuration](reference/configuration.md): app settings, project `.env`, model aliases | written |
@@ -31,6 +32,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-23**
+- Knowledge view: the files of `knowledge/` with their index status,
+  *Update index* (only new and changed files; deleted ones leave the index)
+  and *Rebuild* with progress, the chunks of a file, and a search
+  playground showing why a chunk was found (meaning and keyword rank);
+  `vaf knowledge reindex` skips unchanged files too (`--force` for all).
+  New page [knowledge](concepts/knowledge.md).
 - Dashboard: what waits for you (review steps, approvals), runs and chats
   of the last days (also from `vaf`/cron) with filters, retry for failed
   flow runs, model usage per agent; a badge in the sidebar counts what
