@@ -410,6 +410,7 @@ def imap_move_email(
         "Adds or removes an IMAP flag (\\Seen, \\Answered, \\Flagged, \\Draft, \\Deleted) "
         "on one email. Setting \\Deleted needs a person's approval."
     ),
+    approval_note="when it sets the \\Deleted flag",
     requires_approval=lambda args: str(args.get("flag", "")).lower() == "\\deleted"
     and str(args.get("action", "add")).lower() == "add",
 )

@@ -72,6 +72,7 @@ $ echo $?
 | `vaf flow runs [<flow>]` | Recent runs: time, status, flow, session, run id, error |
 | `vaf knowledge reindex` | (Re)indexes the project's `knowledge/` folder or one sub-folder |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones |
+| `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
 
 `<flow>` is the flow's id: its file name in `flows/` without `.md`.
 

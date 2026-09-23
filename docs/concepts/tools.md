@@ -21,6 +21,9 @@ much for an agent that reads untrusted mail.
 
 ## The tools
 
+Every tool with its parameters, approval rule and settings:
+[tool reference](../reference/tools.md) (or `vaf tools <name>` in a terminal).
+
 | Area | Tools |
 |---|---|
 | Mail (IMAP) | `imap_read_emails` (search with IMAP criteria), `imap_list_folders`, `imap_create_folder`, `imap_move_email`, `imap_set_flags`, `imap_delete_email`, `imap_download_attachments` |

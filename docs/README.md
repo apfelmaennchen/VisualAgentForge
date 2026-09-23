@@ -15,6 +15,7 @@ developer's.
 | **Reference** | |
 | [The `vaf` command](reference/cli.md): run flows from a terminal or cron | written |
 | [Configuration](reference/configuration.md): app settings, project `.env`, model aliases | written |
+| [Tool reference](reference/tools.md): every tool with its parameters, approval rule and settings | generated |
 | Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
 | **Guides** (task recipes, e.g. "process invoices from the inbox") | planned |
 | **Developer** (architecture, flow engine, writing tools) | planned |
@@ -29,6 +30,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-23**
+- Tool reference generated from the tools' own metadata
+  ([reference/tools.md](reference/tools.md)); `vaf tools [<tool>]` shows the
+  same in the terminal.
 - First start: the launcher checks Ollama and the configured models and
   offers to pull missing ones; `vaf setup`; a banner with *Pull* buttons and
   progress in the UI (the download continues when the page is closed).

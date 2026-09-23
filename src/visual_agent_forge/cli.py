@@ -14,6 +14,7 @@ mode), so CLI runs show up in the UI's run history.
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
     vaf knowledge reindex [--project P] [--folder F]
     vaf setup          [--yes] [--with-vision]
+    vaf tools          [<tool>] [--markdown]
 
 Exit codes of `flow run` (for cron): 0 completed, 1 failed or cancelled,
 2 not started (unknown flow, invalid inputs, check errors), 3 waiting for
@@ -412,6 +413,19 @@ async def cmd_setup(args) -> int:
     return EXIT_OK if all(results) else EXIT_FAILED
 
 
+async def cmd_tools(args) -> int:
+    from visual_agent_forge.backend.forge.tools import reference
+
+    if args.markdown:
+        sys.stdout.write(reference.render_markdown())
+        return EXIT_OK
+    try:
+        sys.stdout.write(reference.render_text(args.tool))
+    except KeyError:
+        raise CliError(f"Unknown tool '{args.tool}'. 'vaf tools' lists them.") from None
+    return EXIT_OK
+
+
 async def cmd_projects(args) -> int:
     active = _active_project_id()
     for info in _registered_projects():
@@ -467,6 +481,12 @@ def build_parser() -> argparse.ArgumentParser:
     setup.add_argument("--with-vision", action="store_true",
                        help="also pull the optional vision model (VAF_DEFAULT_VISION_MODEL)")
     setup.set_defaults(func=cmd_setup)
+
+    tools = sub.add_parser("tools", help="list tools, or show one with its parameters")
+    tools.add_argument("tool", nargs="?", help="tool name, e.g. smtp_send_email")
+    tools.add_argument("--markdown", action="store_true",
+                       help="the full reference as Markdown (docs/reference/tools.md)")
+    tools.set_defaults(func=cmd_tools)
 
     knowledge = sub.add_parser("knowledge", help="knowledge base").add_subparsers(dest="knowledge_command", required=True)
     reindex = with_project(knowledge.add_parser("reindex", help="(re)index the knowledge folder"))

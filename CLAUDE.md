@@ -12,6 +12,8 @@
   - `vaf` command → `docs/reference/cli.md`
   - settings → `docs/reference/configuration.md` (+ `config.py` or the template's `.env.example`)
   - flows → `docs/concepts/flows.md`; tools, approvals, safety rules → `docs/concepts/tools.md`
+  - a tool added or changed → regenerate `docs/reference/tools.md` with
+    `uv run vaf tools --markdown > docs/reference/tools.md` (a test checks it)
   - a dated line under "Recent changes" in `docs/README.md`
 - Roadmaps in `docs/plans/` mark finished items with ✅.
 

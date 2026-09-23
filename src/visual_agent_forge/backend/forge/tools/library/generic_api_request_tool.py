@@ -72,6 +72,7 @@ def _mask(text: str, secret: str | None) -> str:
         "Requests other than GET are approved by a person first."
     ),
     requires_approval=lambda args: str(args.get("method") or "GET").upper() != "GET",
+    approval_note="every method except GET",
 )
 def generic_api_request(
     _project: ProjectContext,

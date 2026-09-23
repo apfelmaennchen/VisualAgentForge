@@ -10,6 +10,7 @@ def ollama_tool(
     name: str | None = None,
     description: str | None = None,
     requires_approval: bool | Callable[[dict[str, Any]], bool] = False,
+    approval_note: str | None = None,
 ):
     """
     Decorator that converts a Python function into an Ollama-compatible tool.
@@ -18,6 +19,7 @@ def ollama_tool(
     requires_approval: True, or a function of the call's arguments (e.g.
     only for non-GET requests). Such calls wait for a person's approval
     (see ToolExecutor); agents can extend or waive this per tool.
+    approval_note: for a function, when it asks, in words (for the docs).
     """
     def decorator(func: Callable) -> Callable:
         tool_name = name or func.__name__
@@ -96,6 +98,7 @@ def ollama_tool(
         wrapper.get_summary = get_summary
         wrapper.format_display = lambda max_len=60: f"{tool_name} — {get_summary(max_len=max_len)}"
         wrapper.requires_approval = requires_approval
+        wrapper.approval_note = approval_note
 
         return wrapper
 
