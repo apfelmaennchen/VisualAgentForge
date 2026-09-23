@@ -12,8 +12,10 @@ from visual_agent_forge.schemas.knowledge import (
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
+    FolderRequest,
     SearchHit,
     SearchRequest,
+    UploadResult,
 )
 
 T = TypeVar("T")
@@ -27,11 +29,12 @@ class KnowledgeClient:
         self._base = f"{base_url}/api/v1/knowledge"
 
     async def _call(self, method: str, path: str, parse: Any, json: BaseModel | None = None,
-                    params: dict[str, Any] | None = None, timeout: float = 15.0) -> Result:
+                    params: dict[str, Any] | None = None, timeout: float = 15.0,
+                    **request: Any) -> Result:
         try:
             res = await self._client.request(
                 method, f"{self._base}{path}", params=params, timeout=timeout,
-                json=json.model_dump(mode="json") if json else None,
+                json=json.model_dump(mode="json") if json else None, **request,
             )
         except httpx.HTTPError as e:
             return None, f"Error connecting to backend: {e}"
@@ -42,7 +45,7 @@ class KnowledgeClient:
                 detail = res.text
             return None, str(detail)
         try:
-            return parse(res.json()), None
+            return parse(res.json() if res.content else None), None
         except ValidationError as e:
             return None, f"Unexpected response: {e}"
 
@@ -59,3 +62,21 @@ class KnowledgeClient:
     async def search(self, query: str, sub_path: str | None = None, limit: int = 5) -> Result[list[SearchHit]]:
         return await self._call("POST", "/search", _Hits.validate_python, timeout=60.0,
                                 json=SearchRequest(query=query, sub_path=sub_path or None, limit=limit))
+
+    async def upload(self, folder: str, files: list[tuple[str, bytes]]) -> Result[UploadResult]:
+        return await self._call(
+            "POST", "/files", UploadResult.model_validate, timeout=120.0,
+            data={"folder": folder},
+            files=[("files", (name, content, "application/octet-stream")) for name, content in files],
+        )
+
+    async def delete_file(self, path: str) -> str | None:
+        _, err = await self._call("DELETE", "/files", lambda _: None, params={"path": path})
+        return err
+
+    async def create_folder(self, path: str) -> Result[str]:
+        return await self._call("POST", "/folders", lambda body: body["path"], json=FolderRequest(path=path))
+
+    async def delete_folder(self, path: str) -> Result[int]:
+        return await self._call("DELETE", "/folders", lambda body: body["removed_from_index"],
+                                params={"path": path})

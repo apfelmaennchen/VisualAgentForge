@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import get_db
@@ -19,17 +21,23 @@ from visual_agent_forge.backend.services.knowledge.knowledge_service import Know
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     IngestionBusy,
     KnowledgePathError,
+    create_folder,
+    delete_file,
+    delete_folder,
     file_chunks,
     ingestion_tracker,
     knowledge_status,
+    save_uploads,
 )
 from visual_agent_forge.schemas.knowledge import (
     FileChunks,
+    FolderRequest,
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
     SearchHit,
     SearchRequest,
+    UploadResult,
 )
 
 router = APIRouter()
@@ -82,3 +90,52 @@ def search_knowledge(req: SearchRequest, db: Session = Depends(get_db)) -> list[
     except Exception as exc:  # typically: the embeddings model is not available
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Search failed: {exc}") from exc
     return [SearchHit.model_validate(row) for row in rows]
+
+
+# ---------------------------------------------------------------------------
+# Files and folders
+# ---------------------------------------------------------------------------
+
+
+def _path_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, IngestionBusy):
+        return HTTPException(status.HTTP_409_CONFLICT, detail=str(exc))
+    return HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post("/files", response_model=UploadResult, summary="Upload files into a folder of knowledge/")
+async def upload_files(
+    project: CurrentProject,
+    files: Annotated[list[UploadFile], File()],
+    folder: Annotated[str, Form()] = "",
+) -> UploadResult:
+    """Existing files are replaced; nothing is indexed yet (POST /index)."""
+    contents = [(f.filename or "", await f.read()) for f in files]
+    try:
+        return await asyncio.to_thread(save_uploads, project, folder, contents)
+    except (KnowledgePathError, IngestionBusy) as exc:
+        raise _path_error(exc) from exc
+
+
+@router.delete("/files", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a file and its index entries")
+async def remove_file(project: CurrentProject, path: str = Query(...)) -> None:
+    try:
+        await asyncio.to_thread(delete_file, project, path)
+    except (KnowledgePathError, IngestionBusy) as exc:
+        raise _path_error(exc) from exc
+
+
+@router.post("/folders", status_code=status.HTTP_201_CREATED, summary="Create a folder in knowledge/")
+async def add_folder(req: FolderRequest, project: CurrentProject) -> dict[str, str]:
+    try:
+        return {"path": await asyncio.to_thread(create_folder, project, req.path)}
+    except KnowledgePathError as exc:
+        raise _path_error(exc) from exc
+
+
+@router.delete("/folders", summary="Delete a folder with its files and their index entries")
+async def remove_folder(project: CurrentProject, path: str = Query(...)) -> dict[str, int]:
+    try:
+        return {"removed_from_index": await asyncio.to_thread(delete_folder, project, path)}
+    except (KnowledgePathError, IngestionBusy) as exc:
+        raise _path_error(exc) from exc

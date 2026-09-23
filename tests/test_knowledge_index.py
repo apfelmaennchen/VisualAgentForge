@@ -23,11 +23,18 @@ from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     KnowledgePathError,
     file_statuses,
     resolve_folder,
+    save_uploads,
 )
 from visual_agent_forge.backend.services.knowledge.knowledge_service import KnowledgeService
 from visual_agent_forge.config import settings
 from visual_agent_forge.frontend.components import knowledge_ui as view
-from visual_agent_forge.schemas.knowledge import FileChunks, IngestionState, KnowledgeStatus, SearchHit
+from visual_agent_forge.schemas.knowledge import (
+    FileChunks,
+    FolderInfo,
+    IngestionState,
+    KnowledgeStatus,
+    SearchHit,
+)
 
 DIM = settings.DEFAULT_EMBEDDINGS_DIM
 
@@ -250,8 +257,13 @@ def test_endpoint_errors(app):
 
 
 def test_view_helpers():
-    assert view.folder_options(["contracts", "contracts/2026"]) == {
-        "": "knowledge/ (all)", "contracts": "contracts/", "contracts/2026": "contracts/2026/"}
+    tree = view.folder_tree([FolderInfo(path="", files=5, pending=1), FolderInfo(path="contracts", files=3),
+                             FolderInfo(path="contracts/2026", files=1, pending=1), FolderInfo(path="notes")])
+    assert tree == [{"id": "/", "label": "knowledge · 5 · 1 to index", "children": [
+        {"id": "contracts", "label": "contracts · 3", "children": [
+            {"id": "contracts/2026", "label": "2026 · 1 · 1 to index", "children": []}]},
+        {"id": "notes", "label": "notes · 0", "children": []}]}]
+    assert view.breadcrumb("") == "knowledge/" and view.breadcrumb("a/b") == "knowledge/a/b/"
     assert view.short_path("contracts/2026/a.pdf", "contracts") == "2026/a.pdf"
     assert view.short_path("contracts/a.pdf", "") == "contracts/a.pdf"
     both = SearchHit(chunk_id=1, file_path="a.md", content="x", rrf_score=0.0323, distance=0.41,
@@ -262,3 +274,56 @@ def test_view_helpers():
     state = IngestionState(folder="contracts", indexed=3, skipped=2, removed=1, errors=["x"])
     assert view.ingestion_summary(state) == "knowledge/contracts: 3 indexed · 2 unchanged · 1 removed · 1 failed"
     assert view.approx_tokens("a" * 400) == 100
+
+
+# --- files and folders --------------------------------------------------------
+
+
+def test_upload_delete_and_folders(app, project):
+    base = project.knowledge_dir
+    res, _ = call(app, "POST", "/api/v1/knowledge/files", data={"folder": "contracts"},
+                  files=[("files", ("new.md", b"Fresh.", "text/markdown")),
+                         ("files", ("b.txt", b"Replaced.", "text/plain"))])
+    assert res.status_code == 200, res.text
+    assert res.json() == {"saved": ["contracts/new.md", "contracts/b.txt"], "replaced": ["contracts/b.txt"]}
+    assert (base / "contracts" / "b.txt").read_text() == "Replaced."
+
+    ingest(project)
+    res, _ = call(app, "DELETE", "/api/v1/knowledge/files", params={"path": "a.md"})
+    assert res.status_code == 204
+    assert not (base / "a.md").exists() and index_rows(project, "a.md") == (0, 0, 0)
+    assert call(app, "DELETE", "/api/v1/knowledge/files", params={"path": "a.md"})[0].status_code == 400
+
+    res, _ = call(app, "POST", "/api/v1/knowledge/folders", json={"path": "contracts/2026"})
+    assert res.status_code == 201 and res.json() == {"path": "contracts/2026"}
+    assert (base / "contracts" / "2026").is_dir()
+    assert call(app, "POST", "/api/v1/knowledge/folders", json={"path": "contracts/2026"})[0].status_code == 400
+
+    res, _ = call(app, "GET", "/api/v1/knowledge/status")
+    infos = {f["path"]: (f["files"], f["pending"]) for f in res.json()["folder_infos"]}
+    assert infos == {"": (3, 0), "contracts": (3, 0), "contracts/2026": (0, 0)}  # b.txt, logo.png, new.md
+
+    res, _ = call(app, "DELETE", "/api/v1/knowledge/folders", params={"path": "contracts"})
+    assert res.status_code == 200 and res.json() == {"removed_from_index": 2}
+    assert not (base / "contracts").exists() and index_rows(project, "contracts/new.md") == (0, 0, 0)
+
+
+@pytest.mark.parametrize("method,url,kwargs", [
+    ("POST", "/api/v1/knowledge/files", {"data": {"folder": "../x"}, "files": [("files", ("a.md", b"x"))]}),
+    ("POST", "/api/v1/knowledge/files", {"data": {"folder": ""}, "files": [("files", (".env", b"x"))]}),
+    ("DELETE", "/api/v1/knowledge/files", {"params": {"path": "../../secret.txt"}}),
+    ("DELETE", "/api/v1/knowledge/files", {"params": {"path": "contracts"}}),
+    ("POST", "/api/v1/knowledge/folders", {"json": {"path": "../outside"}}),
+    ("POST", "/api/v1/knowledge/folders", {"json": {"path": ".git"}}),
+    ("DELETE", "/api/v1/knowledge/folders", {"params": {"path": ""}}),
+    ("DELETE", "/api/v1/knowledge/folders", {"params": {"path": "../"}}),
+])
+def test_file_operations_stay_inside_the_knowledge_folder(app, project, method, url, kwargs):
+    res, _ = call(app, method, url, **kwargs)
+    assert res.status_code in (400, 404), res.text
+    assert (project.knowledge_dir / "a.md").exists() and (project.knowledge_dir / "contracts").is_dir()
+
+
+def test_upload_names_are_plain(project):
+    result = save_uploads(project, "", [("sub/dir/evil.md", b"x"), ("C:\\temp\\win.md", b"y")])
+    assert result.saved == ["evil.md", "win.md"]

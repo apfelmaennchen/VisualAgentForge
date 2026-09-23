@@ -26,11 +26,19 @@ like everything else (large binaries may belong into `.gitignore`).
 
 ## Walkthrough
 
-1. Copy files into `knowledge/` (sub-folders are fine and help to search
-   narrowly). Indexed are **.md, .txt, .pdf and .docx**; PDFs without a
-   text layer (scans) are read with OCR.
-2. Open **Knowledge** in the sidebar. The *Files* list shows every file of
-   the selected folder with its status:
+1. Open **Knowledge** in the sidebar. The **folder tree** on the right
+   (where the inspector usually is) chooses the folder the list, the index
+   buttons and the search work on; each folder shows its number of files and
+   how many still need indexing. ➕ creates a sub-folder, 🗑 deletes the
+   selected one with everything in it.
+2. **Upload** adds files to the selected folder (a file with the same name
+   is replaced) and updates the index afterwards. You can also copy files
+   into the project's `knowledge/` folder directly. Indexed are **.md,
+   .txt, .pdf and .docx**; PDFs without a text layer (scans) are read with
+   OCR. Sub-folders help to search narrowly.
+3. The *Files* list shows every file of the selected folder with its
+   status; 🗑 on a row deletes the file and takes it out of the index at
+   once:
 
    | Status | Meaning |
    |---|---|
@@ -41,14 +49,14 @@ like everything else (large binaries may belong into `.gitignore`).
    | not supported | Another file type; ignored |
    | file deleted | Still in the index, but the file is gone |
 
-3. **Update index** indexes new and changed files of the folder and removes
+4. **Update index** indexes new and changed files of the folder and removes
    deleted ones from the index; unchanged files are skipped. A bar shows
    the progress; you can leave the page meanwhile. **Rebuild** (↺) indexes
    every file again — needed after changing the embeddings model or the
    chunk size.
-4. Click a file: the inspector column shows its **chunks**, the pieces the
+5. Click a file: below the folder tree you see its **chunks**, the pieces the
    search returns, with their heading path and approximate size.
-5. **Search** runs the same search the agents' tool runs, in the selected
+6. **Search** runs the same search the agents' tool runs, in the selected
    folder. Each hit shows its score and why it was found: its rank by
    *meaning* (embeddings) and by *keywords* (full text). A hit found only by
    keywords, or only by meaning, tells you what to change — a better
@@ -82,8 +90,10 @@ Settings: [configuration](../reference/configuration.md#app-settings).
 - Code: `backend/services/knowledge/` — `ingestor.py` (convert, chunk,
   embed; skips unchanged files, removes deleted ones), `markdown_chunker.py`,
   `knowledge_service.py` (hybrid search), `knowledge_status.py` (file status,
-  indexing runs with progress). API: `/api/v1/knowledge/status`, `/index`,
-  `/chunks`, `/search`; contracts in `schemas/knowledge.py`; view:
+  indexing runs with progress, upload, delete, folders). API:
+  `/api/v1/knowledge/status`, `/index`, `/chunks`, `/search`, `/files`
+  (upload, delete), `/folders` (create, delete); deleting waits for a
+  running indexing run (409); contracts in `schemas/knowledge.py`; view:
   `frontend/components/knowledge_ui.py`.
 - Storage, in the project database (`.forge/db/forge.db`): `chunks`, the
   full-text table `chunks_fts`, the vector table `vec_chunks` (sqlite-vec,

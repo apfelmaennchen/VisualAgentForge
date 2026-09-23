@@ -4,8 +4,11 @@ Visual Agent Forge - Knowledge view
 The project's knowledge base (files in knowledge/, indexed for the agents'
 knowledge_search tool):
 
-- Files: every file of a folder with its index status, (re)indexing with
-  progress; the chunks of a file open in the inspector column.
+- Files: every file of a folder with its index status, upload and delete,
+  (re)indexing with progress.
+- The inspector column: the folder tree (selects the folder the list,
+  indexing and search work on; new and delete folder) and the chunks of a
+  file.
 - Search: the same hybrid search the agents use, with the rank of both
   halves (meaning/vector and keywords/full text) per hit, to see why a
   chunk was found or not.
@@ -19,7 +22,9 @@ from nicegui import ui
 
 from visual_agent_forge.frontend.components.dashboard import ago, plural, size
 from visual_agent_forge.schemas.knowledge import (
+    SUPPORTED_SUFFIXES,
     FileChunks,
+    FolderInfo,
     KnowledgeFileInfo,
     KnowledgeStatus,
     SearchHit,
@@ -51,8 +56,32 @@ def approx_tokens(text: str) -> int:
     return max(1, round(len(text) / 4))
 
 
-def folder_options(folders: list[str]) -> dict[str, str]:
-    return {"": "knowledge/ (all)", **{f: f"{f}/" for f in folders}}
+ROOT_KEY = "/"  # the tree's key of knowledge/ itself (an empty key does not select)
+
+
+def folder_label(info: FolderInfo) -> str:
+    name = "knowledge" if not info.path else info.path.rsplit("/", 1)[-1]
+    label = f"{name} · {info.files}"
+    return label + (f" · {info.pending} to index" if info.pending else "")
+
+
+def folder_tree(infos: list[FolderInfo]) -> list[dict[str, Any]]:
+    """Nested nodes for ui.tree: knowledge/ with its sub-folders."""
+    nodes: dict[str, dict[str, Any]] = {}
+    root: dict[str, Any] | None = None
+    for info in sorted(infos, key=lambda i: i.path):
+        node = {"id": info.path or ROOT_KEY, "label": folder_label(info), "children": []}
+        nodes[info.path] = node
+        if not info.path:
+            root = node
+        else:
+            parent = info.path.rsplit("/", 1)[0] if "/" in info.path else ""
+            nodes.get(parent, root or node)["children"].append(node)
+    return [root] if root else []
+
+
+def breadcrumb(folder: str) -> str:
+    return "knowledge/" + (f"{folder}/" if folder else "")
 
 
 def short_path(path: str, folder: str) -> str:
@@ -91,7 +120,10 @@ class KnowledgeUI:
         self.open_file: str | None = None
         self.open_chunk: int | None = None
 
-        self.folder_select: ui.select | None = None
+        self.folder_label: ui.label | None = None
+        self.tree: ui.tree | None = None
+        self.tree_box: ui.column | None = None
+        self._tree_json: str | None = None
         self.progress_box: ui.column | None = None
         self.files_box: ui.column | None = None
         self.search_box: ui.column | None = None
@@ -113,9 +145,14 @@ class KnowledgeUI:
             ):
                 ui.toggle({"files": "Files", "search": "Search"}, value=self.mode,
                           on_change=self._on_mode).props("dense no-caps toggle-color=primary").classes("flex-none")
-                self.folder_select = ui.select(
-                    folder_options([]), value=self.folder, label="Folder", on_change=self._on_folder
-                ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[140px]")
+                with ui.row().classes("flex-1 min-w-0 items-center gap-1 no-wrap"):
+                    ui.icon("folder_open", color="grey-7").classes("text-lg flex-none")
+                    self.folder_label = ui.label(breadcrumb(self.folder)).classes(
+                        "text-sm text-slate-700 truncate"
+                    ).tooltip("Choose the folder in the folder tree on the right")
+                ui.button("Upload", icon="upload", on_click=self._upload_dialog).props(
+                    "dense no-caps outline color=primary"
+                ).tooltip("Add files to this folder")
                 ui.button("Update index", icon="sync", on_click=lambda: self.start_indexing(False)).props(
                     "dense no-caps color=primary"
                 ).tooltip("Index new and changed files of the folder, remove deleted ones")
@@ -159,6 +196,18 @@ class KnowledgeUI:
         if self.side is not None:
             with self.side:
                 with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                    ui.icon("account_tree", color="primary").classes("text-xl")
+                    ui.label("FOLDERS").classes("text-xs font-bold text-slate-600 flex-1")
+                    ui.button(icon="create_new_folder", on_click=self._new_folder_dialog).props(
+                        "flat round dense size=sm color=primary"
+                    ).tooltip("New folder in the selected one")
+                    ui.button(icon="folder_delete", on_click=self._delete_folder_dialog).props(
+                        "flat round dense size=sm color=negative"
+                    ).tooltip("Delete the selected folder")
+                self.tree_box = ui.column().classes(
+                    "w-full max-h-[35%] overflow-y-auto gap-0 flex-none border-b border-slate-200 pb-2"
+                )
+                with ui.row().classes("w-full items-center gap-2 no-wrap"):
                     ui.icon("segment", color="primary").classes("text-xl")
                     ui.label("CHUNKS").classes("text-xs font-bold text-slate-600")
                 self.chunks_box = ui.column().classes("w-full flex-1 overflow-y-auto gap-2 items-stretch no-wrap")
@@ -190,7 +239,7 @@ class KnowledgeUI:
             if force:
                 ui.notify(f"Knowledge: {err}", color="warning")
             if err and "does not exist" in err and self.folder:
-                self.folder = ""  # the folder was deleted meanwhile
+                await self.select_folder("")  # the folder was deleted meanwhile
             return
         running = bool(status.ingestion and status.ingestion.running)
         if self.timer:
@@ -210,12 +259,21 @@ class KnowledgeUI:
         self._render_progress()
         self._render_files()
 
-    async def _on_folder(self, e: Any) -> None:
-        folder = e.value or ""
+    async def _on_tree_select(self, e: Any) -> None:
+        if e.value is None:
+            # Clicking the selected folder again would clear the selection
+            if self.tree:
+                self.tree.select(self.folder or ROOT_KEY)
+            return
+        await self.select_folder("" if e.value == ROOT_KEY else e.value)
+
+    async def select_folder(self, folder: str) -> None:
         if folder == self.folder:
             return
         self.folder = folder
         self.status_filter = None
+        if self.folder_label:
+            self.folder_label.set_text(breadcrumb(folder))
         await self.refresh(force=True)
 
     def _on_mode(self, e: Any) -> None:
@@ -254,6 +312,119 @@ class KnowledgeUI:
         if confirmed:
             await self.start_indexing(True)
 
+    # --- files and folders ---------------------------------------------------
+
+    async def _upload_dialog(self) -> None:
+        saved: list[str] = []
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 w-[460px] max-w-full"):
+            ui.label(f"Upload to {breadcrumb(self.folder)}").classes("text-sm font-bold")
+            ui.label(
+                f"Indexed are {', '.join(SUPPORTED_SUFFIXES)}; other files are kept but not searched. "
+                "A file with the same name is replaced."
+            ).classes("text-xs text-slate-500")
+
+            async def handle(e: Any) -> None:
+                content = await e.file.read()
+                result, err = await self.api_client.knowledge.upload(self.folder, [(e.file.name, content)])
+                if err or result is None:
+                    ui.notify(f"{e.file.name}: {err}", color="negative")
+                    return
+                saved.extend(result.saved)
+                note = " (replaced)" if result.replaced else ""
+                with done_box:
+                    ui.label(f"✔ {result.saved[0]}{note}").classes("text-xs text-slate-700")
+
+            ui.upload(multiple=True, auto_upload=True, on_upload=handle,
+                      label="Drop files here or click +").props("flat bordered").classes("w-full")
+            done_box = ui.column().classes("w-full gap-0 max-h-40 overflow-y-auto")
+            index_after = ui.checkbox("Update the index afterwards", value=True)
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Done", on_click=lambda: dialog.submit(True)).props("color=primary")
+        await dialog
+        dialog.delete()
+        if saved:
+            await self.refresh(force=True)
+            if index_after.value:
+                await self.start_indexing(False)
+
+    async def _delete_file_dialog(self, info: KnowledgeFileInfo) -> None:
+        gone = info.status == "missing"
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[420px]"):
+            ui.label(f"{'Remove' if gone else 'Delete'} {info.path}?").classes("text-sm font-bold")
+            ui.label(
+                "The file is already gone; its chunks leave the index." if gone else
+                "The file is deleted from the knowledge folder and its chunks leave the index. "
+                "It stays in the project's git history if it was committed."
+            ).classes("text-xs text-slate-600")
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
+                ui.button("Delete", icon="delete", on_click=lambda: dialog.submit(True)).props("color=negative")
+        confirmed = await dialog
+        dialog.delete()
+        if not confirmed:
+            return
+        err = await self.api_client.knowledge.delete_file(info.path)
+        if err:
+            ui.notify(err, color="negative")
+            return
+        ui.notify(f"Deleted {info.path}.", color="positive")
+        if self.open_file == info.path:
+            self.open_file = None
+            if self.chunks_box:
+                self.chunks_box.clear()
+        await self.refresh(force=True)
+
+    async def _new_folder_dialog(self) -> None:
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[340px]"):
+            ui.label(f"New folder in {breadcrumb(self.folder)}").classes("text-sm font-bold")
+            name = ui.input("Name", placeholder="e.g. contracts").props("dense outlined autofocus").on(
+                "keydown.enter", lambda: dialog.submit(name.value)
+            )
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
+                ui.button("Create", on_click=lambda: dialog.submit(name.value)).props("color=primary")
+        value = await dialog
+        dialog.delete()
+        value = (value or "").strip().strip("/")
+        if not value:
+            return
+        path, err = await self.api_client.knowledge.create_folder(
+            f"{self.folder}/{value}" if self.folder else value
+        )
+        if err:
+            ui.notify(err, color="negative")
+            return
+        await self.select_folder(path)
+
+    async def _delete_folder_dialog(self) -> None:
+        if not self.folder:
+            ui.notify("Select a sub-folder first; knowledge/ itself stays.", color="info")
+            return
+        count = self.status.counts.files if self.status else 0
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[420px]"):
+            ui.label(f"Delete {breadcrumb(self.folder)}?").classes("text-sm font-bold")
+            ui.label(
+                f"The folder with its sub-folders and {plural(count, 'file')} is deleted and "
+                "leaves the index."
+            ).classes("text-xs text-slate-600")
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
+                ui.button("Delete folder", icon="folder_delete", on_click=lambda: dialog.submit(True)).props(
+                    "color=negative"
+                )
+        confirmed = await dialog
+        dialog.delete()
+        if not confirmed:
+            return
+        folder = self.folder
+        _, err = await self.api_client.knowledge.delete_folder(folder)
+        if err:
+            ui.notify(err, color="negative")
+            return
+        ui.notify(f"Deleted {breadcrumb(folder)}.", color="positive")
+        parent = folder.rsplit("/", 1)[0] if "/" in folder else ""
+        await self.select_folder(parent)
+
     async def search(self) -> None:
         query = (self.query_input.value or "").strip() if self.query_input else ""
         if not query:
@@ -287,10 +458,20 @@ class KnowledgeUI:
     # --- rendering ---------------------------------------------------------
 
     def _render_folders(self) -> None:
-        if self.folder_select and self.status:
-            options = folder_options(self.status.folders)
-            if options != self.folder_select.options:
-                self.folder_select.set_options(options, value=self.folder)
+        if self.tree_box is None or not self.status:
+            return
+        nodes = folder_tree(self.status.folder_infos)
+        as_json = repr(nodes)
+        if as_json == self._tree_json and self.tree is not None:
+            return
+        self._tree_json = as_json
+        self.tree_box.clear()
+        with self.tree_box:
+            self.tree = ui.tree(nodes, on_select=self._on_tree_select).props(
+                "dense no-transition selected-color=primary"
+            ).classes("w-full text-sm")
+            self.tree.expand()
+            self.tree.select(self.folder or ROOT_KEY)
 
     def _render_progress(self) -> None:
         state = self.status.ingestion if self.status else None
@@ -349,8 +530,8 @@ class KnowledgeUI:
         with self.list_box:
             if not self.status.files:
                 ui.label(
-                    "No files here yet. Put documents into the project's knowledge/ folder "
-                    "(.md, .txt, .pdf, .docx) and press 'Update index'."
+                    "No files here yet. Add documents (.md, .txt, .pdf, .docx) with 'Upload', "
+                    "or copy them into this folder and press 'Update index'."
                 ).classes("text-xs text-slate-500 p-2")
             for info in files:
                 self._file_row(info)
@@ -382,6 +563,10 @@ class KnowledgeUI:
             ui.label(ago(info.indexed_at) if info.indexed_at else "").classes(
                 "text-xs text-slate-500 w-20 flex-none text-right whitespace-nowrap"
             ).tooltip("indexed")
+            ui.button(icon="delete_outline").props("flat round dense size=sm color=grey-6").tooltip(
+                "Delete the file and its index entries" if info.status != "missing"
+                else "Remove from the index"
+            ).on("click.stop", lambda i=info: self._delete_file_dialog(i))
         if clickable:
             row.on("click", lambda p=info.path: self.show_chunks(p))
 

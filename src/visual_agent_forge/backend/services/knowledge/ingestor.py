@@ -30,6 +30,25 @@ class IngestResult:
     errors: list[str] = field(default_factory=list)
 
 
+def delete_chunks(db: Session, rel_path: str) -> int:
+    """Removes a file's chunks from the three index tables (no commit)."""
+    ids = [c.id for c in db.query(ChunkModel.id).filter(ChunkModel.file_path == rel_path).all()]
+    if not ids:
+        return 0
+    db.query(ChunkModel).filter(ChunkModel.id.in_(ids)).delete(synchronize_session=False)
+    params = [{"id": cid} for cid in ids]
+    conn = db.connection()
+    conn.execute(text("DELETE FROM vec_chunks WHERE chunk_id = :id"), params)
+    conn.execute(text("DELETE FROM chunks_fts WHERE rowid = :id"), params)
+    return len(ids)
+
+
+def forget_file(db: Session, rel_path: str) -> None:
+    """Removes a file from the index: its chunks and its record (no commit)."""
+    delete_chunks(db, rel_path)
+    db.query(KnowledgeFile).filter(KnowledgeFile.file_path == rel_path).delete()
+
+
 class KnowledgeIngestor:
     def __init__(
         self,
@@ -176,15 +195,7 @@ class KnowledgeIngestor:
         self.db.add(record)
 
     def _delete_chunks(self, rel_path: str) -> int:
-        ids = [c.id for c in self.db.query(ChunkModel.id).filter(ChunkModel.file_path == rel_path).all()]
-        if not ids:
-            return 0
-        self.db.query(ChunkModel).filter(ChunkModel.id.in_(ids)).delete(synchronize_session=False)
-        params = [{"id": cid} for cid in ids]
-        conn = self.db.connection()
-        conn.execute(text("DELETE FROM vec_chunks WHERE chunk_id = :id"), params)
-        conn.execute(text("DELETE FROM chunks_fts WHERE rowid = :id"), params)
-        return len(ids)
+        return delete_chunks(self.db, rel_path)
 
     def _remove_missing(self, base_path: Path, sub_path: str | None) -> int:
         """Removes files from the index that are no longer on disk (within
@@ -198,8 +209,7 @@ class KnowledgeIngestor:
                 continue
             if (base_path / rel_path).is_file():
                 continue
-            self._delete_chunks(rel_path)
-            self.db.query(KnowledgeFile).filter(KnowledgeFile.file_path == rel_path).delete()
+            forget_file(self.db, rel_path)
             removed += 1
         self.db.commit()
         return removed

@@ -58,9 +58,19 @@ class IngestionState(BaseModel):
     finished_at: datetime | None = None
 
 
+class FolderInfo(BaseModel):
+    """A folder of knowledge/ ('' is the folder itself) with the files in it
+    and its sub-folders."""
+
+    path: str
+    files: int = 0
+    pending: int = Field(default=0, description="Files an index update would change (new, changed, failed, deleted)")
+
+
 class KnowledgeStatus(BaseModel):
     folder: str = ""
     folders: list[str] = Field(default_factory=list, description="All sub-folders, e.g. 'contracts/2026'")
+    folder_infos: list[FolderInfo] = Field(default_factory=list, description="knowledge/ and every sub-folder")
     files: list[KnowledgeFileInfo] = Field(default_factory=list)
     counts: KnowledgeCounts = Field(default_factory=KnowledgeCounts)
     ingestion: IngestionState | None = None
@@ -104,3 +114,12 @@ class SearchHit(BaseModel):
     distance: float | None = None
     rank_vec: int | None = None
     rank_fts: int | None = None
+
+
+class FolderRequest(BaseModel):
+    path: str = Field(..., description="New folder relative to knowledge/, e.g. 'contracts/2026'")
+
+
+class UploadResult(BaseModel):
+    saved: list[str] = Field(default_factory=list, description="Paths relative to knowledge/")
+    replaced: list[str] = Field(default_factory=list, description="Of those, files that existed before")

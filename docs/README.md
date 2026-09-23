@@ -37,7 +37,8 @@ Newest first. Details are in the pages above and in the git log.
   and *Rebuild* with progress, the chunks of a file, and a search
   playground showing why a chunk was found (meaning and keyword rank);
   `vaf knowledge reindex` skips unchanged files too (`--force` for all).
-  New page [knowledge](concepts/knowledge.md).
+  Upload and delete files, a folder tree (with new/delete folder) in the
+  inspector column. New page [knowledge](concepts/knowledge.md).
 - Dashboard: what waits for you (review steps, approvals), runs and chats
   of the last days (also from `vaf`/cron) with filters, retry for failed
   flow runs, model usage per agent; a badge in the sidebar counts what
