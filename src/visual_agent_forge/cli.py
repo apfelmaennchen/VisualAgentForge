@@ -400,7 +400,8 @@ async def cmd_projects(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="vaf", description="Visual Agent Forge without the UI.")
-    parser.add_argument("-v", "--verbose", action="store_true", help="log to stderr")
+    parser.add_argument("-v", "--verbose", action="store_true",
+                        help="log info messages to stderr (put it before the command: vaf -v flow run ...)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     def with_project(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
@@ -411,18 +412,18 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--input", "-i", action="append", metavar="KEY=VALUE", help="flow input (repeatable)")
         p.add_argument("--inputs-file", metavar="FILE", help="JSON object with flow inputs")
 
-    with_project(sub.add_parser("projects", help="list projects")).set_defaults(func=cmd_projects)
+    sub.add_parser("projects", help="list projects (* = active in the UI)").set_defaults(func=cmd_projects)
 
     flow = sub.add_parser("flow", help="run and inspect flows").add_subparsers(dest="flow_command", required=True)
     with_project(flow.add_parser("list", help="list flows and their inputs")).set_defaults(func=cmd_flow_list)
 
     check = with_project(flow.add_parser("check", help="consistency check (no LLM calls)"))
-    check.add_argument("flow")
+    check.add_argument("flow", help="flow id: the file name in flows/ without .md")
     with_inputs(check)
     check.set_defaults(func=cmd_flow_check)
 
     run = with_project(flow.add_parser("run", help="run a flow and wait for the end"))
-    run.add_argument("flow")
+    run.add_argument("flow", help="flow id: the file name in flows/ without .md")
     run.add_argument("--session", "-s", help="session to run in (default: a new one)")
     with_inputs(run)
     run.add_argument("--skip-checks", action="store_true", help="start despite check errors")
@@ -430,9 +431,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.set_defaults(func=cmd_flow_run)
 
     runs = with_project(flow.add_parser("runs", help="recent runs"))
-    runs.add_argument("flow", nargs="?")
-    runs.add_argument("--status", choices=["running", "paused", "awaiting_input", "completed", "failed", "cancelled"])
-    runs.add_argument("--limit", type=int, default=20)
+    runs.add_argument("flow", nargs="?", help="only runs of this flow")
+    runs.add_argument("--status", choices=["running", "paused", "awaiting_input", "completed", "failed", "cancelled"],
+                      help="only runs with this status")
+    runs.add_argument("--limit", type=int, default=20, help="number of runs (default 20)")
     runs.set_defaults(func=cmd_flow_runs)
 
     knowledge = sub.add_parser("knowledge", help="knowledge base").add_subparsers(dest="knowledge_command", required=True)

@@ -33,7 +33,7 @@ steps:
 ---
 
 ### Visual Agent Forge - example workflow
-This workflow demonstrates input and variable handling as well as cli and python inline scrips.
+This workflow demonstrates input and variable handling as well as CLI and Python inline scripts.
 
 ### Inline Python Scripts
 

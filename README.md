@@ -235,6 +235,15 @@ main agent local and let it hand one prompt to a cloud agent via
 
 ---
 
+## Documentation
+
+[`docs/`](docs/README.md): [flows](docs/concepts/flows.md),
+[tools and approvals](docs/concepts/tools.md),
+[the `vaf` command](docs/reference/cli.md),
+[configuration](docs/reference/configuration.md), and what changed recently.
+
+---
+
 ## Status and roadmap
 
 VAF is young (0.x) and moving fast. Coming next: a dashboard for jobs and

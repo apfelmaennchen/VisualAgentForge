@@ -1,0 +1,58 @@
+# Visual Agent Forge documentation
+
+Start with the [project README](../README.md) for what VAF is and the
+quickstart. The pages here go into detail, from the user's view to the
+developer's.
+
+## Pages
+
+| Page | Status |
+|---|---|
+| **Concepts** | |
+| [Flows](concepts/flows.md): steps, templates, declared inputs, review steps, runs | written |
+| [Tools](concepts/tools.md): the tools, approvals, safety rules, sub-agents | written |
+| Projects, agents, tasks, skills, knowledge | planned |
+| **Reference** | |
+| [The `vaf` command](reference/cli.md): run flows from a terminal or cron | written |
+| [Configuration](reference/configuration.md): app settings, project `.env`, model aliases | written |
+| Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
+| **Guides** (task recipes, e.g. "process invoices from the inbox") | planned |
+| **Developer** (architecture, flow engine, writing tools) | planned |
+| [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md) | kept current |
+
+Each page follows the same order: a one-sentence pitch with an example,
+when to use it, a walkthrough, the reference, and "under the hood" for
+developers.
+
+## Recent changes
+
+Newest first. Details are in the pages above and in the git log.
+
+**2026-09-23**
+- `vaf` command: `flow run/check/list/runs`, `knowledge reindex`, exit codes
+  for cron, approvals in the terminal or rejected when unattended.
+- Declared flow inputs: `inputs:` in the flow file, typed start form,
+  checked at run start and by the consistency check; *Declare from steps*
+  in the editor; new input/form type `list`.
+- Knowledge search: the full-text half now searches the words of a question
+  (it used to search the whole question as one phrase).
+- Model aliases `model: default` / `default-vision`; the example agents use
+  them.
+- Images passed to a (sub-)agent reach the model; image names in a
+  sub-agent prompt are attached.
+- Sub-agents work with their caller's files; the chat shows a flow's
+  running agent steps live.
+- Configuration in one place (`config.py`, `VAF_*`), `.env.example` and
+  `.gitignore` in new projects.
+- Web tools reach public hosts only (`ALLOW_PRIVATE_HOSTS` for exceptions);
+  project list endpoint removed; no `.env` values in `/projects/resolve`.
+- Project selector in the sidebar (create, add by API key, switch).
+- Create agents/tasks from their selectors, delete agents/tasks/flows in
+  the inspector.
+
+## Keeping the docs current
+
+Docs change together with the code they describe: a change to the `vaf`
+command updates `reference/cli.md`, a new setting goes into
+`reference/configuration.md` (and `.env.example` or `config.py`), and every
+user-visible change gets a line under *Recent changes*.
