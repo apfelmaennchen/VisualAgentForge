@@ -97,7 +97,9 @@ class AgentInspectorEditor:
         """Renders the top bar containing action buttons."""
         with ui.row().classes(
                 'w-full items-center justify-between pb-2 mb-3 border-b border-slate-200 flex-none h-[42px]'):
-            ui.label('WORKBENCH INSPECTOR').classes('text-xs font-bold text-slate-400 tracking-wider')
+            with ui.row().classes('items-center gap-2'):
+                ui.label('AGENT').classes('text-xs font-bold text-slate-400 tracking-wider')
+                ui.label(f'agents/{filename}').classes('text-[10px] font-mono text-slate-400')
 
             with ui.row().classes('items-center gap-1'):
                 ui.button(

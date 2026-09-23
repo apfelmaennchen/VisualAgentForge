@@ -87,7 +87,7 @@ class TaskInspectorEditor:
         ):
             with ui.row().classes("items-center gap-2"):
                 ui.label("TASK").classes("text-xs font-bold text-slate-400 tracking-wider")
-                ui.label(filename).classes("text-[10px] font-mono text-slate-400")
+                ui.label(f"tasks/{filename}").classes("text-[10px] font-mono text-slate-400")
             with ui.row().classes("items-center gap-1"):
                 ui.button("Save", icon="save", on_click=lambda: self.save(filename)).props(
                     "dense flat color=primary"

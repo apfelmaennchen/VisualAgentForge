@@ -172,8 +172,9 @@ class FlowEditor:
         row of the flow view's top bar) so there is no extra toolbar line.
         Status on the left, actions on the right, Save as primary action."""
         with toolbar if toolbar is not None else ui.row().classes("w-full items-center gap-2"):
+            # Same disk button as in the inspectors, without the text
             self.save_button = ui.button(icon="save", on_click=self.save).props(
-                "unelevated dense round color=primary size=sm"
+                "dense flat color=primary"
             ).classes("flex-none").tooltip("Save flow")
             self.dirty_badge = ui.label("").classes("text-xs font-semibold flex-none")
             self.problems_label = ui.label("").classes("text-xs truncate min-w-0")

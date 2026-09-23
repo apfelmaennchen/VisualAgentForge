@@ -53,9 +53,9 @@ class FlowInspector:
                     ui.label("FLOW").classes("text-xs font-bold text-slate-400 tracking-wider")
                     ui.label(f"flows/{file_name}").classes("text-[10px] font-mono text-slate-400")
                 with ui.row().classes("items-center gap-1"):
-                    ui.button(icon="save", on_click=self._save).props(
-                        "flat round dense color=primary"
-                    ).tooltip("Save flow")
+                    ui.button("Save", icon="save", on_click=self._save).props(
+                        "dense flat color=primary"
+                    ).classes("text-xs font-semibold").tooltip("Save flow")
                     ui.button(
                         icon="close", on_click=lambda: container.set_visibility(False)
                     ).props("flat round dense color=grey-7").tooltip("Close panel")
