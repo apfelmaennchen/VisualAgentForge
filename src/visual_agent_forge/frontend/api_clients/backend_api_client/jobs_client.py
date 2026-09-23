@@ -82,22 +82,30 @@ class JobsClient:
         """
         url = f"{self._base_url}/api/v1/jobs/{job_id}/stream"
 
-        async with self._client.stream("GET", url, timeout=None) as response:
-            if response.status_code != 200:
-                yield ErrorEvent(
-                    message=f"Stream failed with status {response.status_code}"
-                )
-                return
+        try:
+            async with self._client.stream("GET", url, timeout=None) as response:
+                if response.status_code != 200:
+                    yield ErrorEvent(
+                        message=f"Stream failed with status {response.status_code}"
+                    )
+                    return
 
-            async for line in response.aiter_lines():
-                if not line or not line.startswith("data:"):
-                    # The backend only sends data: lines (see jobs.py
-                    # stream_job), never event: lines — empty lines and
-                    # keep-alive comments (": keep-alive") also end up here.
-                    continue
+                async for line in response.aiter_lines():
+                    if not line or not line.startswith("data:"):
+                        # The backend only sends data: lines (see jobs.py
+                        # stream_job), never event: lines — empty lines and
+                        # keep-alive comments (": keep-alive") also end up here.
+                        continue
 
-                data_str = line[5:].strip()
-                try:
-                    yield JobStreamEventAdapter.validate_json(data_str)
-                except ValidationError as exc:
-                    yield ErrorEvent(message=f"Malformed stream event: {exc}")
+                    data_str = line[5:].strip()
+                    try:
+                        yield JobStreamEventAdapter.validate_json(data_str)
+                    except ValidationError as exc:
+                        yield ErrorEvent(message=f"Malformed stream event: {exc}")
+        except httpx.HTTPError as exc:
+            # e.g. the connection broke off mid-stream: show it as a job
+            # error instead of an unhandled traceback
+            yield ErrorEvent(
+                message=f"Lost the connection to the job's live stream ({exc}). "
+                "The job may still be running; reload the session to see its result."
+            )

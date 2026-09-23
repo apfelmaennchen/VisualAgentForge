@@ -32,7 +32,13 @@ from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import 
 )
 from visual_agent_forge.backend.models import AgentJob
 from visual_agent_forge.backend.services.approval_service import approval_registry
-from visual_agent_forge.schemas.job_stream_event import ApprovalDecisionRequest, StepApproval
+from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.schemas.job_stream_event import (
+    ApprovalDecisionRequest,
+    ErrorEvent,
+    StepApproval,
+    StopEvent,
+)
 from visual_agent_forge.schemas.jobs import JobRequest, JobStartResponse
 from visual_agent_forge.backend.services.job_service import (
     RUNNING_TASKS,
@@ -236,6 +242,16 @@ async def decide_approval(
     return {"approval_id": approval_id, "status": "approved" if req.approved else "rejected"}
 
 
+def _serialize_event(event: Any) -> tuple[str, str | None]:
+    """(JSON, event type). Values without a JSON form (e.g. raw objects a
+    model client put into telemetry) are sent as text instead of failing."""
+    if isinstance(event, BaseModel):
+        event_type = getattr(event, "type", None) or getattr(event, "phase_type", None)
+        return event.model_dump_json(exclude_none=True, fallback=str), event_type
+    event_type = event.get("type") if isinstance(event, dict) else None
+    return json.dumps(jsonable_encoder(event), default=str), event_type
+
+
 @router.get("/{job_id}/stream")
 async def stream_job(
     job_id: str,
@@ -249,25 +265,24 @@ async def stream_job(
             while True:
                 try:
                     event = await asyncio.wait_for(q.get(), timeout=2.0)
-
-                    if isinstance(event, BaseModel):
-                        payload_json = event.model_dump_json(exclude_none=True)
-                        event_type = getattr(event, "type", None) or getattr(
-                            event, "phase_type", None
-                        )
-                    else:
-                        payload_json = json.dumps(jsonable_encoder(event))
-                        event_type = (
-                            event.get("type") if isinstance(event, dict) else None
-                        )
-
-                    yield f"data: {payload_json}\n\n"
-
-                    if event_type == "stop":
-                        break
-
                 except TimeoutError:
                     yield ": keep-alive\n\n"
+                    continue
+
+                try:
+                    payload_json, event_type = _serialize_event(event)
+                except Exception as exc:
+                    # Never drop the connection mid-stream: the client would
+                    # only see "peer closed connection". Report and end cleanly.
+                    logger.error(f"Job {job_id}: could not send stream event: {exc}", exc_info=True)
+                    error = ErrorEvent(message=f"The job produced data that could not be sent: {exc}")
+                    yield f"data: {error.model_dump_json()}\n\n"
+                    yield f"data: {StopEvent().model_dump_json()}\n\n"
+                    break
+
+                yield f"data: {payload_json}\n\n"
+                if event_type == "stop":
+                    break
 
         except asyncio.CancelledError:
             pass

@@ -187,9 +187,9 @@ def complete_turn_history(
 
     if telemetry is not None:
         if hasattr(telemetry, "model_dump_json"):
-            turn.telemetry_json = telemetry.model_dump_json(exclude_none=True)
+            turn.telemetry_json = telemetry.model_dump_json(exclude_none=True, fallback=str)
         elif isinstance(telemetry, dict):
-            turn.telemetry_json = json.dumps(telemetry)
+            turn.telemetry_json = json.dumps(telemetry, default=str)
         elif isinstance(telemetry, str):
             turn.telemetry_json = telemetry
 
@@ -365,9 +365,9 @@ def save_script_turn(
     telemetry_json_str = None
     if telemetry is not None:
         if hasattr(telemetry, "model_dump_json"):
-            telemetry_json_str = telemetry.model_dump_json(exclude_none=True)
+            telemetry_json_str = telemetry.model_dump_json(exclude_none=True, fallback=str)
         elif isinstance(telemetry, dict):
-            telemetry_json_str = json.dumps(telemetry)
+            telemetry_json_str = json.dumps(telemetry, default=str)
         elif isinstance(telemetry, str):
             telemetry_json_str = telemetry
 
