@@ -155,6 +155,17 @@ def task_variables(task_text: str) -> list[str]:
     return [str(v) for v in variables] if isinstance(variables, list) else []
 
 
+def task_output_fields(task_text: str) -> list[str]:
+    """Top-level fields of a task's structured result (output_schema of type
+    object), e.g. ["summary", "sentiment"]."""
+    try:
+        doc = FrontmatterDocument(task_text)
+    except FrontmatterError:
+        return []
+    properties = doc.get(["output_schema", "properties"])
+    return [str(k) for k in properties] if isinstance(properties, dict) else []
+
+
 def all_step_ids(doc: FrontmatterDocument) -> set[str]:
     ids: set[str] = set()
 
@@ -194,10 +205,17 @@ def new_step(
 _INPUT_REFERENCE = re.compile(r"\binputs\.(\w+)")
 
 
-def available_references(doc: FrontmatterDocument, step_path: StepPath) -> list[tuple[str, str]]:
+def available_references(
+    doc: FrontmatterDocument,
+    step_path: StepPath,
+    output_fields: dict[str, list[str]] | None = None,
+) -> list[tuple[str, str]]:
     """(label, expression) pairs a step can use in its inputs: flow inputs,
-    results of earlier steps in its scope, and loop variables of enclosing
-    loops. Later steps are not offered (their results do not exist yet)."""
+    results of earlier steps in its scope (plus the fields of their task's
+    output_schema, from `output_fields`: task_id -> fields), and loop
+    variables of enclosing loops. Later steps are not offered (their results
+    do not exist yet)."""
+    output_fields = output_fields or {}
     refs: list[tuple[str, str]] = []
 
     flow_inputs: list[str] = []
@@ -212,7 +230,10 @@ def available_references(doc: FrontmatterDocument, step_path: StepPath) -> list[
             break
         for earlier in steps[:index]:
             if isinstance(earlier, dict) and earlier.get("id"):
-                refs.append((f"result of {earlier['id']}", f"{{{{ steps.{earlier['id']} }}}}"))
+                step_id = earlier["id"]
+                refs.append((f"result of {step_id}", f"{{{{ steps.{step_id} }}}}"))
+                for name in output_fields.get(str(earlier.get("task_id") or ""), []):
+                    refs.append((f"{step_id} → {name}", f"{{{{ steps.{step_id}.{name} }}}}"))
         current = steps[index] if index < len(steps) else None
         if depth < len(step_path) - 1 and isinstance(current, dict):
             item_var = str(current.get("item_var") or "item")

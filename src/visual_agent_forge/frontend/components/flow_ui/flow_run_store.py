@@ -85,19 +85,23 @@ class FlowRunStore:
         inputs: dict[str, Any],
         session_id: str | None = None,
         auto_pause_after_step: bool = False,
-    ) -> tuple[str | None, str | None]:
-        response, err = await self.api_client.flows.run(
+        skip_checks: bool = False,
+    ) -> tuple[str | None, str | None, list[Any]]:
+        """Returns (execution_id, error, problems); problems are set when the
+        consistency check blocked the start."""
+        response, err, problems = await self.api_client.flows.run(
             flow_id,
             FlowRunRequest(
                 session_id=session_id,
                 inputs=inputs,
                 auto_pause_after_step=auto_pause_after_step,
+                skip_checks=skip_checks,
             ),
         )
         if err or response is None:
-            return None, err
+            return None, err, problems
         await self.attach(response.execution_id)
-        return response.execution_id, None
+        return response.execution_id, None, []
 
     async def attach(self, execution_id: str) -> None:
         """Starts following a run (no-op if already following)."""

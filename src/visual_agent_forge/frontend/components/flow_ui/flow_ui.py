@@ -242,22 +242,58 @@ class FlowUI:
 
     # --- actions -----------------------------------------------------------
 
-    async def start_run(self) -> None:
+    async def start_run(self, skip_checks: bool = False) -> None:
         if not self.flow_id:
             return
-        inputs = {k: parse_input_value(v) for k, v in self.inputs.items() if k.strip()}
-        execution_id, err = await self.store.start(
+        # Empty fields count as "not provided", so the check can flag them
+        inputs = {
+            k: parse_input_value(v)
+            for k, v in self.inputs.items()
+            if k.strip() and str(v).strip()
+        }
+        execution_id, err, problems = await self.store.start(
             self.flow_id,
             inputs,
             session_id=None if self.session_choice == NEW_SESSION else self.session_choice,
             auto_pause_after_step=bool(self.step_mode and self.step_mode.value),
+            skip_checks=skip_checks,
         )
+        if problems:
+            if await self._confirm_run_despite(problems):
+                await self.start_run(skip_checks=True)
+            return
         if err:
             ui.notify(f"Could not start flow: {err}", color="negative")
             return
         self.execution_id = None  # force re-selection
         await self._refresh_runs()
         await self._select_run(execution_id)
+
+    async def _confirm_run_despite(self, problems: list[Any]) -> bool:
+        """Shows the problems that blocked the start; nothing ran yet."""
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[560px]"):
+            with ui.row().classes("items-center gap-2"):
+                ui.icon("rule", color="negative").classes("text-2xl")
+                ui.label("The flow was not started").classes("text-sm font-bold")
+            ui.label(
+                "The check found mapping problems that would make steps fail "
+                "at runtime. Nothing was sent to the model yet."
+            ).classes("text-xs text-slate-600")
+            with ui.column().classes("w-full gap-1 max-h-72 overflow-y-auto"):
+                for problem in problems:
+                    where = f"{problem.step_id}: " if problem.step_id else ""
+                    ui.label(f"• {where}{problem.message}").classes("text-xs text-rose-700")
+            ui.label(
+                "Fix them in the inputs above or in Edit mode."
+            ).classes("text-xs text-slate-500")
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Run anyway", on_click=lambda: dialog.submit(True)).props(
+                    "flat color=negative no-caps"
+                )
+                ui.button("OK", on_click=lambda: dialog.submit(False)).props("color=primary")
+        result = await dialog
+        dialog.delete()
+        return bool(result)
 
     async def delete_run(self) -> None:
         view = self._view()
@@ -764,7 +800,7 @@ class FlowUI:
                     "items-center gap-0.5 bg-white border border-slate-300 rounded-md p-1 "
                     "shadow-xs flex-none"
                 ):
-                    self.btn_run = ui.button(icon="play_arrow", on_click=self.start_run).props(
+                    self.btn_run = ui.button(icon="play_arrow", on_click=lambda: self.start_run()).props(
                         "flat round dense color=positive size=md"
                     ).tooltip("Start a new run")
                     self.btn_pause = ui.button(icon="pause", on_click=self.toggle_pause).props(

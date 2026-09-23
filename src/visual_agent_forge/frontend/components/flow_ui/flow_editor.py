@@ -35,6 +35,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     loop_target_key,
     new_step,
     script_names,
+    task_output_fields,
     task_variables,
     validate_flow,
 )
@@ -64,7 +65,11 @@ class FlowEditor:
         self.dirty = False
         self.agents: list[str] = []
         self.tasks: list[str] = []
-        self._task_vars: dict[str, list[str]] = {}
+        # task_id -> (input_variables, output_schema fields)
+        self._task_info: dict[str, tuple[list[str], list[str]]] = {}
+        # Consistency check by the backend (debounced after every change)
+        self._server_problems: list[Any] = []
+        self._check_pending = False
         self._report = ValidationReport()
 
         self._syncing = False  # True while we push text into the source view
@@ -98,9 +103,34 @@ class FlowEditor:
         self.agents = [a.removesuffix(".md") for a in agents or []]
         tasks, _ = await self.api_client.files.list_files("tasks")
         self.tasks = [t.removesuffix(".md") for t in tasks or []]
+        for task_id in self._referenced_tasks():
+            await self._task_details(task_id)
         self.dirty = False
         self._validate()
         return None
+
+    def _referenced_tasks(self) -> list[str]:
+        found: list[str] = []
+
+        def walk(steps: Any) -> None:
+            for step in steps or []:
+                if isinstance(step, dict):
+                    task_id = step.get("task_id")
+                    if task_id and str(task_id) not in found:
+                        found.append(str(task_id))
+                    walk(step.get("steps"))
+
+        walk(self.doc.get(["steps"]))
+        return found
+
+    async def _task_details(self, task_id: str) -> tuple[list[str], list[str]] | None:
+        """input_variables and output fields of a task (cached)."""
+        if task_id not in self._task_info:
+            text, err = await self.api_client.files.download_as_text("tasks", f"{task_id}.md")
+            if err:
+                return None
+            self._task_info[task_id] = (task_variables(text or ""), task_output_fields(text or ""))
+        return self._task_info[task_id]
 
     async def save(self) -> None:
         if self._source_error:
@@ -114,10 +144,10 @@ class FlowEditor:
             return
         self.dirty = False
         self._update_toolbar()
-        problems = self._report.count
+        errors, _ = self._counts()
         ui.notify(
-            f"Saved {self.flow.file_name}" + (f" with {problems} problem(s)" if problems else ""),
-            color="warning" if problems else "positive",
+            f"Saved {self.flow.file_name}" + (f" with {errors} error(s)" if errors else ""),
+            color="warning" if errors else "positive",
         )
         if self.on_saved:
             await self.on_saved()
@@ -176,6 +206,8 @@ class FlowEditor:
                     self.cards_box = ui.column().classes("w-full gap-2 p-0 items-stretch")
 
         ui.timer(0.4, self._apply_pending_source)
+        ui.timer(0.8, self._run_server_check)
+        self._check_pending = True
         self._rebuild_cards()
         self._update_toolbar()
 
@@ -379,8 +411,10 @@ class FlowEditor:
             # Agents/tasks only from the project's files (no typos); scripts
             # may also name a CLI command
             new_value_mode="add-unique" if source == "scripts" else None,
-            on_change=lambda e, p=path, s=source: (
-                self._set_structural(p, e.value) if s in ("agents", "tasks") else self._set(p, e.value)
+            on_change=lambda e, p=path, s=source, st=step, b=base: (
+                self._on_task_selected(b, st, e.value) if s == "tasks"
+                else self._set_structural(p, e.value) if s == "agents"
+                else self._set(p, e.value)
             ),
         ).props("dense outlined options-dense").classes("min-w-[160px] flex-1 text-xs")
         if source in ("agents", "tasks"):
@@ -444,7 +478,9 @@ class FlowEditor:
     def _reference_picker(self, field: ui.input, path: StepPath) -> None:
         """Small menu next to a value field that inserts a valid reference
         (flow input, earlier step result, loop variable)."""
-        references = available_references(self.doc, path)
+        references = available_references(
+            self.doc, path, {task: info[1] for task, info in self._task_info.items()}
+        )
         with ui.button(icon="data_object").props("flat round dense size=sm color=primary") as button:
             button.tooltip("Insert a reference")
             with ui.menu().props("dense"):
@@ -533,22 +569,46 @@ class FlowEditor:
     async def _add_task_variables(self, mapping_path: list, task_id: str) -> None:
         if not self._can_edit():
             return
-        if task_id not in self._task_vars:
-            text, err = await self.api_client.files.download_as_text("tasks", f"{task_id}.md")
-            if err:
-                ui.notify(f"Could not read task '{task_id}': {err}", color="warning")
-                return
-            self._task_vars[task_id] = task_variables(text or "")
+        details = await self._task_details(task_id)
+        if details is None:
+            ui.notify(f"Could not read task '{task_id}'.", color="warning")
+            return
         mapping = self.doc.get(mapping_path) or {}
-        added = [v for v in self._task_vars[task_id] if v not in mapping]
+        added = [v for v in details[0] if v not in mapping]
         for variable in added:
             self.doc.set(mapping_path + [variable], f"{{{{ inputs.{variable} }}}}")
-        if added:
-            self._changed(structural=True)
+        # Notify before the rebuild: it deletes the button this handler runs in
         ui.notify(
             f"Added {', '.join(added)}" if added else "All task variables are already mapped",
             color="info",
         )
+        if added:
+            self._changed(structural=True)
+
+    async def _on_task_selected(self, base: list, step: dict[str, Any], task_id: str | None) -> None:
+        """Selecting a task maps its input_variables right away (as flow
+        inputs by default), so the run form gets the fields and nothing is
+        left unmapped by accident."""
+        if not self._can_edit():
+            return
+        self.doc.set(base + ["task_id"], task_id)
+        added: list[str] = []
+        if task_id:
+            details = await self._task_details(task_id)
+            if details:
+                mapping_path = base + [inputs_key(step)]
+                mapping = self.doc.get(mapping_path) or {}
+                for variable in details[0]:
+                    if variable not in mapping:
+                        self.doc.set(mapping_path + [variable], f"{{{{ inputs.{variable} }}}}")
+                        added.append(variable)
+        if added:
+            # Notify before the rebuild: it deletes the select this handler runs in
+            ui.notify(
+                f"Mapped {', '.join(added)} to flow inputs — adjust with the {{ }} picker.",
+                color="info",
+            )
+        self._changed(structural=True)
 
     def _insert_step(self, parent: StepPath, index: int, step_type: str) -> None:
         if not self._can_edit():
@@ -615,15 +675,43 @@ class FlowEditor:
     # --- validation / status -------------------------------------------------
 
     def _validate(self) -> None:
-        self._report = validate_flow(
-            self.doc, self.flow.id, agents=self.agents or None, tasks=self.tasks or None
-        )
+        # Schema problems locally (instant); file and mapping checks by the
+        # backend, debounced (agents/tasks existence included there)
+        self._report = validate_flow(self.doc, self.flow.id)
+        self._check_pending = True
+
+    async def _run_server_check(self) -> None:
+        if not self._check_pending or self._source_error:
+            return
+        self._check_pending = False
+        problems, err = await self.api_client.flows.check(self.doc.text, self.flow.id)
+        if err:
+            return  # keep the last result; a transient error is no reason to alarm
+        self._server_problems = problems or []
+        self._show_errors()
+        self._update_toolbar()
+
+    def _problems_for(self, path: StepPath) -> list[tuple[str, str]]:
+        """(severity, message) for a step path; () is the flow header."""
+        local = self._report.steps.get(path, []) if path else self._report.header
+        items = [("error", m) for m in local]
+        items += [(p.severity, p.message) for p in self._server_problems if tuple(p.step_path) == path]
+        return items
+
+    def _counts(self) -> tuple[int, int]:
+        errors = self._report.count + sum(p.severity == "error" for p in self._server_problems)
+        warnings = sum(p.severity == "warning" for p in self._server_problems)
+        return errors, warnings
 
     def _show_errors(self) -> None:
-        for path, label in self._error_labels.items():
-            label.set_text("\n".join(self._report.steps.get(path, [])))
+        targets = list(self._error_labels.items())
         if self._header_errors:
-            self._header_errors.set_text("\n".join(self._report.header))
+            targets.append(((), self._header_errors))
+        for path, label in targets:
+            items = self._problems_for(path)
+            label.set_text("\n".join(("✖ " if sev == "error" else "⚠ ") + msg for sev, msg in items))
+            color = "text-rose-600" if any(sev == "error" for sev, _ in items) else "text-amber-700"
+            label.classes(replace=f"text-xs whitespace-pre-line {color}")
 
     def _update_toolbar(self) -> None:
         if self.dirty_badge:
@@ -642,9 +730,14 @@ class FlowEditor:
         if self._source_error:
             self.problems_label.set_text(f"Source: {self._source_error}")
             self.problems_label.classes(replace=base + "text-rose-600")
-        elif self._report.count:
-            self.problems_label.set_text(f"{self._report.count} problem(s) — see the marked cards")
-            self.problems_label.classes(replace=base + "text-amber-700")
+        elif any(self._counts()):
+            errors, warnings = self._counts()
+            parts = [f"{errors} error(s)"] if errors else []
+            parts += [f"{warnings} warning(s)"] if warnings else []
+            self.problems_label.set_text(" · ".join(parts) + " — see the marked cards")
+            self.problems_label.classes(
+                replace=base + ("text-rose-600" if errors else "text-amber-700")
+            )
         else:
             self.problems_label.set_text("No problems")
             self.problems_label.classes(replace=base + "text-emerald-700")

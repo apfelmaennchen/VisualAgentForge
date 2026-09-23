@@ -81,3 +81,42 @@ def test_to_plain_is_pydantic_friendly():
     plain = FrontmatterDocument(FLOW).to_plain()
     assert plain["steps"][0]["agent_id"] == "default_agent"
     assert type(plain["steps"][0]["agent_id"]) is str
+
+
+SPACED = """---
+steps:
+  - id: a
+    inputs:
+      topic: x   # note
+
+  - id: b
+    inputs:
+      q: y
+
+  - id: c
+---
+"""
+
+
+def test_new_keys_go_before_the_blank_line_between_steps():
+    doc = FrontmatterDocument(SPACED)
+    doc.set(["steps", 0, "inputs", "lang"], "de")
+    doc.set(["steps", 1, "inputs", "more"], "{{ x }}")
+    doc.set(["steps", 1, "extra"], {"k": "v"})
+    assert doc.text == """---
+steps:
+  - id: a
+    inputs:
+      topic: x   # note
+      lang: de
+
+  - id: b
+    inputs:
+      q: y
+      more: "{{ x }}"
+    extra:
+      k: v
+
+  - id: c
+---
+"""

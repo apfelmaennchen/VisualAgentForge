@@ -19,7 +19,12 @@ from visual_agent_forge.schemas.flow_runs import (
     FlowStreamEventAdapter,
     FlowRunStatus,
 )
-from visual_agent_forge.schemas.flows import FlowInfo
+from visual_agent_forge.schemas.flows import (
+    FlowCheckRequest,
+    FlowCheckResponse,
+    FlowInfo,
+    FlowProblem,
+)
 
 T = TypeVar("T")
 Result = tuple[T | None, str | None]
@@ -73,10 +78,42 @@ class FlowsClient:
 
     # --- runs ---
 
-    async def run(self, flow_id: str, request: FlowRunRequest) -> Result[FlowRunResponse]:
-        return await self._call(
-            "POST", f"/{flow_id}/run", FlowRunResponse.model_validate, json=request
+    async def check(
+        self, text: str, flow_id: str | None = None, inputs: dict[str, Any] | None = None
+    ) -> Result[list[FlowProblem]]:
+        """Consistency check of (possibly unsaved) flow file content."""
+        response, err = await self._call(
+            "POST",
+            "/check",
+            FlowCheckResponse.model_validate,
+            json=FlowCheckRequest(text=text, flow_id=flow_id, inputs=inputs),
         )
+        return (response.problems if response else None), err
+
+    async def run(
+        self, flow_id: str, request: FlowRunRequest
+    ) -> tuple[FlowRunResponse | None, str | None, list[FlowProblem]]:
+        """Starts a run. If the consistency check blocks it, the third value
+        holds the problems (and the error text says so)."""
+        try:
+            res = await self._client.post(
+                f"{self._base}/{flow_id}/run",
+                json=request.model_dump(mode="json", exclude_none=True),
+                timeout=15.0,
+            )
+        except httpx.HTTPError as e:
+            return None, f"Error connecting to backend: {e}", []
+        if res.status_code == 422:
+            detail = res.json().get("detail")
+            if isinstance(detail, dict) and "problems" in detail:
+                problems = [FlowProblem.model_validate(p) for p in detail["problems"]]
+                return None, detail.get("message", "Flow check failed"), problems
+        if res.status_code >= 400:
+            return None, f"{res.text} ({res.status_code})", []
+        try:
+            return FlowRunResponse.model_validate(res.json()), None, []
+        except ValidationError as e:
+            return None, f"Unexpected response: {e}", []
 
     async def list_runs(
         self, flow_id: str | None = None, limit: int = 20

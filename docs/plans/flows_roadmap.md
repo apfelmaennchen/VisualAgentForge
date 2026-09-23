@@ -238,6 +238,26 @@ pub/sub, like `SessionJobStore`) → render components.
 
 ---
 
+### Variable mapping safety — done
+
+Mapping variables is the biggest pitfall of flows, and mistakes used to
+surface only at runtime (tasks render with StrictUndefined, inline scripts
+are called with fn(**inputs)), after earlier steps already spent LLM time.
+
+- Backend consistency check (`flow_check_service.py`, `POST /flows/check`):
+  task variables and prompt variables mapped, unused inputs, inline function
+  parameters, `steps.<id>` only to earlier steps in scope,
+  `steps.<id>.<field>` against the task's output_schema, flow inputs and
+  loop variables, Jinja syntax.
+- Starting a run checks first and refuses on errors (dialog lists them,
+  "Run anyway" possible); nothing is sent to the model before.
+- Editor: live check results on the cards (errors/warnings); selecting a
+  task maps its input_variables as flow inputs right away (so the run form
+  shows the fields); the reference picker offers output_schema fields of
+  earlier steps.
+
+---
+
 ## 5. Documentation workstream
 
 Docs are written **from the user to the developer**: every page starts with a

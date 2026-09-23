@@ -148,3 +148,21 @@ steps:
         "{{ company }}", "{{ loop.index }}", "{{ steps.first }}",
     ]
     assert exprs((2,)) == ["{{ inputs.topic }}", "{{ steps.a }}", "{{ steps.loop }}"]
+
+
+def test_references_offer_output_schema_fields():
+    from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
+        available_references,
+        task_output_fields,
+    )
+
+    task = "---\nname: t\noutput_schema:\n  type: object\n  properties:\n    summary: {type: string}\n    score: {type: number}\n---\nx"
+    assert task_output_fields(task) == ["summary", "score"]
+    assert task_output_fields("---\nname: t\n---\nx") == []
+
+    doc = FrontmatterDocument(
+        "---\nname: F\nsteps:\n  - id: a\n    type: agent\n    agent_id: x\n    task_id: t\n"
+        "  - id: b\n    type: script\n    script: s\n---\n"
+    )
+    exprs = [e for _, e in available_references(doc, (1,), {"t": ["summary", "score"]})]
+    assert exprs == ["{{ steps.a }}", "{{ steps.a.summary }}", "{{ steps.a.score }}"]

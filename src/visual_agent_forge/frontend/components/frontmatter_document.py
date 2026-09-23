@@ -16,6 +16,8 @@ from collections.abc import Sequence
 from typing import Any
 
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
+from ruamel.yaml.error import CommentMark
+from ruamel.yaml.tokens import CommentToken
 from ruamel.yaml.error import YAMLError
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString, ScalarString
 
@@ -94,6 +96,7 @@ class FrontmatterDocument:
         parent = self._container(path[:-1], create=True)
         key = path[-1]
         old = _get_child(parent, key)
+        is_new_key = old is _MISSING and isinstance(parent, CommentedMap) and len(parent) > 0
         if isinstance(value, str) and not isinstance(value, ScalarString):
             if isinstance(old, ScalarString):
                 value = type(old)(value)
@@ -101,7 +104,12 @@ class FrontmatterDocument:
                 # Template expressions are written "{{ like this }}", as in
                 # the hand-written flow files
                 value = DoubleQuotedScalarString(value)
+        # A blank line that separated this mapping from what follows is stored
+        # on its last entry; an appended key must go before it, not after.
+        blank_lines = _take_trailing_blank_lines(parent) if is_new_key else None
         parent[key] = _to_commented(value)
+        if blank_lines:
+            _attach_trailing_blank_lines(parent, key, blank_lines)
         self.version += 1
 
     def delete(self, path: Path) -> None:
@@ -174,6 +182,40 @@ class FrontmatterDocument:
         seq = CommentedSeq()
         self.set(path, seq)
         return self.get(path)
+
+
+def _take_trailing_blank_lines(node: Any) -> str | None:
+    """Removes the blank lines that trail the last entry of a mapping (looking
+    into nested last entries) and returns them; inline comments stay."""
+    if isinstance(node, CommentedMap) and node:
+        last = list(node.keys())[-1]
+        slot = node.ca.items.get(last)
+        token = slot[2] if slot and len(slot) > 2 else None
+        if token is not None:
+            head, _, rest = token.value.partition("\n")
+            if rest and not rest.strip():
+                if head.strip():
+                    token.value = head + "\n"  # keep "# inline comment"
+                else:
+                    slot[2] = None
+                return rest
+            return None
+        return _take_trailing_blank_lines(node[last])
+    if isinstance(node, CommentedSeq) and node:
+        return _take_trailing_blank_lines(node[-1])
+    return None
+
+
+def _attach_trailing_blank_lines(parent: CommentedMap, key: Any, blank_lines: str) -> None:
+    value = parent[key]
+    if isinstance(value, CommentedMap) and value:
+        _attach_trailing_blank_lines(value, list(value.keys())[-1], blank_lines)
+        return
+    if isinstance(value, CommentedSeq) and value and isinstance(value[-1], CommentedMap):
+        last = value[-1]
+        _attach_trailing_blank_lines(last, list(last.keys())[-1], blank_lines)
+        return
+    parent.ca.items[key] = [None, None, CommentToken("\n" + blank_lines, CommentMark(0), None), None]
 
 
 def _get_child(node: Any, key: str | int) -> Any:
