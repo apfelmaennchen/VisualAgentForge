@@ -61,6 +61,11 @@ package = true
 [tool.hatch.build.targets.wheel]
 packages = ["src/visual_agent_forge"]
 
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
 [project.scripts]
 visual-agent-forge = "visual_agent_forge.launcher:main"
 

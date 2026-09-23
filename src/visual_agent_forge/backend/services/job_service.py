@@ -47,7 +47,7 @@ from visual_agent_forge.backend.services.db_services import (
     get_ui_session_history,
     save_user_prompt_turn,
 )
-from visual_agent_forge.backend.schemas.job_stream_event import (
+from visual_agent_forge.schemas.job_stream_event import (
     ErrorEvent,
     StopEvent,
     StreamUpdateEvent,

@@ -3,8 +3,7 @@ import httpx
 
 from pydantic import ValidationError
 
-# ToDo No backend imports in the frontend
-from visual_agent_forge.backend.schemas.job_stream_event import (
+from visual_agent_forge.schemas.job_stream_event import (
     ErrorEvent,
     JobStreamEvent,
     JobStreamEventAdapter,
@@ -12,14 +11,14 @@ from visual_agent_forge.backend.schemas.job_stream_event import (
 
 
 class JobsClient:
-    """Sub-Client für alle /api/v1/jobs/... Endpunkte."""
+    """Sub-client for all /api/v1/jobs/... endpoints."""
 
     def __init__(self, client: httpx.AsyncClient, base_url: str):
         self._client = client
         self._base_url = base_url
 
     async def start(self, agent_id: str, session_id: str, prompt: str) -> Tuple[Optional[str], Optional[str]]:
-        """Startet einen Ausführungs-Job."""
+        """Starts an execution job."""
         url = f"{self._base_url}/api/v1/jobs/run"
         payload = {"agent_id": agent_id, "prompt": prompt, "session_id": session_id}
         try:
@@ -31,7 +30,7 @@ class JobsClient:
             return None, f"Error starting job: {e}"
 
     async def cancel(self, job_id: str) -> Tuple[Optional[dict], Optional[str]]:
-        """Bricht einen laufenden Job ab."""
+        """Cancels a running job."""
         url = f"{self._base_url}/api/v1/jobs/{job_id}/cancel"
         try:
             res = await self._client.post(url, timeout=10.0)
@@ -42,14 +41,14 @@ class JobsClient:
             return None, f"Error cancelling job: {e}"
 
     async def stream(self, job_id: str) -> AsyncGenerator[JobStreamEvent, None]:
-        """Streamt Events für einen laufenden Job via SSE.
+        """Streams events for a running job via SSE.
 
-        Jedes Event wird gegen das gemeinsame Schema
-        (visual_agent_forge.schemas.job_stream_events) validiert und als
-        typisiertes Objekt (StreamUpdateEvent/StopEvent/ErrorEvent)
-        geliefert — kein Dict-Key-Raten mehr. Ein Schema-Mismatch
-        zwischen Backend und diesem Client wird dadurch als sichtbares
-        ErrorEvent zugestellt, statt lautlos ins Leere zu laufen.
+        Every event is validated against the shared schema
+        (visual_agent_forge.schemas.job_stream_event) and yielded as a
+        typed object (StreamUpdateEvent/StopEvent/ErrorEvent) — no more
+        guessing dict keys. A schema mismatch between backend and this
+        client is delivered as a visible ErrorEvent instead of silently
+        going nowhere.
         """
         url = f"{self._base_url}/api/v1/jobs/{job_id}/stream"
 
@@ -62,9 +61,9 @@ class JobsClient:
 
             async for line in response.aiter_lines():
                 if not line or not line.startswith("data:"):
-                    # Backend sendet ausschließlich data:-Zeilen (siehe jobs.py
-                    # stream_job), keine event:-Zeilen — leere/Keep-Alive-
-                    # Kommentarzeilen (": keep-alive") landen ebenfalls hier.
+                    # The backend only sends data: lines (see jobs.py
+                    # stream_job), never event: lines — empty lines and
+                    # keep-alive comments (": keep-alive") also end up here.
                     continue
 
                 data_str = line[5:].strip()
