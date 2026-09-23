@@ -11,7 +11,10 @@ calling agent decides what it hands over and keeps its own context small.
   shared files in place, new files next to the caller's (see
   path_resolver.file_session_id).
 - Images are file names (path rules apply: session folders or knowledge
-  folder, image types, size limit) or base64 data.
+  folder, image types, size limit) or base64 data. Models often only name
+  the image in the prompt ("describe scan.png"), so image file names found
+  in the prompt are attached as well: a sub-agent without tools (e.g.
+  image_analyzer) could not open them otherwise.
 - Nesting is limited to MAX_DEPTH levels.
 
 License:        SPDX-License-Identifier: MIT
@@ -23,6 +26,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from pathlib import Path
 from typing import Annotated, Any
 
 from pydantic import Field
@@ -31,7 +35,11 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
     JobExecutionFactory,
 )
-from visual_agent_forge.backend.forge.tools.path_resolver import resolve_input_path
+from visual_agent_forge.backend.forge.tools.path_resolver import (
+    display_path,
+    resolve_input_path,
+    session_dir,
+)
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.job_service import run_agent_worker
@@ -42,6 +50,10 @@ MAX_IMAGE_MB = 20
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
 
 _BASE64 = re.compile(r"^[A-Za-z0-9+/=\s]+$")
+_IMAGE_NAME = re.compile(
+    r"[^\s'\"`<>()\[\]{},;]+\.(?:" + "|".join(e[1:] for e in sorted(IMAGE_EXTENSIONS)) + r")\b",
+    re.IGNORECASE,
+)
 
 
 def is_base64_image(value: str) -> bool:
@@ -55,6 +67,22 @@ def sub_agent_depth(session_id: str) -> int:
     return sum(1 for part in session_id.split("/") if part.startswith("sub_"))
 
 
+def available_images(project: ProjectContext, session_id: str, limit: int = 20) -> list[str]:
+    """Image files in the session folder (and its sub-folders), for error
+    messages that let the model retry with a correct name."""
+    try:
+        folder = session_dir(project, session_id)
+    except PermissionError:
+        return []
+    if not folder.is_dir():
+        return []
+    found = sorted(
+        path for path in folder.rglob("*")
+        if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
+    )
+    return [path.relative_to(folder).as_posix() for path in found[:limit]]
+
+
 def resolve_images(project: ProjectContext, session_id: str, images: list[str]) -> list[str]:
     if len(images) > MAX_IMAGES:
         raise ValueError(f"At most {MAX_IMAGES} images per call.")
@@ -66,10 +94,29 @@ def resolve_images(project: ProjectContext, session_id: str, images: list[str]) 
                 raise ValueError(f"Base64 image exceeds {MAX_IMAGE_MB} MB.")
             # Ollama expects the bare base64 payload
             resolved.append(value.split(",", 1)[1] if value.startswith("data:") else value)
-        else:
+            continue
+        try:
             path = resolve_input_path(project, session_id, value, extensions=IMAGE_EXTENSIONS, max_mb=MAX_IMAGE_MB)
-            resolved.append(str(path))
+        except FileNotFoundError:
+            names = available_images(project, session_id)
+            hint = f" Images in this session: {', '.join(names)}." if names else " This session has no images."
+            raise FileNotFoundError(f"Image '{value}' not found.{hint}") from None
+        resolved.append(str(path))
     return resolved
+
+
+def images_in_prompt(project: ProjectContext, session_id: str, prompt: str) -> list[str]:
+    """Image files the prompt names that exist for the caller (unknown
+    names are ignored: they may be meant as plain text)."""
+    found: list[str] = []
+    for name in _IMAGE_NAME.findall(prompt or ""):
+        try:
+            path = resolve_input_path(project, session_id, name, extensions=IMAGE_EXTENSIONS, max_mb=MAX_IMAGE_MB)
+        except (FileNotFoundError, ValueError, PermissionError):
+            continue
+        if str(path) not in found:
+            found.append(str(path))
+    return found
 
 
 @ollama_tool(
@@ -113,6 +160,10 @@ async def run_sub_agent(
         )
 
     resolved_images = resolve_images(_project, _session_id, images or [])
+    for path in images_in_prompt(_project, _session_id, prompt):
+        if path not in resolved_images and len(resolved_images) < MAX_IMAGES:
+            resolved_images.append(path)
+            logger.info(f"Sub-agent: attaching {display_path(_project, Path(path))} named in the prompt")
     sub_session_id = f"{_session_id}/sub_{uuid.uuid4().hex[:8]}"
     job_ctx = JobExecutionFactory.resolve_job(
         project=_project,

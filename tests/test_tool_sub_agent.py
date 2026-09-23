@@ -77,3 +77,55 @@ def test_agent_and_task_ids_cannot_leave_their_folders(sub):
 def test_tool_name_and_legacy_spelling():
     assert "run_sub_agent" in get_all_tools_map()
     assert resolve_tools(["run_sub_agent.py", "run_sub_agent"]) == [get_all_tools_map()["run_sub_agent"]]
+
+
+# --- images named only in the prompt (what most models do) ---------------------------
+
+
+def _upload(workbench):
+    """A chat upload: workbench/default_session/test-ocr-image.png"""
+    folder = workbench.root / "default_session"
+    folder.mkdir(parents=True, exist_ok=True)
+    image = folder / "test-ocr-image.png"
+    image.write_bytes(b"\x89PNG fake")
+    return image.resolve()
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Please extract all text from test-ocr-image.png and rate its readability.",
+        "Analyse the image 'default_session/test-ocr-image.png'.",
+        "Describe TEST-OCR-IMAGE.PNG",  # case of the extension
+    ],
+)
+def test_image_named_in_the_prompt_is_attached(sub, prompt):
+    workbench, jobs = sub
+    image = _upload(workbench)
+    if prompt.startswith("Describe"):
+        image.rename(image.with_name("TEST-OCR-IMAGE.PNG"))
+        image = image.with_name("TEST-OCR-IMAGE.PNG")
+    result = run_tool(run_sub_agent, workbench.project, session_id="default_session",
+                      prompt=prompt, agent="image_analyzer")
+    assert not result.is_error, result
+    assert jobs[0].images == [str(image)]
+
+
+def test_prompt_images_are_not_attached_twice_and_follow_the_path_rules(sub):
+    workbench, jobs = sub
+    image = _upload(workbench)
+    run_tool(run_sub_agent, workbench.project, session_id="default_session", agent="image_analyzer",
+             prompt="Compare test-ocr-image.png with ../s2/foreign.png and missing.jpg",
+             images=["test-ocr-image.png"])
+    assert jobs[0].images == [str(image)]  # foreign.png (other session) and missing.jpg ignored
+
+
+def test_unknown_image_lists_the_available_ones(sub):
+    workbench, jobs = sub
+    _upload(workbench)
+    (workbench.root / "default_session" / "scans").mkdir()
+    (workbench.root / "default_session" / "scans" / "page1.jpg").write_bytes(b"jpg")
+    result = run_tool(run_sub_agent, workbench.project, session_id="default_session",
+                      prompt="x", images=["tset-ocr-image.png"])
+    assert result.is_error and not jobs
+    assert "scans/page1.jpg" in result and "test-ocr-image.png" in result
