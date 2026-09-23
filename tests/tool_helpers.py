@@ -87,3 +87,19 @@ def make_pdf(path: Path, pages: list[str]) -> Path:
                 page.insert_text((72, 72), text, fontsize=14)
         doc.save(path)
     return path
+
+
+import httpx as _httpx
+
+_REAL_HTTPX_CLIENT = _httpx.Client
+
+
+def mock_http(monkeypatch, handler):
+    """Routes every httpx.Client created by a tool to `handler(request)`."""
+    import httpx
+
+    def client(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return _REAL_HTTPX_CLIENT(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", client)

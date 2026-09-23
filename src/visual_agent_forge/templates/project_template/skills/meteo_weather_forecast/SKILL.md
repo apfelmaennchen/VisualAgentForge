@@ -63,7 +63,7 @@ If the tool is not available you can query the free geocoding endpoint:
 ### Pattern A: Current Weather + 3-Day Forecast
 ```json
 {
-  "url": "[https://api.open-meteo.com/v1/forecast](https://api.open-meteo.com/v1/forecast)",
+  "url": "https://api.open-meteo.com/v1/forecast",
   "method": "GET",
   "params": {
     "latitude": 53.5511,
@@ -79,7 +79,7 @@ If the tool is not available you can query the free geocoding endpoint:
 ### Pattern B: Hourly Temperature & Rain Risk for Today
 ```json
 {
-  "url": "[https://api.open-meteo.com/v1/forecast](https://api.open-meteo.com/v1/forecast)",
+  "url": "https://api.open-meteo.com/v1/forecast",
   "method": "GET",
   "params": {
     "latitude": 53.5511,
