@@ -34,6 +34,7 @@ from visual_agent_forge.schemas.flow_runs import FlowRunStatus
 from visual_agent_forge.schemas.flows import FlowInfo, FlowStep
 
 _ITERATION_PATH = re.compile(r"^(?P<parent>.+)\[(?P<index>\d+)\]$")
+_BRANCH_PATH = re.compile(r"^(?P<parent>.+)\.(?P<branch>then|else)$")
 _INPUT_REF = re.compile(r"\binputs\.(\w+)")
 _BARE_REF = re.compile(r"\{\{\s*(\w+)\s*[|}]")
 _RESERVED_NAMES = {"steps", "inputs", "initial_inputs", "loop"}
@@ -72,6 +73,14 @@ def guess_input_names(steps: list[FlowStep]) -> list[str]:
 
     walk(steps)
     return [n for n in names if n not in _RESERVED_NAMES and n not in local_vars]
+
+
+def awaiting_steps(run: Any) -> list[str]:
+    """Paths of HITL steps that wait for an answer (not their containers)."""
+    return [
+        path for path, state in run.steps.items()
+        if state.status.value == "awaiting_input" and state.step_type == "hitl"
+    ]
 
 
 def parse_input_value(raw: str) -> Any:
@@ -347,6 +356,15 @@ class FlowUI:
             if err:
                 ui.notify(err, color="negative")
 
+    async def submit_input(self, path: str, values: dict[str, Any]) -> str | None:
+        """Sends a HITL answer. Returns the error text (shown by the form)."""
+        view = self._view()
+        if not view:
+            return "No run selected."
+        err = await self.store.submit_input(view.run.execution_id, path, values)
+        # Validation messages are meant for the user; the status code is noise
+        return err.removesuffix(" (422)") if err else None
+
     async def restart_from(self, path: str) -> None:
         view = self._view()
         if not view:
@@ -445,6 +463,7 @@ class FlowUI:
                     step_def=step,
                     step_type=step.type.value,
                     on_restart=self.restart_from,
+                    on_submit=self.submit_input,
                     code=self._script_code(step),
                 )
 
@@ -471,24 +490,34 @@ class FlowUI:
             return card
 
         prefix, sub_id = path.rsplit(".", 1)
-        match = _ITERATION_PATH.match(prefix)
-        if not match:
-            return None
-        parent_path, index = match["parent"], int(match["index"])
-        parent = self._cards.get(parent_path)
-        if parent is None or not hasattr(parent, "iterations_box"):
+        if match := _ITERATION_PATH.match(prefix):
+            parent = self._cards.get(match["parent"])
+            if parent is None or not hasattr(parent, "iterations_box"):
+                return None
+            siblings = parent.step_def.steps if parent.step_def else None
+            container = parent.iteration_container(int(match["index"]))
+        elif match := _BRANCH_PATH.match(prefix):
+            parent = self._cards.get(match["parent"])
+            if parent is None or not hasattr(parent, "branches_box"):
+                return None
+            branch = match["branch"]
+            parent_def = parent.step_def
+            siblings = (
+                (parent_def.then_steps if branch == "then" else parent_def.else_steps)
+                if parent_def else None
+            )
+            container = parent.branch_container(branch)
+        else:
             return None
 
-        parent_def = parent.step_def
-        sub_def = next(
-            (s for s in (parent_def.steps or []) if s.id == sub_id), None
-        ) if parent_def else None
-        with parent.iteration_container(index):
+        sub_def = next((s for s in siblings or [] if s.id == sub_id), None)
+        with container:
             card = StepCard(
                 title=sub_def.name or sub_id if sub_def else sub_id,
                 path=path,
                 step_def=sub_def,
                 step_type=step_type,
+                on_submit=self.submit_input,
                 compact=True,
                 code=self._script_code(sub_def),
             )
@@ -527,6 +556,13 @@ class FlowUI:
         self._update_controls()
 
         status = run.status if run else None
+        if status is FlowRunStatus.AWAITING_INPUT and self._last_status is FlowRunStatus.RUNNING:
+            ui.notify("The flow is waiting for your input.", color="warning", icon="front_hand")
+            waiting = awaiting_steps(run)
+            card = self._cards.get(waiting[0]) if waiting else None
+            if card:
+                # After the card has expanded (it re-renders in this tick)
+                ui.timer(0.5, card.scroll_into_view, once=True)
         if status != self._last_status:
             # Keep the run selector labels ("… · completed") current
             if self._last_status is not None:
@@ -546,9 +582,11 @@ class FlowUI:
         self.status_badge.set_text(status)
         self.status_badge.props(f"color={RUN_STATUS_COLOR.get(status, 'grey-6')}")
         done = sum(1 for p, s in run.steps.items() if "." not in p and s.status.value == "completed")
-        self.status_label.set_text(
-            f"{done}/{run.total_steps} steps · session {run.session_id}"
-        )
+        text = f"{done}/{run.total_steps} steps · session {run.session_id}"
+        waiting = awaiting_steps(run)
+        if waiting:
+            text += f" · waiting for your input at {', '.join(waiting)}"
+        self.status_label.set_text(text)
         self.error_label.set_text(run.error or "")
 
     def _update_controls(self) -> None:
@@ -567,7 +605,12 @@ class FlowUI:
                 )
         if self.btn_stop:
             self.btn_stop.set_enabled(
-                status in (FlowRunStatus.RUNNING, FlowRunStatus.PAUSED, FlowRunStatus.FAILED)
+                status in (
+                    FlowRunStatus.RUNNING,
+                    FlowRunStatus.PAUSED,
+                    FlowRunStatus.FAILED,
+                    FlowRunStatus.AWAITING_INPUT,
+                )
             )
 
     async def _on_flow_changed(self, e: Any) -> None:

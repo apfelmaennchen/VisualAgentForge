@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from visual_agent_forge.schemas.flow_runs import (
+    FlowInputRequest,
     FlowRestartRequest,
     FlowRunRequest,
     FlowRunState,
@@ -140,6 +141,17 @@ class FlowRunStore:
             view = self._views.get(execution_id)
             if view:
                 view.live_steps.clear()
+            await self.attach(execution_id)
+        return err
+
+    async def submit_input(
+        self, execution_id: str, path: str, values: dict[str, Any]
+    ) -> str | None:
+        """Answers a waiting HITL step; the run continues."""
+        _, err = await self.api_client.flows.submit_input(
+            execution_id, FlowInputRequest(path=path, values=values)
+        )
+        if not err:
             await self.attach(execution_id)
         return err
 

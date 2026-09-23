@@ -4,7 +4,8 @@ Visual Agent Forge - Flow Step Card
 One card per flow step in the run view. Shows what the step is (type,
 agent/task/script, input templates), its run state (status, duration,
 attempt), resolved inputs, result or error, the live agent stream while an
-agent step runs, and for loops one nested section per iteration.
+agent step runs, for loops one nested section per iteration and for
+conditions one per branch. A HITL step that waits shows its form.
 
 Cards are updated in place (no rebuild per tick): the detail area is only
 re-rendered when the step's status/attempt changes, the live stream is
@@ -35,13 +36,18 @@ STATUS_STYLE: dict[str, tuple[str, str]] = {
     "completed": ("border-emerald-300 bg-emerald-50/30", "positive"),
     "failed": ("border-rose-300 bg-rose-50/40", "negative"),
     "cancelled": ("border-amber-300 bg-amber-50/30", "warning"),
+    "awaiting_input": ("border-amber-400 bg-amber-50/60 ring-1 ring-amber-300", "warning"),
 }
+
+# Expanded automatically, so the user sees what happens (or what is asked)
+AUTO_EXPAND = ("running", "failed", "awaiting_input")
 
 TYPE_ICON = {
     "agent": "smart_toy",
     "script": "terminal",
     "loop": "repeat",
     "condition": "call_split",
+    "hitl": "front_hand",
 }
 
 
@@ -102,6 +108,7 @@ class StepCard:
         step_def: FlowStep | None,
         step_type: str,
         on_restart: Callable[[str], Awaitable[None]] | None = None,
+        on_submit: Callable[[str, dict[str, Any]], Awaitable[str | None]] | None = None,
         compact: bool = False,
         code: str | None = None,
     ) -> None:
@@ -110,6 +117,8 @@ class StepCard:
         self.step_type = step_type
         self.compact = compact
         self._on_restart = on_restart
+        self._on_submit = on_submit
+        self._branches: dict[str, ui.column] = {}
         self._signature: tuple | None = None
         self._live_job_id: str | None = None
         self._iterations: dict[int, ui.column] = {}
@@ -155,6 +164,8 @@ class StepCard:
                 self.live_view = LiveStepsView(self.live_container)
                 if step_type == "loop":
                     self.iterations_box = ui.column().classes("w-full gap-2")
+                if step_type == "condition":
+                    self.branches_box = ui.column().classes("w-full gap-2")
                 if on_restart is not None:
                     with ui.row().classes("w-full justify-end"):
                         self.restart_button = ui.button(
@@ -177,6 +188,11 @@ class StepCard:
         if d.type.value == "loop":
             over = d.loop_over if isinstance(d.loop_over, str) else json.dumps(d.loop_over)
             return f"over {over} as {d.item_var} · concurrency {d.concurrency}"
+        if d.type.value == "condition":
+            return f"if {d.condition}"
+        if d.type.value == "hitl":
+            fields = ", ".join(f.name for f in d.form or [])
+            return f"human input · {fields}" if fields else "human confirmation"
         return d.type.value
 
     def _render_definition(self) -> None:
@@ -205,6 +221,24 @@ class StepCard:
             self._iterations[index] = box
         return box
 
+    def scroll_into_view(self) -> None:
+        ui.run_javascript(
+            f"getHtmlElement({self.expansion.id})"
+            "?.scrollIntoView({behavior: 'smooth', block: 'center'})"
+        )
+
+    def branch_container(self, branch: str) -> ui.column:
+        box = self._branches.get(branch)
+        if box is None:
+            with self.branches_box:
+                box = ui.column().classes("w-full gap-1 border-l-2 border-slate-300 pl-2")
+                with box:
+                    ui.label(f"{branch} branch").classes(
+                        "text-[10px] font-bold uppercase tracking-wider text-slate-500"
+                    )
+            self._branches[branch] = box
+        return box
+
     def update(
         self,
         state: StepRunState | None,
@@ -228,7 +262,7 @@ class StepCard:
             self.spinner.set_visibility(status == "running")
             self.meta_label.set_text(self._meta_text(state))
             self._render_details(state)
-            if status in ("running", "failed"):
+            if status in AUTO_EXPAND:
                 self.expansion.value = True
 
         if hasattr(self, "restart_button"):
@@ -249,6 +283,8 @@ class StepCard:
         if state is None:
             return ""
         parts = []
+        if state.step_type == "condition" and state.inputs and "branch" in state.inputs:
+            parts.append(f"→ {state.inputs['branch']}")
         if state.duration is not None:
             parts.append(f"{state.duration:.1f}s")
         if state.attempt > 1:
@@ -269,9 +305,84 @@ class StepCard:
                     ).classes("w-full text-xs max-h-72 overflow-auto")
             if state.error:
                 render_value("Error", state.error, tone="rose")
-            if state.status.value == "completed" and self.step_type != "loop":
-                render_value("Result", state.result, tone="emerald")
+            if state.status.value == "awaiting_input" and self.step_type == "hitl" and state.request:
+                HitlForm(state.path, state.request, self._on_submit)
+            if state.status.value == "completed" and self.step_type not in ("loop", "condition"):
+                label = "Answer" if self.step_type == "hitl" else "Result"
+                render_value(label, state.result, tone="emerald")
             if state.job_id and self.step_type == "agent":
                 ui.label(f"job {state.job_id} · session {state.session_id}").classes(
                     "text-[10px] font-mono text-slate-400"
                 )
+
+
+class HitlForm:
+    """What a waiting HITL step asks: message, the content to review and the
+    form. Submitting sends the answer; the run then continues."""
+
+    def __init__(
+        self,
+        path: str,
+        request: dict[str, Any],
+        on_submit: Callable[[str, dict[str, Any]], Awaitable[str | None]] | None,
+    ) -> None:
+        self.path = path
+        self._on_submit = on_submit
+        self._fields: dict[str, tuple[str, Any]] = {}
+
+        with ui.column().classes(
+            "w-full gap-2 p-3 bg-amber-50 border border-amber-300 rounded-md"
+        ):
+            with ui.row().classes("items-center gap-2"):
+                ui.icon("front_hand").classes("text-amber-600 text-lg")
+                ui.label("Your input is needed").classes("text-sm font-bold text-amber-800")
+            if request.get("message"):
+                ui.markdown(str(request["message"])).classes("w-full text-sm text-slate-800")
+            if request.get("show") is not None:
+                render_value("To review", request["show"], tone="amber")
+            for spec in request.get("form") or []:
+                self._field(spec)
+            label = "Submit" if self._fields else "Continue"
+            self.button = ui.button(label, icon="send", on_click=self._submit).props(
+                "unelevated dense color=primary"
+            ).classes("self-end px-3")
+
+    def _field(self, spec: dict[str, Any]) -> None:
+        name, kind = spec["name"], spec.get("type", "text")
+        label = spec.get("label") or name
+        if spec.get("required", True) and kind != "bool":
+            label += " *"
+        default = spec.get("default")
+        if default is not None and kind in ("text", "textarea") and not isinstance(default, str):
+            default = format_value(default)[0]
+
+        if kind == "bool":
+            element = ui.checkbox(label, value=bool(default))
+        elif kind == "choice":
+            options = list(spec.get("options") or [])
+            value = default if default in options else None
+            if len(options) <= 4:
+                ui.label(label).classes("text-xs text-slate-600 -mb-1")
+                element = ui.toggle(options, value=value).props("dense no-caps outline color=grey-7 toggle-color=primary")
+            else:
+                element = ui.select(options, label=label, value=value).props("dense outlined")
+        elif kind == "number":
+            element = ui.number(label, value=default).props("dense outlined")
+        elif kind == "textarea":
+            element = ui.textarea(label, value=default or "").props("dense outlined autogrow")
+        else:
+            element = ui.input(label, value=default or "").props("dense outlined")
+        element.classes("w-full" if kind not in ("bool", "choice") else "")
+        self._fields[name] = (kind, element)
+
+    def values(self) -> dict[str, Any]:
+        return {name: element.value for name, (_, element) in self._fields.items()}
+
+    async def _submit(self) -> None:
+        if self._on_submit is None:
+            return
+        self.button.disable()
+        err = await self._on_submit(self.path, self.values())
+        if err:
+            ui.notify(err, color="negative", multi_line=True)
+            self.button.enable()
