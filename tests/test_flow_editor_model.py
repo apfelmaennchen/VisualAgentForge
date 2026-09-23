@@ -166,3 +166,73 @@ def test_references_offer_output_schema_fields():
     )
     exprs = [e for _, e in available_references(doc, (1,), {"t": ["summary", "score"]})]
     assert exprs == ["{{ steps.a }}", "{{ steps.a.summary }}", "{{ steps.a.score }}"]
+
+
+BRANCH_FLOW = '''---
+name: Branches
+steps:
+  - id: draft
+    type: agent
+    agent_id: a
+    task_id: t
+  - id: review
+    type: hitl
+    message: Check it
+    form:
+      - name: decision
+        type: choice
+        options: [approve, reject]
+  - id: route
+    type: condition
+    condition: "steps.review.decision == 'approve'"
+    then:
+      - id: send
+        type: agent
+        agent_id: a
+    else:
+      - id: loop
+        type: loop
+        over: [1, 2]
+        steps:
+          - id: inner
+            type: script
+            script: s
+---
+'''
+
+
+def test_branch_paths():
+    from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import step_number
+    assert list_path((2, "then", 0)) == ["steps", 2, "then"]
+    assert list_path((2, "else", 0, 1)) == ["steps", 2, "else", 0, "steps"]
+    assert doc_path((2, "else", 0, 1)) == ["steps", 2, "else", 0, "steps", 1]
+    assert list_path((1, 0)) == ["steps", 1, "steps"]
+    assert step_number((2, "then", 0)) == "3.then.1"
+    doc = FrontmatterDocument(BRANCH_FLOW)
+    assert doc.get(doc_path((2, "else", 0, 0)))["id"] == "inner"
+    assert all_step_ids(doc) == {"draft", "review", "route", "send", "loop", "inner"}
+
+
+def test_branch_validation_errors_land_on_branch_steps():
+    report = validate_flow(FrontmatterDocument(BRANCH_FLOW), "f")
+    # 'send' misses task_id
+    assert any("task_id" in m for m in report.steps.get((2, "then", 0), [])), report.steps
+
+
+def test_references_inside_branches_and_hitl_fields():
+    from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import available_references
+    doc = FrontmatterDocument(BRANCH_FLOW)
+    in_then = [e for _, e in available_references(doc, (2, "then", 0))]
+    assert "{{ steps.review.decision }}" in in_then  # HITL form fields are result fields
+    assert "{{ steps.draft }}" in in_then
+    assert "{{ steps.route }}" not in in_then  # the condition itself has no result yet
+    in_loop = [e for _, e in available_references(doc, (2, "else", 0, 0))]
+    assert "{{ item }}" in in_loop and "{{ steps.review }}" in in_loop
+
+
+def test_new_condition_and_hitl_steps_refer_to_previous_step():
+    cond = new_step("condition", set(), previous_id="draft")
+    assert cond["condition"] == "steps.draft == 'yes'" and cond["then"] == [] and cond["else"] == []
+    hitl = new_step("hitl", {"review_1"}, previous_id="draft")
+    assert hitl["id"] == "review_2" and hitl["show"] == "{{ steps.draft }}"
+    assert hitl["form"][0]["options"] == ["approve", "reject"]

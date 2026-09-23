@@ -73,7 +73,7 @@ class FlowChecker:
         return self.problems
 
     def _add(self, severity: str, message: str, step: FlowStep | None = None,
-             path: tuple[int, ...] = (), field_name: str | None = None) -> None:
+             path: tuple[int | str, ...] = (), field_name: str | None = None) -> None:
         self.problems.append(FlowProblem(
             severity=severity, message=message, step_id=step.id if step else None,
             step_path=list(path), field=field_name,
@@ -81,7 +81,7 @@ class FlowChecker:
 
     # --- steps ---------------------------------------------------------------
 
-    def _check_steps(self, steps: list[FlowStep], prefix: tuple[int, ...], scope: _Scope) -> None:
+    def _check_steps(self, steps: list[FlowStep], prefix: tuple[int | str, ...], scope: _Scope) -> None:
         visible = dict(scope.earlier_steps)
         for index, step in enumerate(steps):
             path = prefix + (index,)
@@ -108,12 +108,11 @@ class FlowChecker:
             elif step.type.value == "condition":
                 own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}))
                 self._check_value(_as_expression(step.condition), step, path, "condition", own)
-                # Branch steps are addressed like nested steps: [i, 0] = then,
-                # [i, 1] = else, then the index inside the branch.
-                for branch_index, branch in enumerate((step.then_steps, step.else_steps)):
+                # Branch steps: [i, "then", j] / [i, "else", j]
+                for marker, branch in (("then", step.then_steps), ("else", step.else_steps)):
                     if branch:
                         inner = _Scope(earlier_steps=dict(visible), loop_vars=set(own.loop_vars))
-                        self._check_steps(branch, path + (branch_index,), inner)
+                        self._check_steps(branch, path + (marker,), inner)
             elif step.type.value == "hitl":
                 own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}))
                 self._check_value(step.message, step, path, "message", own)
@@ -125,7 +124,7 @@ class FlowChecker:
 
             visible[step.id] = step
 
-    def _check_agent(self, step: FlowStep, path: tuple[int, ...]) -> None:
+    def _check_agent(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
         try:
             JobExecutionFactory.resolve_agent_file(self.project, step.agent_id or "default_agent")
         except Exception:
@@ -157,7 +156,7 @@ class FlowChecker:
                 step, path, f"inputs.{name}",
             )
 
-    def _check_script(self, step: FlowStep, path: tuple[int, ...]) -> None:
+    def _check_script(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
         if step.execution_mode == "cli":
             return
         code = self.flow.inline_scripts.get(step.script or "")
@@ -186,7 +185,7 @@ class FlowChecker:
 
     # --- references ------------------------------------------------------------
 
-    def _check_value(self, value: Any, step: FlowStep, path: tuple[int, ...],
+    def _check_value(self, value: Any, step: FlowStep, path: tuple[int | str, ...],
                      field_name: str, scope: _Scope) -> None:
         if isinstance(value, dict):
             for key, item in value.items():

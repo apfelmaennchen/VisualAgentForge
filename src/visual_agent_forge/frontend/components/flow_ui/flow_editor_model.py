@@ -20,7 +20,13 @@ from visual_agent_forge.frontend.components.frontmatter_document import (
 )
 from visual_agent_forge.schemas.flows import FlowConfig
 
-STEP_TYPES = ["agent", "script", "loop"]
+STEP_TYPES = ["agent", "script", "loop", "condition", "hitl"]
+
+# Container steps and the keys of their nested step lists. Loop bodies are
+# addressed without marker ((2, 0) = steps[2].steps[0]), branches with one
+# ((2, "then", 0) = steps[2].then[0]); the backend check uses the same paths.
+BRANCHES = ("then", "else")
+FORM_FIELD_TYPES = ["text", "textarea", "number", "bool", "choice"]
 
 INPUT_KEYS = ("inputs", "task_inputs", "input_mapping")
 LOOP_TARGET_KEYS = ("over", "loop_over", "items")
@@ -42,9 +48,17 @@ STEP_FIELDS: dict[str, list[tuple[str, str, str, Any]]] = {
         ("concurrency", "Parallel", "number", None),
         ("output_mode", "Output", "select", ["all", "last_only"]),
     ],
+    "condition": [
+        ("condition", "Condition", "text", None),
+    ],
+    "hitl": [
+        ("message", "Message to the reviewer", "text", None),
+        ("show", "Show for review", "text", None),
+    ],
 }
 
-StepPath = tuple[int, ...]  # (2,) = steps[2]; (2, 0) = steps[2].steps[0]
+# (2,) = steps[2]; (2, 0) = steps[2].steps[0]; (2, "then", 0) = steps[2].then[0]
+StepPath = tuple[int | str, ...]
 
 # Mouse-over hints for the editor fields
 FIELD_HINTS: dict[str, str] = {
@@ -56,7 +70,8 @@ FIELD_HINTS: dict[str, str] = {
     "id": "Unique id of the step. Later steps use its result as {{ steps.<id> }}.",
     "name": "Optional label shown on the card and in the run view.",
     "type": "agent: an agent works on a task · script: a Python function or CLI "
-    "command · loop: runs the nested steps once per item.",
+    "command · loop: runs the nested steps once per item · condition: runs the "
+    "'then' or 'else' steps · hitl: waits for a person to review and answer.",
     "agent_id": "Agent from agents/ (model, tools, skills, system prompt).",
     "task_id": "Task from tasks/ (prompt template, input variables, output format). "
     "Selecting a task maps its input variables.",
@@ -73,6 +88,14 @@ FIELD_HINTS: dict[str, str] = {
     "OLLAMA_NUM_PARALLEL).",
     "output_mode": "all: the loop result is the list of all iteration results · "
     "last_only: only the last one.",
+    "condition": "Expression on earlier results, e.g. steps.classify.category == 'invoice' "
+    "or steps.review.decision == 'approve'. A typo fails the step instead of counting as false.",
+    "message": "What the reviewer is asked; templates allowed, e.g. "
+    "Please check the offer for {{ inputs.customer }}.",
+    "show": "What the reviewer should look at, e.g. {{ steps.draft }}.",
+    "form": "Fields the reviewer fills in. The step result is a dict of their values, "
+    "e.g. {{ steps.<id>.decision }}. Without fields the reviewer just continues.",
+    "form_default": "Pre-filled value, e.g. {{ steps.draft }} to let the reviewer edit a draft.",
     "input_name": "Name the task (template variable) or function (argument) receives.",
     "input_value": "Text or template, e.g. {{ inputs.topic }} or {{ steps.search.summary }}.",
 }
@@ -86,9 +109,37 @@ _SLUG = re.compile(r"[^a-z0-9_]+")
 def list_path(step_path: StepPath) -> list[str | int]:
     """Document path of the list that contains the step."""
     path: list[str | int] = ["steps"]
-    for index in step_path[:-1]:
-        path += [index, "steps"]
+    parts = list(step_path[:-1])
+    position = 0
+    while position < len(parts):
+        path.append(parts[position])
+        position += 1
+        if position < len(parts) and isinstance(parts[position], str):
+            path.append(parts[position])  # branch marker
+            position += 1
+        else:
+            path.append("steps")
     return path
+
+
+def nested_lists(step: dict[str, Any]) -> list[tuple[str | None, Any]]:
+    """(marker, steps) of a container step: [(None, body)] for loops,
+    [("then", ...), ("else", ...)] for conditions, [] otherwise."""
+    if step.get("type") == "condition":
+        return [(marker, step.get(marker)) for marker in BRANCHES]
+    if "steps" in step:
+        return [(None, step.get("steps"))]
+    return []
+
+
+def child_path(parent: StepPath, marker: str | None) -> StepPath:
+    """Prefix for the steps inside a container (loop body or branch)."""
+    return parent + ((marker,) if marker else ())
+
+
+def step_number(path: StepPath) -> str:
+    """Display number, e.g. "3.then.1"."""
+    return ".".join(str(p + 1) if isinstance(p, int) else p for p in path)
 
 
 def doc_path(step_path: StepPath) -> list[str | int]:
@@ -205,16 +256,26 @@ def all_step_ids(doc: FrontmatterDocument) -> set[str]:
             if isinstance(step, dict):
                 if step.get("id"):
                     ids.add(str(step["id"]))
-                walk(step.get("steps"))
+                for _, nested in nested_lists(step):
+                    walk(nested)
 
     walk(doc.get(["steps"]))
     return ids
 
 
 def new_step(
-    step_type: str, existing_ids: set[str], scripts: list[str] | None = None
+    step_type: str,
+    existing_ids: set[str],
+    scripts: list[str] | None = None,
+    previous_id: str | None = None,
 ) -> dict[str, Any]:
-    base = {"agent": "agent_step", "script": "script_step", "loop": "loop"}[step_type]
+    """Template for a new step; `previous_id` (the step before it) is used
+    where a new step typically refers to the previous result."""
+    base = {
+        "agent": "agent_step", "script": "script_step", "loop": "loop",
+        "condition": "check", "hitl": "review",
+    }[step_type]
+    previous = previous_id or "previous_step"
     number = 1
     while f"{base}_{number}" in existing_ids:
         number += 1
@@ -224,10 +285,26 @@ def new_step(
     if step_type == "script":
         # Prefill with the first inline function, if the flow has one
         return {"id": step_id, "type": "script", "script": (scripts or ["my_script"])[0]}
+    if step_type == "condition":
+        return {
+            "id": step_id,
+            "type": "condition",
+            "condition": f"steps.{previous} == 'yes'",
+            "then": [],
+            "else": [],
+        }
+    if step_type == "hitl":
+        return {
+            "id": step_id,
+            "type": "hitl",
+            "message": "Please review the result.",
+            "show": f"{{{{ steps.{previous} }}}}",
+            "form": [{"name": "decision", "type": "choice", "options": ["approve", "reject"]}],
+        }
     return {
         "id": step_id,
         "type": "loop",
-        "over": "{{ steps.previous_step }}",
+        "over": f"{{{{ steps.{previous} }}}}",
         "item_var": "item",
         "steps": [],
     }
@@ -256,17 +333,27 @@ def available_references(
     refs += [(f"flow input: {n}", f"{{{{ inputs.{n} }}}}") for n in flow_inputs]
 
     steps: Any = doc.get(["steps"]) or []
-    for depth, index in enumerate(step_path):
-        if not isinstance(steps, list):
+    parts = list(step_path)
+    position = 0
+    while position < len(parts) and isinstance(steps, list):
+        index = parts[position]
+        if not isinstance(index, int):
             break
         for earlier in steps[:index]:
             if isinstance(earlier, dict) and earlier.get("id"):
                 step_id = earlier["id"]
                 refs.append((f"result of {step_id}", f"{{{{ steps.{step_id} }}}}"))
-                for name in output_fields.get(str(earlier.get("task_id") or ""), []):
+                for name in _result_fields(earlier, output_fields):
                     refs.append((f"{step_id} → {name}", f"{{{{ steps.{step_id}.{name} }}}}"))
         current = steps[index] if index < len(steps) else None
-        if depth < len(step_path) - 1 and isinstance(current, dict):
+        position += 1
+        if position >= len(parts) or not isinstance(current, dict):
+            break
+        if isinstance(parts[position], str):
+            # Inside a branch: same variables, the branch's own steps
+            steps = current.get(parts[position]) or []
+            position += 1
+        else:
             item_var = str(current.get("item_var") or "item")
             refs += [
                 (f"loop item ({current.get('id')})", f"{{{{ {item_var} }}}}"),
@@ -274,6 +361,14 @@ def available_references(
             ]
             steps = current.get("steps") or []
     return refs
+
+
+def _result_fields(step: dict[str, Any], output_fields: dict[str, list[str]]) -> list[str]:
+    """Known fields of a step's result: task output_schema or HITL form."""
+    if step.get("type") == "hitl":
+        form = step.get("form") or []
+        return [str(f["name"]) for f in form if isinstance(f, dict) and f.get("name")]
+    return output_fields.get(str(step.get("task_id") or ""), [])
 
 
 def dump_frontmatter_values(doc: FrontmatterDocument) -> str:
@@ -366,17 +461,24 @@ def validate_flow(
                     report.steps.setdefault(path, []).append(
                         f"task_id: no task '{step['task_id']}' in tasks/"
                     )
-            walk(step.get("steps"), path)
+            for marker, nested in nested_lists(step):
+                walk(nested, child_path(path, marker))
 
     walk(data.get("steps"), ())
     return report
 
 
 def _split_loc(loc: tuple[Any, ...]) -> tuple[StepPath, str]:
-    """('steps', 1, 'steps', 0, 'agent_id') -> ((1, 0), 'agent_id')"""
-    step_path: list[int] = []
+    """('steps', 1, 'steps', 0, 'agent_id') -> ((1, 0), 'agent_id');
+    ('steps', 1, 'then', 0, 'agent_id') -> ((1, 'then', 0), 'agent_id')"""
+    step_path: list[int | str] = []
     rest = list(loc)
-    while len(rest) >= 2 and rest[0] == "steps" and isinstance(rest[1], int):
+    markers = {"then": "then", "then_steps": "then", "else": "else", "else_steps": "else"}
+    while len(rest) >= 2 and isinstance(rest[1], int) and (
+        (rest[0] == "steps") or (rest[0] in markers and step_path)
+    ):
+        if rest[0] in markers:
+            step_path.append(markers[rest[0]])
         step_path.append(rest[1])
         rest = rest[2:]
     field_name = ".".join(str(part) for part in rest)

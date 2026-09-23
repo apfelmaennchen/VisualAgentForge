@@ -282,9 +282,10 @@ class FlowProblem(BaseModel):
     severity: str = Field(..., description="'error' or 'warning'")
     message: str
     step_id: str | None = None
-    step_path: list[int] = Field(
+    step_path: list[int | str] = Field(
         default_factory=list,
-        description="Index path of the step, e.g. [1, 0] = steps[1].steps[0]; "
+        description="Index path of the step: [1, 0] = steps[1].steps[0] (loop "
+        "body), [2, 'then', 0] = first step of the then branch of steps[2]; "
         "empty for flow-level problems",
     )
     field: str | None = Field(default=None, description="e.g. 'inputs.topic'")

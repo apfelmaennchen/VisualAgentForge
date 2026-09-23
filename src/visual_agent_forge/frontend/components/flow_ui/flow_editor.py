@@ -20,6 +20,10 @@ from nicegui import ui
 
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     FIELD_HINTS,
+    FORM_FIELD_TYPES,
+    child_path,
+    nested_lists,
+    step_number,
     STEP_FIELDS,
     STEP_TYPES,
     append_script,
@@ -121,7 +125,8 @@ class FlowEditor:
                     task_id = step.get("task_id")
                     if task_id and str(task_id) not in found:
                         found.append(str(task_id))
-                    walk(step.get("steps"))
+                    for _, nested in nested_lists(step):
+                        walk(nested)
 
         walk(self.doc.get(["steps"]))
         return found
@@ -242,7 +247,12 @@ class FlowEditor:
         ):
             with ui.row().classes("items-center gap-1"):
                 ui.icon("add_circle_outline").classes("text-lg text-slate-400")
-                label = "Add step" if not parent else "Add step to loop"
+                if not parent:
+                    label = "Add step"
+                elif isinstance(parent[-1], str):
+                    label = f"Add step to the '{parent[-1]}' branch"
+                else:
+                    label = "Add step to loop"
                 ui.label(label).classes("text-xs font-bold text-slate-500")
             with ui.row().classes("items-center justify-center gap-1"):
                 for step_type in STEP_TYPES:
@@ -256,7 +266,7 @@ class FlowEditor:
         step_type = str(step.get("type", ""))
         step_id = str(step.get("id", ""))
         base = doc_path(path)
-        number = ".".join(str(i + 1) for i in path)
+        number = step_number(path)
 
         expansion = ui.expansion(value=self._open.get(step_id, False)).classes(
             "w-full border border-slate-200 rounded-lg bg-white shadow-xs text-xs"
@@ -302,24 +312,36 @@ class FlowEditor:
                 with ui.row().classes("w-full gap-2 items-center"):
                     for key, label, widget, source in STEP_FIELDS.get(step_type, []):
                         field = self._step_field(step, base, key, label, widget, source)
-                        if key == "__loop_target__" and field is not None:
+                        if key in ("__loop_target__", "message", "show") and field is not None:
                             self._reference_picker(field, path)
+                        elif key == "condition" and field is not None:
+                            self._reference_picker(field, path, bare=True)
                     if step_type == "agent":
                         self._history_select(step, base)
 
                 if step_type == "script":
                     self._render_script_code(step)
 
-                self._render_inputs(step, base, step_type, path)
+                if step_type == "hitl":
+                    self._render_form(step, base, path)
+
+                # Conditions and HITL steps rarely need extra variables
+                if step_type not in ("condition", "hitl") or step.get(inputs_key(step)):
+                    self._render_inputs(step, base, step_type, path)
 
                 self._error_labels[path] = ui.label("").classes(
                     "text-xs text-rose-600 whitespace-pre-line"
                 )
 
-                if step_type == "loop":
-                    nested = step.get("steps")
+                for marker, nested in nested_lists(step):
+                    if marker:
+                        ui.label(f"{marker} ({'condition is true' if marker == 'then' else 'otherwise'})").classes(
+                            "text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-1"
+                        )
                     with ui.column().classes("w-full gap-2 border-l-2 border-sky-200 pl-2"):
-                        self._render_step_list(nested if isinstance(nested, list) else [], path)
+                        self._render_step_list(
+                            nested if isinstance(nested, list) else [], child_path(path, marker)
+                        )
 
     def _render_inputs(
         self, step: dict[str, Any], base: list, step_type: str, path: StepPath
@@ -358,6 +380,84 @@ class FlowEditor:
                         ).props("flat dense size=sm color=primary no-caps").tooltip(
                             "Adds an input for every input_variable of the task"
                         )
+
+    def _render_form(self, step: dict[str, Any], base: list, path: StepPath) -> None:
+        """Editor for the fields a HITL reviewer fills in."""
+        form = step.get("form")
+        form = form if isinstance(form, list) else []
+        form_path = base + ["form"]
+        with ui.expansion(f"Form ({len(form)} fields)", icon="dynamic_form", value=True).classes(
+            "w-full bg-slate-50 border border-slate-200 rounded-md"
+        ).props("dense"):
+            with ui.column().classes("w-full gap-1 p-1"):
+                for index, spec in enumerate(form):
+                    if isinstance(spec, dict):
+                        self._render_form_field(spec, form_path + [index], form_path, index, path)
+                ui.button(
+                    "Add field", icon="add",
+                    on_click=lambda p=form_path, f=form: self._add_form_field(p, f),
+                ).props("flat dense size=sm color=primary no-caps").tooltip(FIELD_HINTS["form"])
+
+    def _render_form_field(
+        self, spec: dict[str, Any], field_path: list, form_path: list, index: int, path: StepPath
+    ) -> None:
+        kind = str(spec.get("type") or "text")
+        with ui.row().classes(
+            "w-full items-center gap-1 p-1 bg-white border border-slate-200 rounded"
+        ):
+            self._text_field(field_path + ["name"], "Name", classes="w-28", on_blur_only=True)
+            ui.select(
+                FORM_FIELD_TYPES if kind in FORM_FIELD_TYPES else FORM_FIELD_TYPES + [kind],
+                value=kind,
+                label="Type",
+                on_change=lambda e, p=field_path: self._set_structural(p + ["type"], e.value),
+            ).props("dense outlined options-dense").classes("w-28 text-xs")
+            self._text_field(field_path + ["label"], "Label", classes="flex-1 min-w-[120px]")
+            if kind == "choice":
+                options = spec.get("options")
+                ui.input(
+                    "Options (comma-separated)",
+                    value=", ".join(str(o) for o in options) if isinstance(options, list) else "",
+                ).props("dense outlined").classes("flex-1 min-w-[160px] text-xs").on(
+                    "blur", lambda e, p=field_path: self._set_options(p, e.sender.value)
+                )
+            elif kind != "bool":
+                default = self._text_field(field_path + ["default"], "Default", classes="flex-1 min-w-[160px]")
+                default.tooltip(FIELD_HINTS["form_default"])
+                self._reference_picker(default, path)
+            if kind != "bool":
+                ui.checkbox(
+                    "required",
+                    value=spec.get("required", True) is not False,
+                    # Required is the default: only 'required: false' is written
+                    on_change=lambda e, p=field_path: self._set_structural(
+                        p + ["required"], None if e.value else False
+                    ),
+                ).props("dense").classes("text-xs")
+            ui.button(
+                icon="delete", on_click=lambda p=form_path, i=index: self._remove_form_field(p, i)
+            ).props("flat round dense size=sm color=red").tooltip("Remove field")
+
+    def _add_form_field(self, form_path: list, form: list) -> None:
+        if not self._can_edit():
+            return
+        names = {f.get("name") for f in form if isinstance(f, dict)}
+        number = 1
+        while f"field_{number}" in names:
+            number += 1
+        self.doc.append(form_path, {"name": f"field_{number}", "type": "text"})
+        self._changed(structural=True)
+
+    def _remove_form_field(self, form_path: list, index: int) -> None:
+        if not self._can_edit():
+            return
+        self.doc.remove(form_path, index)
+        self._changed(structural=True)
+
+    def _set_options(self, field_path: list, raw: str) -> None:
+        options = [o.strip() for o in (raw or "").split(",") if o.strip()]
+        if options != self.doc.get(field_path + ["options"]):
+            self._set_structural(field_path + ["options"], options or None)
 
     # --- field widgets -------------------------------------------------------
 
@@ -474,9 +574,10 @@ class FlowEditor:
         self.doc.set_body(append_script(self.doc.body, name, params))
         self._changed(structural=True)
 
-    def _reference_picker(self, field: ui.input, path: StepPath) -> None:
+    def _reference_picker(self, field: ui.input, path: StepPath, bare: bool = False) -> None:
         """Small menu next to a value field that inserts a valid reference
-        (flow input, earlier step result, loop variable)."""
+        (flow input, earlier step result, loop variable). `bare` inserts
+        the expression without {{ }} (for conditions)."""
         references = available_references(
             self.doc, path, {task: info[1] for task, info in self._task_info.items()}
         )
@@ -486,6 +587,8 @@ class FlowEditor:
                 if not references:
                     ui.menu_item("Nothing to reference yet").props("disable")
                 for label, expression in references:
+                    if bare:
+                        expression = expression.removeprefix("{{ ").removesuffix(" }}")
                     ui.menu_item(
                         f"{expression}  ·  {label}",
                         on_click=lambda _, f=field, e=expression: self._insert_reference(f, e),
@@ -614,7 +717,14 @@ class FlowEditor:
     def _insert_step(self, parent: StepPath, index: int, step_type: str) -> None:
         if not self._can_edit():
             return
-        step = new_step(step_type, all_step_ids(self.doc), script_names(self.doc.body))
+        siblings = self.doc.get(list_path(parent + (index,))) or []
+        previous = siblings[index - 1] if 0 < index <= len(siblings) else None
+        step = new_step(
+            step_type,
+            all_step_ids(self.doc),
+            script_names(self.doc.body),
+            previous_id=str(previous.get("id")) if isinstance(previous, dict) else None,
+        )
         self.doc.insert(list_path(parent + (index,)), index, step)
         self._open[step["id"]] = True
         self._changed(structural=True)
