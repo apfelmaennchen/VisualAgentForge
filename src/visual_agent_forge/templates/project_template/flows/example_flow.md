@@ -8,7 +8,7 @@ steps:
     agent_id: default_agent
     task_id: websearch_task
     inputs:
-      topic: "{{ initial_inputs.topic }}"
+      topic: "{{ inputs.topic }}"
 
   - id: current_date
     type: script

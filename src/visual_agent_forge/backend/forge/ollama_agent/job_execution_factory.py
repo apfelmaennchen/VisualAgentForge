@@ -40,6 +40,10 @@ class JobContext:
     response_format: dict[str, Any] | str | None = None
     isolated: bool = False
     task_config: TaskConfig | None = None
+    # Tracing metadata, set by flow step handlers
+    task_id: str | None = None
+    flow_id: str | None = None
+    flow_exec_id: str | None = None
 
 
 class JobExecutionFactory:
@@ -147,6 +151,7 @@ class JobExecutionFactory:
             response_format=response_format,
             isolated=isolated,
             task_config=task_config,
+            task_id=task_id,
         )
 
     @classmethod

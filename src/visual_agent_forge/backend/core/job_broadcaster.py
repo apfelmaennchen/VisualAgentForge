@@ -26,4 +26,10 @@ class JobBroadcaster:
             for queue in list(self._subscribers[job_id]):
                 await queue.put(event_data)
 
+    def publish_nowait(self, job_id: str, event_data: Any) -> None:
+        """Synchronous variant for callers on the event loop that must not
+        yield between state change and publish (keeps event order)."""
+        for queue in list(self._subscribers.get(job_id, ())):
+            queue.put_nowait(event_data)
+
 broadcaster = JobBroadcaster()

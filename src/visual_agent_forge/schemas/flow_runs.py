@@ -1,0 +1,229 @@
+"""
+Visual Agent Forge - Flow Run Schemas
+=====================================
+Runtime state of a flow execution ("run") and the SSE wire contract of
+GET /api/v1/flows/executions/{execution_id}/stream.
+
+A run is pure orchestration state: which step is where, with which inputs
+and results. The actual agent work of each step is a regular job in a
+session (see StepRunState.job_id / session_id) and is persisted there.
+
+Step paths
+----------
+Every executed step has a path that is unique within the run:
+
+- top-level step:          "summarize"
+- step inside a loop body: "research_loop[2].websearch"  (iteration index 0-based)
+
+Paths are the key of FlowRunState.steps, are used in stream events and are
+what the UI and restart logic address.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Annotated, Any, Literal
+
+from pydantic import AliasChoices, BaseModel, Field, TypeAdapter
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class FlowRunStatus(str, Enum):
+    RUNNING = "running"
+    PAUSED = "paused"
+    AWAITING_INPUT = "awaiting_input"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+    @property
+    def is_active(self) -> bool:
+        """True while the run's worker is executing steps."""
+        return self is FlowRunStatus.RUNNING
+
+    @property
+    def can_resume(self) -> bool:
+        return self in (FlowRunStatus.PAUSED, FlowRunStatus.FAILED)
+
+
+class StepRunStatus(str, Enum):
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+# ---------------------------------------------------------------------------
+# Run state
+# ---------------------------------------------------------------------------
+
+
+class StepRunState(BaseModel):
+    """Execution state of one step (or one loop-iteration sub-step)."""
+
+    path: str
+    step_id: str
+    step_type: str
+    name: str | None = None
+    status: StepRunStatus = StepRunStatus.PENDING
+    job_id: str | None = Field(
+        default=None,
+        description="Job id of this attempt; for agent steps the job can be "
+        "streamed via /jobs/{job_id}/stream while it runs.",
+    )
+    session_id: str | None = Field(
+        default=None, description="Session the step's job ran in"
+    )
+    inputs: dict[str, Any] | None = Field(
+        default=None, description="Resolved inputs of the last attempt"
+    )
+    result: Any = None
+    error: str | None = None
+    attempt: int = 0
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+    @property
+    def duration(self) -> float | None:
+        if self.started_at and self.finished_at:
+            return (self.finished_at - self.started_at).total_seconds()
+        return None
+
+
+class FlowRunState(BaseModel):
+    """Complete state of a flow run. Persisted as JSON in the project DB and
+    sent as snapshot to every new stream subscriber."""
+
+    execution_id: str
+    flow_id: str
+    session_id: str
+    status: FlowRunStatus = FlowRunStatus.RUNNING
+    inputs: dict[str, Any] = Field(default_factory=dict)
+    top_level_steps: list[str] = Field(
+        default_factory=list,
+        description="Ids of the flow's top-level steps at run start (order)",
+    )
+    current_index: int = Field(
+        default=0, description="Index of the next top-level step to execute"
+    )
+    results: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Top-level step id -> result; what `{{ steps.<id> }}` sees",
+    )
+    steps: dict[str, StepRunState] = Field(
+        default_factory=dict, description="Step path -> state, in execution order"
+    )
+    auto_pause_after_step: bool = False
+    error: str | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+    @property
+    def total_steps(self) -> int:
+        return len(self.top_level_steps)
+
+    def purge_from(self, index: int) -> None:
+        """Forgets results and step states of top-level steps >= index
+        (including their nested loop steps) so they can run again."""
+        for step_id in self.top_level_steps[index:]:
+            self.results.pop(step_id, None)
+            for path in [
+                p for p in self.steps
+                if p == step_id or p.startswith(f"{step_id}[") or p.startswith(f"{step_id}.")
+            ]:
+                del self.steps[path]
+        self.current_index = index
+
+
+class FlowRunSummary(BaseModel):
+    """Compact listing entry for runs of a flow."""
+
+    execution_id: str
+    flow_id: str
+    session_id: str
+    status: FlowRunStatus
+    current_index: int
+    total_steps: int
+    error: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+# ---------------------------------------------------------------------------
+# Requests / responses
+# ---------------------------------------------------------------------------
+
+
+class FlowRunRequest(BaseModel):
+    session_id: str | None = Field(
+        default=None, description="Session to run the flow in (generated if empty)"
+    )
+    inputs: dict[str, Any] = Field(
+        default_factory=dict,
+        validation_alias=AliasChoices("inputs", "initial_inputs"),
+    )
+    auto_pause_after_step: bool = False
+
+
+class FlowRestartRequest(BaseModel):
+    """Restart from a top-level step, addressed by id or index."""
+
+    step_id: str | None = None
+    step_index: int | None = None
+
+
+class FlowRunResponse(BaseModel):
+    execution_id: str
+    flow_id: str
+    session_id: str
+    status: FlowRunStatus
+
+
+# ---------------------------------------------------------------------------
+# Stream events (SSE)
+# ---------------------------------------------------------------------------
+
+
+class FlowSnapshotEvent(BaseModel):
+    """Always the first event of a stream: the full run state, so a client
+    can attach to a run at any point."""
+
+    type: Literal["snapshot"] = "snapshot"
+    run: FlowRunState
+
+
+class FlowRunStatusEvent(BaseModel):
+    type: Literal["run_status"] = "run_status"
+    status: FlowRunStatus
+    current_index: int
+    error: str | None = None
+
+
+class FlowStepEvent(BaseModel):
+    """A step changed state. Carries the complete StepRunState (idempotent,
+    clients simply replace their copy by path)."""
+
+    type: Literal["step"] = "step"
+    step: StepRunState
+
+
+class FlowStopEvent(BaseModel):
+    """The run's worker stopped (completed, paused, failed or cancelled).
+    The stream ends after this event; clients re-subscribe after resume."""
+
+    type: Literal["stop"] = "stop"
+    status: FlowRunStatus
+    error: str | None = None
+
+
+FlowStreamEvent = Annotated[
+    FlowSnapshotEvent | FlowRunStatusEvent | FlowStepEvent | FlowStopEvent,
+    Field(discriminator="type"),
+]
+
+FlowStreamEventAdapter: TypeAdapter[FlowStreamEvent] = TypeAdapter(FlowStreamEvent)

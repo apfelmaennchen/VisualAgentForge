@@ -301,7 +301,7 @@ class ChatUI:
                     agent_name = telemetry.get("agent_id") or self.agent_id
                     job_id = telemetry.get("job_id")
                     flow_id = telemetry.get("flow_id")
-                    flow_exec_id = telemetry.get("flow_execution_id")
+                    flow_exec_id = telemetry.get("flow_exec_id")
 
                     audit_parts = [f"AGENT: {agent_name}"]
                     if job_id:

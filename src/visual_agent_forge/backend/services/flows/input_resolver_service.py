@@ -15,7 +15,7 @@ from typing import Any
 from jinja2.sandbox import SandboxedEnvironment
 
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.schemas.flows import FlowStep
+from visual_agent_forge.schemas.flows import FlowStep
 
 
 class InputResolverService:
@@ -45,7 +45,10 @@ class InputResolverService:
         context = {
             "steps": step_results,
             "inputs": initial_inputs,
-            **initial_inputs,  # <--- Macht {{ topic }} und {{ loop.index }} direkt verfügbar
+            # Legacy alias used by older project templates
+            "initial_inputs": initial_inputs,
+            # Makes {{ topic }} and {{ loop.index }} directly available
+            **initial_inputs,
         }
 
         resolved: dict[str, Any] = {}

@@ -1,7 +1,9 @@
 """
-Visual Agent Forge - Flow Schemas
-==================================
-Data models for flows, steps, execution requests, and status handles.
+Visual Agent Forge - Flow Definition Schemas
+=============================================
+Data models for flow definitions (the YAML frontmatter of flows/*.md).
+Shared by the backend (loader/executor) and the frontend (editor
+validation); runtime state and stream events live in flow_runs.py.
 
 License:        SPDX-License-Identifier: MIT
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -22,35 +24,6 @@ class StepType(str, Enum):
     SCRIPT = "script"
     CONDITION = "condition"
     LOOP = "loop"
-
-
-class FlowExecutionStatus(str, Enum):
-    IDLE = "idle"
-    RUNNING = "running"
-    PAUSED = "paused"
-    COMPLETED = "completed"
-    CANCELLED = "cancelled"
-    FAILED = "failed"
-
-
-# --- Control Responses ---
-
-
-class FlowStatusResponse(BaseModel):
-    execution_id: str
-    flow_id: str
-    session_id: str
-    status: FlowExecutionStatus
-    current_step_index: int
-    total_steps: int
-    current_step_id: str | None = None
-    inputs: dict[str, Any] = Field(default_factory=dict)
-    outputs: dict[str, Any] = Field(default_factory=dict)
-    step_jobs: dict[str, str] = Field(
-        default_factory=dict,
-        description="Mapping of step keys to generated job execution IDs",
-    )
-    error: str | None = None
 
 
 class FlowStep(BaseModel):
@@ -79,6 +52,13 @@ class FlowStep(BaseModel):
     script: str | None = Field(
         default=None,
         description="Identifier for external script or inline python block (required for 'script' steps)",
+    )
+    execution_mode: str = Field(
+        default="auto",
+        description="Script execution mode: 'auto', 'python' or 'cli'",
+    )
+    timeout: float | None = Field(
+        default=None, description="Script timeout in seconds (default: service default)"
     )
 
     # --- Control Flow Requirements (Condition / Loop) ---
@@ -195,7 +175,7 @@ class FlowConfig(BaseModel):
         description="Extracted Python scripts from the flow Markdown body",
     )
     documentation: str | None = Field(
-        default="", description="Der Markdown-Body der FLOW.md zur Dokumentation"
+        default="", description="Markdown body of the flow file (documentation)"
     )
 
 
@@ -205,26 +185,3 @@ class FlowInfo(BaseModel):
     file_name: str
     file_path: str
     config: FlowConfig
-
-
-class FlowExecutionRequest(BaseModel):
-    session_id: str
-    initial_inputs: dict[str, Any] = Field(default_factory=dict)
-
-
-class FlowExecutionResponse(BaseModel):
-    flow_id: str
-    session_id: str
-    execution_id: str
-    status: FlowExecutionStatus
-    outputs: dict[str, Any] = Field(default_factory=dict)
-    step_jobs: dict[str, str] = Field(default_factory=dict)
-
-
-class FlowStatus(str, Enum):
-    IDLE = "idle"
-    RUNNING = "running"
-    PAUSED = "paused"
-    COMPLETED = "completed"
-    CANCELLED = "cancelled"
-    FAILED = "failed"

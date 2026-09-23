@@ -145,8 +145,8 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 response_format=job_ctx.response_format,
                 job_id=job_id,
                 agent_id=job_ctx.agent_id,
-                task_id=getattr(job_ctx, "task_id", None),
-                flow_id=getattr(job_ctx, "flow_id", None),
+                task_id=job_ctx.task_id,
+                flow_id=job_ctx.flow_id,
             )
 
             # --- 4. STREAM EXECUTION LOOP ---
@@ -208,6 +208,10 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
 
             # --- 6. FINALIZE SEQUENCER & UPDATE DATABASE ---
             final_steps = sequencer.finalize()
+            if turn_telemetry is not None and job_ctx.flow_exec_id:
+                # Set here rather than in the orchestrator: the flow run id is
+                # pure tracing metadata the orchestrator does not need to know.
+                turn_telemetry.flow_exec_id = job_ctx.flow_exec_id
             if turn_telemetry:
                 sequencer.set_telemetry(turn_telemetry)
 

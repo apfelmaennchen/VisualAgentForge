@@ -1,0 +1,278 @@
+"""
+Visual Agent Forge - Flow Run Manager
+=====================================
+Owns the lifecycle of flow runs in this process: starts them as background
+tasks, handles pause/resume/cancel/restart, persists every state change to
+the project DB and broadcasts it as FlowStreamEvent on the channel
+"flow:<execution_id>".
+
+The executor itself stays free of HTTP/SSE/DB concerns; the manager plugs
+into it as FlowRunListener.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from visual_agent_forge.backend.core.job_broadcaster import JobBroadcaster, broadcaster
+from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.flows import flow_run_repository as repo
+from visual_agent_forge.backend.services.flows.flow_executor_service import (
+    FlowExecutorService,
+)
+from visual_agent_forge.schemas.flow_runs import (
+    FlowRestartRequest,
+    FlowRunRequest,
+    FlowRunState,
+    FlowRunStatus,
+    FlowRunStatusEvent,
+    FlowRunSummary,
+    FlowStepEvent,
+    FlowStopEvent,
+    StepRunState,
+    utc_now,
+)
+from visual_agent_forge.schemas.flows import FlowConfig
+
+
+class FlowRunNotFound(Exception):
+    pass
+
+
+class FlowRunConflict(Exception):
+    """The requested action is not possible in the run's current state."""
+
+
+def flow_channel(execution_id: str) -> str:
+    return f"flow:{execution_id}"
+
+
+def dump_state(run: FlowRunState) -> str:
+    # fallback=str: step results can be arbitrary script return values
+    return run.model_dump_json(fallback=str)
+
+
+@dataclass
+class _ActiveRun:
+    run: FlowRunState
+    project: ProjectContext
+    task: asyncio.Task | None = None
+    pause_requested: bool = False
+    save_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+class _PersistingListener:
+    """Broadcasts every change immediately and persists it (serialized per
+    run, so a slow earlier write never overwrites a newer state)."""
+
+    def __init__(self, manager: FlowRunManager, active: _ActiveRun) -> None:
+        self._manager = manager
+        self._active = active
+
+    async def on_step(self, run: FlowRunState, step: StepRunState) -> None:
+        self._manager.publish(run, FlowStepEvent(step=step.model_copy(deep=True)))
+        await self._manager.save(self._active)
+
+    async def on_run(self, run: FlowRunState) -> None:
+        self._manager.publish(
+            run,
+            FlowRunStatusEvent(
+                status=run.status, current_index=run.current_index, error=run.error
+            ),
+        )
+        await self._manager.save(self._active)
+
+
+class FlowRunManager:
+    def __init__(
+        self,
+        executor: FlowExecutorService | None = None,
+        event_broadcaster: JobBroadcaster = broadcaster,
+    ) -> None:
+        self.executor = executor or FlowExecutorService()
+        self.broadcaster = event_broadcaster
+        self._active: dict[str, _ActiveRun] = {}
+
+    # --- queries ---------------------------------------------------------
+
+    def is_active(self, execution_id: str) -> bool:
+        return execution_id in self._active
+
+    async def get(self, project: ProjectContext, execution_id: str) -> FlowRunState:
+        active = self._active.get(execution_id)
+        if active:
+            return active.run
+
+        run = await asyncio.to_thread(repo.load_run, project.db_path, execution_id)
+        if run is None:
+            raise FlowRunNotFound(execution_id)
+
+        if run.status is FlowRunStatus.RUNNING:
+            # Persisted as running but no worker in this process: the server
+            # stopped mid-run. Make that visible and resumable.
+            run.status = FlowRunStatus.FAILED
+            run.error = "Interrupted: the server stopped while this run was active."
+            run.updated_at = utc_now()
+            await asyncio.to_thread(repo.save_run, project.db_path, run, dump_state(run))
+        return run
+
+    async def list(
+        self, project: ProjectContext, flow_id: str | None = None, limit: int = 20
+    ) -> list[FlowRunSummary]:
+        return await asyncio.to_thread(repo.list_runs, project.db_path, flow_id, limit)
+
+    # --- lifecycle -------------------------------------------------------
+
+    async def start(
+        self, project: ProjectContext, flow_ref: str, request: FlowRunRequest
+    ) -> FlowRunState:
+        flow_config = await self._load_flow(project, flow_ref)
+        run = FlowRunState(
+            execution_id=str(uuid.uuid4()),
+            flow_id=flow_ref,
+            session_id=request.session_id or f"flow-{flow_ref}-{uuid.uuid4().hex[:8]}",
+            inputs=request.inputs,
+            auto_pause_after_step=request.auto_pause_after_step,
+            top_level_steps=[step.id for step in flow_config.steps],
+        )
+        await self._launch(project, run, flow_config)
+        return run
+
+    async def resume(self, project: ProjectContext, execution_id: str) -> FlowRunState:
+        run = await self._get_inactive(project, execution_id)
+        if not run.status.can_resume:
+            raise FlowRunConflict(
+                f"Cannot resume a run with status '{run.status.value}'."
+            )
+        flow_config = await self._load_flow(project, run.flow_id)
+        await self._launch(project, run, flow_config)
+        return run
+
+    async def restart(
+        self, project: ProjectContext, execution_id: str, request: FlowRestartRequest
+    ) -> FlowRunState:
+        run = await self._get_inactive(project, execution_id)
+        flow_config = await self._load_flow(project, run.flow_id)
+        step_ids = [step.id for step in flow_config.steps]
+
+        if request.step_id is not None:
+            if request.step_id not in step_ids:
+                raise FlowRunConflict(f"Unknown top-level step '{request.step_id}'.")
+            index = step_ids.index(request.step_id)
+        elif request.step_index is not None:
+            if not 0 <= request.step_index < len(step_ids):
+                raise FlowRunConflict(
+                    f"Invalid step_index {request.step_index} "
+                    f"(valid: 0..{len(step_ids) - 1})."
+                )
+            index = request.step_index
+        else:
+            raise FlowRunConflict("Provide 'step_id' or 'step_index'.")
+
+        run.top_level_steps = step_ids
+        run.purge_from(index)
+        await self._launch(project, run, flow_config)
+        return run
+
+    def request_pause(self, execution_id: str) -> FlowRunState:
+        active = self._active.get(execution_id)
+        if not active:
+            raise FlowRunConflict("Only running flows can be paused.")
+        active.pause_requested = True
+        return active.run
+
+    async def cancel(self, project: ProjectContext, execution_id: str) -> FlowRunState:
+        active = self._active.get(execution_id)
+        if active and active.task:
+            active.task.cancel()
+            try:
+                await asyncio.shield(active.task)
+            except (asyncio.CancelledError, Exception):
+                pass
+            return active.run
+
+        run = await self.get(project, execution_id)
+        if run.status in (FlowRunStatus.COMPLETED, FlowRunStatus.CANCELLED):
+            raise FlowRunConflict(f"Run is already {run.status.value}.")
+        # Paused/failed run without worker: just mark it cancelled.
+        run.status = FlowRunStatus.CANCELLED
+        run.updated_at = utc_now()
+        await asyncio.to_thread(repo.save_run, project.db_path, run, dump_state(run))
+        return run
+
+    # --- internals -------------------------------------------------------
+
+    async def _launch(
+        self, project: ProjectContext, run: FlowRunState, flow_config: FlowConfig
+    ) -> None:
+        # Set before returning to the caller, so the HTTP response and any
+        # immediate status request already see the run as running.
+        run.status = FlowRunStatus.RUNNING
+        run.error = None
+        active = _ActiveRun(run=run, project=project)
+        self._active[run.execution_id] = active
+        await self.save(active)
+        active.task = asyncio.create_task(
+            self._drive(active, flow_config), name=f"flow-run-{run.execution_id}"
+        )
+
+    async def _drive(self, active: _ActiveRun, flow_config: FlowConfig) -> None:
+        run = active.run
+        try:
+            await self.executor.execute(
+                run,
+                flow_config,
+                active.project,
+                listener=_PersistingListener(self, active),
+                pause_requested=lambda: active.pause_requested,
+            )
+        except asyncio.CancelledError:
+            pass  # state was already set to cancelled by the executor
+        except Exception as exc:  # defensive, the executor handles step errors
+            logger.error(f"Flow run '{run.execution_id}' crashed: {exc}", exc_info=True)
+            run.status = FlowRunStatus.FAILED
+            run.error = str(exc)
+        finally:
+            self._active.pop(run.execution_id, None)
+            try:
+                await self.save(active)
+            finally:
+                self.publish(run, FlowStopEvent(status=run.status, error=run.error))
+
+    async def _get_inactive(
+        self, project: ProjectContext, execution_id: str
+    ) -> FlowRunState:
+        if self.is_active(execution_id):
+            raise FlowRunConflict("Run is currently running.")
+        return await self.get(project, execution_id)
+
+    async def _load_flow(self, project: ProjectContext, flow_ref: str) -> FlowConfig:
+        return await asyncio.to_thread(
+            self.executor.flow_loader.load_flow_by_id, flow_ref, Path(project.path)
+        )
+
+    def publish(self, run: FlowRunState, event: object) -> None:
+        self.broadcaster.publish_nowait(flow_channel(run.execution_id), event)
+
+    async def save(self, active: _ActiveRun) -> None:
+        run = active.run
+        run.updated_at = utc_now()
+        state_json = dump_state(run)  # snapshot on the event loop
+        async with active.save_lock:
+            try:
+                await asyncio.to_thread(
+                    repo.save_run, active.project.db_path, run, state_json
+                )
+            except Exception as exc:
+                # Persistence problems must not kill the run itself.
+                logger.error(
+                    f"Failed to persist flow run '{run.execution_id}': {exc}",
+                    exc_info=True,
+                )
+
+
+flow_run_manager = FlowRunManager()

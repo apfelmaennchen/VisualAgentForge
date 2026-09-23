@@ -134,7 +134,7 @@ def get_ui_session_history(
         ui_history = [
             m for m in ui_history
             if m.get("telemetry")
-            and m["telemetry"].get("flow_execution_id") == flow_execution_id
+            and m["telemetry"].get("flow_exec_id") == flow_execution_id
         ]
 
     return ui_history

@@ -86,6 +86,9 @@ class AgentTurnTelemetry(BaseModel):
     flow_id: str | None = Field(
         default=None, description="ID of the parent flow if executed within DAG"
     )
+    flow_exec_id: str | None = Field(
+        default=None, description="ID of the flow execution (run) this turn belongs to"
+    )
     model: str | None = Field(
         default=None, description="Name of the LLM model used"
     )

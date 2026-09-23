@@ -1,8 +1,8 @@
 """
 Visual Agent Forge - Base Step Handler & Execution Context
 ==========================================================
-Provides the base execution context data wrapper and abstract base class
-for modular flow step handlers.
+Provides the execution context shared by all step handlers and the abstract
+base class for modular flow step handlers.
 
 License:        SPDX-License-Identifier: MIT
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -11,55 +11,83 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, TYPE_CHECKING
-from sqlalchemy.orm import Session
+from typing import Any, Protocol
 
-from visual_agent_forge.backend.schemas.flows import FlowConfig, FlowStep
 from visual_agent_forge.backend.schemas.project import ProjectContext
-
-if TYPE_CHECKING:
-    from visual_agent_forge.backend.services.flows.flow_executor_service import (
-        FlowExecutionTracker,
-    )
+from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunState
+from visual_agent_forge.schemas.flows import FlowConfig, FlowStep
 
 
-StepCallback = Callable[[str, int, int, Any, str, str | None], None]
+class FlowRunListener(Protocol):
+    """Receives run/step state changes (e.g. to broadcast and persist them)."""
+
+    async def on_step(self, run: FlowRunState, step: StepRunState) -> None: ...
+
+    async def on_run(self, run: FlowRunState) -> None: ...
 
 
 @dataclass
 class FlowExecutionContext:
     """
-    Shared execution context passed across handlers during flow execution.
-    Contains project workspace references, active tracking, database session,
-    and callback triggers.
+    Execution context passed to step handlers.
+
+    Holds the run state, the project, and the *scope* a step executes in:
+    top-level steps see the run's results/inputs, loop iterations get a child
+    context with their own path prefix, session and variable scope.
     """
 
-    tracker: FlowExecutionTracker
+    run: FlowRunState
     flow_config: FlowConfig
     project: ProjectContext
     project_dir: Path
-    db_session: Session | None = None
-    step_callback: StepCallback | None = None
-    auto_pause_after_step: bool = False
+    listener: FlowRunListener | None = None
+    session_id: str = ""
+    path_prefix: str = ""
+    # step id -> result, visible as `{{ steps.<id> }}` inside this scope
+    scope_results: dict[str, Any] = field(default_factory=dict)
+    # variables visible as `{{ inputs.<name> }}` and `{{ <name> }}`
+    scope_inputs: dict[str, Any] = field(default_factory=dict)
 
-    def notify_step_update(
+    def __post_init__(self) -> None:
+        if not self.session_id:
+            self.session_id = self.run.session_id
+
+    def path_for(self, step_id: str) -> str:
+        return f"{self.path_prefix}.{step_id}" if self.path_prefix else step_id
+
+    def step_state(self, step: FlowStep) -> StepRunState:
+        """State of the step's current attempt (created by the step runner)."""
+        return self.run.steps[self.path_for(step.id)]
+
+    def child(
         self,
-        step_key: str,
-        index: int,
-        total: int,
-        result: Any,
-        status: str,
-        job_id: str | None = None,
-    ) -> None:
-        """Helper to invoke step update callback safely if registered."""
-        if self.step_callback:
-            self.step_callback(step_key, index, total, result, status, job_id)
+        *,
+        path_prefix: str,
+        session_id: str,
+        scope_results: dict[str, Any],
+        scope_inputs: dict[str, Any],
+    ) -> FlowExecutionContext:
+        return replace(
+            self,
+            path_prefix=path_prefix,
+            session_id=session_id,
+            scope_results=scope_results,
+            scope_inputs=scope_inputs,
+        )
+
+    async def notify_step(self, step: StepRunState) -> None:
+        if self.listener:
+            await self.listener.on_step(self.run, step)
+
+    async def notify_run(self) -> None:
+        if self.listener:
+            await self.listener.on_run(self.run)
 
 
 class BaseStepHandler(ABC):
-    """Abstract Base Class for step execution strategies."""
+    """Abstract base class for step execution strategies."""
 
     @abstractmethod
     async def execute(
@@ -72,7 +100,9 @@ class BaseStepHandler(ABC):
         """
         Executes a single step instance.
 
+        The step's StepRunState (context.step_state(step)) already exists and
+        carries the job id to use for this attempt.
+
         Returns:
             The output/result object of the step execution.
         """
-        pass

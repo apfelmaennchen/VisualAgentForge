@@ -1,8 +1,10 @@
 """
 Visual Agent Forge - Flow Executor Service
 ==========================================
-Executes Flow objects step by step, resolving dynamic inputs, handling job tracking,
-and dispatching step types via NodeDispatcher.
+Executes a flow run step by step from its current position: resolves inputs,
+dispatches each step to its handler (via the step runner) and keeps the
+FlowRunState up to date. The executor knows nothing about HTTP, SSE or
+persistence; those are attached through a FlowRunListener.
 
 License:        SPDX-License-Identifier: MIT
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -10,20 +12,11 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
-from uuid import uuid4
-
-from jinja2.sandbox import SandboxedEnvironment
-from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
-    generate_job_id,
-)
-from visual_agent_forge.backend.schemas.flows import FlowConfig, StepType
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.flows.flow_loader_service import (
     FlowLoaderService,
@@ -33,52 +26,34 @@ from visual_agent_forge.backend.services.flows.input_resolver_service import (
 )
 from visual_agent_forge.backend.services.flows.script_execution_service import (
     ScriptExecService,
-    ScriptExecutionException,
 )
 from visual_agent_forge.backend.services.flows.step_handlers import (
     AgentStepHandler,
     BaseStepHandler,
     FlowExecutionContext,
+    FlowRunListener,
     NodeDispatcher,
     ScriptStepHandler,
 )
-from visual_agent_forge.backend.services.flows.step_handlers.loop_handler import LoopStepHandler
+from visual_agent_forge.backend.services.flows.step_handlers.loop_handler import (
+    LoopStepHandler,
+)
+from visual_agent_forge.backend.services.flows.step_handlers.step_runner import (
+    StepFailedError,
+    run_step,
+)
+from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus, utc_now
+from visual_agent_forge.schemas.flows import FlowConfig, StepType
 
 
 class FlowExecutorError(Exception):
     """Base exception for Flow execution errors."""
 
 
-class JobCancelledException(Exception):
-    """Raised when an underlying execution worker job is cancelled."""
-
-    def __init__(self, job_id: str, message: str = "Job was cancelled.") -> None:
-        super().__init__(message)
-        self.job_id = job_id
-
-
-StepCallback = Callable[[str, int, int, Any, str, str | None], None]
-
-
-@dataclass
-class FlowExecutionTracker:
-    """Tracks step results, execution status, and job ID mappings during flow lifecycle."""
-
-    session_id: str
-    execution_id: str = field(default_factory=lambda: str(uuid4()))
-    flow_id: str | None = None
-    initial_inputs: dict[str, Any] = field(default_factory=dict)
-    step_results: dict[str, Any] = field(default_factory=dict)
-    step_job_ids: dict[str, str] = field(default_factory=dict)
-    current_step_index: int = 0
-    is_paused: bool = False
-    is_completed: bool = False
-
-
 class FlowExecutorService:
     """
-    Orchestrates sequential Flow execution using modular step handlers.
-    Delegates step resolution and routing to NodeDispatcher.
+    Orchestrates sequential flow execution using modular step handlers.
+    Delegates step routing to NodeDispatcher.
     """
 
     def __init__(
@@ -91,18 +66,13 @@ class FlowExecutorService:
         self.flow_loader = flow_loader or FlowLoaderService()
         self.input_resolver = input_resolver or InputResolverService()
         self.script_exec_service = script_exec_service or ScriptExecService()
-        self.sandboxed_jinja_env = SandboxedEnvironment()
 
-        # Setup dispatcher and default step handlers
         self.dispatcher = dispatcher or NodeDispatcher()
         self._register_default_handlers()
 
     def _register_default_handlers(self) -> None:
-        """Registers built-in step handlers for AGENT and SCRIPT node types."""
-        self.dispatcher.register_handler(
-            StepType.AGENT,
-            AgentStepHandler(),
-        )
+        """Registers built-in step handlers for AGENT, SCRIPT and LOOP steps."""
+        self.dispatcher.register_handler(StepType.AGENT, AgentStepHandler())
         self.dispatcher.register_handler(
             StepType.SCRIPT,
             ScriptStepHandler(script_exec_service=self.script_exec_service),
@@ -121,144 +91,89 @@ class FlowExecutorService:
         """Allows registering or overriding step handlers."""
         self.dispatcher.register_handler(step_type, handler)
 
-    def create_tracker(self, flow: FlowConfig, session_id: str) -> FlowExecutionTracker:
-        """
-        Initializes execution tracker and pre-generates UUIDs for all steps.
-        """
-        tracker = FlowExecutionTracker(session_id=session_id)
-        for step in flow.steps:
-            tracker.step_job_ids[step.id] = generate_job_id()
-        return tracker
-
-    async def execute_flow_until_pause(
+    async def execute(
         self,
-        tracker: FlowExecutionTracker,
+        run: FlowRunState,
         flow_config: FlowConfig,
         project: ProjectContext,
-        project_dir: Path,
-        initial_inputs: dict[str, Any] | None = None,
-        db_session: Session | None = None,
-        step_callback: StepCallback | None = None,
-        auto_pause_after_step: bool = False,
-    ) -> FlowExecutionTracker:
-        """
-        Executes flow steps sequentially starting from tracker.current_step_index.
-        Pauses gracefully instead of crashing on script/execution errors.
-        """
-        tracker.is_paused = False
-        steps = flow_config.steps
-        total_steps = len(steps)
+        listener: FlowRunListener | None = None,
+        pause_requested: Callable[[], bool] = lambda: False,
+    ) -> FlowRunState:
+        """Runs top-level steps from run.current_index until the flow is
+        completed, paused, failed or cancelled.
 
-        # Build state context shared across handlers
+        - A failing step sets the run to FAILED; current_index stays on that
+          step, so resuming retries it.
+        - Pausing (auto_pause_after_step or pause_requested()) takes effect
+          between top-level steps.
+        - Cancellation (asyncio.CancelledError, e.g. from task.cancel()) marks
+          the running step and the run as CANCELLED and is re-raised.
+        """
+        steps = flow_config.steps
+        run.top_level_steps = [step.id for step in steps]
+
         context = FlowExecutionContext(
-            tracker=tracker,
+            run=run,
             flow_config=flow_config,
             project=project,
-            project_dir=project_dir,
-            db_session=db_session,
-            step_callback=step_callback,
-            auto_pause_after_step=auto_pause_after_step,
+            project_dir=Path(project.path),
+            listener=listener,
+            session_id=run.session_id,
+            # Same dict objects: top-level results land directly in the run.
+            scope_results=run.results,
+            scope_inputs=run.inputs,
         )
 
-        while tracker.current_step_index < total_steps:
-            step = steps[tracker.current_step_index]
-            job_id = tracker.step_job_ids[step.id]
+        await self._set_status(context, FlowRunStatus.RUNNING)
 
-            # 1. Resolve dynamic inputs via InputResolverService
-            try:
-                resolved_inputs = self.input_resolver.resolve_step_inputs(
-                    step=step,
-                    step_results=tracker.step_results,
-                    initial_inputs=initial_inputs,
+        try:
+            while run.current_index < len(steps):
+                step = steps[run.current_index]
+                await run_step(
+                    self.dispatcher,
+                    self.input_resolver,
+                    step,
+                    run.current_index,
+                    context,
                 )
-            except Exception as exc:
-                logger.error(
-                    f"Failed to resolve inputs for step '{step.id}': {exc}",
-                    exc_info=True,
-                )
-                context.notify_step_update(
-                    step.id,
-                    tracker.current_step_index,
-                    total_steps,
-                    None,
-                    "paused",
-                    job_id,
-                )
-                tracker.is_paused = True
-                return tracker
+                run.current_index += 1
 
-            # 2. Notify execution start
-            context.notify_step_update(
-                step.id,
-                tracker.current_step_index,
-                total_steps,
-                None,
-                "running",
-                job_id,
+                has_more = run.current_index < len(steps)
+                if has_more and (run.auto_pause_after_step or pause_requested()):
+                    logger.info(
+                        f"Flow run '{run.execution_id}' paused after step '{step.id}'."
+                    )
+                    await self._set_status(context, FlowRunStatus.PAUSED)
+                    return run
+
+        except asyncio.CancelledError:
+            logger.info(f"Flow run '{run.execution_id}' cancelled.")
+            await self._set_status(context, FlowRunStatus.CANCELLED)
+            raise
+
+        except StepFailedError as exc:
+            logger.warning(f"Flow run '{run.execution_id}': {exc}", exc_info=exc.cause)
+            await self._set_status(context, FlowRunStatus.FAILED, error=str(exc))
+            return run
+
+        except Exception as exc:  # defensive: errors outside of step execution
+            logger.error(
+                f"Flow run '{run.execution_id}' crashed: {exc}", exc_info=True
             )
+            await self._set_status(context, FlowRunStatus.FAILED, error=str(exc))
+            return run
 
-            # 3. Dispatch step execution to the registered step handler
-            try:
-                step_result = await self.dispatcher.dispatch(
-                    step=step,
-                    step_index=tracker.current_step_index,
-                    context=context,
-                    resolved_inputs=resolved_inputs,
-                )
-            except JobCancelledException:
-                logger.info(f"Job '{step.id}' (Job {job_id}) was cancelled.")
-                context.notify_step_update(
-                    step.id,
-                    tracker.current_step_index,
-                    total_steps,
-                    None,
-                    "cancelled",
-                    job_id,
-                )
-                raise
-            except (FileNotFoundError, ScriptExecutionException, Exception) as exc:
-                # Gracefully pause flow session instead of raising an unhandled exception
-                logger.warning(
-                    f"Step '{step.id}' encountered a recoverable error: {exc}. Pausing flow session.",
-                    exc_info=True,
-                )
-                context.notify_step_update(
-                    step.id,
-                    tracker.current_step_index,
-                    total_steps,
-                    str(exc),
-                    "paused",
-                    job_id,
-                )
-                tracker.is_paused = True
-                # current_step_index is intentionally left un-incremented so resuming retries this step
-                return tracker
+        logger.info(f"Flow run '{run.execution_id}' completed.")
+        await self._set_status(context, FlowRunStatus.COMPLETED)
+        return run
 
-            # 4. Record output & update state
-            tracker.step_results[step.id] = step_result
-            context.notify_step_update(
-                step.id,
-                tracker.current_step_index,
-                total_steps,
-                step_result,
-                "completed",
-                job_id,
-            )
-
-            tracker.current_step_index += 1
-
-            # 5. Check auto-pause flag (e.g., UI step-by-step debug mode)
-            if auto_pause_after_step and tracker.current_step_index < total_steps:
-                tracker.is_paused = True
-                logger.info(
-                    f"Flow execution paused after step '{step.id}' due to auto_pause flag."
-                )
-                break
-
-        if tracker.current_step_index >= total_steps:
-            tracker.is_completed = True
-            logger.info(
-                f"Flow execution completed successfully for session '{tracker.session_id}'."
-            )
-
-        return tracker
+    @staticmethod
+    async def _set_status(
+        context: FlowExecutionContext,
+        status: FlowRunStatus,
+        error: str | None = None,
+    ) -> None:
+        context.run.status = status
+        context.run.error = error
+        context.run.updated_at = utc_now()
+        await context.notify_run()

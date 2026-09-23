@@ -9,6 +9,7 @@ from visual_agent_forge.backend.services.flows.step_handlers.agent_handler impor
 from visual_agent_forge.backend.services.flows.step_handlers.base import (
     BaseStepHandler,
     FlowExecutionContext,
+    FlowRunListener,
 )
 from visual_agent_forge.backend.services.flows.step_handlers.dispatcher import (
     NodeDispatcher,
@@ -20,6 +21,7 @@ from visual_agent_forge.backend.services.flows.step_handlers.script_handler impo
 __all__ = [
     "BaseStepHandler",
     "FlowExecutionContext",
+    "FlowRunListener",
     "NodeDispatcher",
     "AgentStepHandler",
     "ScriptStepHandler",

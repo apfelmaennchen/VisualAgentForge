@@ -1,17 +1,20 @@
 """
 Visual Agent Forge - Script Step Handler
 ========================================
-Delegates script step executions to ScriptExecService and persists outputs in SQLite.
+Delegates script step executions to ScriptExecService and persists outputs
+as a 'script' turn in the step's session.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 from sqlalchemy.orm import Session
 
+from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.schemas.flows import FlowStep
+from visual_agent_forge.schemas.flows import FlowStep
 from visual_agent_forge.backend.services.db_services import (
     get_next_turn_index,
     save_script_turn,
@@ -40,9 +43,7 @@ class ScriptStepHandler(BaseStepHandler):
         context: FlowExecutionContext,
         resolved_inputs: dict[str, Any],
     ) -> Any:
-        job_id = context.tracker.step_job_ids.get(step.id)
-        if not job_id:
-            raise ValueError(f"No job_id registered for script step '{step.id}'")
+        job_id = context.step_state(step).job_id
 
         script_name = step.script
         if not script_name:
@@ -53,21 +54,31 @@ class ScriptStepHandler(BaseStepHandler):
             script_name=script_name,
             project_dir=context.project_dir,
             task_inputs=resolved_inputs,
-            execution_mode=getattr(step, "execution_mode", "auto"),
-            inline_scripts=getattr(context.flow_config, "inline_scripts", {}),
-            timeout=getattr(step, "timeout", None),
+            execution_mode=step.execution_mode,
+            inline_scripts=context.flow_config.inline_scripts,
+            timeout=step.timeout,
         )
 
-        if context.db_session:
-            self._persist_script_step_turn(
-                db=context.db_session,
-                session_id=context.tracker.session_id,
+        if context.project.db_path:
+            await asyncio.to_thread(
+                self._persist_with_own_session,
+                db_path=context.project.db_path,
+                session_id=context.session_id,
                 script_name=script_name,
                 output=step_result,
                 resolved_inputs=resolved_inputs,
             )
 
         return step_result
+
+    def _persist_with_own_session(self, db_path: Any, **kwargs: Any) -> None:
+        """Runs in a worker thread with its own DB session (sessions are not
+        thread-safe and must not be shared with the event loop)."""
+        db = get_session_by_path(db_path)
+        try:
+            self._persist_script_step_turn(db=db, **kwargs)
+        finally:
+            db.close()
 
     def _persist_script_step_turn(
         self,
