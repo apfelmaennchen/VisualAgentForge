@@ -49,7 +49,7 @@ class ChatUI:
         self.reset_button: ui.button | None = None
         self.btn_stop: ui.button | None = None
 
-        # Inkrementeller Live-Render-Zustand (nicht bei jedem Poll-Tick verworfen!)
+        # Incremental live render state (NOT discarded on every poll tick!)
         self._live_job_id: str | None = None
         self._live_steps_container: ui.column | None = None
         self._live_rendered_steps: list[dict[str, Any]] = []
@@ -63,27 +63,31 @@ class ChatUI:
         self.new_session_button: ui.button | None = None
         self.edit_agent_button: ui.button | None = None
 
-        # Store Observer registrieren
-        self.job_store.subscribe(self._poll_store_state)
+        # The store observer is registered in render() (once a client exists)
+        # and removed again in dispose().
+        self._subscribed: bool = False
 
     # --- LIFECYCLE MANAGEMENT ---
 
     async def initialize(self) -> None:
         await self.refresh_all()
 
-    # --- STORE OBSERVER & MAIN-THREAD POLLING ---
+    def dispose(self) -> None:
+        """Unsubscribes from the (process-wide) job store. Called when the view
+        is switched away or the browser client is deleted; without it every
+        ChatUI instance ever created would stay referenced by the store and
+        keep receiving callbacks. Safe to call more than once."""
+        if self._subscribed:
+            self.job_store.unsubscribe(self._poll_store_state)
+            self._subscribed = False
 
-    def _on_job_store_update(self, session_id: str, job_state: JobState) -> None:
-        if session_id != self.session_id:
-            return
-        # Sofortiges UI-Update triggern, wenn Store Events feuert
-        self._poll_store_state()
+    # --- STORE OBSERVER & MAIN-THREAD POLLING ---
 
 
     def _poll_store_state(
         self, session_id=None, job_state=None, *args, **kwargs
     ) -> None:
-        """Sicherer Handler für Store-Subscriber UND ui.timer."""
+        """Safe handler for both store subscriber callbacks AND ui.timer."""
         if not self._client or not self._client.has_socket_connection:
             return
 
@@ -98,7 +102,7 @@ class ChatUI:
                 status,
             )
 
-            # Wenn der Store ein Update schickt (job_state ist da), erzwingen wir das Redraw sofort
+            # When the store pushes an update (job_state is set), force an immediate redraw
             force = job_state is not None or len(args) > 0 or kwargs.get("force", False)
 
             if force or self._last_cache_key != cache_key:
@@ -144,10 +148,10 @@ class ChatUI:
         if not active_job:
             return
 
-        # Status VOR dem Cancel-Request setzen, damit _stream_worker den
-        # Verbindungsabbruch sicher als gewollten Abbruch erkennt (Race),
-        # UND damit _render_live_job automatisch _finalize_after_job anstößt
-        # (lädt Historie nach, rendert, räumt danach den Live-Bereich auf).
+        # Set the status BEFORE the cancel request so _stream_worker reliably
+        # treats the dropped connection as an intended cancellation (race),
+        # AND so _render_live_job automatically triggers _finalize_after_job
+        # (reloads history, renders it, then clears the live area).
         active_job.status = "cancelled"
         self._update_ui_state()
 
@@ -275,7 +279,7 @@ class ChatUI:
         with self.chat_container:
             self.chat_container.clear()
 
-            # DB-Historie rendern (vergangene, bereits abgeschlossene Turns)
+            # Render DB history (past, already completed turns)
             for msg in self.messages:
                 role = msg.get("role")
                 is_user = role == "user"
@@ -349,7 +353,7 @@ class ChatUI:
         self._scroll_to_bottom()
 
     def _reset_live_job(self) -> None:
-        """Wirft den Live-Bereich sauber weg (Job fertig/abgebrochen/Session gewechselt)."""
+        """Cleanly discards the live area (job finished/cancelled/session switched)."""
         if self.live_stream_container and self.live_stream_container._is_safe_to_interact():
             with self.live_stream_container:
                 self.live_stream_container.clear()
@@ -360,20 +364,20 @@ class ChatUI:
         self._live_final_text = None
 
     async def _finalize_after_job(self, finished_job_id: str, job_session_id: str) -> None:
-        """Läuft NACH Jobende: lädt die DB-Historie nach und rendert sie, und
-        leert den Live-Bereich erst DANACH. Sonst verschwindet die finale
-        Antwort kurz, bevor die Historie nachgezogen ist.
+        """Runs AFTER the job has ended: reloads and renders the DB history and
+        only THEN clears the live area. Otherwise the final answer would
+        briefly disappear before the history has caught up.
         """
         try:
-            # Nur relevant, falls wir währenddessen noch in derselben Session
-            # sind bzw. dorthin zurückgewechselt sind.
+            # Only relevant if we are still in (or have switched back to)
+            # the same session.
             if self.session_id == job_session_id:
                 await self.fetch_remote_history()
         finally:
             if self._client and self._client.has_socket_connection:
                 with self._client:
-                    # Nur aufräumen/rendern, wenn zwischenzeitlich nicht schon
-                    # ein neuerer Job denselben Live-Bereich übernommen hat.
+                    # Only clean up/render if no newer job has taken over the
+                    # live area in the meantime.
                     if self._live_job_id == finished_job_id:
                         if self.session_id == job_session_id:
                             self._render_messages()
@@ -384,12 +388,12 @@ class ChatUI:
                 self._pending_finalize = False
 
     def _render_live_job(self, active_job: JobState | None) -> None:
-        """Rendert den laufenden Job INKREMENTELL in einem eigenen, persistenten
-        Container — im Gegensatz zu _render_messages() wird hier NICHT bei jedem
-        Poll-Tick alles weggeworfen und neu aufgebaut. Neue Steps werden angehängt
-        (dabei klappen die vorherigen zu), bestehende Steps werden nur inhaltlich
-        aktualisiert (set_content), damit man das Streaming innerhalb eines
-        Containers auch tatsächlich sieht. Reihenfolge bleibt dadurch stabil.
+        """Renders the running job INCREMENTALLY into its own persistent
+        container — unlike _render_messages(), nothing is thrown away and
+        rebuilt on every poll tick. New steps are appended (collapsing the
+        previous ones), existing steps only get their content updated
+        (set_content), so streaming is actually visible inside a container.
+        This also keeps the order stable.
         """
         if (
             not self.live_stream_container
@@ -399,17 +403,17 @@ class ChatUI:
 
         if active_job is None or active_job.status != "running":
             if self._live_job_id is not None and not self._pending_finalize:
-                # WICHTIG: nicht sofort leeren! Erst DB-Historie nachladen und
-                # rendern, sonst verschwindet die finale Antwort kurzzeitig,
-                # bis manuell neu geladen wird.
+                # IMPORTANT: don't clear right away! Reload and render the DB
+                # history first, otherwise the final answer disappears until
+                # the session is reloaded manually.
                 self._pending_finalize = True
                 self._finalize_task = asyncio.create_task(
                     self._finalize_after_job(self._live_job_id, self.session_id)
                 )
             return
 
-        # Neuer Job (gerade gestartet, oder in laufende Session hinein gewechselt)
-        # -> Container einmalig neu aufbauen, danach nur noch inkrementell ändern.
+        # New job (just started, or switched into a running session)
+        # -> rebuild the container once, afterwards only change incrementally.
         if active_job.job_id != self._live_job_id:
             with self.live_stream_container:
                 self.live_stream_container.clear()
@@ -437,8 +441,8 @@ class ChatUI:
         steps = active_job.steps
 
         with self.live_stream_container:
-            # Neue Steps anhängen — dabei die vorherigen einklappen, exakt wie
-            # in der alten stream_renderer.py-Logik.
+            # Append new steps and collapse the previous ones, exactly like
+            # the old stream_renderer.py logic.
             while len(self._live_rendered_steps) < len(steps):
                 idx = len(self._live_rendered_steps)
                 step_data = steps[idx]
@@ -448,10 +452,10 @@ class ChatUI:
                     if exp and hasattr(exp, "value"):
                         exp.value = False
 
-                # render_message_step kennt nur "thinking"/"thought" bzw. die
-                # Tool-Varianten. Laufende Denkschritte kommen vom Backend aber
-                # als "thinking_live" — ohne Normalisierung landet das im
-                # (None, None)-Fallback und wird gar nicht gerendert.
+                # render_message_step only knows "thinking"/"thought" and the
+                # tool variants. Running thinking steps arrive from the backend
+                # as "thinking_live" — without normalisation they would hit the
+                # (None, None) fallback and not be rendered at all.
                 raw_type = str(step_data.get("type", "thinking")).lower()
                 normalized_step = step_data
                 if raw_type == "thinking_live":
@@ -470,8 +474,8 @@ class ChatUI:
                     }
                 )
 
-            # Inhalt bereits vorhandener Steps live aktualisieren (statt neu
-            # anzulegen) — das ist der Teil, der das Streaming sichtbar macht.
+            # Update the content of existing steps live (instead of creating
+            # them again) — this is what makes streaming visible.
             for idx, step_data in enumerate(steps):
                 if idx >= len(self._live_rendered_steps):
                     continue
@@ -490,7 +494,7 @@ class ChatUI:
                     md_elem.set_content(text)
                     entry["last_text"] = text
 
-            # Finale Antwort: Card einmalig anlegen, danach nur den Text updaten.
+            # Final answer: create the card once, afterwards only update the text.
             if active_job.final_answer:
                 if self._live_final_md is None:
                     for entry in self._live_rendered_steps:
@@ -589,12 +593,16 @@ class ChatUI:
 
     def render(self) -> None:
         self._client = ui.context.client
+        if not self._subscribed:
+            self.job_store.subscribe(self._poll_store_state)
+            self._subscribed = True
+            self._client.on_delete(self.dispose)
 
-        # Polling-Timer aufsetzen, um Live-Events butterweich im Hauptthread anzuzeigen
+        # Polling timer so live events are rendered smoothly on the main thread
         ui.timer(0.1, self._poll_store_state)
 
         with ui.column().classes("w-full h-full p-0 gap-1.5 flex-col items-stretch"):
-            # --- TOP CONTROL BAR (ohne Project Selector) ---
+            # --- TOP CONTROL BAR (without project selector) ---
             with ui.row().classes(
                 "w-full items-center bg-slate-100 p-2 rounded-lg "
                 "border border-slate-200 gap-2 shadow-xs flex-none flex-nowrap"

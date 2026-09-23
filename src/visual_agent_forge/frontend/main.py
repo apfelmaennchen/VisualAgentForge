@@ -108,7 +108,7 @@ async def main_dashboard():
     ui.colors(primary='#0284c7')
 
     # State variable for active view tracking
-    active_view = {"name": "workbench"}
+    active_view: dict[str, object] = {"name": "workbench"}
 
     # Dynamic UI container references
     main_view_container: ui.column | None = None
@@ -119,59 +119,66 @@ async def main_dashboard():
             return
 
         active_view["name"] = view_name
+        # Let the previous view release process-wide resources (e.g. ChatUI's
+        # job store subscription) before its elements are deleted.
+        previous = active_view.get("component")
+        if previous is not None and hasattr(previous, "dispose"):
+            previous.dispose()
         main_view_container.clear()
 
         with main_view_container:
             if view_name == "workbench":
                 chat = ChatUI(api_client=api_client, job_store=session_job_store)
+                active_view["component"] = chat
                 chat.render()
                 await chat.initialize()
             elif view_name == "flows":
                 flow = FlowUI(api_client=api_client)
+                active_view["component"] = flow
                 flow.render()
                 await flow.initialize()
 
-        # 1. SIDEBAR
-        with ui.left_drawer(value=True).classes(
-                'bg-slate-50 border-r border-slate-200 p-4 w-64 flex flex-col justify-between'):
-            with ui.column().classes('w-full gap-4 items-stretch'):
-                ui.image('/assets/img/vaf_logo.png').classes(
-                    'w-full h-auto object-contain py-2 border-b border-slate-200')
+    # 1. SIDEBAR
+    with ui.left_drawer(value=True).classes(
+            'bg-slate-50 border-r border-slate-200 p-4 w-64 flex flex-col justify-between'):
+        with ui.column().classes('w-full gap-4 items-stretch'):
+            ui.image('/assets/img/vaf_logo.png').classes(
+                'w-full h-auto object-contain py-2 border-b border-slate-200')
 
-                # Dummy Project Selector
-                ui.select(
-                    options=['Default Project', 'Marketing Automation', 'Code Analysis'],
-                    value='Default Project',
-                    label='Active Project',
-                    on_change=lambda e: ui.notify(f"Switched project to: {e.value}", color="info")
-                ).props('dense options-dense outlined bg-white icon=folder').classes('w-full text-xs')
+            # Dummy Project Selector
+            ui.select(
+                options=['Default Project', 'Marketing Automation', 'Code Analysis'],
+                value='Default Project',
+                label='Active Project',
+                on_change=lambda e: ui.notify(f"Switched project to: {e.value}", color="info")
+            ).props('dense options-dense outlined bg-white icon=folder').classes('w-full text-xs')
 
-                ui.separator()
+            ui.separator()
 
-                with ui.column().classes('w-full gap-1'):
-                    ui.button('Agents', icon='smart_toy').props('flat align=left color=grey-9').classes(
-                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+            with ui.column().classes('w-full gap-1'):
+                ui.button('Agents', icon='smart_toy').props('flat align=left color=grey-9').classes(
+                    'w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-                    ui.button('Tasks', icon='assignment').props('flat align=left color=grey-9').classes(
-                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+                ui.button('Tasks', icon='assignment').props('flat align=left color=grey-9').classes(
+                    'w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-                    ui.button('Flows', icon='account_tree', on_click=lambda: switch_view('flows')).props(
-                        'flat align=left color=grey-9'
-                    ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
+                ui.button('Flows', icon='account_tree', on_click=lambda: switch_view('flows')).props(
+                    'flat align=left color=grey-9'
+                ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-                    ui.button('Workbench', icon='build', on_click=lambda: switch_view('workbench')).props(
-                        'flat align=left color=grey-9'
-                    ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
+                ui.button('Workbench', icon='build', on_click=lambda: switch_view('workbench')).props(
+                    'flat align=left color=grey-9'
+                ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-                    ui.button('Skills', icon='extension').props('flat align=left color=grey-9').classes(
-                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+                ui.button('Skills', icon='extension').props('flat align=left color=grey-9').classes(
+                    'w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-                    ui.button('Knowledge', icon='menu_book').props('flat align=left color=grey-9').classes(
-                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+                ui.button('Knowledge', icon='menu_book').props('flat align=left color=grey-9').classes(
+                    'w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-                ui.separator()
+            ui.separator()
 
-            ui.label('v1.0.0').classes('text-xs text-slate-400 text-center w-full')
+        ui.label('v1.0.0').classes('text-xs text-slate-400 text-center w-full')
 
     # 2. MAIN WORKSPACE (55 / 45 Split)
     with ui.row().classes('w-full h-[calc(100vh-50px)] p-2 bg-slate-50 gap-2 items-stretch no-wrap justify-start'):
