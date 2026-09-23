@@ -31,7 +31,7 @@ from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import 
     JobExecutionFactory,
 )
 from visual_agent_forge.backend.models import AgentJob
-from visual_agent_forge.backend.schemas.jobs import JobRequest
+from visual_agent_forge.schemas.jobs import JobRequest, JobStartResponse
 from visual_agent_forge.backend.services.job_service import (
     RUNNING_TASKS,
     run_agent_worker,
@@ -44,12 +44,12 @@ router = APIRouter()
 # --------------------------------------------------------------------------
 
 
-@router.post("/run")
+@router.post("/run", response_model=JobStartResponse)
 async def start_job(
     req: JobRequest,
     background_tasks: BackgroundTasks,
     project: CurrentProject,
-) -> dict[str, str]:
+) -> JobStartResponse:
     """Resolves job context via factory and dispatches background worker execution."""
     try:
         job_ctx = JobExecutionFactory.resolve_from_request(
@@ -69,11 +69,7 @@ async def start_job(
     # Pass unified JobContext object (including tracing metadata) to background worker task
     background_tasks.add_task(run_agent_worker, job_ctx)
 
-    return {
-        "job_id": job_ctx.job_id,
-        "project_slug": project.slug,
-        "status": "started",
-    }
+    return JobStartResponse(job_id=job_ctx.job_id, project_slug=project.slug)
 
 
 # --------------------------------------------------------------------------

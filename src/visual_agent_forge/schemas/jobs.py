@@ -1,5 +1,13 @@
-# backend/schemas/job.py
+"""
+Visual Agent Forge - Job API Schemas
+====================================
+Request/response contract for POST /api/v1/jobs/run, shared by the backend
+endpoint and the frontend JobsClient (pydantic + stdlib only, see
+visual_agent_forge.schemas).
+"""
+
 from typing import Any, Dict, Optional, Union
+
 from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 
@@ -8,7 +16,7 @@ class JobRequest(BaseModel):
     agent_id: str = Field(
         ...,
         validation_alias=AliasChoices("agent_id", "agent"),
-        description="ID des ausführenden Agents (zwingend erforderlich)"
+        description="ID of the executing agent (required)",
     )
     task_id: Optional[str] = Field(
         None, validation_alias=AliasChoices("task_id", "task")
@@ -22,7 +30,7 @@ class JobRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_payload(self) -> "JobRequest":
-        # Es muss entweder ein vordefinierter Task ODER ein freier Prompt mitgegeben werden
+        # Either a predefined task OR a free prompt must be given
         if not self.task_id and not self.prompt:
             raise ValueError("Must provide either 'task_id' OR 'prompt'.")
 
@@ -30,3 +38,11 @@ class JobRequest(BaseModel):
             raise ValueError("Cannot provide both 'task_id' and 'prompt'. Choose one.")
 
         return self
+
+
+class JobStartResponse(BaseModel):
+    """Response of POST /api/v1/jobs/run."""
+
+    job_id: str
+    project_slug: str
+    status: str = "started"

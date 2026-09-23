@@ -16,7 +16,7 @@ from jinja2 import StrictUndefined, Template
 from pydantic import BaseModel
 
 from visual_agent_forge.backend.core.task_loader import TaskLoader
-from visual_agent_forge.backend.schemas.jobs import JobRequest
+from visual_agent_forge.schemas.jobs import JobRequest
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task import TaskConfig
 from visual_agent_forge.config import settings

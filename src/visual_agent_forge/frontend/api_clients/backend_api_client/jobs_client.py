@@ -8,6 +8,7 @@ from visual_agent_forge.schemas.job_stream_event import (
     JobStreamEvent,
     JobStreamEventAdapter,
 )
+from visual_agent_forge.schemas.jobs import JobRequest, JobStartResponse
 
 
 class JobsClient:
@@ -20,12 +21,22 @@ class JobsClient:
     async def start(self, agent_id: str, session_id: str, prompt: str) -> Tuple[Optional[str], Optional[str]]:
         """Starts an execution job."""
         url = f"{self._base_url}/api/v1/jobs/run"
-        payload = {"agent_id": agent_id, "prompt": prompt, "session_id": session_id}
         try:
-            res = await self._client.post(url, json=payload, timeout=10.0)
+            # Validated client-side against the same model the endpoint uses,
+            # so an invalid request fails here instead of as a backend 422.
+            request = JobRequest(agent_id=agent_id, prompt=prompt, session_id=session_id)
+        except ValidationError as e:
+            return None, f"Invalid job request: {e}"
+
+        try:
+            res = await self._client.post(
+                url, json=request.model_dump(mode="json", exclude_none=True), timeout=10.0
+            )
             if res.status_code in (200, 201):
-                return res.json().get("job_id"), None
+                return JobStartResponse.model_validate(res.json()).job_id, None
             return None, f"Failed to start job ({res.status_code}): {res.text}"
+        except ValidationError as e:
+            return None, f"Unexpected start response: {e}"
         except httpx.HTTPError as e:
             return None, f"Error starting job: {e}"
 
