@@ -53,9 +53,9 @@ optional JSON schema for structured output.
 e.g. "how to analyse a spreadsheet" or "when to use OCR and when a vision
 sub-agent".
 
-**Flows** (`flows/*.md`): agent, script and loop steps chained into a process,
-with live run view, sessions and a card editor that writes back to the `.md`
-file.
+**Flows** (`flows/*.md`): agent, script, loop and condition steps chained into
+a process, plus human review steps where the run waits for your answer. With
+live run view, sessions and a card editor that writes back to the `.md` file.
 
 **Knowledge** (`knowledge/`): drop files into folders. VAF converts them with
 markitdown, chunks them and indexes them in SQLite (sqlite-vec). Agents search
@@ -140,9 +140,9 @@ Default models and paths are set in `src/visual_agent_forge/config.py`.
 
 ## Status and roadmap
 
-VAF is in active development (0.x). Coming next: condition and
-human-in-the-loop steps, a CLI to run flows from cron, a dashboard for jobs
-and runs, a UI for the knowledge base and a full audit trail. See
+VAF is in active development (0.x). Coming next: declared flow inputs, a
+CLI to run flows from cron, a dashboard for jobs and runs, a UI for the
+knowledge base and a full audit trail. See
 [`docs/plans/roadmap.md`](docs/plans/roadmap.md).
 
 **Under the hood:** FastAPI backend and NiceGUI frontend in one process,

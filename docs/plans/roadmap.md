@@ -62,12 +62,13 @@ knowledge base, and a consistent, reviewed code base.
 
 Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
 
-1. **M2 Conditions and inputs:** condition node, sub-flow node, loop error
-   policy, strict input resolver, declared flow `inputs:` with a start form.
-2. **M3 HITL and recovery:** `hitl` node, `awaiting_input` run state,
-   approve / edit / reject, retry / skip on failed steps, plus an optional
-   **approval gate per tool** (e.g. `smtp_send`) that reuses the same UI.
-3. **M5 Dynamic sub-flows** (later).
+1. ✅ **Condition and HITL steps**, strict native input resolver, replay of
+   completed steps on resume.
+2. **M2 rest:** declared flow `inputs:` with a start form, sub-flow node,
+   loop error policy.
+3. **M3 rest:** edit inputs & retry, skip with manual result, and an optional
+   **approval gate per tool** (e.g. `smtp_send`) that reuses the HITL form.
+4. **M5 Dynamic sub-flows** (later).
 
 ### B. Tool review and hardening
 
@@ -183,9 +184,9 @@ client report, research brief, mail triage).
 | # | What | Why now |
 |---|---|---|
 | 1 | B.1–B.2 Path safety for file tools | Security; small, clear scope |
-| 2 | A/M2 Conditions + declared flow inputs | Unblocks real flows and the CLI's `--input` |
+| 2 | ✅ Conditions + HITL; next: declared flow inputs | Unblocks real flows and the CLI's `--input` |
 | 3 | C CLI (`flow run/check`, `knowledge reindex`) | Scheduled runs without a scheduler |
-| 4 | A/M3 HITL + tool approval gate | Needed before unattended runs send mails or call APIs |
+| 4 | A/M3 tool approval gate (HITL itself is done) | Needed before unattended runs send mails or call APIs |
 | 5 | D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
 | 6 | D.2 Knowledge UI | Makes the RAG system visible and tunable |
 | 7 | F Audit trail | Builds on runs, HITL and RAG provenance |

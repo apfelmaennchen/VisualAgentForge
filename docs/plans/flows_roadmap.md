@@ -136,10 +136,13 @@ and watched live.
 
 ### M2: Complete the control flow
 
+> Status: items 1, 2 and 5 done (see "Condition and HITL" below); 3, 4 and 6 open.
+
 1. Extract a shared **`run_step_sequence()`** from the loop handler; loop,
    condition and sub-flow all use it.
-2. **Condition node:** `condition_expr` (sandboxed Jinja), `then_steps`,
-   `else_steps`. Merging back is implicit: the branch is a block, the flow
+2. **Condition node:** `condition` (sandboxed Jinja expression, `{{ }}`
+   optional; `condition_expr` still accepted), branches in the YAML keys
+   `then` / `else`. Merging back is implicit: the branch is a block, the flow
    continues at step N+1. The condition's result is the last branch result.
    Conditions are **deterministic expressions on step results**, typically
    fields of a structured output (`{{ steps.classify.category == "invoice" }}`),
@@ -157,6 +160,10 @@ and watched live.
    `{"topic": "AI Market Trends"}` goes away.
 
 ### M3: Human-in-the-loop and recovery
+
+> Status: items 1, 2 and 4 done; *Retry* exists as resume of a failed run
+> (completed steps are replayed). Open: *Edit inputs & retry*, *Skip with
+> manual result*, the tool approval gate (touches the ReAct orchestrator).
 
 1. **`type: hitl`** with `message` (Jinja), `show` (what to review, e.g.
    `{{ steps.draft }}`) and `form` (text, choice, bool, json fields). The
@@ -233,6 +240,29 @@ pub/sub, like `SessionJobStore`) → render components.
    deterministically.
 
 ---
+
+### Condition and HITL — done
+
+- **Condition step** (`type: condition`, `condition`, `then`, `else`): a
+  deterministic expression on earlier results; undefined names fail the step.
+  Branch steps run in the same session with paths `route.then.send`; the
+  condition's result is the last result of the branch that ran.
+- **HITL step** (`type: hitl`, `message`, `show`, `form` with text,
+  textarea, number, bool and choice fields): the run stops with
+  `awaiting_input`; the rendered request is stored in the step state;
+  `POST /executions/{id}/input` validates the answer against the form,
+  stores it as the step result and continues.
+- **Replay:** completed steps are never executed twice. Resuming (after a
+  failure, a pause or an answer) re-enters loops and branches, but only
+  unfinished steps do real work. In loops, the other iterations keep running
+  while one waits for input.
+- **Resolver:** pure expressions keep native values, `StrictUndefined`, dict
+  keys win over dict methods (`steps.x.items` is the field).
+- **Check:** conditions, both branches and HITL fields (form fields are the
+  step's result fields).
+- **UI:** editor cards for both types (branch lists, form editor); the run
+  view shows the chosen branch and a form for waiting steps.
+- Example: `templates/project_template/flows/example_review.md`.
 
 ### Feedback round 1 (after first test of the branch) — done
 
@@ -338,9 +368,10 @@ open items:
 
 1. ✅ M1 together with the run view of M4.
 2. ✅ Hybrid editor (M4), feedback round 1, variable mapping safety.
-3. M2 → condition, sub-flow, resolver fixes, declared flow inputs.
-4. M3 → HITL, recovery, tool approval gate.
-5. M5 → dynamic sub-flows.
+3. ✅ Condition, HITL, resolver fixes, replay.
+4. M2 rest → declared flow inputs (start form), sub-flow, loop `on_error`.
+5. M3 rest → edit inputs & retry, skip with manual result, tool approval gate.
+6. M5 → dynamic sub-flows.
 
 How this fits with the CLI, dashboard and the rest: see the order in
 [`roadmap.md`](roadmap.md) §4.
