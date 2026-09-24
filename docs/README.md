@@ -32,8 +32,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
-- The Workbench opens the last session of the project again (per browser),
-  unless the dashboard or a flow result opens a specific one.
+- The Workbench opens the last session and *Flows* the last flow and run of
+  the project again (per browser), unless the dashboard or a flow result
+  opens a specific one.
 - Flow result in the inspector: a finished run shows its result (Markdown,
   table or JSON; copy, download, open the session in the Workbench; all
   step results), a failed run its error with *Retry at this step*. The flow

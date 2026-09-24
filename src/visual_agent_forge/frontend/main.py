@@ -32,7 +32,7 @@ from visual_agent_forge.frontend.project_workspace import ProjectKeyring, Projec
 from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClient
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
-from visual_agent_forge.frontend.components.chat_ui.session_memory import last_session, remember_session
+from visual_agent_forge.frontend.components.view_memory import recall, remember
 from visual_agent_forge.frontend.components.dashboard import DashboardUI
 from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI
 from visual_agent_forge.frontend.components.event_bus import bus
@@ -149,23 +149,29 @@ async def main_dashboard():
                 chat_target = {k: v for k, v in target.items() if k in ("session_id", "agent_id") and v}
                 project_id = bundle.project.id
                 if "session_id" not in chat_target:
-                    remembered = last_session(project_id)
-                    if remembered:
+                    remembered = recall("workbench", project_id)
+                    if isinstance(remembered, str) and remembered:
                         chat_target["session_id"] = remembered
                 chat = ChatUI(
                     api_client=api_client, job_store=bundle.job_store,
-                    on_session_change=lambda sid, pid=project_id: remember_session(pid, sid),
+                    on_session_change=lambda sid, pid=project_id: remember("workbench", pid, sid),
                     **chat_target,
                 )
                 active_view["component"] = chat
                 chat.render()
                 await chat.initialize()
             elif view_name == "flows":
+                project_id = bundle.project.id
+                if not target.get("flow_id"):
+                    remembered = recall("flows", project_id)
+                    if isinstance(remembered, dict):
+                        target = {**target, **remembered}
                 flow = FlowUI(
                     api_client=api_client,
                     run_store=bundle.flow_run_store,
                     flow_id=target.get("flow_id"),
                     execution_id=target.get("execution_id"),
+                    on_state_change=lambda state, pid=project_id: remember("flows", pid, state),
                 )
                 active_view["component"] = flow
                 flow.render()

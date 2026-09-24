@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import Any
 
 from nicegui import Client, background_tasks, ui
@@ -107,9 +108,11 @@ class FlowUI:
         app_instance: Any = None,
         flow_id: str | None = None,
         execution_id: str | None = None,
+        on_state_change: Callable[[dict[str, str]], None] | None = None,
     ):
-        """`flow_id` / `execution_id` open that flow and run (e.g. from the
-        dashboard) instead of the first flow and its latest run."""
+        """`flow_id` / `execution_id` open that flow and run (from the
+        dashboard, or the ones open last) instead of the first flow and its
+        latest run. `on_state_change` is told the flow and run shown."""
         self.api_client = api_client
         self.store = run_store
         self.app = app_instance
@@ -117,6 +120,7 @@ class FlowUI:
         self.flows: dict[str, FlowInfo] = {}
         self.flow_id: str | None = flow_id
         self._open_run: str | None = execution_id
+        self.on_state_change = on_state_change
         self.execution_id: str | None = None
         self.inputs: dict[str, str] = {}
         self.declared_inputs: list[dict[str, Any]] = []
@@ -230,6 +234,8 @@ class FlowUI:
             # A run of a flow file that was deleted or renamed since
             ui.notify(f"The flow '{self.flow_id}' of this run no longer exists.", color="warning")
             self._open_run = None
+        elif self.flow_id and self.flow_id not in self.flows:
+            self.flow_id = None  # the flow open last was deleted meanwhile
         if self.flow_id not in self.flows:
             self.flow_id = next(iter(self.flows), None)
         if self.flow_select:
@@ -240,12 +246,16 @@ class FlowUI:
         self.execution_id = None
         self._build_flow()
         wanted, self._open_run = self._open_run, None
+        if wanted and not await self._run_exists(wanted):
+            wanted = None  # e.g. the run open last was deleted meanwhile
         await self._refresh_runs(select_latest=wanted is None)
         if wanted:
             await self._select_run(wanted)
             session = self._run_sessions.get(wanted)
             if session:
                 await self._refresh_sessions(select=session)
+        if not self.execution_id:
+            self._remember()  # a flow without runs yet
 
     async def _refresh_runs(self, select_latest: bool = False) -> None:
         if not self.flow_id or not self.run_select:
@@ -272,10 +282,22 @@ class FlowUI:
             await self._select_run(next(iter(options)))
         self._update_controls()
 
+    async def _run_exists(self, execution_id: str) -> bool:
+        run, err = await self.api_client.flows.get_run(execution_id)
+        return err is None and run is not None and run.flow_id == self.flow_id
+
+    def _remember(self) -> None:
+        if self.on_state_change and self.flow_id:
+            state = {"flow_id": self.flow_id}
+            if self.execution_id:
+                state["execution_id"] = self.execution_id
+            self.on_state_change(state)
+
     async def _select_run(self, execution_id: str | None) -> None:
         if execution_id == self.execution_id:
             return
         self.execution_id = execution_id
+        self._remember()
         self._last_status = None
         if self.run_select and self.run_select.value != execution_id:
             self._run_select_guard = True

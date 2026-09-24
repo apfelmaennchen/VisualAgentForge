@@ -179,6 +179,8 @@ mail. The consistency check reports an `output` that names an unknown step.
 
 ## Runs, sessions and control
 
+- **Where you left off:** *Flows* opens the flow and run you had open last
+  (per project and browser); a deleted run falls back to the flow's latest.
 - **Session:** runs happen in a session (a work folder and a chat history).
   By default every run gets a new one; pick or name a session to let runs
   build on each other (and on the chat, if `session_history` is on). The
