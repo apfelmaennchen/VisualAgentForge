@@ -126,3 +126,12 @@ def test_vaf_setup(ollama, monkeypatch, capsys):
     assert ollama.pulled == ["qwen3.5:9b", "gemma3:12b"]
     assert cli.main(["setup"]) == cli.EXIT_OK
     assert "All required models are installed" in capsys.readouterr().out
+
+
+def test_one_model_for_chat_and_vision_is_listed_once(monkeypatch):
+    monkeypatch.setattr(settings, "DEFAULT_MODEL", "gemma4:12b")
+    monkeypatch.setattr(settings, "DEFAULT_VISION_MODEL", "gemma4:12b")
+    monkeypatch.setattr(settings, "DEFAULT_EMBEDDINGS_MODEL", "qwen3-embedding:4b")
+    models = setup_check.required_models()
+    assert [(m.role, m.name, m.required) for m in models] == [
+        ("chat + vision", "gemma4:12b", True), ("embeddings", "qwen3-embedding:4b", True)]

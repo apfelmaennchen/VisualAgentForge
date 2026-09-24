@@ -52,7 +52,7 @@ Status: failed · Step 'research[0].websearch' failed: [Errno 111] Connection re
   completed       topics (0.0s)
   failed          research (1.4s)
     error: [Errno 111] Connection refused
-      failed          research[0].websearch · qwen3.5:9b (1.4s)
+      failed          research[0].websearch · gemma4:12b (1.4s)
         error: [Errno 111] Connection refused
 …
 $ echo $?
@@ -90,7 +90,7 @@ $ echo $?
 | `--folder` | `knowledge reindex` | Only this sub-folder of `knowledge/` |
 | `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
 | `--yes`, `-y` | `setup` | Pull without asking (scripts, provisioning) |
-| `--with-vision` | `setup` | Also pull the optional vision model |
+| `--with-vision` | `setup` | Also pull `VAF_DEFAULT_VISION_MODEL` when it differs from the default model (then it is optional) |
 | `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |
 
 ### Setting up models
@@ -101,18 +101,18 @@ models VAF is configured to use are installed:
 ```console
 $ vaf setup
 Ollama: http://localhost:11434
-  ✘ qwen3.5:9b                   chat – agents with model: default
+  ✘ gemma4:12b                   chat + vision – agents with model: default and default-vision
   ✔ qwen3-embedding:4b           embeddings – the knowledge base
-  · gemma3:12b                   vision – the image analyzer (model: default-vision) (optional)
-Pull qwen3.5:9b? [Y/n]
-   qwen3.5:9b: pulling 1a2b                   35% of 6.1 GB
+Pull gemma4:12b? [Y/n]
+   gemma4:12b: pulling 1a2b                   35% of 8.1 GB
    …
-   ✔ qwen3.5:9b installed
+   ✔ gemma4:12b installed
 ```
 
-The models are `VAF_DEFAULT_MODEL`, `VAF_DEFAULT_EMBEDDINGS_MODEL` and,
-optional, `VAF_DEFAULT_VISION_MODEL` (see
-[configuration](configuration.md#app-settings)). Cloud models (`…-cloud`)
+The models are `VAF_DEFAULT_MODEL`, `VAF_DEFAULT_EMBEDDINGS_MODEL` and
+`VAF_DEFAULT_VISION_MODEL` (see [configuration](configuration.md#app-settings)).
+By default chat and vision use the same model (`gemma4:12b`), listed and
+pulled once; a different vision model is optional (`--with-vision`). Cloud models (`…-cloud`)
 are never pulled. Without a terminal, `vaf setup` only reports unless you
 pass `--yes`. Exit code 0 when all required models are there.
 

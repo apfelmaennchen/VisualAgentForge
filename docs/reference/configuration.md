@@ -6,7 +6,7 @@
 
 ```bash
 # ~/VisualAgentForge/.env  — app settings, shared by all projects
-VAF_DEFAULT_MODEL=qwen3.5:9b
+VAF_DEFAULT_MODEL=bvassie/gemma4:12b-it-qat-mtp
 OLLAMA_HOST=http://gpu-box:11434
 
 # ~/VisualAgentForge/projects/demo/.env  — this project's secrets and rules
@@ -39,8 +39,8 @@ Override any of them with `VAF_<NAME>`:
 |---|---|---|
 | `VAF_DIR` | `~/VisualAgentForge` | Data folder: projects, `projects.json`, `project_keys.json`, logs |
 | `OLLAMA_HOST` | `http://localhost:11434` | The Ollama server, same variable as for the `ollama` command (`0.0.0.0:11434` or a bare host name work too) |
-| `VAF_DEFAULT_MODEL` | `qwen3.5:9b` | What `model: default` in an agent file means |
-| `VAF_DEFAULT_VISION_MODEL` | `gemma3:12b` | What `model: default-vision` means (image analyzer) |
+| `VAF_DEFAULT_MODEL` | `gemma4:12b` | What `model: default` in an agent file means. Faster alternative: `bvassie/gemma4:12b-it-qat-mtp` (multi-token prediction) |
+| `VAF_DEFAULT_VISION_MODEL` | `gemma4:12b` | What `model: default-vision` means (image analyzer); the same model as the default, so one download serves both |
 | `VAF_DEFAULT_MAX_TOOL_TURNS` | `10` | Tool turns of new agents |
 | `VAF_DEFAULT_EMBEDDINGS_MODEL` | `qwen3-embedding:4b` | Embeddings for the knowledge base; after a change, *Rebuild* the index ([knowledge](../concepts/knowledge.md)) |
 | `VAF_APPROVAL_TIMEOUT_SECONDS` | `1800` | How long a tool call waits for approval in the UI before it is denied |

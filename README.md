@@ -60,9 +60,8 @@ You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/).
 ```bash
 uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
 
-ollama pull qwen3.5:9b            # chat model with tool calling (the default)
+ollama pull gemma4:12b            # the default model: tool calling and images
 ollama pull qwen3-embedding:4b    # embeddings for the knowledge base
-ollama pull gemma3:12b            # optional: vision model for the image analyzer
 
 visual-agent-forge
 ```
@@ -85,7 +84,12 @@ git clone https://github.com/apfelmaennchen/VisualAgentForge.git
 cd VisualAgentForge && uv sync && uv run visual-agent-forge
 ```
 
-**Model tips.** Agents need a model with tool calling. Give them context:
+**Model tips.** The default `gemma4:12b` is one model for chat, tool calls
+and images, tested for consistent tool calls and small enough for a local
+GPU. Faster: `bvassie/gemma4:12b-it-qat-mtp` (quantization-aware, with
+multi-token prediction) — `ollama pull` it and set
+`VAF_DEFAULT_MODEL=bvassie/gemma4:12b-it-qat-mtp`. Agents need a model with
+tool calling. Give them context:
 tool results (a spreadsheet, a PDF) fill it quickly, so raise `num_ctx` in
 the agent's `options`. The telemetry panel under each answer shows how full
 the context window was.
@@ -100,7 +104,7 @@ the header, the system prompt below.
 ```yaml
 ---
 name: mail_assistant
-model: qwen3.5:9b
+model: gemma4:12b
 max_tool_turns: 10
 tools: [imap_read_emails, smtp_send_email, knowledge_search]
 skills: [offer_writing]

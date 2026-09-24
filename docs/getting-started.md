@@ -7,9 +7,9 @@
 
 - [uv](https://docs.astral.sh/uv/) (installs VAF and its Python)
 - [Ollama](https://ollama.com/), running (`ollama serve` or the Ollama app)
-- Enough RAM or VRAM for the model you choose: the default is a 9B model
-  (several GB); smaller models and cloud models work too, see
-  *Choosing models*
+- Enough RAM or VRAM for the model you choose: the default `gemma4:12b`
+  (a 12B model, several GB) does chat, tool calls and images; cloud models
+  work too, see *Choosing models*
 
 ## Install and start
 
@@ -19,10 +19,9 @@ visual-agent-forge
 ```
 
 On start, VAF checks Ollama and the models it is configured to use. In a
-terminal it offers to pull missing ones (`Pull qwen3.5:9b now? [Y/n]`);
+terminal it offers to pull missing ones (`Pull gemma4:12b now? [Y/n]`);
 the UI shows the same as a banner with *Pull* buttons. From the terminal
-at any time: `vaf setup` (add `--with-vision` for the optional image
-model).
+at any time: `vaf setup`.
 
 Open **http://localhost:8000**. It starts on the *Dashboard* (see below).
 
@@ -97,9 +96,15 @@ Agent files say `model: default` (or `default-vision`) or name a model.
 The defaults are set in `~/VisualAgentForge/.env`:
 
 ```bash
-VAF_DEFAULT_MODEL=qwen3.5:9b          # agents with model: default
-VAF_DEFAULT_VISION_MODEL=gemma3:12b   # the image analyzer
+VAF_DEFAULT_MODEL=gemma4:12b          # agents with model: default
+VAF_DEFAULT_VISION_MODEL=gemma4:12b   # the image analyzer (same model: one download)
 ```
+
+`gemma4:12b` is the default because it calls tools consistently and also
+reads images, so one download serves all example agents. Faster on the same
+hardware: `bvassie/gemma4:12b-it-qat-mtp` (quantization-aware training and
+multi-token prediction) — pull it and set `VAF_DEFAULT_MODEL` to it (and
+`VAF_DEFAULT_VISION_MODEL` if it should analyze images too).
 
 Agents need a model with **tool calling**. Tool results (a spreadsheet, a
 PDF) fill the context quickly: raise `num_ctx` in the agent's `options` if

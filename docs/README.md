@@ -32,6 +32,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Default model `gemma4:12b` for chat and images (`VAF_DEFAULT_MODEL`,
+  `VAF_DEFAULT_VISION_MODEL`): consistent tool calls in tests, one download;
+  faster variant `bvassie/gemma4:12b-it-qat-mtp`. The setup check lists a
+  model used for both only once.
 - Tool picker in the agent inspector (🛠 in the *Tools* field): tools grouped
   by category with summary, approval and settings badges, details with
   description and parameters, filter, all/none per category.

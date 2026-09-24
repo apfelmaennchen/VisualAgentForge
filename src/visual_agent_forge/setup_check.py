@@ -75,12 +75,17 @@ class PullProgress:
 
 
 def required_models() -> list[RequiredModel]:
-    return [
-        RequiredModel("chat", settings.DEFAULT_MODEL, True, "agents with model: default"),
-        RequiredModel("embeddings", settings.DEFAULT_EMBEDDINGS_MODEL, True, "the knowledge base"),
-        RequiredModel("vision", settings.DEFAULT_VISION_MODEL, False,
-                      "the image analyzer (model: default-vision)"),
-    ]
+    """The configured models; one model used for chat and vision (the
+    default) is listed, checked and pulled once."""
+    chat = RequiredModel("chat", settings.DEFAULT_MODEL, True, "agents with model: default")
+    embeddings = RequiredModel("embeddings", settings.DEFAULT_EMBEDDINGS_MODEL, True, "the knowledge base")
+    if settings.DEFAULT_VISION_MODEL.strip().lower() == settings.DEFAULT_MODEL.strip().lower():
+        chat.role = "chat + vision"
+        chat.purpose = "agents with model: default and default-vision"
+        return [chat, embeddings]
+    vision = RequiredModel("vision", settings.DEFAULT_VISION_MODEL, False,
+                           "the image analyzer (model: default-vision)")
+    return [chat, embeddings, vision]
 
 
 def is_installed(name: str, installed: Iterable[str]) -> bool:
