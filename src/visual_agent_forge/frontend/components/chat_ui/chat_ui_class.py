@@ -9,9 +9,8 @@ from nicegui import Client, ui
 
 from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
 from visual_agent_forge.frontend.components.chat_ui.file_staging import FileStaging
-from visual_agent_forge.frontend.components.approval_card import ApprovalCard
 from visual_agent_forge.schemas.models import is_cloud_model
-from visual_agent_forge.frontend.components.chat_ui.render_message_step import render_message_step
+from visual_agent_forge.frontend.components.render_message_step import render_message_step
 from visual_agent_forge.frontend.components.definition_text import extract_definition, name_of
 from visual_agent_forge.frontend.components.chat_ui.render_telemetry import render_extended_telemetry
 from visual_agent_forge.frontend.components.definition_files import (
@@ -23,6 +22,7 @@ from visual_agent_forge.frontend.components.definition_files import (
     is_own_event,
 )
 from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
 from visual_agent_forge.frontend.components.chat_ui.session_job_store import SessionJobStore, JobState
 
 # The messages' height: the rest of the column is the top bar and the input bar
@@ -88,10 +88,7 @@ class ChatUI:
 
         # Incremental live render state (NOT discarded on every poll tick!)
         self._live_job_id: str | None = None
-        self._live_steps_container: ui.column | None = None
-        self._live_rendered_steps: list[dict[str, Any]] = []
-        self._live_final_md: ui.markdown | None = None
-        self._live_final_text: str | None = None
+        self._live_view: LiveStepsView | None = None
         self._pending_finalize: bool = False
         self._finalize_task: asyncio.Task | None = None
 
@@ -497,10 +494,7 @@ class ChatUI:
             with self.live_stream_container:
                 self.live_stream_container.clear()
         self._live_job_id = None
-        self._live_steps_container = None
-        self._live_rendered_steps = []
-        self._live_final_md = None
-        self._live_final_text = None
+        self._live_view = None
 
     async def _finalize_after_job(self, finished_job_id: str, job_session_id: str) -> None:
         """Runs AFTER the job has ended: reloads and renders the DB history and
@@ -584,117 +578,16 @@ class ChatUI:
                     ui.label(f"{header_label} — EXECUTING").classes(
                         "text-[10px] font-bold text-sky-600 tracking-wider font-mono"
                     )
-                    self._live_steps_container = ui.column().classes(
+                    steps_container = ui.column().classes(
                         "w-full min-w-0 items-stretch gap-2 p-0 m-0 overflow-x-hidden"
                     )
             self._live_job_id = active_job.job_id
-            self._live_rendered_steps = []
-            self._live_final_md = None
-            self._live_final_text = None
+            self._live_view = LiveStepsView(steps_container, self._decide_approval, answer_title="Final answer")
 
-        if self._live_steps_container is None:
+        if self._live_view is None:
             return
-
-        steps = active_job.steps
-
-        with self.live_stream_container:
-            # Append new steps and collapse the previous ones, exactly like
-            # the old stream_renderer.py logic.
-            while len(self._live_rendered_steps) < len(steps):
-                idx = len(self._live_rendered_steps)
-                step_data = steps[idx]
-
-                for entry in self._live_rendered_steps:
-                    exp = entry.get("exp")
-                    if exp and hasattr(exp, "value"):
-                        exp.value = False
-
-                # render_message_step only knows "thinking"/"thought" and the
-                # tool variants. Running thinking steps arrive from the backend
-                # as "thinking_live" — without normalisation they would hit the
-                # (None, None) fallback and not be rendered at all.
-                raw_type = str(step_data.get("type", "thinking")).lower()
-                if raw_type == "approval":
-                    with self._live_steps_container:
-                        card = ApprovalCard(step_data, self._decide_approval)
-                    self._live_rendered_steps.append(
-                        {"exp": None, "md": None, "type": raw_type, "last_text": None, "card": card}
-                    )
-                    continue
-                normalized_step = step_data
-                if raw_type == "thinking_live":
-                    normalized_step = dict(step_data)
-                    normalized_step["type"] = "thinking"
-
-                with self._live_steps_container:
-                    exp, md = render_message_step(normalized_step, is_active=True)
-
-                self._live_rendered_steps.append(
-                    {
-                        "exp": exp,
-                        "md": md,
-                        "type": raw_type,
-                        "last_text": None,
-                    }
-                )
-
-            # Update the content of existing steps live (instead of creating
-            # them again) — this is what makes streaming visible.
-            for idx, step_data in enumerate(steps):
-                if idx >= len(self._live_rendered_steps):
-                    continue
-                entry = self._live_rendered_steps[idx]
-                if entry.get("card") is not None:
-                    entry["card"].update(step_data)
-                    continue
-                md_elem = entry.get("md")
-                if not md_elem:
-                    continue
-
-                if "tool" in entry["type"]:
-                    result_text = step_data.get("result")
-                    text = f"```json\n{result_text}\n```" if result_text else None
-                else:
-                    text = step_data.get("content") or step_data.get("thought") or ""
-
-                if text and text != entry.get("last_text"):
-                    md_elem.set_content(text)
-                    entry["last_text"] = text
-
-            # Final answer: create the card once, afterwards only update the text.
-            if active_job.final_answer:
-                if self._live_final_md is None:
-                    for entry in self._live_rendered_steps:
-                        exp = entry.get("exp")
-                        if exp and hasattr(exp, "value"):
-                            exp.value = False
-
-                    with self._live_steps_container:
-                        with ui.card().classes(
-                            "w-full min-w-0 p-4 bg-sky-50/70 border border-sky-200 "
-                            "rounded-lg text-slate-900 shadow-xs overflow-hidden"
-                        ):
-                            with ui.row().classes(
-                                "items-center gap-2 mb-2 w-full border-b "
-                                "border-sky-100 pb-2"
-                            ):
-                                ui.icon("smart_toy", color="primary").classes(
-                                    "text-lg"
-                                )
-                                ui.label("FINAL ANSWER").classes(
-                                    "font-bold text-xs uppercase text-sky-900 tracking-wider"
-                                )
-                            self._live_final_md = ui.markdown(
-                                active_job.final_answer
-                            ).classes(
-                                "w-full min-w-0 text-sm leading-relaxed "
-                                "text-slate-800 break-words whitespace-pre-wrap overflow-wrap-anywhere"
-                            )
-                    self._live_final_text = active_job.final_answer
-                elif active_job.final_answer != self._live_final_text:
-                    self._live_final_md.set_content(active_job.final_answer)
-                    self._live_final_text = active_job.final_answer
-
+        # The store keeps the answer apart from the steps (it arrives with the stop event)
+        self._live_view.update(active_job.steps, answer=active_job.final_answer or None)
         self._scroll_to_bottom()
 
     async def _load_task(self) -> None:
@@ -770,12 +663,13 @@ class ChatUI:
                 self.messages.remove(user_msg)
             self._update_ui_state()
 
-    async def _on_session_changed(self, e: Any) -> None:
-        new_session = e.value if hasattr(e, "value") else e
-        if not new_session or new_session == self.session_id:
+    async def switch_session(self, session_id: str | None) -> None:
+        """Shows another session (its history and a job running in it);
+        views with their own session per item (a task, a skill) call this."""
+        if not session_id or session_id == self.session_id:
             return
 
-        self.session_id = str(new_session)
+        self.session_id = str(session_id)
         self.file_staging.clear()
         if self.on_session_change:
             self.on_session_change(self.session_id)
@@ -800,7 +694,7 @@ class ChatUI:
             self.session_select.options = options
             self.session_select.value = new_session_id
 
-        await self._on_session_changed(new_session_id)
+        await self.switch_session(new_session_id)
 
     def render(self) -> None:
         self._client = ui.context.client
@@ -829,7 +723,7 @@ class ChatUI:
                         options=[self.session_id],
                         value=self.session_id,
                         label="Session Context",
-                        on_change=self._on_session_changed,
+                        on_change=lambda e: self.switch_session(e.value),
                     )
                     .props("dense options-dense outlined bg-white")
                     .classes("flex-[1.5] min-w-[180px]")

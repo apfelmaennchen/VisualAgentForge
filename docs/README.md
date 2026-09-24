@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Chat: the live view of a running job is the same component as in the
+  flow run view (no visible change); after switching the project no stray
+  "Ollama" warning from the previous page any more.
 - Knowledge: nested lists were indexed twice, HTML blocks and quotes not
   at all, and headings with brackets ("Results (2024)") were not used as
   headings; large tables are split with their header row in every piece;

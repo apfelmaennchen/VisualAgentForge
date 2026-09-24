@@ -6,8 +6,8 @@ Single source of truth for the SSE wire contract between the backend
 future external clients).
 
 Previously this format was "guessed" independently in three places
-(job_service.py when writing, stream_renderer.py and session_job_store.py
-when reading), so a field-name or type mismatch silently went nowhere
+(job_service.py when writing, the chat's stream renderer and
+session_job_store.py when reading), so a field-name or type mismatch silently went nowhere
 (e.g. "thinking_live" was never recognised by the frontend). Both sides now
 import these models, so a schema mismatch surfaces as a visible
 pydantic.ValidationError instead of an empty UI element.

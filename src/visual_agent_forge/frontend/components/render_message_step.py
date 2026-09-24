@@ -33,7 +33,8 @@ def render_message_step(
     step_type = str(step.get("type") or step.get("event") or "").lower()
 
     # 1. THINKING STEP
-    if step_type in ("thinking", "thought"):
+    # "thinking_live": a thinking block that is still being written
+    if step_type in ("thinking", "thought", "thinking_live"):
         content = step.get("content") or step.get("thought") or ""
 
         exp = ui.expansion(

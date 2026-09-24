@@ -102,10 +102,10 @@ and watched live.
 >   again at attempt 1. *Resume* after a failure retries the step (attempt + 1).
 > - Step mode (`auto_pause_after_step`) belongs to the run, not to the UI toggle.
 >
-> Open follow-ups: migrate `ChatUI._render_live_job` to `LiveStepsView`;
+> Open follow-ups: ✅ migrate `ChatUI._render_live_job` to `LiveStepsView`;
 > `example_flow.md` tags a code block `#pdate` whose function is `hello`;
 > the chat's session dropdown does not group flow sub-sessions yet; delete the
-> now unused `chat_ui/stream_renderer.py`.
+> now unused `chat_ui/stream_renderer.py` (✅ removed).
 
 1. **Explicit run state** instead of `hasattr`/`setattr`:
    - `FlowRunState`: `status` (`running`, `paused`, `awaiting_input`,
@@ -358,9 +358,8 @@ pages follow the review of the remaining components.
 Moved to [`roadmap.md`](roadmap.md) (workstreams B and E). Flow-specific
 open items:
 
-- `render_message_step` understands `thinking`/`thought` but not
-  `thinking_live`; the chat UI normalises it. Clean up when `ChatUI` uses
-  `LiveStepsView`.
+- ✅ `render_message_step` understands `thinking_live` itself; chat and
+  flows share `LiveStepsView`.
 - Cancellation only takes effect between orchestrator `yield`s (accepted:
   Ollama calls cannot be interrupted and tool calls are short).
 

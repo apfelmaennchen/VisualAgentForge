@@ -140,7 +140,7 @@ class AgentsUI:
             self.agent_select.set_value(agent_id)
         self.chat.agent_id = self._chat_agent()
         self._remember()
-        await self.chat._on_session_changed(session_for(agent_id))
+        await self.chat.switch_session(session_for(agent_id))
         self._open_inspector(keep_open=True)
 
     async def _definition_file(self) -> tuple[str, str] | None:

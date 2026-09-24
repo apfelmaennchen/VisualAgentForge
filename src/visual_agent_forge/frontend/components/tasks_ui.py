@@ -196,7 +196,7 @@ class TasksUI:
             self.task_select.set_value(task_id)  # also when chosen by the view, e.g. a new task
         self._remember()
         self._build_form()
-        await self.chat._on_session_changed(session_for(task_id))
+        await self.chat.switch_session(session_for(task_id))
         self._open_inspector(keep_open=True)
 
     async def _definition_file(self) -> tuple[str, str] | None:

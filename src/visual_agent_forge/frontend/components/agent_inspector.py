@@ -80,14 +80,20 @@ class AgentInspectorEditor:
                 pass
         return None
 
+    def _page_alive(self) -> bool:
+        """False once the page is gone, e.g. reloaded by a project switch
+        while this inspector was still waiting for Ollama."""
+        return not (self.container.is_deleted or self.container.client.is_deleted)
+
     async def _fetch_ollama_models(self) -> tuple[list[str], Optional[str]]:
         """Retrieves locally installed models from Ollama."""
         async with self.ollama_client_cls() as ollama:
             (local_models, _), ollama_err = await ollama.get_local_models()
             if ollama_err:
-                # Called from a background task: notify needs an explicit slot
-                with self.container:
-                    ui.notify(f"Ollama Warning: {ollama_err}", type='warning', icon='warning')
+                if self._page_alive():
+                    # Called from a background task: notify needs an explicit slot
+                    with self.container:
+                        ui.notify(f"Ollama Warning: {ollama_err}", type='warning', icon='warning')
                 return [], ollama_err
             return list(local_models), None
 
@@ -204,6 +210,8 @@ class AgentInspectorEditor:
         skill_picker = SkillPicker(await self._fetch_skill_infos())
         available_skills = [ALL] + skill_picker.names
         tool_infos = await self._fetch_tool_infos()
+        if not self._page_alive():
+            return
         picker = ToolPicker(tool_infos)
         # In category order, as in the picker; '*' first (all tools)
         available_tools = [ALL] + [info.name for info in tool_infos]

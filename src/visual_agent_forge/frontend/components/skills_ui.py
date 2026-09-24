@@ -131,7 +131,7 @@ class SkillsUI:
         self.skill = skill
         if self.on_skill_change:
             self.on_skill_change(skill)
-        await self.chat._on_session_changed(session_for(skill))
+        await self.chat.switch_session(session_for(skill))
         self._open_inspector(keep_open=True)
 
     def _open_inspector(self, keep_open: bool = False) -> None:

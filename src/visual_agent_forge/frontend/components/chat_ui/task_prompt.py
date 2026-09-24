@@ -49,7 +49,7 @@ async def choose_task_prompt(api_client: Any) -> str | None:
         with ui.row().classes("w-full items-center gap-2 no-wrap"):
             ui.icon("assignment", color="primary").classes("text-xl")
             ui.label("Task as prompt").classes("text-sm font-bold flex-1")
-        select = ui.select(
+        ui.select(
             {t.task_id: t.name for t in tasks}, label="Task", with_input=True,
             on_change=lambda e: show(e.value),
         ).props("dense outlined").classes("w-full")

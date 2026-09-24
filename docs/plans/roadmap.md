@@ -186,8 +186,8 @@ vaf knowledge reindex [--project P] [--folder F]
    - Idea: a **UI agent** in the chat that does what the UI does (create an
      agent, start a flow, look up a run) through dedicated tools with the
      approval gate, never through raw HTTP calls to the local API.
-4. **Clean-up:** `ChatUI` uses the shared `LiveStepsView` instead of its own
-   live rendering; remove the unused `stream_renderer.py`.
+4. ✅ **Clean-up:** `ChatUI` uses the shared `LiveStepsView` instead of its own
+   live rendering; the unused `stream_renderer.py` is removed.
 
 ### D2. Model robustness (from testing with local models)
 
@@ -226,7 +226,7 @@ Status per area:
 | Job service and worker, job broadcaster, jobs API | ✅ reviewed (2026-09-24, see below) |
 | Memory service | ✅ reviewed (2026-09-24, see below) |
 | API layer and frontend API clients | ✅ reviewed (2026-09-24, see below) |
-| Chat UI | open (see D.4) |
+| Chat UI | ✅ reviewed (2026-09-24, see below) |
 | Launcher | ✅ reviewed (2026-09-24, see below) |
 
 Job service review (2026-09-24):
@@ -272,9 +272,9 @@ Project handling review (2026-09-24):
 - `dev_templates/` (unused, one agent without frontmatter) removed;
   German docstrings in `schemas/project.py` translated; first tests for
   project creation (`tests/test_projects.py`).
-- Seen on the way (frontend, for the chat UI review): after switching the
-  project the agent inspector still notifies on the old page ("Client has
-  been deleted" warning).
+- Seen on the way (frontend): after switching the project the agent
+  inspector still notified on the old page ("Client has been deleted"
+  warning); ✅ fixed in the chat UI review.
 
 Memory service review (2026-09-24):
 
@@ -324,6 +324,18 @@ Launcher and knowledge review (2026-09-24):
 - `KnowledgeService` (a class holding only the DB session) became module
   functions; indexing uses `KnowledgeIngestor` (one object per run: its
   tokenizer is loaded once).
+
+Chat UI review (2026-09-24):
+
+- The chat's live view of a running job was a copy of `LiveStepsView`
+  (the flow run view's); it uses `LiveStepsView` now, with the answer as a
+  "Final answer" card (`answer_title`). `stream_renderer.py` (unused) and
+  the `thinking_live` special cases are gone: `render_message_step`
+  (moved to `components/`, shared by chat and flows) knows the type.
+- Views switch the chat's session with `ChatUI.switch_session()` instead
+  of calling a private handler.
+- The agent inspector no longer notifies (or renders) on a page that a
+  project switch has already replaced.
 
 Checklist per area:
 

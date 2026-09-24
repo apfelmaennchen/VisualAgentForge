@@ -149,8 +149,8 @@ class SessionJobStore:
             async for event in self.api_client.jobs.stream(state.job_id):
                 if isinstance(event, StreamUpdateEvent):
                     # content/content_live are the running answer text, not
-                    # execution steps (see render_message_step / the old
-                    # stream_renderer.py), so they are not rendered as steps.
+                    # execution steps; the chat shows the answer when the
+                    # job stops (final_answer), see LiveStepsView.
                     state.steps = [
                         step.model_dump()
                         for step in event.steps
