@@ -60,7 +60,8 @@ the tools they use and the start of their instructions.
 
 VAF ships built-in skills: `vaf_help` (answers questions about VAF from
 this documentation), `skill_authoring` (how to write a skill) and
-`task_authoring` (how to write a task, see [tasks](tasks.md)). A
+`task_authoring` (how to write a task, see [tasks](tasks.md)) and
+`agent_authoring` (how to write an agent, see [agents](agents.md)). A
 project skill with the same name replaces a built-in one.
 
 ## Walkthrough: writing a skill with an assistant

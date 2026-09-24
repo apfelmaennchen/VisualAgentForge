@@ -1,10 +1,11 @@
 """
 Visual Agent Forge - Definition files in chat answers
 =====================================================
-Finds a SKILL.md or a task file in a chat answer, bare or inside a code
+Finds an agent, task or skill file in a chat answer, bare or inside a code
 fence (also one that holds fenced examples itself), so the chat can offer
-to take it into the skill or task inspector. Told apart by the frontmatter:
-a task declares inputs or an answer format, a skill has a description.
+to take it into its inspector. Told apart by the frontmatter: an agent
+names a model, a task declares inputs or an answer format, a skill has a
+description.
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ def frontmatter_at(lines: list[str], start: int) -> tuple[dict[str, Any], int] |
 
 
 def kind_of(frontmatter: dict[str, Any]) -> str | None:
+    if "model" in frontmatter:
+        return "agent"
     if any(key in frontmatter for key in TASK_KEYS):
         return "task"
     if frontmatter.get("description"):
@@ -40,7 +43,7 @@ def kind_of(frontmatter: dict[str, Any]) -> str | None:
 
 
 def extract_definition(text: str) -> tuple[str, str] | None:
-    """(kind, file text) of the first skill or task file in an answer."""
+    """(kind, file text) of the first agent, task or skill file in an answer."""
     lines = (text or "").splitlines()
     for start, line in enumerate(lines):
         if line.strip() != "---":

@@ -12,6 +12,7 @@ developer's.
 | **Concepts** | |
 | [Flows](concepts/flows.md): steps, templates, declared inputs, review steps, runs | written |
 | [Tools](concepts/tools.md): the tools, approvals, safety rules, sub-agents | written |
+| [Agents](concepts/agents.md): model, tools, skills, prompt; the Agents view | written |
 | [Tasks](concepts/tasks.md): reusable job descriptions, the Tasks view | written |
 | [Skills](concepts/skills.md): procedures agents load, the Skills view and skill inspector | written |
 | [Knowledge](concepts/knowledge.md): documents for the agents, indexing, search, the Knowledge view | written |
@@ -34,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- **Agents view** like Tasks and Skills: *Agent* (edited in the inspector)
+  and *Chat with* (the agent itself to try it, or e.g. `default_agent` to
+  write it); **→ Agent inspector** takes an agent file from any chat
+  answer; new built-in skill `agent_authoring`. See [agents](concepts/agents.md).
 - Tasks view: **→ Task inspector** under chat answers takes a task file
   into the task inspector (new built-in skill `task_authoring` writes one,
   output schema included); after saving, the view switches to the new task.
@@ -41,7 +46,7 @@ Newest first. Details are in the pages above and in the git log.
 - **Tasks view**: choose a task and an agent, fill in the inputs, *Run*
   runs it like a flow step (answer format enforced), one session per task,
   the task file in the inspector. Sidebar in two groups: Dashboard,
-  Workbench, Flows | Agents (the Workbench with the agent inspector), Tasks,
+  Workbench, Flows | Agents, Tasks,
   Skills, Knowledge. See [tasks](concepts/tasks.md).
 - Tools accept object and list parameters sent as JSON strings (e.g. by
   qwen: `"params": "{…}"` for `generic_api_request`), in every tool.

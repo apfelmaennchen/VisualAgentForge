@@ -3,7 +3,11 @@ from typing import List, Any, Optional
 from ruamel.yaml import YAML
 from nicegui import ui
 
-from visual_agent_forge.frontend.components.definition_files import delete_button, delete_definition
+from visual_agent_forge.frontend.components.definition_files import (
+    delete_button,
+    delete_definition,
+    notify_changed,
+)
 from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument, FrontmatterError
 from visual_agent_forge.frontend.components.skill_picker import SkillPicker
 from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
@@ -43,6 +47,8 @@ class AgentInspectorEditor:
         self.card_cls = card_cls
         self.current_agent_id: Optional[str] = None
         self.card: Optional[Any] = None
+        self.exists = False
+        self._notes: Optional[ui.label] = None
 
     # TODO Check if default / fallback agent content is needed
     def _get_default_content(self, agent_id: str) -> str:
@@ -123,6 +129,12 @@ class AgentInspectorEditor:
             ui.notify(f"Error saving {filename}: {upload_err}", type='negative', icon='error')
         else:
             ui.notify(f"Successfully saved {filename}", type='positive', icon='check_circle')
+            if self._notes is not None:
+                self._notes.set_visibility(False)  # saved: no longer "not saved yet"
+            created = not self.exists
+            self.exists = True
+            # e.g. the Agents view and the chats reload their agent lists
+            notify_changed("agents", filename.removesuffix(".md"), "created" if created else "saved")
 
     async def delete_agent(self):
         if self.current_agent_id and await delete_definition(
@@ -147,27 +159,38 @@ class AgentInspectorEditor:
                     on_click=lambda: self.save_agent(filename)
                 ).props('dense flat color=primary').classes('text-xs font-semibold')
 
-                delete_button(self.delete_agent, 'Delete this agent')
+                if self.exists:
+                    delete_button(self.delete_agent, 'Delete this agent')
 
                 ui.button(
                     icon='close',
                     on_click=lambda: self.container.set_visibility(False)
                 ).props('flat round dense color=grey-7').tooltip('Close panel')
 
-    async def render(self, agent_id: str = "default_agent"):
-        """Main entry point to populate the inspector container with the agent configuration card."""
+    async def render(self, agent_id: str = "default_agent", content: str | None = None):
+        """Main entry point to populate the inspector container with the agent
+        configuration card. `content` (an agent file taken over from a chat
+        answer) replaces the file's text without saving it, also for an
+        agent that does not exist yet."""
         self.current_agent_id = agent_id
         self.container.clear()
 
         filename = f"{agent_id}.md"
 
         # 1. Fetch file content from backend
-        md_content, err = await self.api_client.files.download_as_text(
+        saved, err = await self.api_client.files.download_as_text(
             file_type="agents",
             filename=filename
         )
-        if err or not md_content:
+        self.exists = not err and bool(saved)
+        md_content = content if content is not None else saved
+        if not md_content:
             md_content = self._get_default_content(agent_id)
+        notes = []
+        if content is not None:
+            notes.append("Taken over from the chat, not saved yet.")
+        if not self.exists:
+            notes.append(f"New agent: saving creates agents/{filename}.")
 
         # 2. Fetch local Ollama models
         local_models, _ = await self._fetch_ollama_models()
@@ -242,6 +265,11 @@ class AgentInspectorEditor:
         # 5. Build UI inside container
         with self.container:
             self.render_header(filename)
+            self._notes = None
+            if notes:
+                self._notes = ui.label(" ".join(notes)).classes(
+                    "w-full text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-2 mb-2"
+                )
             if is_cloud_model(resolved_model):
                 with ui.row().classes(
                     "w-full items-center gap-2 p-2 mb-2 rounded-md bg-sky-50 border border-sky-200 no-wrap"

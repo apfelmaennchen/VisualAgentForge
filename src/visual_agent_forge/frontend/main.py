@@ -42,13 +42,14 @@ from visual_agent_forge.frontend.components.task_inspector import TaskInspectorE
 from visual_agent_forge.frontend.components.skill_inspector import SkillInspectorEditor
 from visual_agent_forge.frontend.components.skills_ui import SkillsUI
 from visual_agent_forge.frontend.components.tasks_ui import TasksUI
+from visual_agent_forge.frontend.components.agents_ui import AgentsUI
 from visual_agent_forge.frontend.components.frontmatter_form import (
     FrontmatterForm,
 )
 
 # Views that use the inspector column for their own content
-VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills", "tasks")
-KNOWN_VIEWS = ("dashboard", "workbench", "flows", "tasks", "skills", "knowledge")
+VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills", "tasks", "agents")
+KNOWN_VIEWS = ("dashboard", "workbench", "flows", "agents", "tasks", "skills", "knowledge")
 
 # Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
 # API client and job/flow-run store per project
@@ -168,12 +169,6 @@ async def main_dashboard():
                 active_view["component"] = chat
                 chat.render()
                 await chat.initialize()
-                if target.get("open_agent"):
-                    # Sidebar "Agents": the chat's agent in the inspector
-                    await agent_editor.render(agent_id=chat.agent_id)
-                    inspector_state["open"] = ("agent_config", chat.agent_id)
-                    inspector_state["explicit"] = True
-                    inspector_panel.set_visibility(True)
             elif view_name == "flows":
                 project_id = bundle.project.id
                 if not target.get("flow_id"):
@@ -190,6 +185,17 @@ async def main_dashboard():
                 active_view["component"] = flow
                 flow.render()
                 await flow.initialize()
+            elif view_name == "agents":
+                project_id = bundle.project.id
+                remembered = recall("agents", project_id)
+                agents_view = AgentsUI(
+                    api_client=api_client, job_store=bundle.job_store,
+                    state=remembered if isinstance(remembered, dict) else None,
+                    on_state_change=lambda state, pid=project_id: remember("agents", pid, state),
+                )
+                active_view["component"] = agents_view
+                agents_view.render()
+                await agents_view.initialize()
             elif view_name == "tasks":
                 project_id = bundle.project.id
                 remembered = recall("tasks", project_id)
@@ -255,8 +261,7 @@ async def main_dashboard():
             ui.separator()
             # Building: what agents and flows are made of
             with ui.column().classes('w-full gap-1'):
-                # Agents are edited in the Workbench's agent inspector
-                nav('Agents', 'smart_toy', 'workbench', open_agent=True)
+                nav('Agents', 'smart_toy', 'agents')
                 nav('Tasks', 'assignment', 'tasks')
                 nav('Skills', 'extension', 'skills')
                 nav('Knowledge', 'menu_book', 'knowledge')
@@ -374,7 +379,7 @@ async def main_dashboard():
             # "content": a SKILL.md taken over from a chat answer
             await skill_editor.render(skill_id=target, content=data.get("content"))
         else:
-            await agent_editor.render(agent_id=target)
+            await agent_editor.render(agent_id=target, content=data.get("content"))
         inspector_state["open"] = (mode, target)
         inspector_state["explicit"] = not auto and mode != "flow_result"
         inspector_panel.set_visibility(True)

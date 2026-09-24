@@ -1,0 +1,60 @@
+# Agents
+
+**An agent is a model with a job: its system prompt, the tools it may use,
+the skills it may load and how many tool calls it may make per answer.
+Chats, tasks and flow steps all run on an agent.**
+
+```markdown
+---
+name: "mail_assistant"
+model: "default"             # or "default-vision", or an Ollama model
+max_tool_turns: 8
+tools: ["imap_read_emails", "imap_move_email"]
+skills: ["mail_triage"]
+preload_skills: false
+---
+You sort the user's mails into folders. …
+```
+
+Files live in `agents/`; the file name without `.md` is the agent's name.
+`default_agent` is the fallback and cannot be deleted.
+
+## When to use it
+
+- A job with its own tools and rules: a mail assistant that may move but
+  not send, a researcher that may search the web and the knowledge base.
+- Fewer tools and a focused prompt make small local models more reliable
+  and limit what a prompt injection could do.
+
+## Walkthrough: the Agents view
+
+1. Open **Agents** in the sidebar. *Agent* chooses the agent you edit; its
+   file opens in the agent inspector on the right (model, tools with the
+   🛠 picker, skills with the 🧩 picker, *Preload skills*, the prompt).
+   ⊕ creates a new agent.
+2. *Chat with* chooses who answers in the chat: by default the agent
+   itself, to **try it**. Choose e.g. `default_agent` to **get help
+   writing** it: it knows the built-in skill `agent_authoring` and answers
+   with a complete agent file.
+3. **→ Agent inspector** under such an answer takes the file into the
+   inspector; it replaces the content there, nothing is saved yet. *Save*
+   writes `agents/<name>.md`; a new agent becomes the chosen one, so you
+   can try it right away.
+4. Each agent has its own chat session (`agent-<name>`).
+
+The same button appears under answers with an agent file in every chat;
+the Workbench keeps its own agent selector with 👁 and ⊕.
+
+Approvals, tool rules and `auto_approve`: see [tools](tools.md); skills and
+preloading: see [skills](skills.md).
+
+## Under the hood
+
+- Loading: `backend/core/agent_loader.py`, `backend/schemas/agents.py`
+  (`AgentConfig`); building the system prompt with the skill list or the
+  preloaded skills: `backend/forge/ollama_agent/agent_factory.py`,
+  `system_prompt_builder.py`.
+- UI: `frontend/components/agents_ui.py` (the view: the Workbench chat with
+  `fixed=True`), `agent_inspector.py`; finding agent, task and skill files
+  in answers: `definition_text.py` (an agent names a `model`).
+- Tests: `tests/test_agent_skills_prompt.py`, `tests/test_skill_inspector.py`.

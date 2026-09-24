@@ -203,11 +203,13 @@ class ChatUI:
         bus.emit("open_inspector", event_data)
 
     def _take_definition(self, kind: str, text: str) -> None:
-        """A skill or task file from an answer into its inspector."""
+        """An agent, task or skill file from an answer into its inspector."""
         if kind == "skill":
             bus.emit("open_inspector", {"mode": "skill_config", "skill_id": name_of(text), "content": text})
-        else:
+        elif kind == "task":
             bus.emit("open_inspector", {"mode": "task_config", "task_id": definition_slug(name_of(text)), "content": text})
+        else:
+            bus.emit("open_inspector", {"mode": "agent_config", "agent_id": definition_slug(name_of(text)), "content": text})
 
     def _emit_edit_agent(self) -> None:
         self._emit_inspector_event(mode="agent_config")
@@ -477,7 +479,7 @@ class ChatUI:
                                         f"{kind.title()} inspector", icon="east",
                                         on_click=lambda k=kind, t=text: self._take_definition(k, t),
                                     ).props("dense flat no-caps color=primary").classes("self-end").tooltip(
-                                        f"Open this {'SKILL.md' if kind == 'skill' else 'task file'} in the "
+                                        f"Open this {'SKILL.md' if kind == 'skill' else kind + ' file'} in the "
                                         f"{kind} inspector (replaces its content; nothing is saved until you click Save)"
                                     )
 

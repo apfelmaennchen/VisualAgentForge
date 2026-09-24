@@ -120,3 +120,24 @@ def test_task_files_in_answers_are_told_apart_from_skills():
     example = authoring.split("```yaml\n", 1)[1].split("```", 1)[0]
     kind, text = extract_definition(example + "The prompt.\n")
     assert kind == "task" and "urgency" in text
+
+
+def test_agent_files_in_answers():
+    from visual_agent_forge.backend.core.skill_loader import BUILTIN_SKILLS_DIR
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map
+    from visual_agent_forge.frontend.components.definition_text import extract_definition
+    from visual_agent_forge.frontend.components.agents_ui import session_for
+
+    agent = '---\nname: "mail_assistant"\nmodel: "default"\ntools: ["imap_read_emails"]\n---\nYou sort mails.\n'
+    assert extract_definition(f"````markdown\n{agent}````") == ("agent", agent)
+    # A skill that names its tools stays a skill: agents name a model
+    skill = "---\nname: s\ndescription: d\ntools: [x]\n---\nSteps.\n"
+    assert extract_definition(skill)[0] == "skill"
+    assert session_for("Mail Assistant") == "agent-mail_assistant"
+    # The example in agent_authoring is an agent file with real tools
+    authoring = (BUILTIN_SKILLS_DIR / "agent_authoring" / "SKILL.md").read_text(encoding="utf-8")
+    example = authoring.split("```yaml\n", 1)[1].split("```", 1)[0]
+    kind, text = extract_definition(example + "Prompt.\n")
+    import yaml
+    tools = yaml.safe_load(text.split("---")[1])["tools"]
+    assert kind == "agent" and all(t in get_all_tools_map() for t in tools)

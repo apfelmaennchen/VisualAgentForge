@@ -164,8 +164,8 @@ vaf knowledge reindex [--project P] [--folder F]
 3. **Further UI elements** (collect here):
    - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
    - ✅ Tasks view (run a task like a flow step), task as prompt in the
-     Workbench, sidebar grouped (work / build). Open: an Agents view of its
-     own (today: the Workbench with the agent inspector).
+     Workbench, sidebar grouped (work / build). ✅ Agents view alike (try /
+     write with `agent_authoring`, → Agent inspector).
    - ✅ Skill inspector, like the agent and task inspectors, and the Skills
      view (assistant chat + "→ Skill inspector" under answers). Open: the
      skill folder's other files (templates, reference material) in the
