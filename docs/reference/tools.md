@@ -29,26 +29,26 @@ DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another 
 
 ### `imap_set_flags`
 
-Adds or removes an IMAP flag (\Seen, \Answered, \Flagged, \Draft, \Deleted) on one email. Setting \Deleted needs a person's approval.
+Adds or removes an IMAP flag (\Seen, \Answered, \Flagged, \Draft, \Deleted) on emails (a list of IDs, up to 50). Setting \Deleted needs a person's approval.
 
 **Approval:** when it sets the \Deleted flag · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `email_id` | text | yes |  | Email ID as returned by imap_read_emails |
+| `email_ids` | list of text or text | yes |  | One or more email IDs as returned by imap_read_emails, e.g. ["4711", "4712"] |
 | `flag` | text | yes |  | The flag to add or remove |
 | `action` | text |  | `add` | add or remove |
 | `folder` | text |  | `INBOX` | Folder of the email |
 
 ### `imap_move_email`
 
-Moves one email (by ID) from a source folder to a target folder.
+Moves emails (a list of IDs, up to 50) from a source folder to a target folder in one go.
 
 **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `email_id` | text | yes |  | Email ID as returned by imap_read_emails |
+| `email_ids` | list of text or text | yes |  | One or more email IDs as returned by imap_read_emails, e.g. ["4711", "4712"] |
 | `target_folder` | text | yes |  | Folder to move the email to |
 | `source_folder` | text |  | `INBOX` | Folder the email is in |
 
@@ -64,13 +64,13 @@ Creates a new mail folder on the IMAP server.
 
 ### `imap_delete_email`
 
-Deletes one email: moves it to the trash folder if the server has one, otherwise marks it as deleted. A person approves every deletion.
+Deletes emails (a list of IDs, up to 50): moves them to the trash folder if the server has one, otherwise marks them as deleted. A person approves each call (one approval for the whole list).
 
 **Approval:** always · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `email_id` | text | yes |  | Email ID as returned by imap_read_emails |
+| `email_ids` | list of text or text | yes |  | One or more email IDs as returned by imap_read_emails, e.g. ["4711", "4712"] |
 | `folder` | text |  | `INBOX` | Folder of the email |
 
 ### `imap_list_folders`

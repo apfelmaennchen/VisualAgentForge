@@ -32,6 +32,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Mail: `imap_delete_email`, `imap_move_email` and `imap_set_flags` take a
+  list of IDs (`email_ids`, up to 50): one IMAP command and one approval for
+  the batch; the result lists IDs that were not found.
 - The Workbench opens the last session and *Flows* the last flow and run of
   the project again (per browser), unless the dashboard or a flow result
   opens a specific one.

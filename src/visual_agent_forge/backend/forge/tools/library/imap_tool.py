@@ -7,7 +7,9 @@ create folders, move, flag and delete emails over IMAP.
 - Emails are addressed by their IMAP **UID**, which stays the same when
   other messages are moved or deleted (sequence numbers would shift and
   let a later call hit the wrong email).
-- IDs are validated: exactly one number, never a range like "1:*".
+- IDs are validated: single numbers, never a range like "1:*". Move,
+  delete and flag take a list of IDs (at most MAX_IDS) and act on them with
+  one command and one approval; the result names what was not found.
 - Folder names are quoted and encoded (modified UTF-7, RFC 3501), so
   names such as "Gelöschte Elemente" work and cannot break the command.
 - Credentials come from the project configuration: IMAP_SERVER, IMAP_USER,
@@ -45,6 +47,7 @@ from visual_agent_forge.backend.schemas.project import ProjectContext
 MAX_ATTACHMENT_MB = 15
 MAX_MESSAGE_MB = 50
 MAX_EMAILS = 50
+MAX_IDS = 50  # per move/delete/flag call: a batch, not a mailbox
 MAX_BODY_CHARS = 3_000
 TIMEOUT_SECONDS = 30
 TRASH_NAMES = {"trash", "papierkorb", "deleted", "deleted items", "deleted messages", "gelöschte elemente"}
@@ -154,6 +157,47 @@ def check_uid(email_id: str) -> bytes:
     if not _UID.match(value):
         raise ValueError(f"Invalid email ID '{email_id}': use one ID as returned by imap_read_emails.")
     return value.encode()
+
+
+def check_uids(email_ids: list[str] | str) -> list[bytes]:
+    """A list of single UIDs, duplicates removed, order kept. A string may
+    hold several IDs separated by commas or spaces; every one must be a
+    single number (no ranges, no '*')."""
+    values = re.split(r"[,\s]+", email_ids.strip()) if isinstance(email_ids, str) else list(email_ids or [])
+    uids: list[bytes] = []
+    for value in values:
+        if str(value).strip() == "" and isinstance(email_ids, str):
+            continue
+        uid = check_uid(value)
+        if uid not in uids:
+            uids.append(uid)
+    if not uids:
+        raise ValueError("No email ID given: pass the IDs as returned by imap_read_emails.")
+    if len(uids) > MAX_IDS:
+        raise ValueError(f"{len(uids)} emails at once is too many; at most {MAX_IDS} per call.")
+    return uids
+
+
+def _uid_set(uids: list[bytes]) -> bytes:
+    """An explicit IMAP UID set '4711,4712' (never a range)."""
+    return b",".join(uids)
+
+
+def _existing(imap: imaplib.IMAP4, uids: list[bytes]) -> tuple[list[bytes], list[str]]:
+    """(UIDs present in the selected folder, IDs not found there)."""
+    status, data = imap.uid("SEARCH", None, "UID " + _uid_set(uids).decode())
+    _ok(status, data, "Looking up the emails")
+    found = set((data[0] or b"").split()) if data else set()
+    present = [uid for uid in uids if uid in found]
+    return present, [uid.decode() for uid in uids if uid not in found]
+
+
+def _summary(action: str, done: list[bytes], missing: list[str]) -> str:
+    ids = ", ".join(uid.decode() for uid in done)
+    text = f"{action} {len(done)} email{'s' if len(done) != 1 else ''}" + (f": {ids}." if done else ".")
+    if missing:
+        text += f" Not found: {', '.join(missing)}."
+    return text
 
 
 def clean_criteria(criteria: str) -> str:
@@ -375,8 +419,9 @@ def imap_create_folder(
 
 
 def _move(imap: imaplib.IMAP4, uid: bytes, target: str) -> None:
-    """Moves one message: MOVE if the server supports it, otherwise
-    copy + delete flag + expunge of just this UID (UIDPLUS)."""
+    """Moves messages (one UID or an explicit UID set): MOVE if the server
+    supports it, otherwise copy + delete flag + expunge of just these UIDs
+    (UIDPLUS)."""
     capabilities = _capabilities(imap)
     if "MOVE" in capabilities:
         status, data = imap.uid("MOVE", uid, encode_folder(target))
@@ -395,19 +440,27 @@ def _move(imap: imaplib.IMAP4, uid: bytes, target: str) -> None:
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_move_email",
-    description="Moves one email (by ID) from a source folder to a target folder.",
+    description=(
+        "Moves emails (a list of IDs, up to 50) from a source folder to a target folder "
+        "in one go."
+    ),
 )
 def imap_move_email(
     _project: ProjectContext,
-    email_id: Annotated[str, Field(description="Email ID as returned by imap_read_emails")],
+    email_ids: Annotated[
+        list[str] | str,
+        Field(description="One or more email IDs as returned by imap_read_emails, e.g. [\"4711\", \"4712\"]"),
+    ],
     target_folder: Annotated[str, Field(description="Folder to move the email to")],
     source_folder: Annotated[str, Field(default="INBOX", description="Folder the email is in")] = "INBOX",
 ) -> str:
-    uid = check_uid(email_id)
+    uids = check_uids(email_ids)
     with imap_connection(_project) as imap:
         _select(imap, source_folder, readonly=False)
-        _move(imap, uid, target_folder)
-    return f"Email {email_id} moved from '{source_folder}' to '{target_folder}'."
+        present, missing = _existing(imap, uids)
+        if present:
+            _move(imap, _uid_set(present), target_folder)
+    return _summary(f"Moved from '{source_folder}' to '{target_folder}':", present, missing)
 
 
 @ollama_tool(
@@ -415,7 +468,7 @@ def imap_move_email(
     name="imap_set_flags",
     description=(
         "Adds or removes an IMAP flag (\\Seen, \\Answered, \\Flagged, \\Draft, \\Deleted) "
-        "on one email. Setting \\Deleted needs a person's approval."
+        "on emails (a list of IDs, up to 50). Setting \\Deleted needs a person's approval."
     ),
     approval_note="when it sets the \\Deleted flag",
     requires_approval=lambda args: str(args.get("flag", "")).lower() == "\\deleted"
@@ -423,7 +476,10 @@ def imap_move_email(
 )
 def imap_set_flags(
     _project: ProjectContext,
-    email_id: Annotated[str, Field(description="Email ID as returned by imap_read_emails")],
+    email_ids: Annotated[
+        list[str] | str,
+        Field(description="One or more email IDs as returned by imap_read_emails, e.g. [\"4711\", \"4712\"]"),
+    ],
     flag: Annotated[
         Literal["\\Seen", "\\Answered", "\\Flagged", "\\Draft", "\\Deleted"],
         Field(description="The flag to add or remove"),
@@ -431,30 +487,37 @@ def imap_set_flags(
     action: Annotated[Literal["add", "remove"], Field(default="add", description="add or remove")] = "add",
     folder: Annotated[str, Field(default="INBOX", description="Folder of the email")] = "INBOX",
 ) -> str:
-    uid = check_uid(email_id)
+    uids = check_uids(email_ids)
     with imap_connection(_project) as imap:
         _select(imap, folder, readonly=False)
-        operation = "+FLAGS.SILENT" if action == "add" else "-FLAGS.SILENT"
-        status, data = imap.uid("STORE", uid, operation, f"({flag})")
-        _ok(status, data, f"Setting {flag}")
-    return f"Flag {flag} {'added to' if action == 'add' else 'removed from'} email {email_id}."
+        present, missing = _existing(imap, uids)
+        if present:
+            operation = "+FLAGS.SILENT" if action == "add" else "-FLAGS.SILENT"
+            status, data = imap.uid("STORE", _uid_set(present), operation, f"({flag})")
+            _ok(status, data, f"Setting {flag}")
+    verb = f"Flag {flag} added to" if action == "add" else f"Flag {flag} removed from"
+    return _summary(verb, present, missing)
 
 
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_delete_email",
     description=(
-        "Deletes one email: moves it to the trash folder if the server has one, "
-        "otherwise marks it as deleted. A person approves every deletion."
+        "Deletes emails (a list of IDs, up to 50): moves them to the trash folder if the "
+        "server has one, otherwise marks them as deleted. A person approves each call "
+        "(one approval for the whole list)."
     ),
     requires_approval=True,
 )
 def imap_delete_email(
     _project: ProjectContext,
-    email_id: Annotated[str, Field(description="Email ID as returned by imap_read_emails")],
+    email_ids: Annotated[
+        list[str] | str,
+        Field(description="One or more email IDs as returned by imap_read_emails, e.g. [\"4711\", \"4712\"]"),
+    ],
     folder: Annotated[str, Field(default="INBOX", description="Folder of the email")] = "INBOX",
 ) -> str:
-    uid = check_uid(email_id)
+    uids = check_uids(email_ids)
     with imap_connection(_project) as imap:
         folders = _list_folders(imap)
         # Special-use flag (RFC 6154) first, then well-known names
@@ -462,9 +525,12 @@ def imap_delete_email(
             (name for _, name in folders if name.lower().split("/")[-1].split(".")[-1] in TRASH_NAMES), None
         )
         _select(imap, folder, readonly=False)
+        present, missing = _existing(imap, uids)
+        if not present:
+            return _summary("Deleted", present, missing)
         if trash and trash.lower() != folder.lower():
-            _move(imap, uid, trash)
-            return f"Email {email_id} moved to '{trash}'."
-        status, data = imap.uid("STORE", uid, "+FLAGS.SILENT", r"(\Deleted)")
+            _move(imap, _uid_set(present), trash)
+            return _summary(f"Moved to '{trash}':", present, missing)
+        status, data = imap.uid("STORE", _uid_set(present), "+FLAGS.SILENT", r"(\Deleted)")
         _ok(status, data, "Marking as deleted")
-    return f"Email {email_id} marked as deleted in '{folder}'."
+    return _summary(f"Marked as deleted in '{folder}':", present, missing)

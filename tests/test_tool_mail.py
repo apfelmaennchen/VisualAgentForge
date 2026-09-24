@@ -87,10 +87,19 @@ class FakeIMAP:
         box = self.folders[self.selected]
         if command == "SEARCH":
             criteria = args[-1].decode() if isinstance(args[-1], bytes) else args[-1]
-            match = re.match(r"UID (\d+)$", criteria)
-            uids = [u for u in box if not match or u == int(match.group(1))]
+            match = re.match(r"UID ([\d,]+)$", criteria)
+            wanted = {int(u) for u in match.group(1).split(",")} if match else None
+            uids = [u for u in box if wanted is None or u in wanted]
             return "OK", [" ".join(map(str, uids)).encode()]
-        uid = int(args[0])
+        target_set = args[0].decode() if isinstance(args[0], bytes) else str(args[0])
+        assert re.fullmatch(r"\d+(,\d+)*", target_set), f"not an explicit UID set: {target_set}"
+        uid_list = [int(u) for u in target_set.split(",")]
+        if command in ("MOVE", "COPY", "STORE", "EXPUNGE") and len(uid_list) > 1:
+            for single in uid_list:
+                self.uid(command, str(single).encode(), *args[1:])
+            self.commands.append(("batch", (command, len(uid_list))))
+            return "OK", [b"done"]
+        uid = uid_list[0]
         if command == "FETCH":
             if uid not in box:
                 return "OK", [None]
@@ -196,12 +205,12 @@ def test_download_attachments_into_session_without_overwriting(workbench, imap):
 
 def test_move_uses_uid_move_or_copy_and_expunge(workbench, imap):
     uid = imap.add("INBOX", make_mail("Move me"))
-    run_tool(imap_move_email, workbench.project, email_id=str(uid), target_folder="Archiv/Kunden")
+    run_tool(imap_move_email, workbench.project, email_ids=[str(uid)], target_folder="Archiv/Kunden")
     assert uid in imap.folders["Archiv/Kunden"] and uid not in imap.folders["INBOX"]
 
     imap.capabilities = ("IMAP4REV1", "UIDPLUS")
     uid2 = imap.add("INBOX", make_mail("Move me too"))
-    result = run_tool(imap_move_email, workbench.project, email_id=str(uid2), target_folder="Gelöschte Elemente")
+    result = run_tool(imap_move_email, workbench.project, email_ids=str(uid2), target_folder="Gelöschte Elemente")
     assert not result.is_error, result
     assert uid2 in imap.folders["Gelöschte Elemente"] and uid2 not in imap.folders["INBOX"]
     assert [c for c, _ in imap.commands[-3:]] == ["COPY", "STORE", "EXPUNGE"]
@@ -210,21 +219,60 @@ def test_move_uses_uid_move_or_copy_and_expunge(workbench, imap):
 def test_delete_moves_to_the_trash_found_by_flag(workbench, imap):
     uid = imap.add("INBOX", make_mail("Spam"))
     other = imap.add("INBOX", make_mail("Keep"))
-    result = run_tool(imap_delete_email, workbench.project, email_id=str(uid))
+    result = run_tool(imap_delete_email, workbench.project, email_ids=[str(uid)])
     assert "Papierkorb" in result
     assert uid in imap.folders["Papierkorb"] and other in imap.folders["INBOX"]
 
 
 def test_range_ids_are_refused_before_touching_the_server(workbench, imap):
     imap.add("INBOX", make_mail("A"))
-    result = run_tool(imap_delete_email, workbench.project, email_id="1:*")
+    result = run_tool(imap_delete_email, workbench.project, email_ids=["1:*"])
     assert result.is_error and "Invalid email ID" in result
+    assert imap.commands == []
+
+
+def test_delete_a_batch_with_one_command_and_report_missing_ids(workbench, imap):
+    spam = [imap.add("INBOX", make_mail(f"Spam {i}")) for i in range(10)]
+    keep = imap.add("INBOX", make_mail("Keep"))
+    ids = [str(u) for u in spam] + ["999", str(spam[0])]  # an unknown and a duplicate
+    result = run_tool(imap_delete_email, workbench.project, email_ids=ids)
+    assert not result.is_error, result
+    assert result.startswith("Moved to 'Papierkorb': 10 emails:") and "Not found: 999." in result
+    assert all(u in imap.folders["Papierkorb"] for u in spam) and keep in imap.folders["INBOX"]
+    assert ("batch", ("MOVE", 10)) in imap.commands  # one MOVE for all ten
+
+
+def test_move_and_flag_batches(workbench, imap):
+    a, b = imap.add("INBOX", make_mail("A")), imap.add("INBOX", make_mail("B"))
+    result = run_tool(imap_move_email, workbench.project, email_ids=f"{a}, {b}", target_folder="Archiv/Kunden")
+    assert "Moved from 'INBOX' to 'Archiv/Kunden': 2 emails" in result
+    c, d = imap.add("INBOX", make_mail("C")), imap.add("INBOX", make_mail("D"))
+    result = run_tool(imap_set_flags, workbench.project, email_ids=[str(c), str(d)], flag="\\Seen")
+    assert "Flag \\Seen added to 2 emails" in result
+    assert "\\Seen" in imap.flags[("INBOX", c)] and "\\Seen" in imap.flags[("INBOX", d)]
+
+
+def test_nothing_found_touches_nothing(workbench, imap):
+    result = run_tool(imap_delete_email, workbench.project, email_ids=["998", "999"])
+    assert result == "Deleted 0 emails. Not found: 998, 999."
+    assert [c for c, _ in imap.commands] == ["SEARCH"]
+
+
+@pytest.mark.parametrize("ids,message", [
+    (["1", "1:*"], "Invalid email ID '1:*'"),
+    ("1,2:5", "Invalid email ID '2:5'"),
+    ([], "No email ID given"),
+    ([str(i) for i in range(51)], "at most 50 per call"),
+])
+def test_batch_ids_are_checked_one_by_one(workbench, imap, ids, message):
+    result = run_tool(imap_delete_email, workbench.project, email_ids=ids)
+    assert result.is_error and message in result
     assert imap.commands == []
 
 
 def test_set_flags(workbench, imap):
     uid = imap.add("INBOX", make_mail("Flag me"))
-    run_tool(imap_set_flags, workbench.project, email_id=str(uid), flag="\\Flagged")
+    run_tool(imap_set_flags, workbench.project, email_ids=[str(uid)], flag="\\Flagged")
     assert "\\Flagged" in imap.flags[("INBOX", uid)]
 
 
