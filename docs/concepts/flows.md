@@ -97,6 +97,31 @@ file in any editor — it's the same file.
 | `then`, `else` | condition | Steps of the two branches (one may be omitted) |
 | `message`, `show`, `form` | hitl | Text for the reviewer (Markdown, templates), what to review, the fields to fill in |
 
+### Scripts (`script`)
+
+`script` names, in this order (`execution_mode: python` stops after 2,
+`cli` starts at 3):
+
+1. a function in a ```` ```python ```` block of the flow file: `inputs` are
+   its arguments, its return value is the result (anything JSON cannot hold,
+   e.g. a date, becomes text; `async def` works too);
+2. `scripts/<name>.py`: its function `<name>` or `main`, with the inputs it
+   accepts;
+3. a command: a file in `scripts/` or a program on the PATH, with arguments
+   if you like (`pandoc --version`). The input `args` adds arguments, the
+   other inputs become environment variables (`topic` → `$TOPIC`, never
+   replacing one that is set, e.g. `PATH`). Its output is the result
+   (parsed if it is JSON).
+
+Each script runs in a process of its own, in the project folder, with the
+project's `.env` (e.g. an API key a script needs) but not VAF's own
+settings. `print()` output does not end up in the result; if the script
+fails, its last lines are shown with the error, which names the line
+(`in parse, line 3 of the code block`). After `timeout` (default 120 s)
+the script is stopped, with any processes it started; so is a script whose
+run is cancelled. A subprocess is not a sandbox: scripts run with your
+rights, like anything else in the project.
+
 ### Sub-flows (`flow`)
 
 A `flow` step runs another flow of the project with its own steps, in the

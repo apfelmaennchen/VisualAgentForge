@@ -21,7 +21,7 @@ EXAMPLE = (TEMPLATE / ".env.example").read_text(encoding="utf-8")
 ENV_READERS = {
     "config.py",  # the app settings
     "backend/schemas/project.py",  # ProjectContext.get_env: project .env, then process env
-    "backend/services/flows/script_execution_service.py",  # PATH for subprocesses
+    "backend/services/flows/script_runner.py",  # PATH etc. for subprocesses
 }
 _ENV_READ = re.compile(r"os\.getenv\(|os\.environ\.get\(|os\.environ\[")
 

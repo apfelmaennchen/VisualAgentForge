@@ -24,9 +24,6 @@ from visual_agent_forge.backend.services.flows.flow_loader_service import (
 from visual_agent_forge.backend.services.flows.input_resolver_service import (
     InputResolverService,
 )
-from visual_agent_forge.backend.services.flows.script_execution_service import (
-    ScriptExecService,
-)
 from visual_agent_forge.backend.services.flows.step_handlers import (
     AgentStepHandler,
     BaseStepHandler,
@@ -68,12 +65,10 @@ class FlowExecutorService:
         self,
         flow_loader: FlowLoaderService | None = None,
         input_resolver: InputResolverService | None = None,
-        script_exec_service: ScriptExecService | None = None,
         dispatcher: NodeDispatcher | None = None,
     ) -> None:
         self.flow_loader = flow_loader or FlowLoaderService()
         self.input_resolver = input_resolver or InputResolverService()
-        self.script_exec_service = script_exec_service or ScriptExecService()
 
         self.dispatcher = dispatcher or NodeDispatcher()
         self._register_default_handlers()
@@ -83,7 +78,7 @@ class FlowExecutorService:
         self.dispatcher.register_handler(StepType.AGENT, AgentStepHandler())
         self.dispatcher.register_handler(
             StepType.SCRIPT,
-            ScriptStepHandler(script_exec_service=self.script_exec_service),
+            ScriptStepHandler(),
         )
         self.dispatcher.register_handler(
             StepType.LOOP,

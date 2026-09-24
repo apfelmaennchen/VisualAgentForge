@@ -96,12 +96,11 @@ class ProjectContext(BaseModel):
             return self.env_vars[key]
         return os.environ.get(key, default)
 
-    def get_merged_env(self) -> Dict[str, str]:
-        """The environment for subprocesses (scripts): os.environ with the project's .env on top."""
+    def env_file_values(self) -> Dict[str, str]:
+        """The variables of the project's .env (for its scripts; not the
+        process environment, which holds VAF's own settings and keys)."""
         self.refresh_env()
-        merged = os.environ.copy()
-        merged.update(self.env_vars)
-        return merged
+        return dict(self.env_vars)
 
 
 class ResolvedProjectResponse(ProjectContext):

@@ -35,6 +35,14 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Script steps (reviewed, `flows/script_runner.py`): `print()` in a
+  function no longer turns its result into text; errors name the line and
+  show the script's last output; a timeout or a cancelled run also stops
+  the processes a script started; commands never read the server's
+  terminal; `execution_mode: python` never falls back to a program on the
+  PATH; a command may carry arguments (`pandoc --version`); an input can
+  no longer replace `PATH`. Scripts get the project's `.env`, not VAF's own
+  environment. See [flows](concepts/flows.md#scripts-script).
 - Knowledge: PDFs are converted with pymupdf4llm: headings (a book's
   chunks now carry their chapter) and ruled tables survive; markitdown
   found neither. Word files are indexed again: markitdown's Word support
