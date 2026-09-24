@@ -256,14 +256,19 @@ main agent local and let it hand one prompt to a cloud agent via
 
 ## How it compares
 
-| | crewAI | OpenClaw | **Visual Agent Forge** |
-|---|---|---|---|
-| Built for | Python developers | Personal assistant | Freelancers and small teams |
-| You define work in | Code | Chat, the agent decides | Markdown files + visual editor |
-| Runs | Cloud LLMs by default | Locally, autonomously | Locally on Ollama, as explicit flows |
-| Human in the loop | In code | Chat | Approval gate + review steps in flows |
-| Knowledge base | Bring your own | Memory files | Built in, over your folders |
-| Audit trail | Limited | Limited | Every step stored, definitions in git |
+| | Open WebUI | crewAI | OpenClaw | **Visual Agent Forge** |
+|---|---|---|---|---|
+| Built for | Chatting with your models, alone or as a team | Python developers | Personal assistant | Freelancers and small teams |
+| You define work in | Chats, prompts, plugins | Code | Chat, the agent decides | Markdown files + visual editor |
+| Runs | Ollama and OpenAI-compatible APIs, as a multi-user server | Cloud LLMs by default | Locally, autonomously | Locally on Ollama, as explicit flows |
+| Human in the loop | Chat | In code | Chat | Approval gate + review steps in flows |
+| Knowledge base | Built in, documents per chat or collection | Bring your own | Memory files | Built in, over your folders |
+| Audit trail | Chat history | Limited | Limited | Every step stored, definitions in git |
+
+In short: Open WebUI is the better app for *talking* to your models; VAF is
+for *putting them to work*: agents with tools that act on your mail and
+files, only after your OK, in steps you can repeat and trace. Many will use
+both.
 
 ---
 

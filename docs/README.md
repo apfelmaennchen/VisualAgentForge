@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- README: Open WebUI in the comparison: the better app for chatting with
+  your models, VAF for putting them to work.
 - Licence: VAF is now under the GNU AGPL v3.0 or later (was MIT), like the
   PyMuPDF library it uses for PDFs. The sidebar's version links to the
   source code.

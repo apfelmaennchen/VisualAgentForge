@@ -15,13 +15,19 @@ VAF is a **local-first, git-ops agent workbench** for people and small teams
 who do repeatable knowledge work (research, proposals, reports, document and
 mail processing) and cannot or do not want to send client data to the cloud.
 
-| | crewAI | OpenClaw | **Visual Agent Forge** |
-|---|---|---|---|
-| Built for | Python developers | Individuals, always-on assistant | Freelancers and small teams |
-| Work is defined in | Code | Chat + skills; the agent decides | `.md` files (agents, tasks, skills, flows) + UI |
-| Control | Code | Autonomous | Explicit flows; agents act inside the steps |
-| Knowledge | Bring your own | Memory files | Built-in RAG over git-tracked folders |
-| Traceability | Limited | Limited | **Audit trail: file versions → knowledge → tools → output** |
+| | Open WebUI | crewAI | OpenClaw | **Visual Agent Forge** |
+|---|---|---|---|---|
+| Built for | Chatting with models, alone or as a team | Python developers | Individuals, always-on assistant | Freelancers and small teams |
+| Work is defined in | Chats, prompts, plugins | Code | Chat + skills; the agent decides | `.md` files (agents, tasks, skills, flows) + UI |
+| Control | The user, message by message | Code | Autonomous | Explicit flows; agents act inside the steps |
+| Knowledge | Built-in RAG, documents per chat or collection | Bring your own | Memory files | Built-in RAG over git-tracked folders |
+| Traceability | Chat history | Limited | Limited | **Audit trail: file versions → knowledge → tools → output** |
+
+Open WebUI is what most Ollama users already know: the better chat app
+(model switching per message, regenerate/branch, users and roles, voice,
+images). VAF does not compete there; it puts the models to work. Switching
+models in VAF means switching agents, which is quick. The chat gaps that
+matter for long work are in D2 (searching and compressing long histories).
 
 What is already there and sets VAF apart:
 
@@ -199,6 +205,17 @@ vaf knowledge reindex [--project P] [--folder F]
   model answers without tools (never blank); an identical call right after
   itself is not run again, two such rounds end the loop
   (`tests/test_turn_limits.py`). Open: per-model defaults.
+- Long sessions (open; gaps next to chat apps like Open WebUI):
+  - **Search the session history**: a tool the agent calls ("what did we
+    decide about the Miller offer?") over the session's earlier turns,
+    beyond what fits into its context; perhaps also a search box in the
+    Workbench.
+  - **Compress long histories**: when a session outgrows the context,
+    older turns are summarized instead of cut off (a summary turn, the
+    originals stay in the DB and searchable).
+  - Already there as mid-term memory: the memory service
+    (`memory_store_fact` / `memory_retrieve_fact`), facts that outlive a
+    session.
 
 ### D3. Offline mode (data protection)
 
