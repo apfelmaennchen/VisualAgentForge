@@ -4,10 +4,27 @@ from ruamel.yaml import YAML
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import delete_button, delete_definition
+from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument, FrontmatterError
 from visual_agent_forge.frontend.components.skill_picker import SkillPicker
 from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.models import CLOUD_SETTING, MODEL_ALIASES, is_cloud_model, resolve_model
+
+
+def preload_hint(agent_text: str) -> str:
+    """Why 'Preload skills' does nothing for this agent, if it does not."""
+    try:
+        doc = FrontmatterDocument(agent_text)
+    except FrontmatterError:
+        return ""
+    if not doc.get(["preload_skills"]):
+        return ""
+    skills = doc.get(["skills"]) or []
+    if "*" in skills:
+        return "Preload skills needs a list of skills, not '*' (that would put every skill into every call)."
+    if not skills:
+        return "Preload skills: the agent has no skills."
+    return ""
 
 
 class AgentInspectorEditor:
@@ -67,6 +84,11 @@ class AgentInspectorEditor:
                     ui.notify(f"Ollama Warning: {ollama_err}", type='warning', icon='warning')
                 return [], ollama_err
             return list(local_models), None
+
+    def _update_preload_hint(self, text: str) -> None:
+        if getattr(self, "_preload_hint", None) is None:  # before the label exists
+            return
+        self._preload_hint.set_text(preload_hint(text))
 
     async def _fetch_skill_infos(self) -> list:
         """The project's and the built-in skills with description and tags."""
@@ -210,6 +232,11 @@ class AgentInspectorEditor:
                 'label': 'Include thinking history',
                 'type': 'checkbox',
             },
+            {
+                'key': 'preload_skills',
+                'label': 'Preload skills',
+                'type': 'checkbox',
+            },
         ]
 
         # 5. Build UI inside container
@@ -225,10 +252,18 @@ class AgentInspectorEditor:
                         f"The project must allow it ({CLOUD_SETTING}=true in its .env)."
                     ).classes("text-xs text-sky-900")
 
+            self._preload_hint = None  # a label of an earlier render is gone
             self.card = self.card_cls(
                 fields=agent_fields,
-                initial_content=md_content
+                initial_content=md_content,
+                on_change=self._update_preload_hint,
             )
+            self.card.inputs['preload_skills'].tooltip(
+                "Put the instructions of the listed skills into the system prompt, so the agent "
+                "need not load them. For special agents with a few skills; costs tokens in every call."
+            )
+            self._preload_hint = ui.label("").classes("text-xs text-amber-700")
+            self._update_preload_hint(md_content)
 
             if is_missing and resolved_model:
                 self.card.set_field_error('model', f"Model '{resolved_model}' is not installed in local Ollama!")

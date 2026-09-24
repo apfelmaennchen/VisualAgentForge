@@ -47,6 +47,11 @@ class AgentConfig(BaseModel):
     options: OllamaOptionsSchema = Field(default_factory=OllamaOptionsSchema)
     system_prompt: str
     include_thinking_history: bool = False
+    preload_skills: bool = Field(
+        default=False,
+        description="Put the instructions of the listed skills into the system prompt instead of "
+        "letting the agent load them (not with skills: ['*'])",
+    )
 
     @field_validator("model", mode="before")
     @classmethod

@@ -33,6 +33,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Agents: **Preload skills** (`preload_skills: true`) puts the instructions
+  of the agent's skills into its system prompt; the skill list is appended
+  to prompts without `{{ formatted_skills }}` (before, such agents did not
+  learn about their skills). `skill_builder` preloads its skills.
 - **Skills view**: write skills with the assistant `skill_builder` (created
   in the project on first use; its own session per skill), take a SKILL.md
   from any chat answer into the new **skill inspector** with one click and

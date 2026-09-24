@@ -43,6 +43,17 @@ instructions with `load_skill_profile` when a task needs them, the skill's
 files with `load_skill_resource`. So the **description** decides whether a
 skill is used: say what it does *and when to load it*.
 
+The list of skills goes where the agent's prompt has `{{ formatted_skills }}`;
+a prompt without it gets the list appended at the end.
+
+**Preload skills** (checkbox in the agent inspector, `preload_skills: true`
+in the agent file) puts the instructions of all the agent's skills into its
+system prompt, so the agent need not load them — reliable also with small
+models that skip `load_skill_profile`. Meant for special agents with one or
+two skills: it costs tokens in every call, and it needs a list of skills
+(not `["*"]`, then it is ignored). The skills' files are still read with
+`load_skill_resource`.
+
 In the agent inspector, the 🧩 button in the *Skills* field opens the
 **skill picker**: project skills and built-in ones with description, tags,
 the tools they use and the start of their instructions.
@@ -55,7 +66,7 @@ project skill with the same name replaces a built-in one.
 
 1. Open **Skills** in the sidebar. The first time, VAF creates the agent
    `agents/skill_builder.md` in the project: the assistant, with the
-   skills `skill_authoring` and `vaf_help`. Its `model:` is `default`;
+   skills `skill_authoring` and `vaf_help`, preloaded. Its `model:` is `default`;
    put a model there that suits you (e.g. one trained for writing skills).
 2. **+** in the *Skill* selector creates a new skill (nothing is written
    yet), or choose an existing one. Each skill has its own chat session

@@ -4,6 +4,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from visual_agent_forge.backend.core.agent_loader import AgentLoader
+from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.skill_loader import SkillLoader
 from visual_agent_forge.backend.forge.ollama_agent import ReActOrchestrator
 from visual_agent_forge.backend.forge.ollama_agent.system_prompt_builder import (
@@ -34,6 +35,24 @@ class AgentFactory:
         skills).
         """
         self.project_dir = project_dir
+
+    def _preloaded_skills(self, agent: AgentConfig) -> list[str]:
+        """The profiles of the agent's skills if it preloads them. Not with
+        skills: ['*'] (every skill in every call) and not for skills that
+        are missing (logged; the agent still runs)."""
+        if not (agent.preload_skills and self.project_dir and agent.skills):
+            return []
+        if "*" in agent.skills:
+            logger.warning(f"Agent '{agent.name}': preload_skills needs a list of skills, not '*'; ignored.")
+            return []
+        skills_dir = self.project_dir / settings.SKILLS_DIRNAME
+        profiles = []
+        for name in agent.skills:
+            try:
+                profiles.append(SkillLoader.load_skill_profile(name, skills_dir, agent.skills))
+            except Exception as err:
+                logger.warning(f"Agent '{agent.name}': cannot preload skill '{name}': {err}")
+        return profiles
 
     def create_from_file(
         self,
@@ -79,6 +98,8 @@ class AgentFactory:
             base_prompt=agent.system_prompt,
             skills_list=skills_summary,
             max_tool_turns=agent.max_tool_turns,
+            preloaded=self._preloaded_skills(agent),
+            can_load_skills="load_skill_profile" in (tool_executor.registry if tool_executor else {}),
         )
 
         # Fallback for agent_id if not explicitly provided in call
