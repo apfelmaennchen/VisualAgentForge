@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from visual_agent_forge.frontend.components.frontmatter_card import (
+from visual_agent_forge.frontend.components.frontmatter_document import (
     dump_yaml,
     join_frontmatter,
     make_round_trip_yaml,

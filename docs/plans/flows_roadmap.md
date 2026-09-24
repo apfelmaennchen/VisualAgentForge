@@ -195,7 +195,7 @@ pub/sub, like `SessionJobStore`) → render components.
 
 1. **Flow library:** flows from `flows/*.md` with description and recent runs.
    *Run* opens the start form generated from `inputs:`.
-2. **Hybrid editor (cards ⇄ `.md`)**, modelled on `FlexibleFrontmatterCard`
+2. **Hybrid editor (cards ⇄ `.md`)**, modelled on `FrontmatterForm`
    (**status: first version done**: `FrontmatterDocument` core shared with the
    agent card, Run/Edit toggle and "new flow" in the flow view, cards for
    header and steps incl. nested loop steps, agent/task/script selectors,

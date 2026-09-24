@@ -1,8 +1,9 @@
 """
 Visual Agent Forge - Frontmatter Document
 =========================================
-Editable model of a Markdown file with YAML frontmatter, shared by all
-form/card editors and their source view. Built on a ruamel.yaml round-trip
+Editable model of a Markdown file with YAML frontmatter, without UI. The
+inspectors' FrontmatterForm (flat fields + source view) and the flow editor
+(step cards + source view) both edit files through it. Built on a ruamel.yaml round-trip
 document, so edits only change what was edited: comments, key order,
 quoting and the Markdown body stay as they are, and an unchanged document
 is written back byte-exact.
@@ -12,21 +13,58 @@ Values are addressed by paths, e.g. ("steps", 2, "agent_id").
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
+from io import StringIO
 from typing import Any
 
+from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.error import CommentMark
 from ruamel.yaml.tokens import CommentToken
 from ruamel.yaml.error import YAMLError
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString, ScalarString
 
-from visual_agent_forge.frontend.components.frontmatter_card import (
-    dump_yaml,
-    join_frontmatter,
-    make_round_trip_yaml,
-    split_frontmatter,
-)
+# "---\n<yaml>---\n<body>"; the YAML part keeps its trailing newline and the
+# body is taken verbatim, so an unchanged document is written back byte-exact.
+_FRONTMATTER = re.compile(r"^---[ \t]*\n(.*?\n)?---[ \t]*(?:\n|$)(.*)$", re.DOTALL)
+
+
+def make_round_trip_yaml() -> YAML:
+    """ruamel.yaml configured to reproduce frontmatter files unchanged:
+    comments, quoting, key order, `- key: value` list items and long lines
+    (no re-wrapping) survive a load/dump cycle."""
+    yaml = YAML(typ="rt")
+    yaml.preserve_quotes = True
+    # seq_map=True keeps "- id: x" on one line (False would emit "-\n  id: x")
+    yaml.compact(seq_seq=False, seq_map=True)
+    yaml.indent(mapping=2, sequence=4, offset=2)
+    yaml.whitespace_after_sequence_item = True
+    yaml.width = 4096  # never re-wrap long values
+    return yaml
+
+
+def split_frontmatter(text: str) -> tuple[str, str] | None:
+    """Splits a document into (yaml_text, body). Returns None if the text has
+    no frontmatter block. Only CRLF line endings are normalized."""
+    normalized = (text or "").replace("\r\n", "\n")
+    match = _FRONTMATTER.match(normalized.lstrip("\ufeff"))
+    if not match:
+        return None
+    return match.group(1) or "", match.group(2)
+
+
+def join_frontmatter(yaml_text: str, body: str) -> str:
+    if yaml_text and not yaml_text.endswith("\n"):
+        yaml_text += "\n"
+    return f"---\n{yaml_text}---\n{body}"
+
+
+def dump_yaml(yaml: YAML, data: Any) -> str:
+    stream = StringIO()
+    yaml.dump(data, stream)
+    return stream.getvalue()
+
 
 Path = Sequence[str | int]
 _MISSING = object()

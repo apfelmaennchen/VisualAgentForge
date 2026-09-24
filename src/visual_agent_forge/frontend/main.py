@@ -38,8 +38,8 @@ from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
 from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
 from visual_agent_forge.frontend.components.task_inspector import TaskInspectorEditor
-from visual_agent_forge.frontend.components.frontmatter_card import (
-    FlexibleFrontmatterCard,
+from visual_agent_forge.frontend.components.frontmatter_form import (
+    FrontmatterForm,
 )
 
 # Views that use the inspector column for their own content
@@ -264,12 +264,12 @@ async def main_dashboard():
         container=inspector_panel,
         api_client=api_client,
         ollama_client_cls=OllamaClient,
-        card_cls=FlexibleFrontmatterCard
+        card_cls=FrontmatterForm
     )
     editors["agent"] = agent_editor
 
     task_editor = TaskInspectorEditor(
-        container=inspector_panel, api_client=api_client, card_cls=FlexibleFrontmatterCard
+        container=inspector_panel, api_client=api_client, card_cls=FrontmatterForm
     )
 
     # Initial view load
@@ -300,7 +300,7 @@ async def main_dashboard():
             inspector_state["open"] = None
             return
         if mode == "flow_config" and data.get("controller"):
-            await data["controller"].render_inspector(inspector_panel, FlexibleFrontmatterCard)
+            await data["controller"].render_inspector(inspector_panel, FrontmatterForm)
         elif mode == "task_config" and target:
             await task_editor.render(task_id=target)
         else:
