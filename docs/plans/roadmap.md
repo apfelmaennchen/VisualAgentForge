@@ -213,7 +213,7 @@ Status per area:
 | Sessions, turn history, DB services | partly: history reworked (incremental, `tool_calls`); `db_services.py` not reviewed |
 | Flows (executor, resolver, check) | built with tests in M1–M4; no separate review |
 | Agent / task / skill loaders | ✅ reviewed (2026-09-24, see below) |
-| Project handling (`project_loader`, templates) | open (security fixes only, see B) |
+| Project handling (`project_loader`, templates) | ✅ reviewed (2026-09-24, see below) |
 | Job service and worker, job broadcaster, jobs API | ✅ reviewed (2026-09-24, see below) |
 | Memory service | open (the tool is reviewed, the service is not; `MemoryService(db)` vs. functions taking `db`) |
 | API layer and frontend API clients | open (German comments in the agents client) |
@@ -249,6 +249,23 @@ Loader review (2026-09-24):
   the system prompt), unused list functions, `print` warnings (now the log).
 - Fixed: `GET /agents/<id>` always failed (`project.get` does not exist)
   and did not keep the id inside `agents/`.
+
+Project handling review (2026-09-24):
+
+- `projects.json` is read in one place (`registered_projects()`, used by
+  the API, the CLI and the startup clean-up; it was parsed three times)
+  and written atomically. Before, an unreadable file was treated as empty
+  when a project was created, which dropped every other project.
+- Creating a project removes its folder again if a step fails (the name
+  stayed blocked by "already exists"); the database is created on first
+  use like for every project (with its virtual tables), not by a second
+  engine at creation.
+- `dev_templates/` (unused, one agent without frontmatter) removed;
+  German docstrings in `schemas/project.py` translated; first tests for
+  project creation (`tests/test_projects.py`).
+- Seen on the way (frontend, for the chat UI review): after switching the
+  project the agent inspector still notifies on the old page ("Client has
+  been deleted" warning).
 
 Checklist per area:
 

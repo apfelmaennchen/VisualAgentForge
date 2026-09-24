@@ -1,4 +1,3 @@
-# backend/schemas/project.py
 import os
 from pathlib import Path
 from typing import Dict, Optional
@@ -81,7 +80,7 @@ class ProjectContext(BaseModel):
         )
 
     def ensure_directories(self) -> None:
-        """Iterates all folders and paths in the context and creates them if non-existent."""
+        """Creates the project's folders (and the database's folder) if they are missing."""
         for field_name, value in self:
             if isinstance(value, (str, Path)):
                 path_obj = Path(value)
@@ -91,22 +90,14 @@ class ProjectContext(BaseModel):
                     path_obj.mkdir(parents=True, exist_ok=True)
 
     def get_env(self, key: str, default: Optional[str] = None) -> Optional[str]:
-        """
-        Hierarchischer Lookup:
-        1. Level-3 (Project .env)
-        2. Level-1 / Level-2 (Process os.environ)
-        3. Default Fallback
-        """
+        """The project's .env wins over the process environment (user and app level)."""
         self.refresh_env()
         if key in self.env_vars:
             return self.env_vars[key]
         return os.environ.get(key, default)
 
     def get_merged_env(self) -> Dict[str, str]:
-        """
-        Erstellt ein vollständiges Environment-Dict für Subprozesse.
-        Kombiniert os.environ mit den projekt-spezifischen Overrides.
-        """
+        """The environment for subprocesses (scripts): os.environ with the project's .env on top."""
         self.refresh_env()
         merged = os.environ.copy()
         merged.update(self.env_vars)

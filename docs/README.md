@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Review of the project management: creating a project can no longer
+  wipe the list of projects (`projects.json` is written atomically, and an
+  unreadable one is reported instead of being reset); a failed creation
+  removes its half-made folder, so the name can be used again. The unused
+  `templates/dev_templates` folder is gone.
 - Review of the agent, task and skill loaders: agents in sub-folders of
   `agents/` are no longer offered (they could never run, like tasks in
   sub-folders); the whole text below an agent's frontmatter is its system

@@ -1,5 +1,4 @@
 # visual_agent_forge/backend/core/database.py
-import json
 from pathlib import Path
 from typing import Any, Dict, Generator, Tuple, Union
 
@@ -12,9 +11,12 @@ import sqlite_vec
 from visual_agent_forge.schemas.jobs import JOB_CANCELLED, JOB_STARTED
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.project_loader import (
-    get_current_project,
     CurrentProject,
+    context_of,
+    get_current_project,
+    registered_projects,
 )
+from visual_agent_forge.backend.core.vaf_exceptions import ProjectConfigError
 from visual_agent_forge.backend.models import Base, AgentJob
 from visual_agent_forge.config import settings
 
@@ -150,36 +152,13 @@ def close_all_engines() -> None:
     _engine_cache.clear()
 
 def iter_all_project_db_paths() -> list[Path]:
-    """Iterates over PROJECTS_JSON and collects all existing project database paths."""
-    if not settings.PROJECTS_JSON.exists():
-        logger.warning(f"PROJECTS_JSON does not exist at: {settings.PROJECTS_JSON}")
-        return []
-
+    """The databases of all registered projects that have one yet."""
     try:
-        with open(settings.PROJECTS_JSON, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except Exception as err:
-        logger.error(f"Failed to read PROJECTS_JSON: {err}")
+        projects = registered_projects()
+    except ProjectConfigError as err:
+        logger.error(str(err))
         return []
-
-    projects: dict[str, dict[str, Any]] = data.get("projects", {})
-    db_paths: list[Path] = []
-
-    for proj_info in projects.values():
-        raw_path = proj_info.get("path")
-        if not raw_path:
-            continue
-
-        db_path = (
-            Path(raw_path)
-            / settings.FORGE_DIRNAME
-            / settings.DB_DIRNAME
-            / settings.DB_NAME
-        )
-        if db_path.exists():
-            db_paths.append(db_path)
-
-    return db_paths
+    return [path for path in (Path(context_of(p).db_path) for p in projects) if path.exists()]
 
 
 def cleanup_orphaned_jobs_all_projects() -> int:

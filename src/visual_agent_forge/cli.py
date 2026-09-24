@@ -52,14 +52,6 @@ class CliError(Exception):
 # --- projects ---------------------------------------------------------------------------
 
 
-def _registered_projects() -> list[dict[str, Any]]:
-    try:
-        data = json.loads(settings.PROJECTS_JSON.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return []
-    return sorted(data.get("projects", {}).values(), key=lambda p: p.get("slug", ""))
-
-
 def _active_project_id() -> str | None:
     try:
         return json.loads(settings.PROJECT_KEYS_JSON.read_text(encoding="utf-8")).get("active")
@@ -67,34 +59,38 @@ def _active_project_id() -> str | None:
         return None
 
 
+def _registered_projects() -> list:
+    from visual_agent_forge.backend.core.project_loader import registered_projects
+    from visual_agent_forge.backend.core.vaf_exceptions import ProjectConfigError
+
+    try:
+        return registered_projects()
+    except ProjectConfigError as err:
+        raise CliError(str(err)) from err
+
+
 def resolve_project(ref: str | None):
     """Project by slug or id; default: the UI's active project, or the only one."""
-    from visual_agent_forge.backend.core.project_loader import build_project_context
+    from visual_agent_forge.backend.core.project_loader import context_of
 
     projects = _registered_projects()
     if not projects:
         raise CliError(f"No projects yet ({settings.PROJECTS_JSON}). Create one in the UI first.")
     if ref:
-        match = [p for p in projects if ref in (p.get("slug"), p.get("id"))]
-        if not match:
-            raise CliError(
-                f"Unknown project '{ref}'. Projects: {', '.join(p['slug'] for p in projects)}."
-            )
-        info = match[0]
+        info = next((p for p in projects if ref in (p.slug, p.id)), None)
+        if info is None:
+            raise CliError(f"Unknown project '{ref}'. Projects: {', '.join(p.slug for p in projects)}.")
     else:
         active = _active_project_id()
-        info = next((p for p in projects if p.get("id") == active), None)
+        info = next((p for p in projects if p.id == active), None)
         if info is None:
             if len(projects) > 1:
                 raise CliError(
                     "Several projects: choose one with --project "
-                    f"({', '.join(p['slug'] for p in projects)})."
+                    f"({', '.join(p.slug for p in projects)})."
                 )
             info = projects[0]
-    project = build_project_context(
-        project_id=info.get("id", ""), name=info.get("name", ""),
-        slug=info.get("slug", ""), raw_path=info.get("path", ""),
-    )
+    project = context_of(info)
     project.ensure_directories()
     return project
 
@@ -469,8 +465,8 @@ async def cmd_tool_calls(args) -> int:
 async def cmd_projects(args) -> int:
     active = _active_project_id()
     for info in _registered_projects():
-        mark = "*" if info.get("id") == active else " "
-        print(f"{mark} {info.get('slug', ''):<25} {info.get('name', ''):<30} {info.get('path', '')}")
+        mark = "*" if info.id == active else " "
+        print(f"{mark} {info.slug:<25} {info.name:<30} {info.path}")
     return EXIT_OK
 
 
