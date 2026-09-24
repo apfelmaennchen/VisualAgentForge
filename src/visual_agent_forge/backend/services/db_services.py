@@ -263,10 +263,14 @@ def close_partial_turn(
     return closed
 
 
-def interrupt_running_messages(db: Session) -> int:
-    """At startup: turns still `running` belonged to a process that ended
-    (crash, restart); they are closed as `interrupted`."""
-    running = db.query(SessionMessage).filter(SessionMessage.status == "running").all()
+def interrupt_running_messages(db: Session, keep_job_ids: set[str] | frozenset[str] = frozenset()) -> int:
+    """Turns still `running` whose process ended (crash, restart) are closed
+    as `interrupted`; those of the jobs in `keep_job_ids` (still running in
+    another process, e.g. the `vaf` CLI) are left alone."""
+    running = [
+        msg for msg in db.query(SessionMessage).filter(SessionMessage.status == "running").all()
+        if (msg.turn.telemetry or {}).get("job_id") not in keep_job_ids
+    ]
     for msg in running:
         try:
             steps = json.loads(msg.steps_json or "[]")

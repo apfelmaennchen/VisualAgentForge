@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -158,6 +159,7 @@ class AgentJobRun:
             self.db.add(self.job_record)
         else:
             self.job_record.status = JOB_STARTED
+        self.job_record.pid = os.getpid()
         self.db.commit()
 
     def _start_turn(self) -> tuple[int, list[dict[str, Any]]]:

@@ -19,6 +19,7 @@ from pathlib import Path
 
 from visual_agent_forge.backend.core.job_broadcaster import JobBroadcaster, broadcaster
 from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.core.processes import owned_elsewhere
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.flows import flow_run_repository as repo
 from visual_agent_forge.backend.services.flows.flow_executor_service import (
@@ -147,9 +148,13 @@ class FlowRunManager:
         if run is None:
             raise FlowRunNotFound(execution_id)
 
-        if run.status is FlowRunStatus.RUNNING:
-            # Persisted as running but no worker in this process: the server
-            # stopped mid-run. Make that visible and resumable.
+        if run.status is FlowRunStatus.RUNNING and not owned_elsewhere(
+            await asyncio.to_thread(repo.run_pid, project.db_path, execution_id)
+        ):
+            # Persisted as running, no worker here and its process is gone:
+            # the server or CLI stopped mid-run. Make that visible and
+            # resumable. (Still running in another process, e.g. a `vaf`
+            # CLI run: shown as it is.)
             run.status = FlowRunStatus.FAILED
             run.error = "Interrupted: the server stopped while this run was active."
             run.updated_at = utc_now()

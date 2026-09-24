@@ -7,6 +7,7 @@ Call from worker threads (asyncio.to_thread), never directly on the event loop.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from visual_agent_forge.backend.core.database import get_session_by_path
@@ -31,6 +32,7 @@ def save_run(db_path: str | Path, run: FlowRunState, state_json: str) -> None:
         row.error = run.error
         row.state_json = state_json
         row.updated_at = run.updated_at
+        row.pid = os.getpid()  # the process that saves a run drives it
         db.commit()
     except Exception:
         db.rollback()
@@ -85,5 +87,15 @@ def list_runs(
             )
             for row in rows
         ]
+    finally:
+        db.close()
+
+
+def run_pid(db_path: str | Path, execution_id: str) -> int | None:
+    """The process that last drove the run."""
+    db = get_session_by_path(db_path)
+    try:
+        row = db.get(FlowRun, execution_id)
+        return row.pid if row else None
     finally:
         db.close()

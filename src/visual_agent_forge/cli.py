@@ -40,6 +40,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
+from visual_agent_forge.backend.core.processes import pid_alive
 from visual_agent_forge.config import settings
 
 EXIT_OK, EXIT_FAILED, EXIT_NOT_STARTED, EXIT_WAITING, EXIT_LOCKED = 0, 1, 2, 3, 4
@@ -158,18 +159,6 @@ def install_approval_decider(interactive: bool) -> None:
 # --- lock (one run per flow and session) -----------------------------------------------------
 
 
-def _pid_alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
-
-
 @contextmanager
 def run_lock(project, flow_id: str, session_id: str | None) -> Iterator[None]:
     """Prevents overlapping cron runs of the same flow in the same session.
@@ -190,7 +179,7 @@ def run_lock(project, flow_id: str, session_id: str | None) -> Iterator[None]:
                 pid = int(lock.read_text().strip() or 0)
             except (OSError, ValueError):
                 pid = 0
-            if pid and _pid_alive(pid):
+            if pid_alive(pid):
                 raise LockedError(f"Flow '{flow_id}' is already running in session '{session_id}' (pid {pid}).")
             lock.unlink(missing_ok=True)  # stale lock of a crashed run
     else:

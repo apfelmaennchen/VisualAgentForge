@@ -27,6 +27,8 @@ class FlowRun(Base):
     total_steps: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     state_json: Mapped[str] = mapped_column(Text, nullable=False)
+    # The process that drives the run (server or `vaf` CLI), see core/processes.py
+    pid: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )

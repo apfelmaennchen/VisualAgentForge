@@ -36,6 +36,8 @@ def test_completed_job_is_recorded(project):
     job = make_job(project)
     assert asyncio.run(job_service.run_agent_worker(job)) == "All deleted."
     assert job_row(project, job.job_id) == (JOB_COMPLETED, "All deleted.", None)
+    with get_session_by_path(project.db_path) as db:
+        assert db.get(AgentJob, job.job_id).pid == __import__("os").getpid()  # see core/processes.py
     assert job.job_id not in job_service.RUNNING_TASKS
 
 

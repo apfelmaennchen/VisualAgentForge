@@ -1,22 +1,15 @@
 # visual_agent_forge/backend/core/database.py
 from pathlib import Path
-from typing import Any, Dict, Generator, Tuple, Union
+from typing import Dict, Generator, Tuple, Union
 
-from fastapi import Depends
 import numpy as np
-from sqlalchemy import Engine, create_engine, event, text, update
+from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 import sqlite_vec
 
 from visual_agent_forge.schemas.jobs import JOB_CANCELLED, JOB_STARTED
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.core.project_loader import (
-    CurrentProject,
-    context_of,
-    get_current_project,
-    registered_projects,
-)
-from visual_agent_forge.backend.core.vaf_exceptions import ProjectConfigError
+from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.models import Base, AgentJob
 from visual_agent_forge.config import settings
 
@@ -95,6 +88,8 @@ def _get_or_create_engine_and_factory(
             session.commit()
 
         _engine_cache[db_str] = (engine, factory)
+        if _clean_up_on_open:
+            _clean_up_orphans(db_str, factory)
 
     return _engine_cache[db_str]
 
@@ -104,6 +99,8 @@ def _get_or_create_engine_and_factory(
 # older projects get these columns here: (table, column, SQL definition).
 ADDED_COLUMNS: list[Tuple[str, str, str]] = [
     ("session_messages", "status", "VARCHAR NOT NULL DEFAULT 'completed'"),
+    ("agent_jobs", "pid", "INTEGER"),
+    ("flow_runs", "pid", "INTEGER"),
 ]
 
 
@@ -151,53 +148,52 @@ def close_all_engines() -> None:
         engine.dispose()
     _engine_cache.clear()
 
-def iter_all_project_db_paths() -> list[Path]:
-    """The databases of all registered projects that have one yet."""
+# Set by the server at startup: the first time it opens a project's
+# database, it cleans up what a stopped server or CLI left "running". Not
+# in the CLI: it must not touch the runs of a server working at the same time.
+_clean_up_on_open = False
+
+
+def enable_orphan_cleanup() -> None:
+    global _clean_up_on_open
+    _clean_up_on_open = True
+
+
+def _clean_up_orphans(db_str: str, factory: sessionmaker) -> None:
+    """Jobs, their turns and flow runs still marked running whose process is
+    gone (see core/processes.py) are closed; the steps saved so far stay."""
+    from visual_agent_forge.backend.core.processes import owned_elsewhere
+    from visual_agent_forge.backend.models.flows import FlowRun
+    from visual_agent_forge.backend.services.db_services import interrupt_running_messages
+    from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus
+
     try:
-        projects = registered_projects()
-    except ProjectConfigError as err:
-        logger.error(str(err))
-        return []
-    return [path for path in (Path(context_of(p).db_path) for p in projects) if path.exists()]
+        with factory() as db:
+            started = db.query(AgentJob).filter(AgentJob.status == JOB_STARTED).all()
+            elsewhere = {job.id for job in started if owned_elsewhere(job.pid)}
+            orphans = [job for job in started if job.id not in elsewhere]
+            for job in orphans:
+                job.status = JOB_CANCELLED
+                job.error_message = "Stopped: Visual Agent Forge ended while this job ran."
+            db.commit()
+            turns = interrupt_running_messages(db, keep_job_ids=elsewhere)
 
-
-def cleanup_orphaned_jobs_all_projects() -> int:
-    """Iterates through all registered project DBs and marks orphaned running/started jobs as cancelled."""
-    db_paths = iter_all_project_db_paths()
-    if not db_paths:
-        logger.info("No project databases found for startup cleanup.")
-        return 0
-
-    total_cleaned = 0
-
-    for db_path in db_paths:
-        try:
-            session = get_session_by_path(db_path)
-            with session:
-                stmt = (
-                    update(AgentJob)
-                    .where(AgentJob.status == JOB_STARTED)
-                    .values(
-                        status=JOB_CANCELLED,
-                        error_message="Job was cancelled due to backend restart or crash.",
-                    )
-                )
-                result = session.execute(stmt)
-                session.commit()
-
-                cleaned_count = result.rowcount
-                # Their turns stay in the history, with the steps saved so far
-                from visual_agent_forge.backend.services.db_services import interrupt_running_messages
-
-                interrupt_running_messages(session)
-                if cleaned_count > 0:
-                    logger.warning(
-                        f"Cleaned up {cleaned_count} orphaned job(s) in project DB: {db_path.name}"
-                    )
-                    total_cleaned += cleaned_count
-        except Exception as err:
-            logger.error(
-                f"Failed to perform job cleanup on project DB '{db_path}': {err}"
+            runs = 0
+            for row in db.query(FlowRun).filter(FlowRun.status == FlowRunStatus.RUNNING.value).all():
+                if owned_elsewhere(row.pid):
+                    continue
+                state = FlowRunState.model_validate_json(row.state_json)
+                state.status = FlowRunStatus.FAILED
+                state.error = "Interrupted: the server stopped while this run was active."
+                row.status, row.error = state.status.value, state.error
+                row.state_json = state.model_dump_json()
+                runs += 1
+            db.commit()
+        if orphans or turns or runs:
+            logger.warning(
+                f"Cleaned up after a stop: {len(orphans)} job(s), {turns} turn(s), {runs} flow run(s) "
+                f"marked as ended in {db_str}"
+                + (f"; {len(elsewhere)} job(s) still running in another process." if elsewhere else ".")
             )
-
-    return total_cleaned
+    except Exception as err:
+        logger.error(f"Could not clean up after a stop in {db_str}: {err}")

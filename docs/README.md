@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Startup opens no project database any more: the server cleans up what a
+  stop left "running" (jobs, turns, flow runs) in a project when it first
+  opens it. Jobs and flow runs record the process that runs them, so the
+  runs of a `vaf` CLI process (e.g. from cron) are never marked as ended
+  while they go on, and the run view shows them as running.
 - `VAF_ACCESS_LOG=true` shows one console line per HTTP request again
   (off by default); requests with a wrong or missing API key are always
   logged as warnings, without the key. A missing key is now a 401 like a

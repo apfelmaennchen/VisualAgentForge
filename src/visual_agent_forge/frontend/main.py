@@ -16,7 +16,7 @@ from nicegui import ui
 from visual_agent_forge.backend.api.errors import install_error_handlers
 from visual_agent_forge.backend.api.v1.router import api_router
 from visual_agent_forge.backend.core.database import (
-    cleanup_orphaned_jobs_all_projects,
+    enable_orphan_cleanup,
     close_all_engines,
 )
 from visual_agent_forge.backend.core.logger import logger, setup_logger
@@ -78,11 +78,9 @@ async def lifespan(app: FastAPI):
     log_path.parent.mkdir(parents=True, exist_ok=True)
     setup_logger(log_file=log_path)
     logger.info("Visual Agent Forge Backend starting up...")
-    cleaned_jobs = cleanup_orphaned_jobs_all_projects()
-    if cleaned_jobs > 0:
-        logger.info(
-            f"Startup cleanup complete: {cleaned_jobs} orphaned job(s) cancelled across all projects."
-        )
+    # Each project's database is cleaned up after a stop when it is first
+    # opened, not all of them now (most may not be used in this session)
+    enable_orphan_cleanup()
     yield
     close_all_engines()
     logger.info("Visual Agent Forge Backend shutting down...")
