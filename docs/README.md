@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- New example agents: `rufus`, a conversation partner who searches the
+  session history, reads turns in full and keeps facts in memory, and
+  `session_summarizer`, which he calls for summaries of longer stretches.
+  The session history tools of a sub-agent read its caller's conversation.
 - Long sessions: the model gets the last 5 turns (`VAF_HISTORY_TURNS`, was
   10), only the newest with its full tool results, and a note when the
   session is longer. New tools `session_history_search` (by words, turn

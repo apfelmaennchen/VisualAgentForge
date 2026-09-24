@@ -4,6 +4,9 @@ Visual Agent Forge - Session History Tools
 The agent's way back into its own session: the model sees only the last
 turns (VAF_HISTORY_TURNS), everything older is found here, by words, turn
 numbers or dates, compressed to a few lines per turn, or read in full.
+A sub-agent reads its caller's conversation (like the memory tools), so a
+summarizing sub-agent can go through a long stretch without filling the
+caller's context.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -16,6 +19,7 @@ from typing import Annotated
 from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.library.knowledge_search import clamp, with_knowledge
+from visual_agent_forge.backend.forge.tools.path_resolver import file_session_id
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services import session_history
@@ -48,8 +52,9 @@ def session_history_search(
     limit: Annotated[int, Field(default=5, description=f"Turns to return (1-{MAX_RESULTS})")] = 5,
 ) -> str:
     count = clamp(limit, 1, MAX_RESULTS, 5)
+    session = file_session_id(_session_id)
     turns = with_knowledge(_project, lambda db: session_history.load_turns(
-        db, _session_id, first=first_turn, last=last_turn,
+        db, session, first=first_turn, last=last_turn,
         since=session_history.parse_when(since), until=session_history.parse_when(until, end=True),
     ))
     if not turns:
@@ -88,7 +93,8 @@ def session_history_read(
     center = int(turn)
     first = center - clamp(before, 0, MAX_WINDOW, 0)
     last = center + clamp(after, 0, MAX_WINDOW, 0)
-    turns = with_knowledge(_project, lambda db: session_history.load_turns(db, _session_id, first=first, last=last))
+    session = file_session_id(_session_id)
+    turns = with_knowledge(_project, lambda db: session_history.load_turns(db, session, first=first, last=last))
     if not any(t.index == center for t in turns):
         return f"No finished turn {center} in this session. session_history_search lists the turns."
     parts, total = [], 0

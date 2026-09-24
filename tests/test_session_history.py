@@ -164,3 +164,10 @@ def test_tool_results_of_older_turns_are_shortened():
     older, newest = messages[1]["steps"][0]["result"], messages[3]["steps"][0]["result"]
     assert len(older) < 700 and older.endswith("[shortened; session_history_read(turn=7) shows it all]")
     assert newest == "y" * 5000
+
+
+def test_a_sub_agent_reads_its_callers_conversation(project):
+    # run_sub_agent runs in '<session>/sub_<id>': a summarizer must see the caller's turns
+    listed = run_tool(session_history_search, project, session_id=f"{SESSION}/sub_1a2b3c4d", limit=10)
+    assert "Turn 1 " in listed and "Turn 4 " in listed
+    assert "Miller" in run_tool(session_history_read, project, session_id=f"{SESSION}/sub_1a2b3c4d", turn=1)
