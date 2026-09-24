@@ -24,6 +24,7 @@ from visual_agent_forge.frontend.components.definition_files import (
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
 from visual_agent_forge.frontend.components.chat_ui.session_job_store import SessionJobStore, JobState
+from visual_agent_forge.schemas.sessions import SESSION_NAME
 
 # The messages' height: the rest of the column is the top bar and the input bar
 FEED_HEIGHT = "h-[calc(100vh-200px)]"
@@ -94,6 +95,7 @@ class ChatUI:
 
         self.agent_select: ui.select | None = None
         self.session_select: ui.select | None = None
+        self._known_sessions: list[str] = []
         self.new_session_button: ui.button | None = None
         self.edit_agent_button: ui.button | None = None
         self._checking_jobs = False
@@ -317,6 +319,7 @@ class ChatUI:
             if not sessions:
                 sessions = [self.session_id]
 
+            self._known_sessions = list(sessions)
             self.session_select.options = sessions
             if self.session_id not in sessions and len(sessions) > 0:
                 self.session_id = sessions[0]
@@ -678,6 +681,19 @@ class ChatUI:
         self._update_ui_state()
         await self._follow_running_job()
 
+    async def _on_session_selected(self, value: Any) -> None:
+        """A session from the list, or a typed name: a new one must be a plain
+        name (it becomes a folder in the workbench)."""
+        name = str(value or "").strip()
+        known = set(self._known_sessions) | {self.session_id}
+        if name and name not in known and not SESSION_NAME.fullmatch(name):
+            ui.notify(f"'{name}' is not a session name: letters, digits, '-', '_' and '.' only.", color="warning")
+            if self.session_select:
+                self.session_select.options = [o for o in self.session_select.options if o != value]
+                self.session_select.value = self.session_id
+            return
+        await self.switch_session(name)
+
     async def _on_agent_changed(self, e: Any) -> None:
         val = e.value if hasattr(e, "value") else e
         if not val:
@@ -743,10 +759,14 @@ class ChatUI:
                         options=[self.session_id],
                         value=self.session_id,
                         label="Session Context",
-                        on_change=lambda e: self.switch_session(e.value),
+                        with_input=True,
+                        # A typed name opens that session, or starts it (e.g. "rufus")
+                        new_value_mode="add-unique",
+                        on_change=lambda e: self._on_session_selected(e.value),
                     )
                     .props("dense options-dense outlined bg-white")
                     .classes("flex-[1.5] min-w-[180px]")
+                    .tooltip("Pick a session, or type a name to open or start one")
                 )
 
                 with self.session_select.add_slot("append"):

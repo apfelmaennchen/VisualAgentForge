@@ -65,7 +65,9 @@ answer into the inspector, where you save it.
 
 *Workbench* is the chat. Pick an agent and ask: `rufus` for a
 conversation (he looks up earlier turns and remembers what matters),
-`default_agent` for work with all tools. It
+`default_agent` for work with all tools. Picking Rufus opens his own
+session `rufus`; any session can be opened, or started, by typing its name
+into *Session Context* (➕ starts one with a generated name). The chat
 opens the session you had open last (per project and browser), unless you
 come from the dashboard or a flow result, which open their session. You
 see its thinking and tool calls live; attach files with the 📎 button, they

@@ -1,7 +1,7 @@
-import re
 from typing import Any, List, Optional
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from visual_agent_forge.config import settings
+from visual_agent_forge.schemas.sessions import SESSION_NAME
 from visual_agent_forge.schemas.models import resolve_model
 
 class OllamaOptionsSchema(BaseModel):
@@ -74,11 +74,10 @@ class AgentConfig(BaseModel):
         if value is None or not str(value).strip():
             return None
         name = str(value).strip()
-        if not _SESSION_NAME.fullmatch(name):
+        if not SESSION_NAME.fullmatch(name):
             raise ValueError(f"session '{name}' must be a plain name (letters, digits, '-', '_', '.').")
         return name
 
-_SESSION_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 
 class AgentNameResponse(BaseModel):
     agents: List[str]

@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Workbench: type a name into *Session Context* to open that session or
+  start a new one (e.g. `rufus`); session ids were only generated before.
 - Rufus answers without thinking (`think: false`) and with a shorter,
   decisive prompt: telling him your name and asking for the weather made
   the model plan its two tool calls in circles.

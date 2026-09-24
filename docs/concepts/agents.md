@@ -47,7 +47,10 @@ or to forget something). He has his own conversation: picking him in the
 Workbench opens the session `rufus`, one ongoing conversation instead of
 a new one each time (the short history and the session history tools
 keep it light, however long it gets). Any agent can have that:
-`session: <name>` in its file, or *Own session* in the inspector.
+`session: <name>` in its file, or *Own session* in the inspector. The
+*Agents* view keeps its own test session per agent (`agent-rufus`); the
+conversation is in the Workbench. You can also type `rufus` into the
+Workbench's *Session Context* field.
 
 **Thinking:** `think: false` under `options` switches a thinking model's
 reasoning off (Rufus has it: in conversation, qwen and gemma otherwise

@@ -6,9 +6,14 @@ frontend SessionsClient (pydantic + stdlib only, see
 visual_agent_forge.schemas).
 """
 
+import re
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+# A session name typed by a person (an agent's own session, the Workbench's
+# session field): also a folder name in the workbench, so no '/' or '..'
+SESSION_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 
 
 class SessionListResponse(BaseModel):
