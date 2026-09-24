@@ -18,10 +18,12 @@ from pydantic import Field
 
 from visual_agent_forge.backend.core.skill_loader import SkillLoader
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 
 @ollama_tool(
+    category=ToolCategory.AGENT,
     name="load_skill_profile",
     description="Loads the instructions of one of your skills (see 'Available skills') and lists its files.",
 )
@@ -38,6 +40,7 @@ def load_skill_profile(
 
 
 @ollama_tool(
+    category=ToolCategory.AGENT,
     name="load_skill_resource",
     description=(
         "Reads one file of a skill (template, reference, schema, example) as listed by "

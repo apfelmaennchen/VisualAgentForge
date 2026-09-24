@@ -4,67 +4,15 @@
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
-- **Mail:** [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_download_attachments`](#imap_download_attachments), [`imap_list_folders`](#imap_list_folders), [`imap_move_email`](#imap_move_email), [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`smtp_send_email`](#smtp_send_email)
-- **Spreadsheets:** [`add_tabular_column`](#add_tabular_column), [`analyze_tabular_file`](#analyze_tabular_file), [`append_tabular_rows`](#append_tabular_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`search_tabular_file_rows`](#search_tabular_file_rows), [`update_tabular_file_cell`](#update_tabular_file_cell)
-- **Documents and files:** [`analyze_pdf_file`](#analyze_pdf_file), [`ocr_image_file`](#ocr_image_file), [`download_file`](#download_file)
+- **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
+- **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
+- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`ocr_image_file`](#ocr_image_file)
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_chunk`](#knowledge_fetch_chunk), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
-- **Agent helpers:** [`run_sub_agent`](#run_sub_agent), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_list_keys`](#memory_list_keys), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_store_fact`](#memory_store_fact), [`calculator`](#calculator), [`get_current_datetime`](#get_current_datetime)
+- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`run_sub_agent`](#run_sub_agent)
 
 ## Mail
-
-### `imap_create_folder`
-
-Creates a new mail folder on the IMAP server.
-
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `folder_name` | text | yes |  | Name of the new folder |
-
-### `imap_delete_email`
-
-Deletes one email: moves it to the trash folder if the server has one, otherwise marks it as deleted. A person approves every deletion.
-
-**Approval:** always · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `email_id` | text | yes |  | Email ID as returned by imap_read_emails |
-| `folder` | text |  | `INBOX` | Folder of the email |
-
-### `imap_download_attachments`
-
-Saves the attachments of one email into the session's work folder and returns their file names for other tools (e.g. analyze_pdf_file). Existing files are not overwritten.
-
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `email_id` | text | yes |  | Email ID as returned by imap_read_emails |
-| `folder` | text |  | `INBOX` | Folder of the email |
-
-### `imap_list_folders`
-
-Lists the mail folders on the IMAP server. Only needed for folders other than INBOX or when another tool reports that a folder does not exist.
-
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
-
-No parameters.
-
-### `imap_move_email`
-
-Moves one email (by ID) from a source folder to a target folder.
-
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `email_id` | text | yes |  | Email ID as returned by imap_read_emails |
-| `target_folder` | text | yes |  | Folder to move the email to |
-| `source_folder` | text |  | `INBOX` | Folder the email is in |
 
 ### `imap_read_emails`
 
@@ -92,6 +40,58 @@ Adds or removes an IMAP flag (\Seen, \Answered, \Flagged, \Draft, \Deleted) on o
 | `action` | text |  | `add` | add or remove |
 | `folder` | text |  | `INBOX` | Folder of the email |
 
+### `imap_move_email`
+
+Moves one email (by ID) from a source folder to a target folder.
+
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `email_id` | text | yes |  | Email ID as returned by imap_read_emails |
+| `target_folder` | text | yes |  | Folder to move the email to |
+| `source_folder` | text |  | `INBOX` | Folder the email is in |
+
+### `imap_create_folder`
+
+Creates a new mail folder on the IMAP server.
+
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `folder_name` | text | yes |  | Name of the new folder |
+
+### `imap_delete_email`
+
+Deletes one email: moves it to the trash folder if the server has one, otherwise marks it as deleted. A person approves every deletion.
+
+**Approval:** always · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `email_id` | text | yes |  | Email ID as returned by imap_read_emails |
+| `folder` | text |  | `INBOX` | Folder of the email |
+
+### `imap_list_folders`
+
+Lists the mail folders on the IMAP server. Only needed for folders other than INBOX or when another tool reports that a folder does not exist.
+
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+
+No parameters.
+
+### `imap_download_attachments`
+
+Saves the attachments of one email into the session's work folder and returns their file names for other tools (e.g. analyze_pdf_file). Existing files are not overwritten.
+
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `email_id` | text | yes |  | Email ID as returned by imap_read_emails |
+| `folder` | text |  | `INBOX` | Folder of the email |
+
 ### `smtp_send_email`
 
 Sends an email to one or more recipients, as plain text or HTML, optionally with attachments (file names from the session's work folder or the knowledge folder). A person approves every email before it is sent.
@@ -109,6 +109,19 @@ Sends an email to one or more recipients, as plain text or HTML, optionally with
 
 ## Spreadsheets
 
+### `analyze_tabular_file`
+
+Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call).
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `file_path` | text | yes |  | File name or path of the table |
+| `columns` | list of text or text |  |  | Columns to show, e.g. ['Name', 'Email'] or 'Name, Email' |
+| `rows` | list of integer or integer or text |  |  | Rows to show (0-based), e.g. '0-20' or [5, 10] |
+| `delimiter` | text |  |  | CSV delimiter (',', ';', '\t', '\|'); detected if omitted |
+| `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
+| `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
+
 ### `add_tabular_column`
 
 Adds a column to a table file, optionally with a value for all rows and at a position (0 = first). Shared files are changed as a copy in the session folder.
@@ -123,19 +136,6 @@ Adds a column to a table file, optionally with a value for all rows and at a pos
 | `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
 | `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
 
-### `analyze_tabular_file`
-
-Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call).
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `file_path` | text | yes |  | File name or path of the table |
-| `columns` | list of text or text |  |  | Columns to show, e.g. ['Name', 'Email'] or 'Name, Email' |
-| `rows` | list of integer or integer or text |  |  | Rows to show (0-based), e.g. '0-20' or [5, 10] |
-| `delimiter` | text |  |  | CSV delimiter (',', ';', '\t', '\|'); detected if omitted |
-| `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
-| `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
-
 ### `append_tabular_rows`
 
 Appends rows to a table file. 'rows' is a list of dicts mapping column names to values, e.g. [{'Name': 'Alice', 'Email': 'alice@example.com'}]. Unknown column names are reported, not added.
@@ -144,18 +144,6 @@ Appends rows to a table file. 'rows' is a list of dicts mapping column names to 
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name or path of the table |
 | `rows` | list of object | yes |  | Rows as dicts, e.g. [{'Name': 'Alice', 'Email': 'alice@example.com'}] |
-| `delimiter` | text |  |  | CSV delimiter (',', ';', '\t', '\|'); detected if omitted |
-| `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
-| `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
-
-### `batch_update_tabular_rows`
-
-Changes several cells of a table file in one call. 'updates' is a list of flat dicts with 'row_index' plus column: value pairs, e.g. [{'row_index': 0, 'Status': 'Active', 'Score': 90}, {'row_index': 2, 'Status': 'Pending'}].
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `file_path` | text | yes |  | File name or path of the table |
-| `updates` | list of object | yes |  | List of {'row_index': <0-based row>, '<column>': <value>, ...} |
 | `delimiter` | text |  |  | CSV delimiter (',', ';', '\t', '\|'); detected if omitted |
 | `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
 | `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
@@ -174,6 +162,20 @@ Finds matching records in two table files by a key column, exactly or fuzzy (sim
 | `similarity_threshold` | number |  | `0.85` | Minimum similarity for fuzzy mode (0.0-1.0) |
 | `output_filename` | text |  |  | Optional file to save all matches, e.g. 'matches.xlsx' |
 
+### `update_tabular_file_cell`
+
+Changes one cell of a table file (row number from analyze_tabular_file, column name or index). Shared files are changed as a copy in the session folder.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `file_path` | text | yes |  | File name or path of the table |
+| `row_index` | integer | yes |  | 0-based row number |
+| `column` | text or integer | yes |  | Column name or 0-based column index |
+| `new_value` | text or integer or number or true/false | yes |  | New cell value |
+| `delimiter` | text |  |  | CSV delimiter (',', ';', '\t', '\|'); detected if omitted |
+| `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
+| `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
+
 ### `search_tabular_file_rows`
 
 Returns the rows of a table file whose column matches a value: 'exact' (ignoring case), 'contains' or 'fuzzy' (similar spelling).
@@ -189,21 +191,30 @@ Returns the rows of a table file whose column matches a value: 'exact' (ignoring
 | `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
 | `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
 
-### `update_tabular_file_cell`
+### `batch_update_tabular_rows`
 
-Changes one cell of a table file (row number from analyze_tabular_file, column name or index). Shared files are changed as a copy in the session folder.
+Changes several cells of a table file in one call. 'updates' is a list of flat dicts with 'row_index' plus column: value pairs, e.g. [{'row_index': 0, 'Status': 'Active', 'Score': 90}, {'row_index': 2, 'Status': 'Pending'}].
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name or path of the table |
-| `row_index` | integer | yes |  | 0-based row number |
-| `column` | text or integer | yes |  | Column name or 0-based column index |
-| `new_value` | text or integer or number or true/false | yes |  | New cell value |
+| `updates` | list of object | yes |  | List of {'row_index': <0-based row>, '<column>': <value>, ...} |
 | `delimiter` | text |  |  | CSV delimiter (',', ';', '\t', '\|'); detected if omitted |
 | `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
 | `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
 
 ## Documents and files
+
+### `download_file`
+
+Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into the session's work folder and returns the local file name for other tools. Maximum size 15 MB; existing files are not overwritten.
+
+**Settings:** `ALLOW_PRIVATE_HOSTS`
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `url` | text | yes |  | Direct http(s) URL of the file |
+| `filename` | text |  |  | Optional file name to save as; by default taken from the server or the URL. |
 
 ### `analyze_pdf_file`
 
@@ -221,17 +232,6 @@ Extracts the text from an image file (.png, .jpg, .jpeg, .bmp, .webp) in the ses
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | Image file name (e.g. 'receipt.png') or path relative to the work or knowledge folder. |
-
-### `download_file`
-
-Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into the session's work folder and returns the local file name for other tools. Maximum size 15 MB; existing files are not overwritten.
-
-**Settings:** `ALLOW_PRIVATE_HOSTS`
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `url` | text | yes |  | Direct http(s) URL of the file |
-| `filename` | text |  |  | Optional file name to save as; by default taken from the server or the URL. |
 
 ## Knowledge
 
@@ -348,15 +348,22 @@ Calculates distance, travel time and route segments between two coordinates ('la
 
 ## Agent helpers
 
-### `run_sub_agent`
+### `get_current_datetime`
 
-Runs a specialised agent (e.g. image_analyzer) on one self-contained task and returns its answer. The sub-agent does not see your conversation: put everything it needs into the prompt, and pass images as file names.
+Returns the current date, time, weekday, calendar week and time zone. Use it first whenever the answer depends on today's date, e.g. before searching for current or recent news, events or information.
+
+No parameters.
+
+### `calculator`
+
+Evaluates a math expression exactly. Use it for every calculation instead of mental arithmetic (percentages, sums, unit conversions, multi-step math).
+Rules: one Python-style expression; '.' for decimals (16.5, not 16,5); operators + - * / // % and ** for powers; no units, text or assignments.
+Functions: round(x, digits), sqrt, abs, min, max, sum, log, log10, exp, sin, cos, tan, ceil, floor; constants pi, e.
+Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1, 2)'
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `prompt` | text | yes |  | Complete, precise task for the sub-agent (a local LLM): include all details, what to look at and the structure of the answer you need. |
-| `agent` | text |  | `default_agent` | Agent to run, e.g. 'image_analyzer' |
-| `images` | list of text |  |  | Optional image file names from the work or knowledge folder, or base64 data. |
+| `expression` | text | yes |  | The expression, e.g. 'round(19.99 * 1.19, 2)' |
 
 ### `load_skill_profile`
 
@@ -375,20 +382,6 @@ Reads one file of a skill (template, reference, schema, example) as listed by lo
 | `skill_name` | text | yes |  | Skill name, e.g. 'tabular_file_operations' |
 | `resource_path` | text | yes |  | Path inside the skill folder, e.g. 'templates/report.json' |
 
-### `memory_list_keys`
-
-Lists the keys of all facts you can read in this session (shared and your private ones).
-
-No parameters.
-
-### `memory_retrieve_fact`
-
-Reads a stored fact by its key (your private value first, then the shared one). Use memory_list_keys if you do not know the key.
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `key` | text | yes |  | Key of the fact |
-
 ### `memory_store_fact`
 
 Stores a fact or preference for this session under a short key (overwrites the old value). Shared facts are visible to all agents of the session, private ones only to you.
@@ -399,19 +392,26 @@ Stores a fact or preference for this session under a short key (overwrites the o
 | `value` | text | yes |  | The information to remember |
 | `is_private` | true/false |  | `False` | True: only you can read it; default shared |
 
-### `calculator`
+### `memory_retrieve_fact`
 
-Evaluates a math expression exactly. Use it for every calculation instead of mental arithmetic (percentages, sums, unit conversions, multi-step math).
-Rules: one Python-style expression; '.' for decimals (16.5, not 16,5); operators + - * / // % and ** for powers; no units, text or assignments.
-Functions: round(x, digits), sqrt, abs, min, max, sum, log, log10, exp, sin, cos, tan, ceil, floor; constants pi, e.
-Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1, 2)'
+Reads a stored fact by its key (your private value first, then the shared one). Use memory_list_keys if you do not know the key.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `expression` | text | yes |  | The expression, e.g. 'round(19.99 * 1.19, 2)' |
+| `key` | text | yes |  | Key of the fact |
 
-### `get_current_datetime`
+### `memory_list_keys`
 
-Returns the current date, time, weekday, calendar week and time zone. Use it first whenever the answer depends on today's date, e.g. before searching for current or recent news, events or information.
+Lists the keys of all facts you can read in this session (shared and your private ones).
 
 No parameters.
+
+### `run_sub_agent`
+
+Runs a specialised agent (e.g. image_analyzer) on one self-contained task and returns its answer. The sub-agent does not see your conversation: put everything it needs into the prompt, and pass images as file names.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `prompt` | text | yes |  | Complete, precise task for the sub-agent (a local LLM): include all details, what to look at and the structure of the answer you need. |
+| `agent` | text |  | `default_agent` | Agent to run, e.g. 'image_analyzer' |
+| `images` | list of text |  |  | Optional image file names from the work or knowledge folder, or base64 data. |

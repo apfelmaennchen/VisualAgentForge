@@ -19,6 +19,7 @@ from visual_agent_forge.backend.forge.tools.path_resolver import (
     resolve_input_path,
 )
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.ocr_service import ocr_service
 
@@ -28,6 +29,7 @@ MAX_OUTPUT_CHARS = 20_000
 
 
 @ollama_tool(
+    category=ToolCategory.DOCUMENTS,
     name="ocr_image_file",
     description=(
         "Extracts the text from an image file (.png, .jpg, .jpeg, .bmp, .webp) in the "

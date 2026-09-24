@@ -138,6 +138,16 @@ class FlexibleFrontmatterCard(ui.card):
                             new_value_mode=field.get('new_value_mode'),
                             on_change=lambda e, k=key: self._handle_select_change(k, e.value)
                         ).classes('w-64' if is_multiple else 'w-48')
+                        picker = field.get('picker')
+                        if picker is not None:
+                            # A dialog that explains the options and picks them
+                            # (e.g. the tool picker): picker(current) -> new value or None
+                            with self.inputs[key].add_slot('append'):
+                                ui.button(icon=field.get('picker_icon', 'help_outline')).props(
+                                    'flat round dense size=sm color=primary'
+                                ).tooltip(field.get('picker_tooltip', 'Explain and choose')).on(
+                                    'click.stop', lambda k=key, p=picker: self._open_picker(k, p)
+                                )
 
                     elif f_type == 'checkbox':
                         self.inputs[key] = ui.checkbox(
@@ -151,6 +161,12 @@ class FlexibleFrontmatterCard(ui.card):
                 line_wrapping=False,
                 on_change=lambda e: self._update_from_editor(e.value)
             ).classes('h-[calc(100vh-410px)] w-full border border-slate-200 rounded-md shadow-none')
+
+    async def _open_picker(self, key: str, picker) -> None:
+        current = self.inputs[key].value
+        chosen = await picker(list(current) if isinstance(current, list) else current)
+        if chosen is not None:
+            self._update_from_form(key, chosen)
 
     def set_field_options(self, key: str, options: list):
         """Dynamically updates the available options for a select input."""

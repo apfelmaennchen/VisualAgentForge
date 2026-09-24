@@ -15,6 +15,7 @@ from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.library.knowledge_search import clamp, with_knowledge
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 MAX_NEIGHBOURS = 5
@@ -22,6 +23,7 @@ MAX_TOTAL_CHARS = 20_000
 
 
 @ollama_tool(
+    category=ToolCategory.KNOWLEDGE,
     name="knowledge_fetch_context_window",
     description="Returns the chunks before and after a chunk_id (same document) for more context.",
 )

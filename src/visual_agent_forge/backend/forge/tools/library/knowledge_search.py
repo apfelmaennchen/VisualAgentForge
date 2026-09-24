@@ -19,6 +19,7 @@ from pydantic import Field
 
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.knowledge.knowledge_service import KnowledgeService
 from visual_agent_forge.config import settings
@@ -51,6 +52,7 @@ def clamp(value: int | None, low: int, high: int, default: int) -> int:
 
 
 @ollama_tool(
+    category=ToolCategory.KNOWLEDGE,
     name="knowledge_list_structure",
     description=(
         "Lists the folders of the project's knowledge base. Use it before searching to "
@@ -84,6 +86,7 @@ def knowledge_list_structure(
 
 
 @ollama_tool(
+    category=ToolCategory.KNOWLEDGE,
     name="knowledge_search",
     description=(
         "Searches the project's knowledge base (hybrid: meaning + keywords). Returns "

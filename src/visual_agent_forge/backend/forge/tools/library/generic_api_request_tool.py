@@ -30,6 +30,7 @@ from visual_agent_forge.backend.forge.tools.http_utils import (
     validate_public_url,
 )
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
@@ -64,6 +65,7 @@ def _mask(text: str, secret: str | None) -> str:
 
 
 @ollama_tool(
+    category=ToolCategory.WEB,
     name="generic_api_request",
     description=(
         "Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns "

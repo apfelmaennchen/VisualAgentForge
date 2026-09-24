@@ -5,12 +5,15 @@ from typing import Any, get_type_hints
 
 from pydantic import BaseModel, create_model
 
+from visual_agent_forge.schemas.tools import ToolCategory
+
 
 def ollama_tool(
     name: str | None = None,
     description: str | None = None,
     requires_approval: bool | Callable[[dict[str, Any]], bool] = False,
     approval_note: str | None = None,
+    category: ToolCategory | None = None,
 ):
     """
     Decorator that converts a Python function into an Ollama-compatible tool.
@@ -20,6 +23,8 @@ def ollama_tool(
     only for non-GET requests). Such calls wait for a person's approval
     (see ToolExecutor); agents can extend or waive this per tool.
     approval_note: for a function, when it asks, in words (for the docs).
+    category: the group the tool is listed in (reference, UI); every tool
+    of the library names one (tests/test_tool_reference.py).
     """
     def decorator(func: Callable) -> Callable:
         tool_name = name or func.__name__
@@ -99,6 +104,7 @@ def ollama_tool(
         wrapper.format_display = lambda max_len=60: f"{tool_name} — {get_summary(max_len=max_len)}"
         wrapper.requires_approval = requires_approval
         wrapper.approval_note = approval_note
+        wrapper.category = category
 
         return wrapper
 

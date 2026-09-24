@@ -24,6 +24,7 @@ from visual_agent_forge.backend.forge.tools.path_resolver import (
     resolve_input_path,
 )
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.ocr_service import ocr_service
 
@@ -92,6 +93,7 @@ def _open(path: Path) -> PdfReader:
 
 
 @ollama_tool(
+    category=ToolCategory.DOCUMENTS,
     name="analyze_pdf_file",
     description=(
         "Reads a PDF file from the session's work folder or the knowledge folder. "

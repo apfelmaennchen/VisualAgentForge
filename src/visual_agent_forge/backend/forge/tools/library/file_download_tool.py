@@ -33,6 +33,7 @@ from visual_agent_forge.backend.forge.tools.path_resolver import (
     unique_path,
 )
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 MAX_FILE_SIZE_MB = 15
@@ -76,6 +77,7 @@ def filename_from_response(headers: httpx.Headers, url: str) -> str:
 
 
 @ollama_tool(
+    category=ToolCategory.DOCUMENTS,
     name="download_file",
     description=(
         "Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into "

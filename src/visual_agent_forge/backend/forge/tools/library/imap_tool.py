@@ -39,6 +39,7 @@ from visual_agent_forge.backend.forge.tools.path_resolver import (
     unique_path,
 )
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 MAX_ATTACHMENT_MB = 15
@@ -210,6 +211,7 @@ def _text_body(message: Message) -> str:
 
 
 @ollama_tool(
+    category=ToolCategory.MAIL,
     name="imap_list_folders",
     description=(
         "Lists the mail folders on the IMAP server. Only needed for folders other than "
@@ -229,6 +231,7 @@ def imap_list_folders(_project: ProjectContext) -> str:
 
 
 @ollama_tool(
+    category=ToolCategory.MAIL,
     name="imap_read_emails",
     description=(
         "DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another "
@@ -297,6 +300,7 @@ def imap_read_emails(
 
 
 @ollama_tool(
+    category=ToolCategory.MAIL,
     name="imap_download_attachments",
     description=(
         "Saves the attachments of one email into the session's work folder and returns "
@@ -354,6 +358,7 @@ def imap_download_attachments(
 
 
 @ollama_tool(
+    category=ToolCategory.MAIL,
     name="imap_create_folder",
     description="Creates a new mail folder on the IMAP server.",
 )
@@ -388,6 +393,7 @@ def _move(imap: imaplib.IMAP4, uid: bytes, target: str) -> None:
 
 
 @ollama_tool(
+    category=ToolCategory.MAIL,
     name="imap_move_email",
     description="Moves one email (by ID) from a source folder to a target folder.",
 )
@@ -405,6 +411,7 @@ def imap_move_email(
 
 
 @ollama_tool(
+    category=ToolCategory.MAIL,
     name="imap_set_flags",
     description=(
         "Adds or removes an IMAP flag (\\Seen, \\Answered, \\Flagged, \\Draft, \\Deleted) "
@@ -434,6 +441,7 @@ def imap_set_flags(
 
 
 @ollama_tool(
+    category=ToolCategory.MAIL,
     name="imap_delete_email",
     description=(
         "Deletes one email: moves it to the trash folder if the server has one, "

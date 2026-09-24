@@ -17,6 +17,7 @@ from pydantic import Field
 
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.memory_service import SHARED, MemoryService
 
@@ -47,6 +48,7 @@ def _clean_key(key: str) -> str:
 
 
 @ollama_tool(
+    category=ToolCategory.AGENT,
     name="memory_store_fact",
     description=(
         "Stores a fact or preference for this session under a short key (overwrites the "
@@ -74,6 +76,7 @@ def memory_store_fact(
 
 
 @ollama_tool(
+    category=ToolCategory.AGENT,
     name="memory_retrieve_fact",
     description=(
         "Reads a stored fact by its key (your private value first, then the shared one). "
@@ -94,6 +97,7 @@ def memory_retrieve_fact(
 
 
 @ollama_tool(
+    category=ToolCategory.AGENT,
     name="memory_list_keys",
     description="Lists the keys of all facts you can read in this session (shared and your private ones).",
 )

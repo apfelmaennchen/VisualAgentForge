@@ -41,6 +41,7 @@ from visual_agent_forge.backend.forge.tools.path_resolver import (
     session_dir,
 )
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.job_service import run_agent_worker
 
@@ -120,6 +121,7 @@ def images_in_prompt(project: ProjectContext, session_id: str, prompt: str) -> l
 
 
 @ollama_tool(
+    category=ToolCategory.AGENT,
     name="run_sub_agent",
     description=(
         "Runs a specialised agent (e.g. image_analyzer) on one self-contained task and "

@@ -16,10 +16,12 @@ from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.library.knowledge_search import clamp, with_knowledge
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 
 @ollama_tool(
+    category=ToolCategory.KNOWLEDGE,
     name="knowledge_fetch_chunk",
     description=(
         "Returns the full text of one knowledge chunk (by chunk_id from knowledge_search) "

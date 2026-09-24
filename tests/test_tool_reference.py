@@ -4,6 +4,7 @@ from pathlib import Path
 
 from visual_agent_forge.backend.forge.tools import get_all_tools_map, get_tool_name
 from visual_agent_forge.backend.forge.tools import reference
+from visual_agent_forge.schemas.tools import ToolCategory
 
 PAGE = Path(__file__).resolve().parents[1] / "docs" / "reference" / "tools.md"
 
@@ -34,6 +35,20 @@ def test_conditional_approvals_are_explained():
     assert not unexplained, f"Add approval_note=... to @ollama_tool of: {unexplained}"
 
 
-def test_every_tool_has_an_area():
-    others = [get_tool_name(t) for t in get_all_tools_map().values() if reference.area_of(t) == reference.OTHER_AREA]
-    assert not others, f"Add the tool module to reference.AREAS: {others}"
+def test_every_tool_has_a_category():
+    missing = [get_tool_name(t) for t in get_all_tools_map().values()
+               if not isinstance(getattr(t, "category", None), ToolCategory)]
+    assert not missing, f"Add category=ToolCategory.<...> to @ollama_tool of: {missing}"
+
+
+def test_tool_info_for_the_ui():
+    infos = {i.name: i for i in reference.all_tool_infos()}
+    assert len(infos) == len(get_all_tools_map())
+    send = infos["smtp_send_email"]
+    assert (send.category, send.category_label, send.approval) == (ToolCategory.MAIL, "Mail", "always")
+    assert "SMTP_SERVER" in send.settings
+    assert {p.name for p in send.parameters} >= {"to_addresses", "subject", "body"}
+    assert infos["calculator"].approval is None and infos["calculator"].category is ToolCategory.AGENT
+    # Grouped in the categories' order
+    order = [i.category for i in reference.all_tool_infos()]
+    assert order == sorted(order, key=list(ToolCategory).index)

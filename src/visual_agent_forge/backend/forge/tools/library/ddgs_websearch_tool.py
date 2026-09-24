@@ -15,11 +15,13 @@ from ddgs import DDGS
 from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 
 MAX_RESULTS = 10
 
 
 @ollama_tool(
+    category=ToolCategory.WEB,
     name="websearch",
     description=(
         "Searches the public internet (DuckDuckGo) for current or external information: "

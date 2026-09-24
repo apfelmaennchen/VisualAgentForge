@@ -17,6 +17,7 @@ from ddgs import DDGS
 from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 
 MAX_RESULTS = 20
 
@@ -30,6 +31,7 @@ def build_query(role: str, industry_or_company: str | None, location: str | None
 
 
 @ollama_tool(
+    category=ToolCategory.WEB,
     name="xray_search_linkedin",
     description=(
         "Finds public LinkedIn profiles by role, company or industry and location "

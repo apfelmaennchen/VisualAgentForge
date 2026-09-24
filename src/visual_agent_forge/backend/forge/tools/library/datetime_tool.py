@@ -12,9 +12,11 @@ from __future__ import annotations
 import datetime
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 
 
 @ollama_tool(
+    category=ToolCategory.AGENT,
     name="get_current_datetime",
     description=(
         "Returns the current date, time, weekday, calendar week and time zone. Use it "

@@ -20,6 +20,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 
 MAX_EXPRESSION_CHARS = 1000
 MAX_INT_BITS = 4096  # about 1233 decimal digits
@@ -120,6 +121,7 @@ def format_number(value: int | float) -> str:
 
 
 @ollama_tool(
+    category=ToolCategory.AGENT,
     name="calculator",
     description=(
         "Evaluates a math expression exactly. Use it for every calculation instead of "

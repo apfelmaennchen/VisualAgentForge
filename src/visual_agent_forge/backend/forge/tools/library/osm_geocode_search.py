@@ -20,6 +20,7 @@ import httpx
 from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 USER_AGENT = "VisualAgentForge/1.0 (contact: sof@gmx.de)"
@@ -51,6 +52,7 @@ def country_codes(value: str | None) -> str | None:
 
 
 @ollama_tool(
+    category=ToolCategory.PLACES,
     name="geocode_search",
     description=(
         "Finds the coordinates (latitude/longitude) and address of a place name, address, "

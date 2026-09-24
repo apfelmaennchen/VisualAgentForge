@@ -23,6 +23,7 @@ from visual_agent_forge.backend.forge.tools.http_utils import (
     validate_public_url,
 )
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 MIN_CHARS, MAX_CHARS = 500, 16_000
@@ -46,6 +47,7 @@ def fetch_page(url: str, project: ProjectContext | None) -> bytes | None:
 
 
 @ollama_tool(
+    category=ToolCategory.WEB,
     name="scrape_website",
     description=(
         "Reads the main text of a web page (http/https) as Markdown, without menus and "

@@ -31,6 +31,15 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-09-24**
+- Tool picker in the agent inspector (🛠 in the *Tools* field): tools grouped
+  by category with summary, approval and settings badges, details with
+  description and parameters, filter, all/none per category.
+- Every tool declares its category in `@ollama_tool(category=...)`;
+  `/api/v1/tools` returns category, description, parameters, approval rule
+  and settings; the [tool reference](reference/tools.md) lists the tools of
+  a category in registry order.
+
 **2026-09-23**
 - Knowledge view: the files of `knowledge/` with their index status,
   *Update index* (only new and changed files; deleted ones leave the index)

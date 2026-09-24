@@ -18,6 +18,7 @@ import httpx
 from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 
 ROUTING_URL = "https://routing.openstreetmap.de/routed-{profile}/route/v1/driving/{coords}"
 USER_AGENT = "VisualAgentForge/1.0 (contact: sof@gmx.de)"
@@ -51,6 +52,7 @@ def format_duration(seconds: float) -> str:
 
 
 @ollama_tool(
+    category=ToolCategory.PLACES,
     name="route_planner",
     description=(
         "Calculates distance, travel time and route segments between two coordinates "

@@ -19,6 +19,11 @@ auto_approve: []                      # nothing runs without asking
 `tools: ["*"]` allows every tool — convenient for a general assistant, too
 much for an agent that reads untrusted mail.
 
+In the agent inspector, the 🛠 button in the *Tools* field opens the **tool
+picker**: all tools grouped by category with what they do, whether they ask
+for approval and which settings they need; ⓘ shows a tool's full
+description and parameters. Tick the tools the agent needs and *Apply*.
+
 ## The tools
 
 Every tool with its parameters, approval rule and settings:
@@ -105,8 +110,10 @@ If a name is wrong, the error lists the images of the session.
 ## Under the hood
 
 - Tools live in `src/visual_agent_forge/backend/forge/tools/library/`, one
-  function per tool with `@ollama_tool(name, description,
-  requires_approval=...)`; parameters starting with `_` (`_project`,
+  function per tool with `@ollama_tool(name, description, category=ToolCategory.MAIL,
+  requires_approval=...)`. The category (`schemas/tools.py`) groups the tool
+  in the reference, in `GET /api/v1/tools` and in the tool picker; a test
+  fails for a tool without one; parameters starting with `_` (`_project`,
   `_session_id`) are filled by the executor, never by the model.
 - `ToolExecutor` (`tool_executor.py`) validates and converts arguments, runs
   the approval gate and turns exceptions into error results for the model.

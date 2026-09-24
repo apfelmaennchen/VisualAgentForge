@@ -4,6 +4,7 @@ from ruamel.yaml import YAML
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import delete_button, delete_definition
+from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.models import CLOUD_SETTING, MODEL_ALIASES, is_cloud_model, resolve_model
 
@@ -75,14 +76,14 @@ class AgentInspectorEditor:
             return []
         return skills
 
-    async def _fetch_available_tools(self) -> List[str]:
-        """Fetches list of available tools."""
-        tools, err = await self.api_client.tools.fetch_available()
+    async def _fetch_tool_infos(self) -> list:
+        """All tools with category and explanation, in category order."""
+        infos, err = await self.api_client.tools.fetch_infos()
         if err:
             with self.container:
                 ui.notify(f"⚠️ Tools error: {err}", color="warning")
             return []
-        return tools
+        return infos
 
     async def save_agent(self, filename: str):
         """Saves current card content back to the backend API."""
@@ -148,7 +149,10 @@ class AgentInspectorEditor:
         # 2. Fetch local Ollama models
         local_models, _ = await self._fetch_ollama_models()
         available_skills = await self._fetch_available_skills()
-        available_tools = await self._fetch_available_tools()
+        tool_infos = await self._fetch_tool_infos()
+        picker = ToolPicker(tool_infos)
+        # In category order, as in the picker; '*' first (all tools)
+        available_tools = [ALL] + [info.name for info in tool_infos]
 
         # 3. Validate if current model is installed locally; the aliases
         # 'default' / 'default-vision' stand for the configured models
@@ -184,7 +188,10 @@ class AgentInspectorEditor:
                 'label': 'Tools',
                 'type': 'select',
                 'multiple': True,
-                'options': available_tools
+                'options': available_tools,
+                'picker': picker.open,
+                'picker_icon': 'handyman',
+                'picker_tooltip': 'Choose tools with explanations',
             },
             {
                 'key': 'skills',

@@ -41,6 +41,7 @@ from visual_agent_forge.backend.forge.tools.path_resolver import (
     session_output_path,
 )
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 TABLE_EXTENSIONS = {".csv", ".tsv", ".txt", ".xlsx", ".xls", ".xlsm", ".ods"}
@@ -282,6 +283,7 @@ def _sheet_info(table: Table) -> str:
 
 
 @ollama_tool(
+    category=ToolCategory.SPREADSHEETS,
     name="analyze_tabular_file",
     description=(
         "Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. "
@@ -357,6 +359,7 @@ def analyze_tabular_file(
 
 
 @ollama_tool(
+    category=ToolCategory.SPREADSHEETS,
     name="compare_tabular_files",
     description=(
         "Finds matching records in two table files by a key column, exactly or fuzzy "
@@ -436,6 +439,7 @@ def compare_tabular_files(
 
 
 @ollama_tool(
+    category=ToolCategory.SPREADSHEETS,
     name="update_tabular_file_cell",
     description=(
         "Changes one cell of a table file (row number from analyze_tabular_file, column "
@@ -471,6 +475,7 @@ def update_tabular_file_cell(
 
 
 @ollama_tool(
+    category=ToolCategory.SPREADSHEETS,
     name="batch_update_tabular_rows",
     description=(
         "Changes several cells of a table file in one call. 'updates' is a list of flat "
@@ -536,6 +541,7 @@ def batch_update_tabular_rows(
 
 
 @ollama_tool(
+    category=ToolCategory.SPREADSHEETS,
     name="search_tabular_file_rows",
     description=(
         "Returns the rows of a table file whose column matches a value: 'exact' "
@@ -588,6 +594,7 @@ def search_tabular_file_rows(
 
 
 @ollama_tool(
+    category=ToolCategory.SPREADSHEETS,
     name="add_tabular_column",
     description=(
         "Adds a column to a table file, optionally with a value for all rows and at a "
@@ -634,6 +641,7 @@ def add_tabular_column(
 
 
 @ollama_tool(
+    category=ToolCategory.SPREADSHEETS,
     name="append_tabular_rows",
     description=(
         "Appends rows to a table file. 'rows' is a list of dicts mapping column names to "

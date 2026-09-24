@@ -164,6 +164,7 @@ vaf knowledge reindex [--project P] [--folder F]
 3. **Further UI elements** (collect here):
    - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
    - Skill inspector, like the agent and task inspectors.
+   - ✅ Tool picker with explanations in the agent inspector; tool categories in `@ollama_tool`.
    - Tools overview: which tools exist, which agents may use them.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.

@@ -16,29 +16,21 @@ from collections.abc import Callable
 from typing import Any
 
 from visual_agent_forge.backend.forge.tools import get_all_tools_map, get_tool_name
+from visual_agent_forge.schemas.tools import ToolCategory, ToolInfo, ToolParameter
 
-# Tool module -> area; order of the areas in the reference
-AREAS: dict[str, list[str]] = {
-    "Mail": ["imap_tool", "smtp_tool"],
-    "Spreadsheets": ["tabular_file_tool"],
-    "Documents and files": ["pdf_file_tool", "ocr_image_tool", "file_download_tool"],
-    "Knowledge": ["knowledge_search", "knowledge_fetch_chunk", "knowledge_fetch_context_window"],
-    "Web": ["ddgs_websearch_tool", "trafilatura_tool", "linkedin_search_tool", "generic_api_request_tool"],
-    "Places": ["osm_geocode_search", "osm_route_planner"],
-    "Agent helpers": ["run_sub_agent", "skill_loader_tool", "memory_tool", "calculator_tool", "datetime_tool"],
-}
+# Tools without a category (e.g. added by a test); the library's all have one
 OTHER_AREA = "Other"
 
 _GET_ENV = re.compile(r"get_env\(\s*[\"']([A-Z][A-Z0-9_]+)[\"']")
 
 
-def _module_name(tool: Callable) -> str:
-    return tool.__module__.rsplit(".", 1)[-1]
+def category_of(tool: Callable) -> ToolCategory | None:
+    return getattr(tool, "category", None)
 
 
 def area_of(tool: Callable) -> str:
-    module = _module_name(tool)
-    return next((area for area, modules in AREAS.items() if module in modules), OTHER_AREA)
+    category = category_of(tool)
+    return category.label if category else OTHER_AREA
 
 
 def approval_rule(tool: Callable) -> str | None:
@@ -93,13 +85,32 @@ def parameters(tool: Callable) -> list[dict[str, Any]]:
 
 
 def tools_by_area() -> dict[str, list[Callable]]:
-    grouped: dict[str, list[Callable]] = {area: [] for area in [*AREAS, OTHER_AREA]}
+    """Tools grouped by category, in the categories' order; within one in
+    the order of the registry (tools of one module stay together)."""
+    grouped: dict[str, list[Callable]] = {c.label: [] for c in ToolCategory}
+    grouped[OTHER_AREA] = []
     for tool in get_all_tools_map().values():
         grouped[area_of(tool)].append(tool)
-    order = {module: i for i, module in enumerate(m for ms in AREAS.values() for m in ms)}
-    for tools in grouped.values():
-        tools.sort(key=lambda t: (order.get(_module_name(t), 999), get_tool_name(t)))
     return {area: tools for area, tools in grouped.items() if tools}
+
+
+def tool_info(tool: Callable) -> ToolInfo:
+    """What the UI shows about a tool (the same facts as the reference)."""
+    category = category_of(tool)
+    return ToolInfo(
+        name=get_tool_name(tool),
+        summary=tool.get_summary(120),
+        description=tool.ollama_schema["function"]["description"],
+        category=category,
+        category_label=category.label if category else OTHER_AREA,
+        approval=approval_rule(tool),
+        settings=settings_used(tool),
+        parameters=[ToolParameter(**row) for row in parameters(tool)],
+    )
+
+
+def all_tool_infos() -> list[ToolInfo]:
+    return [tool_info(tool) for tools in tools_by_area().values() for tool in tools]
 
 
 def render_tool(tool: Callable, heading: str = "###") -> str:
