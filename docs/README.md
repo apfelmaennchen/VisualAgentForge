@@ -35,6 +35,13 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Knowledge: PDFs are read with PyMuPDF instead of markitdown/pdfminer,
+  about 100 times faster (a 450-page book: under a second instead of
+  48 s). Word files are indexed again: markitdown's Word support was not
+  installed, so every .docx failed. The log shows per file how long
+  converting and embedding took. Changing the embeddings model to one
+  with another vector size (e.g. `qwen3-embedding:0.6b`) works with one
+  *Rebuild*. See [knowledge](concepts/knowledge.md).
 - README brought up to date (sub-flows, tool budget, offline knowledge
   indexing, dashboard; the roadmap outlook). The sidebar, the API docs and
   the dashboard now all show the installed package version (the sidebar

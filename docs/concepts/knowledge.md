@@ -69,8 +69,11 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
 
 ## How it works
 
-- **Converting:** [markitdown](https://github.com/microsoft/markitdown)
-  turns each file into Markdown (OCR for scanned PDFs).
+- **Converting:** PDFs are read with PyMuPDF (a 450-page book in about a
+  second), scans without a text layer with local OCR; Word files become
+  Markdown with [markitdown](https://github.com/microsoft/markitdown),
+  headings included. A PDF has no headings to find, so its chunks follow
+  paragraphs, not chapters.
 - **Chunking:** a Markdown-aware chunker splits it at headings, tables and
   paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (400,
   never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 500) and keeps the
@@ -85,7 +88,13 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
   … characters per token").
 - **Embedding:** every chunk gets a vector from
   `VAF_DEFAULT_EMBEDDINGS_MODEL` (Ollama, `qwen3-embedding:4b`), a file's
-  chunks in batches. If that fails, the file keeps its old chunks.
+  chunks in batches. If that fails, the file keeps its old chunks. This is
+  where indexing spends its time: the log line of each file shows
+  "converting … s, embedding … s". For large collections a smaller model
+  is much faster, e.g. `qwen3-embedding:0.6b`; after changing the model,
+  **Rebuild** once (the vector table is recreated for the new vector
+  size; until then an update or a search says so instead of failing
+  file by file).
 - **Searching** combines two rankings with Reciprocal Rank Fusion: the
   nearest vectors to the question (meaning) and a full-text search for its
   significant words (keywords, BM25). A folder (`sub_path`) narrows both

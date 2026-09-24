@@ -42,7 +42,7 @@ Override any of them with `VAF_<NAME>`:
 | `VAF_DEFAULT_MODEL` | `gemma4:12b` | What `model: default` in an agent file means. Faster alternative: `bvassie/gemma4:12b-it-qat-mtp` (multi-token prediction) |
 | `VAF_DEFAULT_VISION_MODEL` | `gemma4:12b` | What `model: default-vision` means (image analyzer); the same model as the default, so one download serves both |
 | `VAF_DEFAULT_MAX_TOOL_TURNS` | `10` | Tool turns of new agents |
-| `VAF_DEFAULT_EMBEDDINGS_MODEL` | `qwen3-embedding:4b` | Embeddings for the knowledge base; after a change, *Rebuild* the index ([knowledge](../concepts/knowledge.md)) |
+| `VAF_DEFAULT_EMBEDDINGS_MODEL` | `qwen3-embedding:4b` | Embeddings for the knowledge base; after a change, *Rebuild* the index ([knowledge](../concepts/knowledge.md)). Much faster for large collections: `qwen3-embedding:0.6b` |
 | `VAF_APPROVAL_TIMEOUT_SECONDS` | `1800` | How long a tool call waits for approval in the UI before it is denied |
 | `VAF_API_URL` | `http://localhost:8000` | The REST API as seen by the UI; the server listens on its port |
 | `VAF_API_KEY` | – | A project key the UI imports on its very first start |

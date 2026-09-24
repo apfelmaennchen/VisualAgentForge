@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from visual_agent_forge.backend.core.database import quantize_to_int8
+from visual_agent_forge.backend.core.database import quantize_to_int8, vector_dim
 from visual_agent_forge.backend.models.knowledge import ChunkModel
 from visual_agent_forge.backend.services.knowledge import embeddings
 from visual_agent_forge.config import settings
@@ -79,6 +79,12 @@ def get_chunks_for_file(db: Session, file_path: str) -> List[ChunkModel]:
 def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit: int = 5) -> List[Dict[str, Any]]:
     """Performs pre-filtered hybrid search (Vector + FTS5) using Reciprocal Rank Fusion (RRF)."""
     embedding = embeddings.embed_one(query)
+    index_dim = vector_dim(db.connection())
+    if index_dim and len(embedding) != index_dim:
+        raise ValueError(
+            f"The embeddings model returns {len(embedding)} values per vector, the knowledge index holds "
+            f"{index_dim}: the model was changed. Rebuild the index (all folders) once."
+        )
     embedding_bytes = quantize_to_int8(embedding)
 
     # Sub-folder filter. vec0 metadata columns only support comparisons in

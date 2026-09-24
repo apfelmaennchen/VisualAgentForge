@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-# Files the ingestor can convert (markitdown; PDFs without text via OCR)
+# Files the ingestor can convert (PDF: PyMuPDF, scans via OCR; Word: markitdown)
 SUPPORTED_SUFFIXES = (".md", ".txt", ".pdf", ".docx")
 
 FileStatus = Literal["indexed", "changed", "not_indexed", "failed", "unsupported", "missing"]

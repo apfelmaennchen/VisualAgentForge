@@ -337,3 +337,74 @@ def test_indexing_is_logged_per_run_and_file(project, caplog):
     assert "Knowledge: indexing all folders (2 files)." in lines
     assert "Knowledge: indexed a.md (3 chunks" in "\n".join(lines)
     assert any(line.startswith("Knowledge: done in") and "2 indexed, 0 unchanged" in line for line in lines)
+
+
+def test_pdf_and_word_files_are_converted(project, caplog):
+    import pymupdf
+    from zipfile import ZipFile
+
+    pdf = pymupdf.open()
+    for text_on_page in ("Invoice terms: 30 days.", "Late fees: 5 percent."):
+        pdf.new_page().insert_text((72, 72), text_on_page)
+    pdf.save(project.knowledge_dir / "terms.pdf")
+    # A minimal .docx (markitdown reads it with mammoth, headings included)
+    body = ('<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Contract</w:t></w:r></w:p>'
+            '<w:p><w:r><w:t>Payment within 30 days.</w:t></w:r></w:p>')
+    with ZipFile(project.knowledge_dir / "contract.docx", "w") as docx:
+        docx.writestr("[Content_Types].xml",
+                      '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                      '<Default Extension="xml" ContentType="application/xml"/>'
+                      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-'
+                      'officedocument.wordprocessingml.document.main+xml"/></Types>')
+        docx.writestr("_rels/.rels",
+                      '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                      '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
+                      'officeDocument" Target="word/document.xml"/></Relationships>')
+        docx.writestr("word/document.xml",
+                      '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/'
+                      f'2006/main"><w:body>{body}</w:body></w:document>')
+
+    caplog.set_level("INFO", logger="vaf")
+    result = ingest(project)
+    assert result.errors == [] and result.indexed == 4
+    db = get_session_by_path(project.db_path)
+    try:
+        contents = {c.file_path: [] for c in db.query(ChunkModel).all()}
+        for chunk in db.query(ChunkModel).all():
+            contents[chunk.file_path].append(chunk.content)
+    finally:
+        db.close()
+    assert "Late fees: 5 percent." in "\n".join(contents["terms.pdf"])
+    assert "Payment within 30 days." in "\n".join(contents["contract.docx"])
+    log = "\n".join(r.getMessage() for r in caplog.records if r.name == "vaf")
+    assert "Knowledge: indexed terms.pdf (" in log and "converting" in log and "embedding" in log
+
+
+def test_a_model_with_another_vector_size_needs_a_rebuild(project, monkeypatch):
+    from visual_agent_forge.backend.core.database import vector_dim
+    from visual_agent_forge.backend.services.knowledge import knowledge_service
+
+    ingest(project)
+    small = 64  # e.g. qwen3-embedding:0.6b instead of :4b
+    monkeypatch.setattr(embeddings, "embed", lambda texts, model=None, stats=None: [[1.0] * small for _ in texts])
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: [1.0] * small)
+    touch(project.knowledge_dir / "a.md", "Changed text.")
+
+    update = ingest(project)  # a normal update cannot mix vector sizes
+    assert update.indexed == 0 and "Rebuild the index" in update.errors[0]
+    db = get_session_by_path(project.db_path)
+    try:
+        with pytest.raises(ValueError, match="Rebuild the index"):
+            knowledge_service.search_hybrid(db, "payment")
+    finally:
+        db.close()
+
+    rebuild = ingest(project, force=True)  # all files: the vector table is recreated
+    assert (rebuild.indexed, rebuild.errors) == (2, [])
+    db = get_session_by_path(project.db_path)
+    try:
+        assert vector_dim(db.connection()) == small
+        assert knowledge_service.search_hybrid(db, "contract")
+    finally:
+        db.close()
