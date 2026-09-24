@@ -39,9 +39,11 @@ from visual_agent_forge.backend.schemas.agents import OllamaOptionsSchema
 # Execution payload return strategies
 ReturnMode = Literal["full_context", "history_only", "final_message"]
 
+# Starts with "[SYSTEM ANNOUNCEMENT:" so it is kept out of the saved history
 BUDGET_ANNOUNCEMENT = (
-    "[SYSTEM ANNOUNCEMENT: Tool budget exhausted. Synthesize your final response immediately "
-    "using the data above.]"
+    "[SYSTEM ANNOUNCEMENT: No more tool calls are possible in this answer; the tool budget is used up. "
+    "Do not plan or announce further tool calls. Answer the user's request now, using only the results "
+    "above. If something is still missing, say what it is and that the user can ask again to continue.]"
 )
 # Rounds in a row that only repeated the previous call before the turn is
 # wrapped up: the model is stuck, more rounds only burn the budget
@@ -353,6 +355,10 @@ class ReActOrchestrator:
 
             if "think" in self.options:
                 chat_kwargs["think"] = self.options["think"]
+            if is_final_budget_turn:
+                # No thinking for the answer after the limit: thinking models
+                # (qwen3) used it to plan the next tool call instead of answering
+                chat_kwargs["think"] = False
 
             stream = self.client.chat(**chat_kwargs)
             think_filter = ThinkTagFilter()

@@ -60,6 +60,9 @@ Newest first. Details are in the pages above and in the git log.
   reached* and the agent answers with what it has (never a blank answer);
   a tool call repeated right after itself is not run again, and a model
   stuck repeating it is made to answer. See [agents](concepts/agents.md).
+  The answer after the limit is given without thinking (qwen3 used it to
+  plan the next tool call instead of answering) and with a clearer
+  instruction to answer with what the agent has.
 - Chat: the live view of a running job is the same component as in the
   flow run view (no visible change); after switching the project no stray
   "Ollama" warning from the previous page any more.

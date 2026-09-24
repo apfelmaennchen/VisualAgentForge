@@ -68,6 +68,9 @@ def test_the_limit_is_shown_and_the_model_answers_without_tools():
     assert RUNS == ["A", "B"]  # C asked after the budget: not run
     assert client.calls[-1]["tools"] is None
     assert client.calls[-1]["messages"][-1] == {"role": "user", "content": BUDGET_ANNOUNCEMENT}
+    # No thinking in that step: thinking models planned the next tool call there
+    assert client.calls[-1]["think"] is False and "think" not in client.calls[0]
+    assert "Do not plan or announce further tool calls" in BUDGET_ANNOUNCEMENT
     notice = next(s for s in steps if s["type"] == "notice")
     assert notice["status"] == "limit" and "2 tool rounds" in notice["content"]
     assert steps[-1]["content"] == "Answer from A and B."
