@@ -339,6 +339,22 @@ async def main_dashboard():
         inspector_state["explicit"] = not auto and mode != "flow_result"
         inspector_panel.set_visibility(True)
 
+    async def handle_close_flow_result(data: dict):
+        """Flows shows a flow or run without a result: a result of another
+        run in the inspector goes back to the default agent's file."""
+        try:
+            sender = ui.context.client
+        except RuntimeError:
+            sender = None
+        if sender is not None and sender is not page_client:
+            return
+        current = inspector_state.get("open")
+        if not current or current[0] != "flow_result" or current[1] == data.get("keep"):
+            return
+        await editors["agent"].render(agent_id="default_agent")
+        inspector_state["open"] = ("agent_config", "default_agent")
+        inspector_state["explicit"] = False
+
     async def handle_switch_view(data: dict):
         """Another view asks to show a view (e.g. a flow result's session in
         the Workbench). Process-wide bus: only this page's events."""
@@ -354,8 +370,10 @@ async def main_dashboard():
     # Register EventBus listeners
     bus.on("open_inspector", handle_open_inspector)
     bus.on("switch_view", handle_switch_view)
+    bus.on("close_flow_result", handle_close_flow_result)
     page_client.on_delete(lambda: bus.off("open_inspector", handle_open_inspector))
     page_client.on_delete(lambda: bus.off("switch_view", handle_switch_view))
+    page_client.on_delete(lambda: bus.off("close_flow_result", handle_close_flow_result))
 
 
 ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")

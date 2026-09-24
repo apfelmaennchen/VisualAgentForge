@@ -244,6 +244,7 @@ class FlowUI:
 
     async def _load_flow(self) -> None:
         self.execution_id = None
+        self._result_key = None
         self._build_flow()
         wanted, self._open_run = self._open_run, None
         if wanted and not await self._run_exists(wanted):
@@ -256,6 +257,7 @@ class FlowUI:
                 await self._refresh_sessions(select=session)
         if not self.execution_id:
             self._remember()  # a flow without runs yet
+            bus.emit("close_flow_result", {"keep": None})
 
     async def _refresh_runs(self, select_latest: bool = False) -> None:
         if not self.flow_id or not self.run_select:
@@ -299,6 +301,8 @@ class FlowUI:
         self.execution_id = execution_id
         self._remember()
         self._last_status = None
+        # Coming back to a finished run shows its result again
+        self._result_key = None
         if self.run_select and self.run_select.value != execution_id:
             self._run_select_guard = True
             try:
@@ -650,6 +654,10 @@ class FlowUI:
         if finished and (self.execution_id, status) != self._result_key:
             self._result_key = (self.execution_id, status)
             self._show_result(auto=True)
+        elif not finished and (run is not None or not self.execution_id):
+            # No result for what is shown now (no run, or it has not ended):
+            # the inspector must not keep another run's result
+            bus.emit("close_flow_result", {"keep": self.execution_id})
         if status != self._last_status:
             # Keep the run selector labels ("… · completed") current
             if self._last_status is not None:

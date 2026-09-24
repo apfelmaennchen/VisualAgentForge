@@ -161,7 +161,9 @@ and *Open session in the Workbench* to continue in the chat; below it the
 results of all steps. A failed run shows its error there and *Retry at this
 step*. The **Result** button in the status line brings it back; if the
 inspector holds a file you opened, it is not replaced and the button
-pulses instead.
+pulses instead. Selecting a flow or run without a result (no run yet, or
+one still running or waiting) takes the previous result out of the
+inspector, so it never shows another run's result.
 
 Which value is the result:
 
