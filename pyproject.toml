@@ -29,7 +29,6 @@ dependencies = [
     "ruamel-yaml>=0.19.1",
     "sqlalchemy>=2.0.52",
     "sqlite-vec>=0.1.9",
-    "tokenizers>=0.22.2",
     "trafilatura>=2.1.0",
     "typing-extensions>=4.16.0",
     "uvicorn>=0.51.0",

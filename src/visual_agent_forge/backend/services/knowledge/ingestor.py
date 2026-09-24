@@ -5,7 +5,7 @@ Brings the index of the knowledge folder in line with its files: converts
 each new or changed file to Markdown (markitdown, OCR for scanned PDFs),
 chunks it, embeds the chunks and writes them to the three index tables
 (chunks, full text, vectors). A KnowledgeIngestor lives for one indexing
-run: its chunker loads a tokenizer once for all files.
+run and reports the embeddings' real token counts once at its end.
 """
 
 from __future__ import annotations
@@ -66,15 +66,14 @@ class KnowledgeIngestor:
         self,
         db_session: Session,
         embedding_model: str = settings.DEFAULT_EMBEDDINGS_MODEL,
-        tokenizer_model: str = settings.DEFAULT_EMBEDDINGS_TOKENIZER,
         target_tokens: int = settings.DEFAULT_CHUNK_TOKENS,
         hard_max_tokens: int = settings.DEFAULT_CHUNK_MAX_TOKENS,
     ):
         self.db = db_session
         self.embedding_model = embedding_model
         self.markitdown = MarkItDown()
+        self.stats = embeddings.EmbedStats()
         self.chunker = MarkdownChunker(
-            model_name=tokenizer_model,
             target_tokens=target_tokens,
             hard_max_tokens=hard_max_tokens,
         )
@@ -123,6 +122,8 @@ class KnowledgeIngestor:
                 result.indexed += 1
 
         result.removed = self._remove_missing(base_path, sub_path)
+        if self.stats.chunks:
+            logger.info(f"Knowledge: {self.stats.summary()}")
         if progress:
             progress(len(files), len(files), None)
         return result
@@ -150,7 +151,7 @@ class KnowledgeIngestor:
 
             chunks = self.chunker.chunk_markdown(markdown_content)
             # All vectors first: if the model fails, the old chunks stay untouched
-            vectors = embeddings.embed([c["content"] for c in chunks], self.embedding_model) if chunks else []
+            vectors = embeddings.embed([c["content"] for c in chunks], self.embedding_model, self.stats) if chunks else []
             self._delete_chunks(rel_path)
             for chunk_idx, (chunk, vector) in enumerate(zip(chunks, vectors)):
                 content = chunk["content"]

@@ -5,8 +5,14 @@ Splits the Markdown of a knowledge file into chunks of about
 `target_tokens` (never more than `hard_max_tokens`) along its structure:
 headings start a new chunk and give the following chunks their path
 ("Contract > Payment"), tables, code blocks and lists stay whole when they
-fit. Sizes are counted with the embeddings model's tokenizer; without it
-(offline and not downloaded yet) with an estimate, so indexing still works.
+fit.
+
+Sizes are estimated from the length (CHARS_PER_TOKEN), not counted with
+the embeddings model's tokenizer: that would be a download from Hugging
+Face (VAF must index offline) and only fits one model. The chunks are far
+below the embeddings model's context, so an estimate is enough; the real
+counts come back with the embeddings and are logged per indexing run
+(embeddings.EmbedStats).
 """
 
 from __future__ import annotations
@@ -17,11 +23,10 @@ from typing import Any
 
 from markdown_it import MarkdownIt
 
-from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.config import settings
 
-# Characters per token for the estimate: about right for English and
-# German prose with modern subword tokenizers
+# About right for English and German prose with modern subword tokenizers;
+# dense text (numbers, code) has more tokens per character
 CHARS_PER_TOKEN = 4
 
 # A "heading" that is really a line of code, e.g. '# import os' in a
@@ -44,36 +49,18 @@ def looks_like_code(heading: str) -> bool:
     return bool(_CODE_LINE.search(heading.strip()))
 
 
-def _load_tokenizer(name: str) -> Any | None:
-    try:
-        from tokenizers import Tokenizer
-
-        return Tokenizer.from_pretrained(name)
-    except Exception as err:  # offline, unknown name, no access
-        logger.warning(
-            f"Knowledge: tokenizer '{name}' not available ({err}); chunk sizes are estimated "
-            f"({CHARS_PER_TOKEN} characters per token)."
-        )
-        return None
-
-
 @dataclass
 class MarkdownChunker:
-    model_name: str = settings.DEFAULT_EMBEDDINGS_TOKENIZER
     target_tokens: int = settings.DEFAULT_CHUNK_TOKENS
     hard_max_tokens: int = settings.DEFAULT_CHUNK_MAX_TOKENS
     md_parser: Any = field(init=False, repr=False)
-    tokenizer: Any = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         # CommonMark with tables: the same structure a Markdown viewer shows
         self.md_parser = MarkdownIt("commonmark").enable("table")
-        self.tokenizer = _load_tokenizer(self.model_name)
 
     def _count_tokens(self, text: str) -> int:
-        if self.tokenizer is None:
-            return max(1, len(text) // CHARS_PER_TOKEN)
-        return len(self.tokenizer.encode(text).ids)
+        return max(1, len(text) // CHARS_PER_TOKEN)
 
     # --- Markdown -> blocks ------------------------------------------------
 

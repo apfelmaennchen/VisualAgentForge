@@ -198,6 +198,15 @@ vaf knowledge reindex [--project P] [--folder F]
   the same tool call (a summary answer instead of an error, a hint in the
   chat, per-model defaults). Touches the ReAct orchestrator: with tests.
 
+### D3. Offline mode (data protection)
+
+- ✅ Indexing needs no network (no tokenizer download from Hugging Face).
+- A switch `VAF_OFFLINE=true` that blocks every outbound connection in one
+  place: web tools (`websearch`, `scrape_website`, `download_file`,
+  `generic_api_request`, OSM), cloud models, model pulls; the tools say
+  why instead of failing on the network. Plus a list in the docs of every
+  connection VAF can make.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -305,8 +314,10 @@ Launcher and knowledge review (2026-09-24):
 - Chunker: nested lists duplicated their later items, HTML blocks and
   block quotes were dropped, a heading with brackets or '=' counted as
   code; large tables repeat their header row per piece; a heading is no
-  chunk of its own; offline (no tokenizer download) sizes are estimated
-  instead of failing every file.
+  chunk of its own. No tokenizer any more (a Hugging Face download that
+  failed every file offline): sizes are estimated from the length, the
+  model's real counts (`prompt_eval_count`) are logged as an average per
+  indexing run.
 - Embeddings: one request per batch of 32 chunks instead of per chunk,
   computed before the old chunks are replaced (`embeddings.py`, shared by
   indexing and search).

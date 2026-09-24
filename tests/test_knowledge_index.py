@@ -54,7 +54,7 @@ class ParagraphChunker:
         return [{"content": p.strip(), "header_path": "Intro"} for p in markdown.split("\n\n") if p.strip()]
 
 
-def fake_embed(texts: list[str], model: str | None = None) -> list[list[float]]:
+def fake_embed(texts: list[str], model: str | None = None, stats=None) -> list[list[float]]:
     if any("boom" in t for t in texts):
         raise RuntimeError("embeddings model not found")
     return [one_hot(len(t)) for t in texts]

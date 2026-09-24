@@ -38,9 +38,12 @@ Newest first. Details are in the pages above and in the git log.
 - Knowledge: nested lists were indexed twice, HTML blocks and quotes not
   at all, and headings with brackets ("Results (2024)") were not used as
   headings; large tables are split with their header row in every piece;
-  indexing works offline (chunk sizes estimated when the tokenizer cannot
-  be downloaded) and embeds a file's chunks in batches instead of one call
-  per chunk. Re-index (*Rebuild*) to apply this to indexed files.
+  indexing needs no network any more (chunk sizes are estimated from the
+  text length instead of a tokenizer downloaded from Hugging Face; the
+  `tokenizers` and `huggingface-hub` dependencies are gone; the log shows
+  the model's real tokens per chunk after each run) and embeds a file's
+  chunks in batches instead of one call per chunk. Re-index (*Rebuild*)
+  to apply this to indexed files.
 - Launcher: listens on the port of `VAF_API_URL`; with `VAF_ENV=development`
   it reloads only on changes to VAF's code (it watched the folder VAF was
   started from, so saving a flow script could restart the server).

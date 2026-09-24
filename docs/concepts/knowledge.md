@@ -76,9 +76,13 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
   never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 500) and keeps the
   heading path of each piece ("Contract › Payment"). A table too large
   for one chunk is split into pieces that each repeat its header row.
-  Sizes are counted with the embeddings model's tokenizer
-  (`VAF_DEFAULT_EMBEDDINGS_TOKENIZER`, downloaded once from Hugging Face);
-  without it, e.g. offline, they are estimated and indexing still works.
+  Sizes are estimated from the text length (about 4 characters per
+  token), not counted with a tokenizer: that would be a download from
+  Hugging Face, and indexing needs no network, only Ollama. The chunks
+  stay far below what the embeddings model accepts; dense text (numbers,
+  code) just gives somewhat larger chunks. After each indexing run the
+  log shows the real average from the model ("Ø … tokens per chunk,
+  … characters per token").
 - **Embedding:** every chunk gets a vector from
   `VAF_DEFAULT_EMBEDDINGS_MODEL` (Ollama, `qwen3-embedding:4b`), a file's
   chunks in batches. If that fails, the file keeps its old chunks.

@@ -1,6 +1,7 @@
 """Knowledge review: the chunker follows the document's structure (no
 duplicated list items, no dropped HTML, real headings with brackets),
-works without the tokenizer download, and embeddings are batched."""
+estimates sizes without a tokenizer (no download), and embeddings are
+batched and report the model's real token counts."""
 
 from types import SimpleNamespace
 
@@ -10,9 +11,7 @@ from visual_agent_forge.backend.services.knowledge import embeddings, markdown_c
 
 
 @pytest.fixture
-def chunker(monkeypatch):
-    # No download: the estimate (4 characters per token)
-    monkeypatch.setattr(markdown_chunker, "_load_tokenizer", lambda name: None)
+def chunker():
     return markdown_chunker.MarkdownChunker(target_tokens=60, hard_max_tokens=80)
 
 
@@ -47,26 +46,28 @@ def test_large_tables_repeat_their_header(chunker):
     assert contents(chunks).count("customer number 39 ") == 1
 
 
-def test_offline_tokenizer_falls_back_to_an_estimate(monkeypatch):
-    import tokenizers
-
-    def offline(name):
-        raise OSError("no network")
-
-    monkeypatch.setattr(tokenizers.Tokenizer, "from_pretrained", offline)
+def test_sizes_are_estimated_without_a_tokenizer():
     chunker = markdown_chunker.MarkdownChunker()
-    assert chunker.tokenizer is None and chunker._count_tokens("x" * 40) == 10
+    assert chunker._count_tokens("x" * 40) == 10
     assert chunker.chunk_markdown("# A\n\nText.")[0]["header_path"] == "A"
 
 
 def test_embeddings_are_batched(monkeypatch):
     calls = []
 
+    class Response(dict):
+        prompt_eval_count = None
+
     def fake_embed(model, input):
         calls.append(len(input))
-        return {"embeddings": [[float(len(t))] for t in input]}
+        response = Response(embeddings=[[float(len(t))] for t in input])
+        response.prompt_eval_count = 3 * len(input)  # 3 tokens per text
+        return response
 
     monkeypatch.setattr(embeddings, "ollama", SimpleNamespace(embed=fake_embed))
-    vectors = embeddings.embed([f"text {i}" for i in range(70)])
+    stats = embeddings.EmbedStats()
+    vectors = embeddings.embed(["x" * 12] * 70, stats=stats)
     assert calls == [32, 32, 6] and len(vectors) == 70
     assert embeddings.embed_one("abc") == [3.0]
+    # One line per indexing run, not per chunk
+    assert stats.summary() == "embedded 70 chunks, Ø 12 characters, Ø 3 tokens per chunk (4.0 characters per token)"
