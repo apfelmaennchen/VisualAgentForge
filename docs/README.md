@@ -35,6 +35,15 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Knowledge: nested lists were indexed twice, HTML blocks and quotes not
+  at all, and headings with brackets ("Results (2024)") were not used as
+  headings; large tables are split with their header row in every piece;
+  indexing works offline (chunk sizes estimated when the tokenizer cannot
+  be downloaded) and embeds a file's chunks in batches instead of one call
+  per chunk. Re-index (*Rebuild*) to apply this to indexed files.
+- Launcher: listens on the port of `VAF_API_URL`; with `VAF_ENV=development`
+  it reloads only on changes to VAF's code (it watched the folder VAF was
+  started from, so saving a flow script could restart the server).
 - Review of the REST API and its clients: the files API keeps every path
   inside its folder (`agents/../.env` was accepted, as anything inside the
   project); pausing a flow run needs the project's key, and a run or a

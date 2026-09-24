@@ -14,6 +14,7 @@ from typing import Annotated
 from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.library.knowledge_search import clamp, with_knowledge
+from visual_agent_forge.backend.services.knowledge import knowledge_service
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
@@ -35,7 +36,8 @@ def knowledge_fetch_context_window(
 ) -> str:
     data = with_knowledge(
         _project,
-        lambda s: s.fetch_context_window(
+        lambda db: knowledge_service.fetch_context_window(
+            db,
             chunk_id=int(chunk_id),
             before=clamp(before, 0, MAX_NEIGHBOURS, 1),
             after=clamp(after, 0, MAX_NEIGHBOURS, 1),

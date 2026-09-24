@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import get_db
 from visual_agent_forge.backend.core.project_loader import CurrentProject
-from visual_agent_forge.backend.services.knowledge.knowledge_service import KnowledgeService
+from visual_agent_forge.backend.services.knowledge import knowledge_service
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     IngestionBusy,
     KnowledgePathError,
@@ -86,8 +86,8 @@ async def get_chunks(project: CurrentProject, path: str = Query(...)) -> FileChu
 @router.post("/search", response_model=list[SearchHit], summary="Hybrid search, as the agents' tool does it")
 def search_knowledge(req: SearchRequest, db: Session = Depends(get_db)) -> list[SearchHit]:
     try:
-        rows = KnowledgeService(db_session=db).search_hybrid(
-            query=req.query, sub_path=req.sub_path, limit=req.limit
+        rows = knowledge_service.search_hybrid(
+            db, query=req.query, sub_path=req.sub_path, limit=req.limit
         )
     except Exception as exc:  # typically: the embeddings model is not available
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Search failed: {exc}") from exc

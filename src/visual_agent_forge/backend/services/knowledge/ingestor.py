@@ -1,9 +1,20 @@
+"""
+Visual Agent Forge - Knowledge Indexing
+=======================================
+Brings the index of the knowledge folder in line with its files: converts
+each new or changed file to Markdown (markitdown, OCR for scanned PDFs),
+chunks it, embeds the chunks and writes them to the three index tables
+(chunks, full text, vectors). A KnowledgeIngestor lives for one indexing
+run: its chunker loads a tokenizer once for all files.
+"""
+
+from __future__ import annotations
+
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-import ollama
 from markitdown import MarkItDown
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -11,6 +22,7 @@ from sqlalchemy.orm import Session
 from visual_agent_forge.backend.core.database import quantize_to_int8
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
+from visual_agent_forge.backend.services.knowledge import embeddings
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
@@ -66,10 +78,6 @@ class KnowledgeIngestor:
             target_tokens=target_tokens,
             hard_max_tokens=hard_max_tokens,
         )
-
-    def _get_embedding(self, text_input: str) -> list[float]:
-        response = ollama.embed(model=self.embedding_model, input=text_input)
-        return response["embeddings"][0]
 
     # --- directory -----------------------------------------------------------
 
@@ -134,15 +142,17 @@ class KnowledgeIngestor:
             ):
                 markdown_content = ocr_service.extract_text_from_pdf(file_path)
 
-            # Replace the file's old chunks (also when it has no text any more)
-            self._delete_chunks(rel_path)
             if not markdown_content or not markdown_content.strip():
+                self._delete_chunks(rel_path)  # the file has no text any more
                 self._record(rel_path, size, mtime, 0, "No text found in the file.")
                 self.db.commit()
                 return "No text found in the file."
 
             chunks = self.chunker.chunk_markdown(markdown_content)
-            for chunk_idx, chunk in enumerate(chunks):
+            # All vectors first: if the model fails, the old chunks stay untouched
+            vectors = embeddings.embed([c["content"] for c in chunks], self.embedding_model) if chunks else []
+            self._delete_chunks(rel_path)
+            for chunk_idx, (chunk, vector) in enumerate(zip(chunks, vectors)):
                 content = chunk["content"]
                 header_path = chunk["header_path"]
 
@@ -164,7 +174,7 @@ class KnowledgeIngestor:
                 )
 
                 # Vector index (file_path as auxiliary column for pre-filtering)
-                embedding_bytes = quantize_to_int8(self._get_embedding(content))
+                embedding_bytes = quantize_to_int8(vector)
                 conn.execute(
                     text(
                         "INSERT INTO vec_chunks (chunk_id, embedding, file_path) "

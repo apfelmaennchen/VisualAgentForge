@@ -18,14 +18,13 @@ from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.project_loader import get_current_project
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
 from visual_agent_forge.backend.services.knowledge import ingestor as ingestor_module
-from visual_agent_forge.backend.services.knowledge import knowledge_service
+from visual_agent_forge.backend.services.knowledge import embeddings
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     KnowledgePathError,
     file_statuses,
     resolve_folder,
     save_uploads,
 )
-from visual_agent_forge.backend.services.knowledge.knowledge_service import KnowledgeService
 from visual_agent_forge.config import settings
 from visual_agent_forge.frontend.components import knowledge_ui as view
 from visual_agent_forge.schemas.knowledge import (
@@ -55,17 +54,17 @@ class ParagraphChunker:
         return [{"content": p.strip(), "header_path": "Intro"} for p in markdown.split("\n\n") if p.strip()]
 
 
-def fake_embedding(self, text_input: str) -> list[float]:
-    if "boom" in text_input:
+def fake_embed(texts: list[str], model: str | None = None) -> list[list[float]]:
+    if any("boom" in t for t in texts):
         raise RuntimeError("embeddings model not found")
-    return one_hot(len(text_input))
+    return [one_hot(len(t)) for t in texts]
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     monkeypatch.setattr(ingestor_module, "MarkdownChunker", ParagraphChunker)
-    monkeypatch.setattr(ingestor_module.KnowledgeIngestor, "_get_embedding", fake_embedding)
-    monkeypatch.setattr(knowledge_service.KnowledgeService, "_get_embedding", lambda self, q: one_hot(20))
+    monkeypatch.setattr(embeddings, "embed", fake_embed)
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: one_hot(20))
     project = make_project(tmp_path)
     files = {
         "a.md": "# A\n\nPayment terms are 30 days.\n\nLate fees apply.",
@@ -83,7 +82,7 @@ def project(tmp_path, monkeypatch):
 def ingest(project, folder=None, force=False):
     db = get_session_by_path(project.db_path)
     try:
-        return KnowledgeService(db_session=db).ingest_directory(project.knowledge_dir, folder, force=force)
+        return ingestor_module.KnowledgeIngestor(db).ingest_directory(project.knowledge_dir, folder, force=force)
     finally:
         db.close()
 

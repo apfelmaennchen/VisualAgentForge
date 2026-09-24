@@ -460,4 +460,9 @@ ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_
 if __name__ in {"__main__", "__mp_main__"}:
     import uvicorn
 
-    uvicorn.run("visual_agent_forge.frontend.main:app", host="127.0.0.1", port=8000, reload=True)
+    from visual_agent_forge.config import PACKAGE_DIR
+    from visual_agent_forge.launcher import api_port
+
+    # Development entry point; the launcher (`visual-agent-forge`) is the normal one
+    uvicorn.run("visual_agent_forge.frontend.main:app", host="127.0.0.1", port=api_port(),
+                reload=True, reload_dirs=[str(PACKAGE_DIR)])

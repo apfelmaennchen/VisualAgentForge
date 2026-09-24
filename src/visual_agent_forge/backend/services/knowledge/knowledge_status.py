@@ -22,12 +22,9 @@ from sqlalchemy import func
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge.ingestor import forget_file
+from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor, forget_file
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.knowledge.knowledge_service import (
-    KnowledgeService,
-    normalize_sub_path,
-)
+from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file, normalize_sub_path
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.knowledge import (
     SUPPORTED_SUFFIXES,
@@ -190,7 +187,7 @@ def file_chunks(project: ProjectContext, path: str) -> FileChunks:
         raise KnowledgePathError(f"'{path}' is not a file in the knowledge folder.")
     db = get_session_by_path(project.db_path)
     try:
-        chunks = KnowledgeService(db_session=db).get_chunks_for_file(relative)
+        chunks = get_chunks_for_file(db, relative)
         return FileChunks(
             path=relative,
             chunks=[
@@ -347,7 +344,7 @@ class IngestionTracker:
 
         db = get_session_by_path(project.db_path)
         try:
-            result = KnowledgeService(db_session=db).ingest_directory(
+            result = KnowledgeIngestor(db).ingest_directory(
                 Path(project.knowledge_dir), state.folder or None, force=state.force, progress=progress
             )
             with self._lock:

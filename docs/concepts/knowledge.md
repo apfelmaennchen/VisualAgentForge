@@ -74,9 +74,14 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
 - **Chunking:** a Markdown-aware chunker splits it at headings, tables and
   paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (400,
   never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 500) and keeps the
-  heading path of each piece ("Contract › Payment").
+  heading path of each piece ("Contract › Payment"). A table too large
+  for one chunk is split into pieces that each repeat its header row.
+  Sizes are counted with the embeddings model's tokenizer
+  (`VAF_DEFAULT_EMBEDDINGS_TOKENIZER`, downloaded once from Hugging Face);
+  without it, e.g. offline, they are estimated and indexing still works.
 - **Embedding:** every chunk gets a vector from
-  `VAF_DEFAULT_EMBEDDINGS_MODEL` (Ollama, `qwen3-embedding:4b`).
+  `VAF_DEFAULT_EMBEDDINGS_MODEL` (Ollama, `qwen3-embedding:4b`), a file's
+  chunks in batches. If that fails, the file keeps its old chunks.
 - **Searching** combines two rankings with Reciprocal Rank Fusion: the
   nearest vectors to the question (meaning) and a full-text search for its
   significant words (keywords, BM25). A folder (`sub_path`) narrows both
@@ -91,7 +96,7 @@ Settings: [configuration](../reference/configuration.md#app-settings).
 
 - Code: `backend/services/knowledge/` — `ingestor.py` (convert, chunk,
   embed; skips unchanged files, removes deleted ones), `markdown_chunker.py`,
-  `knowledge_service.py` (hybrid search), `knowledge_status.py` (file status,
+  `embeddings.py`, `knowledge_service.py` (hybrid search), `knowledge_status.py` (file status,
   indexing runs with progress, upload, delete, folders). API:
   `/api/v1/knowledge/status`, `/index`, `/chunks`, `/search`, `/files`
   (upload, delete), `/folders` (create, delete); deleting waits for a

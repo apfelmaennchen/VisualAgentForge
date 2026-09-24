@@ -23,7 +23,7 @@ from visual_agent_forge.backend.forge.tools.library.skill_loader_tool import (
     load_skill_resource,
 )
 from visual_agent_forge.backend.models.knowledge import ChunkModel
-from visual_agent_forge.backend.services.knowledge import knowledge_service
+from visual_agent_forge.backend.services.knowledge import embeddings
 from visual_agent_forge.backend.services.knowledge.knowledge_service import normalize_sub_path
 from visual_agent_forge.config import settings
 
@@ -67,7 +67,7 @@ def knowledge(workbench, monkeypatch):
     for folder in ("docs/2026", "docs_x", "other", ".hidden"):
         (project.knowledge_dir / folder).mkdir(parents=True, exist_ok=True)
     # the query is "closest" to the chunk at position 3 (docs_x/b.md)
-    monkeypatch.setattr(knowledge_service.KnowledgeService, "_get_embedding", lambda self, q: one_hot(3))
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: one_hot(3))
     return project
 
 
@@ -139,7 +139,7 @@ def test_keywords_find_chunks_the_vector_search_misses(knowledge, monkeypatch):
     """A question used to be searched as one phrase, so full text never
     matched; now its words are searched, and RRF combines both sides."""
     # the vector side points at the unrelated chunk (other/c.md)
-    monkeypatch.setattr(knowledge_service.KnowledgeService, "_get_embedding", lambda self, q: one_hot(4))
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: one_hot(4))
     result = run_tool(knowledge_search, knowledge, query="How much is the late fee?", limit=2)
     assert "Late payment costs a fee." in result, result
 

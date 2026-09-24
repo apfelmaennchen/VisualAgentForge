@@ -209,7 +209,7 @@ Status per area:
 |---|---|
 | Tools, `path_resolver`, tool executor | ✅ reviewed (see B) |
 | Config (`config.py`, project `.env`) | ✅ reviewed (one place, tested) |
-| Knowledge / RAG | partly: search and indexing reworked for the Knowledge UI; chunker and ingestor not reviewed |
+| Knowledge / RAG | ✅ reviewed (2026-09-24, see below) |
 | Sessions, turn history, DB services | partly: history reworked (incremental, `tool_calls`); `db_services.py` not reviewed |
 | Flows (executor, resolver, check) | built with tests in M1–M4; no separate review |
 | Agent / task / skill loaders | ✅ reviewed (2026-09-24, see below) |
@@ -218,7 +218,7 @@ Status per area:
 | Memory service | ✅ reviewed (2026-09-24, see below) |
 | API layer and frontend API clients | ✅ reviewed (2026-09-24, see below) |
 | Chat UI | open (see D.4) |
-| Launcher | open (German comments) |
+| Launcher | ✅ reviewed (2026-09-24, see below) |
 
 Job service review (2026-09-24):
 
@@ -295,6 +295,24 @@ API and client review (2026-09-24):
 - Removed: `GET /sessions/{id}/jobs` (duplicate of `GET /jobs?session_id=`),
   `GET /skills/{name}`, unused client methods, a probing `hasattr` chain
   in the tool schema endpoint; German comments translated.
+
+Launcher and knowledge review (2026-09-24):
+
+- Launcher: `--reload` watched the working directory (from the home
+  folder: every project's scripts), now only the package; the port comes
+  from `VAF_API_URL`; a failing server exits with its code, no traceback.
+  `--host ::` stays.
+- Chunker: nested lists duplicated their later items, HTML blocks and
+  block quotes were dropped, a heading with brackets or '=' counted as
+  code; large tables repeat their header row per piece; a heading is no
+  chunk of its own; offline (no tokenizer download) sizes are estimated
+  instead of failing every file.
+- Embeddings: one request per batch of 32 chunks instead of per chunk,
+  computed before the old chunks are replaced (`embeddings.py`, shared by
+  indexing and search).
+- `KnowledgeService` (a class holding only the DB session) became module
+  functions; indexing uses `KnowledgeIngestor` (one object per run: its
+  tokenizer is loaded once).
 
 Checklist per area:
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated, TypeVar
+from typing import Annotated, Any, TypeVar
 
 from pydantic import Field
 
@@ -21,7 +21,7 @@ from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.knowledge.knowledge_service import KnowledgeService
+from visual_agent_forge.backend.services.knowledge import knowledge_service
 from visual_agent_forge.config import settings
 
 SNIPPET_LENGTH = settings.DEFAULT_SNIPPET_LENGTH
@@ -32,13 +32,11 @@ IGNORED_FOLDERS = {"__pycache__", "node_modules", ".git", ".venv", ".idea", ".vs
 T = TypeVar("T")
 
 
-def with_knowledge(project: ProjectContext, action: Callable[[KnowledgeService], T]) -> T:
-    """Runs `action` with a KnowledgeService on its own DB session."""
-    if not project.db_path:
-        raise ValueError("The project has no database.")
+def with_knowledge(project: ProjectContext, action: Callable[[Any], T]) -> T:
+    """Runs `action(db)` on its own DB session (closed afterwards)."""
     db = get_session_by_path(project.db_path)
     try:
-        return action(KnowledgeService(db_session=db))
+        return action(db)
     finally:
         db.close()
 
@@ -106,7 +104,7 @@ def knowledge_search(
     if not str(query or "").strip():
         raise ValueError("The search query is empty.")
     count = clamp(limit, 1, MAX_RESULTS, 5)
-    rows = with_knowledge(_project, lambda s: s.search_hybrid(query=query, sub_path=sub_path, limit=count))
+    rows = with_knowledge(_project, lambda db: knowledge_service.search_hybrid(db, query=query, sub_path=sub_path, limit=count))
     if not rows:
         scope = f" in '{sub_path}'" if sub_path else ""
         return f"Nothing found in the knowledge base{scope} for this query."
