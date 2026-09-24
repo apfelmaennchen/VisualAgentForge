@@ -50,6 +50,25 @@ from visual_agent_forge.frontend.components.frontmatter_form import (
 # Views that use the inspector column for their own content
 VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills", "tasks", "agents")
 KNOWN_VIEWS = ("dashboard", "workbench", "flows", "agents", "tasks", "skills", "knowledge")
+# Below the dashboard, the sidebar in the order users grow into it: chat with
+# an agent and shape it, give it skills and knowledge, then let agents work
+# together in flows. (title, tooltip, [(label, icon, view)])
+SIDEBAR_GROUPS = (
+    ("Forge the Agents", "Talk to agents, shape your own and give them reusable tasks", (
+        ("Workbench", "build", "workbench"),
+        ("Agents", "smart_toy", "agents"),
+        ("Tasks", "assignment", "tasks"),
+    )),
+    ("Temper the Engine", "Give your agents procedures (skills) and documents (knowledge)", (
+        ("Skills", "extension", "skills"),
+        ("Knowledge", "menu_book", "knowledge"),
+    )),
+    ("Unleash the Crew", "Let several agents work together, step by step, also on a schedule", (
+        ("Flows", "account_tree", "flows"),
+    )),
+)
+# The very first start: just chat. Later the view used last opens again.
+FIRST_VIEW = "workbench"
 
 # Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
 # API client and job/flow-run store per project
@@ -261,21 +280,19 @@ async def main_dashboard():
                     waiting_badge.set_visibility(False)
                     waiting_badge.tooltip('Waiting for you: review steps and approvals')
 
-                def nav(label: str, icon: str, view: str, **target: Any) -> None:
-                    ui.button(label, icon=icon, on_click=lambda: switch_view(view, **target)).props(
+                def nav(label: str, icon: str, view: str) -> None:
+                    ui.button(label, icon=icon, on_click=lambda: switch_view(view)).props(
                         'flat align=left color=grey-9'
                     ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-                # Working: what runs every day
-                nav('Workbench', 'build', 'workbench')
-                nav('Flows', 'account_tree', 'flows')
-            ui.separator()
-            # Building: what agents and flows are made of
-            with ui.column().classes('w-full gap-1'):
-                nav('Agents', 'smart_toy', 'agents')
-                nav('Tasks', 'assignment', 'tasks')
-                nav('Skills', 'extension', 'skills')
-                nav('Knowledge', 'menu_book', 'knowledge')
+            # The way into AI step by step: forge an agent, temper it, unleash the crew
+            for title, hint, entries in SIDEBAR_GROUPS:
+                with ui.column().classes('w-full gap-1'):
+                    ui.label(title.upper()).classes(
+                        'text-[10px] font-bold text-slate-400 tracking-wider pl-3'
+                    ).tooltip(hint)
+                    for label, icon, view in entries:
+                        nav(label, icon, view)
 
             ui.separator()
 
@@ -428,9 +445,9 @@ async def main_dashboard():
     page_client.on_delete(lambda: bus.off("close_flow_result", handle_close_flow_result))
 
     # Initial view load: the view used last in this project, else the
-    # dashboard. After the bus handlers: views open their inspector at start.
+    # Workbench. After the bus handlers: views open their inspector at start.
     last_view = recall("last_view", bundle.project.id) if bundle else None
-    await switch_view(last_view if last_view in KNOWN_VIEWS else 'dashboard')
+    await switch_view(last_view if last_view in KNOWN_VIEWS else FIRST_VIEW)
 
 
 ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")

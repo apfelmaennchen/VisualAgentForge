@@ -43,6 +43,23 @@ repository, with example agents, tasks, skills and flows:
 └── .forge/                            # sessions, runs, index, work files
 ```
 
+## Step by step: forge, temper, unleash
+
+The sidebar is the way into VAF, in the order you will need it. The
+**Dashboard** on top shows what runs and what waits for you; below it:
+
+| Stage | Views | What you do |
+|---|---|---|
+| **Forge the Agents** | Workbench, [Agents](concepts/agents.md), [Tasks](concepts/tasks.md) | Chat with an agent, shape your own, turn a recurring request into a task |
+| **Temper the Engine** | [Skills](concepts/skills.md), [Knowledge](concepts/knowledge.md) | Give agents procedures and your documents |
+| **Unleash the Crew** | [Flows](concepts/flows.md) | Let several agents work together, step by step, also on a schedule |
+
+Start with the Workbench — the very first start opens it — and come back
+to the next stage when you need it. Agents, Tasks and Skills work alike:
+**Run** uses the thing (try an agent, run a task), **Edit** lets the
+builder agent `vaf_builder` write it with you; **→ … inspector** takes its
+answer into the inspector, where you save it.
+
 ## First chat
 
 *Workbench* is the chat. Pick an agent (e.g. `default_agent`) and ask. It
@@ -53,12 +70,6 @@ land in the session's work folder where the agent can read them. A 👁 next
 to the agent opens its file in the inspector on the right: model, tools,
 skills, system prompt.
 
-The sidebar has two groups: what you work with every day (Dashboard,
-Workbench, Flows) and what agents and flows are made of (Agents, Tasks,
-Skills, Knowledge). The Agents, Tasks and Skills views work alike: choose
-one, edit it in the inspector, try it in the chat below, or let an agent
-write it and take its answer over with **→ … inspector**.
-
 The input field takes several lines: Enter sends, Shift+Enter starts a new
 line. 📋 loads a **task as prompt**: choose a task from `tasks/`, fill in
 its inputs, and its prompt lands in the input field — the same prompt a
@@ -67,7 +78,7 @@ flow step would send, plus a line asking for the task's answer format
 enforced). Read or extend it, then send it to the agent you chose.
 
 After reloading the page (or a restart), VAF opens the view you used last
-in the project, not the dashboard.
+in the project.
 
 Ask about VAF itself too — agents with the `vaf_help` skill answer from
 this documentation.

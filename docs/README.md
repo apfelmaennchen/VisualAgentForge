@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Sidebar as a way in, step by step: Dashboard on top, then **Forge the
+  Agents** (Workbench, Agents, Tasks), **Temper the Engine** (Skills,
+  Knowledge), **Unleash the Crew** (Flows). The very first start opens
+  the Workbench. See [getting started](getting-started.md#step-by-step-forge-temper-unleash).
 - Agents, Tasks and Skills views: **Run / Edit** on the left like in Flows.
   Run uses the thing (run a task, try an agent or skill); Edit talks to a
   *Builder* (`vaf_builder` unless chosen otherwise) that writes it; in
