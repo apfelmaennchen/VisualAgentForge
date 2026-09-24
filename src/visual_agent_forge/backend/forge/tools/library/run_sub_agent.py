@@ -17,7 +17,7 @@ calling agent decides what it hands over and keeps its own context small.
   image_analyzer) could not open them otherwise.
 - Nesting is limited to MAX_DEPTH levels.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

@@ -21,7 +21,7 @@ Rules (relative to the project's workbench folder):
 - Paths are resolved (``..`` and symlinks included) before they are
   checked, so nothing outside the workbench can be reached.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

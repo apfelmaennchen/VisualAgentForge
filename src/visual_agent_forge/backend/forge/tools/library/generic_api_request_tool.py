@@ -10,7 +10,7 @@ included) in the project's .env. Without that list the key is not used.
 This keeps a prompt injection (e.g. text on a scraped web page) from
 sending secrets such as the SMTP password to a server of its choice.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

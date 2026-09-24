@@ -5,7 +5,7 @@ Downloads a file from an http(s) URL into the session folder
 (workbench/<session_id>/), with size and time limits. Existing files are
 never overwritten; a numbered name is used instead.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

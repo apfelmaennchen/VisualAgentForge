@@ -4,7 +4,7 @@ Visual Agent Forge - Base Step Handler & Execution Context
 Provides the execution context shared by all step handlers and the abstract
 base class for modular flow step handlers.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

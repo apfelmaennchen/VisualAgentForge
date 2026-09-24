@@ -17,7 +17,7 @@ Cancellation is cooperative: cancelling the job's asyncio task sets a
 (and while it waits for an approval). An Ollama call or a tool that is
 running finishes first.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

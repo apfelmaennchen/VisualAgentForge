@@ -4,7 +4,7 @@ Visual Agent Forge - Loop Step Handler
 Executes nested flow steps in a loop over an iterable target sequence.
 Supports sequential or parameter-controlled parallel execution via asyncio.Semaphore.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

@@ -5,7 +5,7 @@ Downloads a web page and extracts its main text as Markdown (trafilatura).
 The page is fetched with httpx, so only public hosts are reached, redirects
 included (see http_utils), and the download is size-limited.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

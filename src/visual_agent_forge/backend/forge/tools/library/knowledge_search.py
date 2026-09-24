@@ -5,7 +5,7 @@ Search the project's knowledge base (files in knowledge/, indexed with
 markitdown, the chunker and sqlite-vec): hybrid vector + full-text search,
 optionally limited to a sub-folder.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

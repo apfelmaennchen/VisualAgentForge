@@ -4,7 +4,7 @@ Visual Agent Forge - Knowledge Base Tool: Fetch Chunk
 Full text of one chunk found by knowledge_search, with the IDs of its
 neighbours for reading on.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

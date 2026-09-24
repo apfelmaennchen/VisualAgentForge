@@ -5,7 +5,7 @@ Finds public LinkedIn profiles through a DuckDuckGo "X-ray" query
 (site:linkedin.com/in/ + role, company/industry, location), without a
 LinkedIn login.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

@@ -8,7 +8,7 @@ tables as Markdown tables, so an agent sees an invoice's line items as a
 table, not as loose words. Scanned pages without a text layer are read
 with OCR.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

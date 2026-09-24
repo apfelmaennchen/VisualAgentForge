@@ -5,7 +5,7 @@ Data models for flow definitions (the YAML frontmatter of flows/*.md).
 Shared by the backend (loader/executor) and the frontend (editor
 validation); runtime state and stream events live in flow_runs.py.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 Review Status:  Under Review
 AI Provenance:  AI-Assisted

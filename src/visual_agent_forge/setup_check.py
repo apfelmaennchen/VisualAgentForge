@@ -10,7 +10,7 @@ The models come from the app settings: VAF_DEFAULT_MODEL (what agents with
 optional, VAF_DEFAULT_VISION_MODEL (`model: default-vision`, the image
 analyzer). Nothing is pulled without being asked: models are gigabytes.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

@@ -13,7 +13,7 @@ allow local services with ALLOW_PRIVATE_HOSTS=<host, host> in its .env.
 (A DNS server that answers differently for the check and the request is
 not covered; this is a guard against injected URLs, not a sandbox.)
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

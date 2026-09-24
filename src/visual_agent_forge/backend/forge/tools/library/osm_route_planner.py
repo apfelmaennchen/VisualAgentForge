@@ -6,7 +6,7 @@ bike or on foot, using the OSRM servers of FOSSGIS (routing.openstreetmap.de),
 which provide a separate profile per mode. (The OSRM demo server only
 knows cars, so bike and foot routes there were silently car routes.)
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

@@ -4,7 +4,7 @@ Visual Agent Forge - Condition Step Handler
 Evaluates a condition on earlier results and runs the 'then' or 'else'
 branch.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

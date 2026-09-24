@@ -13,7 +13,7 @@ session folders or the knowledge folder.
   SMTP_PASSWORD, optional SMTP_PORT (587), SMTP_USE_TLS (true),
   SMTP_USE_SSL (false) and SMTP_SENDER_EMAIL (default: SMTP_USER).
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

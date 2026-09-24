@@ -5,7 +5,7 @@ Provides the core ReAct (Reason & Act) orchestrator for handling iterative model
 reasoning, tool invocation loops, reasoning trace sanitization, and structured JSON
 output formatting via Ollama integration.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 Review Status:  Under Review
 AI Provenance:  AI-Assisted (Refactored, documented, and verified manually)

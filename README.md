@@ -7,7 +7,7 @@ Nothing important happens without your OK.
 
 ![Local first](https://img.shields.io/badge/runs%20on-Ollama-black)
 ![Files](https://img.shields.io/badge/config-Markdown%20%2B%20git-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
+![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
 You have pulled a few good models. Chatting with them is nice, but the real
 work is still the same: research briefs, proposals from tenders, weekly
@@ -297,4 +297,10 @@ the knowledge index.
 
 ## License
 
-MIT, see [`LICENSE.txt`](LICENSE.txt).
+Copyright (C) 2026 Stefan Förster.
+
+GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later), see
+[`LICENSE.txt`](LICENSE.txt). In short: you may use, change and share VAF.
+If you pass it on, or let others use a changed version over a network, you
+make its source available to them under the same licence. VAF's PDF
+support (PyMuPDF) is licensed under the AGPL as well.

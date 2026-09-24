@@ -3,7 +3,7 @@ Visual Agent Forge - Date and Time Tool
 =======================================
 Current local date and time of the machine VAF runs on.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

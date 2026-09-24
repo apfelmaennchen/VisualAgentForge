@@ -15,7 +15,7 @@ a broken or hanging script away from the server (timeout, crash, memory),
 and its environment holds only a few system variables plus the project's
 .env, not the rest of VAF's environment (e.g. VAF_API_KEY).
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

@@ -7,7 +7,7 @@ stream their state via SSE.
 
 The addressable flow id is the flow file name without .md / .flow.md.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 Review Status:  Under Review
 AI Provenance:  AI-Assisted

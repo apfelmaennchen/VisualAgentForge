@@ -6,7 +6,7 @@ by all agents of the session, or private to the storing agent. Sub-agents
 use their caller's session (like for files, see path_resolver), so a fact
 the caller shared is theirs to read and vice versa.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

@@ -5,7 +5,7 @@ Let an agent load its SKILL.md profiles and their files on demand.
 Only skills assigned to the agent (frontmatter `skills`, '*' = all) can be
 loaded; the list is passed in by the agent factory as `_allowed_skills`.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

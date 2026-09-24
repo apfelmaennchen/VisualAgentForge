@@ -15,7 +15,7 @@ create folders, move, flag and delete emails over IMAP.
 - Credentials come from the project configuration: IMAP_SERVER, IMAP_USER,
   IMAP_PASSWORD, optional IMAP_PORT and IMAP_USE_SSL (default true).
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

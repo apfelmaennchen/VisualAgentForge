@@ -6,7 +6,7 @@ Python AST and only numbers, arithmetic operators and a small set of math
 functions are evaluated (no eval, no names, no attributes). Huge numbers
 (e.g. 9**9**9) are refused instead of blocking the worker.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

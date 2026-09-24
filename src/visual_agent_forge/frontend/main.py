@@ -3,7 +3,7 @@ from typing import Any
 
 # Loads ~/.env and ~/VisualAgentForge/.env into the process environment
 # (see config.py) before anything else reads settings
-from visual_agent_forge import APP_VERSION
+from visual_agent_forge import APP_VERSION, SOURCE_URL
 from visual_agent_forge.config import settings
 
 settings.VAF_DIR.mkdir(parents=True, exist_ok=True)
@@ -283,7 +283,10 @@ async def main_dashboard():
 
             ui.separator()
 
-        ui.label(f'v{APP_VERSION}').classes('text-xs text-slate-400 text-center w-full')
+        # The AGPL asks that people using VAF over a network can get its source
+        ui.link(f'v{APP_VERSION} · source', SOURCE_URL, new_tab=True).classes(
+            'text-xs text-slate-400 text-center w-full no-underline hover:text-slate-600'
+        ).tooltip('Visual Agent Forge is free software (AGPL-3.0-or-later): its source code')
 
     # Ollama down or configured models missing: a banner with Pull buttons.
     # Loaded after the page is shown (an unreachable Ollama host takes seconds).

@@ -3,7 +3,7 @@ Visual Agent Forge - Human-in-the-Loop Step Handler
 ===================================================
 Stops the run at a HITL step until a human has answered.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

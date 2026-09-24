@@ -5,7 +5,7 @@ Loads and parses Flow configuration files (.md files with YAML frontmatter)
 into validated FlowConfig schemas. Supports inline script extraction via explicit
 tags or function name inference, with pre-execution AST syntax validation.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

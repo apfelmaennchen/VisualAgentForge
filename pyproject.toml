@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Local-first AI co-worker for repeatable knowledge work: agents, tasks, skills and flows as Markdown files, running on Ollama"
 readme = "README.md"
 requires-python = ">=3.12"
-license = "MIT"
+license = "AGPL-3.0-or-later"
 license-files = ["LICENSE.txt"]
 authors = [{ name = "Stefan Förster", email = "sof@gmx.de" }]
 keywords = ["ollama", "llm", "agents", "local-first", "workflow", "rag", "nicegui", "fastapi"]

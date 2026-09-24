@@ -25,7 +25,7 @@ Tool approvals: nobody can approve from the UI (another process). In a
 terminal the CLI asks; unattended (no terminal) sensitive tools are
 rejected at once, unless the agent lists them in `auto_approve`.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

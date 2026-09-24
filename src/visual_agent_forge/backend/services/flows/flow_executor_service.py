@@ -6,7 +6,7 @@ dispatches each step to its handler (via the step runner) and keeps the
 FlowRunState up to date. The executor knows nothing about HTTP, SSE or
 persistence; those are attached through a FlowRunListener.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

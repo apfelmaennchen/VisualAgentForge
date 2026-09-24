@@ -3,7 +3,7 @@ Visual Agent Forge - Knowledge Base Tool: Context Window
 =======================================================
 A run of neighbouring chunks around one chunk, for more context.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

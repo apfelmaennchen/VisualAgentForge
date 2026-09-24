@@ -9,7 +9,7 @@ Resolves input parameters and Jinja2 expressions for flow steps.
 - Undefined variables and attributes raise (StrictUndefined), so a typo
   fails the step visibly instead of passing the raw template on.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

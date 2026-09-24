@@ -5,7 +5,7 @@ Turns place names, addresses and landmarks into coordinates with address
 details, using OpenStreetMap Nominatim. Nominatim's usage policy allows at
 most one request per second; calls are spaced accordingly.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

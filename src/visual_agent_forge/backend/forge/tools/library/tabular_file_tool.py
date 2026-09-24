@@ -17,7 +17,7 @@ How files are treated:
   get a changed copy in the session folder, the original stays untouched.
 - Rows are numbered from 0 in the order shown by analyze_tabular_file.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

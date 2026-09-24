@@ -4,7 +4,7 @@ Visual Agent Forge - OCR Image Tool
 Extracts text from images (screenshots, scans, receipts, diagrams) in the
 session folders or the knowledge folder, using RapidOCR (ONNX, local).
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 

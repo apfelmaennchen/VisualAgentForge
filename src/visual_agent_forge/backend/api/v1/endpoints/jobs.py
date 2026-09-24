@@ -4,7 +4,7 @@ Visual Agent Forge - Agent Execution Router & Worker
 Starts agent jobs (the worker is in services/job_service.py), lists and
 cancels them, streams their steps (SSE) and takes approval decisions.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 
