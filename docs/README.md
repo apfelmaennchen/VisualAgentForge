@@ -45,6 +45,10 @@ Newest first. Details are in the pages above and in the git log.
   `qwen3-embedding:0.6b`) takes one *Rebuild* instead of mixing vectors.
   **Rebuild the index once after updating.** The log shows per file how
   long converting and embedding took. See [knowledge](concepts/knowledge.md).
+- `analyze_pdf_file` returns pages as Markdown too (headings, tables as
+  Markdown tables: an invoice's line items stay rows), with PyMuPDF
+  instead of pypdf. `VAF_DEFAULT_EMBEDDINGS_DIM` is gone: the vector size
+  comes from the embeddings model.
 - README brought up to date (sub-flows, tool budget, offline knowledge
   indexing, dashboard; the roadmap outlook). The sidebar, the API docs and
   the dashboard now all show the installed package version (the sidebar

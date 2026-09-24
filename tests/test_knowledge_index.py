@@ -35,7 +35,7 @@ from visual_agent_forge.schemas.knowledge import (
     SearchHit,
 )
 
-DIM = settings.DEFAULT_EMBEDDINGS_DIM
+DIM = 2560  # as qwen3-embedding:4b
 
 
 def one_hot(index: int) -> list[float]:

@@ -78,6 +78,25 @@ def test_wrong_type_and_broken_files(pdfs):
     assert result.is_error
 
 
+def test_pages_come_as_markdown(pdfs):
+    import pymupdf
+
+    path = pdfs.root / "s1" / "child" / "invoice.pdf"
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((72, 72), "Invoice 2026-17", fontsize=22)
+        page.insert_text((72, 110), "Thank you for your order. " * 3, fontsize=10)
+        for row, cells in enumerate((("Item", "Price"), ("Workshop", "900"))):
+            for col, cell in enumerate(cells):
+                rect = pymupdf.Rect(72 + col * 120, 150 + row * 20, 192 + col * 120, 170 + row * 20)
+                page.draw_rect(rect)
+                page.insert_textbox(rect + (3, 3, 0, 0), cell, fontsize=10)
+        doc.save(path)
+    result = run_tool(analyze_pdf_file, pdfs.project, file_path="invoice.pdf", pages=[1])
+    assert "# Invoice 2026-17" in result  # the heading, by its font size
+    assert "|Workshop|900|" in result.replace(" ", "")  # line items as a table, not loose words
+
+
 def test_encrypted_pdf(pdfs):
     import pymupdf
 
@@ -87,6 +106,14 @@ def test_encrypted_pdf(pdfs):
         doc.save(path, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="secret", owner_pw="owner")
     result = run_tool(analyze_pdf_file, pdfs.project, file_path="locked.pdf")
     assert result.is_error and "password protected" in result
+
+    # Encrypted with an empty user password (print/copy restrictions only): readable
+    open_path = pdfs.root / "s1" / "child" / "restricted.pdf"
+    with pymupdf.open() as doc:
+        doc.new_page().insert_text((72, 72), LONG.format(n=1))
+        doc.save(open_path, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="", owner_pw="owner")
+    readable = run_tool(analyze_pdf_file, pdfs.project, file_path="restricted.pdf")
+    assert not readable.is_error and "page 1 with" in readable
 
 
 def test_scanned_page_uses_ocr(pdfs, monkeypatch):

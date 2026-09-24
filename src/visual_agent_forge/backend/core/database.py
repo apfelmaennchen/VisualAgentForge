@@ -32,11 +32,10 @@ def load_sqlite_extensions(dbapi_connection, connection_record):
         dbapi_connection.enable_load_extension(False)
 
 
-def init_virtual_tables(
-    db_session: Session,
-    embedding_dim: int = settings.DEFAULT_EMBEDDINGS_DIM,
-) -> None:
-    """Initializes FTS5 and sqlite-vec virtual tables if they do not exist."""
+def init_virtual_tables(db_session: Session) -> None:
+    """Initializes the full-text table if it does not exist. The vector
+    table follows when the first file is indexed: its size is the size of
+    the embeddings model's vectors (knowledge/vector_index.py)."""
     conn = db_session.connection()
 
     # Full-Text Search Table
@@ -48,13 +47,9 @@ def init_virtual_tables(
     """)
     )
 
-    create_vector_table(conn, embedding_dim)
-
 
 def create_vector_table(conn: Any, dim: int) -> None:
-    """The sqlite-vec table of the chunk vectors, if it does not exist. Its
-    size is set again for the embeddings model's vectors when the first file
-    is indexed (knowledge/vector_index.py)."""
+    """The sqlite-vec table of the chunk vectors, for vectors of `dim` values."""
     conn.execute(
         text(f"""
             CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks USING vec0(

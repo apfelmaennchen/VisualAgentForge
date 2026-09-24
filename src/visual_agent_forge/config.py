@@ -86,7 +86,6 @@ class Settings(BaseSettings):
     DEFAULT_VISION_MODEL: str = "gemma4:12b"  # agents with `model: default-vision`
     DEFAULT_MAX_TOOL_TURNS: int = 10
     DEFAULT_EMBEDDINGS_MODEL: str = "qwen3-embedding:4b"
-    DEFAULT_EMBEDDINGS_DIM: int = 2560
     DEFAULT_CHUNK_TOKENS: int = 400
     DEFAULT_CHUNK_MAX_TOKENS: int = 500
     DEFAULT_SNIPPET_LENGTH: int = 300

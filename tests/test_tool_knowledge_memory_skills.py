@@ -27,7 +27,7 @@ from visual_agent_forge.backend.services.knowledge import embeddings, vector_ind
 from visual_agent_forge.backend.services.knowledge.knowledge_service import normalize_sub_path
 from visual_agent_forge.config import settings
 
-DIM = settings.DEFAULT_EMBEDDINGS_DIM
+DIM = 2560  # as qwen3-embedding:4b
 
 
 def one_hot(index: int) -> list[float]:

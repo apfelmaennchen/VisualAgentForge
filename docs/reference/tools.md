@@ -218,7 +218,7 @@ Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into th
 
 ### `analyze_pdf_file`
 
-Reads a PDF file from the session's work folder or the knowledge folder. Without 'pages' it returns an overview (page count, title, author) and the first pages; with 'pages' it returns those pages (max. 10 per call).
+Reads a PDF file from the session's work folder or the knowledge folder. Without 'pages' it returns an overview (page count, title, author) and the first pages; with 'pages' it returns those pages (max. 10 per call). Pages come as Markdown: headings as #, tables as Markdown tables.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

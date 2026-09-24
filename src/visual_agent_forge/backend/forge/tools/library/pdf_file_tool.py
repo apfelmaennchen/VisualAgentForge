@@ -2,8 +2,11 @@
 Visual Agent Forge - PDF Tool
 =============================
 Reads PDF files from the session folders or the knowledge folder: an
-overview with the first pages, or selected pages. Scanned pages without a
-text layer are read with OCR.
+overview with the first pages, or selected pages. Pages come as Markdown
+(pymupdf4llm, like the knowledge index): headings by font size, ruled
+tables as Markdown tables, so an agent sees an invoice's line items as a
+table, not as loose words. Scanned pages without a text layer are read
+with OCR.
 
 License:        SPDX-License-Identifier: MIT
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -15,8 +18,9 @@ import re
 from pathlib import Path
 from typing import Annotated
 
+import pymupdf
 from pydantic import Field
-from pypdf import PdfReader
+from pymupdf4llm.helpers.pymupdf_rag import IdentifyHeaders, to_markdown
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.tools.path_resolver import (
@@ -53,13 +57,29 @@ def parse_pages(pages: list[int] | list[str] | str | int | None) -> list[int]:
     return result
 
 
-def _page_text(reader: PdfReader, page_index: int, pdf_path: Path) -> str:
-    """Text of one page; OCR for scanned or image-only pages."""
+def _pages_text(doc: pymupdf.Document, numbers: list[int], pdf_path: Path) -> dict[int, str]:
+    """Markdown of the pages `numbers` (1-based, in range). Heading sizes
+    are taken from these pages only: a call must not read a whole book."""
     try:
-        native_text = (reader.pages[page_index].extract_text() or "").strip()
-    except Exception as exc:  # broken page streams should not fail the whole call
-        logger.warning(f"PDF text extraction failed on page {page_index + 1}: {exc}")
-        native_text = ""
+        headers = IdentifyHeaders(doc, pages=[n - 1 for n in numbers])
+    except Exception:
+        headers = None
+    return {n: _page_text(doc, n - 1, pdf_path, headers) for n in numbers}
+
+
+def _page_text(doc: pymupdf.Document, page_index: int, pdf_path: Path, headers: object) -> str:
+    """Markdown of one page; plain text if that fails; OCR for scanned or
+    image-only pages."""
+    try:
+        native_text = to_markdown(
+            doc, pages=[page_index], hdr_info=headers, show_progress=False, ignore_images=True
+        ).strip()
+    except Exception as exc:  # a page it cannot lay out still has text
+        logger.warning(f"PDF Markdown failed on page {page_index + 1}: {exc}")
+        try:
+            native_text = doc[page_index].get_text().strip()
+        except Exception:  # broken page streams should not fail the whole call
+            native_text = ""
     if len(native_text) >= MIN_TEXT_THRESHOLD_CHARS:
         return _truncate(native_text)
 
@@ -79,17 +99,17 @@ def _truncate(text: str) -> str:
     return text
 
 
-def _open(path: Path) -> PdfReader:
-    reader = PdfReader(path)
-    if reader.is_encrypted:
-        # Many PDFs are "encrypted" with an empty user password (print/copy
-        # restrictions only); anything else cannot be read.
-        try:
-            if not reader.decrypt(""):
-                raise ValueError
-        except Exception:
-            raise ValueError(f"PDF '{path.name}' is password protected.") from None
-    return reader
+def _open(path: Path) -> pymupdf.Document:
+    try:
+        doc = pymupdf.open(path, filetype="pdf")
+    except Exception as exc:
+        raise ValueError(f"'{path.name}' is not a readable PDF: {exc}") from None
+    # Many PDFs are "encrypted" with an empty user password (print/copy
+    # restrictions only); anything else cannot be read.
+    if doc.needs_pass and not doc.authenticate(""):
+        doc.close()
+        raise ValueError(f"PDF '{path.name}' is password protected.")
+    return doc
 
 
 @ollama_tool(
@@ -98,7 +118,8 @@ def _open(path: Path) -> PdfReader:
     description=(
         "Reads a PDF file from the session's work folder or the knowledge folder. "
         "Without 'pages' it returns an overview (page count, title, author) and the "
-        "first pages; with 'pages' it returns those pages (max. 10 per call)."
+        "first pages; with 'pages' it returns those pages (max. 10 per call). Pages come "
+        "as Markdown: headings as #, tables as Markdown tables."
     ),
 )
 def analyze_pdf_file(
@@ -114,18 +135,22 @@ def analyze_pdf_file(
     ] = None,
 ) -> str:
     path = resolve_input_path(_project, _session_id, file_path, extensions={".pdf"})
-    reader = _open(path)
-    total_pages = len(reader.pages)
+    with _open(path) as doc:
+        return _read(_project, doc, path, parse_pages(pages))
+
+
+def _read(project: ProjectContext, doc: pymupdf.Document, path: Path, requested: list[int]) -> str:
+    total_pages = doc.page_count
     if total_pages == 0:
         raise ValueError(f"PDF '{path.name}' contains no pages.")
 
-    requested = parse_pages(pages)
     if requested:
         selected = requested[:MAX_PAGES_PER_CALL]
+        texts = _pages_text(doc, [n for n in selected if 1 <= n <= total_pages], path)
         parts = []
         for number in selected:
-            if 1 <= number <= total_pages:
-                parts.append(f"--- PAGE {number} ---\n{_page_text(reader, number - 1, path)}")
+            if number in texts:
+                parts.append(f"--- PAGE {number} ---\n{texts[number]}")
             else:
                 parts.append(f"--- PAGE {number} ---\n[Page out of range (1-{total_pages})]")
         note = ""
@@ -134,15 +159,16 @@ def analyze_pdf_file(
             note = f"\n\nNote: only {MAX_PAGES_PER_CALL} pages per call; call again for pages {rest[0]}-{rest[-1]}."
         return f"Pages {', '.join(map(str, selected))} of '{path.name}' ({total_pages} pages):\n\n" + "\n\n".join(parts) + note
 
-    meta = reader.metadata or {}
-    title = getattr(meta, "title", None) or "N/A"
-    author = getattr(meta, "author", None) or "N/A"
+    meta = doc.metadata or {}
+    title = meta.get("title") or "N/A"
+    author = meta.get("author") or "N/A"
     preview_count = min(total_pages, MAX_PREVIEW_PAGES)
-    preview = [f"--- PAGE {i + 1} ---\n{_page_text(reader, i, path)}" for i in range(preview_count)]
+    texts = _pages_text(doc, list(range(1, preview_count + 1)), path)
+    preview = [f"--- PAGE {n} ---\n{text}" for n, text in texts.items()]
     size_mb = path.stat().st_size / (1024 * 1024)
     return (
         f"PDF file: '{path.name}'\n"
-        f"• Location: {display_path(_project, path)}\n"
+        f"• Location: {display_path(project, path)}\n"
         f"• Size: {size_mb:.2f} MB\n"
         f"• Pages: {total_pages}\n"
         f"• Title: {title}\n"
