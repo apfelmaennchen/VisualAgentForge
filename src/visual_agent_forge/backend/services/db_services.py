@@ -247,7 +247,8 @@ def close_partial_turn(
 ) -> list[dict[str, Any]]:
     """Closes a turn that did not finish (cancelled, error, interrupted): its
     steps so far plus a notice step. Returns the saved steps."""
-    closed = [s for s in steps if s.get("type") != "notice"]
+    # An earlier end-of-turn notice is replaced; a tool-limit notice stays
+    closed = [s for s in steps if s.get("type") != "notice" or s.get("status") == "limit"]
     closed.append({"type": "notice", "status": status, "content": turn_notice(status, closed, error)})
     db.execute(
         update(SessionMessage)

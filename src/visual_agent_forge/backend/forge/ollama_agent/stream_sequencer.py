@@ -31,6 +31,11 @@ class StreamSequencer:
             self._flush_thinking()
             self._current_synthesis += content_delta
 
+        # A notice for the user (e.g. the tool limit was reached)
+        notice = getattr(event, "notice", None)
+        if notice:
+            self.add_step({"type": "notice", "status": "limit", "content": notice})
+
         # 3. Handle phase completions
         phase_type = getattr(event, "phase_type", None)
         phase_completed = getattr(event, "phase_completed", None)

@@ -194,9 +194,11 @@ vaf knowledge reindex [--project P] [--folder F]
 - ✅ Object/list arguments sent as JSON strings are decoded (qwen).
 - ✅ Incremental turn history (a stopped or crashed turn keeps its steps)
   and the append-only `tool_calls` log (`vaf tool-calls`).
-- Turn limits: what happens when a model hits `max_tool_turns` or loops on
-  the same tool call (a summary answer instead of an error, a hint in the
-  chat, per-model defaults). Touches the ReAct orchestrator: with tests.
+- ✅ Turn limits: `max_tool_turns` counts tool rounds (the default applies
+  to agent files without it); reaching the limit shows a notice and the
+  model answers without tools (never blank); an identical call right after
+  itself is not run again, two such rounds end the loop
+  (`tests/test_turn_limits.py`). Open: per-model defaults.
 
 ### D3. Offline mode (data protection)
 

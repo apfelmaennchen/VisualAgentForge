@@ -94,8 +94,18 @@ class StepContentLive(BaseModel):
     content: str
 
 
+class StepNotice(BaseModel):
+    """A note for the user within a turn: the tool limit was reached
+    ("limit"), or how an unfinished turn ended (cancelled, error,
+    interrupted; written into the history)."""
+
+    type: Literal["notice"] = "notice"
+    status: str
+    content: str
+
+
 Step = Annotated[
-    StepThinking | StepThinkingLive | StepTool | StepApproval | StepContent | StepContentLive,
+    StepThinking | StepThinkingLive | StepTool | StepApproval | StepContent | StepContentLive | StepNotice,
     Field(discriminator="type"),
 ]
 

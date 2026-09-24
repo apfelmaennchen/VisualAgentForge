@@ -140,3 +140,5 @@ class StreamEvent(BaseModel):
     thinking_delta: str = ""
     tool_call: dict[str, Any] | None = None
     phase_completed: PhaseTelemetry | None = None
+    # Shown to the user as a notice step (e.g. the tool limit was reached)
+    notice: str | None = None

@@ -241,7 +241,7 @@ class AgentInspectorEditor:
                 'key': 'max_tool_turns',
                 'label': 'Max Tool Turns',
                 'type': 'number',
-                'min': 1,
+                'min': 0,
                 'max': 50,
                 'step': 1
             },

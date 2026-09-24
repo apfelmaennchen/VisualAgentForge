@@ -19,7 +19,7 @@ prompt. Chats, tasks and flow steps run on an agent.
 ---
 name: "mail_assistant"             # lower case, underscores; the file name
 model: "default"                   # "default", "default-vision" or an Ollama model
-max_tool_turns: 8                  # tool calls per answer before it must answer
+max_tool_turns: 8                  # rounds of tool calls per answer (default 10); 0 = no tools
 tools:                             # only what the job needs
   - "imap_read_emails"
   - "imap_move_email"

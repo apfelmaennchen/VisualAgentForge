@@ -12,6 +12,7 @@ AI Provenance:  AI-Assisted (Refactored, documented, and verified manually)
 """
 
 import copy
+import json
 import re
 import time
 from collections.abc import Generator
@@ -37,6 +38,27 @@ from visual_agent_forge.backend.schemas.agents import OllamaOptionsSchema
 
 # Execution payload return strategies
 ReturnMode = Literal["full_context", "history_only", "final_message"]
+
+BUDGET_ANNOUNCEMENT = (
+    "[SYSTEM ANNOUNCEMENT: Tool budget exhausted. Synthesize your final response immediately "
+    "using the data above.]"
+)
+# Rounds in a row that only repeated the previous call before the turn is
+# wrapped up: the model is stuck, more rounds only burn the budget
+MAX_REPEAT_ROUNDS = 2
+
+
+def limit_notice(rounds: int, repeated: bool) -> str:
+    if repeated:
+        return (f"The agent repeated the same tool call and was stopped after {rounds} tool rounds; "
+                "it answered with what it had.")
+    return (f"Tool limit reached: {rounds} tool rounds (max_tool_turns). The agent answered with what "
+            "it had; raise max_tool_turns in the agent if it needs more.")
+
+
+def empty_answer_text(rounds: int) -> str:
+    return (f"(No answer: the tool limit was reached after {rounds} tool rounds before the agent "
+            "had a result.)")
 
 
 class ReActOrchestrator:
@@ -287,15 +309,24 @@ class ReActOrchestrator:
             working_messages.insert(0, {"role": "system", "content": self.system_instructions})
 
         loop_count = 0
+        tool_rounds = 0  # rounds in which tools ran
+        repeat_rounds = 0  # rounds in a row that only repeated the previous call
+        last_call: tuple[str, str] | None = None
+        wrap_up = False  # the next step answers without tools
 
         # =========================================================================
         # PHASE 1: REASONING & TOOL EXECUTION LOOP
+        # max_tool_turns counts the rounds with tool calls (the answering step
+        # used to be one of them, so max_tool_turns: 1 allowed no tool at
+        # all). Only if the model asks for tools once more after the last
+        # round is the limit reached: the user is told, and a final step
+        # without tools makes the model answer.
         # =========================================================================
-        while loop_count < self.max_tool_turns:
+        while True:
             loop_count += 1
             detected_tool_calls = []
-            is_final_budget_turn = (loop_count == self.max_tool_turns)
-            phase_name = f"Reasoning Step {loop_count} ({loop_count}/{self.max_tool_turns})"
+            is_final_budget_turn = wrap_up
+            phase_name = f"Reasoning Step {loop_count} (tool rounds {tool_rounds}/{self.max_tool_turns})"
 
             current_text_chunks: list[str] = []
             current_thinking_chunks: list[str] = []
@@ -304,13 +335,11 @@ class ReActOrchestrator:
             first_token_time: float | None = None
 
             if is_final_budget_turn:
-                working_messages.append({
-                    "role": "user",
-                    "content": "[SYSTEM ANNOUNCEMENT: Tool budget exhausted. Synthesize your final response immediately using the data above.]"
-                })
+                working_messages.append({"role": "user", "content": BUDGET_ANNOUNCEMENT})
                 active_tools = None
             else:
-                active_tools = active_tools_schemas
+                # max_tool_turns: 0 = an agent that only answers
+                active_tools = active_tools_schemas if self.max_tool_turns > 0 else None
 
             # ALWAYS pass working_messages intact during intermediate tool turns.
             # Thinking MUST be preserved mid-loop for Gemma 4 / Qwen 3.6 tool execution.
@@ -411,6 +440,12 @@ class ReActOrchestrator:
             current_text = "".join(current_text_chunks)
             current_thinking = "".join(current_thinking_chunks)
 
+            if is_final_budget_turn and not current_text.strip() and not self.response_format:
+                # Some models answer the budget announcement with nothing (or
+                # with a tool call they can no longer make): never a blank answer
+                current_text = empty_answer_text(tool_rounds)
+                yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, content_delta=current_text)
+
             assistant_msg: dict[str, Any] = {
                 "role": "assistant",
                 "content": current_text if not self.response_format else "",
@@ -419,10 +454,19 @@ class ReActOrchestrator:
             if current_thinking:
                 assistant_msg["thinking"] = current_thinking
 
+            if detected_tool_calls and not is_final_budget_turn and tool_rounds >= self.max_tool_turns:
+                # Budget used up and the model still wants tools: not run
+                wrap_up = True
+                yield StreamEvent(phase_type=PhaseType.AGENT_REASONING,
+                                  notice=limit_notice(tool_rounds, repeated=False))
+                continue
+
             # Execute tool invocations if requested by model
             if detected_tool_calls and not is_final_budget_turn:
                 assistant_msg["tool_calls"] = detected_tool_calls
                 working_messages.append(assistant_msg)
+                tool_rounds += 1
+                only_repeats = True
 
                 for call in detected_tool_calls:
                     func_info = call.get("function", {})
@@ -431,9 +475,24 @@ class ReActOrchestrator:
 
                     exec_start = time.perf_counter()
 
+                    # The same call as the one just before (same tool, same
+                    # arguments): not run again, the model is told so. A call
+                    # repeated after another one runs (a list re-read after a
+                    # move is legitimate).
+                    signature = (tool_name, json.dumps(tool_args, sort_keys=True, default=str))
+                    repeated = signature == last_call
+                    last_call = signature
+                    only_repeats = only_repeats and repeated
+
                     # Execute the tool via provided ToolExecutor
                     try:
-                        if self.tool_executor:
+                        if repeated:
+                            tool_result = ToolResult.error(
+                                f"Not run again: this is the same call of {tool_name} with the same "
+                                "arguments as just before; its result is above. Use it, change the "
+                                "arguments, or give your answer."
+                            )
+                        elif self.tool_executor:
                             tool_result = self.tool_executor.execute(
                                 tool_name,
                                 tool_args,
@@ -465,6 +524,11 @@ class ReActOrchestrator:
                         phase_completed=exec_telemetry,
                     )
 
+                repeat_rounds = repeat_rounds + 1 if only_repeats else 0
+                if repeat_rounds >= MAX_REPEAT_ROUNDS:
+                    wrap_up = True
+                    yield StreamEvent(phase_type=PhaseType.AGENT_REASONING,
+                                      notice=limit_notice(tool_rounds, repeated=True))
                 # Continue Phase 1 loop with updated tool result messages
                 continue
 

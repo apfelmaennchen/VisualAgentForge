@@ -20,6 +20,15 @@ Files live in `agents/` (directly, not in sub-folders); the file name without `.
 name. The whole text below the frontmatter is the system prompt.
 `default_agent` is the fallback and cannot be deleted.
 
+**Tool rounds (`max_tool_turns`, default 10):** how many times in one
+answer the agent may call tools (one round can hold several calls). If
+it still wants tools after the last round, the chat shows *Tool limit
+reached* and the agent has to answer with what it has. `0` makes an
+agent that only answers. A call repeated right after itself (same tool,
+same arguments) is not run again; the agent is told to use the result it
+already has, and after two such rounds it has to answer. Loops of small
+models end this way instead of using up the whole budget.
+
 ## When to use it
 
 - A job with its own tools and rules: a mail assistant that may move but

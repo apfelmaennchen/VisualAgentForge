@@ -33,7 +33,9 @@ class AgentConfig(BaseModel):
     """Full representation of an Agent."""
     name: str
     model: str = Field(default="default", validate_default=True)  # alias, see resolve_model
-    max_tool_turns: int = 1
+    # Rounds of tool calls per turn; an agent file without it gets the default
+    # (it used to be 1, which with the old counting allowed no tool at all)
+    max_tool_turns: int = Field(default_factory=lambda: settings.DEFAULT_MAX_TOOL_TURNS, ge=0)
     tools: List[str] = Field(default_factory=list)
     skills: List[str] = Field(default_factory=list)  # skills/ this agent may load ('*' = all)
     approval_required: List[str] = Field(

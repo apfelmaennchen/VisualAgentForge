@@ -35,6 +35,13 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Tool limits: `max_tool_turns` now counts the rounds with tool calls (it
+  counted the answer too, so `max_tool_turns: 1` allowed no tool at all,
+  and an agent file without the field got 1 instead of the default 10).
+  When an agent wants more tools than allowed, the chat shows *Tool limit
+  reached* and the agent answers with what it has (never a blank answer);
+  a tool call repeated right after itself is not run again, and a model
+  stuck repeating it is made to answer. See [agents](concepts/agents.md).
 - Chat: the live view of a running job is the same component as in the
   flow run view (no visible change); after switching the project no stray
   "Ollama" warning from the previous page any more.
