@@ -41,7 +41,7 @@ Every tool with its parameters, approval rule and settings:
 | Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_chunk`, `knowledge_fetch_context_window` |
 | Web | `websearch`, `scrape_website`, `xray_search_linkedin`, `generic_api_request` |
 | Places | `geocode_search`, `route_planner` (OpenStreetMap) |
-| Agent helpers | `run_sub_agent`, `load_skill_profile`, `load_skill_resource`, `memory_store_fact`, `memory_retrieve_fact`, `memory_list_keys`, `session_history_search`, `session_history_read`, `calculator`, `get_current_datetime` |
+| Agent helpers | `run_sub_agent`, `load_skill_profile`, `load_skill_resource`, `memory_store_fact`, `memory_retrieve_fact`, `memory_list_keys`, `memory_delete_fact`, `session_history_search`, `session_history_read`, `calculator`, `get_current_datetime` |
 
 The session history tools reach back in the conversation: the model gets
 only the last turns (`VAF_HISTORY_TURNS`, see [agents](agents.md)), and
@@ -50,10 +50,13 @@ only the last turns (`VAF_HISTORY_TURNS`, see [agents](agents.md)), and
 answer); `session_history_read` shows a turn in full, with its tool
 results. Both read only the agent's own session.
 
-The memory tools keep facts per session: shared ones every agent of the
-session can read, private ones only the agent that stored them. A
-sub-agent uses its caller's session (as for files), a loop iteration of a
-flow its own. Deleting the session deletes its facts.
+The memory tools keep facts beyond a conversation, for the whole project:
+the user's name, preferences, lasting decisions are known in every later
+session. Shared facts every agent can read, private ones only the agent
+that stored them. `memory_delete_fact` forgets one (e.g. when the user asks
+to). Deleting a session keeps them. What was said in a conversation is in
+its session history instead. (Facts stored per session by earlier
+versions are still read in that session.)
 
 Credentials (IMAP, SMTP, API keys) come from the project's `.env`, see
 [configuration](../reference/configuration.md#project-settings). The model

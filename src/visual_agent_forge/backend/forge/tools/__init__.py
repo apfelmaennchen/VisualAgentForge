@@ -84,6 +84,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         xray_search_linkedin,
     )
     from visual_agent_forge.backend.forge.tools.library.memory_tool import (
+        memory_delete_fact,
         memory_list_keys,
         memory_retrieve_fact,
         memory_store_fact,
@@ -158,6 +159,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         memory_store_fact,
         memory_retrieve_fact,
         memory_list_keys,
+        memory_delete_fact,
         session_history_search,
         session_history_read,
         analyze_tabular_file,

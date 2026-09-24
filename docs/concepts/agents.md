@@ -39,9 +39,12 @@ agent is told so, and with the tools `session_history_search` and
 itself: "what did we decide about the Miller offer?" works after 50 turns
 as well.
 
-**Rufus**, an example agent of new projects, is made for conversation: his
-system prompt tells him when to search the session history, when to read
-a turn in full, and when to store a fact in memory. For "summarize our
+**Rufus**, an example agent of new projects, is made for conversation. He
+gets to know you: asks for your name early and, over time, about your
+work, interests and how you like answers, and keeps that in memory, so he
+knows you in the next conversation too (ask him what he knows about you,
+or to forget something). His system prompt also tells him when to search
+the session history and when to read a turn in full. For "summarize our
 conversation" he calls the sub-agent `session_summarizer`, which reads
 the turns in its own context (a sub-agent reads its caller's session
 history) and returns only the summary. Copy both files into an existing

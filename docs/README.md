@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Memory is kept for the project: a fact an agent stores (the user's name,
+  a preference) is known in every later conversation, shared or private
+  to the agent, and survives deleting a session. New tool
+  `memory_delete_fact`. Rufus now gets to know the user (name, work,
+  interests, preferred answers) and remembers it.
 - New example agents: `rufus`, a conversation partner who searches the
   session history, reads turns in full and keeps facts in memory, and
   `session_summarizer`, which he calls for summaries of longer stretches.

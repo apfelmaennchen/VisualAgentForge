@@ -1,6 +1,6 @@
 # Tool reference
 
-**All 38 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 39 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
@@ -10,7 +10,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_chunk`](#knowledge_fetch_chunk), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
-- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent)
+- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent)
 
 ## Mail
 
@@ -384,7 +384,7 @@ Reads one file of a skill (template, reference, schema, example) as listed by lo
 
 ### `memory_store_fact`
 
-Stores a fact or preference for this session under a short key (overwrites the old value). Shared facts are visible to all agents of the session, private ones only to you.
+Remembers a fact under a short key, for all later conversations too (the user's name, preferences, lasting decisions); overwrites the old value. Shared facts are visible to all agents, private ones only to you. Never store passwords or other secrets.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -394,7 +394,7 @@ Stores a fact or preference for this session under a short key (overwrites the o
 
 ### `memory_retrieve_fact`
 
-Reads a stored fact by its key (your private value first, then the shared one). Use memory_list_keys if you do not know the key.
+Reads a remembered fact by its key (your private value first, then the shared one). Use memory_list_keys if you do not know the key.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -402,9 +402,17 @@ Reads a stored fact by its key (your private value first, then the shared one). 
 
 ### `memory_list_keys`
 
-Lists the keys of all facts you can read in this session (shared and your private ones).
+Lists the keys of all facts you can read (shared and your private ones).
 
 No parameters.
+
+### `memory_delete_fact`
+
+Forgets a remembered fact, e.g. when the user asks you to forget something.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `key` | text | yes |  | Key of the fact to forget |
 
 ### `session_history_search`
 

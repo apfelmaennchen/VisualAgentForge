@@ -14,6 +14,7 @@ from visual_agent_forge.backend.forge.tools.library.knowledge_search import (
     knowledge_search,
 )
 from visual_agent_forge.backend.forge.tools.library.memory_tool import (
+    memory_delete_fact,
     memory_list_keys,
     memory_retrieve_fact,
     memory_store_fact,
@@ -179,25 +180,55 @@ def test_shared_and_private_facts(workbench):
     assert "Nothing stored" in memory(memory_retrieve_fact, p, agent="reviewer", key="draft_style")
     assert memory(memory_retrieve_fact, p, agent="reviewer", key="customer") == "ACME (reviewer note)"
     assert memory(memory_retrieve_fact, p, key="customer") == "ACME"
-    assert "Nothing stored" in memory(memory_retrieve_fact, p, session="other", key="customer")
 
     assert memory(memory_list_keys, p) == "Stored keys: customer, draft_style (private)"
     assert memory(memory_list_keys, p, agent="reviewer") == "Stored keys: customer (private)"
 
 
-def test_sub_agents_share_their_callers_memory(workbench):
+def test_facts_are_known_in_every_later_conversation(workbench):
     p = workbench.project
+    memory(memory_store_fact, p, key="user_name", value="Stefan")
+    memory(memory_store_fact, p, key="answer_style", value="short", is_private=True)
+    # Another session, a sub-agent, a loop iteration: the same facts
+    for session in ("s9", "s1/sub_0123abcd", "s1/items_0"):
+        assert memory(memory_retrieve_fact, p, session=session, key="user_name") == "Stefan"
+        assert memory(memory_retrieve_fact, p, session=session, key="answer_style") == "short"
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, agent="reviewer", key="answer_style")
+    # Deleting a conversation keeps them
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.services.db_services import clear_session_history
+    db = get_session_by_path(p.db_path)
+    try:
+        clear_session_history(db, "s1")
+    finally:
+        db.close()
+    assert memory(memory_retrieve_fact, p, session="s9", key="user_name") == "Stefan"
+
+
+def test_forget_a_fact(workbench):
+    p = workbench.project
+    memory(memory_store_fact, p, key="user_address", value="Main St 1")
+    assert memory(memory_delete_fact, p, session="s9", key="user_address") == "Forgot 'user_address'."
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, key="user_address")
+    assert "Nothing stored" in memory(memory_delete_fact, p, key="user_address")
+
+
+def test_facts_stored_per_session_before_are_still_read_there(workbench):
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.services import memory_service
+
+    p = workbench.project
+    db = get_session_by_path(p.db_path)
+    try:  # as the memory tools stored facts before they were project-wide
+        memory_service.store_fact(db, "s1", "customer", "ACME (old)")
+    finally:
+        db.close()
     memory(memory_store_fact, p, key="customer", value="ACME")
-    # A sub-agent runs in '<session>/sub_<id>' but reads and writes the caller's facts
-    sub = "s1/sub_0123abcd"
-    assert memory(memory_retrieve_fact, p, agent="image_analyzer", session=sub, key="customer") == "ACME"
-    memory(memory_store_fact, p, agent="image_analyzer", session=sub, key="logo", value="blue")
-    assert memory(memory_retrieve_fact, p, key="logo") == "blue"
-    # Private stays private, also across the sub-session
-    memory(memory_store_fact, p, agent="image_analyzer", session=sub, key="note", value="x", is_private=True)
-    assert "Nothing stored" in memory(memory_retrieve_fact, p, key="note")
-    # A loop iteration ('<session>/<loop>_<i>') keeps its own facts, like its own files
-    assert "Nothing stored" in memory(memory_retrieve_fact, p, session="s1/items_0", key="customer")
+    assert memory(memory_retrieve_fact, p, key="customer") == "ACME (old)"  # the session's own wins there
+    assert memory(memory_retrieve_fact, p, session="s1/sub_0123abcd", key="customer") == "ACME (old)"
+    assert memory(memory_retrieve_fact, p, session="s9", key="customer") == "ACME"
+    assert memory(memory_delete_fact, p, key="customer") == "Forgot 'customer'."  # both
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, key="customer")
 
 
 def test_memory_input_checks(workbench):
