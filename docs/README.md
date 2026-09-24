@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Dashboard: an icon left of the project selector (with the waiting badge)
+  instead of a sidebar entry, and a **Log** view (Activity | Log): the
+  newest entries of `~/VisualAgentForge/log/vaf.log` with level, filter
+  and follow. The log file is now actually written (the file handler was
+  never added before). Starting VAF opens the view used last, the
+  Workbench at first, never the dashboard.
 - Sidebar as a way in, step by step: Dashboard on top, then **Forge the
   Agents** (Workbench, Agents, Tasks), **Temper the Engine** (Skills,
   Knowledge), **Unleash the Crew** (Flows). The very first start opens

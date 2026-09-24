@@ -151,3 +151,18 @@ class CleanupRequest(BaseModel):
 class CleanupResponse(BaseModel):
     flow_runs: int = 0
     chat_jobs: int = 0
+
+
+class LogEntry(BaseModel):
+    time: str
+    level: str
+    source: str = Field(default="", description="file:line of the log call")
+    message: str
+
+
+class LogResponse(BaseModel):
+    """GET /api/v1/dashboard/log: the newest entries of the VAF log file."""
+
+    path: str
+    entries: list[LogEntry] = Field(default_factory=list)
+    size: int = 0

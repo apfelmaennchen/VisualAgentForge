@@ -9,6 +9,7 @@ from visual_agent_forge.schemas.dashboard import (
     CleanupRequest,
     CleanupResponse,
     DashboardResponse,
+    LogResponse,
     SystemInfo,
 )
 
@@ -43,6 +44,23 @@ class DashboardClient:
             return SystemInfo.model_validate(res.json()), None
         except ValidationError as e:
             return None, f"Unexpected system info: {e}"
+
+    async def log(
+        self, limit: int = 300, level: str = "INFO", contains: str = ""
+    ) -> tuple[LogResponse | None, str | None]:
+        """The newest entries of the VAF log file."""
+        try:
+            res = await self._client.get(
+                f"{self._url}/log", params={"limit": limit, "level": level, "contains": contains}, timeout=10.0
+            )
+        except httpx.HTTPError as e:
+            return None, f"Error connecting to backend: {e}"
+        if res.status_code != 200:
+            return None, f"Log failed ({res.status_code}): {res.text}"
+        try:
+            return LogResponse.model_validate(res.json()), None
+        except ValidationError as e:
+            return None, f"Unexpected log response: {e}"
 
     async def cleanup(self, request: CleanupRequest) -> tuple[CleanupResponse | None, str | None]:
         try:

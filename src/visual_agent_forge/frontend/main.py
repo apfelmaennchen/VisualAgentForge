@@ -67,7 +67,8 @@ SIDEBAR_GROUPS = (
         ("Flows", "account_tree", "flows"),
     )),
 )
-# The very first start: just chat. Later the view used last opens again.
+# The very first start: just chat. Later the view used last opens again
+# (except the dashboard, reached from its icon).
 FIRST_VIEW = "workbench"
 
 # Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
@@ -267,23 +268,24 @@ async def main_dashboard():
             ui.image('/assets/img/vaf_logo.png').classes(
                 'w-full h-auto object-contain py-2 border-b border-slate-200')
 
-            render_project_selector(projects, bundle.project.id if bundle else None)
-
-            ui.separator()
-
-            with ui.column().classes('w-full gap-1'):
-                with ui.button('Dashboard', icon='dashboard', on_click=lambda: switch_view('dashboard')).props(
-                    'flat align=left color=grey-9'
-                ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60'):
+            # The dashboard is the overview of the project: an icon beside it
+            with ui.row().classes('w-full items-center gap-1 no-wrap'):
+                with ui.button(icon='dashboard', on_click=lambda: switch_view('dashboard')).props(
+                    'flat round color=grey-8'
+                ).classes('flex-none').tooltip('Dashboard: what runs, what waits for you, the log'):
                     # Review steps and approvals waiting for a person
                     waiting_badge = ui.badge('', color='warning').props('floating rounded')
                     waiting_badge.set_visibility(False)
                     waiting_badge.tooltip('Waiting for you: review steps and approvals')
+                with ui.element('div').classes('flex-1 min-w-0'):
+                    render_project_selector(projects, bundle.project.id if bundle else None)
 
-                def nav(label: str, icon: str, view: str) -> None:
-                    ui.button(label, icon=icon, on_click=lambda: switch_view(view)).props(
-                        'flat align=left color=grey-9'
-                    ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
+            ui.separator()
+
+            def nav(label: str, icon: str, view: str) -> None:
+                ui.button(label, icon=icon, on_click=lambda: switch_view(view)).props(
+                    'flat align=left color=grey-9'
+                ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
             # The way into AI step by step: forge an agent, temper it, unleash the crew
             for title, hint, entries in SIDEBAR_GROUPS:
@@ -447,7 +449,8 @@ async def main_dashboard():
     # Initial view load: the view used last in this project, else the
     # Workbench. After the bus handlers: views open their inspector at start.
     last_view = recall("last_view", bundle.project.id) if bundle else None
-    await switch_view(last_view if last_view in KNOWN_VIEWS else FIRST_VIEW)
+    # The dashboard is a look at the project, not a place to come back to
+    await switch_view(last_view if last_view in KNOWN_VIEWS and last_view != "dashboard" else FIRST_VIEW)
 
 
 ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")

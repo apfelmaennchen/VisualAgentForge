@@ -19,10 +19,12 @@ from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.services.approval_service import approval_registry
 from visual_agent_forge.backend.services.dashboard_service import build_dashboard, cleanup, project_stats
 from visual_agent_forge.backend.services.flows.flow_run_manager import flow_run_manager
+from visual_agent_forge.backend.services.log_service import read_log
 from visual_agent_forge.schemas.dashboard import (
     CleanupRequest,
     CleanupResponse,
     DashboardResponse,
+    LogResponse,
     ModelStatus,
     OllamaStatus,
     SystemInfo,
@@ -76,3 +78,15 @@ async def cleanup_history(req: CleanupRequest, project: CurrentProject) -> Clean
     """Deletes finished (optionally also waiting) flow runs and finished job
     records. Sessions, chat histories, work files and usage data stay."""
     return await asyncio.to_thread(cleanup, project.db_path, req, flow_run_manager.active_ids())
+
+
+@router.get("/log", response_model=LogResponse, summary="The newest entries of the VAF log file")
+async def get_log(
+    project: CurrentProject,
+    limit: int = Query(default=300, ge=1, le=5000),
+    level: str = Query(default="INFO", pattern="^(DEBUG|INFO|WARNING|ERROR|CRITICAL)$"),
+    contains: str = Query(default="", max_length=200),
+) -> LogResponse:
+    """The whole application's log (all projects), not only this project's."""
+    return await asyncio.to_thread(read_log, settings.LOG_FILE, limit, level, contains)
+

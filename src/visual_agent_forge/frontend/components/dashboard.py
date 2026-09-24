@@ -123,6 +123,13 @@ def open_target(item: ActivityItem | WaitingItem) -> OpenTarget:
     return {"view": "workbench", "session_id": item.session_id, "agent_id": item.title}
 
 
+LOG_LEVELS = {"DEBUG": "Debug", "INFO": "Info", "WARNING": "Warning", "ERROR": "Error"}
+LOG_LIMITS = [100, 300, 1000]
+LOG_REFRESH_SECONDS = 3
+LOG_COLORS = {"WARNING": "text-amber-300", "ERROR": "text-rose-400", "CRITICAL": "text-rose-400",
+              "DEBUG": "text-slate-500"}
+
+
 class DashboardUI:
     def __init__(
         self,
@@ -142,6 +149,20 @@ class DashboardUI:
         self._last_json: str | None = None
         self._loading = False
 
+        # "activity" (runs, chats, waiting items) or "log" (the VAF log file)
+        self.view = "activity"
+        self.log_level = "INFO"
+        self.log_filter = ""
+        self.log_limit = 300
+        self.log_follow = True
+        self._log_key: tuple | None = None
+        self.log_box: ui.column | None = None
+        self.log_path_label: ui.label | None = None
+        self.activity_controls: ui.row | None = None
+        self.log_controls: ui.row | None = None
+        self.activity_body: ui.column | None = None
+        self.log_body: ui.column | None = None
+
         self.tiles_box: ui.row | None = None
         self.waiting_box: ui.column | None = None
         self.activity_box: ui.column | None = None
@@ -159,24 +180,45 @@ class DashboardUI:
                 "w-full items-center gap-2 bg-slate-100 p-2 rounded-lg border border-slate-200 "
                 "shadow-xs no-wrap flex-none"
             ):
+                ui.toggle({"activity": "Activity", "log": "Log"}, value=self.view,
+                          on_change=lambda e: self._set_view(e.value)).props(
+                    "dense no-caps toggle-color=primary"
+                ).classes("flex-none").tooltip("Activity: runs, chats and what waits. Log: the VAF log file.")
                 # Filters of the run list, in the top bar like the chat's and
                 # the flow view's selectors
                 select_props = "dense options-dense outlined bg-white"
-                self.status_toggle = ui.select(
-                    STATUS_FILTERS, value=self.status_filter, label="Status",
-                    on_change=self._on_status_filter,
-                ).props(select_props).classes("flex-1 min-w-[110px]")
-                ui.select(
-                    KIND_FILTERS, value=self.kind_filter, label="Show", on_change=self._on_kind_filter
-                ).props(select_props).classes("flex-1 min-w-[90px]")
-                ui.select(
-                    WINDOWS, value=self.days, label="Period", on_change=self._on_window_changed
-                ).props(select_props).classes("flex-1 min-w-[100px]").tooltip(
-                    "Time window of the list, counts and usage"
-                )
-                ui.button(icon="cleaning_services", on_click=self._cleanup_dialog).props(
-                    "flat round dense color=grey-7"
-                ).tooltip("Clean up the run history")
+                with ui.row().classes("flex-1 items-center gap-2 no-wrap") as self.activity_controls:
+                    self.status_toggle = ui.select(
+                        STATUS_FILTERS, value=self.status_filter, label="Status",
+                        on_change=self._on_status_filter,
+                    ).props(select_props).classes("flex-1 min-w-[110px]")
+                    ui.select(
+                        KIND_FILTERS, value=self.kind_filter, label="Show", on_change=self._on_kind_filter
+                    ).props(select_props).classes("flex-1 min-w-[90px]")
+                    ui.select(
+                        WINDOWS, value=self.days, label="Period", on_change=self._on_window_changed
+                    ).props(select_props).classes("flex-1 min-w-[100px]").tooltip(
+                        "Time window of the list, counts and usage"
+                    )
+                    ui.button(icon="cleaning_services", on_click=self._cleanup_dialog).props(
+                        "flat round dense color=grey-7"
+                    ).tooltip("Clean up the run history")
+                with ui.row().classes("flex-1 items-center gap-2 no-wrap") as self.log_controls:
+                    ui.select(LOG_LEVELS, value=self.log_level, label="Level",
+                              on_change=lambda e: self._log_option("log_level", e.value)
+                              ).props(select_props).classes("w-32")
+                    ui.input(label="Filter", placeholder="text in the message or file",
+                             on_change=lambda e: self._log_option("log_filter", e.value or "")
+                             ).props("dense outlined clearable bg-white debounce=400").classes("flex-1 min-w-[140px]")
+                    ui.select(LOG_LIMITS, value=self.log_limit, label="Entries",
+                              on_change=lambda e: self._log_option("log_limit", e.value)
+                              ).props(select_props).classes("w-24")
+                    ui.checkbox("Follow", value=self.log_follow,
+                                on_change=lambda e: self._log_option("log_follow", e.value)
+                                ).props("dense").classes("text-xs flex-none").tooltip(
+                        "Reload every few seconds and keep the newest entries in view"
+                    )
+                self.log_controls.set_visibility(False)
                 with ui.button(icon="refresh", on_click=self._reload_all).props(
                     "flat round dense color=grey-7"
                 ):
@@ -187,6 +229,7 @@ class DashboardUI:
                 "w-full flex-1 overflow-y-auto p-3 bg-slate-50 border border-slate-200 rounded-lg "
                 "gap-3 items-stretch no-wrap"
             )
+            self.activity_body = body
             with body:
                 self.tiles_box = ui.row().classes("w-full gap-2 no-wrap")
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
@@ -195,6 +238,14 @@ class DashboardUI:
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("RUNS AND CHATS").classes("text-xs font-bold text-slate-600")
                     self.activity_box = ui.column().classes("w-full gap-0")
+
+            with ui.column().classes(
+                "w-full flex-1 overflow-y-auto p-3 bg-slate-900 border border-slate-700 rounded-lg "
+                "gap-0 items-stretch no-wrap"
+            ) as self.log_body:
+                self.log_path_label = ui.label("").classes("text-[10px] font-mono text-slate-400 pb-1")
+                self.log_box = ui.column().classes("w-full gap-0")
+            self.log_body.set_visibility(False)
 
         # Statistics and system information in the inspector column; without
         # one (e.g. a narrow layout) below the list
@@ -215,14 +266,73 @@ class DashboardUI:
 
         ui.timer(REFRESH_SECONDS, self.refresh)
         ui.timer(SYSTEM_REFRESH_SECONDS, self.refresh_system)
+        ui.timer(LOG_REFRESH_SECONDS, self._follow_log)
 
     async def initialize(self) -> None:
         await self.refresh(force=True)
         await self.refresh_system()
 
     async def _reload_all(self) -> None:
+        if self.view == "log":
+            await self.refresh_log(force=True)
+            return
         await self.refresh(force=True)
         await self.refresh_system()
+
+    # --- log view ----------------------------------------------------------
+
+    async def _set_view(self, view: str | None) -> None:
+        if view not in ("activity", "log") or view == self.view:
+            return
+        self.view = view
+        logging = view == "log"
+        for element, visible in ((self.activity_controls, not logging), (self.activity_body, not logging),
+                                 (self.log_controls, logging), (self.log_body, logging)):
+            if element:
+                element.set_visibility(visible)
+        if logging:
+            await self.refresh_log(force=True)
+
+    async def _log_option(self, name: str, value: Any) -> None:
+        setattr(self, name, value)
+        if self.view == "log":
+            await self.refresh_log(force=True)
+
+    async def _follow_log(self) -> None:
+        if self.view == "log" and self.log_follow:
+            await self.refresh_log()
+
+    async def refresh_log(self, force: bool = False) -> None:
+        if self.log_box is None:
+            return
+        data, err = await self.api_client.dashboard.log(self.log_limit, self.log_level, self.log_filter)
+        if err or data is None:
+            if force:
+                ui.notify(f"Log: {err}", color="warning")
+            return
+        key = (data.size, len(data.entries), self.log_level, self.log_filter, self.log_limit)
+        if not force and key == self._log_key:
+            return  # nothing new
+        self._log_key = key
+        if self.log_path_label:
+            self.log_path_label.set_text(f"{data.path} · {size(data.size)} · newest {len(data.entries)} entries")
+        self.log_box.clear()
+        with self.log_box:
+            if not data.entries:
+                ui.label("No entries (yet) for this level and filter.").classes("text-xs text-slate-400")
+            for entry in data.entries:
+                self._log_row(entry)
+        if self.log_follow and self.log_body:
+            self.log_body.run_method("scrollTo", {"top": 999999, "behavior": "instant"})
+
+    @staticmethod
+    def _log_row(entry: Any) -> None:
+        color = LOG_COLORS.get(entry.level, "text-slate-300")
+        with ui.row().classes("w-full gap-2 no-wrap items-start font-mono text-[11px] leading-snug py-px"):
+            ui.label(entry.time[11:]).classes("text-slate-500 flex-none").tooltip(entry.time)
+            ui.label(entry.level).classes(f"{color} font-bold flex-none w-16")
+            ui.label(entry.message).classes(f"{color} flex-1 min-w-0 whitespace-pre-wrap break-words")
+            ui.label(entry.source).classes("text-slate-600 flex-none hidden xl:block")
 
     async def refresh_system(self) -> None:
         if self._loading_system or self.system_box is None:

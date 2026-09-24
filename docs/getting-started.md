@@ -54,7 +54,8 @@ The sidebar is the way into VAF, in the order you will need it. The
 | **Temper the Engine** | [Skills](concepts/skills.md), [Knowledge](concepts/knowledge.md) | Give agents procedures and your documents |
 | **Unleash the Crew** | [Flows](concepts/flows.md) | Let several agents work together, step by step, also on a schedule |
 
-Start with the Workbench — the very first start opens it — and come back
+Start with the Workbench — it opens when you start VAF, later the view you
+used last (except the dashboard) — and come back
 to the next stage when you need it. Agents, Tasks and Skills work alike:
 **Run** uses the thing (try an agent, run a task), **Edit** lets the
 builder agent `vaf_builder` write it with you; **→ … inspector** takes its
@@ -93,11 +94,15 @@ any editor. From a terminal: `vaf flow run example_review -i topic="…"`.
 
 ## Keeping track: the dashboard
 
-*Dashboard*, the start page, shows the project at a glance:
+The *Dashboard* icon left of the project selector (its badge counts what
+waits for you) shows the project at a glance. **Activity | Log** on the
+left of its top bar switches between the overview and the log.
+
+**Activity:**
 
 - **Waiting for you:** review steps of flow runs and tool calls waiting for
   approval (e.g. an email to send). *Open* leads to the run or the chat
-  where you decide. The badge on *Dashboard* counts them on every page.
+  where you decide. The badge on the dashboard icon counts them on every page.
 - **Runs and chats** of the last 24 hours, 7 or 30 days, newest first, also
   those started by `vaf` from a terminal or cron: status, progress, how long
   they took, the error of failed ones. The selectors on top filter by
@@ -118,6 +123,13 @@ any editor. From a terminal: `vaf flow run example_review -i topic="…"`.
     the VAF version.
 
 It refreshes every few seconds (Ollama every 30 seconds).
+
+**Log:** the newest entries of VAF's log file `~/VisualAgentForge/log/vaf.log`
+(all projects; rotated at 10 MB, 5 old files kept): time, level, message
+(with tracebacks) and source file. *Level* hides less important entries,
+*Filter* searches messages and file names, *Follow* reloads every few
+seconds and keeps the newest in view. Useful when a job fails or a model
+does not answer — and to attach to a bug report.
 
 ## Choosing models
 
