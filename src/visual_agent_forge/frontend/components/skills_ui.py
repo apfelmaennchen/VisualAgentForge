@@ -20,16 +20,12 @@ from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
     add_button,
-    create_definition,
     definition_slug,
     is_own_event,
 )
-from visual_agent_forge.frontend.components.builder import BUILDER, ensure_builder
+from visual_agent_forge.frontend.components.builder import BUILDER, ModeBar
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.skill_inspector import with_skill
-
-AGENT = BUILDER
-
 
 def session_for(skill: str | None) -> str:
     return f"skill-{definition_slug(skill)}" if skill else "skill-new"
@@ -43,24 +39,24 @@ class SkillsUI:
         skill: str | None = None,
         on_skill_change: Callable[[str], None] | None = None,
         skill_text: Callable[[str], str | None] | None = None,
-        agent: str | None = None,
-        on_agent_change: Callable[[str], None] | None = None,
+        bar_state: dict[str, str] | None = None,
+        on_bar_state: Callable[[dict[str, str]], None] | None = None,
     ):
         """`skill_text(name)` is the skill's text in the inspector (with
-        unsaved edits), None if the inspector shows another one. `agent`
-        answers in the chat: vaf_builder unless chosen otherwise."""
+        unsaved edits), None if the inspector shows another one. `bar_state`:
+        the Run/Edit mode (Edit to start with) and its agents."""
         self.api_client = api_client
         self.skill = skill
-        self.agent_id = agent or AGENT
-        self.on_agent_change = on_agent_change
-        self.agent_select: ui.select | None = None
+        # Edit: a builder writes the skill (the start); Run: try it with an agent that uses it
+        self.bar = ModeBar(api_client, state=bar_state, default_mode="edit", run_default="default_agent",
+                           on_change=self._mode_changed, on_state=on_bar_state)
         self.on_skill_change = on_skill_change
         self.skill_text = skill_text
         self.skill_select: ui.select | None = None
         self.include_box: ui.checkbox | None = None
         self._pending: list[str] = []  # new skills not saved yet
         self.chat = ChatUI(
-            api_client=api_client, job_store=job_store, agent_id=self.agent_id,
+            api_client=api_client, job_store=job_store, agent_id=self.bar.chat_agent or BUILDER,
             session_id=session_for(skill), header=self._header, fixed=True,
             input_addon=self._input_addon, prepare_prompt=self._with_skill,
             task_button=False,
@@ -77,8 +73,8 @@ class SkillsUI:
         self.chat.dispose()
 
     async def initialize(self) -> None:
-        await ensure_builder(self.api_client)
-        await self._load_agents()
+        await self.bar.load()
+        self.chat.agent_id = self.bar.chat_agent or BUILDER
         names = await self._load_skills()
         if self.skill not in names:
             self.skill = next(iter(names), None)
@@ -89,6 +85,7 @@ class SkillsUI:
         self._open_inspector(keep_open=True)
 
     def _header(self) -> None:
+        self.bar.render_toggle()
         self.skill_select = (
             ui.select([], label="Skill", on_change=lambda e: self._select(e.value))
             .props("dense options-dense outlined bg-white")
@@ -99,46 +96,10 @@ class SkillsUI:
                 "Open the skill in the inspector"
             ).on("click.stop", lambda: self._open_inspector())
             add_button("New skill").on("click.stop", self._new_skill)
-        # Like the Tasks view: who answers in the chat (vaf_builder unless chosen otherwise)
-        self.agent_select = (
-            ui.select([self.agent_id], value=self.agent_id, label="Agent",
-                      on_change=lambda e: self._select_agent(e.value))
-            .props("dense options-dense outlined bg-white")
-            .classes("flex-1 min-w-[150px]")
-        )
-        with self.agent_select.add_slot("append"):
-            ui.button(icon="preview").props("flat round dense color=primary size=sm").tooltip(
-                "Open the agent in the inspector"
-            ).on("click.stop", lambda: bus.emit("open_inspector", {"mode": "agent_config", "agent_id": self.agent_id}))
-            add_button("New agent").on("click.stop", self._new_agent)
+        self.bar.render_select()
 
-    async def _load_agents(self) -> None:
-        agents, err = await self.api_client.agents.fetch_available()
-        if err or not agents:
-            return
-        if self.agent_id not in agents:
-            self.agent_id = AGENT if AGENT in agents else agents[0]
-        self.chat.agent_id = self.agent_id
-        if self.agent_select:
-            self.agent_select.set_options(list(agents), value=self.agent_id)
-
-    def _select_agent(self, agent_id: str | None) -> None:
-        if not agent_id:
-            return
-        self.agent_id = agent_id
-        self.chat.agent_id = agent_id
-        if self.on_agent_change:
-            self.on_agent_change(agent_id)
-
-    async def _new_agent(self) -> None:
-        options = list(self.agent_select.options) if self.agent_select else []
-        slug = await create_definition(self.api_client, "agents", options)
-        if not slug:
-            return
-        await self._load_agents()
-        if self.agent_select:
-            self.agent_select.set_value(slug)
-        bus.emit("open_inspector", {"mode": "agent_config", "agent_id": slug})
+    async def _mode_changed(self) -> None:
+        self.chat.agent_id = self.bar.chat_agent or BUILDER
 
     def _input_addon(self) -> None:
         self.include_box = ui.checkbox("Include SKILL.md").props("dense").classes(
@@ -216,7 +177,7 @@ class SkillsUI:
             return
         with self._client:
             if data.get("kind") == "agents":
-                await self._load_agents()
+                await self.bar.load()
                 return
             if data.get("action") == "deleted" and data.get("name") == self.skill:
                 self.skill = None

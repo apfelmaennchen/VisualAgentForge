@@ -134,6 +134,11 @@ async def main_dashboard():
         view = target.pop("view")
         await switch_view(view, **target)
 
+    def bar_state(view: str, project_id: str) -> dict | None:
+        """The Run/Edit mode and its agents of the Agents/Tasks/Skills view."""
+        remembered = recall(f"{view}_bar", project_id)
+        return remembered if isinstance(remembered, dict) else None
+
     async def switch_view(view_name: str, **target: Any) -> None:
         """Swaps out the active UI component inside main_view_container.
         `target` opens a given session (workbench) or run (flows)."""
@@ -192,6 +197,8 @@ async def main_dashboard():
                     api_client=api_client, job_store=bundle.job_store,
                     state=remembered if isinstance(remembered, dict) else None,
                     on_state_change=lambda state, pid=project_id: remember("agents", pid, state),
+                    bar_state=bar_state("agents", project_id),
+                    on_bar_state=lambda st, pid=project_id: remember("agents_bar", pid, st),
                 )
                 active_view["component"] = agents_view
                 agents_view.render()
@@ -203,6 +210,8 @@ async def main_dashboard():
                     api_client=api_client, job_store=bundle.job_store,
                     state=remembered if isinstance(remembered, dict) else None,
                     on_state_change=lambda state, pid=project_id: remember("tasks", pid, state),
+                    bar_state=bar_state("tasks", project_id),
+                    on_bar_state=lambda st, pid=project_id: remember("tasks_bar", pid, st),
                 )
                 active_view["component"] = tasks_view
                 tasks_view.render()
@@ -215,8 +224,8 @@ async def main_dashboard():
                     skill=skill if isinstance(skill, str) else None,
                     on_skill_change=lambda name, pid=project_id: remember("skills", pid, name),
                     skill_text=skill_editor.text_of,
-                    agent=recall("skills_agent", project_id),
-                    on_agent_change=lambda name, pid=project_id: remember("skills_agent", pid, name),
+                    bar_state=bar_state("skills", project_id),
+                    on_bar_state=lambda st, pid=project_id: remember("skills_bar", pid, st),
                 )
                 active_view["component"] = skills_view
                 skills_view.render()

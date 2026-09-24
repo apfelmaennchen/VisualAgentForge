@@ -11,7 +11,7 @@ from visual_agent_forge.backend.core.skill_loader import SkillLoader
 from visual_agent_forge.config import settings
 from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument
 from visual_agent_forge.frontend.components.skill_inspector import extract_skill_md, new_skill_text, skill_name_of
-from visual_agent_forge.frontend.components.skills_ui import AGENT, session_for
+from visual_agent_forge.frontend.components.skills_ui import session_for
 
 SKILL = "---\nname: weekly_report\ndescription: Writes the weekly report.\n---\n# Weekly report\n\n1. Read the sheet.\n"
 
@@ -57,7 +57,7 @@ def test_builder_template_uses_existing_skills_and_tools():
     from visual_agent_forge.backend.forge.tools import get_all_tools_map
     from visual_agent_forge.frontend.components.builder import BUILDER
 
-    assert AGENT == BUILDER == "vaf_builder"
+    assert BUILDER == "vaf_builder"
     doc = FrontmatterDocument((settings.TEMPLATES_DIR / "agents" / f"{BUILDER}.md").read_text(encoding="utf-8"))
     assert doc.get(["model"]) == "default" and doc.get(["preload_skills"]) is True
     assert {"agent_authoring", "task_authoring", "skill_authoring"} <= set(doc.get(["skills"]))
@@ -161,3 +161,18 @@ def test_shipped_agents_and_skills_name_only_existing_tools():
         frontmatter = yaml.safe_load(path.read_text(encoding="utf-8").split("---")[1]) or {}
         unknown = [t for t in frontmatter.get("tools") or [] if t != "*" and t not in tools]
         assert not unknown, f"{path.name}: {unknown}"
+
+
+def test_mode_bar_chat_agent_follows_the_mode():
+    from visual_agent_forge.frontend.components.builder import BUILDER, ModeBar
+
+    tasks = ModeBar(None)
+    assert (tasks.mode, tasks.chat_agent) == ("run", "default_agent")
+    tasks.mode = "edit"
+    assert tasks.chat_agent == BUILDER and tasks.state() == {"mode": "edit", "agent": "default_agent", "builder": BUILDER}
+
+    skills = ModeBar(None, default_mode="edit", state={"builder": "my_builder"})
+    assert skills.editing and skills.chat_agent == "my_builder"
+    agents = ModeBar(None, run_selectable=False, state={"mode": "run"})
+    assert agents.chat_agent is None  # the view talks to the edited agent itself
+    assert ModeBar(None, state={"mode": "bogus"}).mode == "run"

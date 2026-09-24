@@ -28,8 +28,8 @@ without `.md` is the task's id.
 
 ## Walkthrough: the Tasks view
 
-1. Open **Tasks** in the sidebar. Choose a task (⊕ creates one) and the
-   **agent** that works on it. The task file opens in the inspector on the
+1. Open **Tasks** in the sidebar (mode **Run**). Choose a task (⊕ creates
+   one) and the **agent** that works on it. The task file opens in the inspector on the
    right; change it there and *Save* — the form follows changed inputs.
 2. Fill in the task's inputs (one field per input variable; all are
    required) and click **▶** (run).
@@ -41,15 +41,16 @@ without `.md` is the task's id.
 
 ## Writing a task with the assistant
 
-Instead of typing the frontmatter (an `output_schema` in particular), click
-**✎** next to the agent selector: chat messages now go to `vaf_builder`
-(created in the project on first use), while ▶ still runs the task with the
-chosen agent. Ask e.g. *"Make a task that summarizes customer mails with
+Instead of typing the frontmatter (an `output_schema` in particular),
+switch **Run / Edit** on the left (like in Flows) to **Edit**: the form and
+▶ step aside and the chat talks to a *Builder*, `vaf_builder` unless you
+choose another one (created in the project on first use). Runs and the
+builder share the task's session, so the builder sees what went wrong in
+the last run. Ask e.g. *"Make a task that summarizes customer mails with
 sender, topic and urgency as JSON"*; it answers with the complete task file; **→ Task inspector** under the answer takes
 it into the inspector — it replaces the content there, nothing is saved
 yet. *Save* writes `tasks/<name>.md` and the view switches to the new task
-so you can run it right away; ✎ again returns the chat to the chosen
-agent. The button appears under any chat answer with a task file, also in
+so you can run it right away in **Run**. The button appears under any chat answer with a task file, also in
 the Workbench. Any agent with the skill `task_authoring` can write tasks.
 
 In the **Workbench**, 📋 in the input bar puts a task's prompt into the

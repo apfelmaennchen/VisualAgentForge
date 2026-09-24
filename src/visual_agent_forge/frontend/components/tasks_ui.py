@@ -1,11 +1,13 @@
 """
 Visual Agent Forge - Tasks view
 ===============================
-Trying and editing tasks: choose a task and the agent that works on it,
-fill in the task's inputs and run it — like a flow step: the task's prompt
-with the inputs and its answer format (JSON with a schema is enforced).
-Follow-up questions are ordinary chat messages. Each task has its own chat
-session (`task-<id>`); the task file is edited in the task inspector.
+Trying and editing tasks. Run: choose a task and the agent that works on
+it, fill in the task's inputs and run it — like a flow step: the task's
+prompt with the inputs and its answer format (JSON with a schema is
+enforced); follow-up questions are ordinary chat messages. Edit: the chat
+talks to a builder agent (vaf_builder) that writes the task file. Each task
+has one chat session for both (`task-<id>`), so the builder sees the runs;
+the file is edited in the task inspector.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from typing import Any
 
 from nicegui import ui
 
-from visual_agent_forge.frontend.components.builder import BUILDER, builder_toggle, ensure_builder, show_toggle
+from visual_agent_forge.frontend.components.builder import ModeBar
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.chat_ui.task_prompt import input_fields, missing_inputs
 from visual_agent_forge.frontend.components.definition_files import (
@@ -49,26 +51,27 @@ class TasksUI:
         job_store: Any,
         state: dict[str, str] | None = None,
         on_state_change: Callable[[dict[str, str]], None] | None = None,
+        bar_state: dict[str, str] | None = None,
+        on_bar_state: Callable[[dict[str, str]], None] | None = None,
     ):
-        """`state` is {"task": id, "agent": name} remembered from last time."""
+        """`state` is {"task": id} and `bar_state` the Run/Edit mode with
+        its agents, both remembered from last time."""
         state = state or {}
         self.api_client = api_client
         self.task_id: str | None = state.get("task")
-        self.agent_id = state.get("agent") or DEFAULT_AGENT
         self.on_state_change = on_state_change
         self.tasks: dict[str, TaskSummary] = {}
         self.task_select: ui.select | None = None
-        self.agent_select: ui.select | None = None
+        self.form_card: ui.card | None = None
         self.form_box: ui.column | None = None
         self.form: FormFields | None = None
         self.error: ui.label | None = None
-        # ✎: chat messages go to vaf_builder (writes the task); ▶ still runs with agent_id
-        self.writing = False
-        self.builder_button: ui.button | None = None
+        self.bar = ModeBar(api_client, state=bar_state, default_mode="run", run_default=DEFAULT_AGENT,
+                           on_change=self._mode_changed, on_state=on_bar_state)
         self.chat = ChatUI(
-            api_client=api_client, job_store=job_store, agent_id=self.agent_id,
+            api_client=api_client, job_store=job_store, agent_id=self.bar.chat_agent or DEFAULT_AGENT,
             session_id=session_for(self.task_id), header=self._header, fixed=True,
-            above_feed=self._form_area, feed_height="h-[calc(100vh-390px)]", task_button=False,
+            above_feed=self._form_area, feed_height=self._feed_height(), task_button=False,
         )
         self._client: Any = None
 
@@ -82,7 +85,7 @@ class TasksUI:
         self.chat.dispose()
 
     async def initialize(self) -> None:
-        await self._load_agents()
+        await self.bar.load()
         await self._load_tasks()
         if self.task_id not in self.tasks:
             self.task_id = next(iter(self.tasks), None)
@@ -90,12 +93,14 @@ class TasksUI:
             self.task_select.set_value(self.task_id)
         self.chat.session_id = session_for(self.task_id)
         self._build_form()
+        await self._mode_changed()
         await self.chat.initialize()
         self._open_inspector(keep_open=True)
 
     # --- top bar and form --------------------------------------------------
 
     def _header(self) -> None:
+        self.bar.render_toggle()
         self.task_select = (
             ui.select({}, label="Task", with_input=True, on_change=lambda e: self._select_task(e.value))
             .props("dense options-dense outlined bg-white")
@@ -106,23 +111,21 @@ class TasksUI:
                 "Open the task in the inspector"
             ).on("click.stop", lambda: self._open_inspector())
             add_button("New task").on("click.stop", self._new_task)
-        self.agent_select = (
-            ui.select([self.agent_id], value=self.agent_id, label="Agent",
-                      on_change=lambda e: self._select_agent(e.value))
-            .props("dense options-dense outlined bg-white")
-            .classes("flex-1 min-w-[150px]")
-        )
-        with self.agent_select.add_slot("append"):
-            ui.button(icon="preview").props("flat round dense color=primary size=sm").tooltip(
-                "Open the agent in the inspector"
-            ).on("click.stop", lambda: bus.emit("open_inspector", {"mode": "agent_config", "agent_id": self.agent_id}))
-            add_button("New agent").on("click.stop", self._new_agent)
-        self.builder_button = builder_toggle(self._toggle_builder)
-        show_toggle(self.builder_button, False, self.agent_id)
+        self.bar.render_select()
+
+    def _feed_height(self) -> str:
+        # Room for the form in Run; Edit hides it, like the Flows editor hides the run controls
+        return "h-[calc(100vh-200px)]" if self.bar.editing else "h-[calc(100vh-390px)]"
+
+    async def _mode_changed(self) -> None:
+        self.chat.agent_id = self.bar.chat_agent or DEFAULT_AGENT
+        if self.form_card:
+            self.form_card.set_visibility(not self.bar.editing)
+        self.chat.set_feed_height(self._feed_height())
 
     def _form_area(self) -> None:
         # Not height-limited: the Run button must never slide under the chat
-        with ui.card().classes("w-full p-3 gap-2 shadow-xs flex-none"):
+        with ui.card().classes("w-full p-3 gap-2 shadow-xs flex-none") as self.form_card:
             with ui.row().classes("w-full items-center gap-3 no-wrap"):
                 self.form_box = ui.column().classes("flex-1 min-w-0 gap-2")
                 # Looks like the chat's stop button
@@ -162,17 +165,6 @@ class TasksUI:
 
     # --- data --------------------------------------------------------------
 
-    async def _load_agents(self) -> None:
-        agents, err = await self.api_client.agents.fetch_available()
-        if err or not agents:
-            return
-        if self.agent_id not in agents:
-            self.agent_id = DEFAULT_AGENT if DEFAULT_AGENT in agents else agents[0]
-        if not self.writing:
-            self.chat.agent_id = self.agent_id
-        if self.agent_select:
-            self.agent_select.set_options(list(agents), value=self.agent_id)
-
     async def _load_tasks(self) -> None:
         tasks, err = await self.api_client.tasks.list()
         if err:
@@ -186,7 +178,7 @@ class TasksUI:
 
     def _remember(self) -> None:
         if self.on_state_change and self.task_id:
-            self.on_state_change({"task": self.task_id, "agent": self.agent_id})
+            self.on_state_change({"task": self.task_id})
 
     # --- actions -----------------------------------------------------------
 
@@ -201,38 +193,10 @@ class TasksUI:
         await self.chat._on_session_changed(session_for(task_id))
         self._open_inspector(keep_open=True)
 
-    def _select_agent(self, agent_id: str | None) -> None:
-        if agent_id:
-            self.agent_id = agent_id
-            if not self.writing:
-                self.chat.agent_id = agent_id
-            show_toggle(self.builder_button, self.writing, agent_id)
-            self._remember()
-
-    async def _toggle_builder(self) -> None:
-        """✎: chat messages go to vaf_builder to write the task; again: back
-        to the agent that runs it. ▶ always runs with the chosen agent."""
-        if not self.writing:
-            await ensure_builder(self.api_client)
-            await self._load_agents()
-        self.writing = not self.writing
-        self.chat.agent_id = BUILDER if self.writing else self.agent_id
-        show_toggle(self.builder_button, self.writing, self.agent_id)
-
     def _open_inspector(self, keep_open: bool = False) -> None:
         """The ◉ button toggles the inspector; choosing a task only opens it."""
         if self.task_id:
             bus.emit("open_inspector", {"mode": "task_config", "task_id": self.task_id, "keep_open": keep_open})
-
-    async def _new_agent(self) -> None:
-        options = list(self.agent_select.options) if self.agent_select else []
-        slug = await create_definition(self.api_client, "agents", options)
-        if not slug:
-            return
-        await self._load_agents()
-        if self.agent_select:
-            self.agent_select.set_value(slug)
-        bus.emit("open_inspector", {"mode": "agent_config", "agent_id": slug})
 
     async def _new_task(self) -> None:
         slug = await create_definition(self.api_client, "tasks", list(self.tasks))
@@ -254,14 +218,14 @@ class TasksUI:
             return
         if self.error:
             self.error.set_text("")
-        await self.chat.run_task(task.task_id, values, run_label(task, values), agent_id=self.agent_id)
+        await self.chat.run_task(task.task_id, values, run_label(task, values), agent_id=self.bar.run_agent)
 
     async def _on_definitions_changed(self, data: Any) -> None:
         if not is_own_event(data, self._client) or data.get("kind") not in ("tasks", "agents"):
             return
         with self._client:
             if data.get("kind") == "agents":
-                await self._load_agents()
+                await self.bar.load()
                 return
             if data.get("action") == "deleted" and data.get("name") == self.task_id:
                 self.task_id = None

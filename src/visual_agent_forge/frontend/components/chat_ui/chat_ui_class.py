@@ -741,6 +741,12 @@ class ChatUI:
                 self.messages.remove(user_msg)
             self._update_ui_state()
 
+    def set_feed_height(self, height: str) -> None:
+        """E.g. a view that hides its form (Tasks in Edit) gives the room to the chat."""
+        if self._feed_container and height != self.feed_height:
+            self._feed_container.classes(remove=self.feed_height, add=height)
+        self.feed_height = height
+
     def is_running(self) -> bool:
         active_job = self.job_store.get_active_job_for_session(self.session_id)
         return active_job is not None and active_job.status == "running"

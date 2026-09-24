@@ -32,11 +32,12 @@ Files live in `agents/`; the file name without `.md` is the agent's name.
    file opens in the agent inspector on the right (model, tools with the
    🛠 picker, skills with the 🧩 picker, *Preload skills*, the prompt).
    ⊕ creates a new agent.
-2. *Chat with* chooses who answers in the chat: by default the agent
-   itself, to **try it**. **✎** switches it to `vaf_builder` to **write**
-   it (created in the project on first use; it knows `agent_authoring` and
-   answers with a complete agent file); ✎ again switches back. Any agent
-   can be chosen here, e.g. a builder of your own with another model.
+2. **Run / Edit** on the left (like in Flows) decides who answers in the
+   chat. **Run**: the agent itself, to **try it**. **Edit**: a *Builder*,
+   `vaf_builder` unless you choose another one (created in the project on
+   first use; it knows `agent_authoring` and answers with a complete agent
+   file). The *Builder* selector can hold any agent, e.g. a builder of your
+   own with another model; mode and builder are remembered.
 3. **→ Agent inspector** under such an answer takes the file into the
    inspector; it replaces the content there, nothing is saved yet. *Save*
    writes `agents/<name>.md`; a new agent becomes the chosen one, so you

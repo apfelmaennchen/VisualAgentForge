@@ -71,8 +71,11 @@ project skill with the same name replaces a built-in one.
    agents, tasks and skills (it preloads `agent_authoring`,
    `task_authoring`, `skill_authoring` and `vaf_help`). It uses the default
    model; put another one into its file if you like, or create your own
-   builder agents. The *Agent* selector (◉ opens it in the inspector, ⊕
-   creates one) answers with `vaf_builder` by default; choose any agent.
+   builder agents. The view starts in **Edit** (Run / Edit on the left,
+   like in Flows): the *Builder* selector (◉ opens it in the inspector, ⊕
+   creates one) holds `vaf_builder` unless you choose another agent.
+   **Run** tries the skill: the chat talks to an *Agent* that uses it
+   (`default_agent` by default, which may use all skills).
 2. **+** in the *Skill* selector creates a new skill (nothing is written
    yet), or choose an existing one. Each skill has its own chat session
    (`skill-<name>`), so you can continue improving it later.

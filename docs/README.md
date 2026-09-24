@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Agents, Tasks and Skills views: **Run / Edit** on the left like in Flows.
+  Run uses the thing (run a task, try an agent or skill); Edit talks to a
+  *Builder* (`vaf_builder` unless chosen otherwise) that writes it; in
+  Tasks, Edit hides the form. Replaces ✎ and the Agents view's *Chat with*.
 - One builder agent `vaf_builder` (default model; preloads the agent, task
   and skill authoring skills and `vaf_help`) replaces `skill_builder` in
   new projects; it is created on first use. Skills view: the default
