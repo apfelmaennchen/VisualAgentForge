@@ -41,6 +41,7 @@ class ChatUI:
         prepare_prompt: Callable[[str], Awaitable[str]] | None = None,
         above_feed: Callable[[], None] | None = None,
         feed_height: str = "h-[calc(100vh-200px)]",
+        task_button: bool = True,
     ):
         """`on_session_change` is told the session shown (e.g. to open it
         again next time). A detail view (e.g. Skills) passes `fixed=True`:
@@ -62,6 +63,7 @@ class ChatUI:
         self.prepare_prompt = prepare_prompt
         self.above_feed = above_feed
         self.feed_height = feed_height
+        self.task_button = task_button  # 📋 task as prompt: the Workbench only
 
         self.messages: list[dict[str, Any]] = []
 
@@ -921,9 +923,10 @@ class ChatUI:
                     icon="attach_file",
                     on_click=lambda: uploader.run_method("pickFiles"),
                 ).props("flat round dense color=grey-7").tooltip("Attach files")
-                ui.button(icon="assignment", on_click=self._load_task).props(
-                    "flat round dense color=grey-7"
-                ).tooltip("Task as prompt: choose a task and fill in its inputs")
+                if self.task_button:
+                    ui.button(icon="assignment", on_click=self._load_task).props(
+                        "flat round dense color=grey-7"
+                    ).tooltip("Task as prompt: choose a task and fill in its inputs")
 
                 # Multi-line (task prompts, pasted text): Enter sends,
                 # Shift+Enter starts a new line

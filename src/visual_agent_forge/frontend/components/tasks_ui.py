@@ -64,7 +64,7 @@ class TasksUI:
         self.chat = ChatUI(
             api_client=api_client, job_store=job_store, agent_id=self.agent_id,
             session_id=session_for(self.task_id), header=self._header, fixed=True,
-            above_feed=self._form_area, feed_height="h-[calc(100vh-390px)]",
+            above_feed=self._form_area, feed_height="h-[calc(100vh-390px)]", task_button=False,
         )
         self._client: Any = None
 
@@ -108,15 +108,23 @@ class TasksUI:
             .props("dense options-dense outlined bg-white")
             .classes("flex-1 min-w-[150px]")
         )
+        with self.agent_select.add_slot("append"):
+            ui.button(icon="preview").props("flat round dense color=primary size=sm").tooltip(
+                "Open the agent in the inspector"
+            ).on("click.stop", lambda: bus.emit("open_inspector", {"mode": "agent_config", "agent_id": self.agent_id}))
+            add_button("New agent").on("click.stop", self._new_agent)
 
     def _form_area(self) -> None:
-        with ui.card().classes("w-full p-3 gap-2 shadow-xs flex-none max-h-48 overflow-y-auto"):
-            self.form_box = ui.column().classes("w-full gap-2")
-            with ui.row().classes("w-full items-center gap-2"):
-                self.error = ui.label("").classes("text-xs text-rose-600 flex-1")
+        # Not height-limited: the Run button must never slide under the chat
+        with ui.card().classes("w-full p-3 gap-2 shadow-xs flex-none"):
+            with ui.row().classes("w-full items-start gap-3 no-wrap"):
+                self.form_box = ui.column().classes("flex-1 min-w-0 gap-2")
                 ui.button("Run", icon="play_arrow", on_click=self._run).props(
                     "unelevated dense color=primary"
-                ).tooltip("Run the task like a flow step: its prompt with these inputs and its answer format")
+                ).classes("flex-none").tooltip(
+                    "Run the task like a flow step: its prompt with these inputs and its answer format"
+                )
+            self.error = ui.label("").classes("text-xs text-rose-600 empty:hidden")
 
     def _build_form(self) -> None:
         if not self.form_box:
@@ -136,9 +144,11 @@ class TasksUI:
             if facts:
                 ui.label(" · ".join(facts)).classes("text-xs text-slate-600")
             if task.input_variables:
-                with ui.row().classes("w-full gap-2 no-wrap"):
-                    with ui.column().classes("w-full gap-1"):
-                        self.form = FormFields(input_fields(task))
+                # Side by side: several inputs must not push the chat's input bar away
+                with ui.element("div").classes(
+                    "w-full grid gap-2 grid-cols-[repeat(auto-fill,minmax(220px,1fr))]"
+                ):
+                    self.form = FormFields(input_fields(task))
             else:
                 ui.label("This task has no inputs.").classes("text-xs text-slate-500")
 
@@ -189,6 +199,16 @@ class TasksUI:
     def _open_inspector(self) -> None:
         if self.task_id:
             bus.emit("open_inspector", {"mode": "task_config", "task_id": self.task_id})
+
+    async def _new_agent(self) -> None:
+        options = list(self.agent_select.options) if self.agent_select else []
+        slug = await create_definition(self.api_client, "agents", options)
+        if not slug:
+            return
+        await self._load_agents()
+        if self.agent_select:
+            self.agent_select.set_value(slug)
+        bus.emit("open_inspector", {"mode": "agent_config", "agent_id": slug})
 
     async def _new_task(self) -> None:
         slug = await create_definition(self.api_client, "tasks", list(self.tasks))

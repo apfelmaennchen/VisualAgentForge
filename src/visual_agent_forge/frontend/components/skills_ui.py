@@ -56,6 +56,7 @@ class SkillsUI:
             api_client=api_client, job_store=job_store, agent_id=AGENT,
             session_id=session_for(skill), header=self._header, fixed=True,
             input_addon=self._input_addon, prepare_prompt=self._with_skill,
+            task_button=False,
         )
         self._client: Any = None
 
