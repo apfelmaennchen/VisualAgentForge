@@ -275,6 +275,8 @@ class AgentInspectorEditor:
                 'label': 'Preload skills',
                 'type': 'checkbox',
             },
+            # The agent's own conversation in the Workbench, e.g. Rufus's
+            {'key': 'session', 'label': 'Own session (opened when picked in the Workbench)', 'type': 'text'},
         ]
 
         # 5. Build UI inside container

@@ -171,3 +171,15 @@ def test_a_sub_agent_reads_its_callers_conversation(project):
     listed = run_tool(session_history_search, project, session_id=f"{SESSION}/sub_1a2b3c4d", limit=10)
     assert "Turn 1 " in listed and "Turn 4 " in listed
     assert "Miller" in run_tool(session_history_read, project, session_id=f"{SESSION}/sub_1a2b3c4d", turn=1)
+
+
+def test_an_agent_can_have_its_own_session():
+    from pydantic import ValidationError
+
+    from visual_agent_forge.backend.schemas.agents import AgentConfig
+
+    assert AgentConfig(name="rufus", system_prompt="Hi", session="rufus").session == "rufus"
+    assert AgentConfig(name="a", system_prompt="Hi", session=" ").session is None
+    for bad in ("../other", "a/b", "/abs"):
+        with pytest.raises(ValidationError, match="plain name"):
+            AgentConfig(name="a", system_prompt="Hi", session=bad)

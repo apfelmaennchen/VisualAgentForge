@@ -1,4 +1,4 @@
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
@@ -22,3 +22,13 @@ class AgentsClient:
             return [], f"Failed to fetch agents ({res.status_code})"
         except httpx.HTTPError as e:
             return [], f"Error connecting to backend: {e}"
+
+    async def fetch_config(self, agent_id: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        """One agent's parsed config (model, tools, its own session, …)."""
+        try:
+            res = await self._client.get(f"{self._base_url}/api/v1/agents/{agent_id}", timeout=5.0)
+            if res.status_code == 200:
+                return res.json(), None
+            return None, f"Failed to read agent '{agent_id}' ({res.status_code})"
+        except httpx.HTTPError as e:
+            return None, f"Error connecting to backend: {e}"

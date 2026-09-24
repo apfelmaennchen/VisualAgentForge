@@ -678,10 +678,30 @@ class ChatUI:
         self._update_ui_state()
         await self._follow_running_job()
 
-    def _on_agent_changed(self, e: Any) -> None:
+    async def _on_agent_changed(self, e: Any) -> None:
         val = e.value if hasattr(e, "value") else e
-        if val:
-            self.agent_id = str(val)
+        if not val:
+            return
+        self.agent_id = str(val)
+        await self._open_agent_session()
+
+    async def _open_agent_session(self) -> None:
+        """An agent with its own conversation (`session:` in its file, e.g.
+        Rufus) opens it when picked; created on first use. Views that choose
+        their session themselves (`fixed`) keep theirs."""
+        if self.fixed:
+            return
+        config, _ = await self.api_client.agents.fetch_config(self.agent_id)
+        session = (config or {}).get("session")
+        if not session or session == self.session_id:
+            return
+        if self.session_select and self.session_select._is_safe_to_interact():
+            options = list(self.session_select.options)
+            if session not in options:
+                self.session_select.options = [*options, session]
+            self.session_select.value = session  # switches via its on_change
+        else:
+            await self.switch_session(session)
 
     async def _create_new_session(self) -> None:
         new_session_id = f"session-{str(uuid.uuid4())[:8]}"

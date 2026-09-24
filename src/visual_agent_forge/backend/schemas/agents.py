@@ -1,3 +1,4 @@
+import re
 from typing import Any, List, Optional
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from visual_agent_forge.config import settings
@@ -54,12 +55,30 @@ class AgentConfig(BaseModel):
         description="Put the instructions of the listed skills into the system prompt instead of "
         "letting the agent load them (not with skills: ['*'])",
     )
+    session: Optional[str] = Field(
+        default=None,
+        description="The agent's own conversation: picking the agent in the Workbench opens this "
+        "session (created on first use), e.g. 'rufus'. Letters, digits, '-', '_' and '.'",
+    )
 
     @field_validator("model", mode="before")
     @classmethod
     def _resolve_model_alias(cls, value: Any) -> str:
         """'default' / 'default-vision' -> the configured models."""
         return resolve_model(value, settings.DEFAULT_MODEL, settings.DEFAULT_VISION_MODEL)
+
+    @field_validator("session", mode="before")
+    @classmethod
+    def _plain_session_name(cls, value: Any) -> str | None:
+        """A plain name: a session id is also a folder name in the workbench."""
+        if value is None or not str(value).strip():
+            return None
+        name = str(value).strip()
+        if not _SESSION_NAME.fullmatch(name):
+            raise ValueError(f"session '{name}' must be a plain name (letters, digits, '-', '_', '.').")
+        return name
+
+_SESSION_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 
 class AgentNameResponse(BaseModel):
     agents: List[str]

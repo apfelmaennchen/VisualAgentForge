@@ -43,7 +43,11 @@ as well.
 gets to know you: asks for your name early and, over time, about your
 work, interests and how you like answers, and keeps that in memory, so he
 knows you in the next conversation too (ask him what he knows about you,
-or to forget something). His system prompt also tells him when to search
+or to forget something). He has his own conversation: picking him in the
+Workbench opens the session `rufus`, one ongoing conversation instead of
+a new one each time (the short history and the session history tools
+keep it light, however long it gets). Any agent can have that:
+`session: <name>` in its file, or *Own session* in the inspector. His system prompt also tells him when to search
 the session history and when to read a turn in full. For "summarize our
 conversation" he calls the sub-agent `session_summarizer`, which reads
 the turns in its own context (a sub-agent reads its caller's session

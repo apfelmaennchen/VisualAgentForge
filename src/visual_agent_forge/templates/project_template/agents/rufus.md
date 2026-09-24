@@ -3,6 +3,8 @@ name: "rufus"
 model: "default"
 max_tool_turns: 6
 include_thinking_history: false
+# His own conversation: picking Rufus in the Workbench opens it
+session: "rufus"
 tools:
   - "session_history_search"
   - "session_history_read"

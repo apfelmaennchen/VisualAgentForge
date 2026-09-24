@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- An agent can have its own conversation: `session: rufus` in its file (or
+  *Own session* in the inspector) makes the Workbench open that session
+  when the agent is picked. Rufus has one.
 - Memory is kept for the project: a fact an agent stores (the user's name,
   a preference) is known in every later conversation, shared or private
   to the agent, and survives deleting a session. New tool
