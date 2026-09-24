@@ -160,3 +160,16 @@ def test_tool_calls_log(vaf_home, capsys):
     assert cli.main(["tool-calls", "--job", "j0", "--json"]) == cli.EXIT_OK
     [row] = json.loads(capsys.readouterr().out)
     assert row["args"] == {"email_ids": ["0"]} and row["result"].endswith("[1000 more characters]")
+
+
+def test_knowledge_reindex(vaf_home, capsys, monkeypatch):
+    # The knowledge review turned KnowledgeService into functions and left
+    # this command calling a method that no longer existed
+    from visual_agent_forge.backend.services.knowledge import embeddings
+
+    monkeypatch.setattr(embeddings, "embed", lambda texts, model=None, stats=None: [[1.0] * 2560 for _ in texts])
+    knowledge = vaf_home / "knowledge"  # vaf_home is the project folder
+    knowledge.mkdir(parents=True, exist_ok=True)
+    (knowledge / "terms.md").write_text("# Terms\n\nPayment within 30 days.\n", encoding="utf-8")
+    assert cli.main(["knowledge", "reindex"]) == cli.EXIT_OK
+    assert "knowledge/: 1 indexed, 0 unchanged, 0 removed, 0 failed" in capsys.readouterr().out

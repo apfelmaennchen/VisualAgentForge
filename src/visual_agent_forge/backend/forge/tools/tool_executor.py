@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 from pydantic import ValidationError
 
+from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.tools.run_async_sync import run_async_sync
 from visual_agent_forge.backend.forge.tools.tool_decorator import validate_args
 
@@ -121,6 +122,12 @@ class ToolExecutor:
         start = time.perf_counter()
         record: dict[str, Any] = {"args": raw_args, "approval": None, "executed": False}
         result = self._run(tool_name, raw_args, execution_context, record)
+        duration = time.perf_counter() - start
+        # One line per call, without arguments or result (they may be private;
+        # the full record is in the tool_calls table, see `vaf tool-calls`)
+        job = (execution_context or {}).get("_job_id") or self.context.get("_job_id")
+        outcome = "error: " + str(result)[:160].replace("\n", " ") if result.is_error else "ok"
+        logger.info(f"Tool {tool_name}{f' ({job})' if job else ''}: {outcome} ({duration:.2f} s)")
         log = (execution_context or {}).get(TOOL_LOG_KEY) or self.context.get(TOOL_LOG_KEY)
         if log is not None:
             try:
@@ -128,7 +135,7 @@ class ToolExecutor:
                     **record,
                     "tool": tool_name,
                     "started_at": started_at,
-                    "duration": time.perf_counter() - start,
+                    "duration": duration,
                     "is_error": result.is_error,
                     "result": str(result),
                 })

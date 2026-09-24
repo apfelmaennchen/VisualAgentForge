@@ -378,6 +378,7 @@ async def cmd_flow_runs(args) -> int:
 
 async def cmd_knowledge_reindex(args) -> int:
     from visual_agent_forge.backend.forge.tools.library.knowledge_search import with_knowledge
+    from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor
     from visual_agent_forge.backend.services.knowledge.knowledge_service import normalize_sub_path
 
     project = resolve_project(args.project)
@@ -388,7 +389,9 @@ async def cmd_knowledge_reindex(args) -> int:
 
     result = await asyncio.to_thread(
         with_knowledge, project,
-        lambda s: s.ingest_directory(Path(project.knowledge_dir), folder, force=args.force, progress=progress),
+        lambda db: KnowledgeIngestor(db).ingest_directory(
+            Path(project.knowledge_dir), folder, force=args.force, progress=progress
+        ),
     )
     print(
         f"knowledge/{folder or ''}: {result.indexed} indexed, {result.skipped} unchanged, "

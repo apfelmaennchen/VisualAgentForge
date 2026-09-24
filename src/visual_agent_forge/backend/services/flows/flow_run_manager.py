@@ -293,6 +293,7 @@ class FlowRunManager:
     ) -> None:
         # Set before returning to the caller, so the HTTP response and any
         # immediate status request already see the run as running.
+        logger.info(f"Flow run '{run.execution_id}' started: flow {run.flow_id}, session {run.session_id}.")
         run.status = FlowRunStatus.RUNNING
         run.error = None
         active = _ActiveRun(run=run, project=project)

@@ -80,3 +80,15 @@ def test_jobs_api_contract(project):
     # Cancelling a finished job reports its final status
     assert cancel["job_id"] == job.job_id and cancel["status"] == JOB_COMPLETED
     assert missing == 404
+
+
+def test_jobs_and_tool_calls_are_logged(project, caplog):
+    caplog.set_level("INFO", logger="vaf")
+    job = make_job(project)
+    asyncio.run(job_service.run_agent_worker(job))
+    lines = "\n".join(r.getMessage() for r in caplog.records if r.name == "vaf")
+    assert f"Job '{job.job_id}' started: agent cleaner, session s1" in lines
+    assert f"Tool delete_mail ({job.job_id}): ok" in lines
+    assert f"Job '{job.job_id}' completed in" in lines and "(3 tool calls)" in lines
+    # Arguments stay out of the log (they can be private); the tool_calls table has them
+    assert "email_id" not in lines

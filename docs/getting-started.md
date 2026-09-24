@@ -131,6 +131,13 @@ It refreshes every few seconds (Ollama every 30 seconds).
 seconds and keeps the newest in view. Useful when a job fails or a model
 does not answer — and to attach to a bug report.
 
+At level *Info* the log shows what VAF does, one line each: jobs starting
+and ending (agent, session, duration, number of tool calls), every tool
+call (tool, ok or the error, duration), flow runs starting and ending,
+and indexing runs (start, each indexed file with its chunks, a summary,
+the model's real tokens per chunk). Tool arguments and results stay out
+of the log, they can be private; `vaf tool-calls` shows them.
+
 ## Choosing models
 
 Agent files say `model: default` (or `default-vision`) or name a model.

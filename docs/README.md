@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Log: jobs (start, end), every tool call, flow run starts and indexing
+  runs (start, each file, summary) are logged at level Info; before, the
+  log showed hardly more than the server start. Fixed on the way:
+  `vaf knowledge reindex` failed since the knowledge review.
 - Tool limits: `max_tool_turns` now counts the rounds with tool calls (it
   counted the answer too, so `max_tool_turns: 1` allowed no tool at all,
   and an agent file without the field got 1 instead of the default 10).

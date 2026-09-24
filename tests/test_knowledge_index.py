@@ -328,3 +328,12 @@ def test_file_operations_stay_inside_the_knowledge_folder(app, project, method, 
 def test_upload_names_are_plain(project):
     result = save_uploads(project, "", [("sub/dir/evil.md", b"x"), ("C:\\temp\\win.md", b"y")])
     assert result.saved == ["evil.md", "win.md"]
+
+
+def test_indexing_is_logged_per_run_and_file(project, caplog):
+    caplog.set_level("INFO", logger="vaf")
+    ingest(project)
+    lines = [r.getMessage() for r in caplog.records if r.name == "vaf"]
+    assert "Knowledge: indexing all folders (2 files)." in lines
+    assert "Knowledge: indexed a.md (3 chunks" in "\n".join(lines)
+    assert any(line.startswith("Knowledge: done in") and "2 indexed, 0 unchanged" in line for line in lines)

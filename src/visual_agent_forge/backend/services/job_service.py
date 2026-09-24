@@ -114,6 +114,7 @@ class AgentJobRun:
         # running) so its tool calls stay recorded if it is cancelled or fails
         self.message_id: int | None = None
         self._saved_count = -1
+        self._started = time.monotonic()
 
     # --- the thread's body --------------------------------------------------
 
@@ -122,6 +123,11 @@ class AgentJobRun:
         self.db = get_session_by_path(self.ctx.project.db_path)
         try:
             self._record_start()
+            self._started = time.monotonic()
+            ctx = self.ctx
+            origin = ", ".join(f"{k} {v}" for k, v in (("task", ctx.task_id), ("flow", ctx.flow_id)) if v)
+            logger.info(f"Job '{self.job_id}' started: agent {ctx.agent_id}, session {ctx.session_id}"
+                        + (f", {origin}" if origin else ""))
             turn_index, messages = self._start_turn()
             orchestrator = self._create_orchestrator()
             stream = orchestrator.run_turn_stream(
@@ -239,6 +245,9 @@ class AgentJobRun:
         self.job_record.status = JOB_COMPLETED
         self.job_record.result = result
         self.db.commit()
+        tool_calls = sum(1 for step in final_steps if step.get("type") == "tool")
+        logger.info(f"Job '{self.job_id}' completed in {time.monotonic() - self._started:.1f} s "
+                    f"({tool_calls} tool calls).")
         # Stored before it is published: /jobs/{id}/stream relies on that order
         self._publish(StopEvent(telemetry=TurnTelemetrySummary(
             project=self.ctx.project.slug,

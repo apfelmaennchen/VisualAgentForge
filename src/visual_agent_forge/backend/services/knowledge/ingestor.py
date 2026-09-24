@@ -10,6 +10,7 @@ run and reports the embeddings' real token counts once at its end.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -104,6 +105,9 @@ class KnowledgeIngestor:
         )
         result = IngestResult(total=len(files))
         records = {r.file_path: r for r in self.db.query(KnowledgeFile).all()}
+        started = time.monotonic()
+        logger.info(f"Knowledge: indexing {sub_path or 'all folders'} ({len(files)} files"
+                    f"{', all again' if force else ''}).")
 
         for done, file_path in enumerate(files):
             rel_path = file_path.relative_to(base_path).as_posix()
@@ -115,13 +119,21 @@ class KnowledgeIngestor:
                     and record.size == stat.st_size and record.mtime == stat.st_mtime):
                 result.skipped += 1
                 continue
+            file_started = time.monotonic()
             error = self._ingest_file(file_path, rel_path, stat.st_size, stat.st_mtime)
             if error:
                 result.errors.append(f"{rel_path}: {error}")
             else:
                 result.indexed += 1
+                record = self.db.get(KnowledgeFile, rel_path)
+                logger.info(f"Knowledge: indexed {rel_path} ({record.chunks if record else '?'} chunks, "
+                            f"{time.monotonic() - file_started:.1f} s).")
 
         result.removed = self._remove_missing(base_path, sub_path)
+        logger.info(
+            f"Knowledge: done in {time.monotonic() - started:.1f} s: {result.indexed} indexed, "
+            f"{result.skipped} unchanged, {result.removed} removed, {len(result.errors)} failed."
+        )
         if self.stats.chunks:
             logger.info(f"Knowledge: {self.stats.summary()}")
         if progress:
