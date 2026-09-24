@@ -79,7 +79,7 @@ def _utc(value: datetime | None) -> datetime | None:
     return value
 
 
-PENDING = ("changed", "not_indexed", "failed", "missing")
+PENDING = ("queued", "changed", "not_indexed", "failed", "missing")
 
 
 def file_statuses(project: ProjectContext, folder: str = "") -> tuple[list[KnowledgeFileInfo], KnowledgeCounts]:
@@ -108,7 +108,14 @@ def folder_infos(folders: list[str], files: list[KnowledgeFileInfo]) -> list[Fol
 
 
 def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
+    """Every file of knowledge/ (and every indexed file gone from it). While
+    a rebuild runs, the files it has not reached yet are "queued", not
+    "indexed": their chunks are about to be replaced."""
     base = Path(project.knowledge_dir)
+    rebuild = ingestion_tracker.get(project.id)
+    if rebuild is not None and not (rebuild.running and rebuild.force):
+        rebuild = None
+    rebuild_prefix = f"{rebuild.folder}/" if rebuild and rebuild.folder else ""
     target = base
 
     db = get_session_by_path(project.db_path)
@@ -140,6 +147,9 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
             else:
                 # Indexed before VAF kept track: chunks, but no record
                 status = "indexed" if chunks else "not_indexed"
+            if (rebuild and status != "unsupported" and rel.startswith(rebuild_prefix)
+                    and not (record and _utc(record.indexed_at) >= rebuild.started_at)):
+                status = "queued"
             infos[rel] = KnowledgeFileInfo(
                 path=rel,
                 status=status,

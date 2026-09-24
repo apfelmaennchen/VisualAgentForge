@@ -45,6 +45,7 @@ like everything else (large binaries may belong into `.gitignore`).
    | Status | Meaning |
    |---|---|
    | indexed | In the index, unchanged since |
+   | queued | A rebuild is running and has not reached the file yet |
    | changed | The file changed after it was indexed |
    | not indexed | New, not in the index yet |
    | failed | Indexing failed (the error is shown); retried on the next update |

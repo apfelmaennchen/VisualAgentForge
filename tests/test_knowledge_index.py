@@ -455,3 +455,27 @@ def test_vectors_use_the_whole_int8_range():
     encoded = np.frombuffer(vector_index.encode(vector), dtype=np.int8)
     assert np.abs(encoded).max() == 127 and len(np.unique(encoded)) > 150
     assert vector_index.encode([0.0, 0.0]) == bytes(2)
+
+
+def test_a_running_rebuild_shows_files_it_has_not_reached_as_queued(project):
+    from datetime import datetime, timezone
+
+    from visual_agent_forge.backend.services.knowledge.knowledge_status import ingestion_tracker
+
+    ingest(project)
+    assert {f.status for f in file_statuses(project)[0]} == {"indexed", "unsupported"}
+
+    ingestion_tracker._states[project.id] = IngestionState(
+        running=True, force=True, started_at=datetime.now(timezone.utc)
+    )
+    try:
+        files, counts = file_statuses(project)
+        assert {f.path: f.status for f in files}["a.md"] == "queued"
+        assert counts.queued == 2 and counts.indexed == 0
+        ingest(project, folder="contracts", force=True)  # the rebuild reaches contracts/
+        statuses = {f.path: f.status for f in file_statuses(project)[0]}
+        assert statuses["contracts/b.txt"] == "indexed" and statuses["a.md"] == "queued"
+        assert statuses["contracts/logo.png"] == "unsupported"
+    finally:
+        ingestion_tracker._states.pop(project.id, None)
+    assert {f.path: f.status for f in file_statuses(project)[0]}["a.md"] == "indexed"  # no rebuild running

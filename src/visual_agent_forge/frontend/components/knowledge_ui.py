@@ -33,6 +33,7 @@ from visual_agent_forge.schemas.knowledge import (
 STATUS_STYLE: dict[str, tuple[str, str]] = {
     # status: (label, badge color)
     "indexed": ("indexed", "positive"),
+    "queued": ("queued", "blue-grey-5"),
     "changed": ("changed", "warning"),
     "not_indexed": ("not indexed", "grey-6"),
     "failed": ("failed", "negative"),
@@ -40,6 +41,7 @@ STATUS_STYLE: dict[str, tuple[str, str]] = {
     "missing": ("file deleted", "grey-7"),
 }
 STATUS_HELP = {
+    "queued": "The rebuild running now has not reached this file yet.",
     "changed": "The file changed after it was indexed; updating the index (🔍) indexes it again.",
     "not_indexed": "Not in the index yet; updating the index (🔍) adds it.",
     "unsupported": "Only .md, .txt, .pdf and .docx files are indexed.",

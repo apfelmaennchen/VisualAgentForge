@@ -17,7 +17,8 @@ from pydantic import BaseModel, Field
 # Files the ingestor can convert (PDF: pymupdf4llm, scans via OCR; Word: markitdown)
 SUPPORTED_SUFFIXES = (".md", ".txt", ".pdf", ".docx")
 
-FileStatus = Literal["indexed", "changed", "not_indexed", "failed", "unsupported", "missing"]
+# queued: a rebuild is running and has not reached the file yet
+FileStatus = Literal["indexed", "queued", "changed", "not_indexed", "failed", "unsupported", "missing"]
 
 
 class KnowledgeFileInfo(BaseModel):
@@ -33,6 +34,7 @@ class KnowledgeFileInfo(BaseModel):
 class KnowledgeCounts(BaseModel):
     files: int = 0
     indexed: int = 0
+    queued: int = 0
     changed: int = 0
     not_indexed: int = 0
     failed: int = 0

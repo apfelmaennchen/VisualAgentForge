@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Knowledge view: during a **Rebuild** the files it has not reached yet
+  show "queued" instead of staying green, and turn green one by one.
 - Reviewed the files untouched so far: chat attachments are named by the
   file name the server stored (a file uploaded twice is listed once); the
   upload response no longer contains the server's absolute path; a failing
