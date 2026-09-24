@@ -119,10 +119,11 @@ class SkillInspectorEditor:
                  "options": [ALL] + picker.names, "picker": picker.open, "picker_icon": "handyman",
                  "picker_tooltip": "Choose tools with explanations"},
             ]
+            # Above the form: below the editor it would push the page into scrolling
+            self._tools_hint = ui.label("").classes("text-xs text-amber-700 empty:hidden")
+            self._tool_names = picker.names
             self.card = self.card_cls(fields=fields, initial_content=text, on_change=self._check_tools)
             self.card.set_field_options("tags", self._frontmatter_list(text, "tags"))
-            self._tool_names = picker.names
-            self._tools_hint = ui.label("").classes("text-xs text-amber-700")
             self._check_tools(text)
 
     def _check_tools(self, text: str) -> None:

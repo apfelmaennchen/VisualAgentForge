@@ -70,6 +70,9 @@ project skill with the same name replaces a built-in one.
    `agents/skill_builder.md` in the project: the assistant, with the
    skills `skill_authoring` and `vaf_help`, preloaded. Its `model:` is `default`;
    put a model there that suits you (e.g. one trained for writing skills).
+   The *Agent* selector (◉ opens it in the inspector, ⊕ creates one) answers
+   with `skill_builder` by default; choose another agent if you like, e.g.
+   `default_agent`, which may load `skill_authoring` too.
 2. **+** in the *Skill* selector creates a new skill (nothing is written
    yet), or choose an existing one. Each skill has its own chat session
    (`skill-<name>`), so you can continue improving it later.

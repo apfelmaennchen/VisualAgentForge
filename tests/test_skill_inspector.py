@@ -141,3 +141,19 @@ def test_agent_files_in_answers():
     import yaml
     tools = yaml.safe_load(text.split("---")[1])["tools"]
     assert kind == "agent" and all(t in get_all_tools_map() for t in tools)
+
+
+def test_shipped_agents_and_skills_name_only_existing_tools():
+    import yaml
+
+    from visual_agent_forge.backend.core.skill_loader import BUILTIN_SKILLS_DIR
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map
+    from visual_agent_forge.config import settings
+
+    tools = set(get_all_tools_map())
+    files = [*(settings.TEMPLATES_DIR / "agents").glob("*.md"), *(settings.TEMPLATES_DIR / "skills").rglob("SKILL.md"),
+             *BUILTIN_SKILLS_DIR.rglob("SKILL.md")]
+    for path in files:
+        frontmatter = yaml.safe_load(path.read_text(encoding="utf-8").split("---")[1]) or {}
+        unknown = [t for t in frontmatter.get("tools") or [] if t != "*" and t not in tools]
+        assert not unknown, f"{path.name}: {unknown}"

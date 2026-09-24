@@ -215,6 +215,8 @@ async def main_dashboard():
                     skill=skill if isinstance(skill, str) else None,
                     on_skill_change=lambda name, pid=project_id: remember("skills", pid, name),
                     skill_text=skill_editor.text_of,
+                    agent=recall("skills_agent", project_id),
+                    on_agent_change=lambda name, pid=project_id: remember("skills_agent", pid, name),
                 )
                 active_view["component"] = skills_view
                 skills_view.render()
@@ -330,10 +332,6 @@ async def main_dashboard():
         container=inspector_panel, api_client=api_client, card_cls=FrontmatterForm
     )
 
-    # Initial view load: the view used last in this project, else the dashboard
-    last_view = recall("last_view", bundle.project.id) if bundle else None
-    await switch_view(last_view if last_view in KNOWN_VIEWS else 'dashboard')
-
     page_client = ui.context.client
 
     async def handle_open_inspector(data: dict):
@@ -419,6 +417,11 @@ async def main_dashboard():
     page_client.on_delete(lambda: bus.off("open_inspector", handle_open_inspector))
     page_client.on_delete(lambda: bus.off("switch_view", handle_switch_view))
     page_client.on_delete(lambda: bus.off("close_flow_result", handle_close_flow_result))
+
+    # Initial view load: the view used last in this project, else the
+    # dashboard. After the bus handlers: views open their inspector at start.
+    last_view = recall("last_view", bundle.project.id) if bundle else None
+    await switch_view(last_view if last_view in KNOWN_VIEWS else 'dashboard')
 
 
 ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")

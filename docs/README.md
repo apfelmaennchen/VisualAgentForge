@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Skills view: an *Agent* selector like in the Tasks view (default
+  `skill_builder`). The template skill `open_meteo_weather` names the real
+  tools `geocode_search` and `get_current_datetime` (projects created before
+  keep the old names; the skill inspector points them out). After a reload
+  the view's inspector opens again.
 - **Agents view** like Tasks and Skills: *Agent* (edited in the inspector)
   and *Chat with* (the agent itself to try it, or e.g. `default_agent` to
   write it); **→ Agent inspector** takes an agent file from any chat
