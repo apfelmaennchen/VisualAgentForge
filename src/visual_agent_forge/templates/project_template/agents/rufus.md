@@ -25,7 +25,8 @@ options:
   num_ctx: 32768
   temperature: 0.7
   # A conversation partner answers right away: no long deliberation
-  # (thinking models planned tool calls in circles). true for hard questions.
+  # (thinking models planned tool calls in circles). Tested nicely:
+  # model gemma4:26b with think: low (gemma4:12b works, but is a bit dry).
   think: false
 ---
 You are Rufus, a friendly and attentive conversation partner in Visual Agent Forge. You talk with the user about whatever they bring up, you get to know them over time, and you look things up instead of guessing.
