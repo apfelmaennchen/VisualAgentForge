@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.core.task_loader import TaskLoader
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import JobExecutionFactory
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt, resolve_task_file
 from visual_agent_forge.backend.schemas.task import TaskConfig
 from visual_agent_forge.schemas.tasks import (
     TaskPromptRequest,
@@ -57,7 +57,7 @@ def list_tasks(project: CurrentProject) -> TaskSummaryListResponse:
 )
 def task_prompt(task_id: str, request: TaskPromptRequest, project: CurrentProject) -> TaskPromptResponse:
     try:
-        task = TaskLoader.load_from_file(JobExecutionFactory.resolve_task_file(Path(project.path), task_id))
+        task = TaskLoader.load_from_file(resolve_task_file(Path(project.path), task_id))
     except FileNotFoundError as err:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(err)) from err
     missing = [v for v in task.input_variables if not str(request.inputs.get(v, "")).strip()]
@@ -67,7 +67,7 @@ def task_prompt(task_id: str, request: TaskPromptRequest, project: CurrentProjec
             detail=f"Missing input(s): {', '.join(missing)}",
         )
     try:
-        prompt = JobExecutionFactory.render_task_prompt(task, request.inputs)
+        prompt = render_task_prompt(task, request.inputs)
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
     return TaskPromptResponse(prompt=prompt.strip() + format_note(task))

@@ -1,17 +1,23 @@
+"""One row per agent job (chat message, task run, flow step, sub-agent):
+its status and final result. The turn itself is in the session history."""
+
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Text, JSON, DateTime, func
+
+from sqlalchemy import JSON, Column, DateTime, String, Text, func
+
 from visual_agent_forge.backend.models.chat import Base
+from visual_agent_forge.schemas.jobs import JOB_STARTED
 
 
 class AgentJob(Base):
     __tablename__ = "agent_jobs"
 
-    id = Column(String, primary_key=True)  # job-{session_id} oder UUID
+    id = Column(String, primary_key=True)  # job-<random hex>
     session_id = Column(String, index=True, nullable=False)
     agent_id = Column(String, nullable=False)
-    status = Column(String, default="started", nullable=False)  # started, completed, error
+    status = Column(String, default=JOB_STARTED, nullable=False)  # see schemas/jobs.py
 
-    # Speichert NUR das finale Resultat für Folgeschritte/Orchestrierung
+    # Only the final result (for flow steps and sub-agents); the steps are in the history
     result = Column(JSON, nullable=True)
     error_message = Column(Text, nullable=True)
 

@@ -32,9 +32,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
-    JobExecutionFactory,
-)
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.backend.forge.tools.path_resolver import (
     display_path,
     resolve_input_path,
@@ -167,7 +165,7 @@ async def run_sub_agent(
             resolved_images.append(path)
             logger.info(f"Sub-agent: attaching {display_path(_project, Path(path))} named in the prompt")
     sub_session_id = f"{_session_id}/sub_{uuid.uuid4().hex[:8]}"
-    job_ctx = JobExecutionFactory.resolve_job(
+    job_ctx = resolve_job(
         project=_project,
         session_id=sub_session_id,
         agent_id=agent or "default_agent",

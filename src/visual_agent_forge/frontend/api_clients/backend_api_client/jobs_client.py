@@ -9,7 +9,7 @@ from visual_agent_forge.schemas.job_stream_event import (
     JobStreamEvent,
     JobStreamEventAdapter,
 )
-from visual_agent_forge.schemas.jobs import JobRequest, JobStartResponse
+from visual_agent_forge.schemas.jobs import JOB_STARTED, JobRequest, JobStartResponse
 
 
 class JobsClient:
@@ -65,7 +65,7 @@ class JobsClient:
         """The newest running job of a session (e.g. an agent step of a flow),
         or None. Returns (job, error); job has 'id', 'agent_id', 'session_id'."""
         url = f"{self._base_url}/api/v1/jobs"
-        params = {"session_id": session_id, "status": "started", "limit": 1}
+        params = {"session_id": session_id, "status": JOB_STARTED, "limit": 1}
         try:
             res = await self._client.get(url, params=params, timeout=5.0)
         except httpx.HTTPError as e:

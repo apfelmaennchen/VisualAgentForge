@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, joinedload
 
+from visual_agent_forge.schemas.jobs import JOB_STARTED
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.chat import SessionMessage
 from visual_agent_forge.backend.schemas.telemetry import TurnTelemetry
@@ -372,7 +373,7 @@ def clear_session_history(
     active_jobs = db.scalars(
         select(AgentJob.id).where(
             AgentJob.session_id.in_(matching_session_ids),
-            AgentJob.status.in_(["started", "running", "executing", "pending"]),
+            AgentJob.status == JOB_STARTED,
         )
     ).all()
 

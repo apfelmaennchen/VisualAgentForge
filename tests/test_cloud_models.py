@@ -9,7 +9,7 @@ from visual_agent_forge.backend.forge.ollama_agent.agent_factory import (
     AgentFactory,
     CloudModelNotAllowedError,
 )
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import JobExecutionFactory
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.backend.services import job_service
 from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
@@ -60,7 +60,7 @@ def test_factory_refuses_cloud_models_unless_allowed(project):
 
 
 def test_job_with_cloud_agent_fails_before_any_model_call(project):
-    job = JobExecutionFactory.resolve_job(project=project, session_id="s", agent_id="heavy", prompt="Hi", isolated=True)
+    job = resolve_job(project=project, session_id="s", agent_id="heavy", prompt="Hi", isolated=True)
     with pytest.raises(CloudModelNotAllowedError):
         asyncio.run(job_service.run_agent_worker(job))
 

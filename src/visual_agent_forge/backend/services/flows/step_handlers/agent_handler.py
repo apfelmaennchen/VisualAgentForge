@@ -6,9 +6,7 @@ from typing import Any
 
 from visual_agent_forge.backend.core.agent_loader import AgentLoader
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
-    JobExecutionFactory,
-)
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.backend.services.flows.step_handlers.base import (
     BaseStepHandler,
     FlowExecutionContext,
@@ -23,7 +21,7 @@ def uses_session_history(step: FlowStep, flow: FlowConfig) -> bool:
 
 
 class AgentStepHandler(BaseStepHandler):
-    """Executes an AGENT step as a regular job via JobExecutionFactory and the
+    """Executes an AGENT step as a regular job (resolve_job) and the
     central job worker, in the context's session. By default the job runs
     isolated (only its task prompt); with session_history it also sees the
     session's earlier turns. Jobs carry flow_id / flow_exec_id / task_id
@@ -43,7 +41,7 @@ class AgentStepHandler(BaseStepHandler):
         job_id = context.step_state(step).job_id
         agent_id = step.agent_id or "default_agent"
 
-        job_ctx = JobExecutionFactory.resolve_job(
+        job_ctx = resolve_job(
             project=context.project,
             session_id=context.session_id,
             job_id=job_id,

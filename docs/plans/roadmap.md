@@ -212,13 +212,28 @@ Status per area:
 | Knowledge / RAG | partly: search and indexing reworked for the Knowledge UI; chunker and ingestor not reviewed |
 | Sessions, turn history, DB services | partly: history reworked (incremental, `tool_calls`); `db_services.py` not reviewed |
 | Flows (executor, resolver, check) | built with tests in M1–M4; no separate review |
-| Agent / task / skill loaders | open (German comments in `agent_loader.py`) |
+| Agent / task / skill loaders | open (German comments in `agent_loader.py`; static-only classes → functions) |
 | Project handling (`project_loader`, templates) | open (security fixes only, see B) |
-| Job service and worker, job broadcaster | open (German comments in `job_service.py`, `models/jobs.py`) |
-| Memory service | open (the tool is reviewed, the service is not) |
+| Job service and worker, job broadcaster, jobs API | ✅ reviewed (2026-09-24, see below) |
+| Memory service | open (the tool is reviewed, the service is not; `MemoryService(db)` vs. functions taking `db`) |
 | API layer and frontend API clients | open (German comments in the agents client) |
 | Chat UI | open (see D.4) |
 | Launcher | open (German comments) |
+
+Job service review (2026-09-24):
+
+- The worker is a class per job (`AgentJobRun`) instead of a 300-line
+  closure with `nonlocal` state; `run_agent_worker()` and cancellation
+  (cooperative, checked between orchestrator steps) are unchanged.
+- Job statuses in one place (`schemas/jobs.py`): `started`, `completed`,
+  `error`, `cancelled`; the unused `running/executing/pending` are gone.
+- The jobs API returns schemas (`JobInfo`, `JobListResponse`, …) instead of
+  hand-built dicts. `JobExecutionFactory` became module functions.
+- A failed chat job is logged once (it was raised again into the server,
+  which logged the same traceback a second time).
+- Known, left as is: a sub-agent runs in its own event loop and is not
+  stopped with its parent (it ends, then the parent stops); stopping a
+  flow step's job stops the flow run (its task is the run's task).
 
 Checklist per area:
 

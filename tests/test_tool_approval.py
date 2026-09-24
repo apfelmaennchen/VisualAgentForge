@@ -10,7 +10,7 @@ from fastapi import FastAPI
 
 from flow_helpers import make_project
 from visual_agent_forge.backend.forge.ollama_agent import agent_factory
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import JobExecutionFactory
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.backend.forge.tools import ToolExecutor, ollama_tool
 from visual_agent_forge.backend.forge.tools.tool_executor import needs_approval
 from visual_agent_forge.backend.services import job_service
@@ -144,7 +144,7 @@ def job(tmp_path, monkeypatch):
         agent_factory.AgentFactory, "create_from_file",
         lambda self, agent_file_path, tool_context=None, **kw: FakeOrchestrator(tool_context),
     )
-    return JobExecutionFactory.resolve_job(project=project, session_id="s1", agent_id="writer", prompt="Send it", isolated=True)
+    return resolve_job(project=project, session_id="s1", agent_id="writer", prompt="Send it", isolated=True)
 
 
 def run_job_with(job_ctx, decider):

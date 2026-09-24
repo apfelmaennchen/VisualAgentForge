@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Review of the job worker (chat, task and flow-step jobs): a failed job's
+  error appears once in the log instead of twice; the jobs API
+  (`/api/v1/jobs`) has typed responses. Nothing changes in how jobs run or
+  stop.
 - Agents and Tasks views: **Include agent file** / **Include task file** in
   the input bar sends the file as the inspector shows it to the builder,
   like *Include SKILL.md* in Skills. All three boxes show in Edit only.

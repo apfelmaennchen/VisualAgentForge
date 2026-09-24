@@ -38,9 +38,7 @@ from jinja2.sandbox import SandboxedEnvironment
 
 from visual_agent_forge.backend.core.agent_loader import AgentLoader
 from visual_agent_forge.backend.core.task_loader import TaskLoader
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
-    JobExecutionFactory,
-)
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_agent_file, resolve_task_file
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task import TaskConfig
 from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep
@@ -159,7 +157,7 @@ class FlowChecker:
 
     def _check_agent(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
         try:
-            _, agent_file = JobExecutionFactory.resolve_agent_file(self.project, step.agent_id or "default_agent")
+            _, agent_file = resolve_agent_file(self.project, step.agent_id or "default_agent")
         except Exception:
             self._add("error", f"Agent '{step.agent_id}' not found in agents/.", step, path, "agent_id")
         else:
@@ -304,7 +302,7 @@ class FlowChecker:
         if task_id not in self._tasks:
             try:
                 self._tasks[task_id] = TaskLoader.load_from_file(
-                    JobExecutionFactory.resolve_task_file(self.project_dir, task_id)
+                    resolve_task_file(self.project_dir, task_id)
                 )
             except Exception:
                 self._tasks[task_id] = None

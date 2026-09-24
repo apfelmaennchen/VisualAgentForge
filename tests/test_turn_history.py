@@ -16,7 +16,7 @@ from visual_agent_forge.backend.core import database
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.forge.ollama_agent import agent_factory
 from visual_agent_forge.backend.forge.ollama_agent.history_to_ollama_messages import history_to_ollama_messages
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import JobExecutionFactory
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.backend.forge.tools import ToolExecutor, ollama_tool
 from visual_agent_forge.backend.models import SessionMessage, ToolCallLog
 from visual_agent_forge.backend.services import job_service
@@ -101,7 +101,7 @@ def project(tmp_path, monkeypatch):
 
 
 def make_job(project, isolated=True):
-    return JobExecutionFactory.resolve_job(
+    return resolve_job(
         project=project, session_id="s1", agent_id="cleaner", prompt="Delete my mails", isolated=isolated
     )
 

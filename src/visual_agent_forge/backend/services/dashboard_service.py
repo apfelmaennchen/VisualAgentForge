@@ -20,6 +20,7 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy import func
 
+from visual_agent_forge.schemas.jobs import FINAL_JOB_STATUSES, JOB_STARTED
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.skill_loader import SkillLoader
@@ -143,7 +144,7 @@ def build_dashboard(
         )
         job_rows = (
             db.query(AgentJob)
-            .filter((AgentJob.created_at >= since_naive) | (AgentJob.status == "started"))
+            .filter((AgentJob.created_at >= since_naive) | (AgentJob.status == JOB_STARTED))
             .order_by(AgentJob.created_at.desc())
             .all()
         )
@@ -272,7 +273,6 @@ def project_stats(project: ProjectContext) -> ProjectStats:
 
 FINISHED_RUN_STATUSES = ("completed", "failed", "cancelled")
 WAITING_RUN_STATUSES = ("awaiting_input", "paused")
-FINISHED_JOB_STATUSES = ("completed", "error", "cancelled")
 
 
 def cleanup(
@@ -301,7 +301,7 @@ def cleanup(
                 query = query.filter(FlowRun.id.notin_(active))
             result.flow_runs = query.delete(synchronize_session=False)
         if request.chat_jobs:
-            query = db.query(AgentJob).filter(AgentJob.status.in_(FINISHED_JOB_STATUSES))
+            query = db.query(AgentJob).filter(AgentJob.status.in_(FINAL_JOB_STATUSES))
             if cutoff is not None:
                 query = query.filter(AgentJob.updated_at < cutoff)
             result.chat_jobs = query.delete(synchronize_session=False)

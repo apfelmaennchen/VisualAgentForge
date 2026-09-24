@@ -9,6 +9,7 @@ from sqlalchemy import Engine, create_engine, event, text, update
 from sqlalchemy.orm import Session, sessionmaker
 import sqlite_vec
 
+from visual_agent_forge.schemas.jobs import JOB_CANCELLED, JOB_STARTED
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.project_loader import (
     get_current_project,
@@ -188,7 +189,6 @@ def cleanup_orphaned_jobs_all_projects() -> int:
         logger.info("No project databases found for startup cleanup.")
         return 0
 
-    active_statuses = ["started", "running", "executing", "pending"]
     total_cleaned = 0
 
     for db_path in db_paths:
@@ -197,9 +197,9 @@ def cleanup_orphaned_jobs_all_projects() -> int:
             with session:
                 stmt = (
                     update(AgentJob)
-                    .where(AgentJob.status.in_(active_statuses))
+                    .where(AgentJob.status == JOB_STARTED)
                     .values(
-                        status="cancelled",
+                        status=JOB_CANCELLED,
                         error_message="Job was cancelled due to backend restart or crash.",
                     )
                 )

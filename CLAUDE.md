@@ -27,5 +27,15 @@
   in `templates/project_template/.env.example` (`tests/test_config.py` enforces both).
 - Tools touch files only through `path_resolver`, URLs only through `http_utils`.
 - Shared contracts in `schemas/`; frontend talks to the backend through the REST API clients.
+- Functions or classes:
+  - Module functions by default: stateless work (loaders, parsers, building a job, services that
+    get the DB session as a parameter, tools, endpoints).
+  - A class only for state that lives across calls: an object per run (`ReActOrchestrator`,
+    `StreamSequencer`, `AgentJobRun`, `FlowExecutorService`), an in-process registry with one
+    module-level instance (`broadcaster`, `approval_registry`, `flow_run_manager`), or one
+    interface with several implementations (flow step handlers).
+  - Data: pydantic models for contracts (`schemas/`), dataclasses for internal records.
+  - No classes of only static/class methods; the remaining ones (loaders, `SystemPromptBuilder`,
+    `FlowLoaderService`) become functions when their area is reviewed.
 - The ReAct orchestrator is sensitive: change it only when necessary, with tests.
 - The launcher keeps `--host ::` (IPv6).

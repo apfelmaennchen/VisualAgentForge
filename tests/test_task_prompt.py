@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from flow_helpers import make_project
 from visual_agent_forge.backend.api.v1.endpoints import tasks as tasks_endpoint
 from visual_agent_forge.backend.core.project_loader import get_current_project
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import JobExecutionFactory
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.frontend.components.chat_ui.task_prompt import input_fields, missing_inputs
 from visual_agent_forge.schemas.tasks import TaskSummary
 
@@ -43,7 +43,7 @@ def test_prompt_is_the_flow_steps_prompt(tmp_path):
     prompt = client.post("/tasks/brief/prompt", json={"inputs": inputs}).json()["prompt"]
     project.agents_dir.mkdir(parents=True)
     (project.agents_dir / "a.md").write_text("---\nname: a\nmodel: m\n---\nWork.\n", encoding="utf-8")
-    job = JobExecutionFactory.resolve_job(project=project, session_id="s", agent_id="a", task_id="brief",
+    job = resolve_job(project=project, session_id="s", agent_id="a", task_id="brief",
                                           task_inputs=inputs)
     assert prompt == "Write a brief about heat pumps.\nNotes: focus on costs" == job.prompt
 
