@@ -36,3 +36,19 @@ class KnowledgeFile(Base):
     indexed_at = Column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
     )
+
+
+class KnowledgeIndex(Base):
+    """The one record of how the index's vectors were made (see
+    services/knowledge/vector_index.py): vectors of another model, size or
+    format cannot be compared with them."""
+
+    __tablename__ = "knowledge_index"
+
+    id = Column(Integer, primary_key=True)  # always 1
+    embedding_model = Column(String, nullable=False)
+    dim = Column(Integer, nullable=False)
+    vector_format = Column(String, nullable=False)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
+    )

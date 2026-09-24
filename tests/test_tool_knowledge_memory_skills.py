@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import text
 
 from tool_helpers import run_tool, workbench  # noqa: F401
-from visual_agent_forge.backend.core.database import get_session_by_path, quantize_to_int8
+from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunk import knowledge_fetch_chunk
 from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_context_window import (
     knowledge_fetch_context_window,
@@ -23,7 +23,7 @@ from visual_agent_forge.backend.forge.tools.library.skill_loader_tool import (
     load_skill_resource,
 )
 from visual_agent_forge.backend.models.knowledge import ChunkModel
-from visual_agent_forge.backend.services.knowledge import embeddings
+from visual_agent_forge.backend.services.knowledge import embeddings, vector_index
 from visual_agent_forge.backend.services.knowledge.knowledge_service import normalize_sub_path
 from visual_agent_forge.config import settings
 
@@ -52,6 +52,7 @@ CHUNKS = [
 def knowledge(workbench, monkeypatch):
     project = workbench.project
     db = get_session_by_path(project.db_path)
+    vector_index.reset(db, settings.DEFAULT_EMBEDDINGS_MODEL, DIM)
     conn = db.connection()
     for position, (path, content) in enumerate(CHUNKS):
         index = sum(1 for p, _ in CHUNKS[:position] if p == path)
@@ -61,7 +62,7 @@ def knowledge(workbench, monkeypatch):
         conn.execute(text("INSERT INTO chunks_fts (rowid, content, file_path, header_path) VALUES (:i, :c, :f, 'Intro')"),
                      {"i": chunk.id, "c": content, "f": path})
         conn.execute(text("INSERT INTO vec_chunks (chunk_id, embedding, file_path) VALUES (:i, vec_int8(:e), :f)"),
-                     {"i": chunk.id, "e": quantize_to_int8(one_hot(position)), "f": path})
+                     {"i": chunk.id, "e": vector_index.encode(one_hot(position)), "f": path})
     db.commit()
     db.close()
     for folder in ("docs/2026", "docs_x", "other", ".hidden"):

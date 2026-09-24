@@ -2,8 +2,8 @@
 Visual Agent Forge - Knowledge Indexing
 =======================================
 Brings the index of the knowledge folder in line with its files: converts
-each new or changed file to text (PDFs with PyMuPDF, OCR for scanned ones;
-Word and Markdown with markitdown),
+each new or changed file to Markdown (PDFs with pymupdf4llm, OCR for
+scanned ones; Word with markitdown; Markdown and text as they are),
 chunks it, embeds the chunks and writes them to the three index tables
 (chunks, full text, vectors). A KnowledgeIngestor lives for one indexing
 run and reports the embeddings' real token counts once at its end.
@@ -19,14 +19,13 @@ from pathlib import Path
 
 import pymupdf
 from markitdown import MarkItDown
+from pymupdf4llm.helpers import pymupdf_rag
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from visual_agent_forge.backend.core import database
-from visual_agent_forge.backend.core.database import quantize_to_int8
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge import embeddings
+from visual_agent_forge.backend.services.knowledge import embeddings, vector_index
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
@@ -111,8 +110,8 @@ class KnowledgeIngestor:
             and not any(part.startswith(".") for part in p.relative_to(base_path).parts)
         )
         result = IngestResult(total=len(files))
-        # Every file is indexed again: the vector table may be recreated when
-        # the embeddings model changed its vector size
+        # Every file is indexed again: a new vector index may be started (another
+        # embeddings model, vector size or format)
         self._full_rebuild = force and not sub_path
         records = {r.file_path: r for r in self.db.query(KnowledgeFile).all()}
         started = time.monotonic()
@@ -152,37 +151,42 @@ class KnowledgeIngestor:
             progress(len(files), len(files), None)
         return result
 
-    def _fit_vector_table(self, dim: int) -> None:
-        """The vector table holds vectors of one size, fixed when it was
-        created. A model with another size needs a new table: done in a full
-        rebuild (all files get new vectors anyway), otherwise an error that
-        says so, instead of one sqlite-vec error per file."""
-        conn = self.db.connection()
-        current = database.vector_dim(conn)
-        if current == dim:
+    def _fit_index(self, dim: int) -> None:
+        """New vectors must be comparable with those in the index. If not, a
+        full rebuild (all files get new vectors anyway) or an empty index
+        starts a new one; otherwise the file fails with a message to rebuild,
+        instead of mixing vectors or one sqlite-vec error per file."""
+        problem = vector_index.mismatch(self.db, self.embedding_model, dim)
+        if problem is None:
             return
-        if self._full_rebuild or current is None:
-            database.recreate_vector_table(conn, dim)
-            logger.info(f"Knowledge: new vector table for {self.embedding_model} ({dim} values per vector"
-                        f"{f', was {current}' if current else ''}).")
+        if self._full_rebuild or vector_index.is_empty(self.db):
+            vector_index.reset(self.db, self.embedding_model, dim)
+            logger.info(f"Knowledge: new vector index for {self.embedding_model} ({dim} values per vector).")
             return
-        raise RuntimeError(
-            f"The embeddings model {self.embedding_model} returns {dim} values per vector, the index holds "
-            f"{current}: the model was changed. Rebuild the index (all folders) once."
-        )
+        raise RuntimeError(f"{problem}. {vector_index.REBUILD_HINT}")
 
     def _to_text(self, file_path: Path) -> str:
-        """The file's text for chunking. PDFs are read with PyMuPDF: the same
-        text as markitdown's PDF converter (pdfminer), but about 100 times
-        faster (a 450-page book: 0.5 s instead of 48 s on one busy core).
-        Neither finds headings in a PDF. Scans without a text layer go
-        through OCR."""
-        if file_path.suffix.lower() == ".pdf":
+        """The file as Markdown for the chunker, whose chunks follow headings.
+
+        PDFs: pymupdf4llm finds headings (by font size) and ruled tables;
+        markitdown found neither (plain pdfminer text, tables as loose
+        words). Its table search is most of the time (a 450-page test book:
+        about 50 s, 5 s without tables), still well below embedding the
+        book. Its "layout" mode is not used: it found fewer headings and runs
+        its own OCR. Scans without a text layer go through our OCR."""
+        suffix = file_path.suffix.lower()
+        if suffix == ".pdf":
             with pymupdf.open(file_path) as doc:
-                text_content = "\n\n".join(page.get_text() for page in doc)
+                try:
+                    text_content = pymupdf_rag.to_markdown(doc, show_progress=False, ignore_images=True)
+                except Exception as err:  # a PDF it cannot lay out still has text
+                    logger.warning(f"Knowledge: {file_path.name}: no Markdown ({err}), indexing its plain text.")
+                    text_content = "\n\n".join(page.get_text() for page in doc)
             if not text_content.strip():
                 text_content = ocr_service.extract_text_from_pdf(file_path)
             return text_content
+        if suffix in (".md", ".txt"):
+            return file_path.read_text(encoding="utf-8", errors="replace")
         return self.markitdown.convert(str(file_path)).text_content or ""
 
     def _ingest_file(self, file_path: Path, rel_path: str, size: int, mtime: float) -> str | None:
@@ -206,7 +210,7 @@ class KnowledgeIngestor:
             vectors = embeddings.embed([c["content"] for c in chunks], self.embedding_model, self.stats) if chunks else []
             self._embed_seconds = time.monotonic() - started
             if vectors:
-                self._fit_vector_table(len(vectors[0]))
+                self._fit_index(len(vectors[0]))
             self._delete_chunks(rel_path)
             for chunk_idx, (chunk, vector) in enumerate(zip(chunks, vectors)):
                 content = chunk["content"]
@@ -230,7 +234,7 @@ class KnowledgeIngestor:
                 )
 
                 # Vector index (file_path as auxiliary column for pre-filtering)
-                embedding_bytes = quantize_to_int8(vector)
+                embedding_bytes = vector_index.encode(vector)
                 conn.execute(
                     text(
                         "INSERT INTO vec_chunks (chunk_id, embedding, file_path) "

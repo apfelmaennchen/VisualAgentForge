@@ -344,8 +344,15 @@ def test_pdf_and_word_files_are_converted(project, caplog):
     from zipfile import ZipFile
 
     pdf = pymupdf.open()
-    for text_on_page in ("Invoice terms: 30 days.", "Late fees: 5 percent."):
-        pdf.new_page().insert_text((72, 72), text_on_page)
+    page = pdf.new_page()
+    page.insert_text((72, 72), "Payment Terms", fontsize=22)
+    page.insert_text((72, 120), "Invoice terms: 30 days.", fontsize=10)
+    for row, cells in enumerate((("Item", "Price"), ("Workshop", "900"))):
+        for col, cell in enumerate(cells):
+            rect = pymupdf.Rect(72 + col * 120, 160 + row * 20, 192 + col * 120, 180 + row * 20)
+            page.draw_rect(rect)
+            page.insert_textbox(rect + (3, 3, 0, 0), cell, fontsize=10)
+    pdf.new_page().insert_text((72, 72), "Late fees: 5 percent.", fontsize=10)
     pdf.save(project.knowledge_dir / "terms.pdf")
     # A minimal .docx (markitdown reads it with mammoth, headings included)
     body = ('<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Contract</w:t></w:r></w:p>'
@@ -375,14 +382,18 @@ def test_pdf_and_word_files_are_converted(project, caplog):
             contents[chunk.file_path].append(chunk.content)
     finally:
         db.close()
-    assert "Late fees: 5 percent." in "\n".join(contents["terms.pdf"])
+    pdf_text = "\n".join(contents["terms.pdf"])
+    assert "Late fees: 5 percent." in pdf_text
+    assert "# Payment Terms" in pdf_text  # a heading, found by its font size
+    assert "|Workshop|900|" in pdf_text.replace(" ", "")  # the ruled table as a Markdown table
     assert "Payment within 30 days." in "\n".join(contents["contract.docx"])
     log = "\n".join(r.getMessage() for r in caplog.records if r.name == "vaf")
     assert "Knowledge: indexed terms.pdf (" in log and "converting" in log and "embedding" in log
 
 
-def test_a_model_with_another_vector_size_needs_a_rebuild(project, monkeypatch):
-    from visual_agent_forge.backend.core.database import vector_dim
+
+def test_a_changed_embeddings_model_needs_a_rebuild(project, monkeypatch):
+    from visual_agent_forge.backend.models.knowledge import KnowledgeIndex
     from visual_agent_forge.backend.services.knowledge import knowledge_service
 
     ingest(project)
@@ -391,8 +402,9 @@ def test_a_model_with_another_vector_size_needs_a_rebuild(project, monkeypatch):
     monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: [1.0] * small)
     touch(project.knowledge_dir / "a.md", "Changed text.")
 
-    update = ingest(project)  # a normal update cannot mix vector sizes
-    assert update.indexed == 0 and "Rebuild the index" in update.errors[0]
+    update = ingest(project)  # a normal update cannot mix vectors of two models
+    assert update.indexed == 0 and "returns 64 values per vector" in update.errors[0]
+    assert "Rebuild the index" in update.errors[0]
     db = get_session_by_path(project.db_path)
     try:
         with pytest.raises(ValueError, match="Rebuild the index"):
@@ -400,11 +412,46 @@ def test_a_model_with_another_vector_size_needs_a_rebuild(project, monkeypatch):
     finally:
         db.close()
 
-    rebuild = ingest(project, force=True)  # all files: the vector table is recreated
+    rebuild = ingest(project, force=True)  # all files: a new index for the model
     assert (rebuild.indexed, rebuild.errors) == (2, [])
     db = get_session_by_path(project.db_path)
     try:
-        assert vector_dim(db.connection()) == small
+        assert db.get(KnowledgeIndex, 1).dim == small
         assert knowledge_service.search_hybrid(db, "contract")
     finally:
         db.close()
+
+    # Another model with the same vector size: noticed by its name
+    monkeypatch.setattr(settings, "DEFAULT_EMBEDDINGS_MODEL", "other-embedder")
+    db = get_session_by_path(project.db_path)
+    try:
+        with pytest.raises(ValueError, match="built with .*, the embeddings model is now other-embedder"):
+            knowledge_service.search_hybrid(db, "payment")
+    finally:
+        db.close()
+
+
+def test_an_index_of_an_older_version_needs_a_rebuild(project):
+    from visual_agent_forge.backend.models.knowledge import KnowledgeIndex
+
+    ingest(project)
+    db = get_session_by_path(project.db_path)
+    try:
+        db.delete(db.get(KnowledgeIndex, 1))  # as before the index was recorded
+        db.commit()
+    finally:
+        db.close()
+    touch(project.knowledge_dir / "a.md", "Changed text.")
+    assert "older VAF version" in ingest(project).errors[0]
+    assert ingest(project, force=True).errors == []
+
+
+def test_vectors_use_the_whole_int8_range():
+    import numpy as np
+    from visual_agent_forge.backend.services.knowledge import vector_index
+
+    vector = np.random.default_rng(1).normal(size=2560)
+    vector /= np.linalg.norm(vector)  # like an embedding: values around 0.02
+    encoded = np.frombuffer(vector_index.encode(vector), dtype=np.int8)
+    assert np.abs(encoded).max() == 127 and len(np.unique(encoded)) > 150
+    assert vector_index.encode([0.0, 0.0]) == bytes(2)
