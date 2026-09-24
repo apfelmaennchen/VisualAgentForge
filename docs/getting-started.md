@@ -53,6 +53,16 @@ land in the session's work folder where the agent can read them. A 👁 next
 to the agent opens its file in the inspector on the right: model, tools,
 skills, system prompt.
 
+The input field takes several lines: Enter sends, Shift+Enter starts a new
+line. 📋 loads a **task as prompt**: choose a task from `tasks/`, fill in
+its inputs, and its prompt lands in the input field — the same prompt a
+flow step would send, plus a line asking for the task's answer format
+(JSON with its schema, CSV …; unlike in a flow it is asked for, not
+enforced). Read or extend it, then send it to the agent you chose.
+
+After reloading the page (or a restart), VAF opens the view you used last
+in the project, not the dashboard.
+
 Ask about VAF itself too — agents with the `vaf_help` skill answer from
 this documentation.
 

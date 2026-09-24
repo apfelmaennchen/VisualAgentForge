@@ -33,6 +33,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Workbench: 📋 loads a **task as prompt** (choose, fill in its inputs, the
+  rendered prompt lands in the input field; `GET /api/v1/tasks`,
+  `POST /api/v1/tasks/{id}/prompt`). The input field is multi-line (Enter
+  sends, Shift+Enter new line). After a reload VAF opens the view used last.
 - Agents: **Preload skills** (`preload_skills: true`) puts the instructions
   of the agent's skills into its system prompt; the skill list is appended
   to prompts without `{{ formatted_skills }}` (before, such agents did not

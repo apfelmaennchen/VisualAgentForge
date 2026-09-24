@@ -11,6 +11,7 @@ from visual_agent_forge.frontend.api_clients.backend_api_client.knowledge_client
 from visual_agent_forge.frontend.api_clients.backend_api_client.projects_client import ProjectsClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.sessions_client import SessionsClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.skills_client import SkillsClient
+from visual_agent_forge.frontend.api_clients.backend_api_client.tasks_client import TasksClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.tools_client import ToolsClient
 
 
@@ -57,6 +58,7 @@ class BackendApiClient:
         self.jobs = JobsClient(self._client, self.api_url)
         self.projects = ProjectsClient(self._client, self.api_url)
         self.skills = SkillsClient(self._client, self.api_url)
+        self.tasks = TasksClient(self._client, self.api_url)
         self.files = FilesClient(self._client, self.api_url)
         self.tools = ToolsClient(self._client, self.api_url)
         self.flows = FlowsClient(self._client, self.api_url)

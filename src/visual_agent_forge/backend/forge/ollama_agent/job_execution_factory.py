@@ -81,6 +81,16 @@ class JobExecutionFactory:
         return clean_agent_id, agent_file_path
 
     @classmethod
+    def render_task_prompt(cls, task_config: TaskConfig, inputs: dict[str, Any]) -> str:
+        """The task's prompt with its inputs; a missing input is an error.
+        The same for flow steps and a task loaded into the chat."""
+        try:
+            template = Template(task_config.prompt_template or "", undefined=StrictUndefined)
+            return template.render(**inputs)
+        except Exception as err:
+            raise ValueError(f"Task template rendering failed: {err}") from err
+
+    @classmethod
     def resolve_job(
         cls,
         project: ProjectContext,
@@ -112,14 +122,7 @@ class JobExecutionFactory:
             task_file = cls.resolve_task_file(project_dir, task_id)
             task_config = TaskLoader.load_from_file(task_file)
 
-            prompt_template = task_config.prompt_template or ""
-            inputs = task_inputs or {}
-
-            try:
-                template = Template(prompt_template, undefined=StrictUndefined)
-                final_prompt = template.render(**inputs)
-            except Exception as err:
-                raise ValueError(f"Task template rendering failed: {err}") from err
+            final_prompt = cls.render_task_prompt(task_config, task_inputs or {})
 
             output_schema = getattr(task_config, "output_schema", None)
             output_format = getattr(task_config, "output_format", None)

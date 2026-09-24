@@ -681,11 +681,23 @@ class ChatUI:
 
         self._scroll_to_bottom()
 
+    async def _load_task(self) -> None:
+        # Imported here: the dialog uses the flow form widgets, which import the chat's step rendering
+        from visual_agent_forge.frontend.components.chat_ui.task_prompt import choose_task_prompt
+
+        prompt = await choose_task_prompt(self.api_client)
+        if not prompt or not self.input_field:
+            return
+        # Text typed before stays in front of the task
+        current = (self.input_field.value or "").strip()
+        self.input_field.set_value(f"{current}\n\n{prompt}" if current else prompt)
+        self.input_field.run_method("focus")
+
     async def submit_prompt(self) -> None:
         if not self.input_field:
             return
 
-        user_text = self.input_field.value
+        user_text = (self.input_field.value or "").strip()
         if not user_text and not self.file_staging.staged_files:
             return
 
@@ -875,13 +887,18 @@ class ChatUI:
                     icon="attach_file",
                     on_click=lambda: uploader.run_method("pickFiles"),
                 ).props("flat round dense color=grey-7").tooltip("Attach files")
+                ui.button(icon="assignment", on_click=self._load_task).props(
+                    "flat round dense color=grey-7"
+                ).tooltip("Task as prompt: choose a task and fill in its inputs")
 
+                # Multi-line (task prompts, pasted text): Enter sends,
+                # Shift+Enter starts a new line
                 self.input_field = (
-                    ui.input(placeholder="Type message or attach files...")
-                    .props("borderless dense")
-                    .classes("flex-grow px-2")
+                    ui.textarea(placeholder="Type message or attach files...")
+                    .props("borderless dense autogrow rows=1")
+                    .classes("flex-grow px-2 max-h-60 overflow-y-auto")
                 )
-                self.input_field.on("keydown.enter", self.submit_prompt)
+                self.input_field.on("keydown.enter.exact.prevent", self.submit_prompt)
                 if self.input_addon:
                     self.input_addon()
 

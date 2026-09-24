@@ -47,6 +47,7 @@ from visual_agent_forge.frontend.components.frontmatter_form import (
 
 # Views that use the inspector column for their own content
 VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills")
+KNOWN_VIEWS = ("dashboard", "workbench", "flows", "skills", "knowledge")
 
 # Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
 # API client and job/flow-run store per project
@@ -138,6 +139,10 @@ async def main_dashboard():
             return
 
         active_view["name"] = view_name
+        if bundle:
+            # After a reload (e.g. a restart with VAF_ENV=development) the
+            # page opens this view again instead of the dashboard
+            remember("last_view", bundle.project.id, view_name)
         # Let the previous view release process-wide resources (e.g. ChatUI's
         # job store subscription) before its elements are deleted.
         previous = active_view.get("component")
@@ -309,8 +314,9 @@ async def main_dashboard():
         container=inspector_panel, api_client=api_client, card_cls=FrontmatterForm
     )
 
-    # Initial view load
-    await switch_view('dashboard')
+    # Initial view load: the view used last in this project, else the dashboard
+    last_view = recall("last_view", bundle.project.id) if bundle else None
+    await switch_view(last_view if last_view in KNOWN_VIEWS else 'dashboard')
 
     page_client = ui.context.client
 

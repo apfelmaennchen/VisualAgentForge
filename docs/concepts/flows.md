@@ -81,7 +81,7 @@ file in any editor — it's the same file.
 | `id` | all | Unique name; later steps use the result as `{{ steps.<id> }}` |
 | `name` | all | Optional label in the UI |
 | `inputs` | agent, script, loop | Values for the task variables / function parameters; templates allowed |
-| `agent_id`, `task_id` | agent | File names in `agents/` and `tasks/` (without `.md`) |
+| `agent_id`, `task_id` | agent | File names in `agents/` and `tasks/` (without `.md`; tasks in sub-folders of `tasks/` are not used). A task can also be tried in the chat: 📋 in the Workbench |
 | `session_history` | agent | `true`: the agent sees the session's chat history. Default: the flow's `session_history`, which defaults to `false` (every step isolated) |
 | `script` | script | Name of an inline function (a ```` ```python #name ```` block in the flow file) or a command |
 | `execution_mode` | script | `auto` (default), `python` or `cli` |
