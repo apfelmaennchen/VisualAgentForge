@@ -1,7 +1,7 @@
 ---
 id: example_flow
 name: Visual Agent Forge - example workflow
-description: This workflow demonstrates input and variable handling as well as CLI and Python inline scripts.
+description: This workflow demonstrates input and variable handling as well as inline Python scripts.
 inputs:
   - name: topic
     type: text
@@ -15,12 +15,12 @@ steps:
     inputs:
       topic: "{{ inputs.topic }}"
 
+  # A command works as well (execution_mode: cli, e.g. script: "pandoc --version");
+  # the date comes from Python here, as `date` is no program on Windows
   - id: current_date
     type: script
-    script: date
-    execution_mode: cli
-    inputs:
-      args: ""
+    script: today
+    execution_mode: python
 
   - id: stats
     type: script
@@ -39,11 +39,18 @@ steps:
 ---
 
 ### Visual Agent Forge - example workflow
-This workflow demonstrates input and variable handling as well as CLI and Python inline scripts.
+This workflow demonstrates input and variable handling as well as inline Python scripts.
 
 ### Inline Python Scripts
 
 ```python
+import datetime
+
+
+def today():
+    return datetime.date.today().isoformat()
+
+
 def research_stats(text):
     """Size of the research, e.g. to decide whether it needs a summary at all."""
     words = str(text).split()

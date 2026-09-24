@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Windows: the check whether a job's process still runs no longer uses
+  `os.kill(pid, 0)`, which sends Ctrl+C there; the example flow gets its
+  date from Python (`date` is no program on Windows).
 - Rufus thinks a little (`think: "low"`) and has a personality (warm,
   curious, a light touch of humour). He is livelier on `gemma4:26b`: pull
   it and set it as his model; he starts on the default model.
