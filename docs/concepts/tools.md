@@ -142,6 +142,10 @@ If a name is wrong, the error lists the images of the session.
   `_session_id`) are filled by the executor, never by the model.
 - `ToolExecutor` (`tool_executor.py`) validates and converts arguments, runs
   the approval gate and turns exceptions into error results for the model.
+  Some models send an object or list parameter as a JSON string
+  (`"params": "{\"latitude\": 53.5}"`); `validate_args` in
+  `tool_decorator.py` decodes such strings where the parameter does not take
+  text, before the approval card and the log see them.
   After every call it hands a record to the logger the job worker puts into
   the tool context (`_tool_log`, `backend/services/tool_call_log.py`,
   model `backend/models/audit.py`); a failing log never changes the call.

@@ -1,11 +1,40 @@
 import inspect
+import json
 from collections.abc import Callable
 from functools import wraps
 from typing import Any, get_type_hints
 
-from pydantic import BaseModel, create_model
+from pydantic import BaseModel, ValidationError, create_model
 
 from visual_agent_forge.schemas.tools import ToolCategory
+
+
+def validate_args(model: type[BaseModel], kwargs: dict[str, Any]) -> tuple[BaseModel, dict[str, Any]]:
+    """Validates a tool call's arguments. Some models (e.g. qwen) send an
+    object or list parameter as a JSON string ('params': '{"a": 1}'): where
+    such a string is rejected, it is decoded and validated again. Returns
+    the validated model and the (decoded) arguments; raises the original
+    error if decoding does not help."""
+    try:
+        return model(**kwargs), kwargs
+    except ValidationError as error:
+        decoded = dict(kwargs)
+        for problem in error.errors():
+            name = problem["loc"][0] if problem["loc"] else None
+            value = decoded.get(name) if isinstance(name, str) else None
+            if isinstance(value, str) and value.strip()[:1] in ("{", "["):
+                try:
+                    parsed = json.loads(value)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(parsed, (dict, list)):
+                    decoded[name] = parsed
+        if decoded == kwargs:
+            raise
+        try:
+            return model(**decoded), decoded
+        except ValidationError:
+            raise error from None
 
 
 def ollama_tool(
@@ -81,7 +110,7 @@ def ollama_tool(
                     f"Unknown argument(s) {', '.join(unknown)} for '{tool_name}'. "
                     f"Valid: {', '.join(fields) or 'none'}."
                 )
-            validated = input_model(**llm_kwargs)
+            validated, llm_kwargs = validate_args(input_model, llm_kwargs)
             # Pass the validated (converted) values: "5" -> 5, "false" -> False
             converted = {name: getattr(validated, name) for name in llm_kwargs}
             return func(*args, **{**kwargs, **converted})

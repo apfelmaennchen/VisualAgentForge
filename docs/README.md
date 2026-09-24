@@ -33,6 +33,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Tools accept object and list parameters sent as JSON strings (e.g. by
+  qwen: `"params": "{…}"` for `generic_api_request`), in every tool.
 - Workbench: 📋 loads a **task as prompt** (choose, fill in its inputs, the
   rendered prompt lands in the input field; `GET /api/v1/tasks`,
   `POST /api/v1/tasks/{id}/prompt`). The input field is multi-line (Enter

@@ -8,6 +8,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from visual_agent_forge.backend.forge.tools.run_async_sync import run_async_sync
+from visual_agent_forge.backend.forge.tools.tool_decorator import validate_args
 
 # Context key of the approval function the job worker provides:
 # (tool_name, arguments) -> object with .approved, .comment, .status
@@ -190,11 +191,21 @@ class ToolExecutor:
         # arguments are validated first, so nobody approves a call that
         # would fail anyway.
         llm_args = {k: v for k, v in args.items() if not k.startswith("_")}
+        args_model = getattr(func, "args_model", None)
+        if args_model is not None:
+            # Objects sent as JSON strings are decoded here already, so the
+            # approval card and the log show what will really run
+            try:
+                _, decoded = validate_args(args_model, llm_args)
+                args.update(decoded)
+                record["args"] = dict(decoded)
+                llm_args = decoded
+            except ValidationError:
+                pass  # reported with the tool's own validation below
         if needs_approval(func, tool_name, llm_args, active_context.get(APPROVAL_POLICY_KEY)):
-            args_model = getattr(func, "args_model", None)
             try:
                 if args_model is not None:
-                    args_model(**llm_args)
+                    validate_args(args_model, llm_args)
             except ValidationError as ve:
                 return _invalid_arguments(tool_name, ve)
             approve = active_context.get(APPROVE_KEY)
