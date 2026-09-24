@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from contextlib import asynccontextmanager
 
+from visual_agent_forge.backend.api.errors import install_error_handlers
 from visual_agent_forge.backend.api.v1.router import api_router
 from visual_agent_forge.backend.core.database import close_all_engines
 from visual_agent_forge.config import settings
@@ -31,6 +32,7 @@ app = FastAPI(
 )
 
 app.include_router(api_router, prefix="/api/v1")
+install_error_handlers(app)
 
 @app.get("/", include_in_schema=False)
 async def root_redirect():

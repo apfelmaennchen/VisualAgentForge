@@ -42,3 +42,9 @@ def test_a_failing_server_exits_with_its_code(monkeypatch, capsys):
 def test_no_access_log(monkeypatch):
     # The UI polls every few seconds; a line per request buried VAF's own log lines
     assert "--no-access-log" in launcher.uvicorn_command()
+
+
+def test_access_log_can_be_switched_on(monkeypatch):
+    # VAF_ACCESS_LOG=true, e.g. to follow other apps using the API
+    monkeypatch.setattr(settings, "ACCESS_LOG", True)
+    assert "--no-access-log" not in launcher.uvicorn_command()

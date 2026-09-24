@@ -73,6 +73,11 @@ class Settings(BaseSettings):
         default=None, description="Project key the UI imports on its first start (optional)"
     )
     ENV: str = Field(default="production", description="'development' starts uvicorn with --reload")
+    ACCESS_LOG: bool = Field(
+        default=False,
+        description="One console line per HTTP request (uvicorn's access log), e.g. to follow other apps "
+        "using the API; off because the UI polls every few seconds",
+    )
 
     # --- models ----------------------------------------------------------------
     # One model for both: consistent tool calls in tests, sees images, small

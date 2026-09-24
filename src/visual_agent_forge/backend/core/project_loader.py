@@ -140,7 +140,7 @@ def resolve_project_from_key(x_api_key: str) -> ProjectContext:
     return project
 
 
-def get_current_project(x_api_key: Annotated[str, Header(alias="X-API-Key")]) -> ProjectContext:
+def get_current_project(x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None) -> ProjectContext:
     """FastAPI dependency: the project of the request's X-API-Key."""
     return resolve_project_from_key(x_api_key)
 

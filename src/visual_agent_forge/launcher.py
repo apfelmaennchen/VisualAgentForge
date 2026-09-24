@@ -26,10 +26,11 @@ def uvicorn_command() -> list[str]:
     cmd = [
         sys.executable, "-m", "uvicorn", "visual_agent_forge.frontend.main:app",
         "--host", "::", "--port", str(api_port()),
+    ]
+    if not settings.ACCESS_LOG:
         # No line per HTTP request: the UI polls every few seconds. VAF logs
         # its own events (jobs, tools, flows, indexing) to the 'vaf' logger.
-        "--no-access-log",
-    ]
+        cmd.append("--no-access-log")
     if settings.ENV == "development":
         # Only VAF's own code: uvicorn watches the working directory by
         # default, and started from the home folder a script saved in a

@@ -47,6 +47,7 @@ Override any of them with `VAF_<NAME>`:
 | `VAF_API_URL` | `http://localhost:8000` | The REST API as seen by the UI; the server listens on its port |
 | `VAF_API_KEY` | – | A project key the UI imports on its very first start |
 | `VAF_ENV` | `production` | `development` starts uvicorn with `--reload` (on changes to VAF's own code only) |
+| `VAF_ACCESS_LOG` | `false` | `true`: one console line per HTTP request (uvicorn's access log), e.g. to follow other apps using the API. Requests with a wrong or missing API key are always logged as warnings |
 
 Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS`, …; a change needs a
 *Rebuild* of the index) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.

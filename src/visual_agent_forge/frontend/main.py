@@ -9,21 +9,17 @@ settings.VAF_DIR.mkdir(parents=True, exist_ok=True)
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
 from nicegui import app as nicegui_app
 from nicegui import ui
 
+from visual_agent_forge.backend.api.errors import install_error_handlers
 from visual_agent_forge.backend.api.v1.router import api_router
 from visual_agent_forge.backend.core.database import (
     cleanup_orphaned_jobs_all_projects,
     close_all_engines,
 )
 from visual_agent_forge.backend.core.logger import logger, setup_logger
-from visual_agent_forge.backend.core.vaf_exceptions import (
-    InvalidAPIKeyError,
-    ProjectConfigError,
-)
 from visual_agent_forge.frontend.components.project_selector import (
     open_project_dialog,
     render_project_selector,
@@ -98,19 +94,7 @@ assets_dir = Path(__file__).resolve().parent / "assets"
 if assets_dir.exists():
     nicegui_app.add_static_files('/assets', str(assets_dir))
 
-@app.exception_handler(InvalidAPIKeyError)
-async def invalid_api_key_handler(request: Request, exc: InvalidAPIKeyError):
-    return JSONResponse(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        content={"detail": str(exc)},
-    )
-
-@app.exception_handler(ProjectConfigError)
-async def project_config_handler(request: Request, exc: ProjectConfigError):
-    return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": str(exc)},
-    )
+install_error_handlers(app)
 
 
 @app.get("/health", tags=["system"])
@@ -465,4 +449,4 @@ if __name__ in {"__main__", "__mp_main__"}:
 
     # Development entry point; the launcher (`visual-agent-forge`) is the normal one
     uvicorn.run("visual_agent_forge.frontend.main:app", host="127.0.0.1", port=api_port(),
-                reload=True, reload_dirs=[str(PACKAGE_DIR)], access_log=False)
+                reload=True, reload_dirs=[str(PACKAGE_DIR)], access_log=settings.ACCESS_LOG)

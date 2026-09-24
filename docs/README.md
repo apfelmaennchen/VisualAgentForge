@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- `VAF_ACCESS_LOG=true` shows one console line per HTTP request again
+  (off by default); requests with a wrong or missing API key are always
+  logged as warnings, without the key. A missing key is now a 401 like a
+  wrong one (it was a 422). See [configuration](reference/configuration.md).
 - Log: jobs (start, end), every tool call, flow run starts and indexing
   runs (start, each file, summary) are logged at level Info; before, the
   log showed hardly more than the server start. Also: review answers

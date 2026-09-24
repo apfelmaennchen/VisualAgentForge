@@ -81,3 +81,29 @@ def test_ollama_is_logged_when_it_comes_and_goes(monkeypatch, caplog):
     levels = [(level, message.split(" at ")[0]) for level, message in vaf_lines(caplog)]
     assert levels == [("INFO", "Ollama reachable"), ("WARNING", "Ollama does not answer"),
                       ("INFO", "Ollama reachable")]  # one line per change, not per check
+
+
+def test_refused_api_keys_are_always_logged(tmp_path, monkeypatch, caplog):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from visual_agent_forge.backend.api.errors import install_error_handlers
+    from visual_agent_forge.backend.api.v1.router import api_router
+    from visual_agent_forge.backend.core import project_loader
+    from visual_agent_forge.config import settings
+
+    monkeypatch.setattr(settings, "DIR", tmp_path)
+    project_loader.invalidate_key_cache()
+    (tmp_path / "projects.json").write_text('{"projects": {}}')
+    app = FastAPI()
+    app.include_router(api_router, prefix="/api/v1")
+    install_error_handlers(app)
+    client = TestClient(app)
+    caplog.set_level("INFO", logger="vaf")
+    wrong = client.get("/api/v1/agents", headers={"X-API-Key": "vaf_live_guessed"})
+    missing = client.get("/api/v1/agents")  # no header: 401 too, not FastAPI's 422
+    assert (wrong.status_code, missing.status_code) == (401, 401)
+    warnings = [m for level, m in vaf_lines(caplog) if level == "WARNING"]
+    assert warnings[0].startswith("Refused API request GET /api/v1/agents from testclient: Provided X-API-Key")
+    assert "missing or empty" in warnings[1]
+    assert not any("vaf_live_guessed" in m for m in warnings)  # never the key itself
