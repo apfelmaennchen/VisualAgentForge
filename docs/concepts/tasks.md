@@ -41,15 +41,16 @@ without `.md` is the task's id.
 
 ## Writing a task with the assistant
 
-Instead of typing the frontmatter (an `output_schema` in particular), ask
-in the chat, e.g. *"Make a task that summarizes customer mails with
-sender, topic and urgency as JSON"*. Agents with the built-in skill
-`task_authoring` (e.g. `default_agent`, which may use all skills) answer
-with the complete task file; **→ Task inspector** under the answer takes
+Instead of typing the frontmatter (an `output_schema` in particular), click
+**✎** next to the agent selector: chat messages now go to `vaf_builder`
+(created in the project on first use), while ▶ still runs the task with the
+chosen agent. Ask e.g. *"Make a task that summarizes customer mails with
+sender, topic and urgency as JSON"*; it answers with the complete task file; **→ Task inspector** under the answer takes
 it into the inspector — it replaces the content there, nothing is saved
 yet. *Save* writes `tasks/<name>.md` and the view switches to the new task
-so you can run it right away. The button appears under any chat answer
-with a task file, also in the Workbench.
+so you can run it right away; ✎ again returns the chat to the chosen
+agent. The button appears under any chat answer with a task file, also in
+the Workbench. Any agent with the skill `task_authoring` can write tasks.
 
 In the **Workbench**, 📋 in the input bar puts a task's prompt into the
 input field instead, to be read, extended and sent to the chat's agent;

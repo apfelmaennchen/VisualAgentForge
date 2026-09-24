@@ -33,9 +33,10 @@ Files live in `agents/`; the file name without `.md` is the agent's name.
    🛠 picker, skills with the 🧩 picker, *Preload skills*, the prompt).
    ⊕ creates a new agent.
 2. *Chat with* chooses who answers in the chat: by default the agent
-   itself, to **try it**. Choose e.g. `default_agent` to **get help
-   writing** it: it knows the built-in skill `agent_authoring` and answers
-   with a complete agent file.
+   itself, to **try it**. **✎** switches it to `vaf_builder` to **write**
+   it (created in the project on first use; it knows `agent_authoring` and
+   answers with a complete agent file); ✎ again switches back. Any agent
+   can be chosen here, e.g. a builder of your own with another model.
 3. **→ Agent inspector** under such an answer takes the file into the
    inspector; it replaces the content there, nothing is saved yet. *Save*
    writes `agents/<name>.md`; a new agent becomes the chosen one, so you

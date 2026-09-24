@@ -15,6 +15,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.builder import BUILDER, builder_toggle, ensure_builder, show_toggle
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.chat_ui.task_prompt import input_fields, missing_inputs
 from visual_agent_forge.frontend.components.definition_files import (
@@ -61,6 +62,9 @@ class TasksUI:
         self.form_box: ui.column | None = None
         self.form: FormFields | None = None
         self.error: ui.label | None = None
+        # ✎: chat messages go to vaf_builder (writes the task); ▶ still runs with agent_id
+        self.writing = False
+        self.builder_button: ui.button | None = None
         self.chat = ChatUI(
             api_client=api_client, job_store=job_store, agent_id=self.agent_id,
             session_id=session_for(self.task_id), header=self._header, fixed=True,
@@ -113,6 +117,8 @@ class TasksUI:
                 "Open the agent in the inspector"
             ).on("click.stop", lambda: bus.emit("open_inspector", {"mode": "agent_config", "agent_id": self.agent_id}))
             add_button("New agent").on("click.stop", self._new_agent)
+        self.builder_button = builder_toggle(self._toggle_builder)
+        show_toggle(self.builder_button, False, self.agent_id)
 
     def _form_area(self) -> None:
         # Not height-limited: the Run button must never slide under the chat
@@ -162,7 +168,8 @@ class TasksUI:
             return
         if self.agent_id not in agents:
             self.agent_id = DEFAULT_AGENT if DEFAULT_AGENT in agents else agents[0]
-        self.chat.agent_id = self.agent_id
+        if not self.writing:
+            self.chat.agent_id = self.agent_id
         if self.agent_select:
             self.agent_select.set_options(list(agents), value=self.agent_id)
 
@@ -197,8 +204,20 @@ class TasksUI:
     def _select_agent(self, agent_id: str | None) -> None:
         if agent_id:
             self.agent_id = agent_id
-            self.chat.agent_id = agent_id
+            if not self.writing:
+                self.chat.agent_id = agent_id
+            show_toggle(self.builder_button, self.writing, agent_id)
             self._remember()
+
+    async def _toggle_builder(self) -> None:
+        """✎: chat messages go to vaf_builder to write the task; again: back
+        to the agent that runs it. ▶ always runs with the chosen agent."""
+        if not self.writing:
+            await ensure_builder(self.api_client)
+            await self._load_agents()
+        self.writing = not self.writing
+        self.chat.agent_id = BUILDER if self.writing else self.agent_id
+        show_toggle(self.builder_button, self.writing, self.agent_id)
 
     def _open_inspector(self, keep_open: bool = False) -> None:
         """The ◉ button toggles the inspector; choosing a task only opens it."""
@@ -235,7 +254,7 @@ class TasksUI:
             return
         if self.error:
             self.error.set_text("")
-        await self.chat.run_task(task.task_id, values, run_label(task, values))
+        await self.chat.run_task(task.task_id, values, run_label(task, values), agent_id=self.agent_id)
 
     async def _on_definitions_changed(self, data: Any) -> None:
         if not is_own_event(data, self._client) or data.get("kind") not in ("tasks", "agents"):

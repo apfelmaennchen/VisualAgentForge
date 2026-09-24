@@ -2,7 +2,7 @@
 Visual Agent Forge - Skills view
 ================================
 Writing skills with an assistant: the Workbench chat, tidied up for this one
-job. The agent is `skill_builder` (created in the project from the template
+job. The agent is `vaf_builder` (created in the project from the template
 if it is missing), each skill has its own session (`skill-<name>`), so
 improving it days later continues the conversation. The skill itself is
 edited in the skill inspector; answers with a SKILL.md have a button that
@@ -16,7 +16,6 @@ from typing import Any
 
 from nicegui import ui
 
-from visual_agent_forge.config import settings
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
@@ -25,10 +24,11 @@ from visual_agent_forge.frontend.components.definition_files import (
     definition_slug,
     is_own_event,
 )
+from visual_agent_forge.frontend.components.builder import BUILDER, ensure_builder
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.skill_inspector import with_skill
 
-AGENT = "skill_builder"
+AGENT = BUILDER
 
 
 def session_for(skill: str | None) -> str:
@@ -48,7 +48,7 @@ class SkillsUI:
     ):
         """`skill_text(name)` is the skill's text in the inspector (with
         unsaved edits), None if the inspector shows another one. `agent`
-        answers in the chat: skill_builder unless chosen otherwise."""
+        answers in the chat: vaf_builder unless chosen otherwise."""
         self.api_client = api_client
         self.skill = skill
         self.agent_id = agent or AGENT
@@ -77,7 +77,7 @@ class SkillsUI:
         self.chat.dispose()
 
     async def initialize(self) -> None:
-        await self._ensure_agent()
+        await ensure_builder(self.api_client)
         await self._load_agents()
         names = await self._load_skills()
         if self.skill not in names:
@@ -99,7 +99,7 @@ class SkillsUI:
                 "Open the skill in the inspector"
             ).on("click.stop", lambda: self._open_inspector())
             add_button("New skill").on("click.stop", self._new_skill)
-        # Like the Tasks view: who answers in the chat (skill_builder unless chosen otherwise)
+        # Like the Tasks view: who answers in the chat (vaf_builder unless chosen otherwise)
         self.agent_select = (
             ui.select([self.agent_id], value=self.agent_id, label="Agent",
                       on_change=lambda e: self._select_agent(e.value))
@@ -158,21 +158,6 @@ class SkillsUI:
             ui.notify(f"'{self.skill}' has no SKILL.md yet.", color="warning")
             return prompt
         return with_skill(prompt, self.skill, text)
-
-    async def _ensure_agent(self) -> None:
-        """The assistant's agent file, from the project template if missing."""
-        agents, err = await self.api_client.agents.fetch_available()
-        if err or AGENT in (agents or []):
-            return
-        template = settings.TEMPLATES_DIR / "agents" / f"{AGENT}.md"
-        _, save_err = await self.api_client.files.save_file_content(
-            "agents", f"{AGENT}.md", template.read_text(encoding="utf-8")
-        )
-        if save_err:
-            ui.notify(f"Could not create agents/{AGENT}.md: {save_err}", color="negative")
-        else:
-            ui.notify(f"Created agents/{AGENT}.md (the skill assistant; change its model there).",
-                      color="info")
 
     async def _load_skills(self) -> list[str]:
         skills, err = await self.api_client.skills.fetch_infos()

@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- One builder agent `vaf_builder` (default model; preloads the agent, task
+  and skill authoring skills and `vaf_help`) replaces `skill_builder` in
+  new projects; it is created on first use. Skills view: the default
+  agent; Agents and Tasks views: **✎** switches the chat to it and back
+  (▶ still runs a task with the chosen agent). Existing `skill_builder`
+  files stay as ordinary agents.
 - Skills view: an *Agent* selector like in the Tasks view (default
   `skill_builder`). The template skill `open_meteo_weather` names the real
   tools `geocode_search` and `get_current_datetime` (projects created before

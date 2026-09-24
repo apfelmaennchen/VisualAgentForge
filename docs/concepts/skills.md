@@ -67,12 +67,12 @@ project skill with the same name replaces a built-in one.
 ## Walkthrough: writing a skill with an assistant
 
 1. Open **Skills** in the sidebar. The first time, VAF creates the agent
-   `agents/skill_builder.md` in the project: the assistant, with the
-   skills `skill_authoring` and `vaf_help`, preloaded. Its `model:` is `default`;
-   put a model there that suits you (e.g. one trained for writing skills).
-   The *Agent* selector (◉ opens it in the inspector, ⊕ creates one) answers
-   with `skill_builder` by default; choose another agent if you like, e.g.
-   `default_agent`, which may load `skill_authoring` too.
+   `agents/vaf_builder.md` in the project: the assistant that writes
+   agents, tasks and skills (it preloads `agent_authoring`,
+   `task_authoring`, `skill_authoring` and `vaf_help`). It uses the default
+   model; put another one into its file if you like, or create your own
+   builder agents. The *Agent* selector (◉ opens it in the inspector, ⊕
+   creates one) answers with `vaf_builder` by default; choose any agent.
 2. **+** in the *Skill* selector creates a new skill (nothing is written
    yet), or choose an existing one. Each skill has its own chat session
    (`skill-<name>`), so you can continue improving it later.
@@ -107,6 +107,6 @@ session's work folder and `knowledge/`, never into `skills/`, `agents/` or
 - UI: `frontend/components/skills_ui.py` (the view, the Workbench chat
   with `fixed=True`), `skill_inspector.py` (inspector, finding a SKILL.md
   in an answer), `skill_picker.py`; the agent template
-  `templates/project_template/agents/skill_builder.md`.
+  `templates/project_template/agents/vaf_builder.md`, `frontend/components/builder.py`.
 - Tests: `tests/test_skill_inspector.py`, `tests/test_tool_picker.py`,
   `tests/test_vaf_help_skill.py`.

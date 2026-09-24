@@ -53,10 +53,14 @@ def test_sessions_per_skill():
     assert session_for(None) == "skill-new"
 
 
-def test_skill_builder_template_uses_existing_skills_and_tools():
+def test_builder_template_uses_existing_skills_and_tools():
     from visual_agent_forge.backend.forge.tools import get_all_tools_map
+    from visual_agent_forge.frontend.components.builder import BUILDER
 
-    doc = FrontmatterDocument((settings.TEMPLATES_DIR / "agents" / f"{AGENT}.md").read_text(encoding="utf-8"))
+    assert AGENT == BUILDER == "vaf_builder"
+    doc = FrontmatterDocument((settings.TEMPLATES_DIR / "agents" / f"{BUILDER}.md").read_text(encoding="utf-8"))
+    assert doc.get(["model"]) == "default" and doc.get(["preload_skills"]) is True
+    assert {"agent_authoring", "task_authoring", "skill_authoring"} <= set(doc.get(["skills"]))
     tools = get_all_tools_map()
     assert all(t in tools for t in doc.get(["tools"]))
     available = SkillLoader.get_available_skills(settings.TEMPLATES_DIR / "skills")

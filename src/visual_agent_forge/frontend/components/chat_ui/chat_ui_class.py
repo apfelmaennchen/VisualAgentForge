@@ -745,7 +745,9 @@ class ChatUI:
         active_job = self.job_store.get_active_job_for_session(self.session_id)
         return active_job is not None and active_job.status == "running"
 
-    async def run_task(self, task_id: str, inputs: dict[str, Any], label: str) -> None:
+    async def run_task(
+        self, task_id: str, inputs: dict[str, Any], label: str, agent_id: str | None = None
+    ) -> None:
         """Runs a task like a flow step (its prompt, inputs and answer
         format) in this chat's session; `label` stands for the prompt until
         the history shows the rendered one."""
@@ -757,7 +759,7 @@ class ChatUI:
         self._update_ui_state()
         try:
             await self.job_store.start_and_listen_job(
-                session_id=self.session_id, agent_id=self.agent_id,
+                session_id=self.session_id, agent_id=agent_id or self.agent_id,
                 task_id=task_id, task_inputs=inputs,
             )
         except Exception as err:

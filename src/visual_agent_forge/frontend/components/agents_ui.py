@@ -3,9 +3,8 @@ Visual Agent Forge - Agents view
 ================================
 Editing and trying agents: the agent chosen under *Agent* is edited in the
 agent inspector; *Chat with* is who answers in the chat — the agent itself
-(to try it; the default) or another one, e.g. `default_agent`, which knows
-the built-in skill `agent_authoring` and writes agent files that the
-"→ Agent inspector" button takes over. Each agent has its own chat session
+(to try it; the default) or, with ✎, `vaf_builder`, which writes agent
+files that the "→ Agent inspector" button takes over. Each agent has its own chat session
 (`agent-<name>`).
 """
 
@@ -16,6 +15,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.builder import BUILDER, builder_toggle, ensure_builder, show_toggle
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
@@ -50,6 +50,8 @@ class AgentsUI:
         self.agents: list[str] = []
         self.agent_select: ui.select | None = None
         self.chat_select: ui.select | None = None
+        self.builder_button: ui.button | None = None
+        self._before_builder: str | None = None
         self.chat = ChatUI(
             api_client=api_client, job_store=job_store, agent_id=self.chat_with,
             session_id=session_for(self.agent_id), header=self._header, fixed=True, task_button=False,
@@ -72,6 +74,7 @@ class AgentsUI:
         if self.chat_with not in self.agents:
             self.chat_with = self.agent_id
         self._sync_selects()
+        show_toggle(self.builder_button, self.chat_with == BUILDER, self.agent_id)
         self.chat.agent_id = self.chat_with
         self.chat.session_id = session_for(self.agent_id)
         await self.chat.initialize()
@@ -94,9 +97,9 @@ class AgentsUI:
                       on_change=lambda e: self._select_chat_with(e.value))
             .props("dense options-dense outlined bg-white")
             .classes("flex-1 min-w-[150px]")
-            .tooltip("Who answers in the chat: the agent itself to try it, or e.g. default_agent "
-                     "to help write it (skill agent_authoring)")
+            .tooltip("Who answers in the chat: the agent itself to try it, or vaf_builder (✎) to write it")
         )
+        self.builder_button = builder_toggle(self._toggle_builder)
 
     # --- data --------------------------------------------------------------
 
@@ -141,7 +144,18 @@ class AgentsUI:
         self.chat.agent_id = agent_id
         if self.chat_select and self.chat_select.value != agent_id:
             self.chat_select.set_value(agent_id)
+        show_toggle(self.builder_button, agent_id == BUILDER, self._before_builder or self.agent_id)
         self._remember()
+
+    async def _toggle_builder(self) -> None:
+        """✎: chat with vaf_builder to write the agent; again: back."""
+        if self.chat_with != BUILDER:
+            await ensure_builder(self.api_client)
+            await self._load_agents()
+            self._before_builder = self.chat_with
+            self._select_chat_with(BUILDER)
+        else:
+            self._select_chat_with(self._before_builder if self._before_builder in self.agents else self.agent_id)
 
     def _open_inspector(self, keep_open: bool = False) -> None:
         """The ◉ button toggles the inspector; choosing an agent only opens it."""
