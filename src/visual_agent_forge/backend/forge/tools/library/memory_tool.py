@@ -2,7 +2,9 @@
 Visual Agent Forge - Memory Tools
 =================================
 Let agents remember facts within a session (key/value). A fact is shared
-by all agents of the session, or private to the storing agent.
+by all agents of the session, or private to the storing agent. Sub-agents
+use their caller's session (like for files, see path_resolver), so a fact
+the caller shared is theirs to read and vice versa.
 
 License:        SPDX-License-Identifier: MIT
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -11,15 +13,17 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Annotated, TypeVar
+from typing import Annotated, Any, TypeVar
 
 from pydantic import Field
 
 from visual_agent_forge.backend.core.database import get_session_by_path
+from visual_agent_forge.backend.forge.tools.path_resolver import file_session_id
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.memory_service import SHARED, MemoryService
+from visual_agent_forge.backend.services import memory_service
+from visual_agent_forge.backend.services.memory_service import SHARED
 
 MAX_KEY_CHARS = 200
 MAX_VALUE_CHARS = 20_000
@@ -27,13 +31,11 @@ MAX_VALUE_CHARS = 20_000
 T = TypeVar("T")
 
 
-def _with_memory(project: ProjectContext, action: Callable[[MemoryService], T]) -> T:
-    """Runs `action` with a MemoryService on its own DB session (closed afterwards)."""
-    if not project.db_path:
-        raise ValueError("The project has no database.")
+def _with_memory(project: ProjectContext, action: Callable[[Any], T]) -> T:
+    """Runs `action` with its own DB session (closed afterwards)."""
     db = get_session_by_path(project.db_path)
     try:
-        return action(MemoryService(db_session=db))
+        return action(db)
     finally:
         db.close()
 
@@ -71,7 +73,8 @@ def memory_store_fact(
     if len(text) > MAX_VALUE_CHARS:
         raise ValueError(f"The value is longer than {MAX_VALUE_CHARS:,} characters; store a summary instead.")
     owner = _agent_id if is_private and _agent_id else SHARED
-    _with_memory(_project, lambda m: m.store_fact(_session_id, clean_key, text, agent_id=owner))
+    session = file_session_id(_session_id)
+    _with_memory(_project, lambda db: memory_service.store_fact(db, session, clean_key, text, agent_id=owner))
     return f"Stored '{clean_key}' ({'private' if owner != SHARED else 'shared'})."
 
 
@@ -90,7 +93,8 @@ def memory_retrieve_fact(
     _agent_id: str = SHARED,
 ) -> str:
     clean_key = _clean_key(key)
-    value = _with_memory(_project, lambda m: m.retrieve_fact(_session_id, clean_key, agent_id=_agent_id))
+    session = file_session_id(_session_id)
+    value = _with_memory(_project, lambda db: memory_service.retrieve_fact(db, session, clean_key, agent_id=_agent_id))
     if value is None:
         return f"Nothing stored under '{clean_key}'. Use memory_list_keys to see the stored keys."
     return value
@@ -106,7 +110,8 @@ def memory_list_keys(
     _session_id: str = "default_session",
     _agent_id: str = SHARED,
 ) -> str:
-    keys = _with_memory(_project, lambda m: m.list_keys(_session_id, agent_id=_agent_id))
+    session = file_session_id(_session_id)
+    keys = _with_memory(_project, lambda db: memory_service.list_keys(db, session, agent_id=_agent_id))
     if not keys:
         return "No facts stored in this session yet."
     return "Stored keys: " + ", ".join(f"{k} (private)" if private else k for k, private in keys)

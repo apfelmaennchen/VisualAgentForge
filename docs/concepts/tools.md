@@ -43,6 +43,11 @@ Every tool with its parameters, approval rule and settings:
 | Places | `geocode_search`, `route_planner` (OpenStreetMap) |
 | Agent helpers | `run_sub_agent`, `load_skill_profile`, `load_skill_resource`, `memory_store_fact`, `memory_retrieve_fact`, `memory_list_keys`, `calculator`, `get_current_datetime` |
 
+The memory tools keep facts per session: shared ones every agent of the
+session can read, private ones only the agent that stored them. A
+sub-agent uses its caller's session (as for files), a loop iteration of a
+flow its own. Deleting the session deletes its facts.
+
 Credentials (IMAP, SMTP, API keys) come from the project's `.env`, see
 [configuration](../reference/configuration.md#project-settings). The model
 never sees them.

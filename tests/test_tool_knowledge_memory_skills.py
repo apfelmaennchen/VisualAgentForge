@@ -184,6 +184,21 @@ def test_shared_and_private_facts(workbench):
     assert memory(memory_list_keys, p, agent="reviewer") == "Stored keys: customer (private)"
 
 
+def test_sub_agents_share_their_callers_memory(workbench):
+    p = workbench.project
+    memory(memory_store_fact, p, key="customer", value="ACME")
+    # A sub-agent runs in '<session>/sub_<id>' but reads and writes the caller's facts
+    sub = "s1/sub_0123abcd"
+    assert memory(memory_retrieve_fact, p, agent="image_analyzer", session=sub, key="customer") == "ACME"
+    memory(memory_store_fact, p, agent="image_analyzer", session=sub, key="logo", value="blue")
+    assert memory(memory_retrieve_fact, p, key="logo") == "blue"
+    # Private stays private, also across the sub-session
+    memory(memory_store_fact, p, agent="image_analyzer", session=sub, key="note", value="x", is_private=True)
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, key="note")
+    # A loop iteration ('<session>/<loop>_<i>') keeps its own facts, like its own files
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, session="s1/items_0", key="customer")
+
+
 def test_memory_input_checks(workbench):
     assert memory(memory_store_fact, workbench.project, key=" ", value="x").is_error
     assert memory(memory_store_fact, workbench.project, key="k", value="x" * 20_001).is_error

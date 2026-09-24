@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Memory tools: a sub-agent now reads and writes the facts of the session
+  that called it (it used to have an empty memory of its own), like it
+  already shares the caller's files. See [tools](concepts/tools.md).
 - Review of the project management: creating a project can no longer
   wipe the list of projects (`projects.json` is written atomically, and an
   unreadable one is reported instead of being reset); a failed creation

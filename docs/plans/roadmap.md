@@ -215,7 +215,7 @@ Status per area:
 | Agent / task / skill loaders | ✅ reviewed (2026-09-24, see below) |
 | Project handling (`project_loader`, templates) | ✅ reviewed (2026-09-24, see below) |
 | Job service and worker, job broadcaster, jobs API | ✅ reviewed (2026-09-24, see below) |
-| Memory service | open (the tool is reviewed, the service is not; `MemoryService(db)` vs. functions taking `db`) |
+| Memory service | ✅ reviewed (2026-09-24, see below) |
 | API layer and frontend API clients | open (German comments in the agents client) |
 | Chat UI | open (see D.4) |
 | Launcher | open (German comments) |
@@ -266,6 +266,16 @@ Project handling review (2026-09-24):
 - Seen on the way (frontend, for the chat UI review): after switching the
   project the agent inspector still notifies on the old page ("Client has
   been deleted" warning).
+
+Memory service review (2026-09-24):
+
+- `MemoryService(db)` (a class holding only the DB session) became
+  functions taking `db`, like `db_services`; `SHARED` lives with the model.
+- Fixed: a sub-agent (`<session>/sub_<id>`) had a memory of its own and
+  could not read the facts its caller shared; it now uses the caller's
+  session, the same rule as for files (`file_session_id`).
+- Known, left as is: an agent named `shared` cannot store private facts
+  (its name is the owner of shared ones).
 
 Checklist per area:
 
