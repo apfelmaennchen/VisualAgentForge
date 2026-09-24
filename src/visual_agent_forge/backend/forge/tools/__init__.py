@@ -103,6 +103,10 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     from visual_agent_forge.backend.forge.tools.library.run_sub_agent import (
         run_sub_agent,
     )
+    from visual_agent_forge.backend.forge.tools.library.session_history_tool import (
+        session_history_read,
+        session_history_search,
+    )
     from visual_agent_forge.backend.forge.tools.library.skill_loader_tool import (
         load_skill_profile,
         load_skill_resource,
@@ -130,6 +134,9 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         calculator,
         load_skill_profile,
         load_skill_resource,
+        # The model sees only the last turns; these find the older ones
+        session_history_search,
+        session_history_read,
     ]
 
     all_tools = [
@@ -151,6 +158,8 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         memory_store_fact,
         memory_retrieve_fact,
         memory_list_keys,
+        session_history_search,
+        session_history_read,
         analyze_tabular_file,
         add_tabular_column,
         append_tabular_rows,

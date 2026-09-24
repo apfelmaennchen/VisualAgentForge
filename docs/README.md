@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Long sessions: the model gets the last 5 turns (`VAF_HISTORY_TURNS`, was
+  10), only the newest with its full tool results, and a note when the
+  session is longer. New tools `session_history_search` (by words, turn
+  numbers or date; each turn compressed) and `session_history_read` (a turn
+  in full) let the agent look older turns up. See [agents](concepts/agents.md).
 - README: Open WebUI in the comparison: the better app for chatting with
   your models, VAF for putting them to work.
 - Licence: VAF is now under the GNU AGPL v3.0 or later (was MIT), like the

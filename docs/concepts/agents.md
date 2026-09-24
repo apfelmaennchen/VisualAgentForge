@@ -29,6 +29,16 @@ same arguments) is not run again; the agent is told to use the result it
 already has, and after two such rounds it has to answer. Loops of small
 models end this way instead of using up the whole budget.
 
+**Session history:** in the chat (and in flow steps with
+`session_history`), the agent gets the last `VAF_HISTORY_TURNS` turns of
+the session (default 5); of those only the newest with its full tool
+results, older results shortened, so a spreadsheet read three turns ago
+does not fill the context on every turn. If the session is longer, the
+agent is told so, and with the tools `session_history_search` and
+`session_history_read` (in the default tools) it looks older turns up
+itself: "what did we decide about the Miller offer?" works after 50 turns
+as well.
+
 ## When to use it
 
 - A job with its own tools and rules: a mail assistant that may move but

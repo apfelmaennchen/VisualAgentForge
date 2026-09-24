@@ -23,6 +23,7 @@ class UIMessageResponse(BaseModel):
 
     id: str
     turn_id: str
+    turn_index: int | None = Field(default=None, description="Number of the turn in its session (1, 2, …)")
     step_index: int
     role: str
     content: str | None = ""

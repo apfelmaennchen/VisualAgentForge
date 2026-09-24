@@ -110,6 +110,7 @@ def get_ui_session_history(
             {
                 "id": str(msg.id),
                 "turn_id": str(msg.turn_id),
+                "turn_index": msg.turn.turn_index if msg.turn else None,
                 "step_index": msg.step_index,
                 "role": msg.role,
                 "content": msg.content or "",

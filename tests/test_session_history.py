@@ -1,0 +1,166 @@
+"""Session history: the model sees the last turns only (older tool results
+shortened), the session_history tools find and read everything older."""
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from flow_helpers import make_project
+from tool_helpers import run_tool
+from visual_agent_forge.backend.core.database import get_session_by_path
+from visual_agent_forge.backend.forge.ollama_agent import agent_factory
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
+from visual_agent_forge.backend.forge.tools.library.session_history_tool import (
+    session_history_read,
+    session_history_search,
+)
+from visual_agent_forge.backend.models.chat import SessionTurn
+from visual_agent_forge.backend.services import job_service, session_history
+from visual_agent_forge.backend.services.db_services import (
+    save_turn_history,
+    save_user_prompt_turn,
+    start_assistant_message,
+)
+from visual_agent_forge.config import settings
+
+SESSION = "s1/child"  # the session run_tool uses
+
+TURNS = [
+    ("Find the offer from Miller", [("imap_search", {"query": "Miller"}, "Offer: 12,400 EUR, valid until October")],
+     "Miller offers 12,400 EUR, valid until October."),
+    ("Summarize the price list", [("tabular_file", {"file": "prices.xlsx"}, "row " * 400)], "Prices rose 4 %."),
+    ("What's the weather?", [], "Sunny."),
+    ("Draft a reply to Miller", [], "Dear Mr Miller, thank you for your offer ..."),
+]
+
+
+def add_turns(project, session=SESSION, turns=TURNS, days_ago=None):
+    db = get_session_by_path(project.db_path)
+    try:
+        for number, (prompt, tools, answer) in enumerate(turns, 1):
+            steps = [{"type": "tool", "name": n, "args": a, "result": r} for n, a, r in tools]
+            steps.append({"type": "content", "content": answer})
+            save_turn_history(db, session, number, prompt, steps)
+        if days_ago:
+            for turn in db.query(SessionTurn).filter(SessionTurn.session_id == session):
+                turn.created_at = datetime.now(timezone.utc) - timedelta(days=days_ago.get(turn.turn_index, 0))
+            db.commit()
+    finally:
+        db.close()
+
+
+@pytest.fixture
+def project(tmp_path):
+    project = make_project(tmp_path)
+    add_turns(project, days_ago={1: 3, 2: 3})
+    return project
+
+
+def test_search_by_words_finds_tool_results_too(project):
+    result = run_tool(session_history_search, project, query="Miller October")
+    assert not result.is_error
+    turns = [line for line in result.splitlines() if line.startswith("Turn ")]
+    assert turns[0].startswith("Turn 1 ") and turns[1].startswith("Turn 4 ")  # both words beat one
+    assert "Tools: imap_search" in result and "Found: " in result
+    assert "No earlier turn contains 'invoice'" in run_tool(session_history_search, project, query="invoice")
+
+
+def test_timeline_without_a_query(project):
+    last_two = run_tool(session_history_search, project, limit=2)
+    assert "Turns 3-4 of this session (2 earlier ones in this range not shown)" in last_two
+    assert "User: What's the weather?" in last_two and "Turn 1 " not in last_two
+    old = run_tool(session_history_search, project, until=(datetime.now() - timedelta(days=2)).strftime("%Y-%m-%d"))
+    assert "Turn 1 " in old and "Turn 2 " in old and "Turn 3 " not in old
+    assert "Turn 3 " in run_tool(session_history_search, project, since="today")
+    assert "Turn 2 " in run_tool(session_history_search, project, first_turn=2, last_turn=2)
+    assert "not a date" in run_tool(session_history_search, project, since="last week")
+
+
+def test_compressed_turns_are_short(project):
+    listed = run_tool(session_history_search, project, first_turn=2, last_turn=2)
+    assert "row row" not in listed  # tool results stay out of the compressed form
+    assert "Tools: tabular_file" in listed and "Answer: Prices rose 4 %." in listed
+
+
+def test_read_a_turn_in_full_with_neighbours(project):
+    one = run_tool(session_history_read, project, turn=1)
+    assert 'Tool call 1: imap_search({"query": "Miller"})' in one and "valid until October" in one
+    window = run_tool(session_history_read, project, turn=3, before=1, after=1)
+    headings = [line.split(" · ")[0] for line in window.splitlines() if line.startswith("=== Turn")]
+    assert headings == ["=== Turn 2", "=== Turn 3", "=== Turn 4"]
+    assert "more characters]" not in run_tool(session_history_read, project, turn=2)  # 2,000 chars fit
+    assert "No finished turn 9" in run_tool(session_history_read, project, turn=9)
+
+
+def test_other_sessions_and_running_turns_stay_out(project):
+    add_turns(project, session="s2", turns=[("Secret plan of s2", [], "Hidden.")])
+    db = get_session_by_path(project.db_path)
+    try:
+        turn_id = save_user_prompt_turn(db, SESSION, 5, "Current question about Miller")
+        start_assistant_message(db, turn_id)  # the turn running now
+    finally:
+        db.close()
+    assert "Secret" not in run_tool(session_history_search, project, query="secret plan")
+    listed = run_tool(session_history_search, project, limit=10)
+    assert "Current question" not in listed and "Turn 4 " in listed
+
+
+# --- the model's context ------------------------------------------------------------------
+
+
+class RecordingOrchestrator:
+    seen: list = []
+
+    def run_turn_stream(self, turn_index, messages, return_mode):
+        RecordingOrchestrator.seen = messages
+        yield from ()
+        return [{"role": "assistant", "content": "ok"}], None
+
+
+def run_chat(project, agent="helper"):
+    job = resolve_job(project=project, session_id=SESSION, agent_id=agent, prompt="And now?", isolated=False)
+    asyncio.run(job_service.run_agent_worker(job))
+    return RecordingOrchestrator.seen
+
+
+@pytest.fixture
+def chat(project, monkeypatch):
+    project.agents_dir.mkdir(parents=True, exist_ok=True)
+    (project.agents_dir / "helper.md").write_text("---\nname: helper\nmodel: m\ntools: ['*']\n---\nHelp.\n")
+    (project.agents_dir / "plain.md").write_text("---\nname: plain\nmodel: m\ntools: [calculator]\n---\nHelp.\n")
+    monkeypatch.setattr(agent_factory.AgentFactory, "create_from_file", lambda self, *a, **kw: RecordingOrchestrator())
+    monkeypatch.setattr(settings, "HISTORY_TURNS", 2)
+    return project
+
+
+def test_the_model_gets_the_last_turns_and_a_note_about_older_ones(chat):
+    messages = run_chat(chat)
+    prompts = [m["content"] for m in messages if m["role"] == "user"]
+    assert prompts[:2] == ["What's the weather?", "Draft a reply to Miller"]
+    assert prompts[-1].startswith("[Session: 2 earlier turns not shown here (you see the last 2).")
+    assert prompts[-1].endswith("And now?")
+    db = get_session_by_path(chat.db_path)
+    try:  # the saved prompt is the user's own
+        assert session_history.load_turns(db, SESSION, first=5)[0].prompt == "And now?"
+    finally:
+        db.close()
+
+
+def test_no_note_without_the_tool(chat):
+    prompts = [m["content"] for m in run_chat(chat, agent="plain") if m["role"] == "user"]
+    assert prompts[-1] == "And now?"
+
+
+def test_tool_results_of_older_turns_are_shortened():
+    def turn(turn_id, result):
+        return [
+            {"role": "user", "turn_id": turn_id, "turn_index": int(turn_id), "content": "q"},
+            {"role": "assistant", "turn_id": turn_id, "turn_index": int(turn_id),
+             "steps": [{"type": "tool", "name": "read", "result": result}, {"type": "content", "content": "a"}]},
+        ]
+
+    messages = session_history.shorten_older_results(turn("7", "x" * 5000) + turn("8", "y" * 5000))
+    older, newest = messages[1]["steps"][0]["result"], messages[3]["steps"][0]["result"]
+    assert len(older) < 700 and older.endswith("[shortened; session_history_read(turn=7) shows it all]")
+    assert newest == "y" * 5000

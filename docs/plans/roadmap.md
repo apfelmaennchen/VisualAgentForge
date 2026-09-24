@@ -33,7 +33,7 @@ What is already there and sets VAF apart:
 
 - Everything is a file: agents, tasks, skills (`SKILL.md`), flows, knowledge
   folders. The UI edits those files and keeps comments and formatting.
-- "Batteries included": 36 LLM-callable tools (mail, spreadsheets, PDF, OCR,
+- "Batteries included": 38 LLM-callable tools (mail, spreadsheets, PDF, OCR,
   web, OSM, generic API, knowledge search, memory, skills, sub-agents).
 - Per-agent limits for tools and skills, per-step model choice, structured
   output (JSON schema).
@@ -205,14 +205,15 @@ vaf knowledge reindex [--project P] [--folder F]
   model answers without tools (never blank); an identical call right after
   itself is not run again, two such rounds end the loop
   (`tests/test_turn_limits.py`). Open: per-model defaults.
-- Long sessions (open; gaps next to chat apps like Open WebUI):
-  - **Search the session history**: a tool the agent calls ("what did we
-    decide about the Miller offer?") over the session's earlier turns,
-    beyond what fits into its context; perhaps also a search box in the
-    Workbench.
-  - **Compress long histories**: when a session outgrows the context,
-    older turns are summarized instead of cut off (a summary turn, the
-    originals stay in the DB and searchable).
+- Long sessions (gaps next to chat apps like Open WebUI):
+  - ✅ **Search the session history**: `session_history_search` (words,
+    turn numbers, dates; each turn compressed to a few lines) and
+    `session_history_read` (a turn in full, with neighbours). Open: a
+    search box in the Workbench.
+  - ✅ **Short history by default**: the model gets the last
+    `VAF_HISTORY_TURNS` (5, was 10) turns, older tool results shortened,
+    and a note when older turns exist. Open: summaries by the model
+    (the compression is shortening, nothing is summarized away).
   - Already there as mid-term memory: the memory service
     (`memory_store_fact` / `memory_retrieve_fact`), facts that outlive a
     session.

@@ -41,7 +41,14 @@ Every tool with its parameters, approval rule and settings:
 | Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_chunk`, `knowledge_fetch_context_window` |
 | Web | `websearch`, `scrape_website`, `xray_search_linkedin`, `generic_api_request` |
 | Places | `geocode_search`, `route_planner` (OpenStreetMap) |
-| Agent helpers | `run_sub_agent`, `load_skill_profile`, `load_skill_resource`, `memory_store_fact`, `memory_retrieve_fact`, `memory_list_keys`, `calculator`, `get_current_datetime` |
+| Agent helpers | `run_sub_agent`, `load_skill_profile`, `load_skill_resource`, `memory_store_fact`, `memory_retrieve_fact`, `memory_list_keys`, `session_history_search`, `session_history_read`, `calculator`, `get_current_datetime` |
+
+The session history tools reach back in the conversation: the model gets
+only the last turns (`VAF_HISTORY_TURNS`, see [agents](agents.md)), and
+`session_history_search` finds older ones by words, turn numbers or date
+("yesterday"), each compressed to a few lines (request, tools used,
+answer); `session_history_read` shows a turn in full, with its tool
+results. Both read only the agent's own session.
 
 The memory tools keep facts per session: shared ones every agent of the
 session can read, private ones only the agent that stored them. A

@@ -39,6 +39,8 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.ollama_agent.agent_factory import AgentFactory
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import JobContext
 from visual_agent_forge.backend.forge.ollama_agent.stream_sequencer import StreamSequencer
+from visual_agent_forge.backend.core import agent_loader
+from visual_agent_forge.backend.forge.tools import resolve_tools
 from visual_agent_forge.backend.forge.tools.tool_executor import APPROVE_KEY, TOOL_LOG_KEY
 from visual_agent_forge.backend.models import AgentJob
 from visual_agent_forge.backend.services.approval_service import ApprovalDecision, approval_registry
@@ -52,6 +54,7 @@ from visual_agent_forge.backend.services.db_services import (
     save_user_prompt_turn,
     start_assistant_message,
 )
+from visual_agent_forge.backend.services import session_history
 from visual_agent_forge.backend.services.tool_call_log import make_tool_logger
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.job_stream_event import (
@@ -74,8 +77,6 @@ from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed
 # step stops the run.
 RUNNING_TASKS: dict[str, asyncio.Task[Any]] = {}
 
-# Earlier turns of the session the model gets (chat; flow steps are isolated by default)
-HISTORY_TURNS = 10
 
 
 class JobCancelled(asyncio.CancelledError):
@@ -173,8 +174,11 @@ class AgentJobRun:
         if ctx.isolated:
             messages = [user_message]
         else:
-            history = get_ui_session_history(self.db, session_id=ctx.session_id, max_turns=HISTORY_TURNS)
-            messages = [*model_history(history), user_message]
+            messages = [*self._history(), user_message]
+            note = self._older_turns_note(messages[:-1])
+            if note:
+                # Only in what the model gets; the saved prompt stays the user's
+                user_message["content"] = f"{note}\n\n{ctx.prompt}"
 
         self.turn_id = save_user_prompt_turn(
             db=self.db, session_id=ctx.session_id, turn_index=turn_index, prompt=ctx.prompt
@@ -185,6 +189,26 @@ class AgentJobRun:
             self.db, self.turn_id, telemetry={key: value for key, value in ids.items() if value}
         )
         return turn_index, messages
+
+    def _history(self) -> list[dict[str, Any]]:
+        """The last VAF_HISTORY_TURNS turns; tool results of all but the newest
+        shortened (the session_history tools have them in full)."""
+        history = get_ui_session_history(self.db, session_id=self.ctx.session_id, max_turns=settings.HISTORY_TURNS)
+        return session_history.shorten_older_results(model_history(history))
+
+    def _older_turns_note(self, history: list[dict[str, Any]]) -> str | None:
+        """Tells the model about turns it does not see, if it can look them up."""
+        shown = len({m.get("turn_id") for m in history})
+        total = session_history.turn_count(self.db, self.ctx.session_id)
+        if total <= shown:
+            return None
+        try:
+            tools = resolve_tools(agent_loader.load_from_file(self.ctx.agent_file_path).tools) or []
+        except Exception:  # the agent file is read again (and reported) when the orchestrator is created
+            return None
+        if not any(getattr(tool, "tool_name", "") == "session_history_search" for tool in tools):
+            return None
+        return session_history.older_turns_note(total, shown)
 
     def _create_orchestrator(self) -> Any:
         ctx = self.ctx

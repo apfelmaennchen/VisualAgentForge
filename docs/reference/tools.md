@@ -1,6 +1,6 @@
 # Tool reference
 
-**All 36 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 38 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
@@ -10,7 +10,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_chunk`](#knowledge_fetch_chunk), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
-- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`run_sub_agent`](#run_sub_agent)
+- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent)
 
 ## Mail
 
@@ -405,6 +405,29 @@ Reads a stored fact by its key (your private value first, then the shared one). 
 Lists the keys of all facts you can read in this session (shared and your private ones).
 
 No parameters.
+
+### `session_history_search`
+
+Searches the earlier turns of this conversation, also those no longer in your context: by words ('query'), turn numbers ('first_turn', 'last_turn') or date ('since', 'until': 'today', 'yesterday', '2026-09-24'). Without a query it lists the turns of that range, the newest last; without anything the last 'limit' turns. Each turn comes compressed: the request, the tools used, the answer, shortened. Read one in full with session_history_read.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `query` | text |  | `` | Words to find, e.g. 'Miller offer price' |
+| `first_turn` | integer |  |  | From this turn number on |
+| `last_turn` | integer |  |  | Up to this turn number |
+| `since` | text |  |  | From this date/time on |
+| `until` | text |  |  | Up to this date/time (a date: that whole day) |
+| `limit` | integer |  | `5` | Turns to return (1-20) |
+
+### `session_history_read`
+
+Reads an earlier turn of this conversation in full: the request, every tool call with its result and the whole answer. 'before'/'after' add the neighbouring turns.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `turn` | integer | yes |  | Turn number, from session_history_search |
+| `before` | integer |  | `0` | Turns before it (0-3) |
+| `after` | integer |  | `0` | Turns after it (0-3) |
 
 ### `run_sub_agent`
 

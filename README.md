@@ -13,7 +13,7 @@ You have pulled a few good models. Chatting with them is nice, but the real
 work is still the same: research briefs, proposals from tenders, weekly
 client reports, invoices, the inbox. Visual Agent Forge (VAF) turns that
 work into **agents, tasks and flows** that run on
-[Ollama](https://ollama.com/), with 36 built-in tools, a local knowledge
+[Ollama](https://ollama.com/), with 38 built-in tools, a local knowledge
 base and a UI to build, run and watch them.
 
 ![An agent waits for approval before it sends an email](docs/img/chat-approval.png)
@@ -30,7 +30,7 @@ attachment and text, and decide.*
   as usual, e.g. for a GPU box in the next room.
 - **Tools that actually do things.** Mail (IMAP/SMTP), spreadsheets,
   PDFs, OCR, web search and scraping, REST APIs, OpenStreetMap, knowledge
-  search, sub-agents: 36 tools, and every agent only gets the ones you allow.
+  search, sub-agents: 38 tools, and every agent only gets the ones you allow.
 - **Nothing leaves without your OK.** Sending an email, deleting mail or
   writing to an API waits for your approval. You see the exact arguments,
   and the decision is kept in the history.
