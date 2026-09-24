@@ -11,10 +11,11 @@ from visual_agent_forge.frontend.components.chat_ui.file_staging import FileStag
 from visual_agent_forge.frontend.components.approval_card import ApprovalCard
 from visual_agent_forge.schemas.models import is_cloud_model
 from visual_agent_forge.frontend.components.chat_ui.render_message_step import render_message_step
-from visual_agent_forge.frontend.components.skill_inspector import extract_skill_md, skill_name_of
+from visual_agent_forge.frontend.components.definition_text import extract_definition, name_of
 from visual_agent_forge.frontend.components.chat_ui.render_telemetry import render_extended_telemetry
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
+    definition_slug,
     add_button,
     create_definition,
     delete_button,
@@ -201,10 +202,12 @@ class ChatUI:
 
         bus.emit("open_inspector", event_data)
 
-    def _take_skill(self, skill_md: str) -> None:
-        bus.emit("open_inspector", {
-            "mode": "skill_config", "skill_id": skill_name_of(skill_md), "content": skill_md,
-        })
+    def _take_definition(self, kind: str, text: str) -> None:
+        """A skill or task file from an answer into its inspector."""
+        if kind == "skill":
+            bus.emit("open_inspector", {"mode": "skill_config", "skill_id": name_of(text), "content": text})
+        else:
+            bus.emit("open_inspector", {"mode": "task_config", "task_id": definition_slug(name_of(text)), "content": text})
 
     def _emit_edit_agent(self) -> None:
         self._emit_inspector_event(mode="agent_config")
@@ -467,14 +470,15 @@ class ChatUI:
                                     "w-full min-w-0 text-sm leading-relaxed "
                                     "text-slate-800 break-words whitespace-pre-wrap overflow-wrap-anywhere"
                                 )
-                                skill_md = extract_skill_md(content)
-                                if skill_md:
+                                found = extract_definition(content)
+                                if found:
+                                    kind, text = found
                                     ui.button(
-                                        "Skill inspector", icon="east",
-                                        on_click=lambda text=skill_md: self._take_skill(text),
+                                        f"{kind.title()} inspector", icon="east",
+                                        on_click=lambda k=kind, t=text: self._take_definition(k, t),
                                     ).props("dense flat no-caps color=primary").classes("self-end").tooltip(
-                                        "Open this SKILL.md in the skill inspector (replaces its "
-                                        "content; nothing is saved until you click Save)"
+                                        f"Open this {'SKILL.md' if kind == 'skill' else 'task file'} in the "
+                                        f"{kind} inspector (replaces its content; nothing is saved until you click Save)"
                                     )
 
                         if telemetry and status == "completed" and "phases" in telemetry:

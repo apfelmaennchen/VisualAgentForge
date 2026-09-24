@@ -49,18 +49,36 @@ class TaskInspectorEditor:
         self.current_task_id: str | None = None
         self.card: Any = None
         self._hint: ui.label | None = None
+        self._notes: ui.label | None = None
+        self.exists = False
 
-    async def render(self, task_id: str) -> None:
+    async def render(self, task_id: str, content: str | None = None) -> None:
+        """Opens tasks/<task_id>.md; `content` (a task file taken over from a
+        chat answer) replaces its text without saving it, also for a task
+        that does not exist yet."""
         self.current_task_id = task_id
         self.container.clear()
         filename = f"{task_id}.md"
 
-        content, err = await self.api_client.files.download_as_text("tasks", filename)
+        saved, err = await self.api_client.files.download_as_text("tasks", filename)
+        self.exists = not err and saved is not None
+        if content is None:
+            content = saved
         with self.container:
             self._render_header(filename)
-            if err:
+            if content is None:
                 ui.label(f"Cannot open tasks/{filename}: {err}").classes("text-xs text-rose-600")
                 return
+            notes = []
+            if content is not saved:
+                notes.append("Taken over from the chat, not saved yet.")
+            if not self.exists:
+                notes.append(f"New task: saving creates tasks/{filename}.")
+            self._notes = None
+            if notes:
+                self._notes = ui.label(" ".join(notes)).classes(
+                    "w-full text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-2 mb-2"
+                )
 
             fields = [
                 {"key": "name", "label": "Task name", "type": "text"},
@@ -99,7 +117,8 @@ class TaskInspectorEditor:
                 ui.button("Save", icon="save", on_click=lambda: self.save(filename)).props(
                     "dense flat color=primary"
                 ).classes("text-xs font-semibold")
-                delete_button(self.delete, "Delete this task")
+                if self.exists:
+                    delete_button(self.delete, "Delete this task")
                 ui.button(icon="close", on_click=lambda: self.container.set_visibility(False)).props(
                     "flat round dense color=grey-7"
                 ).tooltip("Close panel")
@@ -122,5 +141,9 @@ class TaskInspectorEditor:
             ui.notify(f"Error saving {filename}: {err}", type="negative")
         else:
             ui.notify(f"Saved tasks/{filename}", type="positive")
+            if self._notes is not None:
+                self._notes.set_visibility(False)  # saved: no longer "not saved yet"
+            created = not self.exists
+            self.exists = True
             # e.g. the Tasks view rebuilds its form for changed inputs
-            notify_changed("tasks", filename.removesuffix(".md"), "saved")
+            notify_changed("tasks", filename.removesuffix(".md"), "created" if created else "saved")

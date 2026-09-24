@@ -7,63 +7,35 @@ skill, a built-in one (saved as a project copy, which then replaces it) or
 a SKILL.md taken over from a chat answer ("→ Skill inspector"): that text
 replaces the form completely and is written only when the user saves.
 
-`extract_skill_md` finds a SKILL.md in an answer: a frontmatter block with
-`name` and `description`, bare or inside a code fence (also one that holds
-fenced examples itself).
+Finding a SKILL.md in an answer: definition_text.py.
 """
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
-import yaml
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import definition_slug, notify_changed
+from visual_agent_forge.frontend.components.definition_text import (
+    extract_definition,
+    frontmatter_at,
+    name_of,
+)
 from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
-
-_FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
-
-
-def _frontmatter(lines: list[str], start: int) -> tuple[dict[str, Any], int] | None:
-    """The mapping of a frontmatter opened by '---' at `start` and the index
-    of its closing '---', if it has a name."""
-    for end in range(start + 1, len(lines)):
-        if lines[end].strip() == "---":
-            try:
-                data = yaml.safe_load("\n".join(lines[start + 1:end]))
-            except yaml.YAMLError:
-                return None
-            return (data, end) if isinstance(data, dict) and data.get("name") else None
-    return None
-
 
 def extract_skill_md(text: str) -> str | None:
     """The first SKILL.md in a chat answer, or None."""
-    lines = (text or "").splitlines()
-    for start, line in enumerate(lines):
-        if line.strip() != "---":
-            continue
-        found = _frontmatter(lines, start)
-        if not found or not found[0].get("description"):
-            continue
-        end = len(lines)
-        fence = _FENCE.match(lines[start - 1]) if start > 0 else None
-        if fence:
-            # The block's own closing fence is the last line with the same
-            # marker: fenced examples inside the skill close earlier ones
-            marker = fence.group(1)
-            closing = [i for i in range(found[1] + 1, len(lines)) if lines[i].strip() == marker]
-            if closing:
-                end = closing[-1]
-        return "\n".join(lines[start:end]).strip() + "\n"
-    return None
+    found = extract_definition(text)
+    return found[1] if found and found[0] == "skill" else None
 
 
 def skill_name_of(skill_md: str) -> str:
-    found = _frontmatter(skill_md.splitlines(), 0)
-    return str(found[0]["name"]) if found else ""
+    return name_of(skill_md)
+
+
+def _frontmatter(lines: list[str], start: int) -> tuple[dict[str, Any], int] | None:
+    return frontmatter_at(lines, start)
 
 
 def unknown_tools(tools: list[str], known: list[str]) -> list[str]:

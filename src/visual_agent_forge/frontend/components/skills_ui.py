@@ -78,7 +78,7 @@ class SkillsUI:
             self.skill_select.set_value(self.skill)
         self.chat.session_id = session_for(self.skill)
         await self.chat.initialize()
-        self._open_inspector()
+        self._open_inspector(keep_open=True)
 
     def _header(self) -> None:
         self.skill_select = (
@@ -89,7 +89,7 @@ class SkillsUI:
         with self.skill_select.add_slot("append"):
             ui.button(icon="preview").props("flat round dense color=primary size=sm").tooltip(
                 "Open the skill in the inspector"
-            ).on("click.stop", self._open_inspector)
+            ).on("click.stop", lambda: self._open_inspector())
             add_button("New skill").on("click.stop", self._new_skill)
         ui.label(f"with the agent {AGENT}").classes("text-xs text-slate-500 flex-none")
 
@@ -147,11 +147,12 @@ class SkillsUI:
         if self.on_skill_change:
             self.on_skill_change(skill)
         await self.chat._on_session_changed(session_for(skill))
-        self._open_inspector()
+        self._open_inspector(keep_open=True)
 
-    def _open_inspector(self) -> None:
+    def _open_inspector(self, keep_open: bool = False) -> None:
+        """The ◉ button toggles the inspector; choosing a skill only opens it."""
         if self.skill:
-            bus.emit("open_inspector", {"mode": "skill_config", "skill_id": self.skill})
+            bus.emit("open_inspector", {"mode": "skill_config", "skill_id": self.skill, "keep_open": keep_open})
 
     async def _new_skill(self) -> None:
         with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[320px]"):

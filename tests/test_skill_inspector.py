@@ -105,3 +105,18 @@ def test_prompt_with_the_skill_for_a_review():
     # Four backticks: the skill's own code blocks do not end the block
     assert f"````markdown\n{SKILL.rstrip()}\n````" in prompt
     assert extract_skill_md(prompt) == SKILL
+
+
+def test_task_files_in_answers_are_told_apart_from_skills():
+    from visual_agent_forge.backend.core.skill_loader import BUILTIN_SKILLS_DIR
+    from visual_agent_forge.frontend.components.definition_text import extract_definition
+
+    task = "---\nname: Mail summary\ninput_variables: [mail_text]\noutput_format: json\n---\nSummarize {{ mail_text }}.\n"
+    assert extract_definition(f"Here:\n````markdown\n{task}````\nDone.") == ("task", task)
+    assert extract_definition(SKILL) == ("skill", SKILL)
+    assert extract_skill_md(f"```\n{task}```") is None
+    # The example in task_authoring is itself recognized as a task file
+    authoring = (BUILTIN_SKILLS_DIR / "task_authoring" / "SKILL.md").read_text(encoding="utf-8")
+    example = authoring.split("```yaml\n", 1)[1].split("```", 1)[0]
+    kind, text = extract_definition(example + "The prompt.\n")
+    assert kind == "task" and "urgency" in text

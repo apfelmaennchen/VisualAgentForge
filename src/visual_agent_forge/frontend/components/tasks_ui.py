@@ -87,7 +87,7 @@ class TasksUI:
         self.chat.session_id = session_for(self.task_id)
         self._build_form()
         await self.chat.initialize()
-        self._open_inspector()
+        self._open_inspector(keep_open=True)
 
     # --- top bar and form --------------------------------------------------
 
@@ -100,7 +100,7 @@ class TasksUI:
         with self.task_select.add_slot("append"):
             ui.button(icon="preview").props("flat round dense color=primary size=sm").tooltip(
                 "Open the task in the inspector"
-            ).on("click.stop", self._open_inspector)
+            ).on("click.stop", lambda: self._open_inspector())
             add_button("New task").on("click.stop", self._new_task)
         self.agent_select = (
             ui.select([self.agent_id], value=self.agent_id, label="Agent",
@@ -117,13 +117,15 @@ class TasksUI:
     def _form_area(self) -> None:
         # Not height-limited: the Run button must never slide under the chat
         with ui.card().classes("w-full p-3 gap-2 shadow-xs flex-none"):
-            with ui.row().classes("w-full items-start gap-3 no-wrap"):
+            with ui.row().classes("w-full items-center gap-3 no-wrap"):
                 self.form_box = ui.column().classes("flex-1 min-w-0 gap-2")
-                ui.button("Run", icon="play_arrow", on_click=self._run).props(
-                    "unelevated dense color=primary"
-                ).classes("flex-none").tooltip(
-                    "Run the task like a flow step: its prompt with these inputs and its answer format"
-                )
+                # Looks like the chat's stop button
+                with ui.row().classes(
+                    "items-center bg-white border border-slate-300 rounded-md p-1 shadow-xs flex-none"
+                ):
+                    ui.button(icon="play_arrow", on_click=self._run).props(
+                        "flat round dense color=primary size=md"
+                    ).tooltip("Run the task like a flow step: its prompt with these inputs and its answer format")
             self.error = ui.label("").classes("text-xs text-rose-600 empty:hidden")
 
     def _build_form(self) -> None:
@@ -185,10 +187,12 @@ class TasksUI:
         if not task_id or task_id == self.task_id:
             return
         self.task_id = task_id
+        if self.task_select and self.task_select.value != task_id:
+            self.task_select.set_value(task_id)  # also when chosen by the view, e.g. a new task
         self._remember()
         self._build_form()
         await self.chat._on_session_changed(session_for(task_id))
-        self._open_inspector()
+        self._open_inspector(keep_open=True)
 
     def _select_agent(self, agent_id: str | None) -> None:
         if agent_id:
@@ -196,9 +200,10 @@ class TasksUI:
             self.chat.agent_id = agent_id
             self._remember()
 
-    def _open_inspector(self) -> None:
+    def _open_inspector(self, keep_open: bool = False) -> None:
+        """The ◉ button toggles the inspector; choosing a task only opens it."""
         if self.task_id:
-            bus.emit("open_inspector", {"mode": "task_config", "task_id": self.task_id})
+            bus.emit("open_inspector", {"mode": "task_config", "task_id": self.task_id, "keep_open": keep_open})
 
     async def _new_agent(self) -> None:
         options = list(self.agent_select.options) if self.agent_select else []
@@ -242,7 +247,11 @@ class TasksUI:
             if data.get("action") == "deleted" and data.get("name") == self.task_id:
                 self.task_id = None
             await self._load_tasks()
-            if self.task_id is None and self.tasks:
+            created = data.get("name") if data.get("action") == "created" else None
+            if created in self.tasks and created != self.task_id:
+                # e.g. a task taken over from the chat and saved: try it now
+                await self._select_task(created)
+            elif self.task_id is None and self.tasks:
                 await self._select_task(next(iter(self.tasks)))
             else:
                 self._build_form()

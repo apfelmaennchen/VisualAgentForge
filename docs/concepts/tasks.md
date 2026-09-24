@@ -32,12 +32,24 @@ without `.md` is the task's id.
    **agent** that works on it. The task file opens in the inspector on the
    right; change it there and *Save* — the form follows changed inputs.
 2. Fill in the task's inputs (one field per input variable; all are
-   required) and click **Run**.
+   required) and click **▶** (run).
 3. The task runs **like a flow step**: its prompt with your inputs and its
    answer format; a JSON task with an `output_schema` must answer in that
    schema. The chat below shows the run; ask follow-up questions there.
 4. Each task has its own chat session (`task-<id>`), so earlier runs stay
    visible.
+
+## Writing a task with the assistant
+
+Instead of typing the frontmatter (an `output_schema` in particular), ask
+in the chat, e.g. *"Make a task that summarizes customer mails with
+sender, topic and urgency as JSON"*. Agents with the built-in skill
+`task_authoring` (e.g. `default_agent`, which may use all skills) answer
+with the complete task file; **→ Task inspector** under the answer takes
+it into the inspector — it replaces the content there, nothing is saved
+yet. *Save* writes `tasks/<name>.md` and the view switches to the new task
+so you can run it right away. The button appears under any chat answer
+with a task file, also in the Workbench.
 
 In the **Workbench**, 📋 in the input bar puts a task's prompt into the
 input field instead, to be read, extended and sent to the chat's agent;

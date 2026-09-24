@@ -34,6 +34,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Tasks view: **→ Task inspector** under chat answers takes a task file
+  into the task inspector (new built-in skill `task_authoring` writes one,
+  output schema included); after saving, the view switches to the new task.
+  The run button is an icon like the chat's stop button.
 - **Tasks view**: choose a task and an agent, fill in the inputs, *Run*
   runs it like a flow step (answer format enforced), one session per task,
   the task file in the inspector. Sidebar in two groups: Dashboard,

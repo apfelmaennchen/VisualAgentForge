@@ -1,0 +1,78 @@
+---
+name: task_authoring
+description: >-
+  How to write a Visual Agent Forge task file (tasks/<name>.md): inputs,
+  prompt template, answer format and a JSON output schema, and the output
+  format the Tasks view takes over. Load it when the user asks you to
+  create or change a task.
+version: "1.0.0"
+tags: [tasks, authoring]
+---
+# Writing a VAF task
+
+A task is a file `tasks/<name>.md`: YAML frontmatter, then the prompt. Flows
+run tasks as steps; the Tasks view runs them with a form for the inputs.
+
+## Frontmatter
+
+```yaml
+---
+name: Mail summary                 # display name; the file name is its slug
+description: Summarizes a customer mail with sender, topic and urgency.
+input_variables:                   # every {{ placeholder }} of the prompt
+  - mail_text
+output_format: json                # text, json, yaml, markdown, csv, xml
+output_schema:                     # only with json: the answer's structure
+  type: object
+  properties:
+    sender:
+      type: string
+      description: Name or address of the sender
+    topic:
+      type: string
+    urgency:
+      type: string
+      enum: [low, normal, high]
+    actions:
+      type: array
+      items:
+        type: string
+  required: [sender, topic, urgency]
+---
+```
+
+- **input_variables** lists every placeholder used in the prompt, in
+  lower case with underscores. The user fills them in; nothing else is
+  available in the prompt.
+- **output_format**: `text` for prose; `json` with an **output_schema**
+  when a flow processes the answer further (the schema is enforced).
+- **output_schema** is JSON Schema written in YAML: `type: object` with
+  `properties`; each property has a `type` (string, number, integer,
+  boolean, array, object) and ideally a `description`; `enum` for fixed
+  choices; `items` for arrays; `required` for mandatory fields. Keep it
+  flat where possible — small models follow flat schemas better.
+
+## The prompt
+
+- Starts after the frontmatter; uses the inputs as `{{ mail_text }}`.
+- Says what to do, with which input, and what the answer must contain.
+- For JSON, describe the fields in words too; do not paste the schema into
+  the prompt (VAF passes it to the model).
+- Short and concrete: one job per task.
+
+## Output format for the Tasks view
+
+Answer with the **complete** task file in one fenced block, so the user can
+take it into the task inspector with one click:
+
+````markdown
+---
+name: ...
+input_variables: [...]
+output_format: ...
+---
+The prompt with {{ placeholders }}.
+````
+
+Use four backticks for the outer fence. After changes, output the whole
+file again. Explain your changes in one or two sentences outside the block.

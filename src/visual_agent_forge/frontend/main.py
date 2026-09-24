@@ -359,7 +359,7 @@ async def main_dashboard():
                 if data.get("on_skipped"):
                     data["on_skipped"]()
                 return
-        elif inspector_panel.visible and inspector_state.get("open") == (mode, target) and "content" not in data:
+        elif inspector_panel.visible and inspector_state.get("open") == (mode, target) and "content" not in data and not data.get("keep_open"):
             # Same file already open -> toggle close; otherwise load it
             inspector_panel.set_visibility(False)
             inspector_state["open"] = None
@@ -369,7 +369,7 @@ async def main_dashboard():
         elif mode == "flow_config" and data.get("controller"):
             await data["controller"].render_inspector(inspector_panel, FrontmatterForm)
         elif mode == "task_config" and target:
-            await task_editor.render(task_id=target)
+            await task_editor.render(task_id=target, content=data.get("content"))
         elif mode == "skill_config" and target:
             # "content": a SKILL.md taken over from a chat answer
             await skill_editor.render(skill_id=target, content=data.get("content"))
