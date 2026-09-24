@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Reviewed the files untouched so far: chat attachments are named by the
+  file name the server stored (a file uploaded twice is listed once); the
+  upload response no longer contains the server's absolute path; a failing
+  UI event listener no longer keeps the others from the event. New
+  projects: `summarize_task` no longer asks for a "hello world statement";
+  the example flow's Python step counts words and sources of the research.
 - Script steps (reviewed, `flows/script_runner.py`): `print()` in a
   function no longer turns its result into text; errors name the line and
   show the script's last output; a timeout or a cancelled run also stops

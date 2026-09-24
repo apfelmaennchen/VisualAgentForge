@@ -21,14 +21,12 @@ steps:
         task_id: websearch_task
         inputs:
           topic: "{{ topic }}"
-          index: "{{ loop.index }}"
   - id: summarize
     type: agent
     agent_id: default_agent
     task_id: summarize_task
     inputs:
       date: "N/A"
-      hello: "N/A"
       research_data: "{{ steps.research_loop }}"
 ---
 

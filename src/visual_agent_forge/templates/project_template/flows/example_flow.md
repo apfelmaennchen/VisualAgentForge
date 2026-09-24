@@ -22,11 +22,12 @@ steps:
     inputs:
       args: ""
 
-  - id: hello_world
+  - id: stats
     type: script
-    script: hello
+    script: research_stats
     execution_mode: python
     inputs:
+      text: "{{ steps.websearch }}"
 
   - id: summarize
     type: agent
@@ -34,7 +35,6 @@ steps:
     task_id: summarize_task
     inputs:
       date: "{{ steps.current_date }}"
-      hello: "{{ steps.hello_world }}"
       research_data: "{{ steps.websearch }}"
 ---
 
@@ -43,9 +43,9 @@ This workflow demonstrates input and variable handling as well as CLI and Python
 
 ### Inline Python Scripts
 
-```python #hello
-import datetime
-
-def hello():
-    return "VAF says hello to all agents out there!"
+```python
+def research_stats(text):
+    """Size of the research, e.g. to decide whether it needs a summary at all."""
+    words = str(text).split()
+    return {"words": len(words), "sources": str(text).count("http")}
 ```

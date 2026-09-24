@@ -129,7 +129,6 @@ async def upload_file(
         filename=filename,
         file_type=file_type,
         relative_path=str(target_path.relative_to(project_root)),
-        absolute_path=str(target_path),
         project_id=str(project.id),
         session_id=session_id,
     )
@@ -212,7 +211,6 @@ async def update_file_content(
         filename=actual_filename,
         file_type=file_type,
         relative_path=str(target_path.relative_to(project_root)),
-        absolute_path=str(target_path),
         project_id=str(project.id),
         session_id=session_id,
     )

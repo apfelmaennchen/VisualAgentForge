@@ -40,7 +40,6 @@ steps:
         task_id: summarize_task
         inputs:
           date: "N/A"
-          hello: "N/A"
           research_data: "{{ steps.draft }}"
     else:
       - id: rework

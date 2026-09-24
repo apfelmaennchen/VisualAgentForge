@@ -8,9 +8,6 @@ output_schema:
     summary:
       type: "string"
       description: "Brief summary of the overall research finding"
-    hello:
-      type: "string"
-      description: "hello world statement"
     date:
       type: "string"
       description: "the current date"
@@ -29,16 +26,15 @@ output_schema:
           summary:
             type: "string"
         required: ["heading", "category", "summary"]
-  required: ["summary", "hello", "date", "sentiment", "key_findings"]
+  required: ["summary", "date", "sentiment", "key_findings"]
 input_variables:
   - research_data
   - date
-  - hello
 ---
 
 Use the following research results and write an executive summary:
 {{ research_data }}
 
-Include the current date {{ date }} and the hello world statement: {{ hello }}
+Date the summary {{ date }} (if no date is given, leave it as it is).
 
-Structure your answer and adhering strictly to the required schema.
+Structure your answer strictly according to the required schema.

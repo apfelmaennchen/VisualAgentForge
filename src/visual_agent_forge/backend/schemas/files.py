@@ -18,6 +18,5 @@ class UploadResponse(BaseModel):
     filename: str
     file_type: FileType
     relative_path: str
-    absolute_path: str
     project_id: str
     session_id: Optional[str] = None
