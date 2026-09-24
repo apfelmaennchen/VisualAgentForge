@@ -12,6 +12,7 @@ developer's.
 | **Concepts** | |
 | [Flows](concepts/flows.md): steps, templates, declared inputs, review steps, runs | written |
 | [Tools](concepts/tools.md): the tools, approvals, safety rules, sub-agents | written |
+| [Tasks](concepts/tasks.md): reusable job descriptions, the Tasks view | written |
 | [Skills](concepts/skills.md): procedures agents load, the Skills view and skill inspector | written |
 | [Knowledge](concepts/knowledge.md): documents for the agents, indexing, search, the Knowledge view | written |
 | Projects, agents, tasks, skills | planned |
@@ -33,6 +34,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- **Tasks view**: choose a task and an agent, fill in the inputs, *Run*
+  runs it like a flow step (answer format enforced), one session per task,
+  the task file in the inspector. Sidebar in two groups: Dashboard,
+  Workbench, Flows | Agents (the Workbench with the agent inspector), Tasks,
+  Skills, Knowledge. See [tasks](concepts/tasks.md).
 - Tools accept object and list parameters sent as JSON strings (e.g. by
   qwen: `"params": "{…}"` for `generic_api_request`), in every tool.
 - Workbench: 📋 loads a **task as prompt** (choose, fill in its inputs, the

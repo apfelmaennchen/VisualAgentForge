@@ -72,7 +72,14 @@ class SessionJobStore:
             del self._session_active_job[session_id]
         self._jobs.pop(job_id, None)
 
-    async def start_and_listen_job(self, session_id: str, agent_id: str, prompt: str):
+    async def start_and_listen_job(
+        self,
+        session_id: str,
+        agent_id: str,
+        prompt: str | None = None,
+        task_id: str | None = None,
+        task_inputs: dict | None = None,
+    ):
         # 1. Create a temporary job state IMMEDIATELY so the header shows up
         #    before the backend has even answered.
         temp_job_id = f"job-pending-{uuid.uuid4().hex[:6]}"
@@ -90,7 +97,8 @@ class SessionJobStore:
         try:
             # 2. Now request the real job from the backend
             job_id, err = await self.api_client.jobs.start(
-                agent_id=agent_id, session_id=session_id, prompt=prompt
+                agent_id=agent_id, session_id=session_id, prompt=prompt,
+                task_id=task_id, task_inputs=task_inputs,
             )
             if err or not job_id:
                 state.status = "failed"

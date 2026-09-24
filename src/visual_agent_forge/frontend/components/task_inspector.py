@@ -13,7 +13,11 @@ from typing import Any
 
 from nicegui import ui
 
-from visual_agent_forge.frontend.components.definition_files import delete_button, delete_definition
+from visual_agent_forge.frontend.components.definition_files import (
+    delete_button,
+    delete_definition,
+    notify_changed,
+)
 from visual_agent_forge.frontend.components.frontmatter_document import (
     FrontmatterDocument,
     FrontmatterError,
@@ -71,6 +75,8 @@ class TaskInspectorEditor:
             # existing variables must be selectable options of the tag input
             variables = FrontmatterDocument(content or "").get(["input_variables"]) or []
             self.card.set_field_options("input_variables", [str(v) for v in variables])
+            # The value was set before these options existed and got dropped
+            self.card.inputs["input_variables"].set_value([str(v) for v in variables])
             self._hint = ui.label("").classes("text-xs text-amber-700")
             self._update_hint(content or "")
 
@@ -116,3 +122,5 @@ class TaskInspectorEditor:
             ui.notify(f"Error saving {filename}: {err}", type="negative")
         else:
             ui.notify(f"Saved tasks/{filename}", type="positive")
+            # e.g. the Tasks view rebuilds its form for changed inputs
+            notify_changed("tasks", filename.removesuffix(".md"), "saved")

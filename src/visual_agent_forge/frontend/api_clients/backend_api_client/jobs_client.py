@@ -19,13 +19,22 @@ class JobsClient:
         self._client = client
         self._base_url = base_url
 
-    async def start(self, agent_id: str, session_id: str, prompt: str) -> Tuple[Optional[str], Optional[str]]:
-        """Starts an execution job."""
+    async def start(
+        self,
+        agent_id: str,
+        session_id: str,
+        prompt: Optional[str] = None,
+        task_id: Optional[str] = None,
+        task_inputs: Optional[dict] = None,
+    ) -> Tuple[Optional[str], Optional[str]]:
+        """Starts an execution job: a prompt, or a task with its inputs (run
+        like a flow step, with the task's answer format)."""
         url = f"{self._base_url}/api/v1/jobs/run"
         try:
             # Validated client-side against the same model the endpoint uses,
             # so an invalid request fails here instead of as a backend 422.
-            request = JobRequest(agent_id=agent_id, prompt=prompt, session_id=session_id)
+            request = JobRequest(agent_id=agent_id, prompt=prompt, session_id=session_id,
+                                 task_id=task_id, task_inputs=task_inputs or {})
         except ValidationError as e:
             return None, f"Invalid job request: {e}"
 

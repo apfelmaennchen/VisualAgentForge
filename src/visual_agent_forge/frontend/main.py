@@ -41,13 +41,14 @@ from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
 from visual_agent_forge.frontend.components.task_inspector import TaskInspectorEditor
 from visual_agent_forge.frontend.components.skill_inspector import SkillInspectorEditor
 from visual_agent_forge.frontend.components.skills_ui import SkillsUI
+from visual_agent_forge.frontend.components.tasks_ui import TasksUI
 from visual_agent_forge.frontend.components.frontmatter_form import (
     FrontmatterForm,
 )
 
 # Views that use the inspector column for their own content
-VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills")
-KNOWN_VIEWS = ("dashboard", "workbench", "flows", "skills", "knowledge")
+VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills", "tasks")
+KNOWN_VIEWS = ("dashboard", "workbench", "flows", "tasks", "skills", "knowledge")
 
 # Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
 # API client and job/flow-run store per project
@@ -167,6 +168,12 @@ async def main_dashboard():
                 active_view["component"] = chat
                 chat.render()
                 await chat.initialize()
+                if target.get("open_agent"):
+                    # Sidebar "Agents": the chat's agent in the inspector
+                    await agent_editor.render(agent_id=chat.agent_id)
+                    inspector_state["open"] = ("agent_config", chat.agent_id)
+                    inspector_state["explicit"] = True
+                    inspector_panel.set_visibility(True)
             elif view_name == "flows":
                 project_id = bundle.project.id
                 if not target.get("flow_id"):
@@ -183,6 +190,17 @@ async def main_dashboard():
                 active_view["component"] = flow
                 flow.render()
                 await flow.initialize()
+            elif view_name == "tasks":
+                project_id = bundle.project.id
+                remembered = recall("tasks", project_id)
+                tasks_view = TasksUI(
+                    api_client=api_client, job_store=bundle.job_store,
+                    state=remembered if isinstance(remembered, dict) else None,
+                    on_state_change=lambda state, pid=project_id: remember("tasks", pid, state),
+                )
+                active_view["component"] = tasks_view
+                tasks_view.render()
+                await tasks_view.initialize()
             elif view_name == "skills":
                 project_id = bundle.project.id
                 skill = target.get("skill") or recall("skills", project_id)
@@ -226,29 +244,22 @@ async def main_dashboard():
                     waiting_badge.set_visibility(False)
                     waiting_badge.tooltip('Waiting for you: review steps and approvals')
 
-                ui.button('Agents', icon='smart_toy').props('flat align=left color=grey-9').classes(
-                    'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+                def nav(label: str, icon: str, view: str, **target: Any) -> None:
+                    ui.button(label, icon=icon, on_click=lambda: switch_view(view, **target)).props(
+                        'flat align=left color=grey-9'
+                    ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-                ui.button('Tasks', icon='assignment').props('flat align=left color=grey-9').classes(
-                    'w-full ml-1 rounded-lg hover:bg-slate-200/60')
-
-                ui.button('Flows', icon='account_tree', on_click=lambda: switch_view('flows')).props(
-                    'flat align=left color=grey-9'
-                ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
-
-                ui.button('Workbench', icon='build', on_click=lambda: switch_view('workbench')).props(
-                    'flat align=left color=grey-9'
-                ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
-
-                ui.button('Skills', icon='extension', on_click=lambda: switch_view('skills')).props(
-                    'flat align=left color=grey-9'
-                ).classes(
-                    'w-full ml-1 rounded-lg hover:bg-slate-200/60')
-
-                ui.button('Knowledge', icon='menu_book', on_click=lambda: switch_view('knowledge')).props(
-                    'flat align=left color=grey-9'
-                ).classes(
-                    'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+                # Working: what runs every day
+                nav('Workbench', 'build', 'workbench')
+                nav('Flows', 'account_tree', 'flows')
+            ui.separator()
+            # Building: what agents and flows are made of
+            with ui.column().classes('w-full gap-1'):
+                # Agents are edited in the Workbench's agent inspector
+                nav('Agents', 'smart_toy', 'workbench', open_agent=True)
+                nav('Tasks', 'assignment', 'tasks')
+                nav('Skills', 'extension', 'skills')
+                nav('Knowledge', 'menu_book', 'knowledge')
 
             ui.separator()
 

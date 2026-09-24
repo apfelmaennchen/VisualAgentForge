@@ -66,3 +66,35 @@ def test_form_fields():
     assert [(f["name"], f["type"]) for f in input_fields(task)] == [
         ("topic", "text"), ("email_body", "textarea"), ("notes", "textarea")]
     assert missing_inputs(task, {"topic": "x", "email_body": " "}) == ["email_body", "notes"]
+
+
+def test_tasks_view_helpers():
+    from visual_agent_forge.frontend.components.tasks_ui import run_label, session_for
+
+    task = TaskSummary(task_id="brief", name="Research brief", input_variables=["topic"])
+    assert session_for("brief") == "task-brief" and session_for(None) == "task-none"
+    assert run_label(task, {"topic": "heat pumps"}) == "▶ Task **Research brief**\n- topic: heat pumps"
+
+
+def test_jobs_client_sends_a_task(tmp_path):
+    import asyncio
+
+    import httpx
+
+    from visual_agent_forge.frontend.api_clients.backend_api_client.jobs_client import JobsClient
+
+    sent = {}
+
+    def handler(request):
+        import json as _json
+        sent.update(_json.loads(request.content))
+        return httpx.Response(200, json={"job_id": "job-1", "project_slug": "demo", "status": "started"})
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await JobsClient(client, "http://t").start(
+                agent_id="a", session_id="task-brief", task_id="brief", task_inputs={"topic": "x"})
+
+    job_id, err = asyncio.run(go())
+    assert err is None and job_id == "job-1"
+    assert sent["task_id"] == "brief" and sent["task_inputs"] == {"topic": "x"} and "prompt" not in sent

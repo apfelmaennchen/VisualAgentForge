@@ -39,13 +39,17 @@ class ChatUI:
         fixed: bool = False,
         input_addon: Callable[[], None] | None = None,
         prepare_prompt: Callable[[str], Awaitable[str]] | None = None,
+        above_feed: Callable[[], None] | None = None,
+        feed_height: str = "h-[calc(100vh-200px)]",
     ):
         """`on_session_change` is told the session shown (e.g. to open it
         again next time). A detail view (e.g. Skills) passes `fixed=True`:
         it chooses session and agent itself, the chat hides their selectors
         and shows `header` (drawn into the top bar) instead. `input_addon`
         is drawn into the input bar (e.g. an option), `prepare_prompt` may
-        extend the prompt before it is sent (e.g. with the skill's text)."""
+        extend the prompt before it is sent (e.g. with the skill's text).
+        `above_feed` draws something between the top bar and the messages
+        (e.g. a task's input form); `feed_height` makes room for it."""
         self.api_client: BackendApiClient = api_client
         self.job_store: SessionJobStore = job_store
         self.app = app_instance
@@ -56,6 +60,8 @@ class ChatUI:
         self.fixed = fixed
         self.input_addon = input_addon
         self.prepare_prompt = prepare_prompt
+        self.above_feed = above_feed
+        self.feed_height = feed_height
 
         self.messages: list[dict[str, Any]] = []
 
@@ -727,6 +733,31 @@ class ChatUI:
                 self.messages.remove(user_msg)
             self._update_ui_state()
 
+    def is_running(self) -> bool:
+        active_job = self.job_store.get_active_job_for_session(self.session_id)
+        return active_job is not None and active_job.status == "running"
+
+    async def run_task(self, task_id: str, inputs: dict[str, Any], label: str) -> None:
+        """Runs a task like a flow step (its prompt, inputs and answer
+        format) in this chat's session; `label` stands for the prompt until
+        the history shows the rendered one."""
+        if self.is_running():
+            ui.notify("A job is running in this session.", color="warning")
+            return
+        user_msg = {"role": "user", "content": label}
+        self.messages.append(user_msg)
+        self._update_ui_state()
+        try:
+            await self.job_store.start_and_listen_job(
+                session_id=self.session_id, agent_id=self.agent_id,
+                task_id=task_id, task_inputs=inputs,
+            )
+        except Exception as err:
+            ui.notify(f"Cannot start job: {err}", color="negative")
+            if user_msg in self.messages:
+                self.messages.remove(user_msg)
+            self._update_ui_state()
+
     async def _on_session_changed(self, e: Any) -> None:
         new_session = e.value if hasattr(e, "value") else e
         if not new_session or new_session == self.session_id:
@@ -854,9 +885,12 @@ class ChatUI:
                     "Reload workspace"
                 ).classes("flex-none")
 
+            if self.above_feed:
+                self.above_feed()
+
             # --- EXECUTION FEED CONTAINER ---
             with ui.column().classes(
-                "w-full h-[calc(100vh-200px)] overflow-y-auto p-3 bg-slate-50 "
+                f"w-full {self.feed_height} overflow-y-auto p-3 bg-slate-50 "
                 "border border-slate-200 rounded-lg gap-3 items-stretch"
             ) as self._feed_container:
                 self.chat_container = ui.column().classes(

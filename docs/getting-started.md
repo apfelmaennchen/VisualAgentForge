@@ -53,6 +53,10 @@ land in the session's work folder where the agent can read them. A 👁 next
 to the agent opens its file in the inspector on the right: model, tools,
 skills, system prompt.
 
+The sidebar has two groups: what you work with every day (Dashboard,
+Workbench, Flows) and what agents and flows are made of (Agents — the
+Workbench with the agent in the inspector —, Tasks, Skills, Knowledge).
+
 The input field takes several lines: Enter sends, Shift+Enter starts a new
 line. 📋 loads a **task as prompt**: choose a task from `tasks/`, fill in
 its inputs, and its prompt lands in the input field — the same prompt a
