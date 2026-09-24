@@ -160,8 +160,7 @@ vaf knowledge reindex [--project P] [--folder F]
      full-text rank and the RRF score per hit, opening the chunk.
    - ✅ Chunk viewer per file in the inspector column.
    - ✅ Upload and delete files, new/delete folder in the folder selector.
-   - Open: moving/renaming files, exact token counts with the
-     chunker's tokenizer, chunk settings per project, detecting an index
+   - Open: moving/renaming files, chunk settings per project, detecting an index
      built with another embeddings model.
 3. **Further UI elements** (collect here):
    - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
@@ -384,7 +383,7 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 4 | ✅ A/M3 tool approval gate | Needed before unattended runs send mails or call APIs |
 | 5 | ✅ D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
 | 6 | ✅ D.2 Knowledge UI | Makes the RAG system visible and tunable |
-| 7 | D2 Turn limits | Felt daily with local models |
+| 7 | ✅ D2 Turn limits | Felt daily with local models |
 | 8 | A/M2 sub-flow, loop `on_error` | Real flows need them |
 | 9 | F Audit trail | Builds on runs, HITL and RAG provenance |
 | 10 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
