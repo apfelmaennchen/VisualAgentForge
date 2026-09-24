@@ -45,7 +45,9 @@ repository, with example agents, tasks, skills and flows:
 
 ## First chat
 
-*Workbench* is the chat. Pick an agent (e.g. `default_agent`) and ask. You
+*Workbench* is the chat. Pick an agent (e.g. `default_agent`) and ask. It
+opens the session you had open last (per project and browser), unless you
+come from the dashboard or a flow result, which open their session. You
 see its thinking and tool calls live; attach files with the 📎 button, they
 land in the session's work folder where the agent can read them. A 👁 next
 to the agent opens its file in the inspector on the right: model, tools,

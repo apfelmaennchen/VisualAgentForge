@@ -32,6 +32,7 @@ from visual_agent_forge.frontend.project_workspace import ProjectKeyring, Projec
 from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClient
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
+from visual_agent_forge.frontend.components.chat_ui.session_memory import last_session, remember_session
 from visual_agent_forge.frontend.components.dashboard import DashboardUI
 from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI
 from visual_agent_forge.frontend.components.event_bus import bus
@@ -146,7 +147,16 @@ async def main_dashboard():
         with main_view_container:
             if view_name == "workbench":
                 chat_target = {k: v for k, v in target.items() if k in ("session_id", "agent_id") and v}
-                chat = ChatUI(api_client=api_client, job_store=bundle.job_store, **chat_target)
+                project_id = bundle.project.id
+                if "session_id" not in chat_target:
+                    remembered = last_session(project_id)
+                    if remembered:
+                        chat_target["session_id"] = remembered
+                chat = ChatUI(
+                    api_client=api_client, job_store=bundle.job_store,
+                    on_session_change=lambda sid, pid=project_id: remember_session(pid, sid),
+                    **chat_target,
+                )
                 active_view["component"] = chat
                 chat.render()
                 await chat.initialize()

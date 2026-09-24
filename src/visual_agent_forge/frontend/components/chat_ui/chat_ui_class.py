@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from typing import Any
+from typing import Any, Callable
 
 from nicegui import Client, ui
 
@@ -33,12 +33,16 @@ class ChatUI:
         app_instance: Any = None,
         agent_id: str = "default_agent",
         session_id: str = "default_session",
+        on_session_change: Callable[[str], None] | None = None,
     ):
+        """`on_session_change` is told the session shown (e.g. to open it
+        again next time)."""
         self.api_client: BackendApiClient = api_client
         self.job_store: SessionJobStore = job_store
         self.app = app_instance
         self.agent_id = agent_id
         self.session_id = session_id
+        self.on_session_change = on_session_change
 
         self.messages: list[dict[str, Any]] = []
 
@@ -81,6 +85,9 @@ class ChatUI:
 
     async def initialize(self) -> None:
         await self.refresh_all()
+        if self.on_session_change:
+            # The session actually shown (a remembered one may be gone)
+            self.on_session_change(self.session_id)
         await self._follow_running_job()
 
     async def _follow_running_job(self) -> None:
@@ -653,6 +660,8 @@ class ChatUI:
 
         self.session_id = str(new_session)
         self.file_staging.clear()
+        if self.on_session_change:
+            self.on_session_change(self.session_id)
 
         await self.fetch_remote_history()
         self._update_ui_state()
