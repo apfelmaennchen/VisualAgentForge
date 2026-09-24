@@ -1,12 +1,13 @@
 """Starts Visual Agent Forge (the `visual-agent-forge` command): checks
-Ollama and the models, then runs the app with uvicorn."""
+Ollama and the models, then runs the server (server.py), by default on
+localhost only (VAF_HOST)."""
 
 import subprocess
 import sys
 from urllib.parse import urlsplit
 
-from visual_agent_forge import setup_check
-from visual_agent_forge.config import PACKAGE_DIR, settings
+from visual_agent_forge import server, setup_check
+from visual_agent_forge.config import settings
 
 DEFAULT_PORT = 8000
 
@@ -20,23 +21,22 @@ def api_port() -> int:
         return DEFAULT_PORT
 
 
-def uvicorn_command() -> list[str]:
-    # uvicorn from the same Python environment (e.g. the uv tool install).
-    # '::' listens on IPv6 (and IPv4 where the system maps it): keep it.
-    cmd = [
-        sys.executable, "-m", "uvicorn", "visual_agent_forge.frontend.main:app",
-        "--host", "::", "--port", str(api_port()),
-    ]
-    if not settings.ACCESS_LOG:
-        # No line per HTTP request: the UI polls every few seconds. VAF logs
-        # its own events (jobs, tools, flows, indexing) to the 'vaf' logger.
-        cmd.append("--no-access-log")
-    if settings.ENV == "development":
-        # Only VAF's own code: uvicorn watches the working directory by
-        # default, and started from the home folder a script saved in a
-        # project restarted the server mid-session.
-        cmd += ["--reload", "--reload-dir", str(PACKAGE_DIR)]
-    return cmd
+def server_command() -> list[str]:
+    """The server as a process of its own, from the same Python environment
+    (e.g. the uv tool install); see server.py."""
+    return [sys.executable, "-m", "visual_agent_forge.server", str(api_port())]
+
+
+def exposure_warning() -> str | None:
+    """A warning when VAF listens beyond this computer: the UI has no login."""
+    addresses = server.listen_addresses(settings.HOST)
+    if server.is_local_only(addresses):
+        return None
+    return (
+        f"⚠️  VAF_HOST={settings.HOST}: Visual Agent Forge is reachable from the network. "
+        "The UI has no login: whoever reaches it can use your projects, keys and mailboxes "
+        "and run the flows' scripts on this computer."
+    )
 
 
 def main() -> None:
@@ -49,9 +49,11 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\n   Skipped; pull later with 'vaf setup' or in the UI.")
     print()
+    if warning := exposure_warning():
+        print(warning + "\n", file=sys.stderr)
 
     try:
-        result = subprocess.run(uvicorn_command())
+        result = subprocess.run(server_command())
     except KeyboardInterrupt:
         print("\n👋 Visual Agent Forge stopped.")
         sys.exit(0)

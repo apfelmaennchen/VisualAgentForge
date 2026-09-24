@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- VAF listens on this computer only by default: 127.0.0.1 and ::1 (IPv4
+  and IPv6). Before, it listened on every network interface, and the UI has
+  no login. `VAF_HOST` opens it to the network on purpose, with a warning
+  at start. See [configuration](reference/configuration.md).
 - Knowledge view: during a **Rebuild** the files it has not reached yet
   show "queued" instead of staying green, and turn green one by one.
 - Reviewed the files untouched so far: chat attachments are named by the

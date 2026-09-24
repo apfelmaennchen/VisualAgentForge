@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     API_URL: str = Field(
         default="http://localhost:8000", description="VAF REST API as seen by the UI"
     )
+    HOST: str = Field(
+        default="localhost",
+        description="Where the server listens: 'localhost' (127.0.0.1 and ::1, this computer only), or "
+        "addresses separated by commas, e.g. '::' or '0.0.0.0' for the network. The UI has no login: "
+        "whoever reaches it controls VAF",
+    )
     API_KEY: str | None = Field(
         default=None, description="Project key the UI imports on its first start (optional)"
     )

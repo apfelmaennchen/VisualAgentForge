@@ -39,4 +39,5 @@
     (`from ...core import skill_loader`, then `skill_loader.load_from_file(...)`). The remaining
     ones (`SystemPromptBuilder`, `FlowLoaderService`) change when their area is reviewed.
 - The ReAct orchestrator is sensitive: change it only when necessary, with tests.
-- The launcher keeps `--host ::` (IPv6).
+- The server listens on localhost, IPv4 and IPv6 (`VAF_HOST=localhost`: 127.0.0.1 and ::1);
+  other addresses only through `VAF_HOST` (the UI has no login). Keep both families.
