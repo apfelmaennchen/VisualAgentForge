@@ -75,6 +75,7 @@ class FlowChecker:
 
     def run(self) -> list[FlowProblem]:
         self._check_steps(self.flow.steps, (), _Scope())
+        self._check_output()
         for field in self.flow.inputs:
             if field.name not in self._used_inputs:
                 self._add(
@@ -84,6 +85,25 @@ class FlowChecker:
                     field_name=f"inputs.{field.name}",
                 )
         return self.problems
+
+    def _check_output(self) -> None:
+        """`output:` names a top-level step or is an expression on the
+        results of the top-level steps (all of them have run by then)."""
+        declared = (self.flow.output or "").strip()
+        if not declared:
+            return
+        top_level = {step.id: step for step in self.flow.steps}
+        if "{{" not in declared and re.fullmatch(r"[A-Za-z_][\w-]*", declared):
+            if declared not in top_level:
+                self._add(
+                    "error",
+                    f"output: '{declared}' is not a top-level step "
+                    f"({', '.join(top_level) or 'no steps'}).",
+                    field_name="output",
+                )
+            return
+        expression = declared if "{{" in declared else f"{{{{ {declared} }}}}"
+        self._check_value(expression, None, (), "output", _Scope(earlier_steps=top_level))
 
     def _add(self, severity: str, message: str, step: FlowStep | None = None,
              path: tuple[int | str, ...] = (), field_name: str | None = None) -> None:

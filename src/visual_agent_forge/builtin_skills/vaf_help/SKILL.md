@@ -33,7 +33,7 @@ the user is running.
 |---|---|
 | Installing, first start, first chat and flow, the dashboard (what runs, what waits, model usage), choosing models, troubleshooting | `getting-started.md` |
 | Overview of all pages, what changed recently | `README.md` |
-| Flows: steps, templates, inputs and the start form, review steps, conditions, loops, sessions, restarting runs | `concepts/flows.md` |
+| Flows: steps, templates, inputs and the start form, review steps, conditions, loops, the result (`output`), sessions, restarting runs | `concepts/flows.md` |
 | The knowledge base: which files, upload/delete, folders, indexing (update, rebuild), file status, chunks, how the search works, the Knowledge view | `concepts/knowledge.md` |
 | Tools in general: which tools exist, approvals, `auto_approve`, safety rules, files, sub-agents, images | `concepts/tools.md` |
 | One tool in detail: its parameters, approval rule, settings | `reference/tools.md` |

@@ -3,7 +3,7 @@ Visual Agent Forge - Flow Inspector
 ===================================
 Shows a flows/*.md file in the right-side inspector panel, like the agent
 and task inspectors: form fields for the flow header (id, name, description,
-session_history) on top, the complete file below.
+output, session_history) on top, the complete file below.
 
 When the flow is open in the editor, the inspector is a second view of the
 editor's document: edits go both ways immediately and Save saves the
@@ -24,6 +24,7 @@ FLOW_FIELDS = [
     {"key": "id", "label": "Flow id (metadata)", "type": "text"},
     {"key": "name", "label": "Flow name", "type": "text"},
     {"key": "description", "label": "Description", "type": "text"},
+    {"key": "output", "label": "Result (output)", "type": "text"},
     {"key": "session_history", "label": "Expose session history by default", "type": "checkbox"},
 ]
 
@@ -69,7 +70,7 @@ class FlowInspector:
                 ).classes("text-[10px] text-slate-400 -mt-2 mb-1")
             self.card = card_cls(fields=FLOW_FIELDS, initial_content=text, on_change=self._changed)
             hints = {"name": "flow_name", "description": "flow_description",
-                     "session_history": "session_history"}
+                     "output": "flow_output", "session_history": "session_history"}
             for key, hint in hints.items():
                 if key in self.card.inputs:
                     self.card.inputs[key].tooltip(FIELD_HINTS[hint])

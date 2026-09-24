@@ -131,6 +131,13 @@ class FlowRunState(BaseModel):
     )
     auto_pause_after_step: bool = False
     error: str | None = None
+    output: Any = Field(default=None, description="The flow's result, set when the run completes")
+    output_from: str | None = Field(
+        default=None, description="Where the output comes from: a step id or the flow's output expression"
+    )
+    output_error: str | None = Field(
+        default=None, description="The flow's output expression could not be evaluated"
+    )
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
 
@@ -138,9 +145,22 @@ class FlowRunState(BaseModel):
     def total_steps(self) -> int:
         return len(self.top_level_steps)
 
+    def default_output_step(self) -> str | None:
+        """The last top-level step with a result, not counting review steps:
+        their result is the decision, not what the flow produced. A
+        condition step counts; its result is that of the branch that ran."""
+        for step_id in reversed(self.top_level_steps):
+            state = self.steps.get(step_id)
+            if state is None or state.step_type == "hitl":
+                continue
+            if self.results.get(step_id) is not None:
+                return step_id
+        return None
+
     def purge_from(self, index: int) -> None:
         """Forgets results and step states of top-level steps >= index
         (including their nested loop steps) so they can run again."""
+        self.output = self.output_from = self.output_error = None
         for step_id in self.top_level_steps[index:]:
             self.results.pop(step_id, None)
             for path in [
@@ -224,6 +244,10 @@ class FlowRunStatusEvent(BaseModel):
     status: FlowRunStatus
     current_index: int
     error: str | None = None
+    # The flow's result, set when the run completes (see FlowRunState.output)
+    output: Any = None
+    output_from: str | None = None
+    output_error: str | None = None
 
 
 class FlowStepEvent(BaseModel):

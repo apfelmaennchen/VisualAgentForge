@@ -153,6 +153,30 @@ as inputs; defaults may be templates, e.g. `default: "{{ steps.draft }}"` to
 let the reviewer edit a draft. A `hitl` step without `form` is a simple
 *Continue* gate.
 
+## The result (`output`)
+
+When a run finishes, its result opens in the inspector column: Markdown as
+text, a list of records as a table, other data as JSON, with copy, download
+and *Open session in the Workbench* to continue in the chat; below it the
+results of all steps. A failed run shows its error there and *Retry at this
+step*. The **Result** button in the status line brings it back; if the
+inspector holds a file you opened, it is not replaced and the button
+pulses instead.
+
+Which value is the result:
+
+```yaml
+output: report                       # the result of the top-level step 'report'
+output: "{{ steps.report.text }}"   # or an expression on the step results
+```
+
+Without `output`, it is the result of the last top-level step that produced
+one; review steps do not count (their result is the decision), a condition
+step does (its result is that of the branch that ran). Declare `output`
+when the last step is not the result, e.g. when it only sends the report by
+mail. The consistency check reports an `output` that names an unknown step.
+`vaf flow run` prints the result, `--json` has it as `output`.
+
 ## Runs, sessions and control
 
 - **Session:** runs happen in a session (a work folder and a chat history).

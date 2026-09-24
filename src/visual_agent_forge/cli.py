@@ -230,9 +230,13 @@ def print_report(run) -> None:
         print(f"  {indent}{step.status.value:<15} {path}{model}{duration}")
         if step.error:
             print(f"  {indent}  error: {_short(step.error)}")
-    final = [run.results[s] for s in run.top_level_steps if s in run.results]
-    if final:
-        print(f"\nResult of the last step:\n{_short(final[-1], 2000)}")
+    if run.output_error:
+        print(f"\nThe flow's output could not be evaluated: {run.output_error}")
+    step_id = run.output_from if run.output_from is not None else run.default_output_step()
+    output = run.output if run.output_from is not None else run.results.get(step_id) if step_id else None
+    if output is not None:
+        source = f"step '{step_id}'" if step_id in run.results else f"output: {step_id}"
+        print(f"\nResult ({source}):\n{_short(output, 2000)}")
 
 
 def print_problems(problems) -> None:

@@ -248,6 +248,11 @@ class FlowEditor:
             description.tooltip(FIELD_HINTS["flow_description"])
             with description.add_slot("prepend"):
                 ui.icon("notes").classes("text-lg text-slate-500")
+            output = self._text_field(["output"], "Result (output) — empty: the last step's result",
+                                      classes="w-full")
+            output.tooltip(FIELD_HINTS["flow_output"])
+            with output.add_slot("prepend"):
+                ui.icon("task_alt").classes("text-lg text-slate-500")
             self._header_errors = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
 
     def _render_step_list(self, steps: list[Any], parent: StepPath) -> None:

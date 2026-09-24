@@ -116,10 +116,12 @@ async def main_dashboard():
             inspector_panel.clear()
             inspector_state["open"] = ("system", None)
             inspector_panel.set_visibility(True)
-        elif inspector_state.get("open") == ("system", None):
+        elif inspector_state.get("open") in (("system", None), None) or inspector_state["open"][0] == "flow_result":
             await editors["agent"].render(agent_id="default_agent")
             inspector_state["open"] = ("agent_config", "default_agent")
             inspector_panel.set_visibility(True)
+        # Shown by the page, not opened by the user: a flow result may replace it
+        inspector_state["explicit"] = False
 
     async def open_target(target: dict[str, Any]) -> None:
         """A dashboard row: the flow run in Flows or the session in the Workbench."""
@@ -292,25 +294,52 @@ async def main_dashboard():
         target = {
             "task_config": data.get("task_id"),
             "flow_config": data.get("flow_id"),
+            "flow_result": data.get("execution_id"),
         }.get(mode, data.get("agent_id", "default_agent"))
+        auto = bool(data.get("auto"))
 
-        # Same file already open -> toggle close; otherwise load it
-        if inspector_panel.visible and inspector_state.get("open") == (mode, target):
+        if auto:
+            # A finished run shows its result by itself, but never over a
+            # file the user opened (it may have unsaved edits)
+            current = inspector_state.get("open")
+            if inspector_panel.visible and inspector_state.get("explicit") and current and current[0] != "flow_result":
+                if data.get("on_skipped"):
+                    data["on_skipped"]()
+                return
+        elif inspector_panel.visible and inspector_state.get("open") == (mode, target):
+            # Same file already open -> toggle close; otherwise load it
             inspector_panel.set_visibility(False)
             inspector_state["open"] = None
             return
-        if mode == "flow_config" and data.get("controller"):
+        if mode == "flow_result" and data.get("controller"):
+            await data["controller"].render_result(inspector_panel)
+        elif mode == "flow_config" and data.get("controller"):
             await data["controller"].render_inspector(inspector_panel, FrontmatterForm)
         elif mode == "task_config" and target:
             await task_editor.render(task_id=target)
         else:
             await agent_editor.render(agent_id=target)
         inspector_state["open"] = (mode, target)
+        inspector_state["explicit"] = not auto and mode != "flow_result"
         inspector_panel.set_visibility(True)
 
-    # Register EventBus listener
+    async def handle_switch_view(data: dict):
+        """Another view asks to show a view (e.g. a flow result's session in
+        the Workbench). Process-wide bus: only this page's events."""
+        try:
+            sender = ui.context.client
+        except RuntimeError:
+            sender = None
+        if sender is not None and sender is not page_client:
+            return
+        target = dict(data)
+        await switch_view(target.pop("view"), **target)
+
+    # Register EventBus listeners
     bus.on("open_inspector", handle_open_inspector)
+    bus.on("switch_view", handle_switch_view)
     page_client.on_delete(lambda: bus.off("open_inspector", handle_open_inspector))
+    page_client.on_delete(lambda: bus.off("switch_view", handle_switch_view))
 
 
 ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")

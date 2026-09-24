@@ -64,6 +64,9 @@ StepPath = tuple[int | str, ...]
 FIELD_HINTS: dict[str, str] = {
     "flow_name": "Display name of the flow (the file name is its id).",
     "flow_description": "What the flow does; shown above the steps in run mode.",
+    "flow_output": "What the run's result is (shown in the inspector when a run finishes): "
+    "a top-level step id, e.g. 'summarize', or an expression like {{ steps.report.text }}. "
+    "Empty: the last step with a result (review steps do not count).",
     "flow_inputs": "What a run asks for: the start form in run mode, and what the CLI's "
     "--input accepts. Values are checked (type, required) when a run starts; steps use "
     "them as {{ inputs.<name> }}.",

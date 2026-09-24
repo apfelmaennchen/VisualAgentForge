@@ -32,6 +32,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Flow result in the inspector: a finished run shows its result (Markdown,
+  table or JSON; copy, download, open the session in the Workbench; all
+  step results), a failed run its error with *Retry at this step*. The flow
+  file's new `output:` names the result (a step or an expression); default:
+  the last step with a result. See [flows](concepts/flows.md#the-result-output).
 - Default model `gemma4:12b` for chat and images (`VAF_DEFAULT_MODEL`,
   `VAF_DEFAULT_VISION_MODEL`): consistent tool calls in tests, one download;
   faster variant `bvassie/gemma4:12b-it-qat-mtp`. The setup check lists a

@@ -99,7 +99,8 @@ class _PersistingListener:
         self._manager.publish(
             run,
             FlowRunStatusEvent(
-                status=run.status, current_index=run.current_index, error=run.error
+                status=run.status, current_index=run.current_index, error=run.error,
+                output=run.output, output_from=run.output_from, output_error=run.output_error,
             ),
         )
         await self._manager.save(self._active)

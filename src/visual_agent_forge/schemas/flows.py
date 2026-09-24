@@ -264,6 +264,12 @@ class FlowConfig(BaseModel):
         "Default: every agent step runs isolated (only its task prompt).",
     )
     steps: list[FlowStep]
+    output: str | None = Field(
+        default=None,
+        description="What the flow's result is: a top-level step id ('summarize') or an "
+        "expression ('{{ steps.report.text }}'). Default: the result of the last top-level "
+        "step that produced one, not counting review (hitl) steps.",
+    )
     inline_scripts: dict[str, str] = Field(
         default_factory=dict,
         description="Extracted Python scripts from the flow Markdown body",

@@ -187,6 +187,9 @@ class FlowRunStore:
                     view.run.status = event.status
                     view.run.current_index = event.current_index
                     view.run.error = event.error
+                    view.run.output = event.output
+                    view.run.output_from = event.output_from
+                    view.run.output_error = event.output_error
 
                 elif isinstance(event, FlowStopEvent):
                     view.run.status = event.status

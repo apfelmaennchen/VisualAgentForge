@@ -190,9 +190,35 @@ class FlowExecutorService:
             await self._set_status(context, FlowRunStatus.FAILED, error=str(exc))
             return run
 
+        self._set_output(run, flow_config)
         logger.info(f"Flow run '{run.execution_id}' completed.")
         await self._set_status(context, FlowRunStatus.COMPLETED)
         return run
+
+    def _set_output(self, run: FlowRunState, flow_config: FlowConfig) -> None:
+        """The flow's result: its declared `output` (a step id or an
+        expression on the results), else the default step's result. An
+        output that cannot be evaluated does not fail the finished run; it
+        is reported in output_error."""
+        run.output = run.output_from = run.output_error = None
+        declared = (flow_config.output or "").strip()
+        if not declared:
+            step_id = run.default_output_step()
+            if step_id is not None:
+                run.output, run.output_from = run.results.get(step_id), step_id
+            return
+        if declared in run.results:
+            run.output, run.output_from = run.results[declared], declared
+            return
+        context = self.input_resolver.build_context(run.results, run.inputs)
+        try:
+            run.output = self.input_resolver.resolve_value(
+                declared if "{{" in declared else f"{{{{ {declared} }}}}", context, "output"
+            )
+            run.output_from = declared
+        except Exception as exc:
+            run.output_error = str(exc)
+            logger.warning(f"Flow run '{run.execution_id}': output not available: {exc}")
 
     @staticmethod
     async def _set_status(

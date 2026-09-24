@@ -26,6 +26,7 @@ from visual_agent_forge.frontend.components.definition_files import (
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_inspector import FlowInspector
+from visual_agent_forge.frontend.components.flow_ui.flow_result import FlowResultView
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     new_flow_text,
     slugify,
@@ -133,6 +134,9 @@ class FlowUI:
         self._run_select_guard = False
         self.editor: FlowEditor | None = None
         self._inspector: FlowInspector | None = None
+        self.btn_result: ui.button | None = None
+        # (run, status) whose result was shown last: shown once per finish
+        self._result_key: tuple[str, FlowRunStatus] | None = None
 
         # UI references
         self.flow_select: ui.select | None = None
@@ -618,6 +622,12 @@ class FlowUI:
             if card:
                 # After the card has expanded (it re-renders in this tick)
                 ui.timer(0.5, card.scroll_into_view, once=True)
+        finished = status in (FlowRunStatus.COMPLETED, FlowRunStatus.FAILED)
+        if self.btn_result:
+            self.btn_result.set_visibility(finished)
+        if finished and (self.execution_id, status) != self._result_key:
+            self._result_key = (self.execution_id, status)
+            self._show_result(auto=True)
         if status != self._last_status:
             # Keep the run selector labels ("… · completed") current
             if self._last_status is not None:
@@ -737,6 +747,41 @@ class FlowUI:
                 ui.label(f"Cannot edit {info.file_name}: {err}").classes("text-xs text-rose-600")
                 return
             self.editor.render(toolbar=self.edit_controls)
+
+    # --- run result (right panel) ---------------------------------------------
+
+    def _show_result(self, auto: bool) -> None:
+        if not self.execution_id:
+            return
+        if self.btn_result:
+            self.btn_result.props("color=primary").classes(remove="animate-pulse")
+        bus.emit("open_inspector", {
+            "mode": "flow_result",
+            "execution_id": self.execution_id,
+            "controller": self,
+            "auto": auto,
+            "on_skipped": self._result_waiting,
+        })
+
+    def _result_waiting(self) -> None:
+        """The inspector shows a file the user opened: point to the result
+        instead of replacing it."""
+        if self.btn_result:
+            self.btn_result.props("color=warning").classes(add="animate-pulse")
+
+    async def render_result(self, container: ui.column) -> None:
+        """Called by the page's inspector handler for mode "flow_result"."""
+        view = self._view()
+        if view is None:
+            return
+        run = view.run
+        info = self.flows.get(run.flow_id)
+        retry = self.toggle_pause if run.status.can_resume else None
+        FlowResultView(container, run, info.name if info else run.flow_id,
+                       on_open_session=self._open_session, on_retry=retry)
+
+    async def _open_session(self, session_id: str) -> None:
+        bus.emit("switch_view", {"view": "workbench", "session_id": session_id})
 
     # --- flow inspector (right panel) -----------------------------------------
 
@@ -926,6 +971,12 @@ class FlowUI:
                     self.status_badge = ui.badge("no run", color="grey-6")
                     self.status_label = ui.label("").classes("text-xs text-slate-600 truncate")
                     self.error_label = ui.label("").classes("text-xs text-rose-600 truncate flex-1")
+                    self.btn_result = ui.button(
+                        "Result", icon="task_alt", on_click=lambda: self._show_result(auto=False)
+                    ).props("dense flat no-caps color=primary").classes("flex-none").tooltip(
+                        "Show the run's result in the inspector"
+                    )
+                    self.btn_result.set_visibility(False)
 
             # --- EDIT MODE ---
             self.edit_box = ui.column().classes("w-full gap-1.5 p-0 items-stretch")
