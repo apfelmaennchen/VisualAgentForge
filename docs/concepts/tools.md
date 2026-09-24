@@ -23,6 +23,9 @@ In the agent inspector, the 🛠 button in the *Tools* field opens the **tool
 picker**: all tools grouped by category with what they do, whether they ask
 for approval and which settings they need; ⓘ shows a tool's full
 description and parameters. Tick the tools the agent needs and *Apply*.
+The 🧩 button in the *Skills* field opens the same dialog for skills: the
+project's skills first, then the built-in ones, with their description,
+tags and the tools they use; ⓘ shows the start of their instructions.
 
 ## The tools
 

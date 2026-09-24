@@ -32,6 +32,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Skill picker in the agent inspector (🧩 in the *Skills* field): project
+  and built-in skills with description, tags, the tools they use and the
+  start of their instructions; same dialog as the tool picker.
 - A turn's steps are saved while it runs: a stopped or failed turn keeps
   the tool calls it made, with a closing line in the chat that the agent
   also gets in its next turn; turns cut off by a restart show as

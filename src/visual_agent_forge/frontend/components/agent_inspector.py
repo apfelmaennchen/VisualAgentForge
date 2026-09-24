@@ -4,6 +4,7 @@ from ruamel.yaml import YAML
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import delete_button, delete_definition
+from visual_agent_forge.frontend.components.skill_picker import SkillPicker
 from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.models import CLOUD_SETTING, MODEL_ALIASES, is_cloud_model, resolve_model
@@ -67,9 +68,9 @@ class AgentInspectorEditor:
                 return [], ollama_err
             return list(local_models), None
 
-    async def _fetch_available_skills(self) -> List[str]:
-        """Fetches list of available skills."""
-        skills, err = await self.api_client.skills.fetch_available()
+    async def _fetch_skill_infos(self) -> list:
+        """The project's and the built-in skills with description and tags."""
+        skills, err = await self.api_client.skills.fetch_infos()
         if err:
             with self.container:
                 ui.notify(f"⚠️ Skills error: {err}", color="warning")
@@ -148,7 +149,8 @@ class AgentInspectorEditor:
 
         # 2. Fetch local Ollama models
         local_models, _ = await self._fetch_ollama_models()
-        available_skills = await self._fetch_available_skills()
+        skill_picker = SkillPicker(await self._fetch_skill_infos())
+        available_skills = [ALL] + skill_picker.names
         tool_infos = await self._fetch_tool_infos()
         picker = ToolPicker(tool_infos)
         # In category order, as in the picker; '*' first (all tools)
@@ -198,7 +200,10 @@ class AgentInspectorEditor:
                 'label': 'Skills',
                 'type': 'select',
                 'multiple': True,
-                'options': available_skills
+                'options': available_skills,
+                'picker': skill_picker.open,
+                'picker_icon': 'extension',
+                'picker_tooltip': 'Choose skills with explanations',
             },
             {
                 'key': 'include_thinking_history',

@@ -1,5 +1,4 @@
 from pydantic import BaseModel, Field
-from typing import List
 
 class SkillMD(BaseModel):
     """ SKILL.md schema """
@@ -22,14 +21,3 @@ class SkillInfo(BaseModel):
     file_path: str = Field(..., description="Path of SKILL.md, relative to the skills folder")
     skill_md: SkillMD = Field(..., description="Parsed skill configuration")
     builtin: bool = Field(default=False, description="Shipped with VAF (not in the project's skills/)")
-
-
-class SkillInfoResponse(BaseModel):
-    """ For the API we only deliver the description instead of the full SKILL.md """
-    name: str = Field(..., description="Normalized name or identifier")
-    file_path: str = Field(..., description="Absolute path to the skill file")
-    description: str = Field(default="No description provided.", description="Brief summary of what the skill provides")
-
-
-class SkillInfoListResponse(BaseModel):
-    skills: List[SkillInfoResponse]
