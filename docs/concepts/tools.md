@@ -75,6 +75,25 @@ A sub-agent's approvals are asked in the calling chat or flow step.
 `Approve? [y/N]`, unattended (cron) the call is rejected at once — see
 [the CLI](../reference/cli.md#approvals).
 
+## What happened: history and tool call log
+
+Every tool call is recorded twice, as it happens:
+
+- **In the session history**: the turn's steps (thinking, approvals, tool
+  calls with arguments and results) are saved after each step, not only when
+  the answer is complete. If you stop a turn (*Stop*), a model or tool fails,
+  or VAF itself is stopped, the turn stays in the chat with everything it
+  did and a closing line, e.g. *"Stopped by the user before the turn was
+  finished. 7 tool calls had been made; what they did is not undone."* The
+  agent gets that line in its next turn too, so it knows which mails it had
+  already deleted.
+- **In the tool call log** (table `tool_calls` in the project database):
+  one row per call with time, duration, session, job, agent, flow run,
+  tool, arguments, the approval decision, whether it ran and the start of
+  its result. The log is append-only: clearing a session or the dashboard
+  cleanup do not touch it. Read it with `vaf tool-calls` (`--session`,
+  `--job`, `--json`), see [the CLI](../reference/cli.md).
+
 ## Safety rules
 
 Every tool follows the same rules, so a prompt injection (e.g. text in a
@@ -120,6 +139,14 @@ If a name is wrong, the error lists the images of the session.
   `_session_id`) are filled by the executor, never by the model.
 - `ToolExecutor` (`tool_executor.py`) validates and converts arguments, runs
   the approval gate and turns exceptions into error results for the model.
+  After every call it hands a record to the logger the job worker puts into
+  the tool context (`_tool_log`, `backend/services/tool_call_log.py`,
+  model `backend/models/audit.py`); a failing log never changes the call.
+- The job worker (`job_service.py`) creates the turn's assistant message
+  with status `running`, saves the steps after each one and closes it as
+  `completed`, `cancelled` or `error`; at startup, turns still `running`
+  become `interrupted` (`db_services.py`). Tests:
+  `tests/test_turn_history.py`.
 - File access only through `path_resolver.py`; HTTP checks in
   `http_utils.py`.
 - Tests: `tests/test_tool_*.py`, `test_path_resolver.py`. A registry test

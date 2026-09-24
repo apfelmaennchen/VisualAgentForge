@@ -1,6 +1,8 @@
 import inspect
 import json
 import re
+import time
+from datetime import datetime, timezone
 from collections.abc import Callable
 from typing import Any
 from pydantic import ValidationError
@@ -12,6 +14,9 @@ from visual_agent_forge.backend.forge.tools.run_async_sync import run_async_sync
 APPROVE_KEY = "_approve"
 # Context key of the agent's approval policy: {"require": [...], "auto": [...]}
 APPROVAL_POLICY_KEY = "_approval_policy"
+# Context key of the tool call log the job worker provides: called with one
+# dict per call (tool, args, approval, executed, is_error, result, ...)
+TOOL_LOG_KEY = "_tool_log"
 
 
 def needs_approval(func: Callable, tool_name: str, args: dict[str, Any], policy: dict[str, Any] | None) -> bool:
@@ -109,6 +114,34 @@ class ToolExecutor:
         raw_args: Any,
         execution_context: dict[str, Any] | None = None,
     ) -> ToolResult:
+        """Runs the call (see _run) and hands it to the tool call log of the
+        context, if there is one: every call, also refused and failed ones."""
+        started_at = datetime.now(timezone.utc)
+        start = time.perf_counter()
+        record: dict[str, Any] = {"args": raw_args, "approval": None, "executed": False}
+        result = self._run(tool_name, raw_args, execution_context, record)
+        log = (execution_context or {}).get(TOOL_LOG_KEY) or self.context.get(TOOL_LOG_KEY)
+        if log is not None:
+            try:
+                log({
+                    **record,
+                    "tool": tool_name,
+                    "started_at": started_at,
+                    "duration": time.perf_counter() - start,
+                    "is_error": result.is_error,
+                    "result": str(result),
+                })
+            except Exception:
+                pass  # the log never changes the call's outcome
+        return result
+
+    def _run(
+        self,
+        tool_name: str,
+        raw_args: Any,
+        execution_context: dict[str, Any] | None,
+        record: dict[str, Any],
+    ) -> ToolResult:
         """
         Executes a registered tool synchronously.
         If the tool is asynchronous (like run_sub_agent), runs and waits for it seamlessly.
@@ -139,6 +172,7 @@ class ToolExecutor:
         # 2. "_" parameters are infrastructure context, never set by the LLM
         # (e.g. "_allowed_skills": ["*"] or "_session_id": "../other")
         args = {k: v for k, v in args.items() if not str(k).startswith("_")}
+        record["args"] = dict(args)
 
         # 3. Merge context
         active_context = {**self.context, **(execution_context or {})}
@@ -170,6 +204,9 @@ class ToolExecutor:
                     "Do not retry; report what you wanted to do instead."
                 )
             decision = approve(tool_name, llm_args)
+            record["approval"] = getattr(decision, "status", None) or (
+                "approved" if decision.approved else "rejected"
+            )
             if not decision.approved:
                 reason = {
                     "expired": "No decision was made in time",
@@ -185,6 +222,7 @@ class ToolExecutor:
                 getattr(func, "__wrapped__", None)
             )
 
+            record["executed"] = True
             if is_async:
                 # Bridge async sub-agent tools to sync execution
                 result = run_async_sync(func(**args))

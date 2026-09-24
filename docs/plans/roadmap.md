@@ -203,6 +203,8 @@ Goal: for every output, show exactly what produced it.
 - RAG provenance: chunk ids, source file and file hash per retrieval.
 - HITL decisions and edits (who, when, what changed) as part of the run.
 - An exportable run report.
+- ✅ First piece: turns saved step by step (cancelled and failed turns keep
+  their tool calls) and the append-only `tool_calls` log (`vaf tool-calls`).
 
 ### G. Docs and examples
 

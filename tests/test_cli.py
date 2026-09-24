@@ -137,3 +137,26 @@ def test_check_and_list(vaf_home, capsys):
     assert cli.main(["flow", "list"]) == 0
     out = capsys.readouterr().out
     assert "greeting" in out and "who:text" in out and "times?:number" in out
+
+
+def test_tool_calls_log(vaf_home, capsys):
+    from datetime import datetime, timezone
+
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.services.tool_call_log import write_tool_call
+
+    project = cli.resolve_project("demo")
+    with get_session_by_path(project.db_path) as db:
+        for n, (error, approval) in enumerate([(False, None), (True, "rejected")]):
+            write_tool_call(db, {
+                "started_at": datetime(2026, 9, 24, 10, n, tzinfo=timezone.utc), "tool": "imap_delete_email",
+                "args": {"email_ids": [str(n)]}, "session_id": "inbox", "job_id": f"j{n}", "agent_id": "mailer",
+                "approval": approval, "executed": not error, "is_error": error, "result": "x" * 5000,
+            })
+    assert cli.main(["tool-calls"]) == cli.EXIT_OK
+    lines = capsys.readouterr().out.splitlines()
+    assert "✔ imap_delete_email" in lines[0] and "✘ imap_delete_email [rejected]" in lines[1]
+    assert lines[2].startswith("    → xxx")  # results of failed calls
+    assert cli.main(["tool-calls", "--job", "j0", "--json"]) == cli.EXIT_OK
+    [row] = json.loads(capsys.readouterr().out)
+    assert row["args"] == {"email_ids": ["0"]} and row["result"].endswith("[1000 more characters]")

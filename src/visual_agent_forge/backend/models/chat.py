@@ -79,5 +79,10 @@ class SessionMessage(Base):
     steps_json: Mapped[str | None] = mapped_column(
         Text, nullable=True
     )  # StreamSequencer steps array
+    # running while the job works (its steps are saved as they happen), then
+    # completed, cancelled, error, or interrupted (the process ended mid-turn)
+    status: Mapped[str] = mapped_column(
+        String, nullable=False, default="completed", server_default="completed"
+    )
 
     turn: Mapped[SessionTurn] = relationship("SessionTurn", back_populates="messages")

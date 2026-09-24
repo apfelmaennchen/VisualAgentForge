@@ -99,6 +99,7 @@ class SessionsClient:
                         "content": item.get("content", ""),
                         "steps": item.get("steps") or item.get("turn_sequence") or [],
                         "telemetry": item.get("telemetry"),
+                        "status": item.get("status") or "completed",
                     })
 
                 return normalized_messages, None

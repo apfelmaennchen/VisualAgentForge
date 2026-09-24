@@ -35,9 +35,9 @@ the user is running.
 | Overview of all pages, what changed recently | `README.md` |
 | Flows: steps, templates, inputs and the start form, review steps, conditions, loops, the result (`output`), sessions, restarting runs | `concepts/flows.md` |
 | The knowledge base: which files, upload/delete, folders, indexing (update, rebuild), file status, chunks, how the search works, the Knowledge view | `concepts/knowledge.md` |
-| Tools in general: which tools exist, approvals, `auto_approve`, safety rules, files, sub-agents, images | `concepts/tools.md` |
+| Tools in general: which tools exist, approvals, `auto_approve`, the tool call log and stopped turns, safety rules, files, sub-agents, images | `concepts/tools.md` |
 | One tool in detail: its parameters, approval rule, settings | `reference/tools.md` |
-| The `vaf` command: running flows from a terminal or cron, exit codes, `vaf setup`, `vaf tools` | `reference/cli.md` |
+| The `vaf` command: running flows from a terminal or cron, exit codes, `vaf setup`, `vaf tools`, `vaf tool-calls` | `reference/cli.md` |
 | Settings: `VAF_*`, `OLLAMA_HOST`, model aliases (`model: default`), the project `.env` (IMAP, SMTP, API keys, cloud models, local hosts) | `reference/configuration.md` |
 | What is planned, what is not built yet | `plans/roadmap.md` |
 | Plans and status of the flow engine | `plans/flows_roadmap.md` |

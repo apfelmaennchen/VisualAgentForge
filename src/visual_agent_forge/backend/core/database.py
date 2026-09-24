@@ -82,6 +82,7 @@ def _get_or_create_engine_and_factory(
 
         # Create standard relational tables
         Base.metadata.create_all(bind=engine)
+        _add_missing_columns(engine)
 
         factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -93,6 +94,23 @@ def _get_or_create_engine_and_factory(
         _engine_cache[db_str] = (engine, factory)
 
     return _engine_cache[db_str]
+
+
+# Columns added to existing tables after their first release. create_all()
+# creates missing tables but never alters existing ones, so databases of
+# older projects get these columns here: (table, column, SQL definition).
+ADDED_COLUMNS: list[Tuple[str, str, str]] = [
+    ("session_messages", "status", "VARCHAR NOT NULL DEFAULT 'completed'"),
+]
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    with engine.begin() as conn:
+        for table, column, definition in ADDED_COLUMNS:
+            existing = {row[1] for row in conn.execute(text(f"PRAGMA table_info({table})"))}
+            if existing and column not in existing:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {definition}"))
+                logger.info(f"Database migration: added column {table}.{column}.")
 
 
 def get_db(
@@ -189,6 +207,10 @@ def cleanup_orphaned_jobs_all_projects() -> int:
                 session.commit()
 
                 cleaned_count = result.rowcount
+                # Their turns stay in the history, with the steps saved so far
+                from visual_agent_forge.backend.services.db_services import interrupt_running_messages
+
+                interrupt_running_messages(session)
                 if cleaned_count > 0:
                     logger.warning(
                         f"Cleaned up {cleaned_count} orphaned job(s) in project DB: {db_path.name}"

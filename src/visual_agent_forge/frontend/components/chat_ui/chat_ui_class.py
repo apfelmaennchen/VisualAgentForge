@@ -318,6 +318,7 @@ class ChatUI:
                         "content": content,
                         "turn_sequence": steps,
                         "telemetry": telemetry,
+                        "status": msg.get("status") or "completed",
                     }
                 )
 
@@ -352,10 +353,21 @@ class ChatUI:
         with self.chat_container:
             self.chat_container.clear()
 
-            # Render DB history (past, already completed turns)
+            # A running turn saves its steps as they happen; while its job is
+            # shown live below, the saved copy would show them twice
+            # (also while a stopped job's live area waits for its closed turn)
+            active_job = self.job_store.get_active_job_for_session(self.session_id)
+            job_is_live = (
+                active_job is not None and active_job.status == "running"
+            ) or self._live_job_id is not None
+
+            # Render DB history (past turns, and running ones of other processes)
             for msg in self.messages:
                 role = msg.get("role")
                 is_user = role == "user"
+                status = msg.get("status") or "completed"
+                if status == "running" and job_is_live:
+                    continue
 
                 if is_user:
                     with ui.row().classes("w-full justify-end my-1"):
@@ -401,6 +413,11 @@ class ChatUI:
                         if turn_sequence:
                             for step in turn_sequence:
                                 render_message_step(step, is_active=False)
+                        if status == "running":
+                            render_message_step({
+                                "type": "notice", "status": "running",
+                                "content": "Still running or being stopped; reload to see how it ends.",
+                            })
 
                         content = msg.get("content")
                         if content:
@@ -415,7 +432,7 @@ class ChatUI:
                                     ui.icon("smart_toy", color="primary").classes(
                                         "text-lg"
                                     )
-                                    ui.label("FINAL ANSWER").classes(
+                                    ui.label("FINAL ANSWER" if status == "completed" else "PARTIAL ANSWER").classes(
                                         "font-bold text-xs uppercase text-sky-900 tracking-wider"
                                     )
                                 ui.markdown(content).classes(
@@ -423,7 +440,8 @@ class ChatUI:
                                     "text-slate-800 break-words whitespace-pre-wrap overflow-wrap-anywhere"
                                 )
 
-                        if telemetry:
+                        if telemetry and status == "completed":
+                            # Unfinished turns only carry their job's ids
                             render_extended_telemetry(telemetry)
 
         self._scroll_to_bottom()
@@ -449,15 +467,24 @@ class ChatUI:
             # the same session.
             if self.session_id == job_session_id:
                 await self.fetch_remote_history()
+                # A stopped job closes its turn when its model call returns;
+                # wait a little for that instead of showing it as running
+                for _ in range(10):
+                    if not self.messages or self.messages[-1].get("status") != "running":
+                        break
+                    await asyncio.sleep(0.5)
+                    await self.fetch_remote_history()
         finally:
             if self._client and self._client.has_socket_connection:
                 with self._client:
                     # Only clean up/render if no newer job has taken over the
                     # live area in the meantime.
                     if self._live_job_id == finished_job_id:
+                        # Live area first: a turn still saved as running is
+                        # only drawn from the history once it is gone
+                        self._reset_live_job()
                         if self.session_id == job_session_id:
                             self._render_messages()
-                        self._reset_live_job()
                     self._pending_finalize = False
                     self._update_ui_state()
             else:
@@ -496,6 +523,10 @@ class ChatUI:
         # New job (just started, or switched into a running session)
         # -> rebuild the container once, afterwards only change incrementally.
         if active_job.job_id != self._live_job_id:
+            if any(m.get("status") == "running" for m in self.messages):
+                # The history was drawn before the job was followed: drop the
+                # saved copy of its steps, the live area shows them now
+                self._render_messages()
             with self.live_stream_container:
                 self.live_stream_container.clear()
                 with ui.column().classes(

@@ -73,6 +73,7 @@ $ echo $?
 | `vaf knowledge reindex` | Indexes new and changed files of the project's `knowledge/` folder (or one sub-folder), removes deleted ones; see [knowledge](../concepts/knowledge.md) |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
+| `vaf tool-calls` | The log of tool calls agents made, oldest of the newest N first: time, ✔ ran / ✘ failed or refused / – not run, tool, approval, arguments, agent, session; results of failed calls below. See [tools](../concepts/tools.md#what-happened-history-and-tool-call-log) |
 
 `<flow>` is the flow's id: its file name in `flows/` without `.md`.
 
@@ -89,6 +90,8 @@ $ echo $?
 | `--status`, `--limit` | `flow runs` | Filter by status; number of runs (default 20) |
 | `--folder` | `knowledge reindex` | Only this sub-folder of `knowledge/` |
 | `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
+| `--session`, `-s`, `--job` | `tool-calls` | Only the calls of this session (with its sub-sessions) or job |
+| `--limit`, `--results`, `--json` | `tool-calls` | Newest N calls (default 50); also show results of successful calls; as JSON |
 | `--yes`, `-y` | `setup` | Pull without asking (scripts, provisioning) |
 | `--with-vision` | `setup` | Also pull `VAF_DEFAULT_VISION_MODEL` when it differs from the default model (then it is optional) |
 | `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |

@@ -40,7 +40,7 @@ from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import 
 from visual_agent_forge.backend.forge.ollama_agent.stream_sequencer import (
     StreamSequencer,
 )
-from visual_agent_forge.backend.forge.tools.tool_executor import APPROVE_KEY
+from visual_agent_forge.backend.forge.tools.tool_executor import APPROVE_KEY, TOOL_LOG_KEY
 from visual_agent_forge.backend.models import AgentJob
 from visual_agent_forge.backend.services.approval_service import (
     ApprovalDecision,
@@ -48,11 +48,16 @@ from visual_agent_forge.backend.services.approval_service import (
 )
 from visual_agent_forge.backend.models.chat import Base
 from visual_agent_forge.backend.services.db_services import (
+    close_partial_turn,
     complete_turn_history,
     get_next_turn_index,
     get_ui_session_history,
+    model_history,
+    save_partial_steps,
     save_user_prompt_turn,
+    start_assistant_message,
 )
+from visual_agent_forge.backend.services.tool_call_log import make_tool_logger
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed
 from visual_agent_forge.schemas.job_stream_event import (
@@ -99,6 +104,31 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
         db = get_session_by_path(job_ctx.project.db_path)
         job_record: AgentJob | None = None
         turn_id: int | None = None
+        # The turn's assistant message, saved while the turn runs (status
+        # running) so its tool calls stay recorded if it is cancelled or fails
+        message_id: int | None = None
+        sequencer = StreamSequencer()
+        saved_count = -1
+
+        def save_steps() -> None:
+            nonlocal saved_count
+            if message_id is None:
+                return
+            try:
+                save_partial_steps(db, message_id, sequencer.steps)
+                saved_count = len(sequencer.steps)
+            except Exception as save_err:
+                db.rollback()
+                logger.error(f"Could not save the steps of job '{job_id}' so far: {save_err}")
+
+        def close_turn(status: str, error: str | None = None) -> None:
+            if message_id is None:
+                return
+            try:
+                db.rollback()
+                close_partial_turn(db, message_id, sequencer.finalize(), status, error)
+            except Exception as close_err:
+                logger.error(f"Could not close the turn of job '{job_id}' as {status}: {close_err}")
 
         try:
             Base.metadata.create_all(bind=db.get_bind())
@@ -128,9 +158,9 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
             if job_ctx.isolated:
                 messages: list[dict[str, Any]] = [user_message]
             else:
-                messages = get_ui_session_history(
+                messages = model_history(get_ui_session_history(
                     db, session_id=job_ctx.session_id, max_turns=10
-                )
+                ))
                 messages.append(user_message)
 
             turn_id = save_user_prompt_turn(
@@ -139,6 +169,14 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 turn_index=current_turn_index,
                 prompt=job_ctx.prompt,
             )
+            message_id = start_assistant_message(db, turn_id, telemetry={
+                key: value for key, value in {
+                    "job_id": job_id,
+                    "agent_id": job_ctx.agent_id,
+                    "flow_id": job_ctx.flow_id,
+                    "flow_exec_id": job_ctx.flow_exec_id,
+                }.items() if value
+            })
 
             # --- 3. INITIALIZE AGENT ORCHESTRATOR WITH TRACING METADATA ---
             tool_context: dict[str, Any] = {
@@ -146,9 +184,15 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 "_project": job_ctx.project,
                 "_session_id": job_ctx.session_id,
                 "_agent_id": job_ctx.agent_id,
+                "_job_id": job_id,
+                "_flow_exec_id": job_ctx.flow_exec_id,
             }
-
-            sequencer = StreamSequencer()
+            tool_context[TOOL_LOG_KEY] = make_tool_logger(job_ctx.project.db_path, {
+                "session_id": job_ctx.session_id,
+                "job_id": job_id,
+                "agent_id": job_ctx.agent_id,
+                "flow_exec_id": job_ctx.flow_exec_id,
+            })
 
             def publish_steps() -> None:
                 asyncio.run_coroutine_threadsafe(
@@ -170,6 +214,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                         "comment": decision.comment,
                     })
                     publish_steps()
+                    save_steps()
                     logger.info(f"Approval for '{tool_name}' decided without UI: {decision.status}.")
                     return decision
                 pending = approval_registry.register(job_id, tool_name, args)
@@ -184,6 +229,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 }
                 sequencer.add_step(step)
                 publish_steps()
+                save_steps()
                 logger.info(f"Job '{job_id}' waits for approval of '{tool_name}' ({pending.approval_id}).")
 
                 deadline = time.monotonic() + settings.APPROVAL_TIMEOUT_SECONDS
@@ -200,6 +246,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 step["status"] = decision.status
                 step["comment"] = decision.comment
                 publish_steps()
+                save_steps()
                 logger.info(f"Approval {pending.approval_id} for '{tool_name}': {decision.status}.")
                 return decision
 
@@ -237,6 +284,10 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                 try:
                     event = next(stream_gen)
                     active_steps = sequencer.consume(event)
+                    if len(sequencer.steps) != saved_count:
+                        # A finished step (tool call, thinking block): saved
+                        # now, not only when the turn ends
+                        save_steps()
 
                     # Safely schedule WebSocket broadcast onto main event loop from thread
                     asyncio.run_coroutine_threadsafe(
@@ -288,6 +339,7 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
                     turn_id=turn_id,
                     final_steps=final_steps,
                     telemetry=turn_telemetry,
+                    message_id=message_id,
                 )
 
             if job_record:
@@ -324,16 +376,19 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
             logger.info(
                 f"[WORKER THREAD CANCELLED] Aborting job thread execution for '{job_id}'."
             )
+            close_turn("cancelled")
             raise
 
         except Exception as e:
             if cancel_event.is_set():
+                close_turn("cancelled")
                 raise asyncio.CancelledError(f"Job {job_id} cancelled.")
 
             logger.exception(
                 f"[WORKER EXCEPTION] Unhandled error executing background job '{job_id}': {e}"
             )
 
+            close_turn("error", str(e))
             try:
                 db.rollback()
                 if job_record:

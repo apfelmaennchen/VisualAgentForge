@@ -32,6 +32,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- A turn's steps are saved while it runs: a stopped or failed turn keeps
+  the tool calls it made, with a closing line in the chat that the agent
+  also gets in its next turn; turns cut off by a restart show as
+  *interrupted*. New append-only tool call log (`tool_calls` table,
+  `vaf tool-calls`). See [tools](concepts/tools.md#what-happened-history-and-tool-call-log).
 - Mail: `imap_delete_email`, `imap_move_email` and `imap_set_flags` take a
   list of IDs (`email_ids`, up to 50): one IMAP command and one approval for
   the batch; the result lists IDs that were not found.

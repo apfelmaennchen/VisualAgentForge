@@ -105,8 +105,8 @@ def _usage(turns: Iterable[SessionTurn]) -> list[UsageRow]:
     rows: dict[tuple[str, str], UsageRow] = {}
     for turn in turns:
         data: dict[str, Any] | None = turn.telemetry
-        if not data:
-            continue
+        if not data or "phases" not in data:
+            continue  # unfinished turns carry only their job's ids
         agent = data.get("agent_id") or "?"
         model = data.get("model") or "?"
         row = rows.setdefault((agent, model), UsageRow(agent_id=agent, model=model))

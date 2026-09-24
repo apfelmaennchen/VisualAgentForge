@@ -101,5 +101,25 @@ def render_message_step(
         ApprovalCard(step)
         return None, None
 
+    # 4. END OF A TURN THAT DID NOT FINISH (cancelled, error, interrupted)
+    elif step_type == "notice":
+        render_notice(step)
+        return None, None
+
     # Ignore content and text steps within step rendering
     return None, None
+
+
+NOTICE_STYLES = {
+    "cancelled": ("block", "text-amber-900 bg-amber-50 border-amber-300"),
+    "error": ("error_outline", "text-rose-900 bg-rose-50 border-rose-300"),
+    "interrupted": ("power_off", "text-slate-800 bg-slate-100 border-slate-300"),
+    "running": ("hourglass_top", "text-sky-900 bg-sky-50 border-sky-200"),
+}
+
+
+def render_notice(step: Dict[str, Any]) -> None:
+    icon, colors = NOTICE_STYLES.get(str(step.get("status")), NOTICE_STYLES["interrupted"])
+    with ui.row().classes(f"w-full items-start gap-2 no-wrap border rounded-lg px-3 py-2 my-1 {colors}"):
+        ui.icon(icon).classes("text-lg flex-none")
+        ui.label(step.get("content") or "").classes("text-xs whitespace-pre-wrap break-words")

@@ -440,6 +440,32 @@ async def cmd_tools(args) -> int:
     return EXIT_OK
 
 
+async def cmd_tool_calls(args) -> int:
+    """The tool call log (append-only): what agents ran, oldest first."""
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.services.tool_call_log import tool_calls
+
+    project = resolve_project(args.project)
+    with get_session_by_path(project.db_path) as db:
+        rows = list(reversed(tool_calls(db, args.session, args.job, args.limit)))
+        if args.json:
+            print(json.dumps([{
+                "started_at": r.started_at.isoformat(), "duration": round(r.duration, 3),
+                "session_id": r.session_id, "job_id": r.job_id, "agent_id": r.agent_id,
+                "flow_exec_id": r.flow_exec_id, "tool": r.tool, "args": json.loads(r.args_json),
+                "approval": r.approval, "executed": r.executed, "is_error": r.is_error, "result": r.result,
+            } for r in rows], indent=2, ensure_ascii=False))
+            return EXIT_OK
+        for r in rows:
+            mark = "✘" if r.is_error else ("✔" if r.executed else "–")
+            approval = f" [{r.approval}]" if r.approval else ""
+            print(f"{r.started_at:%Y-%m-%d %H:%M:%S} {mark} {r.tool}{approval} {_short(r.args_json, 70)}"
+                  f"  ({r.agent_id or '?'}, {r.session_id or '?'})")
+            if r.is_error or args.results:
+                print(f"    → {_short(r.result or '', 110)}")
+    return EXIT_OK
+
+
 async def cmd_projects(args) -> int:
     active = _active_project_id()
     for info in _registered_projects():
@@ -501,6 +527,14 @@ def build_parser() -> argparse.ArgumentParser:
     tools.add_argument("--markdown", action="store_true",
                        help="the full reference as Markdown (docs/reference/tools.md)")
     tools.set_defaults(func=cmd_tools)
+
+    calls = with_project(sub.add_parser("tool-calls", help="the log of tool calls agents made"))
+    calls.add_argument("--session", "-s", help="only this session (and its sub-sessions)")
+    calls.add_argument("--job", help="only this job")
+    calls.add_argument("--limit", type=int, default=50, help="newest N calls (default 50)")
+    calls.add_argument("--results", action="store_true", help="also show the results of successful calls")
+    calls.add_argument("--json", action="store_true", help="as JSON")
+    calls.set_defaults(func=cmd_tool_calls)
 
     knowledge = sub.add_parser("knowledge", help="knowledge base").add_subparsers(dest="knowledge_command", required=True)
     reindex = with_project(knowledge.add_parser("reindex", help="(re)index the knowledge folder"))

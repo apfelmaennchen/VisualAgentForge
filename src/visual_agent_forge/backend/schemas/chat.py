@@ -12,6 +12,10 @@ class UIMessageResponse(BaseModel):
     role: str
     content: Optional[str] = ""
     steps: List[Dict[str, Any]] = Field(default_factory=list)
+    status: str = Field(
+        default="completed",
+        description="running (steps saved while the job works), completed, cancelled, error or interrupted.",
+    )
 
     # Optional execution metrics and telemetry data attached to the turn
     telemetry: Optional[Dict[str, Any]] = Field(
