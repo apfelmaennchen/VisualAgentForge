@@ -16,7 +16,8 @@ preload_skills: false
 You sort the user's mails into folders. …
 ```
 
-Files live in `agents/`; the file name without `.md` is the agent's name.
+Files live in `agents/` (directly, not in sub-folders); the file name without `.md` is the agent's
+name. The whole text below the frontmatter is the system prompt.
 `default_agent` is the fallback and cannot be deleted.
 
 ## When to use it

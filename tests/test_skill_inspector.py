@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from flow_helpers import make_project
 from visual_agent_forge.backend.api.v1.endpoints import skills as skills_endpoint
 from visual_agent_forge.backend.core.project_loader import get_current_project
-from visual_agent_forge.backend.core.skill_loader import SkillLoader
+from visual_agent_forge.backend.core import skill_loader
 from visual_agent_forge.config import settings
 from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument
 from visual_agent_forge.frontend.components.skill_inspector import extract_skill_md, new_skill_text, skill_name_of
@@ -63,7 +63,7 @@ def test_builder_template_uses_existing_skills_and_tools():
     assert {"agent_authoring", "task_authoring", "skill_authoring"} <= set(doc.get(["skills"]))
     tools = get_all_tools_map()
     assert all(t in tools for t in doc.get(["tools"]))
-    available = SkillLoader.get_available_skills(settings.TEMPLATES_DIR / "skills")
+    available = skill_loader.get_available_skills(settings.TEMPLATES_DIR / "skills")
     assert set(doc.get(["skills"])) <= set(available)
 
 

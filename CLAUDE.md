@@ -35,7 +35,8 @@
     module-level instance (`broadcaster`, `approval_registry`, `flow_run_manager`), or one
     interface with several implementations (flow step handlers).
   - Data: pydantic models for contracts (`schemas/`), dataclasses for internal records.
-  - No classes of only static/class methods; the remaining ones (loaders, `SystemPromptBuilder`,
-    `FlowLoaderService`) become functions when their area is reviewed.
+  - No classes of only static/class methods: a module of functions, imported as a module
+    (`from ...core import skill_loader`, then `skill_loader.load_from_file(...)`). The remaining
+    ones (`SystemPromptBuilder`, `FlowLoaderService`) change when their area is reviewed.
 - The ReAct orchestrator is sensitive: change it only when necessary, with tests.
 - The launcher keeps `--host ::` (IPv6).

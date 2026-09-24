@@ -17,11 +17,10 @@ from uuid import uuid4
 from jinja2 import StrictUndefined, Template
 from pydantic import BaseModel
 
-from visual_agent_forge.backend.core.task_loader import TaskLoader
+from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.schemas.jobs import JobRequest
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task import TaskConfig
-from visual_agent_forge.config import settings
 
 
 def generate_job_id(prefix: str = "job") -> str:
@@ -51,33 +50,6 @@ class JobContext:
     approve: Any = None
 
 
-def resolve_task_file(project_dir: Path, task_id: str) -> Path:
-    """Centralized resolution for task files."""
-    clean_id = task_id.removesuffix(".md").removesuffix(".task")
-    tasks_dir = project_dir / "tasks"
-
-    for file_path in (tasks_dir / f"{clean_id}.md", tasks_dir / f"{clean_id}.task.md"):
-        # The id is a file name: '../x' must not leave tasks/
-        if file_path.resolve().parent == tasks_dir.resolve() and file_path.is_file():
-            return file_path
-    raise FileNotFoundError(f"Task specification '{task_id}' not found in project scope.")
-
-def resolve_agent_file(project: ProjectContext, agent_id: str) -> tuple[str, Path]:
-    """Resolves clean agent ID and checks file existence in project scope."""
-    if not agent_id:
-        raise ValueError("Execution requires an 'agent_id'.")
-
-    clean_agent_id = agent_id.removesuffix(".md")
-    project_dir = Path(project.path)
-    agents_dir = project.agents_dir or (project_dir / settings.AGENTS_DIRNAME)
-    agent_file_path = Path(agents_dir) / f"{clean_agent_id}.md"
-
-    # The id is a file name: '../x' must not leave agents/
-    if agent_file_path.resolve().parent != Path(agents_dir).resolve() or not agent_file_path.is_file():
-        raise FileNotFoundError(f"Agent spec '{agent_id}' not found at {agent_file_path}.")
-
-    return clean_agent_id, agent_file_path
-
 def render_task_prompt(task_config: TaskConfig, inputs: dict[str, Any]) -> str:
     """The task's prompt with its inputs; a missing input is an error.
     The same for flow steps and a task loaded into the chat."""
@@ -104,8 +76,7 @@ def resolve_job(project: ProjectContext,
         raise ValueError("Project configuration is missing 'db_path'.")
 
     # 1. Resolve Agent File & ID
-    clean_agent_id, agent_file_path = resolve_agent_file(project, agent_id)
-    project_dir = Path(project.path)
+    clean_agent_id, agent_file_path = agent_loader.agent_file(project, agent_id)
 
     final_prompt: str | None = None
     task_config: TaskConfig | None = None
@@ -113,17 +84,13 @@ def resolve_job(project: ProjectContext,
 
     # 2. Resolve Task Prompt & Response Format
     if task_id:
-        task_file = resolve_task_file(project_dir, task_id)
-        task_config = TaskLoader.load_from_file(task_file)
+        task_config = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, task_id))
 
         final_prompt = render_task_prompt(task_config, task_inputs or {})
 
-        output_schema = getattr(task_config, "output_schema", None)
-        output_format = getattr(task_config, "output_format", None)
-
-        if output_schema:
-            response_format = output_schema
-        elif output_format == "json":
+        if task_config.output_schema:
+            response_format = task_config.output_schema
+        elif task_config.output_format == "json":
             response_format = {"type": "json_object"}
 
     else:

@@ -3,9 +3,9 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from visual_agent_forge.backend.core.agent_loader import AgentLoader
+from visual_agent_forge.backend.core import agent_loader
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.core.skill_loader import SkillLoader
+from visual_agent_forge.backend.core import skill_loader
 from visual_agent_forge.backend.forge.ollama_agent import ReActOrchestrator
 from visual_agent_forge.backend.forge.ollama_agent.system_prompt_builder import (
     SystemPromptBuilder,
@@ -49,7 +49,7 @@ class AgentFactory:
         profiles = []
         for name in agent.skills:
             try:
-                profiles.append(SkillLoader.load_skill_profile(name, skills_dir, agent.skills))
+                profiles.append(skill_loader.load_skill_profile(name, skills_dir, agent.skills))
             except Exception as err:
                 logger.warning(f"Agent '{agent.name}': cannot preload skill '{name}': {err}")
         return profiles
@@ -70,7 +70,7 @@ class AgentFactory:
         ReActOrchestrator instance with tracing metadata attached.
         """
         # Parse the AGENT.md file into a structured AgentConfig
-        agent: AgentConfig = AgentLoader.load_from_file(agent_file_path)
+        agent: AgentConfig = agent_loader.load_from_file(agent_file_path)
         if is_cloud_model(agent.model) and not allow_cloud:
             raise CloudModelNotAllowedError(
                 f"Agent '{agent.name}' uses the cloud model '{agent.model}', but cloud models are "
@@ -88,8 +88,8 @@ class AgentFactory:
             skills_dir = self.project_dir / settings.SKILLS_DIRNAME
             skills_list = agent.skills
             if skills_list and skills_list[0] == "*":
-                skills_list = SkillLoader.get_available_skills(skills_dir)
-            skills_summary = SkillLoader.get_skills_summary(
+                skills_list = skill_loader.get_available_skills(skills_dir)
+            skills_summary = skill_loader.get_skills_summary(
                 skills_list, skills_dir
             )
 

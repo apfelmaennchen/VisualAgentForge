@@ -3,13 +3,12 @@ the user's inputs (rendered like in a flow step, plus a line on the
 expected output format)."""
 
 import json
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, status
 
 from visual_agent_forge.backend.core.project_loader import CurrentProject
-from visual_agent_forge.backend.core.task_loader import TaskLoader
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt, resolve_task_file
+from visual_agent_forge.backend.core import task_loader
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
 from visual_agent_forge.backend.schemas.task import TaskConfig
 from visual_agent_forge.schemas.tasks import (
     TaskPromptRequest,
@@ -44,9 +43,7 @@ def list_tasks(project: CurrentProject) -> TaskSummaryListResponse:
             input_variables=[str(v) for v in info.config.input_variables],
             output_format=info.config.output_format,
         )
-        for info in TaskLoader.list_tasks_in_project(Path(project.path))
-        # Steps and the chat run tasks/<name>.md only (see resolve_task_file)
-        if "/" not in info.task_id
+        for info in task_loader.list_tasks(project.tasks_dir)
     ])
 
 
@@ -57,7 +54,7 @@ def list_tasks(project: CurrentProject) -> TaskSummaryListResponse:
 )
 def task_prompt(task_id: str, request: TaskPromptRequest, project: CurrentProject) -> TaskPromptResponse:
     try:
-        task = TaskLoader.load_from_file(resolve_task_file(Path(project.path), task_id))
+        task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, task_id))
     except FileNotFoundError as err:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(err)) from err
     missing = [v for v in task.input_variables if not str(request.inputs.get(v, "")).strip()]

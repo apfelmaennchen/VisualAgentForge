@@ -3,7 +3,7 @@
 import pytest
 
 from tool_helpers import run_tool, workbench  # noqa: F401
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_agent_file, resolve_task_file
+from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.backend.forge.tools import get_all_tools_map, resolve_tools
 from visual_agent_forge.backend.forge.tools.library import run_sub_agent as module
 from visual_agent_forge.backend.forge.tools.library.run_sub_agent import run_sub_agent
@@ -68,10 +68,10 @@ def test_agent_and_task_ids_cannot_leave_their_folders(sub):
     (workbench.project.path / "tasks").mkdir(exist_ok=True)
     for agent in ("../evil", "../../outside/secret"):
         with pytest.raises(FileNotFoundError):
-            resolve_agent_file(workbench.project, agent)
+            agent_loader.agent_file(workbench.project, agent)
     with pytest.raises(FileNotFoundError):
-        resolve_task_file(workbench.project.path, "../evil")
-    assert resolve_agent_file(workbench.project, "image_analyzer.md")[0] == "image_analyzer"
+        task_loader.task_file(workbench.project.tasks_dir, "../evil")
+    assert agent_loader.agent_file(workbench.project, "image_analyzer.md")[0] == "image_analyzer"
 
 
 def test_tool_name_and_legacy_spelling():

@@ -2,7 +2,7 @@
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Query, Depends
 
-from visual_agent_forge.backend.core.skill_loader import SkillLoader
+from visual_agent_forge.backend.core import skill_loader
 from visual_agent_forge.backend.core.project_loader import (
     get_current_project,
     CurrentProject,
@@ -20,7 +20,7 @@ router = APIRouter()
     "the start of their instructions.",
 )
 def get_available_skills(project: CurrentProject) -> SkillSummaryListResponse:
-    skills = SkillLoader.list_skills_in_project(Path(project.skills_dir))
+    skills = skill_loader.list_skills_in_project(Path(project.skills_dir))
     return SkillSummaryListResponse(skills=[
         SkillSummary(
             name=skill.name,
@@ -44,11 +44,11 @@ def get_available_skills(project: CurrentProject) -> SkillSummaryListResponse:
 )
 def get_skill_file(skill_name: str, project: CurrentProject) -> SkillFile:
     skills_dir = Path(project.skills_dir)
-    skill = SkillLoader.get_skill_by_name(skill_name, skills_dir)
+    skill = skill_loader.get_skill_by_name(skill_name, skills_dir)
     # Exact names only: a new skill "tab" must not open "tabular_file_operations"
-    if not skill or not SkillLoader.is_named(skill, skill_name):
+    if not skill or not skill_loader.is_named(skill, skill_name):
         raise HTTPException(status_code=404, detail=f"Skill '{skill_name}' not found")
-    path = SkillLoader.skill_folder(skill, skills_dir) / "SKILL.md"
+    path = skill_loader.skill_folder(skill, skills_dir) / "SKILL.md"
     return SkillFile(name=skill.name, file_path=skill.file_path, builtin=skill.builtin,
                      content=path.read_text(encoding="utf-8"))
 
@@ -64,7 +64,7 @@ def get_agent_detail(
 ):
     """Returns details of a specific skill."""
     skills_dir = Path(project.skills_dir)
-    skill = SkillLoader.get_skill_by_name(skill_name, skills_dir)
+    skill = skill_loader.get_skill_by_name(skill_name, skills_dir)
 
     if skill:
         return skill

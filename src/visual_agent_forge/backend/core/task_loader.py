@@ -1,89 +1,62 @@
 """
 Visual Agent Forge - Task Loader
-=================================
-Utility for loading and parsing 'TASK'.md files with YAML frontmatter.
-Supports recursive directory scanning within a project's tasks directory.
-The file name serves as task_id to avoid having to read through every 'TASK'.md file's YAML frontmatter.
+================================
+Task definitions: tasks/<task_id>.md, YAML frontmatter (input_variables,
+output_format, output_schema, ...) and the prompt template (Jinja) as body.
+
+The id is the file name without `.md` (`<id>.task.md` is accepted too).
+Only files directly in tasks/ are tasks: the list offers exactly what a
+flow step or the Tasks view can run.
 """
 
-from pathlib import Path
-import yaml
+from __future__ import annotations
 
+from pathlib import Path
+
+from visual_agent_forge.backend.core.frontmatter import read_frontmatter
+from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.schemas.task import TaskConfig, TaskInfo
 
+# Older task files named the agent; the agent is chosen by the step or the view now
+_DEPRECATED_KEYS = ("agent_id", "agent")
 
-class TaskLoader:
-    """Parses and manages TASK.md specification files."""
 
-    @staticmethod
-    def load_from_file(file_path: Path) -> TaskConfig:
-        """Reads a single TASK.md file and parses YAML Frontmatter + Prompt Template Body."""
-        raw_text = file_path.read_text(encoding="utf-8")
-        if not raw_text.startswith("---"):
-            raise ValueError(
-                f"Invalid TASK.md format in {file_path}: Missing frontmatter delimiter ('---')"
-            )
+def load_from_file(file_path: Path) -> TaskConfig:
+    frontmatter, body = read_frontmatter(file_path)
+    frontmatter.setdefault("name", file_path.stem)
+    for key in _DEPRECATED_KEYS:
+        frontmatter.pop(key, None)
+    return TaskConfig(**frontmatter, prompt_template=body.strip())
 
-        parts = raw_text.split("---", 2)
-        if len(parts) < 3:
-            raise ValueError(f"Invalid TASK.md structure in {file_path}")
 
-        frontmatter = yaml.safe_load(parts[1]) or {}
-        prompt_template = parts[2].strip()
+def list_tasks(tasks_dir: Path) -> list[TaskInfo]:
+    """All tasks that load; broken files are logged and left out."""
+    tasks_dir = Path(tasks_dir)
+    if not tasks_dir.is_dir():
+        return []
+    tasks: list[TaskInfo] = []
+    for file_path in sorted(tasks_dir.glob("*.md")):
+        try:
+            config = load_from_file(file_path)
+        except Exception as err:
+            logger.warning(f"Skipping task {file_path.name}: {err}")
+            continue
+        tasks.append(TaskInfo(
+            name=config.name,
+            task_id=file_path.stem,
+            file_name=file_path.name,
+            file_path=str(file_path),
+            config=config,
+        ))
+    return tasks
 
-        # Fallback for task name to filename
-        if "name" not in frontmatter:
-            frontmatter["name"] = file_path.stem
 
-        # Tolerant cleanup of deprecated agent keys
-        frontmatter.pop("agent_id", None)
-        frontmatter.pop("agent", None)
-
-        return TaskConfig(
-            **frontmatter,
-            prompt_template=prompt_template,
-        )
-
-    @classmethod
-    def list_tasks_in_project(cls, project_dir: Path) -> list[TaskInfo]:
-        """Scans the 'tasks/' folder of a project recursively for .md files."""
-        tasks_dir = project_dir / "tasks"
-        if not tasks_dir.exists():
-            return []
-
-        tasks: list[TaskInfo] = []
-        for file_path in sorted(tasks_dir.rglob("*.md")):
-            try:
-                config = cls.load_from_file(file_path)
-
-                rel_path = file_path.relative_to(tasks_dir)
-                task_id = str(rel_path.with_suffix("")).replace("\\", "/")
-
-                tasks.append(
-                    TaskInfo(
-                        name=config.name,
-                        task_id=task_id,
-                        file_name=file_path.name,
-                        file_path=str(file_path),
-                        config=config,
-                    )
-                )
-            except Exception as e:
-                print(f"Warning: Could not parse task {file_path.name}: {e}")
-
-        return tasks
-
-    @classmethod
-    def get_task_ids_in_project(cls, project_dir: Path) -> list[str]:
-        """Returns relative IDs (without .md) for all tasks, including subdirectories."""
-        tasks_dir = project_dir / "tasks"
-        if not tasks_dir.exists():
-            return []
-
-        task_ids: list[str] = []
-        for file_path in sorted(tasks_dir.rglob("*.md")):
-            rel_path = file_path.relative_to(tasks_dir)
-            task_id = str(rel_path.with_suffix("")).replace("\\", "/")
-            task_ids.append(task_id)
-
-        return sorted(task_ids)
+def task_file(tasks_dir: Path, task_id: str) -> Path:
+    """The file of a task; FileNotFoundError if there is none. The id is a
+    file name: '../x' or 'sub/x' does not leave tasks/."""
+    clean_id = task_id.removesuffix(".md").removesuffix(".task")
+    tasks_dir = Path(tasks_dir)
+    for path in (tasks_dir / f"{clean_id}.md", tasks_dir / f"{clean_id}.task.md"):
+        if path.resolve().parent == tasks_dir.resolve() and path.is_file():
+            return path
+    raise FileNotFoundError(f"Task specification '{task_id}' not found in project scope.")

@@ -59,18 +59,6 @@ class AgentConfig(BaseModel):
         """'default' / 'default-vision' -> the configured models."""
         return resolve_model(value, settings.DEFAULT_MODEL, settings.DEFAULT_VISION_MODEL)
 
-class AgentInfo(BaseModel):
-    """Summary representation of an Agent file inside a project."""
-
-    name: str
-    agent_id: str = Field(
-        ...,
-        description="Identifier relative to agents_dir (e.g., 'research/finance_agent').",
-    )
-    file_name: str
-    file_path: str
-    config: AgentConfig
-
 class AgentNameResponse(BaseModel):
     agents: List[str]
     count: int

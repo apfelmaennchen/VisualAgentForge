@@ -36,9 +36,7 @@ from typing import Any
 from jinja2 import TemplateSyntaxError, meta
 from jinja2.sandbox import SandboxedEnvironment
 
-from visual_agent_forge.backend.core.agent_loader import AgentLoader
-from visual_agent_forge.backend.core.task_loader import TaskLoader
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_agent_file, resolve_task_file
+from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task import TaskConfig
 from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep
@@ -157,7 +155,7 @@ class FlowChecker:
 
     def _check_agent(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
         try:
-            _, agent_file = resolve_agent_file(self.project, step.agent_id or "default_agent")
+            _, agent_file = agent_loader.agent_file(self.project, step.agent_id or "default_agent")
         except Exception:
             self._add("error", f"Agent '{step.agent_id}' not found in agents/.", step, path, "agent_id")
         else:
@@ -191,7 +189,7 @@ class FlowChecker:
 
     def _check_cloud_model(self, step: FlowStep, path: tuple[int | str, ...], agent_file: Path) -> None:
         try:
-            model = AgentLoader.load_from_file(agent_file).model
+            model = agent_loader.load_from_file(agent_file).model
         except Exception:
             return  # a broken agent file is reported when the step runs
         if is_cloud_model(model) and not cloud_allowed(self.project.get_env(CLOUD_SETTING)):
@@ -301,8 +299,8 @@ class FlowChecker:
             return None
         if task_id not in self._tasks:
             try:
-                self._tasks[task_id] = TaskLoader.load_from_file(
-                    resolve_task_file(self.project_dir, task_id)
+                self._tasks[task_id] = task_loader.load_from_file(
+                    task_loader.task_file(self.project.tasks_dir, task_id)
                 )
             except Exception:
                 self._tasks[task_id] = None

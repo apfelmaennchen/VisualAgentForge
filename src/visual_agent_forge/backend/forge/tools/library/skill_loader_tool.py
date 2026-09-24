@@ -16,7 +16,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from visual_agent_forge.backend.core.skill_loader import SkillLoader
+from visual_agent_forge.backend.core import skill_loader
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
@@ -32,7 +32,7 @@ def load_skill_profile(
     skill_name: Annotated[str, Field(description="Skill name as listed under 'Available skills'")],
     _allowed_skills: list[str] | None = None,
 ) -> str:
-    return SkillLoader.load_skill_profile(
+    return skill_loader.load_skill_profile(
         skill_name=skill_name,
         skills_dir=Path(_project.skills_dir).resolve(),
         allowed=_allowed_skills,
@@ -56,7 +56,7 @@ def load_skill_resource(
     ],
     _allowed_skills: list[str] | None = None,
 ) -> str:
-    return SkillLoader.load_skill_resource(
+    return skill_loader.load_skill_resource(
         skill_name=skill_name,
         resource_path=resource_path,
         skills_dir=Path(_project.skills_dir).resolve(),

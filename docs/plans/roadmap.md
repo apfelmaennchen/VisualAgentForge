@@ -212,7 +212,7 @@ Status per area:
 | Knowledge / RAG | partly: search and indexing reworked for the Knowledge UI; chunker and ingestor not reviewed |
 | Sessions, turn history, DB services | partly: history reworked (incremental, `tool_calls`); `db_services.py` not reviewed |
 | Flows (executor, resolver, check) | built with tests in M1–M4; no separate review |
-| Agent / task / skill loaders | open (German comments in `agent_loader.py`; static-only classes → functions) |
+| Agent / task / skill loaders | ✅ reviewed (2026-09-24, see below) |
 | Project handling (`project_loader`, templates) | open (security fixes only, see B) |
 | Job service and worker, job broadcaster, jobs API | ✅ reviewed (2026-09-24, see below) |
 | Memory service | open (the tool is reviewed, the service is not; `MemoryService(db)` vs. functions taking `db`) |
@@ -234,6 +234,21 @@ Job service review (2026-09-24):
 - Known, left as is: a sub-agent runs in its own event loop and is not
   stopped with its parent (it ends, then the parent stops); stopping a
   flow step's job stops the flow run (its task is the run's task).
+
+Loader review (2026-09-24):
+
+- `AgentLoader`, `TaskLoader`, `SkillLoader` (only static/class methods)
+  became modules of functions (`agent_loader.load_from_file(...)`); the
+  loaders also own "id → file" (`agent_file`, `task_file`, moved from the
+  job factory), so the lists and what a job can run agree: only files
+  directly in `agents/` and `tasks/`.
+- One frontmatter parser (`core/frontmatter.py`) for all three; the agent
+  and task loaders split at the first `---` anywhere and accepted a
+  frontmatter that is no mapping.
+- Removed: the `---user---` split (its template was never used and cut
+  the system prompt), unused list functions, `print` warnings (now the log).
+- Fixed: `GET /agents/<id>` always failed (`project.get` does not exist)
+  and did not keep the id inside `agents/`.
 
 Checklist per area:
 

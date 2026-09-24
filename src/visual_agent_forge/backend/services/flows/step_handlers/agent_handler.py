@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from visual_agent_forge.backend.core.agent_loader import AgentLoader
+from visual_agent_forge.backend.core import agent_loader
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.backend.services.flows.step_handlers.base import (
@@ -54,7 +54,7 @@ class AgentStepHandler(BaseStepHandler):
         job_ctx.flow_exec_id = context.run.execution_id
         try:
             state = context.step_state(step)
-            state.model = AgentLoader.load_from_file(job_ctx.agent_file_path).model
+            state.model = agent_loader.load_from_file(job_ctx.agent_file_path).model
             await context.notify_step(state)  # the run view shows the model while it runs
         except Exception:
             pass  # informational only; the job reports broken agent files

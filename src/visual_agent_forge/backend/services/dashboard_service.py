@@ -23,7 +23,7 @@ from sqlalchemy import func
 from visual_agent_forge.schemas.jobs import FINAL_JOB_STATUSES, JOB_STARTED
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.core.skill_loader import SkillLoader
+from visual_agent_forge.backend.core import skill_loader
 from visual_agent_forge.backend.models.knowledge import ChunkModel
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.models.chat import SessionTurn
@@ -240,7 +240,7 @@ def _size(path: Path) -> int:
 
 def project_stats(project: ProjectContext) -> ProjectStats:
     """Definitions, knowledge index, sessions and disk use of a project."""
-    skills = SkillLoader.list_skills_in_project(Path(project.skills_dir))
+    skills = skill_loader.list_skills_in_project(Path(project.skills_dir))
     db = get_session_by_path(project.db_path)
     try:
         indexed = db.query(func.count(func.distinct(ChunkModel.file_path))).scalar() or 0

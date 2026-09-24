@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from visual_agent_forge.backend.core.skill_loader import BUILTIN_SKILLS_DIR, SkillLoader, SkillNotFoundError
+from visual_agent_forge.backend.core import skill_loader
+from visual_agent_forge.backend.core.skill_loader import BUILTIN_SKILLS_DIR, SkillNotFoundError
 
 REPO = Path(__file__).resolve().parents[1]
 DOCS = REPO / "docs"
@@ -54,34 +55,34 @@ def skills_dir(tmp_path):
 
 
 def test_offered_in_every_project_next_to_its_skills(skills_dir):
-    skills = {s.name: s.builtin for s in SkillLoader.list_skills_in_project(skills_dir)}
+    skills = {s.name: s.builtin for s in skill_loader.list_skills_in_project(skills_dir)}
     assert skills == {"reporting": False, "vaf_help": True, "skill_authoring": True, "task_authoring": True, "agent_authoring": True}
-    assert "vaf_help" in SkillLoader.get_available_skills(skills_dir)  # agents with skills: ["*"]
+    assert "vaf_help" in skill_loader.get_available_skills(skills_dir)  # agents with skills: ["*"]
 
 
 def test_a_project_skill_overrides_the_builtin_one(skills_dir):
     own = skills_dir / "vaf_help"
     own.mkdir()
     (own / "SKILL.md").write_text("---\nname: vaf_help\n---\nOur own help.\n")
-    skills = [s for s in SkillLoader.list_skills_in_project(skills_dir) if s.name == "vaf_help"]
+    skills = [s for s in skill_loader.list_skills_in_project(skills_dir) if s.name == "vaf_help"]
     assert len(skills) == 1 and not skills[0].builtin
-    assert "Our own help." in SkillLoader.load_skill_profile("vaf_help", skills_dir)
+    assert "Our own help." in skill_loader.load_skill_profile("vaf_help", skills_dir)
 
 
 def test_profile_lists_the_pages_and_pages_load(skills_dir):
-    profile = SkillLoader.load_skill_profile("vaf_help", skills_dir)
+    profile = skill_loader.load_skill_profile("vaf_help", skills_dir)
     assert "## Page map" in profile and "  - reference/cli.md" in profile
     assert ".png" not in profile  # images are not offered
-    page = SkillLoader.load_skill_resource("vaf_help", "reference/cli.md", skills_dir)
+    page = skill_loader.load_skill_resource("vaf_help", "reference/cli.md", skills_dir)
     assert "# The `vaf` command" in page
 
 
 @pytest.mark.parametrize("path", ["../SKILL.md", "../../../pyproject.toml", "/etc/passwd", "img/chat-approval.png"])
 def test_only_the_pages_can_be_read(skills_dir, path):
     with pytest.raises((PermissionError, FileNotFoundError, ValueError)):
-        SkillLoader.load_skill_resource("vaf_help", path, skills_dir)
+        skill_loader.load_skill_resource("vaf_help", path, skills_dir)
 
 
 def test_agent_skill_limits_apply_to_builtin_skills(skills_dir):
     with pytest.raises(SkillNotFoundError, match="Available: reporting"):
-        SkillLoader.load_skill_profile("vaf_help", skills_dir, allowed=["reporting"])
+        skill_loader.load_skill_profile("vaf_help", skills_dir, allowed=["reporting"])
