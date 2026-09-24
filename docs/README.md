@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Rufus answers without thinking (`think: false`) and with a shorter,
+  decisive prompt: telling him your name and asking for the weather made
+  the model plan its two tool calls in circles.
 - An agent can have its own conversation: `session: rufus` in its file (or
   *Own session* in the inspector) makes the Workbench open that session
   when the agent is picked. Rufus has one.

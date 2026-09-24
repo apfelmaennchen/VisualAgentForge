@@ -47,7 +47,12 @@ or to forget something). He has his own conversation: picking him in the
 Workbench opens the session `rufus`, one ongoing conversation instead of
 a new one each time (the short history and the session history tools
 keep it light, however long it gets). Any agent can have that:
-`session: <name>` in its file, or *Own session* in the inspector. His system prompt also tells him when to search
+`session: <name>` in its file, or *Own session* in the inspector.
+
+**Thinking:** `think: false` under `options` switches a thinking model's
+reasoning off (Rufus has it: in conversation, qwen and gemma otherwise
+planned simple tool calls in circles). `true` brings it back for agents
+that need to reason, e.g. about a spreadsheet. His system prompt also tells him when to search
 the session history and when to read a turn in full. For "summarize our
 conversation" he calls the sub-agent `session_summarizer`, which reads
 the turns in its own context (a sub-agent reads its caller's session
