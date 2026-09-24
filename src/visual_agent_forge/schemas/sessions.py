@@ -1,0 +1,50 @@
+"""
+Visual Agent Forge - Session API Schemas
+========================================
+Contract of /api/v1/sessions, shared by the backend endpoint and the
+frontend SessionsClient (pydantic + stdlib only, see
+visual_agent_forge.schemas).
+"""
+
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class SessionListResponse(BaseModel):
+    sessions: list[str]
+    count: int
+
+
+class UIMessageResponse(BaseModel):
+    """One message of a session's history, as the chat shows it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    turn_id: str
+    step_index: int
+    role: str
+    content: str | None = ""
+    steps: list[dict[str, Any]] = Field(default_factory=list)
+    status: str = Field(
+        default="completed",
+        description="running (steps saved while the job works), completed, cancelled, error or interrupted.",
+    )
+    telemetry: dict[str, Any] | None = Field(
+        default=None,
+        description="Execution metrics, token counts, and telemetry data for this turn.",
+    )
+
+    @field_validator("id", "turn_id", mode="before")
+    @classmethod
+    def _ids_as_text(cls, value: Any) -> str:
+        # Database ids are integers; the UI keys its widgets by text
+        return "" if value is None else str(value)
+
+
+class UISessionHistoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    session_id: str
+    messages: list[UIMessageResponse] = Field(default_factory=list)

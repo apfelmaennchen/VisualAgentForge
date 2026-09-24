@@ -35,6 +35,7 @@ from visual_agent_forge.schemas.job_stream_event import (
     StopEvent,
 )
 from visual_agent_forge.schemas.jobs import (
+    ApprovalDecisionResponse,
     FINAL_JOB_STATUSES,
     JOB_CANCELLED,
     JOB_COMPLETED,
@@ -140,12 +141,22 @@ async def cleanup_finished_jobs(
     return JobCleanupResponse(deleted_jobs_count=deleted_count, cleared_statuses=target_statuses)
 
 
+def _own_job_ids(db: Session, job_ids: set[str]) -> set[str]:
+    """The ones among job_ids that are jobs of this project (the approval
+    registry is shared by all projects of the process)."""
+    if not job_ids:
+        return set()
+    return {row[0] for row in db.query(AgentJob.id).filter(AgentJob.id.in_(job_ids)).all()}
+
+
 @router.get("/approvals", response_model=list[StepApproval])
-async def list_pending_approvals(project: CurrentProject) -> list[StepApproval]:
-    """Tool calls currently waiting for a person's decision (all jobs)."""
+async def list_pending_approvals(project: CurrentProject, db: Session = Depends(get_db)) -> list[StepApproval]:
+    """Tool calls of this project's jobs waiting for a person's decision."""
+    pending = approval_registry.pending()
+    own = _own_job_ids(db, {p.job_id for p in pending})
     return [
         StepApproval(approval_id=p.approval_id, job_id=p.job_id, tool=p.tool, args=p.args)
-        for p in approval_registry.pending()
+        for p in pending if p.job_id in own
     ]
 
 
@@ -197,20 +208,21 @@ async def cancel_job(
     return JobCancelResponse(job_id=job_id, status=JOB_CANCELLED, message=f"Job '{job_id}' cancellation requested.")
 
 
-@router.post("/{job_id}/approvals/{approval_id}")
+@router.post("/{job_id}/approvals/{approval_id}", response_model=ApprovalDecisionResponse)
 async def decide_approval(
     job_id: str,
     approval_id: str,
     req: ApprovalDecisionRequest,
     project: CurrentProject,
-) -> dict[str, str]:
+    db: Session = Depends(get_db),
+) -> ApprovalDecisionResponse:
     """Approves or rejects a waiting tool call; the job continues right away."""
-    if not approval_registry.decide(job_id, approval_id, req.approved, req.comment):
+    if not _own_job_ids(db, {job_id}) or not approval_registry.decide(job_id, approval_id, req.approved, req.comment):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No pending approval with this id (already decided, expired or job ended).",
         )
-    return {"approval_id": approval_id, "status": "approved" if req.approved else "rejected"}
+    return ApprovalDecisionResponse(approval_id=approval_id, status="approved" if req.approved else "rejected")
 
 
 def _serialize_event(event: Any) -> tuple[str, str | None]:

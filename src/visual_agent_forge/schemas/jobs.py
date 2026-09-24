@@ -91,3 +91,10 @@ class JobCleanupResponse(BaseModel):
     status: str = "success"
     deleted_jobs_count: int
     cleared_statuses: list[str]
+
+
+class ApprovalDecisionResponse(BaseModel):
+    """POST /jobs/{id}/approvals/{approval_id}."""
+
+    approval_id: str
+    status: str  # approved | rejected

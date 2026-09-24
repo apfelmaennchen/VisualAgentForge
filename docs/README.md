@@ -35,6 +35,14 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Review of the REST API and its clients: the files API keeps every path
+  inside its folder (`agents/../.env` was accepted, as anything inside the
+  project); pausing a flow run needs the project's key, and a run or a
+  waiting tool approval can only be seen and decided with the key of its
+  own project; a sub-agent's workbench files are its caller's session
+  folder, as for its tools. Removed: `GET /sessions/<id>/jobs` (use
+  `GET /jobs?session_id=`) and `GET /skills/<name>` (use
+  `GET /skills/<name>/file`).
 - Memory tools: a sub-agent now reads and writes the facts of the session
   that called it (it used to have an empty memory of its own), like it
   already shares the caller's files. See [tools](concepts/tools.md).

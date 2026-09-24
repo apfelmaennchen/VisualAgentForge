@@ -26,6 +26,7 @@ from visual_agent_forge.schemas.flows import (
     FlowInfo,
     FlowProblem,
 )
+from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_detail, error_text
 
 T = TypeVar("T")
 Result = tuple[T | None, str | None]
@@ -59,11 +60,7 @@ class FlowsClient:
             return None, f"Error connecting to backend: {e}"
 
         if res.status_code >= 400:
-            try:
-                detail = res.json().get("detail", res.text)
-            except Exception:
-                detail = res.text
-            return None, f"{detail} ({res.status_code})"
+            return None, f"{error_text(res)} ({res.status_code})"
         try:
             return parse(res.json() if res.content else None), None
         except ValidationError as e:
@@ -105,15 +102,12 @@ class FlowsClient:
         except httpx.HTTPError as e:
             return None, f"Error connecting to backend: {e}", []
         if res.status_code >= 400:
-            try:
-                detail = res.json().get("detail", res.text)
-            except ValueError:
-                detail = res.text
+            detail = error_detail(res)
             if res.status_code == 422 and isinstance(detail, dict) and "problems" in detail:
                 problems = [FlowProblem.model_validate(p) for p in detail["problems"]]
                 return None, detail.get("message", "Flow check failed"), problems
             # e.g. "Flow inputs: 'Topic' is required." for declared inputs
-            return None, str(detail), []
+            return None, error_text(res), []
         try:
             return FlowRunResponse.model_validate(res.json()), None, []
         except ValidationError as e:

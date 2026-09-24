@@ -16,10 +16,9 @@ from visual_agent_forge.frontend.api_clients.backend_api_client.tools_client imp
 
 
 class BackendApiClient:
-    """The Backend API Client combines all Sub-Clients in a unified async manner,
-
-    supporting both real network calls and direct ASGI app transport.
-    """
+    """All sub-clients of the REST API on one httpx client that sends the
+    project's API key. With `app` the requests go to the ASGI app in this
+    process (tests), else over the network to settings.API_URL."""
 
     def __init__(
         self,
@@ -35,7 +34,6 @@ class BackendApiClient:
             "X-API-Key": api_key,
         }
 
-        # Client mit ASGITransport für In-Process/Testing oder direktem Netzwerk-Transport initialisieren
         if self.app:
             base = self.api_url if self.api_url.startswith("http") else "http://internal"
             self._client = httpx.AsyncClient(
@@ -51,7 +49,6 @@ class BackendApiClient:
                 timeout=timeout,
             )
 
-        # Sub-Clients erhalten die konfigurierte httpx.AsyncClient-Instanz
         self.sessions = SessionsClient(self._client, self.api_url)
         self.knowledge = KnowledgeClient(self._client, self.api_url)
         self.agents = AgentsClient(self._client, self.api_url)

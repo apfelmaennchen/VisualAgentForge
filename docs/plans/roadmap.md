@@ -216,7 +216,7 @@ Status per area:
 | Project handling (`project_loader`, templates) | ✅ reviewed (2026-09-24, see below) |
 | Job service and worker, job broadcaster, jobs API | ✅ reviewed (2026-09-24, see below) |
 | Memory service | ✅ reviewed (2026-09-24, see below) |
-| API layer and frontend API clients | open (German comments in the agents client) |
+| API layer and frontend API clients | ✅ reviewed (2026-09-24, see below) |
 | Chat UI | open (see D.4) |
 | Launcher | open (German comments) |
 
@@ -276,6 +276,25 @@ Memory service review (2026-09-24):
   session, the same rule as for files (`file_session_id`).
 - Known, left as is: an agent named `shared` cannot store private facts
   (its name is the owner of shared ones).
+
+API and client review (2026-09-24):
+
+- Files API: paths were only kept inside the project folder, so
+  `GET /files/agents/..%2F.env` returned the project's secrets and the
+  workbench type could write `.env`; now inside the file type's folder.
+  Workbench files of a session use `path_resolver.session_dir` (a
+  sub-agent's session was cut to its last part).
+- `POST /flows/executions/{id}/pause` needed no key; flow runs of another
+  project could be read, paused and cancelled, and tool approvals of every
+  project were listed and could be decided with any key. A test now
+  checks that every endpoint but "create project" needs a key.
+- Hand-built dicts replaced by schemas (approval decision, knowledge
+  folders); the session contract moved to `schemas/sessions.py`, so the
+  client validates it instead of guessing field names.
+- One `error_text()` for the clients' error messages (six variants).
+- Removed: `GET /sessions/{id}/jobs` (duplicate of `GET /jobs?session_id=`),
+  `GET /skills/{name}`, unused client methods, a probing `hasattr` chain
+  in the tool schema endpoint; German comments translated.
 
 Checklist per area:
 

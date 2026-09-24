@@ -121,6 +121,12 @@ class FlowRunManager:
     def is_active(self, execution_id: str) -> bool:
         return execution_id in self._active
 
+    def _active_run(self, project: ProjectContext, execution_id: str) -> _ActiveRun | None:
+        """The running run, if it belongs to this project: a key of another
+        project must not see, pause or cancel it."""
+        active = self._active.get(execution_id)
+        return active if active is not None and active.project.id == project.id else None
+
     def active_ids(self) -> list[str]:
         """Runs a worker of this process is driving right now."""
         return list(self._active)
@@ -133,7 +139,7 @@ class FlowRunManager:
             await asyncio.shield(active.task)
 
     async def get(self, project: ProjectContext, execution_id: str) -> FlowRunState:
-        active = self._active.get(execution_id)
+        active = self._active_run(project, execution_id)
         if active:
             return active.run
 
@@ -254,15 +260,15 @@ class FlowRunManager:
         if not await asyncio.to_thread(repo.delete_run, project.db_path, execution_id):
             raise FlowRunNotFound(execution_id)
 
-    def request_pause(self, execution_id: str) -> FlowRunState:
-        active = self._active.get(execution_id)
+    def request_pause(self, project: ProjectContext, execution_id: str) -> FlowRunState:
+        active = self._active_run(project, execution_id)
         if not active:
             raise FlowRunConflict("Only running flows can be paused.")
         active.pause_requested = True
         return active.run
 
     async def cancel(self, project: ProjectContext, execution_id: str) -> FlowRunState:
-        active = self._active.get(execution_id)
+        active = self._active_run(project, execution_id)
         if active and active.task:
             active.task.cancel()
             try:
@@ -322,7 +328,7 @@ class FlowRunManager:
     async def _get_inactive(
         self, project: ProjectContext, execution_id: str
     ) -> FlowRunState:
-        if self.is_active(execution_id):
+        if self._active_run(project, execution_id):
             raise FlowRunConflict("Run is currently running.")
         return await self.get(project, execution_id)
 

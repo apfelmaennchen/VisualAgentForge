@@ -8,6 +8,7 @@ from visual_agent_forge.schemas.tasks import (
     TaskSummary,
     TaskSummaryListResponse,
 )
+from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
 
 
 class TasksClient:
@@ -35,7 +36,6 @@ class TasksClient:
             )
             if res.status_code == 200:
                 return TaskPromptResponse.model_validate(res.json()).prompt, None
-            detail = res.json().get("detail") if res.headers.get("content-type", "").startswith("application/json") else res.text
-            return None, str(detail)
+            return None, error_text(res)
         except httpx.HTTPError as e:
             return None, f"Error connecting to backend: {e}"

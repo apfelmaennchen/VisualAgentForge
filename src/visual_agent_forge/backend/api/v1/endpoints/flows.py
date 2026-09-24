@@ -161,10 +161,10 @@ async def delete_run(execution_id: str, project: CurrentProject) -> None:
 
 
 @router.post("/executions/{execution_id}/pause", response_model=FlowRunResponse)
-async def pause_run(execution_id: str) -> FlowRunResponse:
+async def pause_run(execution_id: str, project: CurrentProject) -> FlowRunResponse:
     """Pauses the run after the currently executing top-level step."""
     try:
-        return _response(manager.request_pause(execution_id))
+        return _response(manager.request_pause(project, execution_id))
     except Exception as exc:
         raise _http_error(exc) from exc
 

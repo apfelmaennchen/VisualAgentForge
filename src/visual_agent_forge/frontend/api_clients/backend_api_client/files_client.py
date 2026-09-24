@@ -1,6 +1,8 @@
-import json
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple
+
 import httpx
+
+from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
 
 
 class FilesClient:
@@ -185,16 +187,4 @@ class FilesClient:
 
     @staticmethod
     def _parse_error_response(res: httpx.Response) -> str:
-        """Utility method to parse FastAPI error details."""
-        err_detail = res.text
-        try:
-            err_json = res.json()
-            if "detail" in err_json:
-                err_detail = (
-                    json.dumps(err_json["detail"])
-                    if isinstance(err_json["detail"], (dict, list))
-                    else str(err_json["detail"])
-                )
-        except Exception:
-            pass
-        return f"HTTP {res.status_code}: {err_detail}"
+        return f"HTTP {res.status_code}: {error_text(res)}"

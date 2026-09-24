@@ -1,4 +1,5 @@
-# backend/api/v1/endpoints/files.py
+"""Files of a project for the UI: definition files (agents, tasks, flows,
+skills; Markdown only), knowledge files and a session's workbench files."""
 
 import shutil
 from pathlib import Path
@@ -18,10 +19,22 @@ from fastapi import (
 from fastapi.responses import FileResponse
 
 from visual_agent_forge.backend.core.project_loader import CurrentProject
+from visual_agent_forge.backend.forge.tools.path_resolver import session_dir
 from visual_agent_forge.backend.schemas.files import FileType, UploadResponse
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 router = APIRouter()
+
+
+def _base_dir(file_type: FileType, project: ProjectContext, session_id: str | None) -> Path:
+    """The folder a file type may touch: a definition folder, knowledge/, or
+    the workbench (a session's folder, the same one its tools use)."""
+    if file_type == FileType.WORKBENCH and session_id:
+        try:
+            return session_dir(project, session_id)
+        except PermissionError as err:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err)) from err
+    return Path(getattr(project, f"{file_type.value}_dir")).resolve()
 
 
 def _get_target_file_path(
@@ -31,50 +44,19 @@ def _get_target_file_path(
     sub_path: str | None = None,
     session_id: str | None = None,
 ) -> tuple[Path, Path]:
-    """Resolves and validates file paths safely within the project root."""
-    project_root = Path(project.path).resolve()
-    key_name = f"{file_type.value.rstrip('_dir')}_dir"
-
-    # Dynamic attribute lookup on Pydantic model
-    base_dir: Path | None = getattr(project, key_name, None)
-
-    if base_dir is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid file type '{file_type}'. Field '{key_name}' not found on ProjectContext.",
-        )
-
-    # Ensure base_dir is a resolved Path object
-    base_dir = Path(base_dir).resolve()
-
-    # Construct target directory
-    if file_type == FileType.WORKBENCH and session_id:
-        target_dir = base_dir / Path(session_id).name
-    elif sub_path:
-        clean_sub = Path(sub_path)
-        if clean_sub.is_absolute():
-            clean_sub = clean_sub.relative_to(clean_sub.anchor)
-        target_dir = base_dir / clean_sub
-    else:
-        target_dir = base_dir
-
+    """(target file, project root). The target must stay inside its file
+    type's folder: '../.env' under agents/ or the workbench is refused (it
+    used to be checked against the project folder only, which let the API
+    read and write .env and .forge/)."""
+    base_dir = _base_dir(file_type, project, session_id)
     safe_filename = Path(filename).name
     if not safe_filename:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid filename provided.",
-        )
-
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid filename provided.")
+    target_dir = base_dir / Path(sub_path).relative_to(Path(sub_path).anchor) if sub_path else base_dir
     target_path = (target_dir / safe_filename).resolve()
-
-    # Traversal security check
-    if not target_path.is_relative_to(project_root):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Path traversal detected.",
-        )
-
-    return target_path, project_root
+    if not target_path.is_relative_to(base_dir):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Path traversal detected.")
+    return target_path, Path(project.path).resolve()
 
 
 def _validate_extension(file_type: FileType, filename: str) -> None:

@@ -31,7 +31,9 @@ from visual_agent_forge.backend.services.knowledge.knowledge_status import (
 )
 from visual_agent_forge.schemas.knowledge import (
     FileChunks,
+    FolderDeleteResponse,
     FolderRequest,
+    FolderResponse,
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
@@ -125,17 +127,19 @@ async def remove_file(project: CurrentProject, path: str = Query(...)) -> None:
         raise _path_error(exc) from exc
 
 
-@router.post("/folders", status_code=status.HTTP_201_CREATED, summary="Create a folder in knowledge/")
-async def add_folder(req: FolderRequest, project: CurrentProject) -> dict[str, str]:
+@router.post("/folders", response_model=FolderResponse, status_code=status.HTTP_201_CREATED,
+             summary="Create a folder in knowledge/")
+async def add_folder(req: FolderRequest, project: CurrentProject) -> FolderResponse:
     try:
-        return {"path": await asyncio.to_thread(create_folder, project, req.path)}
+        return FolderResponse(path=await asyncio.to_thread(create_folder, project, req.path))
     except KnowledgePathError as exc:
         raise _path_error(exc) from exc
 
 
-@router.delete("/folders", summary="Delete a folder with its files and their index entries")
-async def remove_folder(project: CurrentProject, path: str = Query(...)) -> dict[str, int]:
+@router.delete("/folders", response_model=FolderDeleteResponse,
+               summary="Delete a folder with its files and their index entries")
+async def remove_folder(project: CurrentProject, path: str = Query(...)) -> FolderDeleteResponse:
     try:
-        return {"removed_from_index": await asyncio.to_thread(delete_folder, project, path)}
+        return FolderDeleteResponse(removed_from_index=await asyncio.to_thread(delete_folder, project, path))
     except (KnowledgePathError, IngestionBusy) as exc:
         raise _path_error(exc) from exc

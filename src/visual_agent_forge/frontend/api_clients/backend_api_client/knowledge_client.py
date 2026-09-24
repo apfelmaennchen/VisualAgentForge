@@ -12,11 +12,14 @@ from visual_agent_forge.schemas.knowledge import (
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
+    FolderDeleteResponse,
     FolderRequest,
+    FolderResponse,
     SearchHit,
     SearchRequest,
     UploadResult,
 )
+from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
 
 T = TypeVar("T")
 Result = tuple[T | None, str | None]
@@ -39,11 +42,7 @@ class KnowledgeClient:
         except httpx.HTTPError as e:
             return None, f"Error connecting to backend: {e}"
         if res.status_code >= 400:
-            try:
-                detail = res.json().get("detail", res.text)
-            except Exception:
-                detail = res.text
-            return None, str(detail)
+            return None, error_text(res)
         try:
             return parse(res.json() if res.content else None), None
         except ValidationError as e:
@@ -75,8 +74,8 @@ class KnowledgeClient:
         return err
 
     async def create_folder(self, path: str) -> Result[str]:
-        return await self._call("POST", "/folders", lambda body: body["path"], json=FolderRequest(path=path))
+        return await self._call("POST", "/folders", lambda body: FolderResponse.model_validate(body).path, json=FolderRequest(path=path))
 
     async def delete_folder(self, path: str) -> Result[int]:
-        return await self._call("DELETE", "/folders", lambda body: body["removed_from_index"],
+        return await self._call("DELETE", "/folders", lambda body: FolderDeleteResponse.model_validate(body).removed_from_index,
                                 params={"path": path})

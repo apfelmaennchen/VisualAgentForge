@@ -9,7 +9,8 @@ from visual_agent_forge.schemas.job_stream_event import (
     JobStreamEvent,
     JobStreamEventAdapter,
 )
-from visual_agent_forge.schemas.jobs import JOB_STARTED, JobRequest, JobStartResponse
+from visual_agent_forge.schemas.jobs import JOB_STARTED, JobListResponse, JobRequest, JobStartResponse
+from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
 
 
 class JobsClient:
@@ -72,8 +73,8 @@ class JobsClient:
             return None, f"Error listing jobs: {e}"
         if res.status_code != 200:
             return None, f"Failed to list jobs ({res.status_code}): {res.text}"
-        jobs = res.json().get("jobs") or []
-        return (jobs[0] if jobs else None), None
+        jobs = JobListResponse.model_validate(res.json()).jobs
+        return (jobs[0].model_dump(mode="json") if jobs else None), None
 
     async def decide_approval(
         self, job_id: str, approval_id: str, approved: bool, comment: str | None = None
@@ -87,11 +88,7 @@ class JobsClient:
             return f"Error sending the decision: {e}"
         if res.status_code == 200:
             return None
-        try:
-            detail = res.json().get("detail", res.text)
-        except Exception:
-            detail = res.text
-        return str(detail)
+        return error_text(res)
 
     async def stream(self, job_id: str) -> AsyncGenerator[JobStreamEvent, None]:
         """Streams events for a running job via SSE.

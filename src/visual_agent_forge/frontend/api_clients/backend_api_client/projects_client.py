@@ -1,5 +1,6 @@
 import httpx
 from typing import Optional, Any, Tuple, Dict
+from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
 
 class ProjectsClient:
     """Sub-client for handling all /api/v1/projects/... backend endpoints."""
@@ -27,12 +28,6 @@ class ProjectsClient:
             res = await self._client.post(url, json={"name": name, "slug": slug}, timeout=60.0)
             if res.status_code == 201:
                 return res.json(), None
-            try:
-                detail = res.json().get("detail", res.text)
-            except ValueError:
-                detail = res.text
-            if isinstance(detail, list):  # validation errors
-                detail = "; ".join(str(d.get("msg", d)) for d in detail)
-            return None, f"Could not create the project ({res.status_code}): {detail}"
+            return None, f"Could not create the project ({res.status_code}): {error_text(res)}"
         except httpx.HTTPError as e:
             return None, f"Error connecting to backend: {e}"
