@@ -70,6 +70,11 @@ def unknown_tools(tools: list[str], known: list[str]) -> list[str]:
     return [t for t in tools if t != ALL and t not in known]
 
 
+def with_skill(prompt: str, name: str, skill_md: str) -> str:
+    """The prompt with the skill appended, for a review by the assistant."""
+    return f"{prompt}\n\nThe current SKILL.md of '{name}':\n\n````markdown\n{skill_md.rstrip()}\n````\n"
+
+
 def new_skill_text(name: str) -> str:
     return (
         "---\n"
@@ -97,6 +102,7 @@ class SkillInspectorEditor:
         self.exists = False
         self._tool_names: list[str] = []
         self._tools_hint: ui.label | None = None
+        self._notes: ui.label | None = None
 
     async def render(self, skill_id: str, content: str | None = None) -> None:
         """Opens the skill `skill_id`; `content` (from the chat) replaces its
@@ -125,8 +131,9 @@ class SkillInspectorEditor:
                 notes.append("Built into VAF: saving creates a project copy that replaces it.")
             elif not self.exists:
                 notes.append(f"New skill: saving creates skills/{self.file_path}.")
+            self._notes = None
             if notes:
-                ui.label(" ".join(notes)).classes(
+                self._notes = ui.label(" ".join(notes)).classes(
                     "w-full text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-2 mb-2"
                 )
             picker = ToolPicker(tool_infos or [])
@@ -156,6 +163,13 @@ class SkillInspectorEditor:
         self._tools_hint.set_text(
             f"Not a VAF tool: {', '.join(unknown)} — choose existing tools with 🛠." if unknown else ""
         )
+
+    def text_of(self, skill_id: str) -> str | None:
+        """The text shown for `skill_id`, with unsaved edits; None if the
+        inspector shows something else."""
+        if self.card is None or self.current_skill != skill_id:
+            return None
+        return self.card.get_full_content()
 
     @staticmethod
     def _frontmatter_list(text: str, key: str) -> list[str]:
@@ -194,6 +208,8 @@ class SkillInspectorEditor:
             ui.notify(f"Error saving skills/{self.file_path}: {err}", type="negative")
             return
         ui.notify(f"Saved skills/{self.file_path}", type="positive")
+        if self._notes is not None:
+            self._notes.set_visibility(False)  # saved: no longer "not saved yet"
         created = not self.exists
         self.exists = True
         notify_changed("skills", skill_name_of(content), "created" if created else "saved")

@@ -25,6 +25,7 @@ from visual_agent_forge.frontend.components.definition_files import (
     is_own_event,
 )
 from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.skill_inspector import with_skill
 
 AGENT = "skill_builder"
 
@@ -40,15 +41,21 @@ class SkillsUI:
         job_store: Any,
         skill: str | None = None,
         on_skill_change: Callable[[str], None] | None = None,
+        skill_text: Callable[[str], str | None] | None = None,
     ):
+        """`skill_text(name)` is the skill's text in the inspector (with
+        unsaved edits), None if the inspector shows another one."""
         self.api_client = api_client
         self.skill = skill
         self.on_skill_change = on_skill_change
+        self.skill_text = skill_text
         self.skill_select: ui.select | None = None
+        self.include_box: ui.checkbox | None = None
         self._pending: list[str] = []  # new skills not saved yet
         self.chat = ChatUI(
             api_client=api_client, job_store=job_store, agent_id=AGENT,
             session_id=session_for(skill), header=self._header, fixed=True,
+            input_addon=self._input_addon, prepare_prompt=self._with_skill,
         )
         self._client: Any = None
 
@@ -84,6 +91,25 @@ class SkillsUI:
             ).on("click.stop", self._open_inspector)
             add_button("New skill").on("click.stop", self._new_skill)
         ui.label(f"with the agent {AGENT}").classes("text-xs text-slate-500 flex-none")
+
+    def _input_addon(self) -> None:
+        self.include_box = ui.checkbox("Include SKILL.md").props("dense").classes(
+            "text-xs text-slate-600 flex-none"
+        ).tooltip("Send the skill as it is in the inspector (also unsaved edits) with this "
+                  "message, e.g. for a review. Unticks itself after sending.")
+
+    async def _with_skill(self, prompt: str) -> str:
+        if not (self.include_box and self.include_box.value and self.skill):
+            return prompt
+        self.include_box.set_value(False)  # once: the history keeps it
+        text = self.skill_text(self.skill) if self.skill_text else None
+        if text is None:
+            skill_file, _ = await self.api_client.skills.get_file(self.skill)
+            text = skill_file.content if skill_file else None
+        if not text:
+            ui.notify(f"'{self.skill}' has no SKILL.md yet.", color="warning")
+            return prompt
+        return with_skill(prompt, self.skill, text)
 
     async def _ensure_agent(self) -> None:
         """The assistant's agent file, from the project template if missing."""

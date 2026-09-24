@@ -95,3 +95,13 @@ def test_skill_authoring_examples_name_real_tools():
 
     text = (BUILTIN_SKILLS_DIR / "skill_authoring" / "SKILL.md").read_text(encoding="utf-8")
     assert all(t in get_all_tools_map() for t in ("analyze_tabular_file", "knowledge_search")) and "analyze_tabular_file" in text
+
+
+def test_prompt_with_the_skill_for_a_review():
+    from visual_agent_forge.frontend.components.skill_inspector import with_skill
+
+    prompt = with_skill("Please review it.", "weekly_report", SKILL)
+    assert prompt.startswith("Please review it.\n\nThe current SKILL.md of 'weekly_report':")
+    # Four backticks: the skill's own code blocks do not end the block
+    assert f"````markdown\n{SKILL.rstrip()}\n````" in prompt
+    assert extract_skill_md(prompt) == SKILL

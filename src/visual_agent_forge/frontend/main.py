@@ -185,6 +185,7 @@ async def main_dashboard():
                     api_client=api_client, job_store=bundle.job_store,
                     skill=skill if isinstance(skill, str) else None,
                     on_skill_change=lambda name, pid=project_id: remember("skills", pid, name),
+                    skill_text=skill_editor.text_of,
                 )
                 active_view["component"] = skills_view
                 skills_view.render()

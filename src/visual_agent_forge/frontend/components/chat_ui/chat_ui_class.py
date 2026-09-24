@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from typing import Any, Callable
+from typing import Any, Awaitable, Callable
 
 from nicegui import Client, ui
 
@@ -37,11 +37,15 @@ class ChatUI:
         on_session_change: Callable[[str], None] | None = None,
         header: Callable[[], None] | None = None,
         fixed: bool = False,
+        input_addon: Callable[[], None] | None = None,
+        prepare_prompt: Callable[[str], Awaitable[str]] | None = None,
     ):
         """`on_session_change` is told the session shown (e.g. to open it
         again next time). A detail view (e.g. Skills) passes `fixed=True`:
         it chooses session and agent itself, the chat hides their selectors
-        and shows `header` (drawn into the top bar) instead."""
+        and shows `header` (drawn into the top bar) instead. `input_addon`
+        is drawn into the input bar (e.g. an option), `prepare_prompt` may
+        extend the prompt before it is sent (e.g. with the skill's text)."""
         self.api_client: BackendApiClient = api_client
         self.job_store: SessionJobStore = job_store
         self.app = app_instance
@@ -50,6 +54,8 @@ class ChatUI:
         self.on_session_change = on_session_change
         self.header = header
         self.fixed = fixed
+        self.input_addon = input_addon
+        self.prepare_prompt = prepare_prompt
 
         self.messages: list[dict[str, Any]] = []
 
@@ -690,6 +696,8 @@ class ChatUI:
         full_payload = self.file_staging.prepare_user_payload(
             user_text_cache, self.session_id
         )
+        if self.prepare_prompt:
+            full_payload = await self.prepare_prompt(full_payload)
 
         user_msg = {"role": "user", "content": full_payload}
         self.messages.append(user_msg)
@@ -874,6 +882,8 @@ class ChatUI:
                     .classes("flex-grow px-2")
                 )
                 self.input_field.on("keydown.enter", self.submit_prompt)
+                if self.input_addon:
+                    self.input_addon()
 
                 self.send_button = ui.button(
                     icon="send", on_click=self.submit_prompt

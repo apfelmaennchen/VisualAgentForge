@@ -36,7 +36,8 @@ Newest first. Details are in the pages above and in the git log.
 - **Skills view**: write skills with the assistant `skill_builder` (created
   in the project on first use; its own session per skill), take a SKILL.md
   from any chat answer into the new **skill inspector** with one click and
-  save it there. New built-in skill `skill_authoring`. See
+  save it there. *Include SKILL.md* sends the inspector's version with a
+  message for a review. New built-in skill `skill_authoring`. See
   [skills](concepts/skills.md).
 - Flows: a flow or run without a result no longer leaves the result of the
   previously shown run in the inspector.
