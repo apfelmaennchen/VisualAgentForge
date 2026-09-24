@@ -1,6 +1,6 @@
 # Visual Agent Forge Roadmap
 
-> Status: draft · Last update: 2026-09-23
+> Status: draft · Last update: 2026-09-24
 
 This is the project-level plan. It groups the open work into workstreams and
 suggests an order. Detailed plans live in their own files:
@@ -146,6 +146,8 @@ vaf knowledge reindex [--project P] [--folder F]
      in the sidebar.
    - ✅ Failed flow runs: retry at the failed step (resume).
    - ✅ Tokens and time per agent / model from the turn telemetry.
+   - ✅ Log view (Activity | Log) of `~/VisualAgentForge/log/vaf.log`; the
+     dashboard is an icon beside the project selector.
    - Open: live progress of CLI runs (another process), cost per flow run,
      charts over time, approve/reject directly in the dashboard.
 2. ✅ **Knowledge UI** for the RAG system (`frontend/components/knowledge_ui.py`,
@@ -164,12 +166,17 @@ vaf knowledge reindex [--project P] [--folder F]
 3. **Further UI elements** (collect here):
    - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
    - ✅ Tasks view (run a task like a flow step), task as prompt in the
-     Workbench, sidebar grouped (work / build). ✅ Agents view alike (try /
-     write with `agent_authoring`, → Agent inspector).
-   - ✅ Skill inspector, like the agent and task inspectors, and the Skills
-     view (assistant chat + "→ Skill inspector" under answers). Open: the
-     skill folder's other files (templates, reference material) in the
-     inspector, *Try the skill*, the same take-over for agents and tasks.
+     Workbench. ✅ Agents view alike (try it / write it, → Agent inspector).
+   - ✅ Sidebar grouped *Forge the Agents* (Workbench, Agents, Tasks),
+     *Temper the Engine* (Skills, Knowledge), *Unleash the Crew* (Flows);
+     the start page is the last view, never the dashboard.
+   - ✅ Skill inspector and Skills view. ✅ Agents, Tasks and Skills share
+     one pattern: a Run / Edit switch like in Flows; Edit talks to a builder
+     (`vaf_builder`, created on first use, or one of your own), "→ … inspector"
+     takes a file from any chat answer, *Include … file* sends the edited
+     file along (Edit only). Open: the skill folder's other files
+     (templates, reference material) in the inspector.
+   - Editor for a task's `output_schema` (today typed as YAML).
    - ✅ Tool picker with explanations in the agent inspector; tool categories in `@ollama_tool`.
    - ✅ Skill picker with descriptions, tags and an instructions preview.
    - ✅ Flow result in the inspector, `output:` in the flow file.
@@ -182,14 +189,36 @@ vaf knowledge reindex [--project P] [--folder F]
 4. **Clean-up:** `ChatUI` uses the shared `LiveStepsView` instead of its own
    live rendering; remove the unused `stream_renderer.py`.
 
+### D2. Model robustness (from testing with local models)
+
+- ✅ Object/list arguments sent as JSON strings are decoded (qwen).
+- ✅ Incremental turn history (a stopped or crashed turn keeps its steps)
+  and the append-only `tool_calls` log (`vaf tool-calls`).
+- Turn limits: what happens when a model hits `max_tool_turns` or loops on
+  the same tool call (a summary answer instead of an error, a hint in the
+  chat, per-model defaults). Touches the ReAct orchestrator: with tests.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
 Review one area at a time; each review ships tests and a docs page.
 
-Areas: tools (see B), knowledge / RAG (ingestor, chunker, search), sessions and
-DB services, memory, agent / task / skill loaders, project handling, chat UI,
-launcher.
+Status per area:
+
+| Area | Status |
+|---|---|
+| Tools, `path_resolver`, tool executor | ✅ reviewed (see B) |
+| Config (`config.py`, project `.env`) | ✅ reviewed (one place, tested) |
+| Knowledge / RAG | partly: search and indexing reworked for the Knowledge UI; chunker and ingestor not reviewed |
+| Sessions, turn history, DB services | partly: history reworked (incremental, `tool_calls`); `db_services.py` not reviewed |
+| Flows (executor, resolver, check) | built with tests in M1–M4; no separate review |
+| Agent / task / skill loaders | open (German comments in `agent_loader.py`) |
+| Project handling (`project_loader`, templates) | open (security fixes only, see B) |
+| Job service and worker, job broadcaster | open (German comments in `job_service.py`, `models/jobs.py`) |
+| Memory service | open (the tool is reviewed, the service is not) |
+| API layer and frontend API clients | open (German comments in the agents client) |
+| Chat UI | open (see D.4) |
+| Launcher | open (German comments) |
 
 Checklist per area:
 
@@ -221,6 +250,9 @@ user perspective first, developer perspective last. Examples should run
 end-to-end on a typical laptop model (e.g. proposal from a tender, weekly
 client report, research brief, mail triage).
 
+Launch polish: a version number that is shown and released, CI running the
+tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
+
 ---
 
 ## 4. Suggested order
@@ -233,8 +265,10 @@ client report, research brief, mail triage).
 | 4 | ✅ A/M3 tool approval gate | Needed before unattended runs send mails or call APIs |
 | 5 | ✅ D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
 | 6 | ✅ D.2 Knowledge UI | Makes the RAG system visible and tunable |
-| 7 | F Audit trail | Builds on runs, HITL and RAG provenance |
-| 8 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
+| 7 | D2 Turn limits | Felt daily with local models |
+| 8 | A/M2 sub-flow, loop `on_error` | Real flows need them |
+| 9 | F Audit trail | Builds on runs, HITL and RAG provenance |
+| 10 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).
