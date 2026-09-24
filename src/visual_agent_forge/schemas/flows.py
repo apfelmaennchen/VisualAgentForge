@@ -26,6 +26,11 @@ class StepType(str, Enum):
     CONDITION = "condition"
     LOOP = "loop"
     HITL = "hitl"
+    FLOW = "flow"  # another flow as one step (sub-flow)
+
+
+# Loop steps: what a failing iteration does (see FlowStep.on_error)
+ON_ERROR_MODES = ("fail", "continue", "collect")
 
 
 class FormFieldType(str, Enum):
@@ -159,7 +164,14 @@ class FlowStep(BaseModel):
     )
     flow_ref: str | None = Field(
         default=None,
-        description="External flow reference ID to execute per loop iteration",
+        description="Flow steps: the flow to run (its id); loop steps: a flow run per "
+        "iteration instead of nested 'steps'",
+    )
+    on_error: str = Field(
+        default="fail",
+        description="Loop steps: what a failing iteration does. 'fail' stops the loop and the "
+        "run; 'continue' leaves the iteration out of the results; 'collect' puts "
+        "{error, failed_step, item} in its place.",
     )
 
     # --- Session history ---
@@ -233,6 +245,10 @@ class FlowStep(BaseModel):
             if len(names) != len(set(names)):
                 raise ValueError(f"HITL step '{self.id}' has duplicate form field names.")
 
+        elif self.type == StepType.FLOW:
+            if not self.flow_ref:
+                raise ValueError(f"Flow step '{self.id}' requires 'flow_ref' (the id of the flow to run).")
+
         elif self.type == StepType.LOOP:
             target = self.loop_over or self.over or self.items
             if target is None:
@@ -243,6 +259,13 @@ class FlowStep(BaseModel):
                 raise ValueError(
                     f"Loop step '{self.id}' requires either nested 'steps' or a 'flow_ref'."
                 )
+
+        if self.on_error not in ON_ERROR_MODES:
+            raise ValueError(
+                f"Step '{self.id}': on_error must be one of {', '.join(ON_ERROR_MODES)}."
+            )
+        if self.on_error != "fail" and self.type != StepType.LOOP:
+            raise ValueError(f"Step '{self.id}': on_error is only available for loop steps.")
 
         return self
 

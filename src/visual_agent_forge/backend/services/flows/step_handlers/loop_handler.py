@@ -25,9 +25,10 @@ from visual_agent_forge.backend.services.flows.step_handlers.base import (
 )
 from visual_agent_forge.backend.services.flows.step_handlers.step_runner import (
     AwaitingInputError,
+    StepFailedError,
     run_step_sequence,
 )
-from visual_agent_forge.schemas.flows import FlowStep
+from visual_agent_forge.schemas.flows import FlowStep, StepType
 
 if TYPE_CHECKING:
     from visual_agent_forge.backend.services.flows.step_handlers.dispatcher import (
@@ -50,6 +51,14 @@ class LoopStepHandler(BaseStepHandler):
       completed iterations are replayed from their stored results.
     - output_mode 'all' returns the list of iteration results, 'last_only'
       only the last one.
+    - on_error: 'fail' (default) stops the loop at the first failing
+      iteration (in parallel: the others are cancelled) and fails the run;
+      'continue' leaves failed iterations out of the results; 'collect'
+      puts {error, failed_step, item} in their place. The failed steps stay
+      visible in the run; a resumed loop retries them.
+    - flow_ref instead of steps: each iteration runs that flow (a `flow`
+      step), with the item as the input named like item_var plus the
+      loop's other inputs.
     """
 
     def __init__(
@@ -67,17 +76,9 @@ class LoopStepHandler(BaseStepHandler):
         context: FlowExecutionContext,
         resolved_inputs: dict[str, Any],
     ) -> Any:
-        if not step.steps:
-            # Accepted by FlowStep validation for forward compatibility; sub-flow
-            # execution arrives with the sub-flow node (roadmap M2).
-            raise ValueError(
-                f"Loop step '{step.id}': 'flow_ref' is not supported yet, "
-                "define nested 'steps' instead."
-            )
-
         items = self._resolve_items(step, context, resolved_inputs)
-        sub_steps: list[FlowStep] = step.steps
         item_var = step.item_var or "item"
+        sub_steps: list[FlowStep] = step.steps or [self._flow_body(step, item_var, resolved_inputs)]
         concurrency = step.concurrency or 1
         total_items = len(items)
         loop_path = context.path_for(step.id)
@@ -117,8 +118,16 @@ class LoopStepHandler(BaseStepHandler):
                 # The other iterations keep working; the loop waits at the end.
                 waiting.append(exc)
                 return None
+            except StepFailedError as exc:
+                if step.on_error == "fail":
+                    raise
+                logger.warning(f"Loop '{loop_path}': iteration {index + 1} failed ({step.on_error}): {exc}")
+                failed[index] = {"error": str(exc.cause) or type(exc.cause).__name__,
+                                 "failed_step": exc.path, "item": item_value}
+                return None
 
         waiting: list[AwaitingInputError] = []
+        failed: dict[int, dict[str, Any]] = {}
 
         if concurrency > 1:
             semaphore = asyncio.Semaphore(concurrency)
@@ -145,9 +154,27 @@ class LoopStepHandler(BaseStepHandler):
 
         if waiting:
             raise waiting[0]
+        if failed:
+            state = context.step_state(step)
+            state.inputs = {**(state.inputs or {}), "failed_iterations": len(failed), "on_error": step.on_error}
+            if step.on_error == "collect":
+                results = [failed.get(i, result) for i, result in enumerate(results)]
+            else:
+                results = [result for i, result in enumerate(results) if i not in failed]
         if step.output_mode == "last_only":
             return results[-1] if results else None
         return results
+
+    @staticmethod
+    def _flow_body(step: FlowStep, item_var: str, resolved_inputs: dict[str, Any]) -> FlowStep:
+        """The loop body for `flow_ref`: one flow step that gets the item
+        (as input `item_var`) and the loop's other inputs."""
+        passed = {
+            name: f"{{{{ {name} }}}}"
+            for name in (item_var, *resolved_inputs)
+            if name not in ("items", "over", "loop_over")
+        }
+        return FlowStep(id=step.flow_ref or "flow", type=StepType.FLOW, flow_ref=step.flow_ref, inputs=passed)
 
     def _resolve_items(
         self,

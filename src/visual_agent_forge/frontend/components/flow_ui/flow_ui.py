@@ -591,6 +591,10 @@ class FlowUI:
                 if parent_def else None
             )
             container = parent.branch_container(branch)
+        elif (parent := self._cards.get(prefix)) is not None and hasattr(parent, "subflow_box"):
+            sub_flow = self.flows.get(parent.step_def.flow_ref) if parent.step_def else None
+            siblings = sub_flow.config.steps if sub_flow else None
+            container = parent.subflow_box
         else:
             return None
 

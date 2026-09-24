@@ -20,7 +20,7 @@ from visual_agent_forge.frontend.components.frontmatter_document import (
 )
 from visual_agent_forge.schemas.flows import FlowConfig
 
-STEP_TYPES = ["agent", "script", "loop", "condition", "hitl"]
+STEP_TYPES = ["agent", "script", "flow", "loop", "condition", "hitl"]
 
 # Container steps and the keys of their nested step lists. Loop bodies are
 # addressed without marker ((2, 0) = steps[2].steps[0]), branches with one
@@ -42,11 +42,16 @@ STEP_FIELDS: dict[str, list[tuple[str, str, str, Any]]] = {
         ("execution_mode", "Mode", "select", ["auto", "python", "cli"]),
         ("timeout", "Timeout (s)", "number", None),
     ],
+    "flow": [
+        ("flow_ref", "Flow", "select", "flows"),
+    ],
     "loop": [
         ("__loop_target__", "Iterate over", "text", None),
         ("item_var", "Item variable", "text", None),
         ("concurrency", "Parallel", "number", None),
         ("output_mode", "Output", "select", ["all", "last_only"]),
+        ("on_error", "On error", "select", ["fail", "continue", "collect"]),
+        ("flow_ref", "Flow per item", "select", "flows"),
     ],
     "condition": [
         ("condition", "Condition", "text", None),
@@ -79,7 +84,8 @@ FIELD_HINTS: dict[str, str] = {
     "id": "Unique id of the step. Later steps use its result as {{ steps.<id> }}.",
     "name": "Optional label shown on the card and in the run view.",
     "type": "agent: an agent works on a task · script: a Python function or CLI "
-    "command · loop: runs the nested steps once per item · condition: runs the "
+    "command · flow: runs another flow of the project as one step · loop: runs "
+    "the nested steps once per item · condition: runs the "
     "'then' or 'else' steps · hitl: waits for a person to review and answer.",
     "agent_id": "Agent from agents/ (model, tools, skills, system prompt).",
     "task_id": "Task from tasks/ (prompt template, input variables, output format). "
@@ -95,6 +101,13 @@ FIELD_HINTS: dict[str, str] = {
     "item_var": "Name of the current item inside the loop, e.g. {{ topic }}.",
     "concurrency": "How many iterations run at the same time (keep it at or below "
     "OLLAMA_NUM_PARALLEL).",
+    "flow_ref": "Flow of the project to run as one step. Its declared inputs are "
+    "mapped below; its output (or last result) is the step result. In a loop: runs "
+    "the flow once per item instead of nested steps (the item is passed as the "
+    "input named like the item variable).",
+    "on_error": "fail: a failed iteration fails the loop · continue: skip it, the "
+    "result lists only the successful iterations · collect: keep going and put "
+    "{error, failed_step, item} in place of the failed iteration's result.",
     "output_mode": "all: the loop result is the list of all iteration results · "
     "last_only: only the last one.",
     "condition": "Expression on earlier results, e.g. steps.classify.category == 'invoice' "
@@ -136,7 +149,8 @@ def nested_lists(step: dict[str, Any]) -> list[tuple[str | None, Any]]:
     [("then", ...), ("else", ...)] for conditions, [] otherwise."""
     if step.get("type") == "condition":
         return [(marker, step.get(marker)) for marker in BRANCHES]
-    if "steps" in step:
+    # A loop running a flow per item has no 'steps:' yet, but steps can be added
+    if "steps" in step or step.get("type") == "loop":
         return [(None, step.get("steps"))]
     return []
 
@@ -281,7 +295,7 @@ def new_step(
     """Template for a new step; `previous_id` (the step before it) is used
     where a new step typically refers to the previous result."""
     base = {
-        "agent": "agent_step", "script": "script_step", "loop": "loop",
+        "agent": "agent_step", "script": "script_step", "flow": "sub_flow", "loop": "loop",
         "condition": "check", "hitl": "review",
     }[step_type]
     previous = previous_id or "previous_step"
@@ -294,6 +308,8 @@ def new_step(
     if step_type == "script":
         # Prefill with the first inline function, if the flow has one
         return {"id": step_id, "type": "script", "script": (scripts or ["my_script"])[0]}
+    if step_type == "flow":
+        return {"id": step_id, "type": "flow", "flow_ref": "", "inputs": {}}
     if step_type == "condition":
         return {
             "id": step_id,

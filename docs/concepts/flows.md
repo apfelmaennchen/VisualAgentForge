@@ -70,7 +70,8 @@ file in any editor — it's the same file.
 |---|---|---|
 | `agent` | Runs an agent with a task; `inputs` fill the task's variables | The agent's answer (text, or an object if the task has an output schema) |
 | `script` | Runs an inline Python function (in the flow file) or a CLI command | The function's return value / the command's output |
-| `loop` | Runs its `steps` for every item of a list | A list of the iteration results (`output_mode: last_only`: only the last) |
+| `flow` | Runs another flow of the project (a sub-flow) as one step | The sub-flow's `output`, or its last result |
+| `loop` | Runs its `steps` (or a sub-flow) for every item of a list | A list of the iteration results (`output_mode: last_only`: only the last) |
 | `condition` | Runs `then` or `else` depending on an expression | The result of the branch that ran |
 | `hitl` | Waits for a person: shows `message` and `show`, asks the `form` | A dict of the answered fields |
 
@@ -80,7 +81,7 @@ file in any editor — it's the same file.
 |---|---|---|
 | `id` | all | Unique name; later steps use the result as `{{ steps.<id> }}` |
 | `name` | all | Optional label in the UI |
-| `inputs` | agent, script, loop | Values for the task variables / function parameters; templates allowed |
+| `inputs` | agent, script, flow, loop | Values for the task variables / function parameters; templates allowed |
 | `agent_id`, `task_id` | agent | File names in `agents/` and `tasks/` (without `.md`; files in sub-folders are not used). A task can also be tried in the chat: 📋 in the Workbench |
 | `session_history` | agent | `true`: the agent sees the session's chat history. Default: the flow's `session_history`, which defaults to `false` (every step isolated) |
 | `script` | script | Name of an inline function (a ```` ```python #name ```` block in the flow file) or a command |
@@ -90,11 +91,41 @@ file in any editor — it's the same file.
 | `item_var` | loop | Name of the current item (default `item`); `loop.index` is available too |
 | `concurrency` | loop | Parallel iterations (default 1); useful up to Ollama's `OLLAMA_NUM_PARALLEL` |
 | `output_mode` | loop | `all` (default) or `last_only` |
+| `on_error` | loop | `fail` (default): a failed iteration fails the loop · `continue`: skip failed iterations (the result lists only the others) · `collect`: keep their place with `{error, failed_step, item}` |
+| `flow_ref` | flow, loop | Id of a flow in `flows/` (file name without `.md`). In a loop: runs once per item instead of nested `steps` |
 | `condition` | condition | Expression on earlier results, e.g. `steps.classify.category == 'invoice'` (`{{ }}` optional) |
 | `then`, `else` | condition | Steps of the two branches (one may be omitted) |
 | `message`, `show`, `form` | hitl | Text for the reviewer (Markdown, templates), what to review, the fields to fill in |
 
-`flow_ref` (a sub-flow per loop iteration) is reserved but not supported yet.
+### Sub-flows (`flow`)
+
+A `flow` step runs another flow of the project with its own steps, in the
+same run and session. `inputs` fill the sub-flow's declared inputs (checked
+like a start form: types, required fields, defaults); its `output` (or its
+last result) is the step result. In the run view its steps appear inside the
+step's card; restart works from top-level steps, like in loops.
+
+```yaml
+- id: offer
+  type: flow
+  flow_ref: write_offer
+  inputs:
+    customer: "{{ inputs.customer }}"
+```
+
+A loop with `flow_ref` and no `steps` runs the sub-flow once per item; the
+item is passed as the input named like `item_var`, plus the loop's other
+`inputs`. A flow cannot run itself (directly or through others), and
+sub-flows nest at most 5 levels. The consistency check reports unknown
+flows, unmapped required inputs and inputs the sub-flow does not declare.
+
+### Errors in loops (`on_error`)
+
+By default one failed iteration fails the loop (and the run). With
+`on_error: continue` the failed iterations are left out of the result, with
+`collect` they keep their place as `{error, failed_step, item}`, so a later
+step can report or retry them. Either way the loop's step state lists them
+under `failed_iterations`, and the log has a warning per failure.
 
 ### Templates
 

@@ -152,13 +152,14 @@ def test_loop_failure_reports_innermost_path(tmp_path):
     assert run.current_index == 1
 
 
-def test_loop_flow_ref_fails_loudly(tmp_path):
+def test_loop_flow_ref_to_a_missing_flow_fails_loudly(tmp_path):
+    # Loops run a flow per item since the sub-flow node (tests/test_flow_subflows.py)
     executor, _ = make_executor()
     cfg = flow({"id": "loop", "type": "loop", "over": [1], "flow_ref": "other"})
     run = make_run(cfg)
     run_sync(executor.execute(run, cfg, make_project(tmp_path)))
     assert run.status is FlowRunStatus.FAILED
-    assert "flow_ref" in run.error
+    assert "loop[0].other" in run.error and "other" in run.error
 
 
 def test_session_history_setting():

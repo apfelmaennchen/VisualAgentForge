@@ -73,6 +73,8 @@ class FlowEditor:
         self.dirty = False
         self.agents: list[str] = []
         self.tasks: list[str] = []
+        # Other flows of the project (for flow steps): id -> declared input names
+        self.flows: dict[str, list[str]] = {}
         # task_id -> (input_variables, output_schema fields)
         self._task_info: dict[str, tuple[list[str], list[str]]] = {}
         # Consistency check by the backend (debounced after every change)
@@ -121,12 +123,16 @@ class FlowEditor:
         self.agents = [a.removesuffix(".md") for a in agents or []]
         tasks, _ = await self.api_client.files.list_files("tasks")
         self.tasks = [t.removesuffix(".md") for t in tasks or []]
+        flows, _ = await self.api_client.flows.list()
+        self.flows = {
+            f.id: [field.name for field in f.config.inputs] for f in flows or [] if f.id != self.flow.id
+        }
 
     async def reload_options(self) -> None:
         """Agents or tasks were created/deleted: refresh the selectors."""
-        before = (self.agents, self.tasks)
+        before = (self.agents, self.tasks, self.flows)
         await self._fetch_options()
-        if (self.agents, self.tasks) != before:
+        if (self.agents, self.tasks, self.flows) != before:
             self._rebuild_cards()
 
     def _referenced_tasks(self) -> list[str]:
@@ -585,10 +591,13 @@ class FlowEditor:
             new_value_mode="add-unique" if source == "scripts" else None,
             on_change=lambda e, p=path, s=source, st=step, b=base: (
                 self._on_task_selected(b, st, e.value) if s == "tasks"
+                else self._on_flow_selected(b, st, e.value) if s == "flows"
                 else self._set_structural(p, e.value) if s == "agents"
                 else self._set(p, e.value)
             ),
         ).props("dense outlined options-dense").classes("min-w-[160px] flex-1 text-xs")
+        if source == "flows" and step.get("type") == "loop":
+            select.props("clearable")  # optional: a loop runs nested steps or a flow
         if hint:
             select.tooltip(hint)
         if source in ("agents", "tasks"):
@@ -718,6 +727,8 @@ class FlowEditor:
             return list(self.tasks)
         if source == "scripts":
             return script_names(self.doc.body)
+        if source == "flows":
+            return sorted(self.flows)
         return list(source or [])
 
     # --- document changes ----------------------------------------------------
@@ -805,6 +816,32 @@ class FlowEditor:
                         added.append(variable)
         if added:
             # Notify before the rebuild: it deletes the select this handler runs in
+            ui.notify(
+                f"Mapped {', '.join(added)} to flow inputs — adjust with the {{ }} picker.",
+                color="info",
+            )
+        self._changed(structural=True)
+
+    def _on_flow_selected(self, base: list, step: dict[str, Any], flow_id: str | None) -> None:
+        """Like a task: selecting a flow maps its declared inputs right away
+        (a flow step: as flow inputs of this flow; a loop passes the item as
+        the input named like its item variable, so that one is left out)."""
+        if not self._can_edit():
+            return
+        if not flow_id:
+            self.doc.delete(base + ["flow_ref"])
+            self._changed(structural=True)
+            return
+        self.doc.set(base + ["flow_ref"], flow_id)
+        mapping_path = base + [inputs_key(step)]
+        mapping = self.doc.get(mapping_path) or {}
+        skip = {"items", "over", "loop_over"}
+        if step.get("type") == "loop":
+            skip.add(str(step.get("item_var") or "item"))
+        added = [n for n in self.flows.get(flow_id, []) if n not in mapping and n not in skip]
+        for name in added:
+            self.doc.set(mapping_path + [name], f"{{{{ inputs.{name} }}}}")
+        if added:
             ui.notify(
                 f"Mapped {', '.join(added)} to flow inputs — adjust with the {{ }} picker.",
                 color="info",

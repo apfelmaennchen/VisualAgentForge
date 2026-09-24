@@ -22,6 +22,9 @@ What is checked, mirroring the runtime behaviour:
   like a nested block (branch results are not visible after the condition)
 - HITL steps: references in message, show and form defaults; later
   {{ steps.<hitl>.<field> }} are compared with the form fields
+- flow steps (and loops with flow_ref): the flow exists and is not the flow
+  itself; its required declared inputs are mapped and no unknown input is
+  passed (a loop passes the item and its own inputs)
 - Jinja syntax errors
 """
 
@@ -37,6 +40,7 @@ from jinja2 import TemplateSyntaxError, meta
 from jinja2.sandbox import SandboxedEnvironment
 
 from visual_agent_forge.backend.core import agent_loader, task_loader
+from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task import TaskConfig
 from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep
@@ -123,9 +127,14 @@ class FlowChecker:
                 self._check_agent(step, path)
             elif step.type.value == "script":
                 self._check_script(step, path)
+            elif step.type.value == "flow":
+                self._check_sub_flow(step, path, set((step.inputs or {}).keys()))
             elif step.type.value == "loop":
                 target = step.loop_over if step.loop_over is not None else (step.over or step.items)
                 self._check_value(target, step, path, "over", step_scope)
+                if not step.steps and step.flow_ref:
+                    passed = {step.item_var or "item"} | (set(step.inputs or {}) - {"items", "over", "loop_over"})
+                    self._check_sub_flow(step, path, passed)
                 if step.steps:
                     inner = _Scope(
                         earlier_steps=dict(visible),
@@ -186,6 +195,27 @@ class FlowChecker:
                 f"Input '{name}' is not used by task '{step.task_id}'.",
                 step, path, f"inputs.{name}",
             )
+
+    def _check_sub_flow(self, step: FlowStep, path: tuple[int | str, ...], passed: set[str]) -> None:
+        flow_id = step.flow_ref or ""
+        if flow_id == self.flow.id:
+            self._add("error", f"Flow '{flow_id}' cannot run itself.", step, path, "flow_ref")
+            return
+        try:
+            sub_flow = FlowLoaderService().load_flow_by_id(flow_id, self.project_dir)
+        except Exception as exc:
+            self._add("error", f"Flow '{flow_id}' not found or not loadable: {exc}", step, path, "flow_ref")
+            return
+        if not sub_flow.inputs:
+            return  # undeclared inputs: anything is accepted
+        declared = {f.name: f for f in sub_flow.inputs}
+        for name, form_field in declared.items():
+            if form_field.required and form_field.default is None and name not in passed:
+                self._add("error", f"Flow '{flow_id}' needs input '{name}', but it is not mapped.",
+                          step, path, f"inputs.{name}")
+        for name in sorted(passed - set(declared)):
+            self._add("error", f"Flow '{flow_id}' has no input '{name}' (inputs: {', '.join(sorted(declared))}).",
+                      step, path, f"inputs.{name}")
 
     def _check_cloud_model(self, step: FlowStep, path: tuple[int | str, ...], agent_file: Path) -> None:
         try:

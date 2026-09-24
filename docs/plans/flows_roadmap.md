@@ -38,7 +38,7 @@ jobs or sessions.
 | `FlowExecutionContext` | ✅ |
 | Agent / script handlers | ✅ |
 | Loop (`over`, `item_var`, `concurrency`, `output_mode`) | ✅ |
-| Loop with `flow_ref` | ⚠️ accepted by validation, ignored by the handler (silently returns `[]`) |
+| Loop with `flow_ref` | ⚠️ accepted by validation, ignored by the handler (silently returns `[]`) → ✅ runs the sub-flow per item (M2) |
 | Condition node | ❌ only the enum value, no handler, no `then_steps`/`else_steps` |
 | HITL / `AWAITING_INPUT` | ❌ |
 | `restart_from_step`, `request_resume(input_overrides)` | ❌ endpoints probe for them via `hasattr` and silently fall back |
@@ -148,10 +148,10 @@ and watched live.
    fields of a structured output (`{{ steps.classify.category == "invoice" }}`),
    not an LLM judgement. The consistency check validates the referenced
    fields against the task's `output_schema` before the run.
-3. **Sub-flow node** `type: flow` with `flow_ref` and a recursion depth limit.
+3. ✅ **Sub-flow node** `type: flow` with `flow_ref` and a recursion depth limit.
    The loop's `flow_ref` uses it, which fixes the silent `[]` return.
-4. **Loop hardening:** `on_error: fail | continue | collect`, per-iteration
-   progress events.
+4. **Loop hardening:** ✅ `on_error: fail | continue | collect`; open:
+   per-iteration progress events.
 5. **Input resolver:** a pure expression such as `{{ steps.x }}` returns the
    native Python object (no text round-trip); `StrictUndefined` makes typos
    fail visibly.
@@ -370,7 +370,7 @@ open items:
 1. ✅ M1 together with the run view of M4.
 2. ✅ Hybrid editor (M4), feedback round 1, variable mapping safety.
 3. ✅ Condition, HITL, resolver fixes, replay.
-4. M2 rest → declared flow inputs (start form), sub-flow, loop `on_error`.
+4. ✅ M2 rest → declared flow inputs (start form), sub-flow, loop `on_error`.
 5. M3 rest → edit inputs & retry, skip with manual result (✅ tool approval gate done).
 6. M5 → dynamic sub-flows.
 

@@ -47,6 +47,7 @@ AUTO_EXPAND = ("running", "failed", "awaiting_input")
 TYPE_ICON = {
     "agent": "smart_toy",
     "script": "terminal",
+    "flow": "account_tree",
     "loop": "repeat",
     "condition": "call_split",
     "hitl": "front_hand",
@@ -136,16 +137,17 @@ class StepCard:
                     "text-lg text-slate-500"
                 )
                 with ui.column().classes("gap-0 min-w-0 flex-1"):
-                    ui.label(title).classes("font-bold text-xs text-slate-800 truncate")
+                    ui.label(title).classes("w-full font-bold text-xs text-slate-800 truncate")
                     subtitle = self._subtitle()
                     if subtitle:
-                        ui.label(subtitle).classes("text-[10px] text-slate-500 font-mono truncate")
+                        ui.label(subtitle).classes("w-full text-[10px] text-slate-500 font-mono truncate").tooltip(subtitle)
                 self.spinner = ui.spinner(size="xs", color="primary")
                 self.spinner.set_visibility(False)
-                self.meta_label = ui.label("").classes("text-[10px] text-slate-500 font-mono")
+                # shrink-0: a long subtitle is truncated, not drawn over these
+                self.meta_label = ui.label("").classes("text-[10px] text-slate-500 font-mono shrink-0")
                 self.status_badge = ui.badge("pending", color=STATUS_STYLE["pending"][1]).props(
                     "outline"
-                )
+                ).classes("shrink-0")
 
         with self.expansion:
             with ui.column().classes("w-full gap-2 p-2 bg-white/70 border-t border-slate-200"):
@@ -169,6 +171,9 @@ class StepCard:
                     self.iterations_box = ui.column().classes("w-full gap-2")
                 if step_type == "condition":
                     self.branches_box = ui.column().classes("w-full gap-2")
+                if step_type == "flow":
+                    # The sub-flow's steps ("<path>.<step id>"), created as they run
+                    self.subflow_box = ui.column().classes("w-full gap-1 border-l-2 border-slate-300 pl-2")
                 if on_restart is not None:
                     with ui.row().classes("w-full justify-end"):
                         self.restart_button = ui.button(
@@ -188,9 +193,14 @@ class StepCard:
             return f"agent: {d.agent_id} · task: {d.task_id}"
         if d.type.value == "script":
             return f"script: {d.script} ({d.execution_mode})"
+        if d.type.value == "flow":
+            return f"flow: {d.flow_ref}"
         if d.type.value == "loop":
             over = d.loop_over if isinstance(d.loop_over, str) else json.dumps(d.loop_over)
-            return f"over {over} as {d.item_var} · concurrency {d.concurrency}"
+            text = f"over {over} as {d.item_var} · concurrency {d.concurrency}"
+            if d.flow_ref and not d.steps:
+                text += f" · flow {d.flow_ref}"
+            return text + (f" · on error: {d.on_error}" if d.on_error != "fail" else "")
         if d.type.value == "condition":
             return f"if {d.condition}"
         if d.type.value == "hitl":

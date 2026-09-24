@@ -236,3 +236,22 @@ def test_new_condition_and_hitl_steps_refer_to_previous_step():
     hitl = new_step("hitl", {"review_1"}, previous_id="draft")
     assert hitl["id"] == "review_2" and hitl["show"] == "{{ steps.draft }}"
     assert hitl["form"][0]["options"] == ["approve", "reject"]
+
+
+def test_new_flow_step_and_loop_on_error_validate():
+    doc = FrontmatterDocument()
+    doc.set_text(new_flow_text("Demo"))
+    doc.set(["steps"], [new_step("flow", set())])
+    assert doc.get(["steps", 0, "id"]) == "sub_flow_1"
+    report = validate_flow(doc, "demo")
+    assert any("flow_ref" in e for e in report.steps[(0,)])  # a flow step needs its flow
+
+    doc.set(["steps", 0, "flow_ref"], "other")
+    loop = new_step("loop", {"sub_flow_1"}, previous_id="sub_flow_1")
+    loop["on_error"] = "collect"
+    loop["flow_ref"] = "other"  # the flow runs once per item instead of nested steps
+    doc.append(["steps"], loop)
+    assert validate_flow(doc, "demo").count == 0
+
+    doc.set(["steps", 0, "on_error"], "continue")  # only loops have on_error
+    assert (0,) in validate_flow(doc, "demo").steps

@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Flows: new step type `flow` runs another flow of the project as one step
+  (its declared inputs mapped like a task's variables, its output as the
+  result); a loop with `flow_ref` runs a flow per item (before, it silently
+  returned `[]`). Loops take `on_error: continue | collect` to go on after a
+  failed iteration. See [flows](concepts/flows.md).
 - Startup opens no project database any more: the server cleans up what a
   stop left "running" (jobs, turns, flow runs) in a project when it first
   opens it. Jobs and flow runs record the process that runs them, so the

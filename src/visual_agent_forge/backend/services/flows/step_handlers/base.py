@@ -49,6 +49,8 @@ class FlowExecutionContext:
     scope_results: dict[str, Any] = field(default_factory=dict)
     # variables visible as `{{ inputs.<name> }}` and `{{ <name> }}`
     scope_inputs: dict[str, Any] = field(default_factory=dict)
+    # Ids of the flows this scope runs in (sub-flows): the recursion check
+    flow_stack: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.session_id:

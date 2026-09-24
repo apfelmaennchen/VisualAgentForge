@@ -65,8 +65,8 @@ Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
 
 1. ✅ **Condition and HITL steps**, strict native input resolver, replay of
    completed steps on resume.
-2. **M2 rest:** ✅ declared flow `inputs:` with a start form; open: sub-flow
-   node, loop error policy.
+2. ✅ **M2 rest:** declared flow `inputs:` with a start form, sub-flow node,
+   loop error policy (`on_error`).
 3. **M3 rest:** edit inputs & retry, skip with manual result. (✅ Approval
    gate per tool is done, see B.)
 4. **M5 Dynamic sub-flows** (later).
@@ -384,7 +384,7 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 5 | ✅ D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
 | 6 | ✅ D.2 Knowledge UI | Makes the RAG system visible and tunable |
 | 7 | ✅ D2 Turn limits | Felt daily with local models |
-| 8 | A/M2 sub-flow, loop `on_error` | Real flows need them |
+| 8 | ✅ A/M2 sub-flow, loop `on_error` | Real flows need them |
 | 9 | F Audit trail | Builds on runs, HITL and RAG provenance |
 | 10 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
 
