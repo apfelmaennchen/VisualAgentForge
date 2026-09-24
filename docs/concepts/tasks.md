@@ -50,7 +50,10 @@ the last run. Ask e.g. *"Make a task that summarizes customer mails with
 sender, topic and urgency as JSON"*; it answers with the complete task file; **→ Task inspector** under the answer takes
 it into the inspector — it replaces the content there, nothing is saved
 yet. *Save* writes `tasks/<name>.md` and the view switches to the new task
-so you can run it right away in **Run**. The button appears under any chat answer with a task file, also in
+so you can run it right away in **Run**. For a review, tick **Include
+task file** in the input bar (Edit only): the message carries the task as
+it is in the inspector, unsaved edits included; the box unticks itself
+after sending. The button appears under any chat answer with a task file, also in
 the Workbench. Any agent with the skill `task_authoring` can write tasks.
 
 In the **Workbench**, 📋 in the input bar puts a task's prompt into the

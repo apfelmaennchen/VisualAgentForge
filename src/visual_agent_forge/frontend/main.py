@@ -219,6 +219,7 @@ async def main_dashboard():
                     on_state_change=lambda state, pid=project_id: remember("agents", pid, state),
                     bar_state=bar_state("agents", project_id),
                     on_bar_state=lambda st, pid=project_id: remember("agents_bar", pid, st),
+                    agent_text=agent_editor.text_of,
                 )
                 active_view["component"] = agents_view
                 agents_view.render()
@@ -232,6 +233,7 @@ async def main_dashboard():
                     on_state_change=lambda state, pid=project_id: remember("tasks", pid, state),
                     bar_state=bar_state("tasks", project_id),
                     on_bar_state=lambda st, pid=project_id: remember("tasks_bar", pid, st),
+                    task_text=task_editor.text_of,
                 )
                 active_view["component"] = tasks_view
                 tasks_view.render()

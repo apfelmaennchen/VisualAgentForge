@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from contextlib import nullcontext
 from typing import Any, Awaitable, Callable
 
 from nicegui import Client, ui
@@ -24,6 +25,9 @@ from visual_agent_forge.frontend.components.definition_files import (
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.chat_ui.session_job_store import SessionJobStore, JobState
 
+# The messages' height: the rest of the column is the top bar and the input bar
+FEED_HEIGHT = "h-[calc(100vh-200px)]"
+
 
 class ChatUI:
     """NiceGUI Execution Feed component for interacting with the Visual Agent Forge backend."""
@@ -41,7 +45,6 @@ class ChatUI:
         input_addon: Callable[[], None] | None = None,
         prepare_prompt: Callable[[str], Awaitable[str]] | None = None,
         above_feed: Callable[[], None] | None = None,
-        feed_height: str = "h-[calc(100vh-200px)]",
         task_button: bool = True,
     ):
         """`on_session_change` is told the session shown (e.g. to open it
@@ -51,7 +54,7 @@ class ChatUI:
         is drawn into the input bar (e.g. an option), `prepare_prompt` may
         extend the prompt before it is sent (e.g. with the skill's text).
         `above_feed` draws something between the top bar and the messages
-        (e.g. a task's input form); `feed_height` makes room for it."""
+        (e.g. a task's input form), sharing the messages' height."""
         self.api_client: BackendApiClient = api_client
         self.job_store: SessionJobStore = job_store
         self.app = app_instance
@@ -63,7 +66,6 @@ class ChatUI:
         self.input_addon = input_addon
         self.prepare_prompt = prepare_prompt
         self.above_feed = above_feed
-        self.feed_height = feed_height
         self.task_button = task_button  # 📋 task as prompt: the Workbench only
 
         self.messages: list[dict[str, Any]] = []
@@ -741,12 +743,6 @@ class ChatUI:
                 self.messages.remove(user_msg)
             self._update_ui_state()
 
-    def set_feed_height(self, height: str) -> None:
-        """E.g. a view that hides its form (Tasks in Edit) gives the room to the chat."""
-        if self._feed_container and height != self.feed_height:
-            self._feed_container.classes(remove=self.feed_height, add=height)
-        self.feed_height = height
-
     def is_running(self) -> bool:
         active_job = self.job_store.get_active_job_for_session(self.session_id)
         return active_job is not None and active_job.status == "running"
@@ -901,20 +897,26 @@ class ChatUI:
                     "Reload workspace"
                 ).classes("flex-none")
 
-            if self.above_feed:
-                self.above_feed()
-
-            # --- EXECUTION FEED CONTAINER ---
+            # Something above the messages (a task's form) shares the feed's
+            # height with it, so the input bar sits where it does in every view
+            # and the messages grow when it is hidden
             with ui.column().classes(
-                f"w-full {self.feed_height} overflow-y-auto p-3 bg-slate-50 "
-                "border border-slate-200 rounded-lg gap-3 items-stretch"
-            ) as self._feed_container:
-                self.chat_container = ui.column().classes(
-                    "w-full gap-3 items-stretch p-0 m-0"
-                )
-                self.live_stream_container = ui.column().classes(
-                    "w-full gap-3 items-stretch p-0 m-0"
-                )
+                f"w-full {FEED_HEIGHT} p-0 gap-1.5 no-wrap items-stretch"
+            ) if self.above_feed else nullcontext():
+                if self.above_feed:
+                    self.above_feed()
+
+                # --- EXECUTION FEED CONTAINER ---
+                with ui.column().classes(
+                    f"w-full {'flex-1 min-h-[160px]' if self.above_feed else FEED_HEIGHT} "
+                    "overflow-y-auto p-3 bg-slate-50 border border-slate-200 rounded-lg gap-3 items-stretch no-wrap"
+                ) as self._feed_container:
+                    self.chat_container = ui.column().classes(
+                        "w-full gap-3 items-stretch p-0 m-0"
+                    )
+                    self.live_stream_container = ui.column().classes(
+                        "w-full gap-3 items-stretch p-0 m-0"
+                    )
 
             # --- FILE CHIPS CONTAINER ---
             file_container = ui.row().classes("w-full gap-2 items-center empty:hidden")

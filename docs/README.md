@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Agents and Tasks views: **Include agent file** / **Include task file** in
+  the input bar sends the file as the inspector shows it to the builder,
+  like *Include SKILL.md* in Skills. All three boxes show in Edit only.
+  The Tasks view's chat now ends where it does in the other views; its
+  form takes its room from the messages.
 - Dashboard: an icon left of the project selector (with the waiting badge)
   instead of a sidebar entry, and a **Log** view (Activity | Log): the
   newest entries of `~/VisualAgentForge/log/vaf.log` with level, filter

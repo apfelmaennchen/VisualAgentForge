@@ -22,9 +22,11 @@ from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.chat_ui.task_prompt import input_fields, missing_inputs
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
+    IncludeBox,
     add_button,
     create_definition,
     definition_slug,
+    definition_text,
     is_own_event,
 )
 from visual_agent_forge.frontend.components.event_bus import bus
@@ -53,9 +55,12 @@ class TasksUI:
         on_state_change: Callable[[dict[str, str]], None] | None = None,
         bar_state: dict[str, str] | None = None,
         on_bar_state: Callable[[dict[str, str]], None] | None = None,
+        task_text: Callable[[str], str | None] | None = None,
     ):
         """`state` is {"task": id} and `bar_state` the Run/Edit mode with
-        its agents, both remembered from last time."""
+        its agents, both remembered from last time. `task_text(id)` is the
+        task file in the inspector (with unsaved edits), None if it shows
+        something else."""
         state = state or {}
         self.api_client = api_client
         self.task_id: str | None = state.get("task")
@@ -68,10 +73,14 @@ class TasksUI:
         self.error: ui.label | None = None
         self.bar = ModeBar(api_client, state=bar_state, default_mode="run", run_default=DEFAULT_AGENT,
                            on_change=self._mode_changed, on_state=on_bar_state)
+        self.task_text = task_text
+        # Edit: the builder reviews or improves the file
+        self.include = IncludeBox("Include task file", "task file", self._definition_file)
         self.chat = ChatUI(
             api_client=api_client, job_store=job_store, agent_id=self.bar.chat_agent or DEFAULT_AGENT,
             session_id=session_for(self.task_id), header=self._header, fixed=True,
-            above_feed=self._form_area, feed_height=self._feed_height(), task_button=False,
+            above_feed=self._form_area, task_button=False,
+            input_addon=lambda: self.include.render(self.bar.editing), prepare_prompt=self.include.prepare,
         )
         self._client: Any = None
 
@@ -113,15 +122,12 @@ class TasksUI:
             add_button("New task").on("click.stop", self._new_task)
         self.bar.render_select()
 
-    def _feed_height(self) -> str:
-        # Room for the form in Run; Edit hides it, like the Flows editor hides the run controls
-        return "h-[calc(100vh-200px)]" if self.bar.editing else "h-[calc(100vh-390px)]"
-
     async def _mode_changed(self) -> None:
         self.chat.agent_id = self.bar.chat_agent or DEFAULT_AGENT
+        # Edit hides the form (like the Flows editor hides the run controls); the chat takes its room
         if self.form_card:
             self.form_card.set_visibility(not self.bar.editing)
-        self.chat.set_feed_height(self._feed_height())
+        self.include.set_visible(self.bar.editing)
 
     def _form_area(self) -> None:
         # Not height-limited: the Run button must never slide under the chat
@@ -192,6 +198,11 @@ class TasksUI:
         self._build_form()
         await self.chat._on_session_changed(session_for(task_id))
         self._open_inspector(keep_open=True)
+
+    async def _definition_file(self) -> tuple[str, str] | None:
+        name = self.task_id
+        text = await definition_text(self.api_client, "tasks", name, self.task_text) if name else None
+        return (f"The current tasks/{name}.md", text) if text else None
 
     def _open_inspector(self, keep_open: bool = False) -> None:
         """The ◉ button toggles the inspector; choosing a task only opens it."""

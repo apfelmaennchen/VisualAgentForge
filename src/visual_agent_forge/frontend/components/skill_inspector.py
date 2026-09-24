@@ -16,7 +16,7 @@ from typing import Any
 
 from nicegui import ui
 
-from visual_agent_forge.frontend.components.definition_files import definition_slug, notify_changed
+from visual_agent_forge.frontend.components.definition_files import definition_slug, notify_changed, with_definition
 from visual_agent_forge.frontend.components.definition_text import (
     extract_definition,
     frontmatter_at,
@@ -42,9 +42,13 @@ def unknown_tools(tools: list[str], known: list[str]) -> list[str]:
     return [t for t in tools if t != ALL and t not in known]
 
 
+def skill_title(name: str) -> str:
+    return f"The current SKILL.md of '{name}'"
+
+
 def with_skill(prompt: str, name: str, skill_md: str) -> str:
     """The prompt with the skill appended, for a review by the assistant."""
-    return f"{prompt}\n\nThe current SKILL.md of '{name}':\n\n````markdown\n{skill_md.rstrip()}\n````\n"
+    return with_definition(prompt, skill_title(name), skill_md)
 
 
 def new_skill_text(name: str) -> str:
@@ -139,8 +143,8 @@ class SkillInspectorEditor:
 
     def text_of(self, skill_id: str) -> str | None:
         """The text shown for `skill_id`, with unsaved edits; None if the
-        inspector shows something else."""
-        if self.card is None or self.current_skill != skill_id:
+        inspector shows something else (also after another inspector replaced it)."""
+        if self.card is None or getattr(self.card, "is_deleted", False) or self.current_skill != skill_id:
             return None
         return self.card.get_full_content()
 

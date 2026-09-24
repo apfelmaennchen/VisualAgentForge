@@ -167,6 +167,13 @@ class AgentInspectorEditor:
                     on_click=lambda: self.container.set_visibility(False)
                 ).props('flat round dense color=grey-7').tooltip('Close panel')
 
+    def text_of(self, agent_id: str) -> str | None:
+        """The text shown for `agent_id`, with unsaved edits; None if the
+        inspector shows something else (also after another inspector replaced it)."""
+        if self.card is None or getattr(self.card, "is_deleted", False) or self.current_agent_id != agent_id:
+            return None
+        return self.card.get_full_content()
+
     async def render(self, agent_id: str = "default_agent", content: str | None = None):
         """Main entry point to populate the inspector container with the agent
         configuration card. `content` (an agent file taken over from a chat

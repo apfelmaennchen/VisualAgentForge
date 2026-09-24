@@ -19,9 +19,11 @@ from visual_agent_forge.frontend.components.builder import ModeBar
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
+    IncludeBox,
     add_button,
     create_definition,
     definition_slug,
+    definition_text,
     is_own_event,
 )
 from visual_agent_forge.frontend.components.event_bus import bus
@@ -42,9 +44,12 @@ class AgentsUI:
         on_state_change: Callable[[dict[str, str]], None] | None = None,
         bar_state: dict[str, str] | None = None,
         on_bar_state: Callable[[dict[str, str]], None] | None = None,
+        agent_text: Callable[[str], str | None] | None = None,
     ):
         """`state` is {"agent": name} and `bar_state` the Run/Edit mode with
-        its builder, both remembered from last time."""
+        its builder, both remembered from last time. `agent_text(name)` is the
+        agent file in the inspector (with unsaved edits), None if it shows
+        something else."""
         state = state or {}
         self.api_client = api_client
         self.agent_id = state.get("agent") or DEFAULT_AGENT
@@ -53,9 +58,13 @@ class AgentsUI:
         self.agent_select: ui.select | None = None
         self.bar = ModeBar(api_client, state=bar_state, default_mode="run", run_selectable=False,
                            on_change=self._mode_changed, on_state=on_bar_state)
+        self.agent_text = agent_text
+        # Edit: the builder reviews or improves the file
+        self.include = IncludeBox("Include agent file", "agent file", self._definition_file)
         self.chat = ChatUI(
             api_client=api_client, job_store=job_store, agent_id=self._chat_agent(),
             session_id=session_for(self.agent_id), header=self._header, fixed=True, task_button=False,
+            input_addon=lambda: self.include.render(self.bar.editing), prepare_prompt=self.include.prepare,
         )
         self._client: Any = None
 
@@ -121,6 +130,7 @@ class AgentsUI:
 
     async def _mode_changed(self) -> None:
         self.chat.agent_id = self._chat_agent()
+        self.include.set_visible(self.bar.editing)
 
     async def _select_agent(self, agent_id: str | None) -> None:
         if not agent_id or agent_id == self.agent_id:
@@ -132,6 +142,11 @@ class AgentsUI:
         self._remember()
         await self.chat._on_session_changed(session_for(agent_id))
         self._open_inspector(keep_open=True)
+
+    async def _definition_file(self) -> tuple[str, str] | None:
+        name = self.agent_id
+        text = await definition_text(self.api_client, "agents", name, self.agent_text) if name else None
+        return (f"The current agents/{name}.md", text) if text else None
 
     def _open_inspector(self, keep_open: bool = False) -> None:
         """The ◉ button toggles the inspector; choosing an agent only opens it."""

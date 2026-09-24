@@ -176,3 +176,39 @@ def test_mode_bar_chat_agent_follows_the_mode():
     agents = ModeBar(None, run_selectable=False, state={"mode": "run"})
     assert agents.chat_agent is None  # the view talks to the edited agent itself
     assert ModeBar(None, state={"mode": "bogus"}).mode == "run"
+
+
+def test_include_box_sends_the_file_once_and_only_when_shown():
+    import asyncio
+
+    from visual_agent_forge.frontend.components.definition_files import IncludeBox, definition_text
+
+    class Box:
+        def __init__(self, value, visible=True):
+            self.value, self.visible = value, visible
+
+        def set_value(self, value):
+            self.value = value
+
+    class Files:
+        async def download_as_text(self, kind, filename):
+            return (f"saved {kind}/{filename}", None) if filename == "mail.md" else (None, "404")
+
+    class Api:
+        files = Files()
+
+    async def load():
+        return "The current tasks/mail.md", await definition_text(Api(), "tasks", "mail", lambda n: None)
+
+    include = IncludeBox("Include task file", "task file", load)
+    include.box = Box(True)
+    prompt = asyncio.run(include.prepare("Review it."))
+    assert prompt == "Review it.\n\nThe current tasks/mail.md:\n\n````markdown\nsaved tasks/mail.md\n````\n"
+    assert include.box.value is False  # unticked: the history keeps it
+    assert asyncio.run(include.prepare("Again.")) == "Again."
+    # Hidden in Run mode: the agent under test never gets its own file
+    include.box = Box(True, visible=False)
+    assert asyncio.run(include.prepare("Hi.")) == "Hi."
+    # The inspector's text (unsaved edits) wins over the saved file
+    assert asyncio.run(definition_text(Api(), "tasks", "mail", lambda n: "edited")) == "edited"
+    assert asyncio.run(definition_text(Api(), "tasks", "other", None)) is None

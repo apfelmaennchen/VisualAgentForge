@@ -19,13 +19,14 @@ from nicegui import ui
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
+    IncludeBox,
     add_button,
     definition_slug,
     is_own_event,
 )
 from visual_agent_forge.frontend.components.builder import BUILDER, ModeBar
 from visual_agent_forge.frontend.components.event_bus import bus
-from visual_agent_forge.frontend.components.skill_inspector import with_skill
+from visual_agent_forge.frontend.components.skill_inspector import skill_title
 
 def session_for(skill: str | None) -> str:
     return f"skill-{definition_slug(skill)}" if skill else "skill-new"
@@ -53,12 +54,12 @@ class SkillsUI:
         self.on_skill_change = on_skill_change
         self.skill_text = skill_text
         self.skill_select: ui.select | None = None
-        self.include_box: ui.checkbox | None = None
+        self.include = IncludeBox("Include SKILL.md", "SKILL.md", self._skill_file)
         self._pending: list[str] = []  # new skills not saved yet
         self.chat = ChatUI(
             api_client=api_client, job_store=job_store, agent_id=self.bar.chat_agent or BUILDER,
             session_id=session_for(skill), header=self._header, fixed=True,
-            input_addon=self._input_addon, prepare_prompt=self._with_skill,
+            input_addon=lambda: self.include.render(self.bar.editing), prepare_prompt=self.include.prepare,
             task_button=False,
         )
         self._client: Any = None
@@ -100,25 +101,16 @@ class SkillsUI:
 
     async def _mode_changed(self) -> None:
         self.chat.agent_id = self.bar.chat_agent or BUILDER
+        self.include.set_visible(self.bar.editing)
 
-    def _input_addon(self) -> None:
-        self.include_box = ui.checkbox("Include SKILL.md").props("dense").classes(
-            "text-xs text-slate-600 flex-none"
-        ).tooltip("Send the skill as it is in the inspector (also unsaved edits) with this "
-                  "message, e.g. for a review. Unticks itself after sending.")
-
-    async def _with_skill(self, prompt: str) -> str:
-        if not (self.include_box and self.include_box.value and self.skill):
-            return prompt
-        self.include_box.set_value(False)  # once: the history keeps it
+    async def _skill_file(self) -> tuple[str, str] | None:
+        if not self.skill:
+            return None
         text = self.skill_text(self.skill) if self.skill_text else None
         if text is None:
             skill_file, _ = await self.api_client.skills.get_file(self.skill)
             text = skill_file.content if skill_file else None
-        if not text:
-            ui.notify(f"'{self.skill}' has no SKILL.md yet.", color="warning")
-            return prompt
-        return with_skill(prompt, self.skill, text)
+        return (skill_title(self.skill), text) if text else None
 
     async def _load_skills(self) -> list[str]:
         skills, err = await self.api_client.skills.fetch_infos()

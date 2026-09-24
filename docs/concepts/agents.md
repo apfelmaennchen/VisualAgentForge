@@ -41,7 +41,11 @@ Files live in `agents/`; the file name without `.md` is the agent's name.
 3. **→ Agent inspector** under such an answer takes the file into the
    inspector; it replaces the content there, nothing is saved yet. *Save*
    writes `agents/<name>.md`; a new agent becomes the chosen one, so you
-   can try it right away.
+   can try it right away. For a review or the next round, tick **Include
+   agent file** in the input bar (Edit only): the message carries the file
+   as it is in the inspector, unsaved edits included, and the box unticks
+   itself after sending. In Run the box is hidden: the agent under test
+   does not get its own file.
 4. Each agent has its own chat session (`agent-<name>`).
 
 The same button appears under answers with an agent file in every chat;

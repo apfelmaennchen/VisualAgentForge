@@ -52,6 +52,13 @@ class TaskInspectorEditor:
         self._notes: ui.label | None = None
         self.exists = False
 
+    def text_of(self, task_id: str) -> str | None:
+        """The text shown for `task_id`, with unsaved edits; None if the
+        inspector shows something else (also after another inspector replaced it)."""
+        if self.card is None or getattr(self.card, "is_deleted", False) or self.current_task_id != task_id:
+            return None
+        return self.card.get_full_content()
+
     async def render(self, task_id: str, content: str | None = None) -> None:
         """Opens tasks/<task_id>.md; `content` (a task file taken over from a
         chat answer) replaces its text without saving it, also for a task

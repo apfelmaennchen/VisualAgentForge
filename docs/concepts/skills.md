@@ -90,7 +90,8 @@ project skill with the same name replaces a built-in one.
 6. For a review or the next round, tick **Include SKILL.md** in the input
    bar: the message then carries the skill as it is in the inspector,
    unsaved edits included. The box unticks itself after sending (the chat
-   history keeps the text).
+   history keeps the text). It is there in Edit only; in Run the agent
+   trying the skill does not get it pasted in.
 
 The button appears under every chat answer that contains a SKILL.md, also
 in the Workbench. A built-in skill opened in the inspector is saved as a

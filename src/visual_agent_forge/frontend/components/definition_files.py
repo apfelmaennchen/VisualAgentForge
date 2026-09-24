@@ -12,7 +12,7 @@ tab (``client``) reload their selectors.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
 
 from nicegui import ui
@@ -198,3 +198,55 @@ def add_button(tooltip: str) -> ui.button:
     """Blue 'new' button for a select's append slot. Attach the handler
     with .on("click.stop", ...) so the dropdown stays closed."""
     return ui.button(icon="add_circle").props("flat round dense color=primary size=sm").tooltip(tooltip)
+
+
+def with_definition(prompt: str, title: str, text: str) -> str:
+    """The prompt with a definition file appended, e.g. for a review. Four
+    backticks: the file's own code blocks do not end the block."""
+    return f"{prompt}\n\n{title}:\n\n````markdown\n{text.rstrip()}\n````\n"
+
+
+async def definition_text(api_client: Any, kind: str, name: str, shown: Callable[[str], str | None] | None) -> str | None:
+    """The file as the inspector shows it (with unsaved edits), else as saved."""
+    text = shown(name) if shown else None
+    if text is None:
+        saved, err = await api_client.files.download_as_text(kind, f"{name}.md")
+        text = None if err else saved
+    return text or None
+
+
+class IncludeBox:
+    """'Include …' beside the chat input of the Agents, Tasks and Skills
+    views: sends the edited file along with the next message, for the
+    builder in Edit mode. Hidden in Run mode, where the agent under test
+    must not see its own definition."""
+
+    def __init__(self, label: str, what: str, load: Callable[[], Awaitable[tuple[str, str] | None]]):
+        """`load()` returns (title, text) of the file or None if there is none."""
+        self.label = label
+        self.what = what
+        self.load = load
+        self.box: ui.checkbox | None = None
+
+    def render(self, visible: bool) -> None:
+        self.box = ui.checkbox(self.label).props("dense").classes("text-xs text-slate-600 flex-none").tooltip(
+            f"Send the {self.what} as it is in the inspector (also unsaved edits) with this message, "
+            "e.g. for a review. Unticks itself after sending."
+        )
+        self.set_visible(visible)
+
+    def set_visible(self, visible: bool) -> None:
+        if self.box:
+            self.box.set_visibility(visible)
+            if not visible:
+                self.box.set_value(False)
+
+    async def prepare(self, prompt: str) -> str:
+        if not (self.box and self.box.value and self.box.visible):
+            return prompt
+        self.box.set_value(False)  # once: the history keeps it
+        found = await self.load()
+        if not found:
+            ui.notify(f"There is no {self.what} to include yet.", color="warning")
+            return prompt
+        return with_definition(prompt, *found)
