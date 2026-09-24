@@ -4,9 +4,26 @@ version = "0.1.0"
 description = "Local-first AI co-worker for repeatable knowledge work: agents, tasks, skills and flows as Markdown files, running on Ollama"
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE.txt"]
+authors = [{ name = "Stefan Förster", email = "sof@gmx.de" }]
+keywords = ["ollama", "llm", "agents", "local-first", "workflow", "rag", "nicegui", "fastapi"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Office/Business",
+]
 dependencies = [
     "ddgs>=9.14.4",
-    "dotenv>=0.9.9",
     "fastapi>=0.141.1",
     "httpx>=0.28.1",
     "jinja2>=3.1.6",
@@ -18,9 +35,9 @@ dependencies = [
     "ollama>=0.6.2",
     "openpyxl>=3.1.5",
     "pandas>=3.0.3",
-    "pandas-stubs~=3.0.3",
     "pydantic>=2.12.5",
     "pydantic-settings>=2.15.0",
+    "python-dotenv>=1.2.2",
     "pymupdf>=1.28.2",
     "pymupdf4llm>=1.28.2",
     "pyyaml>=6.0.3",
@@ -30,11 +47,18 @@ dependencies = [
     "sqlalchemy>=2.0.52",
     "sqlite-vec>=0.1.9",
     "trafilatura>=2.1.0",
-    "typing-extensions>=4.16.0",
     "uvicorn>=0.51.0",
     "xlrd>=2.0.2",
 ]
 
+[project.urls]
+Homepage = "https://github.com/apfelmaennchen/VisualAgentForge"
+Documentation = "https://github.com/apfelmaennchen/VisualAgentForge/tree/main/docs"
+Issues = "https://github.com/apfelmaennchen/VisualAgentForge/issues"
+
+[project.scripts]
+visual-agent-forge = "visual_agent_forge.launcher:main"
+vaf = "visual_agent_forge.cli:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -46,16 +70,15 @@ known_first_party = ["visual_agent_forge"]
 [tool.deptry.package_module_name_map]
 "pyyaml" = "yaml"
 "markdown-it-py" = "markdown_it"
-"ruamel-yaml" = "ruamel"  # <--- Added mapping
+"ruamel-yaml" = "ruamel"
+"python-dotenv" = "dotenv"
 
 [tool.deptry.per_rule_ignores]
+# pandas reads spreadsheets with them (engines, never imported directly)
 DEP002 = [
     "openpyxl",
     "xlrd",
     "odfpy",
-    "uvicorn",
-    "pandas-stubs",
-    "typing-extensions",
 ]
 
 [tool.uv]
@@ -75,11 +98,8 @@ packages = ["src/visual_agent_forge"]
 
 [dependency-groups]
 dev = [
+    "pandas-stubs~=3.0.3",
     "pytest>=9.1.1",
 ]
-
-[project.scripts]
-visual-agent-forge = "visual_agent_forge.launcher:main"
-vaf = "visual_agent_forge.cli:main"
 
 
