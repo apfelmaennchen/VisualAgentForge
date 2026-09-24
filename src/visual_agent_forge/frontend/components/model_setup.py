@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from nicegui import background_tasks, ui
 
+from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge import setup_check
 from visual_agent_forge.setup_check import RequiredModel, SetupStatus
 
@@ -49,14 +50,17 @@ class ModelPuller:
 
     async def _pull(self, name: str) -> None:
         state = self.states[name]
+        logger.info(f"Model pull started: {name}.")
         try:
             async for progress in setup_check.pull_async(name):
                 state.status = progress.status
                 if progress.fraction is not None:
                     state.fraction, state.total = progress.fraction, progress.total
             state.done = True
+            logger.info(f"Model pull finished: {name}.")
         except Exception as exc:  # shown in the banner; the user can retry
             state.error = str(exc)
+            logger.warning(f"Model pull failed: {name}: {exc}")
 
 
 puller = ModelPuller()

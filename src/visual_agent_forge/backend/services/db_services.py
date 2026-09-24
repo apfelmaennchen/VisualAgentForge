@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from visual_agent_forge.schemas.jobs import JOB_STARTED
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.models.chat import SessionMessage
+from visual_agent_forge.backend.models import AgentJob, SessionMemoryModel, SessionMessage, SessionTurn
 from visual_agent_forge.backend.schemas.telemetry import TurnTelemetry
 
 
@@ -336,17 +336,6 @@ def save_turn_history(
     complete_turn_history(db, turn_id, final_steps, telemetry)
 
 
-import logging
-
-# Importiere hier deine entsprechenden Models
-from visual_agent_forge.backend.models import (
-    AgentJob,
-    SessionMemoryModel,
-    SessionMessage,
-    SessionTurn,
-)
-
-logger = logging.getLogger(__name__)
 
 
 def clear_session_history(
@@ -415,6 +404,8 @@ def clear_session_history(
         )
 
     db.commit()
+    logger.info(f"Session '{session_id}' deleted ({deleted_count} turns, "
+                f"{len(matching_session_ids) - 1} sub-sessions).")
 
     # 6. Cleanup physical file workbench directories
     if workbench_root and workbench_root.exists():

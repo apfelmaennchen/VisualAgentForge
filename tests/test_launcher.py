@@ -37,3 +37,8 @@ def test_a_failing_server_exits_with_its_code(monkeypatch, capsys):
     with pytest.raises(SystemExit) as stop:
         launcher.main()
     assert stop.value.code == 1 and "exit code 1" in capsys.readouterr().err
+
+
+def test_no_access_log(monkeypatch):
+    # The UI polls every few seconds; a line per request buried VAF's own log lines
+    assert "--no-access-log" in launcher.uvicorn_command()

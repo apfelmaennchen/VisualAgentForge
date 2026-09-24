@@ -37,8 +37,13 @@ Newest first. Details are in the pages above and in the git log.
 **2026-09-24**
 - Log: jobs (start, end), every tool call, flow run starts and indexing
   runs (start, each file, summary) are logged at level Info; before, the
-  log showed hardly more than the server start. Fixed on the way:
-  `vaf knowledge reindex` failed since the knowledge review.
+  log showed hardly more than the server start. Also: review answers
+  (yes/no only), pause/resume/restart/cancel of flow runs, saved and
+  deleted definitions and knowledge files, deleted sessions, Ollama
+  coming and going, model pulls; refused tool accesses as warnings. No
+  content in the log, and no line per HTTP request any more. Fixed on the
+  way: `vaf knowledge reindex` failed since the knowledge review; session
+  functions logged to a logger that never reached the log file.
 - Tool limits: `max_tool_turns` now counts the rounds with tool calls (it
   counted the answer too, so `max_tool_turns: 1` allowed no tool at all,
   and an agent file without the field got 1 instead of the default 10).

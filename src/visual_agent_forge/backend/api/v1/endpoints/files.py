@@ -18,6 +18,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 
+from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.forge.tools.path_resolver import session_dir
 from visual_agent_forge.backend.schemas.files import FileType, UploadResponse
@@ -57,6 +58,14 @@ def _get_target_file_path(
     if not target_path.is_relative_to(base_dir):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Path traversal detected.")
     return target_path, Path(project.path).resolve()
+
+
+def _log_change(file_type: FileType, project: ProjectContext, path: Path, action: str) -> None:
+    """Agents, tasks, flows and skills: which file changed when (git has
+    the change itself). Work files of sessions are content, not logged."""
+    if file_type != FileType.WORKBENCH:
+        relative = path.relative_to(Path(project.path).resolve()).as_posix()
+        logger.info(f"{relative} {action} ({project.slug}).")
 
 
 def _validate_extension(file_type: FileType, filename: str) -> None:
@@ -189,6 +198,7 @@ async def update_file_content(
 
     target_path.parent.mkdir(parents=True, exist_ok=True)
 
+    existed = target_path.exists()
     try:
         target_path.write_text(content, encoding="utf-8")
     except Exception as e:
@@ -196,6 +206,7 @@ async def update_file_content(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to update file: {str(e)}",
         )
+    _log_change(file_type, project, target_path, "saved" if existed else "created")
 
     return UploadResponse(
         filename=actual_filename,
@@ -240,5 +251,6 @@ async def delete_file(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to delete file: {str(e)}",
         )
+    _log_change(file_type, project, target_path, "deleted")
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

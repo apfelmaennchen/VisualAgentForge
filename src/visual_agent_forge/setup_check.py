@@ -106,15 +106,32 @@ def _tag_names(payload: dict) -> list[str]:
     return [m.get("model") or m.get("name") for m in payload.get("models", []) if isinstance(m, dict)]
 
 
+# Last known state, so the log gets one line per change, not one per check
+_last_reachable: bool | None = None
+
+
+def _note(status: SetupStatus) -> SetupStatus:
+    global _last_reachable
+    if status.reachable != _last_reachable:
+        from visual_agent_forge.backend.core.logger import logger
+
+        if status.reachable:
+            logger.info(f"Ollama reachable at {status.ollama_url}.")
+        else:
+            logger.warning(status.error or f"Ollama does not answer at {status.ollama_url}.")
+        _last_reachable = status.reachable
+    return status
+
+
 def check(client: httpx.Client | None = None) -> SetupStatus:
     own = client is None
     client = client or httpx.Client(timeout=CHECK_TIMEOUT)
     try:
         response = client.get(f"{settings.OLLAMA_URL}/api/tags")
         response.raise_for_status()
-        return _status(True, _tag_names(response.json()), None)
+        return _note(_status(True, _tag_names(response.json()), None))
     except (httpx.HTTPError, ValueError) as exc:
-        return _status(False, [], f"Ollama does not answer at {settings.OLLAMA_URL} ({exc}).")
+        return _note(_status(False, [], f"Ollama does not answer at {settings.OLLAMA_URL} ({exc})."))
     finally:
         if own:
             client.close()
@@ -126,9 +143,9 @@ async def check_async(client: httpx.AsyncClient | None = None) -> SetupStatus:
     try:
         response = await client.get(f"{settings.OLLAMA_URL}/api/tags")
         response.raise_for_status()
-        return _status(True, _tag_names(response.json()), None)
+        return _note(_status(True, _tag_names(response.json()), None))
     except (httpx.HTTPError, ValueError) as exc:
-        return _status(False, [], f"Ollama does not answer at {settings.OLLAMA_URL} ({exc}).")
+        return _note(_status(False, [], f"Ollama does not answer at {settings.OLLAMA_URL} ({exc})."))
     finally:
         if own:
             await client.aclose()

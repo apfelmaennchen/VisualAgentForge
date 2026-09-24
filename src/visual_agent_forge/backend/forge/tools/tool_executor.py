@@ -127,7 +127,10 @@ class ToolExecutor:
         # the full record is in the tool_calls table, see `vaf tool-calls`)
         job = (execution_context or {}).get("_job_id") or self.context.get("_job_id")
         outcome = "error: " + str(result)[:160].replace("\n", " ") if result.is_error else "ok"
-        logger.info(f"Tool {tool_name}{f' ({job})' if job else ''}: {outcome} ({duration:.2f} s)")
+        if record.get("blocked"):
+            logger.warning(f"Tool {tool_name}{f' ({job})' if job else ''}: blocked: {str(result)[:200]}")
+        else:
+            logger.info(f"Tool {tool_name}{f' ({job})' if job else ''}: {outcome} ({duration:.2f} s)")
         log = (execution_context or {}).get(TOOL_LOG_KEY) or self.context.get(TOOL_LOG_KEY)
         if log is not None:
             try:
@@ -251,6 +254,11 @@ class ToolExecutor:
 
         except ValidationError as ve:
             return _invalid_arguments(tool_name, ve)
+        except PermissionError as e:
+            # A path outside the session, a private host, a secret for the
+            # wrong host: refused by the safety rules, worth a warning
+            record["blocked"] = True
+            return ToolResult.error(f"Execution error in tool '{tool_name}': {e!s}")
         except Exception as e:
             return ToolResult.error(f"Execution error in tool '{tool_name}': {e!s}")
 

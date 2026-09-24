@@ -200,6 +200,7 @@ class FlowRunManager:
                 f"Cannot resume a run with status '{run.status.value}'."
             )
         flow_config = await self._load_flow(project, run.flow_id)
+        logger.info(f"Flow run '{execution_id}' resumed ({project.slug}).")
         await self._launch(project, run, flow_config)
         return run
 
@@ -226,6 +227,7 @@ class FlowRunManager:
 
         run.top_level_steps = step_ids
         run.purge_from(index)
+        logger.info(f"Flow run '{execution_id}' restarted from step '{step_ids[index]}' ({project.slug}).")
         await self._launch(project, run, flow_config)
         return run
 
@@ -247,6 +249,11 @@ class FlowRunManager:
 
         state.result = answer
         state.status = StepRunStatus.COMPLETED
+        # Yes/no answers only: text fields can be private (the run keeps them)
+        decisions = ", ".join(f"{k}={v}" for k, v in answer.items() if isinstance(v, bool)) \
+            if isinstance(answer, dict) else ""
+        logger.info(f"Flow run '{execution_id}': input for step '{request.path}' given"
+                    + (f" ({decisions})" if decisions else "") + ".")
         state.finished_at = utc_now()
         flow_config = await self._load_flow(project, run.flow_id)
         await self._launch(project, run, flow_config)
@@ -259,15 +266,18 @@ class FlowRunManager:
             raise FlowRunConflict("Cancel the run before deleting it.")
         if not await asyncio.to_thread(repo.delete_run, project.db_path, execution_id):
             raise FlowRunNotFound(execution_id)
+        logger.info(f"Flow run '{execution_id}' deleted from the run history ({project.slug}).")
 
     def request_pause(self, project: ProjectContext, execution_id: str) -> FlowRunState:
         active = self._active_run(project, execution_id)
         if not active:
             raise FlowRunConflict("Only running flows can be paused.")
         active.pause_requested = True
+        logger.info(f"Flow run '{execution_id}': pause requested.")
         return active.run
 
     async def cancel(self, project: ProjectContext, execution_id: str) -> FlowRunState:
+        logger.info(f"Flow run '{execution_id}': cancel requested ({project.slug}).")
         active = self._active_run(project, execution_id)
         if active and active.task:
             active.task.cancel()

@@ -465,4 +465,4 @@ if __name__ in {"__main__", "__mp_main__"}:
 
     # Development entry point; the launcher (`visual-agent-forge`) is the normal one
     uvicorn.run("visual_agent_forge.frontend.main:app", host="127.0.0.1", port=api_port(),
-                reload=True, reload_dirs=[str(PACKAGE_DIR)])
+                reload=True, reload_dirs=[str(PACKAGE_DIR)], access_log=False)

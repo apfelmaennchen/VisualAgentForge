@@ -131,12 +131,25 @@ It refreshes every few seconds (Ollama every 30 seconds).
 seconds and keeps the newest in view. Useful when a job fails or a model
 does not answer — and to attach to a bug report.
 
-At level *Info* the log shows what VAF does, one line each: jobs starting
-and ending (agent, session, duration, number of tool calls), every tool
-call (tool, ok or the error, duration), flow runs starting and ending,
-and indexing runs (start, each indexed file with its chunks, a summary,
-the model's real tokens per chunk). Tool arguments and results stay out
-of the log, they can be private; `vaf tool-calls` shows them.
+At level *Info* the log shows what VAF does, one line each:
+
+- jobs starting and ending (agent, session, duration, number of tool
+  calls), every tool call (tool, ok or the error, duration), tool
+  approvals waiting and decided;
+- flow runs: start, end, a review step waiting and answered (yes/no fields
+  only), pause, resume, restart, cancel, deleting a run;
+- agents, tasks, flows and skills created, saved or deleted (which file,
+  not what changed: git shows that), knowledge files and folders uploaded,
+  created or deleted, indexing runs (start, each file, a summary, the
+  model's real tokens per chunk), sessions deleted, new projects;
+- Ollama becoming reachable or not (once per change), model pulls.
+
+*Warning* also shows accesses the safety rules refused: a tool asking for
+a path outside its session, a private host, a secret for the wrong host.
+Content (prompts, answers, tool arguments and results, review texts)
+stays out of the log, it is in the project's database; `vaf tool-calls`
+shows the tool calls. The server logs no line per HTTP request (the UI
+polls every few seconds).
 
 ## Choosing models
 

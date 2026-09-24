@@ -253,7 +253,8 @@ steps:
 """
 
 
-def test_hitl_waits_validates_and_continues(env):
+def test_hitl_waits_validates_and_continues(env, caplog):
+    caplog.set_level("INFO", logger="vaf")
     app, manager, echo, project = env
     (project.path / "flows" / "review.md").write_text(HITL_FLOW_MD, encoding="utf-8")
 
@@ -296,6 +297,9 @@ def test_hitl_waits_validates_and_continues(env):
     assert "route" not in waiting["steps"]
 
     assert resume.status_code == 409
+    # The answer is logged as a decision (yes/no fields), its text stays in the run
+    log = "\n".join(r.getMessage() for r in caplog.records if r.name == "vaf")
+    assert "input for step 'review' given (urgent=True)." in log and "Edited" not in log
     assert bad_choice.status_code == 422 and "approve" in bad_choice.json()["detail"]
     assert unknown.status_code == 422 and "oops" in unknown.json()["detail"]
     assert wrong_path.status_code == 409

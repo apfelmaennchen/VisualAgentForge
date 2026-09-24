@@ -244,6 +244,8 @@ def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, by
             result.replaced.append(rel)
         path.write_bytes(content)
         result.saved.append(rel)
+    if result.saved:
+        logger.info(f"Knowledge: uploaded {', '.join(result.saved)} ({project.slug}).")
     return result
 
 
@@ -265,6 +267,7 @@ def delete_file(project: ProjectContext, path: str) -> None:
     finally:
         db.close()
     target.unlink(missing_ok=True)
+    logger.info(f"Knowledge: deleted {relative} ({project.slug}).")
 
 
 def create_folder(project: ProjectContext, path: str) -> str:
@@ -276,6 +279,7 @@ def create_folder(project: ProjectContext, path: str) -> str:
     if target.exists():
         raise KnowledgePathError(f"'{'/'.join(parts)}' exists already.")
     target.mkdir(parents=True)
+    logger.info(f"Knowledge: created folder {'/'.join(parts)} ({project.slug}).")
     return "/".join(parts)
 
 
@@ -298,6 +302,7 @@ def delete_folder(project: ProjectContext, path: str) -> int:
     finally:
         db.close()
     shutil.rmtree(target)
+    logger.info(f"Knowledge: deleted folder {relative} with {len(forgotten)} indexed files ({project.slug}).")
     return len(forgotten)
 
 
