@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- README brought up to date (sub-flows, tool budget, offline knowledge
+  indexing, dashboard; the roadmap outlook). The sidebar, the API docs and
+  the dashboard now all show the installed package version (the sidebar
+  said v1.0.0, the API 0.0.1).
 - Flows: new step type `flow` runs another flow of the project as one step
   (its declared inputs mapped like a task's variables, its output as the
   result); a loop with `flow_ref` runs a flow per item (before, it silently

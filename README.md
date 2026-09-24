@@ -39,10 +39,21 @@ attachment and text, and decide.*
   review them, roll them back. The UI edits the same files and keeps your
   comments.
 - **Processes, not just chats.** A flow fixes the order of the work;
-  agents think and act inside the steps. Loops, conditions and review steps
-  where the run waits for you. Pause, step through, restart from any step.
+  agents think and act inside the steps. Loops, conditions, review steps
+  where the run waits for you, and sub-flows: build a flow once, call it
+  from others or once per item of a list. A failed item does not have to
+  sink the whole batch (`on_error: collect`). Pause, step through, restart
+  from any step.
+- **Agents that know when to stop.** A tool budget per agent: when it is
+  used up, the agent is told so and answers with what it has, instead of
+  looping on tool calls.
+- **Your documents, searchable, offline.** Drop files into `knowledge/`:
+  PDFs (scans via local OCR), Word files, Markdown and text. Indexing is
+  incremental and needs no download beyond your Ollama models; the
+  Knowledge view shows every file's status and lets you try searches.
 - **Traceable.** Every run is stored step by step: prompt, thinking, tool
-  calls, model, tokens and timing.
+  calls, model, tokens and timing. The dashboard shows what runs, what
+  waits for you and which models did the work.
 - **Private by default, cloud when you want it.** Ollama cloud models
   (`gpt-oss:120b-cloud` and friends) are off until a project allows them,
   and answers computed in the cloud are marked.
@@ -105,7 +116,7 @@ the header, the system prompt below.
 ---
 name: mail_assistant
 model: gemma4:12b
-max_tool_turns: 10
+max_tool_turns: 10          # tool rounds; then it answers with what it has
 tools: [imap_read_emails, smtp_send_email, knowledge_search]
 skills: [offer_writing]
 options:
@@ -119,8 +130,8 @@ You answer customer mails. Look up prices and terms in the knowledge base.
 | **Agents** `agents/*.md` | Model, options, system prompt, allowed tools and skills |
 | **Tasks** `tasks/*.md` | A prompt template with input variables, optional JSON schema for structured output |
 | **Skills** `skills/*/SKILL.md` | Know-how an agent loads when needed, e.g. "how to analyse a spreadsheet" |
-| **Flows** `flows/*.md` | Agent, script, loop, condition and review steps; card editor and live run view |
-| **Knowledge** `knowledge/` | Drop in files; VAF converts, chunks and indexes them for hybrid search (vector + full text) |
+| **Flows** `flows/*.md` | Agent, script, loop, condition, review and sub-flow steps; card editor and live run view |
+| **Knowledge** `knowledge/` | Drop in files; VAF converts, chunks and indexes them for hybrid search (vector + full text), per sub-folder |
 | **Sub-agents** | An agent hands a self-contained job to another agent, e.g. a vision model for a scan |
 
 A flow is a Markdown file too:
@@ -156,8 +167,21 @@ steps:
 ---
 ```
 
-Before a run starts, a check catches wrong agent/task names and unmapped
-variables, so no LLM time is wasted on a flow that would fail at step 5.
+Flows build on each other: a `flow` step runs another flow with its
+declared inputs, and a loop runs a flow once per item:
+
+```yaml
+  - id: offers
+    type: loop
+    over: "{{ steps.leads }}"
+    item_var: customer
+    flow_ref: write_offer          # the flow above, once per customer
+    on_error: collect              # a failed offer is reported, the others go on
+```
+
+Before a run starts, a check catches wrong agent, task and flow names and
+unmapped variables, so no LLM time is wasted on a flow that would fail at
+step 5.
 
 ### Tools
 
@@ -245,17 +269,24 @@ main agent local and let it hand one prompt to a cloud agent via
 
 ## Documentation
 
-[`docs/`](docs/README.md): [flows](docs/concepts/flows.md),
+[`docs/`](docs/README.md): [getting started](docs/getting-started.md),
+[agents](docs/concepts/agents.md), [tasks](docs/concepts/tasks.md),
+[skills](docs/concepts/skills.md), [flows](docs/concepts/flows.md),
+[knowledge](docs/concepts/knowledge.md),
 [tools and approvals](docs/concepts/tools.md),
 [the `vaf` command](docs/reference/cli.md),
 [configuration](docs/reference/configuration.md), and what changed recently.
+The same pages are built into VAF: agents can look things up in them
+(skill `vaf_help`), e.g. when you ask the assistant how to write a flow.
 
 ---
 
 ## Status and roadmap
 
-VAF is young (0.x) and moving fast. Coming next: a dashboard for jobs and
-runs, a UI for the knowledge base and a full audit trail. See
+VAF is young (0.x), moves fast and runs stable in daily use. Coming next:
+a full audit trail (which file versions, knowledge and tool calls led to a
+result), editing a failed step's inputs and retrying it, and flows that an
+agent drafts and you review before they run. See
 [`docs/plans/roadmap.md`](docs/plans/roadmap.md).
 
 **Under the hood:** FastAPI backend and NiceGUI frontend in one process,

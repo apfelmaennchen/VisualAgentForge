@@ -3,6 +3,7 @@ from typing import Any
 
 # Loads ~/.env and ~/VisualAgentForge/.env into the process environment
 # (see config.py) before anything else reads settings
+from visual_agent_forge import APP_VERSION
 from visual_agent_forge.config import settings
 
 settings.VAF_DIR.mkdir(parents=True, exist_ok=True)
@@ -85,7 +86,7 @@ async def lifespan(app: FastAPI):
     close_all_engines()
     logger.info("Visual Agent Forge Backend shutting down...")
 
-app = FastAPI(title="Visual Agent Forge API", version="0.0.1", lifespan=lifespan)
+app = FastAPI(title="Visual Agent Forge API", version=APP_VERSION, lifespan=lifespan)
 app.include_router(api_router, prefix="/api/v1")
 
 assets_dir = Path(__file__).resolve().parent / "assets"
@@ -282,7 +283,7 @@ async def main_dashboard():
 
             ui.separator()
 
-        ui.label('v1.0.0').classes('text-xs text-slate-400 text-center w-full')
+        ui.label(f'v{APP_VERSION}').classes('text-xs text-slate-400 text-center w-full')
 
     # Ollama down or configured models missing: a banner with Pull buttons.
     # Loaded after the page is shown (an unreachable Ollama host takes seconds).

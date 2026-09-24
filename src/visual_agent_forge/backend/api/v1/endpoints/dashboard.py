@@ -8,11 +8,11 @@ for a person and model usage of the current project.
 from __future__ import annotations
 
 import asyncio
-from importlib.metadata import PackageNotFoundError, version
 
 from fastapi import APIRouter, Query
 
 from visual_agent_forge import setup_check
+from visual_agent_forge import APP_VERSION
 from visual_agent_forge.config import settings
 
 from visual_agent_forge.backend.core.project_loader import CurrentProject
@@ -33,20 +33,13 @@ from visual_agent_forge.schemas.dashboard import (
 router = APIRouter()
 
 
-def _version() -> str:
-    try:
-        return version("visual-agent-forge")
-    except PackageNotFoundError:
-        return "dev"
-
-
 @router.get("/system", response_model=SystemInfo, summary="Ollama, models and project statistics")
 async def get_system(project: CurrentProject) -> SystemInfo:
     status, stats = await asyncio.gather(
         setup_check.check_async(), asyncio.to_thread(project_stats, project)
     )
     return SystemInfo(
-        version=_version(),
+        version=APP_VERSION,
         vaf_dir=str(settings.VAF_DIR),
         ollama=OllamaStatus(
             url=status.ollama_url,

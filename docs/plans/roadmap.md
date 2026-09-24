@@ -38,9 +38,10 @@ What is already there and sets VAF apart:
 - Flows with run state, pause/resume/restart, a card editor and a consistency
   check before any LLM time is spent.
 
-The gaps are less about features than about **operating and trusting** the
+The gaps were less about features than about **operating and trusting** the
 system: HITL, scheduled runs, an overview of what ran, a UI for the
-knowledge base, and a consistent, reviewed code base.
+knowledge base, and a consistent, reviewed code base. ✅ All of these are
+done; what is left for trust is the full audit trail (F).
 
 ---
 
