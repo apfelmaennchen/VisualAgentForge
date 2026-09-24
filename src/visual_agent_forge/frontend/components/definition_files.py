@@ -87,7 +87,7 @@ def flows_using(flows: Iterable[Any], kind: str, name: str) -> list[str]:
     ]
 
 
-def _notify_changed(kind: str, name: str, action: str) -> None:
+def notify_changed(kind: str, name: str, action: str) -> None:
     try:
         client = ui.context.client
     except RuntimeError:
@@ -135,7 +135,7 @@ async def create_definition(api_client: Any, kind: str, existing: Iterable[str])
         ui.notify(f"Could not create {kind}/{slug}.md: {err}", color="negative")
         return None
     ui.notify(f"Created {kind}/{slug}.md", color="positive")
-    _notify_changed(kind, slug, "created")
+    notify_changed(kind, slug, "created")
     return slug
 
 
@@ -181,7 +181,7 @@ async def delete_definition(api_client: Any, kind: str, name: str) -> bool:
         ui.notify(f"Could not delete {kind}/{name}.md: {err}", color="negative")
         return False
     ui.notify(f"Deleted {kind}/{name}.md", color="positive")
-    _notify_changed(kind, name, "deleted")
+    notify_changed(kind, name, "deleted")
     return True
 
 

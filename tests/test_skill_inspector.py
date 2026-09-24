@@ -1,0 +1,97 @@
+"""Skill inspector and Skills view logic: finding a SKILL.md in a chat
+answer, the text of a new skill, and the skill file API (no browser)."""
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from flow_helpers import make_project
+from visual_agent_forge.backend.api.v1.endpoints import skills as skills_endpoint
+from visual_agent_forge.backend.core.project_loader import get_current_project
+from visual_agent_forge.backend.core.skill_loader import SkillLoader
+from visual_agent_forge.config import settings
+from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument
+from visual_agent_forge.frontend.components.skill_inspector import extract_skill_md, new_skill_text, skill_name_of
+from visual_agent_forge.frontend.components.skills_ui import AGENT, session_for
+
+SKILL = "---\nname: weekly_report\ndescription: Writes the weekly report.\n---\n# Weekly report\n\n1. Read the sheet.\n"
+
+
+def test_bare_skill_md():
+    assert extract_skill_md(SKILL) == SKILL
+
+
+def test_fenced_skill_with_text_around_it():
+    answer = f"Here is the skill:\n\n```markdown\n{SKILL}```\n\nI added a step for the sheet."
+    assert extract_skill_md(answer) == SKILL
+
+
+def test_fenced_skill_that_contains_code_blocks():
+    body = SKILL + "\n```yaml\nkey: value\n```\n\nDone.\n"
+    for outer in ("````", "```"):
+        answer = f"Improved version:\n{outer}markdown\n{body}{outer}\nChanged the example."
+        extracted = extract_skill_md(answer)
+        assert extracted.endswith("Done.\n") and "key: value" in extracted, outer
+
+
+def test_no_skill_without_name_and_description():
+    assert extract_skill_md("Just an answer.") is None
+    assert extract_skill_md("---\ntitle: x\n---\ntext") is None
+    assert extract_skill_md("---\nname: x\n---\nno description") is None
+    assert extract_skill_md("a table\n\n---\n\nand a rule") is None
+
+
+def test_name_and_new_skill_text():
+    assert skill_name_of(SKILL) == "weekly_report"
+    text = new_skill_text("Weekly Report")
+    doc = FrontmatterDocument(text)
+    assert doc.get(["name"]) == "weekly_report" and doc.get(["tools"]) == []
+    assert "# Weekly Report" in doc.body
+
+
+def test_sessions_per_skill():
+    assert session_for("Weekly Report") == "skill-weekly_report"
+    assert session_for(None) == "skill-new"
+
+
+def test_skill_builder_template_uses_existing_skills_and_tools():
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map
+
+    doc = FrontmatterDocument((settings.TEMPLATES_DIR / "agents" / f"{AGENT}.md").read_text(encoding="utf-8"))
+    tools = get_all_tools_map()
+    assert all(t in tools for t in doc.get(["tools"]))
+    available = SkillLoader.get_available_skills(settings.TEMPLATES_DIR / "skills")
+    assert set(doc.get(["skills"])) <= set(available)
+
+
+def test_skill_file_api(tmp_path):
+    project = make_project(tmp_path)
+    (project.skills_dir / "tabular_file_operations").mkdir(parents=True)
+    (project.skills_dir / "tabular_file_operations" / "SKILL.md").write_text(
+        "---\nname: tabular_file_operations\ndescription: Tables.\n---\nSteps.\n", encoding="utf-8"
+    )
+    app = FastAPI()
+    app.include_router(skills_endpoint.router, prefix="/skills")
+    app.dependency_overrides[get_current_project] = lambda: project
+    client = TestClient(app)
+
+    own = client.get("/skills/tabular_file_operations/file").json()
+    assert own["file_path"] == "tabular_file_operations/SKILL.md" and not own["builtin"]
+    assert own["content"].startswith("---\nname: tabular_file_operations")
+    builtin = client.get("/skills/skill_authoring/file").json()
+    assert builtin["builtin"] and "Output format for the Skills view" in builtin["content"]
+    # A new skill "tabular" is not the existing "tabular_file_operations"
+    assert client.get("/skills/tabular/file").status_code == 404
+
+
+def test_unknown_tools_are_named():
+    from visual_agent_forge.frontend.components.skill_inspector import unknown_tools
+
+    assert unknown_tools(["knowledge_search", "tabular_read", "*"], ["knowledge_search"]) == ["tabular_read"]
+
+
+def test_skill_authoring_examples_name_real_tools():
+    from visual_agent_forge.backend.core.skill_loader import BUILTIN_SKILLS_DIR
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map
+
+    text = (BUILTIN_SKILLS_DIR / "skill_authoring" / "SKILL.md").read_text(encoding="utf-8")
+    assert all(t in get_all_tools_map() for t in ("analyze_tabular_file", "knowledge_search")) and "analyze_tabular_file" in text

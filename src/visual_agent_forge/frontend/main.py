@@ -39,12 +39,14 @@ from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
 from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
 from visual_agent_forge.frontend.components.task_inspector import TaskInspectorEditor
+from visual_agent_forge.frontend.components.skill_inspector import SkillInspectorEditor
+from visual_agent_forge.frontend.components.skills_ui import SkillsUI
 from visual_agent_forge.frontend.components.frontmatter_form import (
     FrontmatterForm,
 )
 
 # Views that use the inspector column for their own content
-VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge")
+VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills")
 
 # Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
 # API client and job/flow-run store per project
@@ -176,6 +178,17 @@ async def main_dashboard():
                 active_view["component"] = flow
                 flow.render()
                 await flow.initialize()
+            elif view_name == "skills":
+                project_id = bundle.project.id
+                skill = target.get("skill") or recall("skills", project_id)
+                skills_view = SkillsUI(
+                    api_client=api_client, job_store=bundle.job_store,
+                    skill=skill if isinstance(skill, str) else None,
+                    on_skill_change=lambda name, pid=project_id: remember("skills", pid, name),
+                )
+                active_view["component"] = skills_view
+                skills_view.render()
+                await skills_view.initialize()
             elif view_name == "knowledge":
                 knowledge = KnowledgeUI(api_client=api_client, side=inspector_panel)
                 active_view["component"] = knowledge
@@ -221,7 +234,9 @@ async def main_dashboard():
                     'flat align=left color=grey-9'
                 ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-                ui.button('Skills', icon='extension').props('flat align=left color=grey-9').classes(
+                ui.button('Skills', icon='extension', on_click=lambda: switch_view('skills')).props(
+                    'flat align=left color=grey-9'
+                ).classes(
                     'w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
                 ui.button('Knowledge', icon='menu_book', on_click=lambda: switch_view('knowledge')).props(
@@ -289,6 +304,9 @@ async def main_dashboard():
     task_editor = TaskInspectorEditor(
         container=inspector_panel, api_client=api_client, card_cls=FrontmatterForm
     )
+    skill_editor = SkillInspectorEditor(
+        container=inspector_panel, api_client=api_client, card_cls=FrontmatterForm
+    )
 
     # Initial view load
     await switch_view('dashboard')
@@ -311,6 +329,7 @@ async def main_dashboard():
             "task_config": data.get("task_id"),
             "flow_config": data.get("flow_id"),
             "flow_result": data.get("execution_id"),
+            "skill_config": data.get("skill_id"),
         }.get(mode, data.get("agent_id", "default_agent"))
         auto = bool(data.get("auto"))
 
@@ -322,7 +341,7 @@ async def main_dashboard():
                 if data.get("on_skipped"):
                     data["on_skipped"]()
                 return
-        elif inspector_panel.visible and inspector_state.get("open") == (mode, target):
+        elif inspector_panel.visible and inspector_state.get("open") == (mode, target) and "content" not in data:
             # Same file already open -> toggle close; otherwise load it
             inspector_panel.set_visibility(False)
             inspector_state["open"] = None
@@ -333,6 +352,9 @@ async def main_dashboard():
             await data["controller"].render_inspector(inspector_panel, FrontmatterForm)
         elif mode == "task_config" and target:
             await task_editor.render(task_id=target)
+        elif mode == "skill_config" and target:
+            # "content": a SKILL.md taken over from a chat answer
+            await skill_editor.render(skill_id=target, content=data.get("content"))
         else:
             await agent_editor.render(agent_id=target)
         inspector_state["open"] = (mode, target)

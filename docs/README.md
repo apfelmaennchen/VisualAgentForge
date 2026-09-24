@@ -12,6 +12,7 @@ developer's.
 | **Concepts** | |
 | [Flows](concepts/flows.md): steps, templates, declared inputs, review steps, runs | written |
 | [Tools](concepts/tools.md): the tools, approvals, safety rules, sub-agents | written |
+| [Skills](concepts/skills.md): procedures agents load, the Skills view and skill inspector | written |
 | [Knowledge](concepts/knowledge.md): documents for the agents, indexing, search, the Knowledge view | written |
 | Projects, agents, tasks, skills | planned |
 | **Reference** | |
@@ -32,6 +33,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- **Skills view**: write skills with the assistant `skill_builder` (created
+  in the project on first use; its own session per skill), take a SKILL.md
+  from any chat answer into the new **skill inspector** with one click and
+  save it there. New built-in skill `skill_authoring`. See
+  [skills](concepts/skills.md).
 - Flows: a flow or run without a result no longer leaves the result of the
   previously shown run in the inspector.
 - Skill picker in the agent inspector (🧩 in the *Skills* field): project

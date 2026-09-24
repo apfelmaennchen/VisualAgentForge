@@ -11,6 +11,7 @@ from visual_agent_forge.frontend.components.chat_ui.file_staging import FileStag
 from visual_agent_forge.frontend.components.approval_card import ApprovalCard
 from visual_agent_forge.schemas.models import is_cloud_model
 from visual_agent_forge.frontend.components.chat_ui.render_message_step import render_message_step
+from visual_agent_forge.frontend.components.skill_inspector import extract_skill_md, skill_name_of
 from visual_agent_forge.frontend.components.chat_ui.render_telemetry import render_extended_telemetry
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
@@ -34,15 +35,21 @@ class ChatUI:
         agent_id: str = "default_agent",
         session_id: str = "default_session",
         on_session_change: Callable[[str], None] | None = None,
+        header: Callable[[], None] | None = None,
+        fixed: bool = False,
     ):
         """`on_session_change` is told the session shown (e.g. to open it
-        again next time)."""
+        again next time). A detail view (e.g. Skills) passes `fixed=True`:
+        it chooses session and agent itself, the chat hides their selectors
+        and shows `header` (drawn into the top bar) instead."""
         self.api_client: BackendApiClient = api_client
         self.job_store: SessionJobStore = job_store
         self.app = app_instance
         self.agent_id = agent_id
         self.session_id = session_id
         self.on_session_change = on_session_change
+        self.header = header
+        self.fixed = fixed
 
         self.messages: list[dict[str, Any]] = []
 
@@ -180,6 +187,11 @@ class ChatUI:
 
         bus.emit("open_inspector", event_data)
 
+    def _take_skill(self, skill_md: str) -> None:
+        bus.emit("open_inspector", {
+            "mode": "skill_config", "skill_id": skill_name_of(skill_md), "content": skill_md,
+        })
+
     def _emit_edit_agent(self) -> None:
         self._emit_inspector_event(mode="agent_config")
 
@@ -276,6 +288,8 @@ class ChatUI:
                 self.agent_select.update()
 
     async def fetch_available_sessions(self) -> None:
+        if self.fixed:
+            return  # the detail view chose the session, e.g. a new skill's
         sessions, err = await self.api_client.sessions.fetch_available()
         if err:
             ui.notify(f"⚠️ Session error: {err}", color="warning")
@@ -439,8 +453,17 @@ class ChatUI:
                                     "w-full min-w-0 text-sm leading-relaxed "
                                     "text-slate-800 break-words whitespace-pre-wrap overflow-wrap-anywhere"
                                 )
+                                skill_md = extract_skill_md(content)
+                                if skill_md:
+                                    ui.button(
+                                        "Skill inspector", icon="east",
+                                        on_click=lambda text=skill_md: self._take_skill(text),
+                                    ).props("dense flat no-caps color=primary").classes("self-end").tooltip(
+                                        "Open this SKILL.md in the skill inspector (replaces its "
+                                        "content; nothing is saved until you click Save)"
+                                    )
 
-                        if telemetry and status == "completed":
+                        if telemetry and status == "completed" and "phases" in telemetry:
                             # Unfinished turns only carry their job's ids
                             render_extended_telemetry(telemetry)
 
@@ -735,6 +758,8 @@ class ChatUI:
                 "w-full items-center bg-slate-100 p-2 rounded-lg "
                 "border border-slate-200 gap-2 shadow-xs flex-none flex-nowrap"
             ):
+                if self.header:
+                    self.header()
                 # SESSION SELECT
                 self.session_select = (
                     ui.select(
@@ -783,6 +808,9 @@ class ChatUI:
                         .on("click.stop", self._emit_edit_agent)
                     )
                     add_button("New agent").on("click.stop", self._create_agent)
+                if self.fixed:
+                    self.session_select.set_visibility(False)
+                    self.agent_select.set_visibility(False)
 
                 # MEDIA PLAYER CONTROL BOX (Stop Button)
                 with ui.row().classes(

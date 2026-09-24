@@ -30,3 +30,13 @@ class SkillSummaryListResponse(BaseModel):
 def preview(instructions: str) -> str:
     text = (instructions or "").strip()
     return text if len(text) <= PREVIEW_CHARS else text[:PREVIEW_CHARS].rstrip() + " …"
+
+
+class SkillFile(BaseModel):
+    """A skill's SKILL.md as text, for the skill inspector."""
+
+    name: str
+    file_path: str = Field(..., description="SKILL.md, relative to the skills folder "
+                           "(for a built-in skill: inside VAF, not the project)")
+    builtin: bool = False
+    content: str

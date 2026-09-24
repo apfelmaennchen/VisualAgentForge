@@ -8,7 +8,7 @@ from visual_agent_forge.backend.core.project_loader import (
     CurrentProject,
 )
 from visual_agent_forge.backend.schemas.skills import SkillInfo
-from visual_agent_forge.schemas.skills import SkillSummary, SkillSummaryListResponse, preview
+from visual_agent_forge.schemas.skills import SkillFile, SkillSummary, SkillSummaryListResponse, preview
 
 router = APIRouter()
 
@@ -34,6 +34,24 @@ def get_available_skills(project: CurrentProject) -> SkillSummaryListResponse:
         )
         for skill in skills
     ])
+
+@router.get(
+    "/{skill_name}/file",
+    response_model=SkillFile,
+    summary="The SKILL.md of a skill as text",
+    description="For editing: project skills and built-in ones (a built-in skill is saved as a "
+    "project copy, which then replaces it).",
+)
+def get_skill_file(skill_name: str, project: CurrentProject) -> SkillFile:
+    skills_dir = Path(project.skills_dir)
+    skill = SkillLoader.get_skill_by_name(skill_name, skills_dir)
+    # Exact names only: a new skill "tab" must not open "tabular_file_operations"
+    if not skill or not SkillLoader.is_named(skill, skill_name):
+        raise HTTPException(status_code=404, detail=f"Skill '{skill_name}' not found")
+    path = SkillLoader.skill_folder(skill, skills_dir) / "SKILL.md"
+    return SkillFile(name=skill.name, file_path=skill.file_path, builtin=skill.builtin,
+                     content=path.read_text(encoding="utf-8"))
+
 
 @router.get(
     "/{skill_name}",

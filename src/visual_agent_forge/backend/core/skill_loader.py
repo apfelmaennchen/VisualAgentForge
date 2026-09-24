@@ -150,6 +150,11 @@ class SkillLoader:
         return {cls.normalize_str(skill.name), cls.normalize_str(Path(skill.file_path).parent.name)}
 
     @classmethod
+    def is_named(cls, skill: SkillInfo, name: str) -> bool:
+        """Exactly this skill (name or folder), not a prefix match."""
+        return cls.normalize_str(name) in cls._keys(skill)
+
+    @classmethod
     def get_skill_by_name(cls, skill_name: str, skills_dir: Path) -> SkillInfo | None:
         """Exact match on name or folder; otherwise a prefix match if exactly
         one skill fits (so "tabular" finds "tabular_file_operations", but

@@ -35,6 +35,7 @@ the user is running.
 | Overview of all pages, what changed recently | `README.md` |
 | Flows: steps, templates, inputs and the start form, review steps, conditions, loops, the result (`output`), sessions, restarting runs | `concepts/flows.md` |
 | The knowledge base: which files, upload/delete, folders, indexing (update, rebuild), file status, chunks, how the search works, the Knowledge view | `concepts/knowledge.md` |
+| Skills: what a skill is, SKILL.md fields, how agents load skills, the skill picker, writing skills in the Skills view with the assistant, the skill inspector, built-in skills | `concepts/skills.md` |
 | Tools in general: which tools exist, approvals, `auto_approve`, the tool call log and stopped turns, safety rules, files, sub-agents, images | `concepts/tools.md` |
 | One tool in detail: its parameters, approval rule, settings | `reference/tools.md` |
 | The `vaf` command: running flows from a terminal or cron, exit codes, `vaf setup`, `vaf tools`, `vaf tool-calls` | `reference/cli.md` |

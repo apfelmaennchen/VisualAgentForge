@@ -163,7 +163,10 @@ vaf knowledge reindex [--project P] [--folder F]
      built with another embeddings model.
 3. **Further UI elements** (collect here):
    - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
-   - Skill inspector, like the agent and task inspectors.
+   - ✅ Skill inspector, like the agent and task inspectors, and the Skills
+     view (assistant chat + "→ Skill inspector" under answers). Open: the
+     skill folder's other files (templates, reference material) in the
+     inspector, *Try the skill*, the same take-over for agents and tasks.
    - ✅ Tool picker with explanations in the agent inspector; tool categories in `@ollama_tool`.
    - ✅ Skill picker with descriptions, tags and an instructions preview.
    - ✅ Flow result in the inspector, `output:` in the flow file.
