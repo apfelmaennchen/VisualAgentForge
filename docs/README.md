@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-24**
+- Rufus thinks a little (`think: "low"`) and has a personality (warm,
+  curious, a light touch of humour). He is livelier on `gemma4:26b`: pull
+  it and set it as his model; he starts on the default model.
 - Workbench: type a name into *Session Context* to open that session or
   start a new one (e.g. `rufus`); session ids were only generated before.
 - Rufus answers without thinking (`think: false`) and with a shorter,

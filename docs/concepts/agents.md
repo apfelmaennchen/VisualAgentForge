@@ -52,10 +52,17 @@ keep it light, however long it gets). Any agent can have that:
 conversation is in the Workbench. You can also type `rufus` into the
 Workbench's *Session Context* field.
 
-**Thinking:** `think: false` under `options` switches a thinking model's
-reasoning off (Rufus has it: in conversation, qwen and gemma otherwise
-planned simple tool calls in circles). `true` brings it back for agents
-that need to reason, e.g. about a spreadsheet. His system prompt also tells him when to search
+Rufus is livelier on `gemma4:26b`: `ollama pull gemma4:26b`, then set
+`model: gemma4:26b` in his file (or pick it in the inspector). He starts on
+the default model (gemma4:12b), which every project has; there he is a bit
+drier. His prompt gives him a personality: warm, curious, a light touch of
+humour, his own view.
+
+**Thinking:** `think` under `options` sets how much a thinking model
+reasons before answering: `false` (off), `true`, or for gemma4 also
+`"low"` (Rufus: a little, no long deliberation; with more, models planned
+simple tool calls in circles). Models that only know on/off (e.g. qwen3)
+take `true`/`false`. His system prompt also tells him when to search
 the session history and when to read a turn in full. For "summarize our
 conversation" he calls the sub-agent `session_summarizer`, which reads
 the turns in its own context (a sub-agent reads its caller's session
