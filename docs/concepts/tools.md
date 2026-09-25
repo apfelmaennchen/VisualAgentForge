@@ -53,7 +53,8 @@ results. Both read only the agent's own session.
 The memory tools keep facts beyond a conversation, for the whole project:
 the user's name, preferences, lasting decisions are known in every later
 session. Shared facts every agent can read, private ones only the agent
-that stored them. `memory_delete_fact` forgets one (e.g. when the user asks
+that stored them. `memory_list_keys` shows the keys, `memory_retrieve_fact`
+reads one or several (up to 20) in one call. `memory_delete_fact` forgets one (e.g. when the user asks
 to). Deleting a session keeps them. What was said in a conversation is in
 its session history instead. (Facts stored per session by earlier
 versions are still read in that session.)

@@ -205,6 +205,23 @@ def test_facts_are_known_in_every_later_conversation(workbench):
     assert memory(memory_retrieve_fact, p, session="s9", key="user_name") == "Stefan"
 
 
+def test_several_facts_in_one_call(workbench):
+    p = workbench.project
+    memory(memory_store_fact, p, key="user_name", value="Stefan")
+    memory(memory_store_fact, p, key="user_city", value="Hamburg")
+    memory(memory_store_fact, p, key="answer_style", value="short", is_private=True)
+    both = memory(memory_retrieve_fact, p, key=["user_name", "answer_style", "pet"])
+    assert both == (
+        "[user_name]\nStefan\n\n[answer_style]\nshort\n\n"
+        "Nothing stored under: pet (memory_list_keys shows the stored keys)."
+    )
+    # Models also write a comma-separated string, or the list as JSON text
+    assert memory(memory_retrieve_fact, p, key="user_name, user_city").startswith("[user_name]\nStefan\n\n[user_city]")
+    assert "[user_city]\nHamburg" in memory(memory_retrieve_fact, p, key='["user_city", "user_name"]')
+    assert memory(memory_retrieve_fact, p, key=["user_name"]) == "Stefan"  # one key: just the value
+    assert "At most 20 keys" in memory(memory_retrieve_fact, p, key=[f"k{i}" for i in range(21)])
+
+
 def test_forget_a_fact(workbench):
     p = workbench.project
     memory(memory_store_fact, p, key="user_address", value="Main St 1")
