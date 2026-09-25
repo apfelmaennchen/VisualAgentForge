@@ -16,11 +16,18 @@ You've pulled great local models. Chatting in Open WebUI is nice, but repetitive
 
 VAF doesn't replace your chat UI: Open WebUI is fantastic for **chatting** with your models. VAF adds what comes next, **putting them to work** on repeatable, multi-step tasks.
 
-**Try it in two commands** (you need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/)):
+**Try it in two commands** (with [Ollama](https://ollama.com/) installed):
 
 ```bash
 uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
 visual-agent-forge
+```
+
+No [uv](https://docs.astral.sh/uv/) yet? Install it first, then open a new terminal:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh                                    # macOS / Linux
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"  # Windows
 ```
 
 The first start asks which models to use and pulls them; then open http://localhost:8000. No GPU? Pick an Ollama cloud model like `gemma4:31b-cloud`. Details in the [Quickstart](#quickstart).
@@ -49,7 +56,7 @@ The first start asks which models to use and pulls them; then open http://localh
 ## Quickstart
 
 ### Prerequisites
-Make sure you have [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/) installed.
+[Ollama](https://ollama.com/) and [uv](https://docs.astral.sh/uv/) (installs VAF and its own Python). uv in one line: `curl -LsSf https://astral.sh/uv/install.sh | sh` on macOS/Linux, `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"` on Windows.
 
 ### 1. Install
 
