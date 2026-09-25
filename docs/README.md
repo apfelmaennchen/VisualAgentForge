@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-25**
+- New example flow *Weekend trip planner* (`weekend_trip`) with its agent
+  `trip_planner` and the tasks `check_destination` and `day_plan`: route and
+  weather per destination in a loop, a ranking script in `scripts/`, a
+  review step, a condition, no API keys. It replaces the two quick research
+  examples (`example_flow`, `example_flow_loop`); *Research with review*
+  stays.
 - Script steps on Windows keep the backslashes of a path in the command
   (`C:\Tools\convert.exe` became `C:Toolsconvert.exe`). The tests run on
   Linux, macOS and Windows with every push (GitHub Actions), which found:
