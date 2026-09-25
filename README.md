@@ -5,6 +5,7 @@ spreadsheets, search your documents and draft the reply, all running on
 your own machine. Organise the work in flows you can repeat, check and trace.
 Nothing important happens without your OK.
 
+[![tests](https://github.com/apfelmaennchen/VisualAgentForge/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/apfelmaennchen/VisualAgentForge/actions/workflows/tests.yml)
 ![Local first](https://img.shields.io/badge/runs%20on-Ollama-black)
 ![Files](https://img.shields.io/badge/config-Markdown%20%2B%20git-blue)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)

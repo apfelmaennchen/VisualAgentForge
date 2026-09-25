@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-25**
+- Script steps on Windows keep the backslashes of a path in the command
+  (`C:\Tools\convert.exe` became `C:Toolsconvert.exe`). The tests run on
+  Linux, macOS and Windows with every push (GitHub Actions).
 - Deleting a session no longer takes along sessions whose name merely
   starts the same (deleting `s1` also deleted `s10`), and no longer stops at
   the first locked file (Windows: open in another program): the other files
