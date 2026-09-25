@@ -102,6 +102,15 @@ def test_search_and_columns(files):
     assert missing.is_error and "Columns: Name, PLZ" in missing
 
 
+def test_line_endings_stay_as_they_were(files):
+    # Excel on Windows writes \r\n, most other tools \n: a changed cell keeps either
+    (own(files, "excel.csv")).write_bytes(b"a;b\r\n1;2\r\n")
+    assert not run_tool(update_tabular_file_cell, files.project, file_path="excel.csv", row_index=0, column="b", new_value="3").is_error
+    assert own(files, "excel.csv").read_bytes() == b"a;b\r\n1;3\r\n"
+    assert not run_tool(update_tabular_file_cell, files.project, file_path="kunden.csv", row_index=0, column="Notiz", new_value="y").is_error
+    assert b"\r" not in own(files, "kunden.csv").read_bytes()
+
+
 def test_batch_update_and_append(files):
     result = run_tool(
         batch_update_tabular_rows, files.project, file_path="kunden.csv",

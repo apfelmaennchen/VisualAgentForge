@@ -60,22 +60,32 @@ def test_scripts_folder_files(tmp_path):
 
 def test_python_mode_never_runs_a_command(tmp_path):
     with pytest.raises(FileNotFoundError, match="neither a function"):
-        run(tmp_path, "echo", execution_mode="python")
+        run(tmp_path, "python", execution_mode="python")
 
 
 def test_commands_with_arguments_inputs_and_no_stdin(tmp_path):
-    assert run(tmp_path, "echo hello world") == "hello world"
-    assert run(tmp_path, "echo", {"args": ["a", "b"]}) == "a b"
+    # 'python' is the test's own interpreter (uv run puts it first on the PATH): on every system
+    assert run(tmp_path, "python -c \"print('hello world')\"") == "hello world"
+    assert run(tmp_path, "python -c", {"args": ["import sys; print(*sys.argv[1:])", "a", "b"]}) == "a b"
     # Inputs become variables, but never replace one that is set (PATH!)
-    printenv = run(tmp_path, "sh -c", {"args": ['echo "$TOPIC|$PATH"'], "topic": "tea", "path": "/nowhere"})
-    topic, path = printenv.split("|")
+    show = "import os; print(os.environ['TOPIC'] + '|' + os.environ['PATH'])"
+    topic, path = run(tmp_path, "python -c", {"args": [show], "topic": "tea", "path": "/nowhere"}).split("|", 1)
     assert topic == "tea" and path != "/nowhere"
     # A command reading stdin gets nothing instead of waiting for the server's terminal
     started = time.monotonic()
-    assert run(tmp_path, "cat", timeout=10) == ""
+    assert run(tmp_path, "python -c \"import sys; print(sys.stdin.read())\"", timeout=10) == ""
     assert time.monotonic() - started < 5
     with pytest.raises(FileNotFoundError, match="no program 'no-such-program-vaf'"):
         run(tmp_path, "no-such-program-vaf --help")
+
+
+def test_windows_paths_keep_their_backslashes(monkeypatch):
+    monkeypatch.setattr(script_runner, "_POSIX", False)
+    assert script_runner.split_command(r'C:\Tools\convert.exe --out "C:\My Files\a.pdf" x') == [
+        r"C:\Tools\convert.exe", "--out", r"C:\My Files\a.pdf", "x"
+    ]
+    monkeypatch.setattr(script_runner, "_POSIX", True)
+    assert script_runner.split_command("""pandoc -o 'out file.md' in.md""") == ["pandoc", "-o", "out file.md", "in.md"]
 
 
 def test_scripts_see_the_project_env_but_not_vaf_settings(tmp_path, monkeypatch):

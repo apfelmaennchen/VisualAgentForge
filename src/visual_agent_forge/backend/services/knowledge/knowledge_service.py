@@ -10,7 +10,7 @@ ingestor.py).
 from __future__ import annotations
 
 import re
-from pathlib import Path
+from pathlib import PurePosixPath
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
@@ -59,7 +59,8 @@ def build_fts_query(query: str) -> str | None:
 def normalize_sub_path(sub_path: str) -> str:
     """'docs/guides', './docs/guides/', 'knowledge/docs/guides' -> 'docs/guides/'
     (chunk paths are stored relative to the knowledge folder)."""
-    parts = [p for p in Path(str(sub_path).replace("\\", "/")).parts if p not in (".", "/")]
+    # PurePosixPath: on Windows, Path('/docs') has the root '\\' as a part
+    parts = [p for p in PurePosixPath(str(sub_path).replace("\\", "/")).parts if p not in (".", "/")]
     if parts and parts[0] == settings.KNOWLEDGE_DIRNAME:
         parts = parts[1:]
     return "/".join(parts) + "/" if parts else ""

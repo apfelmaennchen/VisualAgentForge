@@ -76,6 +76,9 @@ class Table:
     path: Path
     delimiter: str = ","
     encoding: str = "utf-8"
+    # The file's own line ending: pandas writes os.linesep, so on Windows a
+    # changed cell would turn a whole '\n' file into '\r\n'
+    newline: str = "\n"
     sheet: str | None = None
     sheets: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
@@ -156,7 +159,8 @@ def load_table(
     if separator in ("\\t", "tab"):
         separator = "\t"
     df = pd.read_csv(io.StringIO(text), sep=separator, dtype=str, keep_default_na=False)
-    return Table(df=_clean(df), path=path, delimiter=separator, encoding=used_encoding)
+    newline = "\r\n" if "\r\n" in text[:65536] else "\n"
+    return Table(df=_clean(df), path=path, delimiter=separator, encoding=used_encoding, newline=newline)
 
 
 def _choose_sheet(sheets: list[str], sheet: str | int | None) -> str:
@@ -196,7 +200,7 @@ def save_table(table: Table, df: pd.DataFrame, target: Path) -> Path:
                 frame.to_excel(writer, sheet_name=name, index=False)
         return target
 
-    df.to_csv(target, sep=table.delimiter, index=False, encoding=table.encoding)
+    df.to_csv(target, sep=table.delimiter, index=False, encoding=table.encoding, lineterminator=table.newline)
     return target
 
 
@@ -427,7 +431,8 @@ def compare_tabular_files(
         if suffix in EXCEL_EXTENSIONS | {".ods"}:
             matches.to_excel(target, index=False, engine="odf" if suffix == ".ods" else "openpyxl")
         else:
-            matches.to_csv(target, index=False, sep=table_1.delimiter, encoding=table_1.encoding)
+            matches.to_csv(target, index=False, sep=table_1.delimiter, encoding=table_1.encoding,
+                           lineterminator=table_1.newline)
         saved = f"\nAll {len(matches)} matches saved to '{display_path(_project, target)}'."
 
     preview = matches.head(DEFAULT_PREVIEW_ROWS).to_string(index=False) if len(matches) else "No matches."

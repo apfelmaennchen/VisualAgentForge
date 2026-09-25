@@ -256,34 +256,42 @@ class ChatUI:
         active_job = self.job_store.get_active_job_for_session(self.session_id)
         if active_job and active_job.status == "running":
             ui.notify(
-                "Cannot clear session while a job is running in it.", color="warning"
+                "Cannot delete the session while a job is running in it.", color="warning"
             )
             return
 
         with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[380px]"):
-            ui.label(f"Clear the history of '{self.session_id}'?").classes("text-sm font-bold")
+            ui.label(f"Delete the session '{self.session_id}'?").classes("text-sm font-bold")
             ui.label(
-                "The agents' messages in this session are removed; files in its "
-                "work folder stay."
+                "Its messages and the files in its work folder are deleted; facts in "
+                "the project memory stay."
             ).classes("text-xs text-slate-500")
             with ui.row().classes("w-full justify-end gap-2"):
                 ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
-                ui.button("Clear", on_click=lambda: dialog.submit(True)).props("color=negative")
+                ui.button("Delete", on_click=lambda: dialog.submit(True)).props("color=negative")
         confirmed = await dialog
         dialog.delete()
         if not confirmed:
             return
 
-        _, err = await self.api_client.sessions.clear_history(self.session_id)
+        kept, err = await self.api_client.sessions.clear_history(self.session_id)
         if err:
-            ui.notify(f"⚠️ Error resetting session: {err}", color="negative")
+            ui.notify(f"⚠️ Error deleting the session: {err}", color="negative")
             return
 
         self.messages.clear()
         self.file_staging.clear()
         self._update_ui_state()
 
-        ui.notify("Session history reset.", color="positive")
+        if kept:
+            names = ", ".join(kept[:3]) + (f" and {len(kept) - 3} more" if len(kept) > 3 else "")
+            ui.notify(
+                f"Session deleted. {len(kept)} file(s) could not be deleted, probably open "
+                f"in another program: {names} (in the project's .forge/workbench folder).",
+                color="warning", multi_line=True, timeout=10000,
+            )
+        else:
+            ui.notify("Session deleted.", color="positive")
         await self.fetch_available_sessions()
 
     async def refresh_all(self) -> None:
@@ -771,7 +779,7 @@ class ChatUI:
 
                 with self.session_select.add_slot("append"):
                     self.reset_button = delete_button(
-                        None, "Clear session history"
+                        None, "Delete the session: history and work folder"
                     ).on("click.stop", self.clear_session)
 
                     self.new_session_button = (

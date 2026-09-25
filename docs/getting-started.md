@@ -82,7 +82,10 @@ come from the dashboard or a flow result, which open their session. You
 see its thinking and tool calls live; attach files with the 📎 button, they
 land in the session's work folder where the agent can read them. A 👁 next
 to the agent opens its file in the inspector on the right: model, tools,
-skills, system prompt.
+skills, system prompt. 🗑 in *Session Context* deletes the session: its
+history, its sub-sessions and its work folder (facts in the project memory
+stay). A file open in another program cannot be deleted on Windows: the
+rest goes, VAF names the file, and it stays in `.forge/workbench/`.
 
 The input field takes several lines: Enter sends, Shift+Enter starts a new
 line. 📋 loads a **task as prompt**: choose a task from `tasks/`, fill in

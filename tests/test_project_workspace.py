@@ -2,6 +2,7 @@
 
 import asyncio
 import stat
+import sys
 
 import pytest
 from pydantic import ValidationError
@@ -79,7 +80,8 @@ def test_keyring_file_is_private_and_keeps_active(tmp_path):
     assert ring.active_id() == "p2"
     ring.set_active("p1")
     assert ProjectKeyring(tmp_path / "keys.json").active_id() == "p1"
-    assert stat.S_IMODE((tmp_path / "keys.json").stat().st_mode) == 0o600
+    if sys.platform != "win32":  # Windows has no owner-only mode bits (the user folder is private)
+        assert stat.S_IMODE((tmp_path / "keys.json").stat().st_mode) == 0o600
     with pytest.raises(KeyError):
         ring.set_active("nope")
 
