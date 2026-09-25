@@ -81,7 +81,7 @@ def _scan(root: Path, builtin: bool) -> list[SkillInfo]:
         skills.append(
             SkillInfo(
                 name=skill_md.name,
-                file_path=str(file_path.relative_to(root)),
+                file_path=file_path.relative_to(root).as_posix(),
                 skill_md=skill_md,
                 builtin=builtin,
             )

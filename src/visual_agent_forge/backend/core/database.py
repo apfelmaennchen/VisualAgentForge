@@ -1,4 +1,5 @@
 # visual_agent_forge/backend/core/database.py
+import sqlite3
 from pathlib import Path
 from typing import Any, Dict, Generator, Tuple, Union
 
@@ -30,6 +31,35 @@ def load_sqlite_extensions(dbapi_connection, connection_record):
         dbapi_connection.enable_load_extension(True)
         sqlite_vec.load(dbapi_connection)
         dbapi_connection.enable_load_extension(False)
+    else:
+        _warn_no_extensions()
+
+
+def sqlite_module() -> Any:
+    """The DB-API module for the project databases: Python's sqlite3, or
+    sqlean (sqlite3 with extension loading) where that cannot load the
+    vector search (sqlite-vec). Some macOS builds of Python (python.org,
+    Apple) are compiled without it."""
+    if hasattr(sqlite3.Connection, "enable_load_extension"):
+        return None  # SQLAlchemy's default: sqlite3
+    try:
+        import sqlean  # installed on macOS (pyproject.toml)
+    except ImportError:
+        return None
+    return sqlean.dbapi2
+
+
+_warned = False
+
+
+def _warn_no_extensions() -> None:
+    global _warned
+    if not _warned:
+        _warned = True
+        logger.error(
+            "This Python's SQLite cannot load extensions: the knowledge search does not work. "
+            "Install VAF with uv's own Python: uv tool install --reinstall --python-preference only-managed ..."
+        )
 
 
 def init_virtual_tables(db_session: Session) -> None:
@@ -71,9 +101,11 @@ def _get_or_create_engine_and_factory(
         logger.info(f"Initializing database engine and schema for: {db_str}")
         Path(db_str).parent.mkdir(parents=True, exist_ok=True)
 
+        module = sqlite_module()
         engine = create_engine(
             f"sqlite:///{db_str}",
             connect_args={"check_same_thread": False, "timeout": 30},
+            **({"module": module} if module else {}),
         )
 
         # Create standard relational tables

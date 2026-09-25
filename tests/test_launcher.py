@@ -2,6 +2,7 @@
 (IPv4 and IPv6) unless VAF_HOST says otherwise, warns when VAF is
 reachable from the network."""
 
+import errno
 import socket
 import subprocess
 import sys
@@ -54,7 +55,7 @@ def test_localhost_without_ipv6_still_listens_on_ipv4(monkeypatch, capsys):
 
     def bind(address, port):
         if address == "::1":
-            raise OSError(97, "Address family not supported by protocol")
+            raise OSError(errno.EAFNOSUPPORT, "Address family not supported by protocol")
         return real_bind(address, port)
 
     monkeypatch.setattr(server, "bind", bind)

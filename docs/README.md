@@ -37,7 +37,11 @@ Newest first. Details are in the pages above and in the git log.
 **2026-09-25**
 - Script steps on Windows keep the backslashes of a path in the command
   (`C:\Tools\convert.exe` became `C:Toolsconvert.exe`). The tests run on
-  Linux, macOS and Windows with every push (GitHub Actions).
+  Linux, macOS and Windows with every push (GitHub Actions), which found:
+  on macOS, Pythons built without SQLite extensions (python.org, Apple)
+  had no knowledge search; VAF uses `sqlean.py` there. On Windows, API
+  answers carried `\` in file paths, a knowledge folder `/docs` was not
+  found, and a changed CSV cell turned the file's line endings into `\r\n`.
 - Deleting a session no longer takes along sessions whose name merely
   starts the same (deleting `s1` also deleted `s10`), and no longer stops at
   the first locked file (Windows: open in another program): the other files
