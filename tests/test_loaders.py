@@ -1,0 +1,91 @@
+"""Loader review: one frontmatter parser for agents, tasks and skills; ids
+are file names directly in agents/ and tasks/ (the lists offer exactly
+what can run); the agents API returns 404 instead of failing."""
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from flow_helpers import make_project
+from visual_agent_forge.backend.api.v1.endpoints import agents as agents_endpoint
+from visual_agent_forge.backend.core import agent_loader, skill_loader, task_loader
+from visual_agent_forge.backend.core.frontmatter import split_frontmatter
+from visual_agent_forge.backend.core.project_loader import get_current_project
+
+
+def test_frontmatter_ends_at_its_own_line_only():
+    meta, body = split_frontmatter('---\nname: x\ndescription: "a --- b"\n---\nBody\n---\nmore', "f.md")
+    assert meta == {"name": "x", "description": "a --- b"} and body == "Body\n---\nmore"
+    assert split_frontmatter("---\nname: x\n---", "f.md") == ({"name": "x"}, "")
+
+
+@pytest.mark.parametrize("text, message", [
+    ("no frontmatter", "missing YAML frontmatter"),
+    ("---\n- a\n- b\n---\nbody", "must be a mapping"),
+    ("---\nname: [unclosed\n---\nbody", "not valid YAML"),
+])
+def test_broken_frontmatter_names_the_file(text, message):
+    with pytest.raises(ValueError, match=message) as err:
+        split_frontmatter(text, "agents/broken.md")
+    assert "agents/broken.md" in str(err.value)
+
+
+@pytest.fixture
+def project(tmp_path):
+    project = make_project(tmp_path)
+    for folder in (project.agents_dir, project.tasks_dir):
+        (folder / "sub").mkdir(parents=True)
+    (project.agents_dir / "writer.md").write_text(
+        "---\nmodel: m\n---\nYou write.\n\n---\n\nMore rules.\n", encoding="utf-8"
+    )
+    (project.agents_dir / "sub" / "nested.md").write_text("---\nmodel: m\n---\nNested.\n", encoding="utf-8")
+    (project.tasks_dir / "mail.md").write_text("---\nagent: old\ninput_variables: [text]\n---\nSum {{ text }}\n")
+    (project.tasks_dir / "broken.md").write_text("no frontmatter")
+    (project.tasks_dir / "sub" / "nested.md").write_text("---\nname: n\n---\nNested.\n")
+    return project
+
+
+def test_agent_file_and_system_prompt(project):
+    agent_id, path = agent_loader.agent_file(project, "writer.md")
+    config = agent_loader.load_from_file(path)
+    assert agent_id == "writer" and config.name == "writer"  # the file name when there is no name
+    # The whole body is the system prompt, also after a Markdown rule
+    assert config.system_prompt == "You write.\n\n---\n\nMore rules."
+    # Only files directly in agents/: nested ones could never run
+    assert agent_loader.agent_ids(project.agents_dir) == ["writer"]
+    for bad in ("sub/nested", "../tasks/mail", "missing"):
+        with pytest.raises(FileNotFoundError):
+            agent_loader.agent_file(project, bad)
+
+
+def test_tasks_list_what_can_run(project):
+    tasks = task_loader.list_tasks(project.tasks_dir)
+    assert [t.task_id for t in tasks] == ["mail"]  # broken one skipped, nested one not a task
+    config = tasks[0].config
+    assert config.name == "mail" and config.input_variables == ["text"]
+    assert task_loader.task_file(project.tasks_dir, "mail.md").name == "mail.md"
+    with pytest.raises(FileNotFoundError):
+        task_loader.task_file(project.tasks_dir, "sub/nested")
+
+
+def test_skills_use_the_same_parser(tmp_path):
+    (tmp_path / "report").mkdir()
+    (tmp_path / "report" / "SKILL.md").write_text("---\n- not a mapping\n---\nSteps\n")
+    with pytest.raises(ValueError, match="must be a mapping"):
+        skill_loader.load_from_file(tmp_path / "report" / "SKILL.md")
+    # A broken project skill is skipped, the built-in ones stay
+    assert "report" not in skill_loader.get_available_skills(tmp_path)
+    assert "vaf_help" in skill_loader.get_available_skills(tmp_path)
+
+
+def test_agents_api(project):
+    app = FastAPI()
+    app.include_router(agents_endpoint.router, prefix="/agents")
+    app.dependency_overrides[get_current_project] = lambda: project
+    client = TestClient(app)
+    assert client.get("/agents").json() == {"agents": ["writer"], "count": 1}
+    assert client.get("/agents/writer").json()["system_prompt"].endswith("More rules.")
+    assert client.get("/agents/missing").status_code == 404
+    assert client.get("/agents/sub/nested").status_code == 404
+    (project.agents_dir / "bad.md").write_text("---\n- x\n---\n")
+    assert client.get("/agents/bad").status_code == 422

@@ -1,6 +1,8 @@
-from typing import List, Optional
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Any, List, Optional
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from visual_agent_forge.config import settings
+from visual_agent_forge.schemas.sessions import SESSION_NAME
+from visual_agent_forge.schemas.models import resolve_model
 
 class OllamaOptionsSchema(BaseModel):
     """
@@ -31,25 +33,51 @@ class OllamaOptionsSchema(BaseModel):
 class AgentConfig(BaseModel):
     """Full representation of an Agent."""
     name: str
-    model: str = settings.DEFAULT_MODEL
-    max_tool_turns: int = 1
+    model: str = Field(default="default", validate_default=True)  # alias, see resolve_model
+    # Rounds of tool calls per turn; an agent file without it gets the default
+    # (it used to be 1, which with the old counting allowed no tool at all)
+    max_tool_turns: int = Field(default_factory=lambda: settings.DEFAULT_MAX_TOOL_TURNS, ge=0)
     tools: List[str] = Field(default_factory=list)
-    skills: List[str] = Field(default_factory=list)  # Exklusive Skill-Auswahl aus skills/
+    skills: List[str] = Field(default_factory=list)  # skills/ this agent may load ('*' = all)
+    approval_required: List[str] = Field(
+        default_factory=list,
+        description="Tools whose calls always wait for a person's approval ('*' = every tool)",
+    )
+    auto_approve: List[str] = Field(
+        default_factory=list,
+        description="Tools that normally need approval but run without asking for this agent",
+    )
     options: OllamaOptionsSchema = Field(default_factory=OllamaOptionsSchema)
     system_prompt: str
     include_thinking_history: bool = False
-
-class AgentInfo(BaseModel):
-    """Summary representation of an Agent file inside a project."""
-
-    name: str
-    agent_id: str = Field(
-        ...,
-        description="Identifier relative to agents_dir (e.g., 'research/finance_agent').",
+    preload_skills: bool = Field(
+        default=False,
+        description="Put the instructions of the listed skills into the system prompt instead of "
+        "letting the agent load them (not with skills: ['*'])",
     )
-    file_name: str
-    file_path: str
-    config: AgentConfig
+    session: Optional[str] = Field(
+        default=None,
+        description="The agent's own conversation: picking the agent in the Workbench opens this "
+        "session (created on first use), e.g. 'rufus'. Letters, digits, '-', '_' and '.'",
+    )
+
+    @field_validator("model", mode="before")
+    @classmethod
+    def _resolve_model_alias(cls, value: Any) -> str:
+        """'default' / 'default-vision' -> the configured models."""
+        return resolve_model(value, settings.DEFAULT_MODEL, settings.DEFAULT_VISION_MODEL)
+
+    @field_validator("session", mode="before")
+    @classmethod
+    def _plain_session_name(cls, value: Any) -> str | None:
+        """A plain name: a session id is also a folder name in the workbench."""
+        if value is None or not str(value).strip():
+            return None
+        name = str(value).strip()
+        if not SESSION_NAME.fullmatch(name):
+            raise ValueError(f"session '{name}' must be a plain name (letters, digits, '-', '_', '.').")
+        return name
+
 
 class AgentNameResponse(BaseModel):
     agents: List[str]

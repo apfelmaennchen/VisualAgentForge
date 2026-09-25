@@ -1,0 +1,299 @@
+"""Knowledge, memory and skill tools against a real project database."""
+
+import pytest
+from sqlalchemy import text
+
+from tool_helpers import run_tool, workbench  # noqa: F401
+from visual_agent_forge.backend.core.database import get_session_by_path
+from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunk import knowledge_fetch_chunk
+from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_context_window import (
+    knowledge_fetch_context_window,
+)
+from visual_agent_forge.backend.forge.tools.library.knowledge_search import (
+    knowledge_list_structure,
+    knowledge_search,
+)
+from visual_agent_forge.backend.forge.tools.library.memory_tool import (
+    memory_delete_fact,
+    memory_list_keys,
+    memory_retrieve_fact,
+    memory_store_fact,
+)
+from visual_agent_forge.backend.forge.tools.library.skill_loader_tool import (
+    load_skill_profile,
+    load_skill_resource,
+)
+from visual_agent_forge.backend.models.knowledge import ChunkModel
+from visual_agent_forge.backend.services.knowledge import embeddings, vector_index
+from visual_agent_forge.backend.services.knowledge.knowledge_service import normalize_sub_path
+from visual_agent_forge.config import settings
+
+DIM = 2560  # as qwen3-embedding:4b
+
+
+def one_hot(index: int) -> list[float]:
+    vector = [0.0] * DIM
+    vector[index] = 1.0
+    return vector
+
+
+# --- knowledge ---------------------------------------------------------------------------
+
+CHUNKS = [
+    # (file, content) - embedding = one_hot(position)
+    ("docs/a.md", "Payment terms are 30 days."),
+    ("docs/a.md", "Late payment costs a fee."),
+    ("docs/a.md", "Contact the accounting team."),
+    ("docs_x/b.md", "Payment terms elsewhere."),
+    ("other/c.md", "Unrelated text about payment."),
+]
+
+
+@pytest.fixture
+def knowledge(workbench, monkeypatch):
+    project = workbench.project
+    db = get_session_by_path(project.db_path)
+    vector_index.reset(db, settings.DEFAULT_EMBEDDINGS_MODEL, DIM)
+    conn = db.connection()
+    for position, (path, content) in enumerate(CHUNKS):
+        index = sum(1 for p, _ in CHUNKS[:position] if p == path)
+        chunk = ChunkModel(file_path=path, chunk_index=index, header_path="Intro", content=content)
+        db.add(chunk)
+        db.flush()
+        conn.execute(text("INSERT INTO chunks_fts (rowid, content, file_path, header_path) VALUES (:i, :c, :f, 'Intro')"),
+                     {"i": chunk.id, "c": content, "f": path})
+        conn.execute(text("INSERT INTO vec_chunks (chunk_id, embedding, file_path) VALUES (:i, vec_int8(:e), :f)"),
+                     {"i": chunk.id, "e": vector_index.encode(one_hot(position)), "f": path})
+    db.commit()
+    db.close()
+    for folder in ("docs/2026", "docs_x", "other", ".hidden"):
+        (project.knowledge_dir / folder).mkdir(parents=True, exist_ok=True)
+    # the query is "closest" to the chunk at position 3 (docs_x/b.md)
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: one_hot(3))
+    return project
+
+
+def test_search_all_and_by_folder(knowledge):
+    everything = run_tool(knowledge_search, knowledge, query="payment")
+    assert not everything.is_error, everything
+    assert "docs_x/b.md" in everything.split("\n\n")[0]  # nearest first
+
+    # sub_path used to fail (LIKE on a vec0 metadata column); '_' is literal
+    in_docs = run_tool(knowledge_search, knowledge, query="payment", sub_path="docs")
+    assert not in_docs.is_error, in_docs
+    assert "docs/a.md" in in_docs and "docs_x" not in in_docs and "other/" not in in_docs
+
+    same = run_tool(knowledge_search, knowledge, query="payment", sub_path="knowledge/docs/")
+    assert same == in_docs
+
+
+def test_search_limits_and_empty_query(knowledge):
+    one = run_tool(knowledge_search, knowledge, query="payment", limit=1)
+    assert one.count("Chunk ID:") == 1
+    assert run_tool(knowledge_search, knowledge, query="payment", limit=9999).count("Chunk ID:") == len(CHUNKS)
+    assert run_tool(knowledge_search, knowledge, query="  ").is_error
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [("docs", "docs/"), ("./docs/guides/", "docs/guides/"), ("knowledge/docs", "docs/"), ("knowledge", ""), ("/docs", "docs/")],
+)
+def test_normalize_sub_path(raw, expected):
+    assert normalize_sub_path(raw) == expected
+
+
+def test_fetch_chunk_and_window(knowledge):
+    chunk = run_tool(knowledge_fetch_chunk, knowledge, chunk_id=2)
+    assert "Late payment" in chunk and "Previous chunk: 1" in chunk and "Next chunk: 3" in chunk
+    assert "No chunk with ID 999" in run_tool(knowledge_fetch_chunk, knowledge, chunk_id=999)
+
+    window = run_tool(knowledge_fetch_context_window, knowledge, chunk_id=2, before=50, after=50)
+    assert window.count("--- Chunk ID") == 3 and "[ANCHOR]" in window  # same document only
+
+
+def test_list_structure(knowledge):
+    result = run_tool(knowledge_list_structure, knowledge, max_depth=1)
+    assert "- docs/" in result and "- docs_x/" in result and "docs/2026" not in result and ".hidden" not in result
+    assert "- docs/2026/" in run_tool(knowledge_list_structure, knowledge, max_depth=2)
+
+
+# --- full-text half of the hybrid search -------------------------------------------------------
+
+from visual_agent_forge.backend.services.knowledge.knowledge_service import build_fts_query  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("What are the payment terms?", '"payment"* OR "terms"*'),
+        ("Wie hoch ist die Gebühr für Mahnungen?", '"hoch"* OR "gebühr"* OR "mahnungen"*'),
+        ('fee "; DROP TABLE chunks; --', '"fee"* OR "drop"* OR "table"* OR "chunks"*'),
+        ("invoice 2026 invoice", '"invoice"* OR "2026"*'),
+        ("the and of", None),
+        ("   ", None),
+    ],
+)
+def test_build_fts_query(query, expected):
+    assert build_fts_query(query) == expected
+
+
+def test_keywords_find_chunks_the_vector_search_misses(knowledge, monkeypatch):
+    """A question used to be searched as one phrase, so full text never
+    matched; now its words are searched, and RRF combines both sides."""
+    # the vector side points at the unrelated chunk (other/c.md)
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: one_hot(4))
+    result = run_tool(knowledge_search, knowledge, query="How much is the late fee?", limit=2)
+    assert "Late payment costs a fee." in result, result
+
+
+def test_keyword_matches_rank_above_chunks_without_them(knowledge):
+    result = run_tool(knowledge_search, knowledge, query="What are the payment terms?", limit=5)
+    order = [line for line in result.splitlines() if line.startswith("Snippet:")]
+    position = lambda text: next(i for i, line in enumerate(order) if text in line)  # noqa: E731
+    assert "Payment terms elsewhere." in order[0]  # keywords + nearest vector
+    # all other chunks are equally far from the query vector: the keywords decide
+    assert position("Payment terms are 30 days.") < position("Contact the accounting team.")
+
+
+def test_query_without_significant_words_uses_the_vector_side_only(knowledge):
+    result = run_tool(knowledge_search, knowledge, query="what is it?", limit=1)
+    assert not result.is_error and "docs_x/b.md" in result
+
+
+# --- memory ----------------------------------------------------------------------------------
+
+
+def memory(tool, project, agent="writer", session="s1", **args):
+    from visual_agent_forge.backend.forge.tools import ToolExecutor, get_tool_name
+
+    context = {"_project": project, "_session_id": session, "_agent_id": agent}
+    return ToolExecutor([tool], context=context).execute(get_tool_name(tool), args)
+
+
+def test_shared_and_private_facts(workbench):
+    p = workbench.project
+    memory(memory_store_fact, p, key="customer", value="ACME")
+    memory(memory_store_fact, p, key="draft_style", value="formal", is_private=True)
+    memory(memory_store_fact, p, agent="reviewer", key="customer", value="ACME (reviewer note)", is_private=True)
+
+    assert memory(memory_retrieve_fact, p, key="draft_style") == "formal"
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, agent="reviewer", key="draft_style")
+    assert memory(memory_retrieve_fact, p, agent="reviewer", key="customer") == "ACME (reviewer note)"
+    assert memory(memory_retrieve_fact, p, key="customer") == "ACME"
+
+    assert memory(memory_list_keys, p) == "Stored keys: customer, draft_style (private)"
+    assert memory(memory_list_keys, p, agent="reviewer") == "Stored keys: customer (private)"
+
+
+def test_facts_are_known_in_every_later_conversation(workbench):
+    p = workbench.project
+    memory(memory_store_fact, p, key="user_name", value="Stefan")
+    memory(memory_store_fact, p, key="answer_style", value="short", is_private=True)
+    # Another session, a sub-agent, a loop iteration: the same facts
+    for session in ("s9", "s1/sub_0123abcd", "s1/items_0"):
+        assert memory(memory_retrieve_fact, p, session=session, key="user_name") == "Stefan"
+        assert memory(memory_retrieve_fact, p, session=session, key="answer_style") == "short"
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, agent="reviewer", key="answer_style")
+    # Deleting a conversation keeps them
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.services.db_services import clear_session_history
+    db = get_session_by_path(p.db_path)
+    try:
+        clear_session_history(db, "s1")
+    finally:
+        db.close()
+    assert memory(memory_retrieve_fact, p, session="s9", key="user_name") == "Stefan"
+
+
+def test_forget_a_fact(workbench):
+    p = workbench.project
+    memory(memory_store_fact, p, key="user_address", value="Main St 1")
+    assert memory(memory_delete_fact, p, session="s9", key="user_address") == "Forgot 'user_address'."
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, key="user_address")
+    assert "Nothing stored" in memory(memory_delete_fact, p, key="user_address")
+
+
+def test_facts_stored_per_session_before_are_still_read_there(workbench):
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.services import memory_service
+
+    p = workbench.project
+    db = get_session_by_path(p.db_path)
+    try:  # as the memory tools stored facts before they were project-wide
+        memory_service.store_fact(db, "s1", "customer", "ACME (old)")
+    finally:
+        db.close()
+    memory(memory_store_fact, p, key="customer", value="ACME")
+    assert memory(memory_retrieve_fact, p, key="customer") == "ACME (old)"  # the session's own wins there
+    assert memory(memory_retrieve_fact, p, session="s1/sub_0123abcd", key="customer") == "ACME (old)"
+    assert memory(memory_retrieve_fact, p, session="s9", key="customer") == "ACME"
+    assert memory(memory_delete_fact, p, key="customer") == "Forgot 'customer'."  # both
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, key="customer")
+
+
+def test_memory_input_checks(workbench):
+    assert memory(memory_store_fact, workbench.project, key=" ", value="x").is_error
+    assert memory(memory_store_fact, workbench.project, key="k", value="x" * 20_001).is_error
+
+
+# --- skills --------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def skills(workbench):
+    base = workbench.project.skills_dir
+    for folder, name in (("mail_triage", "Mail Triage"), ("tabular_file_operations", None), ("tabular_reports", None)):
+        (base / folder).mkdir(parents=True)
+        header = f"name: {name}\n" if name else ""
+        (base / folder / "SKILL.md").write_text(f"---\n{header}description: {folder}\n---\nInstructions for {folder}.\n")
+    (base / "mail_triage" / "templates").mkdir()
+    (base / "mail_triage" / "templates" / "reply.md").write_text("Dear {{ name }}")
+    (base / "mail_triage" / "logo.png").write_bytes(b"\x89PNG\x00\x00binary")
+    (base / "mail_triage" / "link.md").symlink_to(workbench.outside / "secret.txt")
+    (base / "broken").mkdir()
+    (base / "broken" / "SKILL.md").write_text("no frontmatter")
+    return workbench
+
+
+def skill_tool(tool, project, allowed, **args):
+    from visual_agent_forge.backend.forge.tools import ToolExecutor, get_tool_name
+
+    context = {"_project": project}
+    if allowed is not None:
+        context["_allowed_skills"] = allowed
+    return ToolExecutor([tool], context=context).execute(get_tool_name(tool), args)
+
+
+def test_only_assigned_skills_can_be_loaded(skills):
+    p = skills.project
+    ok = skill_tool(load_skill_profile, p, ["mail_triage"], skill_name="Mail Triage")
+    # images are not offered: they could not be loaded as text anyway (see below)
+    assert "Instructions for mail_triage" in ok and "templates/reply.md" in ok and "logo.png" not in ok
+
+    denied = skill_tool(load_skill_profile, p, ["mail_triage"], skill_name="tabular_reports")
+    assert denied.is_error and "Available: Mail Triage" in denied
+
+    assert "Instructions for tabular_reports" in skill_tool(load_skill_profile, p, ["*"], skill_name="tabular_reports")
+    assert skill_tool(load_skill_profile, p, [], skill_name="mail_triage").is_error
+
+
+def test_skill_lookup_is_exact_or_unambiguous(skills):
+    p = skills.project
+    assert "mail_triage" in skill_tool(load_skill_profile, p, None, skill_name="mail")
+    assert skill_tool(load_skill_profile, p, None, skill_name="tabular").is_error  # two candidates
+    assert skill_tool(load_skill_profile, p, None, skill_name="").is_error
+    assert skill_tool(load_skill_profile, p, None, skill_name="m").is_error
+
+
+@pytest.mark.parametrize("path", ["../tabular_reports/SKILL.md", "/etc/passwd", "link.md", "templates"])
+def test_resources_stay_inside_the_skill(skills, path):
+    result = skill_tool(load_skill_resource, skills.project, None, skill_name="mail_triage", resource_path=path)
+    assert result.is_error and "TOP SECRET" not in result and "Instructions" not in result
+
+
+def test_resource_reading(skills):
+    p = skills.project
+    assert "Dear {{ name }}" in skill_tool(load_skill_resource, p, None, skill_name="mail_triage", resource_path="templates/reply.md")
+    assert "binary file" in skill_tool(load_skill_resource, p, None, skill_name="mail_triage", resource_path="logo.png")
+    missing = skill_tool(load_skill_resource, p, None, skill_name="mail_triage", resource_path="nope.md")
+    assert "templates/reply.md" in missing  # lists what exists

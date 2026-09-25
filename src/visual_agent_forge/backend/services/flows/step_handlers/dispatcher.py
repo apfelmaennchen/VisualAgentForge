@@ -7,7 +7,7 @@ Routes flow steps to their designated BaseStepHandler strategy based on StepType
 from __future__ import annotations
 
 from typing import Any
-from visual_agent_forge.backend.schemas.flows import FlowStep, StepType
+from visual_agent_forge.schemas.flows import FlowStep, StepType
 from visual_agent_forge.backend.services.flows.step_handlers.base import (
     BaseStepHandler,
     FlowExecutionContext,

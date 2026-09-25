@@ -1,0 +1,116 @@
+# Agents
+
+**An agent is a model with a job: its system prompt, the tools it may use,
+the skills it may load and how many tool calls it may make per answer.
+Chats, tasks and flow steps all run on an agent.**
+
+```markdown
+---
+name: "mail_assistant"
+model: "default"             # or "default-vision", or an Ollama model
+max_tool_turns: 8
+tools: ["imap_read_emails", "imap_move_email"]
+skills: ["mail_triage"]
+preload_skills: false
+---
+You sort the user's mails into folders. …
+```
+
+Files live in `agents/` (directly, not in sub-folders); the file name without `.md` is the agent's
+name. The whole text below the frontmatter is the system prompt.
+`default_agent` is the fallback and cannot be deleted.
+
+**Tool rounds (`max_tool_turns`, default 10):** how many times in one
+answer the agent may call tools (one round can hold several calls). If
+it still wants tools after the last round, the chat shows *Tool limit
+reached* and the agent has to answer with what it has. `0` makes an
+agent that only answers. A call repeated right after itself (same tool,
+same arguments) is not run again; the agent is told to use the result it
+already has, and after two such rounds it has to answer. Loops of small
+models end this way instead of using up the whole budget.
+
+**Session history:** in the chat (and in flow steps with
+`session_history`), the agent gets the last `VAF_HISTORY_TURNS` turns of
+the session (default 5); of those only the newest with its full tool
+results, older results shortened, so a spreadsheet read three turns ago
+does not fill the context on every turn. If the session is longer, the
+agent is told so, and with the tools `session_history_search` and
+`session_history_read` (in the default tools) it looks older turns up
+itself: "what did we decide about the Miller offer?" works after 50 turns
+as well.
+
+**Rufus**, an example agent of new projects, is made for conversation. He
+gets to know you: asks for your name early and, over time, about your
+work, interests and how you like answers, and keeps that in memory, so he
+knows you in the next conversation too (ask him what he knows about you,
+or to forget something). He has his own conversation: picking him in the
+Workbench opens the session `rufus`, one ongoing conversation instead of
+a new one each time (the short history and the session history tools
+keep it light, however long it gets). Any agent can have that:
+`session: <name>` in its file, or *Own session* in the inspector. The
+*Agents* view keeps its own test session per agent (`agent-rufus`); the
+conversation is in the Workbench. You can also type `rufus` into the
+Workbench's *Session Context* field.
+
+Rufus is livelier on `gemma4:26b`: `ollama pull gemma4:26b`, then set
+`model: gemma4:26b` in his file (or pick it in the inspector). He starts on
+the default model (gemma4:12b), which every project has; there he is a bit
+drier. His prompt gives him a personality: warm, curious, a light touch of
+humour, his own view.
+
+**Thinking:** `think` under `options` sets how much a thinking model
+reasons before answering: `false` (off), `true`, or for gemma4 also
+`"low"` (Rufus: a little, no long deliberation; with more, models planned
+simple tool calls in circles). Models that only know on/off (e.g. qwen3)
+take `true`/`false`. His system prompt also tells him when to search
+the session history and when to read a turn in full. For "summarize our
+conversation" he calls the sub-agent `session_summarizer`, which reads
+the turns in its own context (a sub-agent reads its caller's session
+history) and returns only the summary. Copy both files into an existing
+project's `agents/` to use them there.
+
+## When to use it
+
+- A job with its own tools and rules: a mail assistant that may move but
+  not send, a researcher that may search the web and the knowledge base.
+- Fewer tools and a focused prompt make small local models more reliable
+  and limit what a prompt injection could do.
+
+## Walkthrough: the Agents view
+
+1. Open **Agents** in the sidebar. *Agent* chooses the agent you edit; its
+   file opens in the agent inspector on the right (model, tools with the
+   🛠 picker, skills with the 🧩 picker, *Preload skills*, the prompt).
+   ⊕ creates a new agent.
+2. **Run / Edit** on the left (like in Flows) decides who answers in the
+   chat. **Run**: the agent itself, to **try it**. **Edit**: a *Builder*,
+   `vaf_builder` unless you choose another one (created in the project on
+   first use; it knows `agent_authoring` and answers with a complete agent
+   file). The *Builder* selector can hold any agent, e.g. a builder of your
+   own with another model; mode and builder are remembered.
+3. **→ Agent inspector** under such an answer takes the file into the
+   inspector; it replaces the content there, nothing is saved yet. *Save*
+   writes `agents/<name>.md`; a new agent becomes the chosen one, so you
+   can try it right away. For a review or the next round, tick **Include
+   agent file** in the input bar (Edit only): the message carries the file
+   as it is in the inspector, unsaved edits included, and the box unticks
+   itself after sending. In Run the box is hidden: the agent under test
+   does not get its own file.
+4. Each agent has its own chat session (`agent-<name>`).
+
+The same button appears under answers with an agent file in every chat;
+the Workbench keeps its own agent selector with 👁 and ⊕.
+
+Approvals, tool rules and `auto_approve`: see [tools](tools.md); skills and
+preloading: see [skills](skills.md).
+
+## Under the hood
+
+- Loading: `backend/core/agent_loader.py`, `backend/schemas/agents.py`
+  (`AgentConfig`); building the system prompt with the skill list or the
+  preloaded skills: `backend/forge/ollama_agent/agent_factory.py`,
+  `system_prompt_builder.py`.
+- UI: `frontend/components/agents_ui.py` (the view: the Workbench chat with
+  `fixed=True`), `agent_inspector.py`; finding agent, task and skill files
+  in answers: `definition_text.py` (an agent names a `model`).
+- Tests: `tests/test_agent_skills_prompt.py`, `tests/test_skill_inspector.py`.

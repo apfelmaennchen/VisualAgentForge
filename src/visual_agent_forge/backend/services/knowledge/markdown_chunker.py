@@ -1,202 +1,193 @@
+"""
+Visual Agent Forge - Markdown Chunker
+=====================================
+Splits the Markdown of a knowledge file into chunks of about
+`target_tokens` (never more than `hard_max_tokens`) along its structure:
+headings start a new chunk and give the following chunks their path
+("Contract > Payment"), tables, code blocks and lists stay whole when they
+fit.
+
+Sizes are estimated from the length (CHARS_PER_TOKEN), not counted with
+the embeddings model's tokenizer: that would be a download from Hugging
+Face (VAF must index offline) and only fits one model. The chunks are far
+below the embeddings model's context, so an estimate is enough; the real
+counts come back with the embeddings and are logged per indexing run
+(embeddings.EmbedStats).
+"""
+
+from __future__ import annotations
+
 import re
-from dataclasses import dataclass
-from typing import Dict, List
+from dataclasses import dataclass, field
+from typing import Any
 
 from markdown_it import MarkdownIt
-from tokenizers import Tokenizer
 
 from visual_agent_forge.config import settings
+
+# About right for English and German prose with modern subword tokenizers;
+# dense text (numbers, code) has more tokens per character
+CHARS_PER_TOKEN = 4
+
+# A "heading" that is really a line of code, e.g. '# import os' in a
+# script pasted without a code fence, or '# x = 1'
+_CODE_LINE = re.compile(
+    r"^(import |from \S+ import |def |class |return\b|if .*:$|elif |else:|for .*:$|while .*:$|print\()"
+    r"|\w\(.*\)\s*$"          # a call: name(...) at the end
+    r"|^[\w.\[\]]+\s*=[^=]"   # an assignment: x = ..., cfg.a = ...
+)
 
 
 @dataclass
 class Block:
-    kind: str  # heading, table, code, list, paragraph, table_row
-    level: int  # Heading-Level (1-6), sonst 0
+    kind: str  # heading, table, code, list, paragraph
+    level: int  # heading level (1-6), else 0
     text: str
+
+
+def looks_like_code(heading: str) -> bool:
+    return bool(_CODE_LINE.search(heading.strip()))
 
 
 @dataclass
 class MarkdownChunker:
-    model_name: str = settings.DEFAULT_EMBEDDINGS_TOKENIZER
-    target_tokens: int = 400
-    hard_max_tokens: int = 500
+    target_tokens: int = settings.DEFAULT_CHUNK_TOKENS
+    hard_max_tokens: int = settings.DEFAULT_CHUNK_MAX_TOKENS
+    md_parser: Any = field(init=False, repr=False)
 
-    def __post_init__(self):
-        # Exakter AST-Parser (CommonMark mit Tabellen-Plugin)
+    def __post_init__(self) -> None:
+        # CommonMark with tables: the same structure a Markdown viewer shows
         self.md_parser = MarkdownIt("commonmark").enable("table")
-        try:
-            self.tokenizer = Tokenizer.from_pretrained(self.model_name)
-        except Exception:
-            self.tokenizer = Tokenizer.from_pretrained("gpt2")
 
     def _count_tokens(self, text: str) -> int:
-        return len(self.tokenizer.encode(text).ids)
+        return max(1, len(text) // CHARS_PER_TOKEN)
 
-    def _is_valid_heading(self, text: str, level: int) -> bool:
-        clean_text = re.sub(r"^#+\s*", "", text).strip()
+    # --- Markdown -> blocks ------------------------------------------------
 
-        if level > 4:
-            return False
-
-        code_indicators = [
-            "=", "[", "]", "(", ")", "st.", "import ", "def ", "return",
-            "if ", "elif ", "else:", "for ", "while ", "print(", "requests."
-        ]
-        if any(indicator in clean_text for indicator in code_indicators):
-            return False
-
-        return True
-
-    def _parse_to_blocks(self, md_text: str) -> List[Block]:
+    def _parse_to_blocks(self, md_text: str) -> list[Block]:
         tokens = self.md_parser.parse(md_text)
-        blocks: List[Block] = []
-
         lines = md_text.splitlines()
+        blocks: list[Block] = []
+
+        def source(token: Any) -> str:
+            start, end = token.map
+            return "\n".join(lines[start:end]).strip()
+
+        def skip_to_close(i: int) -> int:
+            """Index after the token that closes tokens[i] (the one at the
+            same nesting level: a nested list has its own close token)."""
+            open_token = tokens[i]
+            close_type = open_token.type.replace("_open", "_close")
+            i += 1
+            while i < len(tokens) and not (tokens[i].type == close_type and tokens[i].level == open_token.level):
+                i += 1
+            return i + 1
+
         i = 0
-        n_tokens = len(tokens)
-
-        while i < n_tokens:
+        while i < len(tokens):
             token = tokens[i]
-
-            # 1. Headings
             if token.type == "heading_open":
                 level = int(token.tag[1])
-                inline_content = tokens[i + 1].content if i + 1 < n_tokens else ""
-                heading_text = f"{'#' * level} {inline_content}"
-
-                if self._is_valid_heading(heading_text, level):
-                    blocks.append(Block(kind="heading", level=level, text=heading_text))
+                content = tokens[i + 1].content if i + 1 < len(tokens) else ""
+                if level <= 4 and not looks_like_code(content):
+                    blocks.append(Block("heading", level, f"{'#' * level} {content}"))
                 else:
-                    blocks.append(Block(kind="paragraph", level=0, text=inline_content))
-
-                i += 3
-                continue
-
-            # 2. Code-Blöcke
+                    blocks.append(Block("paragraph", 0, content))
+                i = skip_to_close(i)
             elif token.type in ("fence", "code_block"):
-                blocks.append(Block(kind="code", level=0, text=token.content))
+                blocks.append(Block("code", 0, token.content))
                 i += 1
-                continue
-
-            # 3. Tabellen
+            elif token.type == "html_block":
+                blocks.append(Block("paragraph", 0, token.content.strip()))
+                i += 1
             elif token.type == "table_open":
                 if token.map:
-                    start_line, end_line = token.map
-                    table_text = "\n".join(lines[start_line:end_line])
-
-                    if self._count_tokens(table_text) <= self.hard_max_tokens:
-                        blocks.append(Block(kind="table", level=0, text=table_text))
-                    else:
-                        table_lines = [
-                            line for line in lines[start_line:end_line] if line.strip()
-                        ]
-                        for row in table_lines:
-                            blocks.append(Block(kind="table_row", level=0, text=row))
-
-                while i < n_tokens and tokens[i].type != "table_close":
-                    i += 1
+                    blocks.extend(self._table_blocks(source(token)))
+                i = skip_to_close(i)
+            elif token.type in ("paragraph_open", "bullet_list_open", "ordered_list_open", "blockquote_open"):
+                if token.map and (text := source(token)):
+                    kind = "list" if "list" in token.type else "paragraph"
+                    blocks.append(Block(kind, 0, text))
+                i = skip_to_close(i)
+            else:
                 i += 1
-                continue
+        return [b for b in blocks if b.text]
 
-            # 4. Absätze und Listen
-            elif token.type in ("paragraph_open", "bullet_list_open", "ordered_list_open"):
-                if token.map:
-                    start_line, end_line = token.map
-                    text = "\n".join(lines[start_line:end_line]).strip()
-                    if text:
-                        kind = "list" if "list" in token.type else "paragraph"
-                        blocks.append(Block(kind=kind, level=0, text=text))
+    def _table_blocks(self, table: str) -> list[Block]:
+        """A table as one block, or, if too large, as pieces that each
+        repeat the header row: a row without its column names means little
+        to the embeddings model and to the reader of a search hit."""
+        if self._count_tokens(table) <= self.hard_max_tokens:
+            return [Block("table", 0, table)]
+        rows = [line for line in table.splitlines() if line.strip()]
+        header, body = rows[:2], rows[2:]
+        pieces: list[Block] = []
+        current: list[str] = []
+        for row in body:
+            # Counted as joined text: the sum of the rows' counts is off by the line breaks
+            if current and self._count_tokens("\n".join(header + current + [row])) > self.hard_max_tokens:
+                pieces.append(Block("table", 0, "\n".join(header + current)))
+                current = []
+            current.append(row)
+        if current:
+            pieces.append(Block("table", 0, "\n".join(header + current)))
+        return pieces
 
-                close_type = token.type.replace("_open", "_close")
-                while i < n_tokens and tokens[i].type != close_type:
-                    i += 1
-                i += 1
-                continue
-
-            i += 1
-
-        return blocks
-
-    def _split_oversized_block(self, block: Block) -> List[str]:
-        lines = [line for line in block.text.splitlines() if line.strip()]
-        chunks = []
-        current_lines: List[str] = []
+    def _split_oversized_block(self, block: Block) -> list[str]:
+        """Line by line; a single line longer than the limit stays one piece."""
+        pieces: list[str] = []
+        current: list[str] = []
         current_tokens = 0
-
-        for line in lines:
+        for line in (line for line in block.text.splitlines() if line.strip()):
             line_tokens = self._count_tokens(line)
-            if current_tokens + line_tokens > self.hard_max_tokens and current_lines:
-                chunks.append("\n".join(current_lines))
-                current_lines = []
-                current_tokens = 0
-
-            current_lines.append(line)
+            if current and current_tokens + line_tokens > self.hard_max_tokens:
+                pieces.append("\n".join(current))
+                current, current_tokens = [], 0
+            current.append(line)
             current_tokens += line_tokens
+        if current:
+            pieces.append("\n".join(current))
+        return pieces
 
-        if current_lines:
-            chunks.append("\n".join(current_lines))
+    # --- blocks -> chunks --------------------------------------------------
 
-        return chunks
+    def chunk_markdown(self, md_text: str) -> list[dict[str, str]]:
+        """[{"content", "header_path"}]; a heading starts a new chunk."""
+        chunks: list[dict[str, str]] = []
+        buffer: list[Block] = []
+        buffer_tokens = 0
+        headings: dict[int, str] = {}  # level -> text of the current headings
+        path = "Root"
 
-    def chunk_markdown(self, md_text: str) -> List[Dict[str, str]]:
-        blocks = self._parse_to_blocks(md_text)
+        def flush() -> None:
+            nonlocal buffer, buffer_tokens
+            if buffer:
+                chunks.append({"content": "\n\n".join(b.text for b in buffer), "header_path": path})
+            buffer, buffer_tokens = [], 0
 
-        chunks: List[Dict[str, str]] = []
-        current_buffer: List[Block] = []
-        current_tokens = 0
-        current_breadcrumbs: Dict[int, str] = {}
-
-        def get_header_path(breadcrumbs: List[str]) -> str:
-            return " > ".join(breadcrumbs) if breadcrumbs else "Root"
-
-        def flush_buffer(breadcrumbs: List[str]):
-            nonlocal current_buffer, current_tokens
-            if not current_buffer:
-                return
-
-            body_text = "\n\n".join(b.text for b in current_buffer)
-            header_path = get_header_path(breadcrumbs)
-
-            chunks.append({
-                "content": body_text,
-                "header_path": header_path
-            })
-            current_buffer = []
-            current_tokens = 0
-
-        active_path: List[str] = []
-
-        for block in blocks:
-            # Wenn eine neue Überschrift auftaucht, leeren wir vorherigen Buffer,
-            # damit die Überschrift sauber den Anker für den NEUEN Chunk bildet.
+        for block in self._parse_to_blocks(md_text):
             if block.kind == "heading":
-                flush_buffer(active_path)
-
-                current_breadcrumbs = {
-                    lvl: txt
-                    for lvl, txt in current_breadcrumbs.items()
-                    if lvl < block.level
-                }
-                clean_heading = re.sub(r"^#+\s*", "", block.text).strip()
-                current_breadcrumbs[block.level] = clean_heading
-                active_path = [current_breadcrumbs[k] for k in sorted(current_breadcrumbs.keys())]
+                flush()
+                headings = {lvl: txt for lvl, txt in headings.items() if lvl < block.level}
+                headings[block.level] = re.sub(r"^#+\s*", "", block.text).strip()
+                path = " > ".join(headings[lvl] for lvl in sorted(headings)) or "Root"
 
             block_tokens = self._count_tokens(block.text)
-
             if block_tokens > self.hard_max_tokens:
-                flush_buffer(active_path)
-                for piece in self._split_oversized_block(block):
-                    chunks.append({
-                        "content": piece,
-                        "header_path": get_header_path(active_path)
-                    })
+                if not (len(buffer) == 1 and buffer[0].kind == "heading"):
+                    flush()
+                buffer, buffer_tokens = [], 0
+                chunks.extend({"content": piece, "header_path": path} for piece in self._split_oversized_block(block))
                 continue
+            if buffer and buffer_tokens + block_tokens > self.target_tokens:
+                if len(buffer) == 1 and buffer[0].kind == "heading":
+                    # Not a chunk of its own: it is in the header_path of what follows
+                    if buffer_tokens + block_tokens > self.hard_max_tokens:
+                        buffer, buffer_tokens = [], 0
+                else:
+                    flush()
+            buffer.append(block)
+            buffer_tokens += block_tokens
 
-            if current_tokens + block_tokens > self.target_tokens and current_buffer:
-                flush_buffer(active_path)
-
-            current_buffer.append(block)
-            current_tokens += block_tokens
-
-        flush_buffer(active_path)
+        flush()
         return chunks

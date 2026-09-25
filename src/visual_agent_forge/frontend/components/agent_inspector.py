@@ -3,6 +3,33 @@ from typing import List, Any, Optional
 from ruamel.yaml import YAML
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.definition_files import (
+    delete_button,
+    delete_definition,
+    notify_changed,
+)
+from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument, FrontmatterError
+from visual_agent_forge.frontend.components.skill_picker import SkillPicker
+from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
+from visual_agent_forge.config import settings
+from visual_agent_forge.schemas.models import CLOUD_SETTING, MODEL_ALIASES, is_cloud_model, resolve_model
+
+
+def preload_hint(agent_text: str) -> str:
+    """Why 'Preload skills' does nothing for this agent, if it does not."""
+    try:
+        doc = FrontmatterDocument(agent_text)
+    except FrontmatterError:
+        return ""
+    if not doc.get(["preload_skills"]):
+        return ""
+    skills = doc.get(["skills"]) or []
+    if "*" in skills:
+        return "Preload skills needs a list of skills, not '*' (that would put every skill into every call)."
+    if not skills:
+        return "Preload skills: the agent has no skills."
+    return ""
+
 
 class AgentInspectorEditor:
     """
@@ -10,9 +37,8 @@ class AgentInspectorEditor:
     inside the right-side inspector panel.
     """
 
-    # TODO Retrieve defaults from config.py
-    DEFAULT_MODEL = "qwen2.5:32b"
-    DEFAULT_MAX_TURNS = 10
+    DEFAULT_MODEL = settings.DEFAULT_MODEL
+    DEFAULT_MAX_TURNS = settings.DEFAULT_MAX_TOOL_TURNS
 
     def __init__(self, container: ui.column, api_client: Any, ollama_client_cls: Any, card_cls: Any):
         self.container = container
@@ -21,6 +47,8 @@ class AgentInspectorEditor:
         self.card_cls = card_cls
         self.current_agent_id: Optional[str] = None
         self.card: Optional[Any] = None
+        self.exists = False
+        self._notes: Optional[ui.label] = None
 
     # TODO Check if default / fallback agent content is needed
     def _get_default_content(self, agent_id: str) -> str:
@@ -52,30 +80,45 @@ class AgentInspectorEditor:
                 pass
         return None
 
+    def _page_alive(self) -> bool:
+        """False once the page is gone, e.g. reloaded by a project switch
+        while this inspector was still waiting for Ollama."""
+        return not (self.container.is_deleted or self.container.client.is_deleted)
+
     async def _fetch_ollama_models(self) -> tuple[list[str], Optional[str]]:
         """Retrieves locally installed models from Ollama."""
         async with self.ollama_client_cls() as ollama:
             (local_models, _), ollama_err = await ollama.get_local_models()
             if ollama_err:
-                ui.notify(f"Ollama Warning: {ollama_err}", type='warning', icon='warning')
+                if self._page_alive():
+                    # Called from a background task: notify needs an explicit slot
+                    with self.container:
+                        ui.notify(f"Ollama Warning: {ollama_err}", type='warning', icon='warning')
                 return [], ollama_err
             return list(local_models), None
 
-    async def _fetch_available_skills(self) -> List[str]:
-        """Fetches list of available skills."""
-        skills, err = await self.api_client.skills.fetch_available()
+    def _update_preload_hint(self, text: str) -> None:
+        if getattr(self, "_preload_hint", None) is None:  # before the label exists
+            return
+        self._preload_hint.set_text(preload_hint(text))
+
+    async def _fetch_skill_infos(self) -> list:
+        """The project's and the built-in skills with description and tags."""
+        skills, err = await self.api_client.skills.fetch_infos()
         if err:
-            ui.notify(f"⚠️ Skills error: {err}", color="warning")
+            with self.container:
+                ui.notify(f"⚠️ Skills error: {err}", color="warning")
             return []
         return skills
 
-    async def _fetch_available_tools(self) -> List[str]:
-        """Fetches list of available tools."""
-        tools, err = await self.api_client.tools.fetch_available()
+    async def _fetch_tool_infos(self) -> list:
+        """All tools with category and explanation, in category order."""
+        infos, err = await self.api_client.tools.fetch_infos()
         if err:
-            ui.notify(f"⚠️ Tools error: {err}", color="warning")
+            with self.container:
+                ui.notify(f"⚠️ Tools error: {err}", color="warning")
             return []
-        return tools
+        return infos
 
     async def save_agent(self, filename: str):
         """Saves current card content back to the backend API."""
@@ -92,12 +135,28 @@ class AgentInspectorEditor:
             ui.notify(f"Error saving {filename}: {upload_err}", type='negative', icon='error')
         else:
             ui.notify(f"Successfully saved {filename}", type='positive', icon='check_circle')
+            if self._notes is not None:
+                self._notes.set_visibility(False)  # saved: no longer "not saved yet"
+            created = not self.exists
+            self.exists = True
+            # e.g. the Agents view and the chats reload their agent lists
+            notify_changed("agents", filename.removesuffix(".md"), "created" if created else "saved")
+
+    async def delete_agent(self):
+        if self.current_agent_id and await delete_definition(
+            self.api_client, "agents", self.current_agent_id
+        ):
+            self.card = None
+            self.container.clear()
+            self.container.set_visibility(False)
 
     def render_header(self, filename: str):
         """Renders the top bar containing action buttons."""
         with ui.row().classes(
                 'w-full items-center justify-between pb-2 mb-3 border-b border-slate-200 flex-none h-[42px]'):
-            ui.label('WORKBENCH INSPECTOR').classes('text-xs font-bold text-slate-400 tracking-wider')
+            with ui.row().classes('items-center gap-2'):
+                ui.label('AGENT').classes('text-xs font-bold text-slate-400 tracking-wider')
+                ui.label(f'agents/{filename}').classes('text-[10px] font-mono text-slate-400')
 
             with ui.row().classes('items-center gap-1'):
                 ui.button(
@@ -106,50 +165,83 @@ class AgentInspectorEditor:
                     on_click=lambda: self.save_agent(filename)
                 ).props('dense flat color=primary').classes('text-xs font-semibold')
 
+                if self.exists:
+                    delete_button(self.delete_agent, 'Delete this agent')
+
                 ui.button(
                     icon='close',
                     on_click=lambda: self.container.set_visibility(False)
                 ).props('flat round dense color=grey-7').tooltip('Close panel')
 
-    async def render(self, agent_id: str = "default_agent"):
-        """Main entry point to populate the inspector container with the agent configuration card."""
+    def text_of(self, agent_id: str) -> str | None:
+        """The text shown for `agent_id`, with unsaved edits; None if the
+        inspector shows something else (also after another inspector replaced it)."""
+        if self.card is None or getattr(self.card, "is_deleted", False) or self.current_agent_id != agent_id:
+            return None
+        return self.card.get_full_content()
+
+    async def render(self, agent_id: str = "default_agent", content: str | None = None):
+        """Main entry point to populate the inspector container with the agent
+        configuration card. `content` (an agent file taken over from a chat
+        answer) replaces the file's text without saving it, also for an
+        agent that does not exist yet."""
         self.current_agent_id = agent_id
         self.container.clear()
 
         filename = f"{agent_id}.md"
 
         # 1. Fetch file content from backend
-        md_content, err = await self.api_client.files.download_as_text(
+        saved, err = await self.api_client.files.download_as_text(
             file_type="agents",
             filename=filename
         )
-        if err or not md_content:
+        self.exists = not err and bool(saved)
+        md_content = content if content is not None else saved
+        if not md_content:
             md_content = self._get_default_content(agent_id)
+        notes = []
+        if content is not None:
+            notes.append("Taken over from the chat, not saved yet.")
+        if not self.exists:
+            notes.append(f"New agent: saving creates agents/{filename}.")
 
         # 2. Fetch local Ollama models
         local_models, _ = await self._fetch_ollama_models()
-        available_skills = await self._fetch_available_skills()
-        available_tools = await self._fetch_available_tools()
+        skill_picker = SkillPicker(await self._fetch_skill_infos())
+        available_skills = [ALL] + skill_picker.names
+        tool_infos = await self._fetch_tool_infos()
+        if not self._page_alive():
+            return
+        picker = ToolPicker(tool_infos)
+        # In category order, as in the picker; '*' first (all tools)
+        available_tools = [ALL] + [info.name for info in tool_infos]
 
-        # 3. Validate if current model is installed locally
+        # 3. Validate if current model is installed locally; the aliases
+        # 'default' / 'default-vision' stand for the configured models
         requested_model = self._extract_requested_model(md_content)
-        all_model_options = list(local_models)
+        resolved_model = resolve_model(
+            requested_model, settings.DEFAULT_MODEL, settings.DEFAULT_VISION_MODEL
+        ) if requested_model else None
+        all_model_options = list(MODEL_ALIASES) + sorted(local_models)
         is_missing = False
 
         if requested_model and requested_model not in all_model_options:
             all_model_options.append(requested_model)
-            all_model_options = sorted(all_model_options)
-            is_missing = True
+        if resolved_model and local_models and resolved_model not in local_models:
+            # Cloud models run on ollama.com and need not be pulled locally
+            is_missing = not is_cloud_model(resolved_model)
 
         # 4. Define field metadata schema
         agent_fields = [
             {'key': 'name', 'label': 'Agent name', 'type': 'text'},
-            {'key': 'model', 'label': 'Ollama model', 'type': 'select', 'options': all_model_options},
+            # Typing is allowed, e.g. for a cloud model ("gpt-oss:120b-cloud")
+            {'key': 'model', 'label': 'Ollama model', 'type': 'select', 'options': all_model_options,
+             'new_value_mode': 'add-unique'},
             {
                 'key': 'max_tool_turns',
                 'label': 'Max Tool Turns',
                 'type': 'number',
-                'min': 1,
+                'min': 0,
                 'max': 50,
                 'step': 1
             },
@@ -158,30 +250,70 @@ class AgentInspectorEditor:
                 'label': 'Tools',
                 'type': 'select',
                 'multiple': True,
-                'options': available_tools
+                'options': available_tools,
+                'picker': picker.open,
+                'picker_icon': 'handyman',
+                'picker_tooltip': 'Choose tools with explanations',
             },
             {
                 'key': 'skills',
                 'label': 'Skills',
                 'type': 'select',
                 'multiple': True,
-                'options': available_skills
+                'options': available_skills,
+                'picker': skill_picker.open,
+                'picker_icon': 'extension',
+                'picker_tooltip': 'Choose skills with explanations',
             },
             {
                 'key': 'include_thinking_history',
                 'label': 'Include thinking history',
                 'type': 'checkbox',
             },
+            {
+                'key': 'preload_skills',
+                'label': 'Preload skills',
+                'type': 'checkbox',
+            },
+            # The agent's own conversation in the Workbench, e.g. Rufus's
+            {'key': 'session', 'label': 'Own session (opened when picked in the Workbench)', 'type': 'text'},
         ]
 
         # 5. Build UI inside container
         with self.container:
             self.render_header(filename)
+            self._notes = None
+            if notes:
+                self._notes = ui.label(" ".join(notes)).classes(
+                    "w-full text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-2 mb-2"
+                )
+            if is_cloud_model(resolved_model):
+                with ui.row().classes(
+                    "w-full items-center gap-2 p-2 mb-2 rounded-md bg-sky-50 border border-sky-200 no-wrap"
+                ):
+                    ui.icon("cloud").classes("text-sky-700 text-lg")
+                    ui.label(
+                        f"Cloud model: prompts to this agent are processed on ollama.com. "
+                        f"The project must allow it ({CLOUD_SETTING}=true in its .env)."
+                    ).classes("text-xs text-sky-900")
 
+            self._preload_hint = None  # a label of an earlier render is gone
             self.card = self.card_cls(
                 fields=agent_fields,
-                initial_content=md_content
+                initial_content=md_content,
+                on_change=self._update_preload_hint,
             )
+            self.card.inputs['preload_skills'].tooltip(
+                "Put the instructions of the listed skills into the system prompt, so the agent "
+                "need not load them. For special agents with a few skills; costs tokens in every call."
+            )
+            self._preload_hint = ui.label("").classes("text-xs text-amber-700")
+            self._update_preload_hint(md_content)
 
-            if is_missing and requested_model:
-                self.card.set_field_error('model', f"Model '{requested_model}' is not installed in local Ollama!")
+            if is_missing and resolved_model:
+                self.card.set_field_error('model', f"Model '{resolved_model}' is not installed in local Ollama!")
+            if requested_model in MODEL_ALIASES:
+                self.card.inputs['model'].tooltip(
+                    f"'{requested_model}' = {resolved_model} (VAF_DEFAULT_"
+                    f"{'VISION_' if requested_model != 'default' else ''}MODEL in ~/VisualAgentForge/.env)"
+                )

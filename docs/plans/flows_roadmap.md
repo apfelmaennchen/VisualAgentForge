@@ -1,0 +1,378 @@
+# Flows Roadmap
+
+> Status: draft · Last update: 2026-09-23
+
+This document is the working plan for finishing **Flows** in Visual Agent Forge,
+plus the documentation effort that goes with it. It supersedes the earlier
+draft ("Architecture refactoring & design / new node types / dynamic
+sub-agents") and is based on a review of the code at commit `5426444`.
+
+The project-level plan (tools, CLI, dashboard, knowledge UI, audit trail,
+review) is in [`roadmap.md`](roadmap.md).
+
+---
+
+## 1. What a flow is (and is not)
+
+A flow is a **pure orchestration layer**. It is a `.md` file with YAML
+frontmatter that strings together building blocks which already exist as
+their own `.md` files:
+
+- **Agents** (`agents/*.md`): who does the work (model, tools, skills, system prompt)
+- **Tasks** (`tasks/*.md`): what to do (prompt template, inputs, response format)
+- **Scripts** (inline in the flow body or external): deterministic glue code
+
+A flow adds only control flow on top: order, loops, branches, human checkpoints.
+All real work runs as normal **jobs** inside a **session**, so every agent step
+is already persisted in the session history and can be inspected with the chat
+UI. Flows must stay that way: no hidden state that is not visible as files,
+jobs or sessions.
+
+---
+
+## 2. Where we stand
+
+| Item from the old plan | State |
+|---|---|
+| Dispatcher / strategy pattern instead of index loop | ✅ `NodeDispatcher` + `BaseStepHandler` |
+| `FlowExecutionContext` | ✅ |
+| Agent / script handlers | ✅ |
+| Loop (`over`, `item_var`, `concurrency`, `output_mode`) | ✅ |
+| Loop with `flow_ref` | ⚠️ accepted by validation, ignored by the handler (silently returns `[]`) → ✅ runs the sub-flow per item (M2) |
+| Condition node | ❌ only the enum value, no handler, no `then_steps`/`else_steps` |
+| HITL / `AWAITING_INPUT` | ❌ |
+| `restart_from_step`, `request_resume(input_overrides)` | ❌ endpoints probe for them via `hasattr` and silently fall back |
+| Synchronous sub-agent as tool call | ✅ `run_sub_agent` |
+| Dynamically generated sub-flows | ❌ |
+| Flow frontend | ❌ `flow_ui.py` calls `api_client.flows` and `jobs.start_flow`, neither exists |
+
+Further findings from the review:
+
+- **Run errors are lost.** `_run_flow_background_task` writes `tracker.status` /
+  `tracker.error` behind `hasattr` checks, but the tracker has neither field.
+  A failed run keeps looking like "running".
+- **No live updates.** `on_step_update` in `endpoints/flows.py` is `pass`.
+- **`flow_exec_id` never reaches the telemetry.** `agent_handler.py` reads
+  `context.flow_execution_id` / `context.execution_id`; the value lives in
+  `context.tracker.execution_id`. The chat UI additionally reads the key
+  `flow_execution_id`, while the schema calls it `flow_exec_id`. As a result,
+  rebuilding a flow run from the session history does not work today.
+- **Silent template failures.** If a Jinja input fails to render, the agent
+  receives the raw template string (only a log warning).
+- **Lossy value passing.** `{{ steps.x }}` is rendered to text and parsed back
+  via `json.loads` / `ast.literal_eval`.
+- **Parallel loops fail as a whole.** With `concurrency > 1`, one failing
+  iteration aborts all others (`asyncio.gather`), with no error policy.
+- **Run state is in-memory only** (`TRACKER_STORE`), lost on restart.
+
+---
+
+## 3. Guiding principles
+
+1. **Files are the source of truth.** Flows, agents and tasks are `.md` files.
+   The UI edits those files; it never keeps a shadow model. Comments and
+   formatting in the files survive every edit.
+2. **Same pattern as jobs.** Shared contracts in `visual_agent_forge/schemas/`,
+   SSE through the broadcaster, a store in the frontend, render components that
+   only render. No hand-built dicts on the wire.
+3. **Reuse before rebuild.** Agent steps are jobs, so the flow UI shows their
+   live stream via the existing `/jobs/{id}/stream`. The live step rendering of
+   `ChatUI` becomes a shared component.
+4. **Pragmatic users first.** Flows should be readable for people who organise
+   their work in Excel and email: clear start forms, human checkpoints, and a
+   run report you can read or forward.
+5. **Every milestone ships tests** (no Ollama needed) and English comments,
+   and reviews the code it touches.
+
+---
+
+## 4. Milestones
+
+### M1: Make flows observable and controllable
+
+Goal: the existing agent/script/loop example flows can be started from the UI
+and watched live.
+
+> **Status: done** (backend `76e71ee`, frontend run view in the following commit).
+> Decisions made on the way:
+> - The addressable flow id is the **file name** (without `.md`/`.flow.md`);
+>   the frontmatter `id` is metadata only.
+> - Loop iterations run in sub-sessions `<session>/<loop_step_id>_<i>`.
+> - `restart_from_step` works on top-level steps; the restarted step starts
+>   again at attempt 1. *Resume* after a failure retries the step (attempt + 1).
+> - Step mode (`auto_pause_after_step`) belongs to the run, not to the UI toggle.
+>
+> Open follow-ups: ✅ migrate `ChatUI._render_live_job` to `LiveStepsView`;
+> `example_flow.md` tags a code block `#pdate` whose function is `hello`;
+> the chat's session dropdown does not group flow sub-sessions yet; delete the
+> now unused `chat_ui/stream_renderer.py` (✅ removed).
+
+1. **Explicit run state** instead of `hasattr`/`setattr`:
+   - `FlowRunState`: `status` (`running`, `paused`, `awaiting_input`,
+     `completed`, `failed`, `cancelled`), `error`, inputs, current position.
+   - `StepRunState` per step: status, timestamps, `job_id`, result, error,
+     attempt counter.
+   - Real `request_pause()`, `request_cancel()`, `restart_from_step()`
+     (purges downstream results).
+2. **Step paths** for nested steps, e.g. `research_loop[2].websearch`. Used by
+   events, the UI and restart.
+3. **Lean persistence** in the project SQLite: one `flow_runs` row per
+   execution with the run state as JSON. Agent step details stay in the
+   session/job history (no duplication). This is needed because script
+   results, loop/condition results and waiting HITL steps exist nowhere else,
+   and a HITL step may wait overnight across a restart.
+4. **Contracts in `schemas/flows.py`**: run request/response, status, and
+   `FlowStreamEvent` (`run_status`, `step_status`, `awaiting_input`, `stop`).
+   The first event on every stream is a full snapshot, so the UI can attach to
+   a running flow at any time.
+5. **SSE endpoint** `GET /flows/executions/{id}/stream` via `JobBroadcaster`.
+   `step_status` carries the agent step's `job_id`, and the UI subscribes to
+   `/jobs/{id}/stream` for the live agent output.
+6. **Quick fixes:** fix `flow_exec_id` in `agent_handler.py` and in the
+   chat UI key, surface run errors, and move the flow request/response models
+   from `backend/schemas/flows.py` to `schemas/flows.py`.
+7. **Tests:** executor with fake handlers (order, pause, cancel, failure,
+   restart), event schema round-trips.
+
+### M2: Complete the control flow
+
+> Status: items 1, 2 and 5 done (see "Condition and HITL" below); 3, 4 and 6 open.
+
+1. Extract a shared **`run_step_sequence()`** from the loop handler; loop,
+   condition and sub-flow all use it.
+2. **Condition node:** `condition` (sandboxed Jinja expression, `{{ }}`
+   optional; `condition_expr` still accepted), branches in the YAML keys
+   `then` / `else`. Merging back is implicit: the branch is a block, the flow
+   continues at step N+1. The condition's result is the last branch result.
+   Conditions are **deterministic expressions on step results**, typically
+   fields of a structured output (`{{ steps.classify.category == "invoice" }}`),
+   not an LLM judgement. The consistency check validates the referenced
+   fields against the task's `output_schema` before the run.
+3. ✅ **Sub-flow node** `type: flow` with `flow_ref` and a recursion depth limit.
+   The loop's `flow_ref` uses it, which fixes the silent `[]` return.
+4. **Loop hardening:** ✅ `on_error: fail | continue | collect`; open:
+   per-iteration progress events.
+5. **Input resolver:** a pure expression such as `{{ steps.x }}` returns the
+   native Python object (no text round-trip); `StrictUndefined` makes typos
+   fail visibly.
+6. ✅ **Declared flow inputs** in the frontmatter (`inputs:` with the same
+   fields as a review form, plus a `list` type). Validated when a run starts
+   (UI, API, CLI), checked against the steps by the consistency check; the
+   run view builds a typed start form, the editor has an inputs card with
+   *Declare from steps*.
+
+### M3: Human-in-the-loop and recovery
+
+> Status: items 1, 2 and 4 done; *Retry* exists as resume of a failed run
+> (completed steps are replayed). Open: *Edit inputs & retry*, *Skip with
+> manual result*. The tool approval gate is done (in the tool executor and job worker, without touching the ReAct orchestrator).
+
+1. **`type: hitl`** with `message` (Jinja), `show` (what to review, e.g.
+   `{{ steps.draft }}`) and `form` (text, choice, bool, json fields). The
+   executor sets `awaiting_input` and returns; `POST /executions/{id}/input`
+   turns the answer into the step result and resumes the run.
+2. **Approve/reject** is HITL + condition, no extra node type.
+3. **Recovery:** a failing step pauses the run. The UI offers *Retry*,
+   *Edit inputs & retry* and *Skip with manual result*, all based on
+   `restart_from_step(path, input_overrides)`.
+4. **Persistence:** `awaiting_input` is stored like any other run state, so a
+   waiting run survives a restart and can be continued from the UI, also when
+   it was started by the CLI (see [`roadmap.md`](roadmap.md) §C).
+5. ✅ **Tool approval gate:** an optional `requires_approval` per tool (e.g.
+   `smtp_send`, `generic_api_request`) or per agent. The call pauses the job
+   and shows the arguments in the same HITL panel; approve runs the tool,
+   reject returns an error result to the agent. The decision is recorded in
+   the run (audit trail).
+
+### M4: Flow frontend (built alongside M1 to M3)
+
+`flow_ui.py` is rewritten. The card design stays.
+
+**Architecture** (same as chat): `FlowsClient` → `FlowRunStore` (state +
+pub/sub, like `SessionJobStore`) → render components.
+
+**Views**
+
+1. **Flow library:** flows from `flows/*.md` with description and recent runs.
+   *Run* opens the start form generated from `inputs:`.
+2. **Hybrid editor (cards ⇄ `.md`)**, modelled on `FrontmatterForm`
+   (**status: first version done**: `FrontmatterDocument` core shared with the
+   agent card, Run/Edit toggle and "new flow" in the flow view, cards for
+   header and steps incl. nested loop steps, agent/task/script selectors,
+   inputs editor with "add task variables", up/down/delete, source view in a
+   splitter, live validation per card, save/revert. Not yet: drag & drop,
+   declared flow `inputs:` (M2), condition/hitl cards (M2/M3)):
+   - One card per step, one card for the flow header and inputs.
+   - Card fields are selectors wherever possible: agent and task pickers list
+     the project's `agents/*.md` and `tasks/*.md`; step type, loop mode, etc.
+     are selects.
+   - Every card change updates the `.md` file text, and every text edit
+     updates the cards. The file view and the card view are always the same
+     document.
+   - **Comments and formatting are preserved:** edits go through a
+     `ruamel.yaml` round-trip document (already a dependency), so edits only
+     change the touched nodes. Round-trip tests cover comments, key order,
+     quoting and the Markdown body.
+   - Reordering steps: up/down buttons first, drag & drop as an optional later
+     improvement (both manipulate the same `CommentedSeq`).
+   - Nested steps (loop body, condition branches) are indented cards inside
+     their parent card.
+   - "Open agent" / "Open task" on a card jumps to that file's own editor.
+   - Live validation against `FlowConfig` with errors shown on the card.
+3. **Run view:**
+   - Left: timeline of the steps (same cards, read-only, with status badge
+     and duration; loop iterations and branches are collapsible).
+   - Right: inspector for the selected step (resolved inputs, output as
+     JSON/Markdown, live agent stream for agent steps).
+   - The incremental live rendering from `ChatUI._render_live_job` is
+     extracted into a reusable `StepStreamView`.
+   - Controls: run, pause, resume, cancel, *restart from here* on a step.
+4. **HITL panel:** a form appears in the inspector when a run waits for input;
+   the sidebar shows a badge for waiting runs.
+
+### M5: Dynamic sub-flows ("LLM as compiler")
+
+1. A planner agent produces a flow document via `response_format`.
+2. A sub-flow node takes it: `flow_from: "{{ steps.planner }}"`.
+3. **Guardrail in two stages:** schema validation against `FlowConfig`, then a
+   policy: allowed step types, agents and tools, max step count, and
+   **no `script` steps by default** (a generated script is arbitrary code
+   execution).
+4. A HITL review shows the generated flow as cards, then it runs
+   deterministically.
+
+---
+
+### Condition and HITL — done
+
+- **Condition step** (`type: condition`, `condition`, `then`, `else`): a
+  deterministic expression on earlier results; undefined names fail the step.
+  Branch steps run in the same session with paths `route.then.send`; the
+  condition's result is the last result of the branch that ran.
+- **HITL step** (`type: hitl`, `message`, `show`, `form` with text,
+  textarea, number, bool and choice fields): the run stops with
+  `awaiting_input`; the rendered request is stored in the step state;
+  `POST /executions/{id}/input` validates the answer against the form,
+  stores it as the step result and continues.
+- **Replay:** completed steps are never executed twice. Resuming (after a
+  failure, a pause or an answer) re-enters loops and branches, but only
+  unfinished steps do real work. In loops, the other iterations keep running
+  while one waits for input.
+- **Resolver:** pure expressions keep native values, `StrictUndefined`, dict
+  keys win over dict methods (`steps.x.items` is the field).
+- **Check:** conditions, both branches and HITL fields (form fields are the
+  step's result fields).
+- **UI:** editor cards for both types (branch lists, form editor); the run
+  view shows the chosen branch and a form for waiting steps.
+- Example: `templates/project_template/flows/example_review.md`.
+
+### Feedback round 1 (after first test of the branch) — done
+
+- **Sessions:** the run view has a session selector ("new session per run"
+  by default, an existing session, or a new named one). Picking an earlier
+  run selects its session. `session_history: true` in the flow (or per agent
+  step) lets agents see the session's chat history, including earlier runs
+  in the same session; default is isolated.
+- **Inline scripts** are edited inside their script node (the ```python
+  block that defines the function), plus an "Inline Python scripts" card for
+  all blocks; a node whose function does not exist offers to create it.
+- **Inspector:** agent and task buttons on step cards (run and edit mode)
+  open the file in the right panel; new task inspector.
+- **Typo safety:** agent/task selectors only accept existing files; a
+  reference picker next to input values offers flow inputs, earlier steps in
+  scope and loop variables.
+- **Ordering:** up/down buttons in each card header (drag & drop still open).
+
+---
+
+### Variable mapping safety — done
+
+Mapping variables is the biggest pitfall of flows, and mistakes used to
+surface only at runtime (tasks render with StrictUndefined, inline scripts
+are called with fn(**inputs)), after earlier steps already spent LLM time.
+
+- Backend consistency check (`flow_check_service.py`, `POST /flows/check`):
+  task variables and prompt variables mapped, unused inputs, inline function
+  parameters, `steps.<id>` only to earlier steps in scope,
+  `steps.<id>.<field>` against the task's output_schema, flow inputs and
+  loop variables, Jinja syntax.
+- Starting a run checks first and refuses on errors (dialog lists them,
+  "Run anyway" possible); nothing is sent to the model before.
+- Editor: live check results on the cards (errors/warnings); selecting a
+  task maps its input_variables as flow inputs right away (so the run form
+  shows the fields); the reference picker offers output_schema fields of
+  earlier steps.
+
+---
+
+## 5. Documentation workstream
+
+Docs are written **from the user to the developer**: every page starts with a
+bold, concrete "what is this and what does it do for me", and only then goes
+into configuration and internals.
+
+Proposed structure:
+
+```text
+docs/
+├── README.md                 # Entry point: what VAF is, who it is for, 5-minute tour
+├── getting-started.md        # Install, Ollama, first project, first chat
+├── concepts/                 # User perspective, one page per building block
+│   ├── projects.md
+│   ├── agents.md
+│   ├── tasks.md
+│   ├── skills.md
+│   ├── tools.md
+│   ├── knowledge.md          # RAG
+│   └── flows.md              # With the example flows as walkthroughs
+├── guides/                   # Task-oriented recipes ("process incoming invoices by email")
+├── reference/                # Complete field reference for agent/task/flow frontmatter
+├── developer/                # Architecture and extension points
+│   ├── architecture.md       # Backend/frontend in one process, API boundary, schemas/
+│   ├── react-orchestrator.md
+│   ├── jobs-and-streaming.md # Job lifecycle, SSE contract, SessionJobStore
+│   ├── flow-engine.md        # Executor, handlers, run state, writing a new node type
+│   └── writing-tools.md      # @ollama_tool, ToolResult, context parameters
+└── plans/                    # Roadmaps like this one
+```
+
+Page template:
+
+1. **One-sentence pitch** + a screenshot or a minimal example
+2. **When to use it** (and when not)
+3. **Walkthrough** with an example from `templates/project_template`
+4. **Reference** (fields, options, defaults)
+5. **Under the hood** (developer section: modules, extension points)
+
+Related clean-up: `README.md` still describes a Streamlit frontend (it is
+NiceGUI) and is wrapped in a stray ```` ```markdown ```` fence.
+
+Docs are written with the code they describe: `concepts/flows.md`,
+`reference/flow.md` and `developer/flow-engine.md` belong to M1–M4; the other
+pages follow the review of the remaining components.
+
+---
+
+## 6. Review and test backlog (outside flows)
+
+Moved to [`roadmap.md`](roadmap.md) (workstreams B and E). Flow-specific
+open items:
+
+- ✅ `render_message_step` understands `thinking_live` itself; chat and
+  flows share `LiveStepsView`.
+- Cancellation only takes effect between orchestrator `yield`s (accepted:
+  Ollama calls cannot be interrupted and tool calls are short).
+
+---
+
+## 7. Suggested order
+
+1. ✅ M1 together with the run view of M4.
+2. ✅ Hybrid editor (M4), feedback round 1, variable mapping safety.
+3. ✅ Condition, HITL, resolver fixes, replay.
+4. ✅ M2 rest → declared flow inputs (start form), sub-flow, loop `on_error`.
+5. M3 rest → edit inputs & retry, skip with manual result (✅ tool approval gate done).
+6. M5 → dynamic sub-flows.
+
+How this fits with the CLI, dashboard and the rest: see the order in
+[`roadmap.md`](roadmap.md) §4.

@@ -3,8 +3,8 @@ name: open_meteo_weather
 description: Direct guidance for querying current, hourly, and daily weather data from the Open-Meteo API using generic_api_request without trial-and-error iterations.
 tools:
   - generic_api_request
-  - osm_geocode_search
-  - datetime_tool
+  - geocode_search
+  - get_current_datetime
 version: 1.0.0
 tags:
   - weather
@@ -36,7 +36,7 @@ Use these directly if the location matches to skip extra geocoding lookup turns:
 | Glastonbury, UK | `51.1462` | `-2.7188` |
 | New York, US | `40.7128` | `-74.0060` |
 
-If the target city is not listed, use the `osm_geocode_search`.
+If the target city is not listed, use the `geocode_search`.
 If the tool is not available you can query the free geocoding endpoint:
 `https://geocoding-api.open-meteo.com/v1/search?name=CITYNAME&count=1`
 
@@ -63,7 +63,7 @@ If the tool is not available you can query the free geocoding endpoint:
 ### Pattern A: Current Weather + 3-Day Forecast
 ```json
 {
-  "url": "[https://api.open-meteo.com/v1/forecast](https://api.open-meteo.com/v1/forecast)",
+  "url": "https://api.open-meteo.com/v1/forecast",
   "method": "GET",
   "params": {
     "latitude": 53.5511,
@@ -79,7 +79,7 @@ If the tool is not available you can query the free geocoding endpoint:
 ### Pattern B: Hourly Temperature & Rain Risk for Today
 ```json
 {
-  "url": "[https://api.open-meteo.com/v1/forecast](https://api.open-meteo.com/v1/forecast)",
+  "url": "https://api.open-meteo.com/v1/forecast",
   "method": "GET",
   "params": {
     "latitude": 53.5511,

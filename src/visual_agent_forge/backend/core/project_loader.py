@@ -1,22 +1,36 @@
-# backend/core/project_loader.py
+"""
+Visual Agent Forge - Projects
+=============================
+The registry of projects (`projects.json` in the VAF folder), creating a
+project, and the FastAPI dependency that turns a request's X-API-Key into
+its ProjectContext.
+
+projects.json keeps, per project, its folder and the SHA-256 hash of its
+API key, never the key itself (the UI keeps the keys it knows in
+project_keys.json, see frontend/project_workspace.py). The API, the CLI and
+the startup clean-up read it through `registered_projects()`; it is written
+atomically, and a file that cannot be read is an error, never "no
+projects": writing it back would drop every project in it.
+"""
+
+from __future__ import annotations
+
 import hashlib
 import json
+import os
 import secrets
 import shutil
 import subprocess
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from dotenv import dotenv_values
 from fastapi import Depends, Header
-from sqlalchemy import create_engine
+from pydantic import BaseModel, ConfigDict, ValidationError
 
-from visual_agent_forge.backend.core.vaf_exceptions import (
-    InvalidAPIKeyError,
-    ProjectConfigError,
-)
-from visual_agent_forge.backend.models import Base
+from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.core.vaf_exceptions import InvalidAPIKeyError, ProjectConfigError
 from visual_agent_forge.backend.schemas.project import (
     CreateProjectRequest,
     CreateProjectResponse,
@@ -24,27 +38,61 @@ from visual_agent_forge.backend.schemas.project import (
 )
 from visual_agent_forge.config import settings
 
-# In-memory cache mapping hashed API keys to ProjectContext instances
+# Contexts of the keys seen so far (by key hash): a request must not read
+# projects.json. Each context also caches its .env (see ProjectContext).
 _KEY_CACHE: dict[str, ProjectContext] = {}
 
 
-def invalidate_key_cache() -> None:
-    """Clears the key cache so newly created or updated projects are recognized immediately."""
-    _KEY_CACHE.clear()
+class ProjectRecord(BaseModel):
+    """One entry of projects.json."""
 
-def load_project_env_vars(project_path: Path) -> dict[str, str]:
-    """Liest die Level-3 .env-Datei eines Projekts als isoliertes Dictionary aus."""
-    env_file = project_path / ".env"
-    if env_file.is_file():
-        # dotenv_values liest die Datei als dict, ohne os.environ zu verändern
-        return {k: v for k, v in dotenv_values(env_file).items() if k and v is not None}
-    return {}
+    model_config = ConfigDict(extra="allow")  # fields of other versions survive a rewrite
+
+    id: str
+    name: str
+    slug: str
+    path: str = ""
+    api_key_hash: str = ""
+    created_at: str | None = None
+
+
+# --- registry ----------------------------------------------------------------
+
+
+def registered_projects() -> list[ProjectRecord]:
+    """All registered projects, sorted by slug; [] if there is no
+    projects.json yet. ProjectConfigError if it cannot be read."""
+    try:
+        data = json.loads(settings.PROJECTS_JSON.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as err:
+        raise ProjectConfigError(f"Cannot read {settings.PROJECTS_JSON}: {err}") from err
+    try:
+        records = [ProjectRecord.model_validate(entry) for entry in (data.get("projects") or {}).values()]
+    except (AttributeError, ValidationError) as err:
+        raise ProjectConfigError(f"Unexpected content in {settings.PROJECTS_JSON}: {err}") from err
+    return sorted(records, key=lambda r: r.slug)
+
+
+def _save_registry(records: list[ProjectRecord]) -> None:
+    """Writes projects.json atomically: a crash leaves the old file, not half a new one."""
+    path = settings.PROJECTS_JSON
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {"projects": {r.id: r.model_dump() for r in records}}
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".projects-", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
 
 def build_project_context(project_id: str, name: str, slug: str, raw_path: str) -> ProjectContext:
-    """Constructs a ProjectContext object based on the provided path and configuration settings."""
-    project_path = Path(raw_path).expanduser() if raw_path else Path.home() / "VisualAgentForge" / "projects" / slug
-    project_env = load_project_env_vars(project_path)
-
+    """The context of a project: its folders by the fixed layout (settings.*_DIRNAME)."""
+    project_path = Path(raw_path).expanduser() if raw_path else settings.PROJECTS_DIR / slug
     return ProjectContext(
         id=project_id,
         name=name,
@@ -57,179 +105,103 @@ def build_project_context(project_id: str, name: str, slug: str, raw_path: str) 
         agents_dir=project_path / settings.AGENTS_DIRNAME,
         tasks_dir=project_path / settings.TASKS_DIRNAME,
         flows_dir=project_path / settings.FLOWS_DIRNAME,
-        env_vars=project_env,
-    )
-# ToDo Introduce the .env concept throughout the project
+    )  # env_vars are read from <project>/.env on first use and when it changes
 
-"""
-In ScriptStepHandler oder Subprozessen:
-Beim Ausführen von Python-Scripten oder Shell-Befehlen wird das gemergte Dict direkt an subprocess übergeben. 
-Der Hauptprozess bleibt sauber, aber das Skript sieht alle 3 Ebenen:
 
-import subprocess
+def context_of(record: ProjectRecord) -> ProjectContext:
+    return build_project_context(record.id, record.name, record.slug, record.path)
 
-# In deinem ScriptStepHandler / Runner:
-env_for_script = project_ctx.get_merged_env()
 
-subprocess.run(
-    ["python", "script.py"],
-    cwd=project_ctx.path,
-    env=env_for_script,  # Subprozess erbt process env + Level-3 overrides
-    check=True
-)
+# --- authentication ----------------------------------------------------------
 
-In Python-Tools / API-Clients:
-Tools greifen über project_ctx.get_env(...) auf ihre Keys zu, anstatt hart os.getenv(...) zu rufen:
 
-def custom_api_tool(_project: ProjectContext, query: str) -> str:
-    api_key = _project.get_env("MY_SERVICE_API_KEY")
-    if not api_key:
-        return "Error: MY_SERVICE_API_KEY is not set in project or global environment."
-        
-from contextlib import contextmanager
-import os
+def _key_hash(api_key: str) -> str:
+    return hashlib.sha256(api_key.encode("utf-8")).hexdigest()
 
-@contextmanager
-def temporary_env(env_overrides: dict[str, str]):
-    original_env = {}
-    for key, value in env_overrides.items():
-        original_env[key] = os.environ.get(key)
-        os.environ[key] = value
-    try:
-        yield
-    finally:
-        for key, original_value in original_env.items():
-            if original_value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = original_value
 
-# Verwendung nur punktuell beim Aufruf der sturen Library:
-with temporary_env(project_ctx.env_vars):
-    third_party_lib.do_something()
-
-"""
+def invalidate_key_cache() -> None:
+    _KEY_CACHE.clear()
 
 
 def resolve_project_from_key(x_api_key: str) -> ProjectContext:
-    """Resolves an incoming API key to its corresponding ProjectContext.
-
-    Checks the in-memory cache first; on a cache miss, parses the projects JSON
-    configuration file and validates the SHA-256 key hash. Automatically ensures
-    all project directories exist on disk.
-    """
+    """The project of an API key. Its folders are (re)created on every
+    request: a folder deleted by hand while VAF runs comes back empty
+    instead of breaking the tools that write into it."""
     if not x_api_key:
         raise InvalidAPIKeyError("X-API-Key header is missing or empty.")
-
-    if not settings.PROJECTS_JSON.exists():
-        raise ProjectConfigError(f"Config file missing: {settings.PROJECTS_JSON}")
-
-    key_hash = hashlib.sha256(x_api_key.encode("utf-8")).hexdigest()
-
-    if key_hash in _KEY_CACHE:
-        project_ctx = _KEY_CACHE[key_hash]
-        project_ctx.ensure_directories()
-        return project_ctx
-
-    try:
-        with open(settings.PROJECTS_JSON, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except Exception as e:
-        raise ProjectConfigError(f"Failed to parse projects JSON: {e}") from e
-
-    for project_info in data.get("projects", {}).values():
-        if project_info.get("api_key_hash") == key_hash:
-            project_ctx = build_project_context(
-                project_id=project_info.get("id", ""),
-                name=project_info.get("name", ""),
-                slug=project_info.get("slug", "default"),
-                raw_path=project_info.get("path", ""),
-            )
-            # Ensure directory integrity on every key resolution
-            project_ctx.ensure_directories()
-            _KEY_CACHE[key_hash] = project_ctx
-            return project_ctx
-
-    raise InvalidAPIKeyError("Provided X-API-Key does not match any valid project.")
+    key_hash = _key_hash(x_api_key)
+    project = _KEY_CACHE.get(key_hash)
+    if project is None:
+        record = next((r for r in registered_projects() if r.api_key_hash == key_hash), None)
+        if record is None:
+            raise InvalidAPIKeyError("Provided X-API-Key does not match any valid project.")
+        project = _KEY_CACHE[key_hash] = context_of(record)
+    project.ensure_directories()
+    return project
 
 
-def create_new_project(req: CreateProjectRequest) -> CreateProjectResponse:
-    """Service function to handle full initialization of a new project workspace."""
-    settings.VAF_DIR.mkdir(parents=True, exist_ok=True)
-    project_dir = settings.PROJECTS_DIR / req.slug
-
-    if project_dir.exists():
-        raise ValueError(f"Project directory '{req.slug}' already exists.")
-
-    # 1. Generate API key hash and project ID
-    raw_api_key = f"vaf_live_{secrets.token_urlsafe(24)}"
-    key_hash = hashlib.sha256(raw_api_key.encode("utf-8")).hexdigest()
-    project_id = f"proj_{req.slug}_{secrets.token_hex(4)}"
-
-    # 2. Build context and dynamically create required directory structure
-    ctx = build_project_context(project_id=project_id, name=req.name, slug=req.slug, raw_path=str(project_dir))
-    ctx.ensure_directories()
-
-    # 3. Copy default project templates if present
-    template_dir = settings.TEMPLATES_DIR
-    if template_dir.exists():
-        shutil.copytree(template_dir, ctx.path, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
-
-    # 4. Write initial .env configuration
-    env_file = Path(ctx.path) / ".env"
-    if not env_file.exists():
-        env_file.write_text(f"# Secrets and configuration for {req.name}\nVAF_PROJECT_SLUG={req.slug}\n", encoding="utf-8")
-
-    # 5. Initialize local Git repository
-    try:
-        subprocess.run(["git", "init"], cwd=ctx.path, capture_output=True, check=True)
-    except Exception as e:
-        print(f"Warning: Could not initialize Git repository in {ctx.path}: {e}")
-
-    # 6. Initialize project SQLite database tables
-    engine = create_engine(f"sqlite:///{ctx.db_path}", connect_args={"check_same_thread": False})
-    Base.metadata.create_all(bind=engine)
-    engine.dispose()
-
-    # 7. Register new project metadata in projects.json
-    projects_data = {"projects": {}}
-    if settings.PROJECTS_JSON.exists():
-        try:
-            with open(settings.PROJECTS_JSON, "r", encoding="utf-8") as f:
-                projects_data = json.load(f)
-        except json.JSONDecodeError:
-            pass
-
-    projects_data.setdefault("projects", {})[project_id] = {
-        "id": project_id,
-        "name": req.name,
-        "api_key_hash": key_hash,
-        "slug": req.slug,
-        "path": str(ctx.path),
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-
-    with open(settings.PROJECTS_JSON, "w", encoding="utf-8") as f:
-        json.dump(projects_data, f, indent=2)
-
-    invalidate_key_cache()
-
-    return CreateProjectResponse(
-        project_id=project_id,
-        name=req.name,
-        slug=req.slug,
-        path=str(ctx.path),
-        api_key=raw_api_key,
-        message="Store this API key securely. It will not be shown again!"
-    )
-
-
-def get_current_project(
-    x_api_key: Annotated[str, Header(alias="X-API-Key")],
-) -> ProjectContext:
-    """FastAPI Dependency: Authenticates requests using the X-API-Key header."""
+def get_current_project(x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None) -> ProjectContext:
+    """FastAPI dependency: the project of the request's X-API-Key."""
     return resolve_project_from_key(x_api_key)
 
 
-# Type alias for dependency injection across endpoint routes
 CurrentProject = Annotated[ProjectContext, Depends(get_current_project)]
+
+
+# --- creating a project ------------------------------------------------------
+
+
+def create_new_project(req: CreateProjectRequest) -> CreateProjectResponse:
+    """Creates the folder from the project template, a .env and a git
+    repository, and registers the project. If a step fails, the new folder
+    is removed again, so the same name can be tried again. The database is
+    created on first use (with its virtual tables, see core/database.py)."""
+    records = registered_projects()  # before anything is created: an unreadable registry stops here
+    project_dir = settings.PROJECTS_DIR / req.slug
+    if project_dir.exists():
+        raise ValueError(f"Project directory '{req.slug}' already exists.")
+    if any(r.slug == req.slug for r in records):
+        raise ValueError(f"A project '{req.slug}' is already registered.")
+
+    raw_api_key = f"vaf_live_{secrets.token_urlsafe(24)}"
+    record = ProjectRecord(
+        id=f"proj_{req.slug}_{secrets.token_hex(4)}",
+        name=req.name,
+        slug=req.slug,
+        path=str(project_dir),
+        api_key_hash=_key_hash(raw_api_key),
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    project = context_of(record)
+    try:
+        shutil.copytree(settings.TEMPLATES_DIR, project_dir, ignore=shutil.ignore_patterns("__pycache__"))
+        project.ensure_directories()
+        project.env_file.write_text(
+            f"# Settings and secrets of the project '{req.name}'. Not in git (see .gitignore).\n"
+            "# All names with examples: .env.example\n",
+            encoding="utf-8",
+        )
+        _init_git(project_dir)
+        _save_registry([*records, record])
+    except Exception:
+        shutil.rmtree(project_dir, ignore_errors=True)
+        raise
+    invalidate_key_cache()
+    logger.info(f"Created project '{req.slug}' in {project_dir}.")
+    return CreateProjectResponse(
+        project_id=record.id,
+        name=req.name,
+        slug=req.slug,
+        path=str(project_dir),
+        api_key=raw_api_key,
+        message="Store this API key securely. It will not be shown again!",
+    )
+
+
+def _init_git(project_dir: Path) -> None:
+    """A git repository for the project's files (the template's .gitignore
+    keeps .env and .forge/ out). Without git the project still works."""
+    try:
+        subprocess.run(["git", "init"], cwd=project_dir, capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as err:
+        logger.warning(f"Could not initialize a git repository in {project_dir}: {err}")

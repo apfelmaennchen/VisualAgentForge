@@ -1,10 +1,80 @@
 import inspect
 import json
+import re
+import time
+from datetime import datetime, timezone
 from collections.abc import Callable
 from typing import Any
 from pydantic import ValidationError
 
+from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.tools.run_async_sync import run_async_sync
+from visual_agent_forge.backend.forge.tools.tool_decorator import validate_args
+
+# Context key of the approval function the job worker provides:
+# (tool_name, arguments) -> object with .approved, .comment, .status
+APPROVE_KEY = "_approve"
+# Context key of the agent's approval policy: {"require": [...], "auto": [...]}
+APPROVAL_POLICY_KEY = "_approval_policy"
+# Context key of the tool call log the job worker provides: called with one
+# dict per call (tool, args, approval, executed, is_error, result, ...)
+TOOL_LOG_KEY = "_tool_log"
+
+
+def needs_approval(func: Callable, tool_name: str, args: dict[str, Any], policy: dict[str, Any] | None) -> bool:
+    """Tool flag (True or a check on the arguments), extended by the agent's
+    'approval_required' and waived by its 'auto_approve' lists."""
+    policy = policy or {}
+    if tool_name in (policy.get("auto") or []):
+        return False
+    if tool_name in (policy.get("require") or []) or "*" in (policy.get("require") or []):
+        return True
+    flag = getattr(func, "requires_approval", False)
+    if callable(flag):
+        try:
+            return bool(flag(args))
+        except Exception:
+            return True  # when in doubt, ask
+    return bool(flag)
+
+
+# Library tools report soft failures by *returning* a message instead of
+# raising, e.g. "Error: File not found", "Security Error: ...",
+# "HTTP Error 404 ...", "Unexpected error during API request: ...".
+# A result counts as a soft error if it starts with "Error", or if "error"
+# appears in a short label before the first colon ("Security Error: ...",
+# "Unexpected error during API request: ..."). Results that merely mention
+# "error" or "Exception" further down (web pages, log files, ...) are not
+# flagged.
+_SOFT_ERROR_PREFIX = re.compile(
+    r"^\s*(?:error\b|[^:\n]{0,40}\berror\b[^:\n]{0,40}:)", re.IGNORECASE
+)
+
+
+class ToolResult(str):
+    """Tool output as seen by the LLM, plus a structured `is_error` flag.
+
+    Subclasses str so every existing consumer (orchestrator message history,
+    str() calls, JSON serialisation) keeps working unchanged; only code that
+    cares about the flag (StreamSequencer) reads `is_error`.
+    """
+
+    is_error: bool
+
+    def __new__(cls, content: Any = "", is_error: bool = False) -> "ToolResult":
+        obj = super().__new__(cls, content)
+        obj.is_error = is_error
+        return obj
+
+    @classmethod
+    def error(cls, message: str) -> "ToolResult":
+        return cls(message, is_error=True)
+
+    @classmethod
+    def from_tool_output(cls, output: Any) -> "ToolResult":
+        """Wraps a tool's return value, flagging it by the soft-error convention."""
+        text = str(output)
+        return cls(text, is_error=bool(_SOFT_ERROR_PREFIX.match(text)))
 
 
 class ToolExecutor:
@@ -45,13 +115,55 @@ class ToolExecutor:
         tool_name: str,
         raw_args: Any,
         execution_context: dict[str, Any] | None = None,
-    ) -> str:
+    ) -> ToolResult:
+        """Runs the call (see _run) and hands it to the tool call log of the
+        context, if there is one: every call, also refused and failed ones."""
+        started_at = datetime.now(timezone.utc)
+        start = time.perf_counter()
+        record: dict[str, Any] = {"args": raw_args, "approval": None, "executed": False}
+        result = self._run(tool_name, raw_args, execution_context, record)
+        duration = time.perf_counter() - start
+        # One line per call, without arguments or result (they may be private;
+        # the full record is in the tool_calls table, see `vaf tool-calls`)
+        job = (execution_context or {}).get("_job_id") or self.context.get("_job_id")
+        outcome = "error: " + str(result)[:160].replace("\n", " ") if result.is_error else "ok"
+        if record.get("blocked"):
+            logger.warning(f"Tool {tool_name}{f' ({job})' if job else ''}: blocked: {str(result)[:200]}")
+        else:
+            logger.info(f"Tool {tool_name}{f' ({job})' if job else ''}: {outcome} ({duration:.2f} s)")
+        log = (execution_context or {}).get(TOOL_LOG_KEY) or self.context.get(TOOL_LOG_KEY)
+        if log is not None:
+            try:
+                log({
+                    **record,
+                    "tool": tool_name,
+                    "started_at": started_at,
+                    "duration": duration,
+                    "is_error": result.is_error,
+                    "result": str(result),
+                })
+            except Exception:
+                pass  # the log never changes the call's outcome
+        return result
+
+    def _run(
+        self,
+        tool_name: str,
+        raw_args: Any,
+        execution_context: dict[str, Any] | None,
+        record: dict[str, Any],
+    ) -> ToolResult:
         """
         Executes a registered tool synchronously.
         If the tool is asynchronous (like run_sub_agent), runs and waits for it seamlessly.
+
+        Infrastructure failures (unknown tool, bad arguments, raised exceptions)
+        are always flagged as errors; plain return values are flagged by the
+        soft-error prefix convention (see ToolResult.from_tool_output). New
+        tools should prefer raising an exception for failures.
         """
         if tool_name not in self.registry:
-            return f"Error: Tool '{tool_name}' is not registered in active tools."
+            return ToolResult.error(f"Error: Tool '{tool_name}' is not registered in active tools.")
 
         func = self.registry[tool_name]
 
@@ -60,41 +172,99 @@ class ToolExecutor:
             try:
                 args = json.loads(raw_args)
             except json.JSONDecodeError:
-                return f"Error: Arguments for '{tool_name}' must be a valid JSON object."
+                return ToolResult.error(f"Error: Arguments for '{tool_name}' must be a valid JSON object.")
         elif isinstance(raw_args, dict):
             args = raw_args.copy()
         elif raw_args is None:
             args = {}
         else:
-            return f"Error: Invalid argument type passed to tool."
+            return ToolResult.error("Error: Invalid argument type passed to tool.")
 
-        # 2. Merge context
+        # 2. "_" parameters are infrastructure context, never set by the LLM
+        # (e.g. "_allowed_skills": ["*"] or "_session_id": "../other")
+        args = {k: v for k, v in args.items() if not str(k).startswith("_")}
+        record["args"] = dict(args)
+
+        # 3. Merge context
         active_context = {**self.context, **(execution_context or {})}
 
-        # 3. Inject underscores context variables
+        # 4. Inject the context parameters the tool declares
         try:
             func_sig = inspect.signature(func)
             for param_name in func_sig.parameters:
                 if param_name.startswith("_") and param_name in active_context:
                     args[param_name] = active_context[param_name]
         except Exception as sig_err:
-            return f"Signature Error for tool '{tool_name}': {sig_err!s}"
+            return ToolResult.error(f"Signature Error for tool '{tool_name}': {sig_err!s}")
 
-        # 4. Synchronous execution with transparent Async bridge
+        # 5. Approval of sensitive calls (e.g. sending an email). The
+        # arguments are validated first, so nobody approves a call that
+        # would fail anyway.
+        llm_args = {k: v for k, v in args.items() if not k.startswith("_")}
+        args_model = getattr(func, "args_model", None)
+        if args_model is not None:
+            # Objects sent as JSON strings are decoded here already, so the
+            # approval card and the log show what will really run
+            try:
+                _, decoded = validate_args(args_model, llm_args)
+                args.update(decoded)
+                record["args"] = dict(decoded)
+                llm_args = decoded
+            except ValidationError:
+                pass  # reported with the tool's own validation below
+        if needs_approval(func, tool_name, llm_args, active_context.get(APPROVAL_POLICY_KEY)):
+            try:
+                if args_model is not None:
+                    validate_args(args_model, llm_args)
+            except ValidationError as ve:
+                return _invalid_arguments(tool_name, ve)
+            approve = active_context.get(APPROVE_KEY)
+            if approve is None:
+                return ToolResult.error(
+                    f"'{tool_name}' needs a person's approval, which is not possible in this run. "
+                    "Do not retry; report what you wanted to do instead."
+                )
+            decision = approve(tool_name, llm_args)
+            record["approval"] = getattr(decision, "status", None) or (
+                "approved" if decision.approved else "rejected"
+            )
+            if not decision.approved:
+                reason = {
+                    "expired": "No decision was made in time",
+                    "cancelled": "The job was stopped",
+                }.get(getattr(decision, "status", ""), "The user rejected this call")
+                comment = (decision.comment or "").strip().rstrip(".")
+                note = f" Note from the user: {comment}." if comment else ""
+                return ToolResult.error(f"{reason}; '{tool_name}' was not executed.{note} Do not retry it unless asked.")
+
+        # 6. Synchronous execution with transparent async bridge
         try:
             is_async = inspect.iscoroutinefunction(func) or inspect.iscoroutinefunction(
                 getattr(func, "__wrapped__", None)
             )
 
+            record["executed"] = True
             if is_async:
                 # Bridge async sub-agent tools to sync execution
                 result = run_async_sync(func(**args))
             else:
                 result = func(**args)
 
-            return str(result)
+            return ToolResult.from_tool_output(result)
 
         except ValidationError as ve:
-            return f"Validation Error for tool '{tool_name}': {ve.errors()}"
+            return _invalid_arguments(tool_name, ve)
+        except PermissionError as e:
+            # A path outside the session, a private host, a secret for the
+            # wrong host: refused by the safety rules, worth a warning
+            record["blocked"] = True
+            return ToolResult.error(f"Execution error in tool '{tool_name}': {e!s}")
         except Exception as e:
-            return f"Execution error in tool '{tool_name}': {e!s}"
+            return ToolResult.error(f"Execution error in tool '{tool_name}': {e!s}")
+
+def _invalid_arguments(tool_name: str, error: ValidationError) -> ToolResult:
+    problems = "; ".join(
+        f"{'.'.join(str(part) for part in err['loc']) or 'arguments'}: {err['msg']}"
+        for err in error.errors()
+    )
+    return ToolResult.error(f"Invalid arguments for tool '{tool_name}': {problems}")

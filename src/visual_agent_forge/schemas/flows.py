@@ -1,0 +1,438 @@
+"""
+Visual Agent Forge - Flow Definition Schemas
+=============================================
+Data models for flow definitions (the YAML frontmatter of flows/*.md).
+Shared by the backend (loader/executor) and the frontend (editor
+validation); runtime state and stream events live in flow_runs.py.
+
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+Review Status:  Under Review
+AI Provenance:  AI-Assisted
+"""
+
+from __future__ import annotations
+
+import json
+from enum import Enum
+from typing import Any
+
+from pydantic import AliasChoices, BaseModel, Field, model_validator
+
+
+class StepType(str, Enum):
+    AGENT = "agent"
+    SCRIPT = "script"
+    CONDITION = "condition"
+    LOOP = "loop"
+    HITL = "hitl"
+    FLOW = "flow"  # another flow as one step (sub-flow)
+
+
+# Loop steps: what a failing iteration does (see FlowStep.on_error)
+ON_ERROR_MODES = ("fail", "continue", "collect")
+
+
+class FormFieldType(str, Enum):
+    TEXT = "text"
+    TEXTAREA = "textarea"
+    NUMBER = "number"
+    BOOL = "bool"
+    CHOICE = "choice"
+    LIST = "list"  # one item per line (or a JSON array); value: list of strings
+
+
+class FormField(BaseModel):
+    """One field of a form: a human-in-the-loop step's form, or a flow's
+    declared inputs (the start form)."""
+
+    name: str = Field(..., description="Key of the value in the step result")
+    type: FormFieldType = FormFieldType.TEXT
+    label: str | None = Field(default=None, description="Shown above the field (default: name)")
+    options: list[str] = Field(
+        default_factory=list, description="Choices ('choice' fields only)"
+    )
+    default: Any = Field(
+        default=None,
+        description="Pre-filled value; may be a template, e.g. '{{ steps.draft }}' "
+        "to let the reviewer edit a draft",
+    )
+    required: bool = Field(
+        default=True, description="Must be filled in ('bool' fields are never empty)"
+    )
+    description: str | None = Field(default=None, description="Help text shown with the field")
+
+    @model_validator(mode="after")
+    def validate_choice(self) -> FormField:
+        if self.type is FormFieldType.CHOICE and not self.options:
+            raise ValueError(f"Choice field '{self.name}' requires 'options'.")
+        return self
+
+
+class FlowStep(BaseModel):
+    id: str = Field(
+        ..., description="Unique identifier for the step within the flow DAG"
+    )
+    name: str | None = Field(
+        default=None,
+        description="Optional display label for UI logging (e.g. 'Extract Project Metadata')",
+    )
+    type: StepType = Field(
+        ..., description="Mandatory discriminator for step execution type"
+    )
+
+    # --- Agent Step Requirements ---
+    agent_id: str | None = Field(
+        default=None,
+        description="Target AGENT.md profile ID (required for 'agent' steps)",
+    )
+    task_id: str | None = Field(
+        default=None,
+        description="Target TASK.md template ID (required for 'agent' steps)",
+    )
+
+    # --- Script Step Requirements ---
+    script: str | None = Field(
+        default=None,
+        description="Identifier for external script or inline python block (required for 'script' steps)",
+    )
+    execution_mode: str = Field(
+        default="auto",
+        description="Script execution mode: 'auto', 'python' or 'cli'",
+    )
+    timeout: float | None = Field(
+        default=None, description="Script timeout in seconds (default: service default)"
+    )
+
+    # --- Control Flow Requirements (Condition / Loop) ---
+    condition: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("condition", "condition_expr"),
+        description="Condition steps: expression on earlier results, e.g. "
+        "\"steps.classify.category == 'invoice'\" ({{ }} optional)",
+    )
+    then_steps: list[FlowStep] | None = Field(
+        default=None,
+        validation_alias=AliasChoices("then", "then_steps"),
+        description="Condition steps: executed if the condition is true (YAML key 'then')",
+    )
+    else_steps: list[FlowStep] | None = Field(
+        default=None,
+        validation_alias=AliasChoices("else", "else_steps"),
+        description="Condition steps: executed if the condition is false (YAML key 'else')",
+    )
+
+    # --- Human-in-the-loop ---
+    message: str | None = Field(
+        default=None,
+        description="HITL steps: text shown to the reviewer (template)",
+    )
+    show: Any | None = Field(
+        default=None,
+        description="HITL steps: what to review, e.g. '{{ steps.draft }}'",
+    )
+    form: list[FormField] | None = Field(
+        default=None,
+        description="HITL steps: fields the reviewer fills in; the step result is "
+        "a dict of their values (no form = just 'Continue')",
+    )
+
+    # Loop Target Expressions & Aliases
+    loop_over: Any | None = Field(
+        default=None,
+        description="Iterable expression or list from state context (required for 'loop' steps)",
+    )
+    over: Any | None = Field(default=None, description="Alias for loop_over")
+    items: Any | None = Field(default=None, description="Alias for loop_over")
+
+    # Loop Execution Configurations
+    item_var: str = Field(
+        default="item",
+        description="Variable name assigned to the current iteration item in context",
+    )
+    concurrency: int = Field(
+        default=1,
+        ge=1,
+        description="Maximum concurrent loop iterations (1 = sequential, >1 = parallel)",
+    )
+    output_mode: str = Field(
+        default="all",
+        description="Aggregation strategy for loop step outputs: 'all' or 'last_only'",
+    )
+    steps: list[FlowStep] | None = Field(
+        default=None, description="Nested steps executed per loop iteration"
+    )
+    flow_ref: str | None = Field(
+        default=None,
+        description="Flow steps: the flow to run (its id); loop steps: a flow run per "
+        "iteration instead of nested 'steps'",
+    )
+    on_error: str = Field(
+        default="fail",
+        description="Loop steps: what a failing iteration does. 'fail' stops the loop and the "
+        "run; 'continue' leaves the iteration out of the results; 'collect' puts "
+        "{error, failed_step, item} in its place.",
+    )
+
+    # --- Session history ---
+    session_history: bool | None = Field(
+        default=None,
+        description="Agent steps only: let the agent see the session's chat "
+        "history (previous steps and runs in the same session). Overrides the "
+        "flow's session_history; unset = use the flow setting.",
+    )
+
+    # --- Input Mapping & Storage ---
+    inputs: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Unified input parameters passed to node execution",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def consolidate_inputs_and_loop_aliases(cls, data: Any) -> Any:
+        """
+        Normalizes 'input_mapping' or 'task_inputs' into 'inputs'
+        and consolidates 'over' / 'items' aliases into 'loop_over'.
+        """
+        if isinstance(data, dict):
+            # 1. Normalize inputs
+            unified_inputs = {}
+            for key in ("task_inputs", "input_mapping", "inputs"):
+                if key in data and isinstance(data[key], dict):
+                    unified_inputs.update(data[key])
+            data["inputs"] = unified_inputs
+
+            # 2. Normalize loop iteration targets (over / items -> loop_over)
+            if not data.get("loop_over"):
+                if data.get("over"):
+                    data["loop_over"] = data["over"]
+                elif data.get("items"):
+                    data["loop_over"] = data["items"]
+
+        return data
+
+    @model_validator(mode="after")
+    def validate_step_type_contracts(self) -> FlowStep:
+        """Enforces mandatory field contracts based on the step type."""
+        if self.type == StepType.AGENT:
+            missing = []
+            if not self.agent_id:
+                missing.append("agent_id")
+            if not self.task_id:
+                missing.append("task_id")
+            if missing:
+                raise ValueError(
+                    f"Agent step '{self.id}' requires: {', '.join(missing)}."
+                )
+
+        elif self.type == StepType.SCRIPT:
+            if not self.script:
+                raise ValueError(f"Script step '{self.id}' requires 'script'.")
+
+        elif self.type == StepType.CONDITION:
+            if not self.condition:
+                raise ValueError(f"Condition step '{self.id}' requires 'condition'.")
+            if not self.then_steps and not self.else_steps:
+                raise ValueError(
+                    f"Condition step '{self.id}' requires 'then' and/or 'else' steps."
+                )
+
+        elif self.type == StepType.HITL:
+            if not self.message:
+                raise ValueError(f"HITL step '{self.id}' requires a 'message'.")
+            names = [f.name for f in self.form or []]
+            if len(names) != len(set(names)):
+                raise ValueError(f"HITL step '{self.id}' has duplicate form field names.")
+
+        elif self.type == StepType.FLOW:
+            if not self.flow_ref:
+                raise ValueError(f"Flow step '{self.id}' requires 'flow_ref' (the id of the flow to run).")
+
+        elif self.type == StepType.LOOP:
+            target = self.loop_over or self.over or self.items
+            if target is None:
+                raise ValueError(
+                    f"Loop step '{self.id}' requires an iteration target ('loop_over', 'over', or 'items')."
+                )
+            if not self.steps and not self.flow_ref:
+                raise ValueError(
+                    f"Loop step '{self.id}' requires either nested 'steps' or a 'flow_ref'."
+                )
+
+        if self.on_error not in ON_ERROR_MODES:
+            raise ValueError(
+                f"Step '{self.id}': on_error must be one of {', '.join(ON_ERROR_MODES)}."
+            )
+        if self.on_error != "fail" and self.type != StepType.LOOP:
+            raise ValueError(f"Step '{self.id}': on_error is only available for loop steps.")
+
+        return self
+
+
+class FlowConfig(BaseModel):
+    id: str
+    name: str
+    description: str | None = None
+    inputs: list[FormField] = Field(
+        default_factory=list,
+        description="Declared flow inputs: the start form, checked at run start "
+        "(types, required, defaults) and by the consistency check. Without "
+        "declarations any inputs are accepted.",
+    )
+    session_history: bool = Field(
+        default=False,
+        description="If true, agent steps see the chat history of the session "
+        "the flow runs in, including earlier runs in the same session. "
+        "Default: every agent step runs isolated (only its task prompt).",
+    )
+    steps: list[FlowStep]
+    output: str | None = Field(
+        default=None,
+        description="What the flow's result is: a top-level step id ('summarize') or an "
+        "expression ('{{ steps.report.text }}'). Default: the result of the last top-level "
+        "step that produced one, not counting review (hitl) steps.",
+    )
+    inline_scripts: dict[str, str] = Field(
+        default_factory=dict,
+        description="Extracted Python scripts from the flow Markdown body",
+    )
+    documentation: str | None = Field(
+        default="", description="Markdown body of the flow file (documentation)"
+    )
+
+    @model_validator(mode="after")
+    def unique_input_names(self) -> FlowConfig:
+        names = [field.name for field in self.inputs]
+        duplicates = sorted({n for n in names if names.count(n) > 1})
+        if duplicates:
+            raise ValueError(f"Flow inputs declared twice: {', '.join(duplicates)}.")
+        return self
+
+
+class FlowInfo(BaseModel):
+    id: str
+    name: str
+    file_name: str
+    file_path: str
+    config: FlowConfig
+
+
+# --- Consistency check (see backend flow_check_service) ---
+
+
+class FlowProblem(BaseModel):
+    """A problem found before running a flow. Errors block a run (they would
+    fail at runtime, usually after earlier steps already spent LLM time);
+    warnings are hints."""
+
+    severity: str = Field(..., description="'error' or 'warning'")
+    message: str
+    step_id: str | None = None
+    step_path: list[int | str] = Field(
+        default_factory=list,
+        description="Index path of the step: [1, 0] = steps[1].steps[0] (loop "
+        "body), [2, 'then', 0] = first step of the then branch of steps[2]; "
+        "empty for flow-level problems",
+    )
+    field: str | None = Field(default=None, description="e.g. 'inputs.topic'")
+
+
+class FlowCheckRequest(BaseModel):
+    text: str = Field(..., description="Complete flow file (may be unsaved)")
+    flow_id: str | None = None
+    inputs: dict[str, Any] | None = Field(
+        default=None,
+        description="Run inputs; when given, referenced flow inputs must be present",
+    )
+
+
+class FlowCheckResponse(BaseModel):
+    problems: list[FlowProblem] = Field(default_factory=list)
+
+    @property
+    def errors(self) -> list[FlowProblem]:
+        return [p for p in self.problems if p.severity == "error"]
+
+
+# --- Form values (HITL answers and declared flow inputs) ---
+
+
+def _to_bool(value: Any) -> bool:
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "1", "yes", "on")
+    return bool(value)
+
+
+def _to_list(value: Any) -> list[str]:
+    if isinstance(value, (list, tuple)):
+        items = [str(v) for v in value]
+    else:
+        text = str(value).strip()
+        if text.startswith("["):
+            try:
+                parsed = json.loads(text)
+            except ValueError:
+                parsed = None
+            if isinstance(parsed, list):
+                return [str(v).strip() for v in parsed if str(v).strip()]
+        items = text.splitlines() if "\n" in text else text.split(",")
+    return [item.strip() for item in items if item.strip()]
+
+
+def _empty(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip()) or value == []
+
+
+def validate_form_values(
+    fields: list[FormField] | list[dict[str, Any]],
+    values: dict[str, Any] | None,
+    use_defaults: bool = False,
+) -> dict[str, Any]:
+    """Checks and normalises values against form fields (types, required,
+    choices); returns the normalised values or raises ValueError with a
+    readable message. Unknown names are rejected, so typos (in an API call
+    or a CLI --input) do not go unnoticed. With `use_defaults`, missing
+    values take the field's default (flow inputs; a HITL form shows its
+    defaults pre-filled instead)."""
+    fields = [f if isinstance(f, FormField) else FormField.model_validate(f) for f in fields]
+    values = dict(values or {})
+    known = {f.name for f in fields}
+    unknown = sorted(set(values) - known)
+    if unknown:
+        raise ValueError(
+            f"Unknown field(s): {', '.join(unknown)}. Known: {', '.join(sorted(known)) or '-'}."
+        )
+
+    result: dict[str, Any] = {}
+    for field in fields:
+        label = field.label or field.name
+        value = values.get(field.name)
+        if _empty(value) and use_defaults and field.default is not None:
+            value = field.default
+        if field.type is FormFieldType.BOOL:
+            result[field.name] = _to_bool(value)
+            continue
+        if _empty(value):
+            if field.required:
+                raise ValueError(f"'{label}' is required.")
+            result[field.name] = [] if field.type is FormFieldType.LIST else None
+            continue
+        if field.type is FormFieldType.NUMBER:
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                raise ValueError(f"'{label}' must be a number.") from None
+            result[field.name] = int(number) if number.is_integer() else number
+        elif field.type is FormFieldType.CHOICE:
+            if str(value) not in field.options:
+                raise ValueError(f"'{label}' must be one of: {', '.join(field.options)}.")
+            result[field.name] = str(value)
+        elif field.type is FormFieldType.LIST:
+            items = _to_list(value)
+            if not items and field.required:
+                raise ValueError(f"'{label}' needs at least one item.")
+            result[field.name] = items
+        else:
+            result[field.name] = value if isinstance(value, str) else str(value)
+    return result

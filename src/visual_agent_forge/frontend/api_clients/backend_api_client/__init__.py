@@ -1,22 +1,24 @@
-import os
+from visual_agent_forge.config import settings
 from typing import Optional, Any
 import httpx
 
 from visual_agent_forge.frontend.api_clients.backend_api_client.agents_client import AgentsClient
+from visual_agent_forge.frontend.api_clients.backend_api_client.dashboard_client import DashboardClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.files_client import FilesClient
+from visual_agent_forge.frontend.api_clients.backend_api_client.flows_client import FlowsClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.jobs_client import JobsClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.knowledge_client import KnowledgeClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.projects_client import ProjectsClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.sessions_client import SessionsClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.skills_client import SkillsClient
+from visual_agent_forge.frontend.api_clients.backend_api_client.tasks_client import TasksClient
 from visual_agent_forge.frontend.api_clients.backend_api_client.tools_client import ToolsClient
 
 
 class BackendApiClient:
-    """The Backend API Client combines all Sub-Clients in a unified async manner,
-
-    supporting both real network calls and direct ASGI app transport.
-    """
+    """All sub-clients of the REST API on one httpx client that sends the
+    project's API key. With `app` the requests go to the ASGI app in this
+    process (tests), else over the network to settings.API_URL."""
 
     def __init__(
         self,
@@ -25,14 +27,13 @@ class BackendApiClient:
         app: Optional[Any] = None,
         timeout: float = 30.0,
     ):
-        self.api_url = (api_url or os.getenv("VAF_API_URL", "http://localhost:8000")).rstrip("/")
+        self.api_url = (api_url or settings.API_URL).rstrip("/")
         self.app = app
 
         headers = {
             "X-API-Key": api_key,
         }
 
-        # Client mit ASGITransport für In-Process/Testing oder direktem Netzwerk-Transport initialisieren
         if self.app:
             base = self.api_url if self.api_url.startswith("http") else "http://internal"
             self._client = httpx.AsyncClient(
@@ -48,15 +49,17 @@ class BackendApiClient:
                 timeout=timeout,
             )
 
-        # Sub-Clients erhalten die konfigurierte httpx.AsyncClient-Instanz
         self.sessions = SessionsClient(self._client, self.api_url)
         self.knowledge = KnowledgeClient(self._client, self.api_url)
         self.agents = AgentsClient(self._client, self.api_url)
         self.jobs = JobsClient(self._client, self.api_url)
         self.projects = ProjectsClient(self._client, self.api_url)
         self.skills = SkillsClient(self._client, self.api_url)
+        self.tasks = TasksClient(self._client, self.api_url)
         self.files = FilesClient(self._client, self.api_url)
         self.tools = ToolsClient(self._client, self.api_url)
+        self.flows = FlowsClient(self._client, self.api_url)
+        self.dashboard = DashboardClient(self._client, self.api_url)
 
     async def close(self):
         """Close the async HTTP Client session."""

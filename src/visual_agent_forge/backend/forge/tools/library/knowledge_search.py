@@ -1,129 +1,123 @@
+"""
+Visual Agent Forge - Knowledge Base Tools: Structure and Search
+===============================================================
+Search the project's knowledge base (files in knowledge/, indexed with
+markitdown, the chunker and sqlite-vec): hybrid vector + full-text search,
+optionally limited to a sub-folder.
+
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, TypeVar
 
 from pydantic import Field
 
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.knowledge.knowledge_service import (
-    KnowledgeService,
-)
+from visual_agent_forge.backend.services.knowledge import knowledge_service
 from visual_agent_forge.config import settings
 
 SNIPPET_LENGTH = settings.DEFAULT_SNIPPET_LENGTH
+MAX_RESULTS = 20
+MAX_FOLDERS = 200
+IGNORED_FOLDERS = {"__pycache__", "node_modules", ".git", ".venv", ".idea", ".vscode"}
+
+T = TypeVar("T")
+
+
+def with_knowledge(project: ProjectContext, action: Callable[[Any], T]) -> T:
+    """Runs `action(db)` on its own DB session (closed afterwards)."""
+    db = get_session_by_path(project.db_path)
+    try:
+        return action(db)
+    finally:
+        db.close()
+
+
+def clamp(value: int | None, low: int, high: int, default: int) -> int:
+    try:
+        number = int(value) if value is not None else default
+    except (TypeError, ValueError):
+        number = default
+    return min(max(number, low), high)
 
 
 @ollama_tool(
+    category=ToolCategory.KNOWLEDGE,
     name="knowledge_list_structure",
     description=(
-        "Lists the high-level folder structure of the project's knowledge base. "
-        "Use this tool to explore available sub-directories before searching, "
-        "so you can pass a precise 'sub_path' to 'knowledge_search'."
-    )
+        "Lists the folders of the project's knowledge base. Use it before searching to "
+        "pass a precise 'sub_path' to knowledge_search."
+    ),
 )
 def knowledge_list_structure(
     _project: ProjectContext,
-    max_depth: Annotated[
-        int,
-        Field(default=2, description="Maximum directory nesting level to traverse.")
-    ] = 2,
+    max_depth: Annotated[int, Field(default=2, description="Folder depth to show (1-5)")] = 2,
 ) -> str:
+    base = Path(_project.knowledge_dir).resolve()
+    if not base.is_dir():
+        return "The knowledge base is empty (no knowledge folder yet)."
+    depth_limit = clamp(max_depth, 1, 5, 2)
 
-    knowledge_dir_path = _project.knowledge_dir
-    if not knowledge_dir_path:
-        return "Error: Knowledge directory path is missing in project metadata."
-
-    base_dir = Path(knowledge_dir_path)
-    if not base_dir.exists():
-        return f"Knowledge directory does not exist at path: {base_dir}"
-
-    ignored = {".git", "__pycache__", ".venv", "node_modules", ".idea", ".vscode"}
     folders = []
-
-    try:
-        for path in base_dir.rglob("*"):
-            if path.is_dir():
-                # Ignore hidden directories or standard dependency/meta folders
-                if any(part in ignored or part.startswith(".") for part in path.parts):
-                    continue
-
-                # Calculate depth relative to base_dir
-                rel_parts = path.relative_to(base_dir).parts
-                depth = len(rel_parts)
-
-                if depth <= max_depth:
-                    folders.append(path.relative_to(base_dir).as_posix())
-
-        folders.sort()
-
-        if not folders:
-            return "The knowledge base root exists but contains no sub-directories."
-
-        formatted_list = ["Available sub-directories in knowledge base:"]
-        formatted_list.extend(f"- {f}/" for f in folders)
-        return "\n".join(formatted_list)
-
-    except Exception as e:
-        return f"Failed to list knowledge directory structure: {e!s}"
+    for path in base.rglob("*"):
+        if not path.is_dir():
+            continue
+        relative = path.relative_to(base)
+        if len(relative.parts) > depth_limit:
+            continue
+        if any(part in IGNORED_FOLDERS or part.startswith(".") for part in relative.parts):
+            continue
+        folders.append(relative.as_posix())
+    if not folders:
+        return "The knowledge base has no sub-folders; search without 'sub_path'."
+    folders.sort()
+    more = f"\n... and {len(folders) - MAX_FOLDERS} more" if len(folders) > MAX_FOLDERS else ""
+    return "Folders in the knowledge base:\n" + "\n".join(f"- {f}/" for f in folders[:MAX_FOLDERS]) + more
 
 
 @ollama_tool(
+    category=ToolCategory.KNOWLEDGE,
     name="knowledge_search",
     description=(
-        "Search the internal/local project knowledge base and Markdown files. "
-        "Returns matching chunks with their chunk_id, file path, and a short snippet. "
-        "To read the full chunk text, call knowledge_fetch_chunk with the returned chunk_id."
+        "Searches the project's knowledge base (hybrid: meaning + keywords). Returns "
+        "matching chunks with chunk_id, file, section and a snippet. Read a full chunk "
+        "with knowledge_fetch_chunk."
     ),
 )
 def knowledge_search(
     _project: ProjectContext,
-    query: Annotated[
-        str,
-        Field(description="The search query or semantic question to look up in the local database.")
-    ],
+    query: Annotated[str, Field(description="Question or search terms")],
     sub_path: Annotated[
         str | None,
-        Field(default=None, description="Optional sub-directory path to restrict the search scope (e.g. 'docs/guides').")
+        Field(default=None, description="Optional folder to search in, e.g. 'contracts/2026'"),
     ] = None,
-    limit: Annotated[
-        int,
-        Field(default=5, description="Maximum number of search results to return.")
-    ] = 5,
+    limit: Annotated[int, Field(default=5, description=f"Number of results (1-{MAX_RESULTS})")] = 5,
 ) -> str:
+    if not str(query or "").strip():
+        raise ValueError("The search query is empty.")
+    count = clamp(limit, 1, MAX_RESULTS, 5)
+    rows = with_knowledge(_project, lambda db: knowledge_service.search_hybrid(db, query=query, sub_path=sub_path, limit=count))
+    if not rows:
+        scope = f" in '{sub_path}'" if sub_path else ""
+        return f"Nothing found in the knowledge base{scope} for this query."
 
-    db_path = _project.db_path
-
-    try:
-        # Session für die SQLite-Datenbank des aktuellen Projekts öffnen
-        session = get_session_by_path(db_path)
-        try:
-            service = KnowledgeService(db_session=session)
-            rows = service.search_hybrid(query=query, sub_path=sub_path, limit=limit)
-        finally:
-            session.close()
-
-        if not rows:
-            return "No matching documentation found in the local knowledge base for this query."
-
-        # Formatierung der Treffer
-        formatted_results = []
-        for i, row in enumerate(rows, 1):
-            content = row["content"] or ""
-            clean_content = content.replace("\n", " ").strip()
-
-            snippet = (clean_content[:SNIPPET_LENGTH] + "...") if len(clean_content) > SNIPPET_LENGTH else clean_content
-            dist_val = row["distance"]
-            dist_str = f"{dist_val:.4f}" if dist_val is not None else "N/A"
-
-            formatted_results.append(
-                f"[{i}] Chunk ID: {row['chunk_id']}\n"
-                f"File: {row['file_path']} (Section: {row['header_path']})\n"
-                f"Distance Score: {dist_str} | Hybrid RRF Score: {row['rrf_score']:.4f}\n"
-                f"Snippet: {snippet}\n"
-            )
-
-        return "\n".join(formatted_results)
-
-    except Exception as e:
-        return f"Knowledge search execution failed: {e!s}"
+    results = []
+    for index, row in enumerate(rows, 1):
+        content = " ".join((row["content"] or "").split())
+        snippet = content[:SNIPPET_LENGTH] + ("..." if len(content) > SNIPPET_LENGTH else "")
+        distance = f"Distance: {row['distance']:.4f} | " if row["distance"] is not None else ""
+        results.append(
+            f"[{index}] Chunk ID: {row['chunk_id']}\n"
+            f"File: {row['file_path']} (Section: {row['header_path']})\n"
+            f"{distance}Score: {row['rrf_score']:.4f}\n"
+            f"Snippet: {snippet}\n"
+        )
+    return "\n".join(results)

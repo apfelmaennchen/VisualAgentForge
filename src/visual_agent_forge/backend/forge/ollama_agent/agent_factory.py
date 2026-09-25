@@ -3,16 +3,22 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from visual_agent_forge.backend.core.agent_loader import AgentLoader
-from visual_agent_forge.backend.core.skill_loader import SkillLoader
+from visual_agent_forge.backend.core import agent_loader
+from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.core import skill_loader
 from visual_agent_forge.backend.forge.ollama_agent import ReActOrchestrator
 from visual_agent_forge.backend.forge.ollama_agent.system_prompt_builder import (
     SystemPromptBuilder,
 )
 from visual_agent_forge.backend.forge.tools import resolve_tools
 from visual_agent_forge.backend.forge.tools.tool_executor import ToolExecutor
+from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
 from visual_agent_forge.backend.schemas.agents import AgentConfig
 from visual_agent_forge.config import settings
+
+
+class CloudModelNotAllowedError(ValueError):
+    """The agent uses an Ollama cloud model and the project does not allow them."""
 
 
 class AgentFactory:
@@ -30,6 +36,24 @@ class AgentFactory:
         """
         self.project_dir = project_dir
 
+    def _preloaded_skills(self, agent: AgentConfig) -> list[str]:
+        """The profiles of the agent's skills if it preloads them. Not with
+        skills: ['*'] (every skill in every call) and not for skills that
+        are missing (logged; the agent still runs)."""
+        if not (agent.preload_skills and self.project_dir and agent.skills):
+            return []
+        if "*" in agent.skills:
+            logger.warning(f"Agent '{agent.name}': preload_skills needs a list of skills, not '*'; ignored.")
+            return []
+        skills_dir = self.project_dir / settings.SKILLS_DIRNAME
+        profiles = []
+        for name in agent.skills:
+            try:
+                profiles.append(skill_loader.load_skill_profile(name, skills_dir, agent.skills))
+            except Exception as err:
+                logger.warning(f"Agent '{agent.name}': cannot preload skill '{name}': {err}")
+        return profiles
+
     def create_from_file(
         self,
         agent_file_path: Path,
@@ -39,13 +63,20 @@ class AgentFactory:
         agent_id: str | None = None,
         task_id: str | None = None,
         flow_id: str | None = None,
+        allow_cloud: bool = True,
     ) -> ReActOrchestrator:
         """Loads an AGENT.md specification and constructs a clean, fully initialized
 
         ReActOrchestrator instance with tracing metadata attached.
         """
         # Parse the AGENT.md file into a structured AgentConfig
-        agent: AgentConfig = AgentLoader.load_from_file(agent_file_path)
+        agent: AgentConfig = agent_loader.load_from_file(agent_file_path)
+        if is_cloud_model(agent.model) and not allow_cloud:
+            raise CloudModelNotAllowedError(
+                f"Agent '{agent.name}' uses the cloud model '{agent.model}', but cloud models are "
+                f"disabled for this project. Set {CLOUD_SETTING}=true in the project's .env to "
+                "allow them (prompts to this agent then leave this machine)."
+            )
 
         # Resolve requested tool names into executable Callables and instantiate ToolExecutor
         callables = resolve_tools(agent.tools)
@@ -57,8 +88,8 @@ class AgentFactory:
             skills_dir = self.project_dir / settings.SKILLS_DIRNAME
             skills_list = agent.skills
             if skills_list and skills_list[0] == "*":
-                skills_list = SkillLoader.get_available_skills(skills_dir)
-            skills_summary = SkillLoader.get_skills_summary(
+                skills_list = skill_loader.get_available_skills(skills_dir)
+            skills_summary = skill_loader.get_skills_summary(
                 skills_list, skills_dir
             )
 
@@ -67,10 +98,23 @@ class AgentFactory:
             base_prompt=agent.system_prompt,
             skills_list=skills_summary,
             max_tool_turns=agent.max_tool_turns,
+            preloaded=self._preloaded_skills(agent),
+            can_load_skills="load_skill_profile" in (tool_executor.registry if tool_executor else {}),
         )
 
         # Fallback for agent_id if not explicitly provided in call
-        resolved_agent_id = agent_id or agent.id
+        resolved_agent_id = agent_id or agent.name
+
+        # The skill tools only load skills assigned to this agent; sensitive
+        # tools follow the agent's approval lists (see ToolExecutor)
+        tool_context = {
+            **(tool_context or {}),
+            "_allowed_skills": list(agent.skills or []),
+            "_approval_policy": {
+                "require": list(agent.approval_required or []),
+                "auto": list(agent.auto_approve or []),
+            },
+        }
 
         # Instantiate and return the ReActOrchestrator object
         return ReActOrchestrator(

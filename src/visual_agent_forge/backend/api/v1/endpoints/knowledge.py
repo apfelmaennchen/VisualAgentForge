@@ -1,104 +1,145 @@
-import uuid
-from pathlib import Path
-from fastapi import APIRouter, Depends, BackgroundTasks, status, HTTPException
-from pydantic import BaseModel
-from typing import Optional, List, Any, Dict
+"""
+Visual Agent Forge - Knowledge Router
+=====================================
+The project's knowledge base: index status of the files in knowledge/,
+(re)indexing in the background with progress, the chunks of a file and the
+hybrid search (vector + full text) with the scores of both halves.
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
-from visual_agent_forge.backend.core.database import get_db, get_session_by_path
-from visual_agent_forge.backend.core.project_loader import (
-    get_current_project,
-    CurrentProject,
+from visual_agent_forge.backend.core.database import get_db
+from visual_agent_forge.backend.core.project_loader import CurrentProject
+from visual_agent_forge.backend.services.knowledge import knowledge_service
+from visual_agent_forge.backend.services.knowledge.knowledge_status import (
+    IngestionBusy,
+    KnowledgePathError,
+    create_folder,
+    delete_file,
+    delete_folder,
+    file_chunks,
+    ingestion_tracker,
+    knowledge_status,
+    save_uploads,
 )
-from visual_agent_forge.backend.schemas.knowledge import IngestDirectoryRequest, IngestTaskResponse
-from visual_agent_forge.backend.services.knowledge.knowledge_service import KnowledgeService
+from visual_agent_forge.schemas.knowledge import (
+    FileChunks,
+    FolderDeleteResponse,
+    FolderRequest,
+    FolderResponse,
+    IndexRequest,
+    IngestionState,
+    KnowledgeStatus,
+    SearchHit,
+    SearchRequest,
+    UploadResult,
+)
 
 router = APIRouter()
 
 
-def run_ingestion_task(
-        task_id: str,
-        db_path: Path,
-        target_dir: Path,
-        sub_path: Optional[str] = None
-):
-    """Background Worker: Erstellt eine eigene Session außerhalb des Request-Lifecycles."""
-    session = get_session_by_path(db_path)
+@router.get("/status", response_model=KnowledgeStatus, summary="Files of a folder with their index status")
+async def get_status(project: CurrentProject, folder: str = Query(default="")) -> KnowledgeStatus:
     try:
-        service = KnowledgeService(db_session=session)
-        # HIER: sub_path übergeben, damit file_path in DB mit Unterordner gespeichert wird!
-        service.ingest_directory(target_dir=target_dir, sub_path=sub_path)
-    except Exception as e:
-        print(f"[{task_id}] Fehler bei Ingestion Task: {e}")
-    finally:
-        session.close()
+        return await asyncio.to_thread(knowledge_status, project, folder)
+    except KnowledgePathError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
 @router.post(
-    "/ingest",
-    response_model=IngestTaskResponse,
+    "/index",
+    response_model=IngestionState,
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Startet die Dokumenten-Indizierung im Hintergrund",
+    summary="(Re)index a folder in the background",
 )
-def ingest_knowledge_background(
-    payload: IngestDirectoryRequest,
-    background_tasks: BackgroundTasks,
-    project: CurrentProject,
-):
-    project_dir = Path(project.path)
-    db_path = Path(project.db_path)
+async def start_indexing(req: IndexRequest, project: CurrentProject) -> IngestionState:
+    """New and changed files are indexed, unchanged ones skipped (all with
+    `force`), files deleted from disk leave the index. 409 while running."""
+    try:
+        return ingestion_tracker.start(project, req.folder, req.force)
+    except KnowledgePathError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except IngestionBusy as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
-    base_knowledge_dir = project.knowledge_dir
-    base_dir = Path(base_knowledge_dir) if base_knowledge_dir else project_dir / "knowledge"
 
-    sub_path_str: Optional[str] = None
+@router.get("/index", response_model=IngestionState | None, summary="State of the (last) indexing run")
+async def get_indexing(project: CurrentProject) -> IngestionState | None:
+    return ingestion_tracker.get(project.id)
 
-    if payload.sub_dir and payload.sub_dir.strip():
-        # Verhindert Pfad-Traversal
-        clean_sub_dir = Path(payload.sub_dir).relative_to("/") if Path(payload.sub_dir).is_absolute() else Path(payload.sub_dir)
-        target_dir = base_dir / clean_sub_dir
-        sub_path_str = clean_sub_dir.as_posix()
-    else:
-        target_dir = base_dir
 
-    if not target_dir.exists():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Das angeforderte Verzeichnis existiert nicht: {target_dir}"
+@router.get("/chunks", response_model=FileChunks, summary="The chunks of one file")
+async def get_chunks(project: CurrentProject, path: str = Query(...)) -> FileChunks:
+    try:
+        return await asyncio.to_thread(file_chunks, project, path)
+    except KnowledgePathError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.post("/search", response_model=list[SearchHit], summary="Hybrid search, as the agents' tool does it")
+def search_knowledge(req: SearchRequest, db: Session = Depends(get_db)) -> list[SearchHit]:
+    try:
+        rows = knowledge_service.search_hybrid(
+            db, query=req.query, sub_path=req.sub_path, limit=req.limit
         )
-
-    task_id = str(uuid.uuid4())
-
-    background_tasks.add_task(
-        run_ingestion_task,
-        task_id=task_id,
-        db_path=db_path,
-        target_dir=target_dir,
-        sub_path=sub_path_str,  # Target sub-path pass through
-    )
-
-    return IngestTaskResponse(
-        task_id=task_id,
-        message=f"Ingestion gestartet für Pfad: '{target_dir.relative_to(project_dir)}' (inkl. Unterordner)",
-        status="processing"
-    )
+    except Exception as exc:  # typically: the embeddings model is not available
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Search failed: {exc}") from exc
+    return [SearchHit.model_validate(row) for row in rows]
 
 
-class SearchRequest(BaseModel):
-    query: str
-    sub_path: Optional[str] = None
-    limit: int = 5
+# ---------------------------------------------------------------------------
+# Files and folders
+# ---------------------------------------------------------------------------
 
 
-@router.post("/search", response_model=List[Dict[str, Any]])
-def search_knowledge(
-        req: SearchRequest,
-        db: Session = Depends(get_db)
-):
-    service = KnowledgeService(db_session=db)
-    results = service.search_hybrid(
-        query=req.query,
-        sub_path=req.sub_path,
-        limit=req.limit
-    )
-    return results
+def _path_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, IngestionBusy):
+        return HTTPException(status.HTTP_409_CONFLICT, detail=str(exc))
+    return HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post("/files", response_model=UploadResult, summary="Upload files into a folder of knowledge/")
+async def upload_files(
+    project: CurrentProject,
+    files: Annotated[list[UploadFile], File()],
+    folder: Annotated[str, Form()] = "",
+) -> UploadResult:
+    """Existing files are replaced; nothing is indexed yet (POST /index)."""
+    contents = [(f.filename or "", await f.read()) for f in files]
+    try:
+        return await asyncio.to_thread(save_uploads, project, folder, contents)
+    except (KnowledgePathError, IngestionBusy) as exc:
+        raise _path_error(exc) from exc
+
+
+@router.delete("/files", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a file and its index entries")
+async def remove_file(project: CurrentProject, path: str = Query(...)) -> None:
+    try:
+        await asyncio.to_thread(delete_file, project, path)
+    except (KnowledgePathError, IngestionBusy) as exc:
+        raise _path_error(exc) from exc
+
+
+@router.post("/folders", response_model=FolderResponse, status_code=status.HTTP_201_CREATED,
+             summary="Create a folder in knowledge/")
+async def add_folder(req: FolderRequest, project: CurrentProject) -> FolderResponse:
+    try:
+        return FolderResponse(path=await asyncio.to_thread(create_folder, project, req.path))
+    except KnowledgePathError as exc:
+        raise _path_error(exc) from exc
+
+
+@router.delete("/folders", response_model=FolderDeleteResponse,
+               summary="Delete a folder with its files and their index entries")
+async def remove_folder(project: CurrentProject, path: str = Query(...)) -> FolderDeleteResponse:
+    try:
+        return FolderDeleteResponse(removed_from_index=await asyncio.to_thread(delete_folder, project, path))
+    except (KnowledgePathError, IngestionBusy) as exc:
+        raise _path_error(exc) from exc

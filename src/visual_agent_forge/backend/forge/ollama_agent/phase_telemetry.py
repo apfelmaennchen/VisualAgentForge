@@ -40,19 +40,28 @@ class PhaseTelemetry(BaseModel):
         wall_duration: float,
         ttft_wall: float,
     ) -> PhaseTelemetry:
-        """Factory-Methode zur Extraktion und Konvertierung der nativen Ollama-Metriken."""
+        """Builds the phase metrics from the final Ollama chunk.
+
+        Fields may be missing *or* None (e.g. cloud models report no local
+        load/eval durations); both count as 0 instead of failing the turn.
+        """
+
+        def number(key: str) -> float:
+            value = chunk_dict.get(key)
+            return value if isinstance(value, (int, float)) else 0
+
         return cls(
             phase_type=phase_type,
             name=name,
             wall_duration=wall_duration,
             ttft_wall=ttft_wall,
-            gpu_load_sec=chunk_dict.get("load_duration", 0) / 1e9,
-            gpu_prefill_sec=chunk_dict.get("prompt_eval_duration", 0) / 1e9,
-            gpu_eval_sec=chunk_dict.get("eval_duration", 0) / 1e9,
-            ollama_total_sec=chunk_dict.get("total_duration", 0) / 1e9,
-            prompt_tokens=chunk_dict.get("prompt_eval_count", 0),
-            eval_tokens=chunk_dict.get("eval_count", 0),
-            done_reason=chunk_dict.get("done_reason", "stop"),
+            gpu_load_sec=number("load_duration") / 1e9,
+            gpu_prefill_sec=number("prompt_eval_duration") / 1e9,
+            gpu_eval_sec=number("eval_duration") / 1e9,
+            ollama_total_sec=number("total_duration") / 1e9,
+            prompt_tokens=int(number("prompt_eval_count")),
+            eval_tokens=int(number("eval_count")),
+            done_reason=chunk_dict.get("done_reason") or "stop",
         )
 
     @computed_field
@@ -85,6 +94,9 @@ class AgentTurnTelemetry(BaseModel):
     )
     flow_id: str | None = Field(
         default=None, description="ID of the parent flow if executed within DAG"
+    )
+    flow_exec_id: str | None = Field(
+        default=None, description="ID of the flow execution (run) this turn belongs to"
     )
     model: str | None = Field(
         default=None, description="Name of the LLM model used"
@@ -128,3 +140,5 @@ class StreamEvent(BaseModel):
     thinking_delta: str = ""
     tool_call: dict[str, Any] | None = None
     phase_completed: PhaseTelemetry | None = None
+    # Shown to the user as a notice step (e.g. the tool limit was reached)
+    notice: str | None = None

@@ -1,0 +1,130 @@
+# Knowledge
+
+**Put documents into the project's `knowledge/` folder, index them, and
+agents find the passages they need with the `knowledge_search` tool:
+contracts, price lists, manuals, your own notes.**
+
+```text
+knowledge/
+├── contracts/2026/miller.pdf
+├── pricing/price-list.docx
+└── notes/meeting-2026-09.md
+```
+
+> *Agent:* `knowledge_search(query="payment terms Miller", sub_path="contracts")`
+> → *"Payment terms: 30 days net"* (contracts/2026/miller.pdf, chunk 4)
+
+## When to use it
+
+- Documents agents should **look things up in** without you pasting them
+  into the chat: a hundred contracts, a manual, last year's proposals.
+- For a single file in one conversation, attach it in the chat instead
+  (📎); the agent reads it directly.
+
+The knowledge folder is part of the project, so it is versioned with git
+like everything else (large binaries may belong into `.gitignore`).
+
+## Walkthrough
+
+1. Open **Knowledge** in the sidebar. The **Folder** selector in the top
+   bar chooses the folder the list, the index buttons and the search work
+   on; each folder shows its number of files and how many still need
+   indexing. The icons in the selector: 🗑 deletes the selected folder with
+   everything in it, ➕ creates a sub-folder, the upload icon adds files, the
+   index icon (magnifier) updates the index of the folder. ↻ right of the
+   selector only reloads the view.
+2. **Upload** (upload icon in the folder selector) adds files to the selected folder (a file with the same name
+   is replaced) and updates the index afterwards. You can also copy files
+   into the project's `knowledge/` folder directly. Indexed are **.md,
+   .txt, .pdf and .docx**; PDFs without a text layer (scans) are read with
+   OCR. Sub-folders help to search narrowly.
+3. The *Files* list shows every file of the selected folder with its
+   status; 🗑 on a row deletes the file and takes it out of the index at
+   once:
+
+   | Status | Meaning |
+   |---|---|
+   | indexed | In the index, unchanged since |
+   | queued | A rebuild is running and has not reached the file yet |
+   | changed | The file changed after it was indexed |
+   | not indexed | New, not in the index yet |
+   | failed | Indexing failed (the error is shown); retried on the next update |
+   | not supported | Another file type; ignored |
+   | file deleted | Still in the index, but the file is gone |
+
+4. **Update index** (magnifier icon in the folder selector) indexes new and changed files of the folder and removes
+   deleted ones from the index; unchanged files are skipped. A bar shows
+   the progress; you can leave the page meanwhile. **Rebuild** (construction icon left of the folder selector) indexes
+   every file of `knowledge/` again, whichever folder is selected — needed after changing the embeddings model or the
+   chunk size.
+5. Click a file: the inspector column shows its **chunks**, the pieces the
+   search returns, with their heading path and approximate size.
+6. **Search** runs the same search the agents' tool runs, in the selected
+   folder. Each hit shows its score and why it was found: its rank by
+   *meaning* (embeddings) and by *keywords* (full text). A hit found only by
+   keywords, or only by meaning, tells you what to change — a better
+   question, a narrower folder, or a document with clearer headings.
+
+From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
+[the CLI](../reference/cli.md).
+
+## How it works
+
+- **Converting:** PDFs become Markdown with
+  [pymupdf4llm](https://github.com/pymupdf/pymupdf4llm): headings are
+  recognized by their font size (so a book's chunks carry their chapter,
+  e.g. "Chapter 3 › Dictionaries") and ruled tables become Markdown tables.
+  Scans without a text layer are read with local OCR. Word files become
+  Markdown with [markitdown](https://github.com/microsoft/markitdown),
+  headings included; Markdown and text files are used as they are.
+- **Chunking:** a Markdown-aware chunker splits it at headings, tables and
+  paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (400,
+  never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 500) and keeps the
+  heading path of each piece ("Contract › Payment"). A table too large
+  for one chunk is split into pieces that each repeat its header row.
+  Sizes are estimated from the text length (about 4 characters per
+  token), not counted with a tokenizer: that would be a download from
+  Hugging Face, and indexing needs no network, only Ollama. The chunks
+  stay far below what the embeddings model accepts; dense text (numbers,
+  code) just gives somewhat larger chunks. After each indexing run the
+  log shows the real average from the model ("Ø … tokens per chunk,
+  … characters per token").
+- **Embedding:** every chunk gets a vector from
+  `VAF_DEFAULT_EMBEDDINGS_MODEL` (Ollama, `qwen3-embedding:4b`), a file's
+  chunks in batches. If that fails, the file keeps its old chunks. This is
+  where indexing spends most of its time: the log line of each file shows
+  "converting … s, embedding … s". For large collections a smaller model
+  is much faster, e.g. `qwen3-embedding:0.6b`.
+- **Storing:** vectors are stored as int8 (a quarter of the space), each
+  scaled to its own largest value, and compared by cosine distance. The
+  index records which model built it, with its vector size: vectors of
+  two models cannot be compared. After changing the model, **Rebuild**
+  once; until then an update or a search says so instead of mixing them.
+- **Searching** combines two rankings with Reciprocal Rank Fusion: the
+  nearest vectors to the question (meaning) and a full-text search for its
+  significant words (keywords, BM25). A folder (`sub_path`) narrows both
+  before ranking.
+- Agents use `knowledge_list_structure` (folders), `knowledge_search`,
+  `knowledge_fetch_chunk` and `knowledge_fetch_context_window` (the chunks
+  around a hit), see the [tool reference](../reference/tools.md).
+
+Settings: [configuration](../reference/configuration.md#app-settings).
+
+## Under the hood
+
+- Code: `backend/services/knowledge/` — `ingestor.py` (convert, chunk,
+  embed; skips unchanged files, removes deleted ones), `markdown_chunker.py`,
+  `embeddings.py`, `knowledge_service.py` (hybrid search), `knowledge_status.py` (file status,
+  indexing runs with progress, upload, delete, folders). API:
+  `/api/v1/knowledge/status`, `/index`, `/chunks`, `/search`, `/files`
+  (upload, delete), `/folders` (create, delete); deleting waits for a
+  running indexing run (409); contracts in `schemas/knowledge.py`; view:
+  `frontend/components/knowledge_ui.py`.
+- Storage, in the project database (`.forge/db/forge.db`): `chunks`, the
+  full-text table `chunks_fts`, the vector table `vec_chunks` (sqlite-vec,
+  int8) and `knowledge_files` (per file: size and modification time at
+  indexing, number of chunks, error) to find changed files.
+- An indexing run belongs to the process that started it; the view shows
+  runs of the UI process (a `vaf knowledge reindex` in a terminal prints its
+  own progress).
+- Tests: `tests/test_knowledge_index.py`, `tests/test_tool_knowledge_memory_skills.py`.

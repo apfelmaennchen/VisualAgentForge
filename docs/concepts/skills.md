@@ -1,0 +1,116 @@
+# Skills
+
+**A skill is a written procedure an agent loads when a task needs it: how
+to write the weekly report, how to query the weather API, how to handle
+large spreadsheets. You write it once; every agent that lists it can use
+it.**
+
+```text
+skills/
+└── weekly_report/
+    ├── SKILL.md          # frontmatter + instructions
+    └── template.md       # optional files the skill refers to
+```
+
+```markdown
+---
+name: weekly_report
+description: >-
+  Writes the weekly client report from the time sheet. Load it when the
+  user asks for a weekly report or a client status summary.
+version: "1.0.0"
+tags: [reporting]
+tools: [analyze_tabular_file]
+---
+# Weekly report
+
+1. Read the time sheet with `analyze_tabular_file` …
+```
+
+## When to use it
+
+- A procedure you would otherwise repeat in every prompt or agent: a
+  report format, the steps for an API, house rules for mails.
+- Several agents need the same know-how.
+- For one agent's personality and general rules, use its own prompt
+  (`agents/*.md`) instead.
+
+## How agents use skills
+
+An agent's `skills:` list (or `["*"]` for all) decides which skills it
+may use. It sees only their names and descriptions and loads a skill's
+instructions with `load_skill_profile` when a task needs them, the skill's
+files with `load_skill_resource`. So the **description** decides whether a
+skill is used: say what it does *and when to load it*.
+
+The list of skills goes where the agent's prompt has `{{ formatted_skills }}`;
+a prompt without it gets the list appended at the end.
+
+**Preload skills** (checkbox in the agent inspector, `preload_skills: true`
+in the agent file) puts the instructions of all the agent's skills into its
+system prompt, so the agent need not load them — reliable also with small
+models that skip `load_skill_profile`. Meant for special agents with one or
+two skills: it costs tokens in every call, and it needs a list of skills
+(not `["*"]`, then it is ignored). The skills' files are still read with
+`load_skill_resource`.
+
+In the agent inspector, the 🧩 button in the *Skills* field opens the
+**skill picker**: project skills and built-in ones with description, tags,
+the tools they use and the start of their instructions.
+
+VAF ships built-in skills: `vaf_help` (answers questions about VAF from
+this documentation), `skill_authoring` (how to write a skill) and
+`task_authoring` (how to write a task, see [tasks](tasks.md)) and
+`agent_authoring` (how to write an agent, see [agents](agents.md)). A
+project skill with the same name replaces a built-in one.
+
+## Walkthrough: writing a skill with an assistant
+
+1. Open **Skills** in the sidebar. The first time, VAF creates the agent
+   `agents/vaf_builder.md` in the project: the assistant that writes
+   agents, tasks and skills (it preloads `agent_authoring`,
+   `task_authoring`, `skill_authoring` and `vaf_help`). It uses the default
+   model; put another one into its file if you like, or create your own
+   builder agents. The view starts in **Edit** (Run / Edit on the left,
+   like in Flows): the *Builder* selector (◉ opens it in the inspector, ⊕
+   creates one) holds `vaf_builder` unless you choose another agent.
+   **Run** tries the skill: the chat talks to an *Agent* that uses it
+   (`default_agent` by default, which may use all skills).
+2. **+** in the *Skill* selector creates a new skill (nothing is written
+   yet), or choose an existing one. Each skill has its own chat session
+   (`skill-<name>`), so you can continue improving it later.
+3. Describe what the skill should do. The assistant answers with the
+   complete SKILL.md.
+4. **→ Skill inspector** under the answer takes it into the inspector on
+   the right. It **replaces** the inspector's content completely; nothing
+   is saved yet. Check it there: name, description, tags, the tools it
+   uses (🛠 opens the tool picker; tools VAF does not have are named in a
+   warning), and the text.
+5. **Save** writes `skills/<name>/SKILL.md`. To see what changed, use git.
+6. For a review or the next round, tick **Include SKILL.md** in the input
+   bar: the message then carries the skill as it is in the inspector,
+   unsaved edits included. The box unticks itself after sending (the chat
+   history keeps the text). It is there in Edit only; in Run the agent
+   trying the skill does not get it pasted in.
+
+The button appears under every chat answer that contains a SKILL.md, also
+in the Workbench. A built-in skill opened in the inspector is saved as a
+project copy, which then replaces it.
+
+The assistant cannot write files itself: tools only write into the
+session's work folder and `knowledge/`, never into `skills/`, `agents/` or
+`flows/`. What becomes a skill is decided by you, with *Save*.
+
+## Under the hood
+
+- Loading and lookup: `backend/core/skill_loader.py` (built-in skills in
+  `builtin_skills/`); the tools in `backend/forge/tools/library/skill_loader_tool.py`.
+- API: `GET /api/v1/skills` (summaries, `schemas/skills.py`),
+  `GET /api/v1/skills/{name}/file` (the SKILL.md as text, exact names
+  only); saving through `PUT /api/v1/files/skills/<name>/SKILL.md`.
+- UI: `frontend/components/skills_ui.py` (the view, the Workbench chat
+  with `fixed=True`), `skill_inspector.py` (inspector, finding a SKILL.md
+  in an answer), `skill_picker.py`; the agent template
+  `templates/project_template/agents/vaf_builder.md`, `frontend/components/builder.py`.
+- Tests: `tests/test_skill_inspector.py`, `tests/test_tool_picker.py`,
+  `tests/test_vaf_help_skill.py`.

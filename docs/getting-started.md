@@ -1,0 +1,200 @@
+# Getting started
+
+**From nothing to a first chat and a first flow run in about ten minutes
+(plus the model download).**
+
+## What you need
+
+- [uv](https://docs.astral.sh/uv/) (installs VAF and its Python)
+- [Ollama](https://ollama.com/), running (`ollama serve` or the Ollama app)
+- Enough RAM or VRAM for the model you choose: the default `gemma4:12b`
+  (a 12B model, several GB) does chat, tool calls and images; cloud models
+  work too, see *Choosing models*
+
+## Install and start
+
+```bash
+uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
+visual-agent-forge
+```
+
+On start, VAF checks Ollama and the models it is configured to use. In a
+terminal it offers to pull missing ones (`Pull gemma4:12b now? [Y/n]`);
+the UI shows the same as a banner with *Pull* buttons. From the terminal
+at any time: `vaf setup`.
+
+Open **http://localhost:8000**. It starts on the *Dashboard* (see below).
+
+Update later with `uv tool upgrade visual-agent-forge`. To work on VAF
+itself: `git clone …`, `uv sync`, `uv run visual-agent-forge`.
+
+## First project
+
+Click ➕ next to *Active Project* in the sidebar, enter a name, *OK*. The
+project is a folder in `~/VisualAgentForge/projects/<name>/` and a git
+repository, with example agents, tasks, skills and flows:
+
+```text
+<project>/
+├── agents/  tasks/  skills/  flows/   # definitions (Markdown + YAML header)
+├── knowledge/                         # your files for the knowledge base
+├── .env                               # secrets (mail, API keys), not in git
+├── .env.example                       # every setting, with examples
+└── .forge/                            # sessions, runs, index, work files
+```
+
+## Step by step: forge, temper, unleash
+
+The sidebar is the way into VAF, in the order you will need it. The
+**Dashboard** on top shows what runs and what waits for you; below it:
+
+| Stage | Views | What you do |
+|---|---|---|
+| **Forge the Agents** | Workbench, [Agents](concepts/agents.md), [Tasks](concepts/tasks.md) | Chat with an agent, shape your own, turn a recurring request into a task |
+| **Temper the Engine** | [Skills](concepts/skills.md), [Knowledge](concepts/knowledge.md) | Give agents procedures and your documents |
+| **Unleash the Crew** | [Flows](concepts/flows.md) | Let several agents work together, step by step, also on a schedule |
+
+Start with the Workbench — it opens when you start VAF, later the view you
+used last (except the dashboard) — and come back
+to the next stage when you need it. Agents, Tasks and Skills work alike:
+**Run** uses the thing (try an agent, run a task), **Edit** lets the
+builder agent `vaf_builder` write it with you; **→ … inspector** takes its
+answer into the inspector, where you save it.
+
+## First chat
+
+*Workbench* is the chat. Pick an agent and ask: `rufus` for a
+conversation (he looks up earlier turns and remembers what matters),
+`default_agent` for work with all tools. Picking Rufus opens his own
+session `rufus`; any session can be opened, or started, by typing its name
+into *Session Context* (➕ starts one with a generated name). The chat
+opens the session you had open last (per project and browser), unless you
+come from the dashboard or a flow result, which open their session. You
+see its thinking and tool calls live; attach files with the 📎 button, they
+land in the session's work folder where the agent can read them. A 👁 next
+to the agent opens its file in the inspector on the right: model, tools,
+skills, system prompt.
+
+The input field takes several lines: Enter sends, Shift+Enter starts a new
+line. 📋 loads a **task as prompt**: choose a task from `tasks/`, fill in
+its inputs, and its prompt lands in the input field — the same prompt a
+flow step would send, plus a line asking for the task's answer format
+(JSON with its schema, CSV …; unlike in a flow it is asked for, not
+enforced). Read or extend it, then send it to the agent you chose.
+
+After reloading the page (or a restart), VAF opens the view you used last
+in the project.
+
+Ask about VAF itself too — agents with the `vaf_help` skill answer from
+this documentation.
+
+## First flow
+
+*Flows › Run*, choose *Research with review*, type a topic in the start
+form, ▶. The agent drafts, the run stops at the review step for your
+decision, then continues. Switch to *Edit* to see how the flow is built
+(cards and the file side by side), or open `flows/example_review.md` in
+any editor. From a terminal: `vaf flow run example_review -i topic="…"`.
+
+## Keeping track: the dashboard
+
+The *Dashboard* icon left of the project selector (its badge counts what
+waits for you) shows the project at a glance. **Activity | Log** on the
+left of its top bar switches between the overview and the log.
+
+**Activity:**
+
+- **Waiting for you:** review steps of flow runs and tool calls waiting for
+  approval (e.g. an email to send). *Open* leads to the run or the chat
+  where you decide. The badge on the dashboard icon counts them on every page.
+- **Runs and chats** of the last 24 hours, 7 or 30 days, newest first, also
+  those started by `vaf` from a terminal or cron: status, progress, how long
+  they took, the error of failed ones. The selectors on top filter by
+  status, by flows/chats and by period; a click opens the run in *Flows* or
+  the session in the *Workbench*; ↻ on a failed flow run continues it at
+  the failed step.
+- **Clean up** (🧹 in the top bar) removes finished flow runs and chat jobs
+  from the list, by age, and on request also runs waiting for a review
+  (their review can then no longer be answered). Running work is never
+  touched; chat histories, work files and the model usage stay.
+- On the right, instead of the inspector, **system and statistics**:
+  - model usage per agent and model: turns, prompt and output tokens,
+    average and total time;
+  - the project: folder, agents, tasks, flows and skills, the knowledge
+    folder and its search index (files, chunks), sessions, database and
+    work file sizes;
+  - Ollama and the configured models (installed, missing, optional) and
+    the VAF version.
+
+It refreshes every few seconds (Ollama every 30 seconds).
+
+**Log:** the newest entries of VAF's log file `~/VisualAgentForge/log/vaf.log`
+(all projects; rotated at 10 MB, 5 old files kept): time, level, message
+(with tracebacks) and source file. *Level* hides less important entries,
+*Filter* searches messages and file names, *Follow* reloads every few
+seconds and keeps the newest in view. Useful when a job fails or a model
+does not answer — and to attach to a bug report.
+
+At level *Info* the log shows what VAF does, one line each:
+
+- jobs starting and ending (agent, session, duration, number of tool
+  calls), every tool call (tool, ok or the error, duration), tool
+  approvals waiting and decided;
+- flow runs: start, end, a review step waiting and answered (yes/no fields
+  only), pause, resume, restart, cancel, deleting a run;
+- agents, tasks, flows and skills created, saved or deleted (which file,
+  not what changed: git shows that), knowledge files and folders uploaded,
+  created or deleted, indexing runs (start, each file, a summary, the
+  model's real tokens per chunk), sessions deleted, new projects;
+- Ollama becoming reachable or not (once per change), model pulls.
+
+*Warning* also shows accesses the safety rules refused: a tool asking for
+a path outside its session, a private host, a secret for the wrong host.
+Content (prompts, answers, tool arguments and results, review texts)
+stays out of the log, it is in the project's database; `vaf tool-calls`
+shows the tool calls. Requests to the API with a wrong or missing API key
+are always logged as warnings (method, path, client address; never the
+key). The server logs no line per HTTP request (the UI polls every few
+seconds); `VAF_ACCESS_LOG=true` switches that on, e.g. to follow another
+app using the API.
+
+## Choosing models
+
+Agent files say `model: default` (or `default-vision`) or name a model.
+The defaults are set in `~/VisualAgentForge/.env`:
+
+```bash
+VAF_DEFAULT_MODEL=gemma4:12b          # agents with model: default
+VAF_DEFAULT_VISION_MODEL=gemma4:12b   # the image analyzer (same model: one download)
+```
+
+`gemma4:12b` is the default because it calls tools consistently and also
+reads images, so one download serves all example agents. Faster on the same
+hardware: `bvassie/gemma4:12b-it-qat-mtp` (quantization-aware training and
+multi-token prediction) — pull it and set `VAF_DEFAULT_MODEL` to it (and
+`VAF_DEFAULT_VISION_MODEL` if it should analyze images too).
+
+Agents need a model with **tool calling**. Tool results (a spreadsheet, a
+PDF) fill the context quickly: raise `num_ctx` in the agent's `options` if
+answers get cut off; the telemetry under each answer shows how full it was.
+Without suitable hardware, a project can allow Ollama cloud models
+(`ALLOW_CLOUD_MODELS=true` in its `.env`, after `ollama signin`); answers
+from the cloud are marked ☁.
+
+## Mail, APIs and other settings
+
+Copy what you need from the project's `.env.example` into its `.env`, e.g.
+`IMAP_SERVER`, `IMAP_USER`, `IMAP_PASSWORD` for the mail tools. Sending
+mail, deleting mail and writing to APIs wait for your approval by default.
+Details: [configuration](reference/configuration.md), [tools](concepts/tools.md).
+
+## When something does not work
+
+| Symptom | What to do |
+|---|---|
+| Banner "Ollama does not answer" | Start Ollama; for another machine set `OLLAMA_HOST` in `~/VisualAgentForge/.env` |
+| "Model … is not installed" | *Pull* in the banner, `vaf setup`, or `ollama pull <model>` |
+| Mail tools: "… is not configured" | Add the `IMAP_*` / `SMTP_*` settings to the project's `.env` |
+| A flow does not start ("mapping errors") | The consistency check lists the step and field; fix it in *Edit* |
+| An agent stops mid-answer | Raise `num_ctx` in the agent's `options`, or `max_tool_turns` |
+| A tool call waits | It needs your approval: *Approve* / *Reject* on the card |

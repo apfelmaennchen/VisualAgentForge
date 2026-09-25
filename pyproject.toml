@@ -1,41 +1,68 @@
 [project]
 name = "visual-agent-forge"
 version = "0.1.0"
-description = "Ollama based local-first AI agent orchestration framework with multi-turn tool calling, structured outputs, and Streamlit UI and FastAPI"
+description = "Local-first AI co-worker for repeatable knowledge work: agents, tasks, skills and flows as Markdown files, running on Ollama"
 readme = "README.md"
 requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE.txt"]
+authors = [{ name = "Stefan Förster", email = "sof@gmx.de" }]
+keywords = ["ollama", "llm", "agents", "local-first", "workflow", "rag", "nicegui", "fastapi"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Office/Business",
+]
 dependencies = [
     "ddgs>=9.14.4",
-    "dotenv>=0.9.9",
     "fastapi>=0.141.1",
     "httpx>=0.28.1",
     "jinja2>=3.1.6",
     "markdown-it-py>=4.2.0",
-    "markitdown[pdf]>=0.1.6",
+    "markitdown[docx]>=0.1.6", # Word files; PDFs: pymupdf4llm (knowledge/ingestor.py)
     "nicegui>=3.16.0",
     "numpy>=2.5.1",
     "odfpy>=1.4.1",
     "ollama>=0.6.2",
     "openpyxl>=3.1.5",
     "pandas>=3.0.3",
-    "pandas-stubs~=3.0.3",
     "pydantic>=2.12.5",
     "pydantic-settings>=2.15.0",
+    "python-dotenv>=1.2.2",
     "pymupdf>=1.28.2",
-    "pypdf>=6.14.2",
+    "pymupdf4llm>=1.28.2",
     "pyyaml>=6.0.3",
     "rapidfuzz>=3.14.5",
     "rapidocr-onnxruntime>=1.4.4",
     "ruamel-yaml>=0.19.1",
     "sqlalchemy>=2.0.52",
     "sqlite-vec>=0.1.9",
-    "tokenizers>=0.22.2",
     "trafilatura>=2.1.0",
-    "typing-extensions>=4.16.0",
     "uvicorn>=0.51.0",
     "xlrd>=2.0.2",
 ]
 
+[project.urls]
+Homepage = "https://github.com/apfelmaennchen/VisualAgentForge"
+Documentation = "https://github.com/apfelmaennchen/VisualAgentForge/tree/main/docs"
+Issues = "https://github.com/apfelmaennchen/VisualAgentForge/issues"
+
+[project.scripts]
+visual-agent-forge = "visual_agent_forge.launcher:main"
+vaf = "visual_agent_forge.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [tool.deptry]
 known_first_party = ["visual_agent_forge"]
@@ -43,16 +70,15 @@ known_first_party = ["visual_agent_forge"]
 [tool.deptry.package_module_name_map]
 "pyyaml" = "yaml"
 "markdown-it-py" = "markdown_it"
-"ruamel-yaml" = "ruamel"  # <--- Added mapping
+"ruamel-yaml" = "ruamel"
+"python-dotenv" = "dotenv"
 
 [tool.deptry.per_rule_ignores]
+# pandas reads spreadsheets with them (engines, never imported directly)
 DEP002 = [
     "openpyxl",
     "xlrd",
     "odfpy",
-    "uvicorn",
-    "pandas-stubs",
-    "typing-extensions",
 ]
 
 [tool.uv]
@@ -61,7 +87,19 @@ package = true
 [tool.hatch.build.targets.wheel]
 packages = ["src/visual_agent_forge"]
 
-[project.scripts]
-visual-agent-forge = "visual_agent_forge.launcher:main"
+# The built-in vaf_help skill serves the docs pages (see skill_loader.py);
+# tests/test_vaf_help_skill.py checks that every docs page is shipped
+[tool.hatch.build.targets.wheel.force-include]
+"docs/README.md" = "visual_agent_forge/builtin_skills/vaf_help/docs/README.md"
+"docs/getting-started.md" = "visual_agent_forge/builtin_skills/vaf_help/docs/getting-started.md"
+"docs/concepts" = "visual_agent_forge/builtin_skills/vaf_help/docs/concepts"
+"docs/reference" = "visual_agent_forge/builtin_skills/vaf_help/docs/reference"
+"docs/plans" = "visual_agent_forge/builtin_skills/vaf_help/docs/plans"
+
+[dependency-groups]
+dev = [
+    "pandas-stubs~=3.0.3",
+    "pytest>=9.1.1",
+]
 
 

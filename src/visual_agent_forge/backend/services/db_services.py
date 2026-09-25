@@ -13,8 +13,9 @@ from typing import Any
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, joinedload
 
+from visual_agent_forge.schemas.jobs import JOB_STARTED
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.models.chat import SessionMessage
+from visual_agent_forge.backend.models import AgentJob, SessionMemoryModel, SessionMessage, SessionTurn
 from visual_agent_forge.backend.schemas.telemetry import TurnTelemetry
 
 
@@ -109,11 +110,13 @@ def get_ui_session_history(
             {
                 "id": str(msg.id),
                 "turn_id": str(msg.turn_id),
+                "turn_index": msg.turn.turn_index if msg.turn else None,
                 "step_index": msg.step_index,
                 "role": msg.role,
                 "content": msg.content or "",
                 "steps": steps_data,
                 "telemetry": telemetry_data,
+                "status": msg.status or "completed",
             }
         )
 
@@ -134,7 +137,7 @@ def get_ui_session_history(
         ui_history = [
             m for m in ui_history
             if m.get("telemetry")
-            and m["telemetry"].get("flow_execution_id") == flow_execution_id
+            and m["telemetry"].get("flow_exec_id") == flow_execution_id
         ]
 
     return ui_history
@@ -171,47 +174,157 @@ def save_user_prompt_turn(
     return str(turn.id)
 
 
+def _telemetry_json(telemetry: TurnTelemetry | dict[str, Any] | str | None) -> str | None:
+    if hasattr(telemetry, "model_dump_json"):
+        return telemetry.model_dump_json(exclude_none=True, fallback=str)
+    if isinstance(telemetry, dict):
+        return json.dumps(telemetry, default=str)
+    if isinstance(telemetry, str):
+        return telemetry
+    return None
+
+
+def _answer_text(steps: list[dict[str, Any]]) -> str:
+    for step in reversed(steps):
+        if step.get("type") in ("content", "message", "response", "text") and step.get("content"):
+            return step.get("content")
+    return ""
+
+
+def start_assistant_message(
+    db: Session, turn_id: str | int, telemetry: dict[str, Any] | None = None
+) -> int:
+    """Creates the turn's assistant message with status `running` when the
+    job starts, so its steps can be saved while they happen. `telemetry` is
+    the turn's tracing ids (job, agent, flow run) until the full telemetry
+    arrives at the end; with them a cancelled turn is still found by job."""
+    if telemetry:
+        turn = db.query(SessionTurn).filter(SessionTurn.id == turn_id).first()
+        if turn:
+            turn.telemetry_json = _telemetry_json(telemetry)
+    msg = SessionMessage(
+        turn_id=int(turn_id), step_index=1, role="assistant", content="", steps_json="[]", status="running"
+    )
+    db.add(msg)
+    db.commit()
+    return msg.id
+
+
+def save_partial_steps(db: Session, message_id: int, steps: list[dict[str, Any]]) -> None:
+    """Saves the steps of a running turn (after each tool call, approval or
+    thinking block): what already happened stays recorded if the turn is
+    cancelled or the process dies."""
+    db.execute(
+        update(SessionMessage)
+        .where(SessionMessage.id == message_id)
+        .values(steps_json=json.dumps(steps, ensure_ascii=False, default=str))
+    )
+    db.commit()
+
+
+def turn_notice(status: str, steps: list[dict[str, Any]], error: str | None = None) -> str:
+    """The closing line of a turn that did not finish, for the reader and for
+    the model in the next turn: which tool calls had been made (their effects
+    are not undone)."""
+    reason = {
+        "cancelled": "Stopped by the user",
+        "error": f"Stopped by an error ({error})" if error else "Stopped by an error",
+        "interrupted": "Interrupted: Visual Agent Forge was stopped while this turn ran",
+    }.get(status, f"Ended ({status})")
+    calls = sum(1 for step in steps if step.get("type") == "tool")
+    if calls:
+        done = f"{calls} tool call{'s' if calls != 1 else ''} had been made; what they did is not undone."
+    else:
+        done = "No tool had been called."
+    return f"{reason} before the turn was finished. {done}"
+
+
+def close_partial_turn(
+    db: Session,
+    message_id: int,
+    steps: list[dict[str, Any]],
+    status: str,
+    error: str | None = None,
+) -> list[dict[str, Any]]:
+    """Closes a turn that did not finish (cancelled, error, interrupted): its
+    steps so far plus a notice step. Returns the saved steps."""
+    # An earlier end-of-turn notice is replaced; a tool-limit notice stays
+    closed = [s for s in steps if s.get("type") != "notice" or s.get("status") == "limit"]
+    closed.append({"type": "notice", "status": status, "content": turn_notice(status, closed, error)})
+    db.execute(
+        update(SessionMessage)
+        .where(SessionMessage.id == message_id)
+        .values(
+            steps_json=json.dumps(closed, ensure_ascii=False, default=str),
+            content=_answer_text(closed),
+            status=status,
+        )
+    )
+    db.commit()
+    return closed
+
+
+def interrupt_running_messages(db: Session, keep_job_ids: set[str] | frozenset[str] = frozenset()) -> int:
+    """Turns still `running` whose process ended (crash, restart) are closed
+    as `interrupted`; those of the jobs in `keep_job_ids` (still running in
+    another process, e.g. the `vaf` CLI) are left alone."""
+    running = [
+        msg for msg in db.query(SessionMessage).filter(SessionMessage.status == "running").all()
+        if (msg.turn.telemetry or {}).get("job_id") not in keep_job_ids
+    ]
+    for msg in running:
+        try:
+            steps = json.loads(msg.steps_json or "[]")
+        except json.JSONDecodeError:
+            steps = []
+        close_partial_turn(db, msg.id, steps, "interrupted")
+    return len(running)
+
+
+def model_history(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The session history as the model gets it: without turns still running
+    (another job), and with the notice of an unfinished turn as text, so the
+    model knows which of its tool calls already ran."""
+    history = []
+    for msg in messages:
+        if msg.get("status") == "running":
+            continue
+        steps = msg.get("steps") or []
+        if any(step.get("type") == "notice" for step in steps):
+            msg = {**msg, "steps": [
+                {"type": "content", "content": f"[{step.get('content')}]"} if step.get("type") == "notice" else step
+                for step in steps
+            ]}
+        history.append(msg)
+    return history
+
+
 def complete_turn_history(
     db: Session,
     turn_id: str,
     final_steps: list[dict[str, Any]],
     telemetry: TurnTelemetry | dict[str, Any] | None = None,
+    message_id: int | None = None,
 ) -> None:
-    """Appends the assistant execution message and updates telemetry upon stream
-
-    completion.
-    """
+    """Stores the finished turn: its telemetry and the assistant message
+    (the running message `message_id` if the steps were saved during the
+    turn, else a new one)."""
     turn = db.query(SessionTurn).filter(SessionTurn.id == turn_id).first()
     if not turn:
         return
 
     if telemetry is not None:
-        if hasattr(telemetry, "model_dump_json"):
-            turn.telemetry_json = telemetry.model_dump_json(exclude_none=True)
-        elif isinstance(telemetry, dict):
-            turn.telemetry_json = json.dumps(telemetry)
-        elif isinstance(telemetry, str):
-            turn.telemetry_json = telemetry
+        turn.telemetry_json = _telemetry_json(telemetry)
 
-    assistant_text = ""
-    for step in reversed(final_steps):
-        if step.get("type") in (
-            "content",
-            "message",
-            "response",
-            "text",
-        ) and step.get("content"):
-            assistant_text = step.get("content")
-            break
-
-    assistant_msg = SessionMessage(
-        turn_id=turn.id,
-        step_index=1,
-        role="assistant",
-        content=assistant_text,
-        steps_json=json.dumps(final_steps, ensure_ascii=False),
-    )
-    db.add(assistant_msg)
+    assistant_text = _answer_text(final_steps)
+    steps_json = json.dumps(final_steps, ensure_ascii=False, default=str)
+    assistant_msg = db.get(SessionMessage, message_id) if message_id is not None else None
+    if assistant_msg is None:
+        assistant_msg = SessionMessage(turn_id=turn.id, step_index=1, role="assistant")
+        db.add(assistant_msg)
+    assistant_msg.content = assistant_text
+    assistant_msg.steps_json = steps_json
+    assistant_msg.status = "completed"
     db.commit()
 
 
@@ -228,17 +341,6 @@ def save_turn_history(
     complete_turn_history(db, turn_id, final_steps, telemetry)
 
 
-import logging
-
-# Importiere hier deine entsprechenden Models
-from visual_agent_forge.backend.models import (
-    AgentJob,
-    SessionMemoryModel,
-    SessionMessage,
-    SessionTurn,
-)
-
-logger = logging.getLogger(__name__)
 
 
 def clear_session_history(
@@ -266,7 +368,7 @@ def clear_session_history(
     active_jobs = db.scalars(
         select(AgentJob.id).where(
             AgentJob.session_id.in_(matching_session_ids),
-            AgentJob.status.in_(["started", "running", "executing", "pending"]),
+            AgentJob.status == JOB_STARTED,
         )
     ).all()
 
@@ -307,6 +409,8 @@ def clear_session_history(
         )
 
     db.commit()
+    logger.info(f"Session '{session_id}' deleted ({deleted_count} turns, "
+                f"{len(matching_session_ids) - 1} sub-sessions).")
 
     # 6. Cleanup physical file workbench directories
     if workbench_root and workbench_root.exists():
@@ -365,9 +469,9 @@ def save_script_turn(
     telemetry_json_str = None
     if telemetry is not None:
         if hasattr(telemetry, "model_dump_json"):
-            telemetry_json_str = telemetry.model_dump_json(exclude_none=True)
+            telemetry_json_str = telemetry.model_dump_json(exclude_none=True, fallback=str)
         elif isinstance(telemetry, dict):
-            telemetry_json_str = json.dumps(telemetry)
+            telemetry_json_str = json.dumps(telemetry, default=str)
         elif isinstance(telemetry, str):
             telemetry_json_str = telemetry
 

@@ -1,0 +1,226 @@
+# The `vaf` command
+
+**Run flows without the UI, from a terminal, cron, a systemd timer or the
+Windows Task Scheduler, in the same projects and with the same run history
+as the UI.**
+
+```bash
+vaf flow run weekly_report -i client=miller
+```
+
+`vaf` is installed together with `visual-agent-forge` (`uv tool install …`
+or `uv sync` in a clone; in a clone call it as `uv run vaf …`).
+
+## When to use it
+
+- **Scheduled work:** a weekly client report, a nightly inbox triage, a
+  monthly invoice check.
+- **Scripts:** start a flow from another program and read the result as JSON.
+- **Quick checks:** `vaf flow check` finds wrong agent/task names and unmapped
+  variables without spending LLM time, e.g. before committing a flow.
+
+Use the UI when you want to watch a run step by step, answer review steps or
+approve tool calls: a CLI run is a separate process, so the UI lists it (in
+the *Dashboard* and the flow's run list) but does not stream it live.
+
+## Walkthrough
+
+```console
+$ vaf projects
+* demo                      Demo                           /home/anna/VisualAgentForge/projects/demo
+
+$ vaf flow list
+example_flow                   Visual Agent Forge - example workflow  [inputs: topic:text]
+example_review                 Research with review  [inputs: topic:text]
+
+$ vaf flow check example_review -i topic="heat pumps"
+✔ example_review: no problems
+
+$ vaf flow run ui_demo -i strict=false --session cli-test
+▶ ui_demo · run 41ccf509-… · session cli-test
+  running         topics
+  completed       topics
+  running         research
+  running         research[0].websearch
+  running         research[1].websearch
+  failed          research[0].websearch
+  failed          research[1].websearch
+  failed          research
+
+Run 41ccf509-… · flow ui_demo · session cli-test
+Status: failed · Step 'research[0].websearch' failed: [Errno 111] Connection refused
+  completed       topics (0.0s)
+  failed          research (1.4s)
+    error: [Errno 111] Connection refused
+      failed          research[0].websearch · gemma4:12b (1.4s)
+        error: [Errno 111] Connection refused
+…
+$ echo $?
+1
+```
+
+(Here Ollama was not running, so the agent steps failed and the exit code is 1.)
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `vaf projects` | Lists the projects; `*` marks the one active in the UI |
+| `vaf flow list` | Lists the flows of a project with their declared inputs (`name?` = optional) |
+| `vaf flow check <flow>` | Consistency check without LLM calls; with `-i` also checks the inputs |
+| `vaf flow run <flow>` | Starts a run and waits for its end; prints progress and a report |
+| `vaf flow runs [<flow>]` | Recent runs: time, status, flow, session, run id, error |
+| `vaf knowledge reindex` | Indexes new and changed files of the project's `knowledge/` folder (or one sub-folder), removes deleted ones; see [knowledge](../concepts/knowledge.md) |
+| `vaf setup` | Checks Ollama and the configured models, pulls missing ones |
+| `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
+| `vaf tool-calls` | The log of tool calls agents made, oldest of the newest N first: time, ✔ ran / ✘ failed or refused / – not run, tool, approval, arguments, agent, session; results of failed calls below. See [tools](../concepts/tools.md#what-happened-history-and-tool-call-log) |
+
+`<flow>` is the flow's id: its file name in `flows/` without `.md`.
+
+### Options
+
+| Option | Commands | Meaning |
+|---|---|---|
+| `--project`, `-p` | all but `projects` | Project slug or id. Default: the project active in the UI; if there is none and only one project exists, that one |
+| `--input`, `-i KEY=VALUE` | `flow run`, `flow check` | A flow input; repeat for several. A value starting with `[` or `{` is read as JSON |
+| `--inputs-file FILE` | `flow run`, `flow check` | A JSON object with inputs; `-i` values override it |
+| `--session`, `-s` | `flow run` | Session to run in. Default: a new session per run. Runs in the same session share the chat history (if the flow enables it) and the work folder |
+| `--skip-checks` | `flow run` | Start even if the consistency check reports errors |
+| `--json` | `flow run` | Print only the final run state as JSON (for scripts) |
+| `--status`, `--limit` | `flow runs` | Filter by status; number of runs (default 20) |
+| `--folder` | `knowledge reindex` | Only this sub-folder of `knowledge/` |
+| `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
+| `--session`, `-s`, `--job` | `tool-calls` | Only the calls of this session (with its sub-sessions) or job |
+| `--limit`, `--results`, `--json` | `tool-calls` | Newest N calls (default 50); also show results of successful calls; as JSON |
+| `--yes`, `-y` | `setup` | Pull without asking (scripts, provisioning) |
+| `--with-vision` | `setup` | Also pull `VAF_DEFAULT_VISION_MODEL` when it differs from the default model (then it is optional) |
+| `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |
+
+### Setting up models
+
+`vaf setup` checks that Ollama answers (at `OLLAMA_HOST`) and that the
+models VAF is configured to use are installed:
+
+```console
+$ vaf setup
+Ollama: http://localhost:11434
+  ✘ gemma4:12b                   chat + vision – agents with model: default and default-vision
+  ✔ qwen3-embedding:4b           embeddings – the knowledge base
+Pull gemma4:12b? [Y/n]
+   gemma4:12b: pulling 1a2b                   35% of 8.1 GB
+   …
+   ✔ gemma4:12b installed
+```
+
+The models are `VAF_DEFAULT_MODEL`, `VAF_DEFAULT_EMBEDDINGS_MODEL` and
+`VAF_DEFAULT_VISION_MODEL` (see [configuration](configuration.md#app-settings)).
+By default chat and vision use the same model (`gemma4:12b`), listed and
+pulled once; a different vision model is optional (`--with-vision`). Cloud models (`…-cloud`)
+are never pulled. Without a terminal, `vaf setup` only reports unless you
+pass `--yes`. Exit code 0 when all required models are there.
+
+The same check runs when `visual-agent-forge` starts (it asks in the
+terminal, or prints a hint), and the UI shows a banner with *Pull* buttons.
+
+### Inputs
+
+If a flow **declares its inputs** (see [flows](../concepts/flows.md#inputs)),
+`vaf` converts the values to the declared types, applies defaults and
+refuses unknown or missing ones before anything runs:
+
+```console
+$ vaf flow run example_review
+Flow 'example_review' was not started: Flow inputs: 'Topic' is required.
+```
+
+A `list` input takes one item per line, commas, or a JSON array:
+
+```bash
+vaf flow run brand_research -i 'brands=["tesa", "nivea"]'
+vaf flow run brand_research -i brands="tesa, nivea"
+```
+
+Flows without declarations accept any inputs; the check then only makes sure
+every `{{ inputs.x }}` the steps use is given.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Run completed (or: check found no errors) |
+| 1 | Run failed or was cancelled |
+| 2 | Not started: unknown project or flow, invalid inputs, check errors |
+| 3 | The run waits at a review step: answer it in the UI (Flows › Run), the run then continues there |
+| 4 | The same flow is already running in the same session (see locks) |
+
+### Approvals
+
+Sensitive tool calls (sending an email, deleting mail, writing to an API)
+need a person. The UI cannot approve a CLI run, so:
+
+- **In a terminal** `vaf` shows the call and asks `Approve? [y/N]`.
+- **Unattended** (cron, no terminal, or `--json`) the call is rejected at
+  once, and the agent gets the reason. To let a scheduled flow send mail,
+  add the tool to the agent's `auto_approve` list — deliberately, per agent.
+
+### Locks
+
+With `--session`, a lock file (`.forge/locks/<flow>__<session>.lock` in the
+project) prevents two runs of the same flow in the same session, e.g. a cron
+job that fires while the previous run is still busy (exit code 4). A lock
+left behind by a crashed run is taken over automatically. Runs without
+`--session` get a new session each time and never block each other.
+
+## Scheduling
+
+### cron (Linux, macOS)
+
+```cron
+# Every Monday at 7:00. PATH so cron finds vaf (uv tool installs to ~/.local/bin)
+PATH=/home/anna/.local/bin:/usr/bin:/bin
+0 7 * * 1  vaf flow run weekly_report -p demo -i client=miller --session weekly-miller >> ~/vaf-cron.log 2>&1
+```
+
+Ollama must be running at that time (`ollama serve` as a service does that).
+Settings such as `OLLAMA_HOST` or `VAF_DEFAULT_MODEL` are read from
+`~/VisualAgentForge/.env`, so cron needs no extra environment.
+
+### systemd timer
+
+```ini
+# ~/.config/systemd/user/vaf-weekly.service
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/vaf flow run weekly_report -p demo -i client=miller --session weekly-miller
+
+# ~/.config/systemd/user/vaf-weekly.timer
+[Timer]
+OnCalendar=Mon *-*-* 07:00
+Persistent=true
+[Install]
+WantedBy=timers.target
+```
+
+`systemctl --user enable --now vaf-weekly.timer`; logs with
+`journalctl --user -u vaf-weekly`.
+
+### Windows Task Scheduler
+
+Action *Start a program*: `%USERPROFILE%\.local\bin\vaf.exe`, arguments
+`flow run weekly_report -p demo -i client=miller --session weekly-miller`.
+
+## Under the hood
+
+- Source: [`src/visual_agent_forge/cli.py`](../../src/visual_agent_forge/cli.py);
+  tests: `tests/test_cli.py`.
+- Runs **in-process**: the CLI uses the same `FlowRunManager`, executor and
+  project database as the UI. SQLite runs in WAL mode, so the UI and a CLI
+  run can write at the same time.
+- Declared inputs are validated by `validate_form_values` in
+  `FlowRunManager.start` — the same code path as the UI and the REST API.
+- Approvals: `ApprovalRegistry.decider` (see `approval_service.py`) replaces
+  the wait for the UI inside a CLI process.
+- Logs go to stderr (warnings only unless `-v`), so stdout stays clean for
+  `--json`.
+- Not yet: `vaf job run` for a single agent/task, and live progress of CLI
+  runs in an open UI.

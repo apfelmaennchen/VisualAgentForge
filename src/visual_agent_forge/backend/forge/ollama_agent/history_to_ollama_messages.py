@@ -93,6 +93,10 @@ def history_to_ollama_messages(messages: list[dict[str, Any]]) -> list[dict[str,
                 msg["tool_calls"] = item["tool_calls"]
             if "name" in item:
                 msg["name"] = item["name"]
+            if item.get("images"):
+                # Images for vision models (file paths or base64), e.g. from
+                # run_sub_agent; the ollama library loads the files
+                msg["images"] = list(item["images"])
 
             ollama_messages.append(msg)
 

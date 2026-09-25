@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Dict, List, Optional
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
-from visual_agent_forge.backend.forge.tools.tool_executor import ToolExecutor
+from visual_agent_forge.backend.forge.tools.tool_executor import ToolExecutor, ToolResult
 
 # Type hints for static analyzers (PyCharm / MyPy / VS Code)
 # Avoids "Unresolved reference" warnings without causing runtime circular imports
@@ -18,6 +18,7 @@ __all__ = [
     "ALL_TOOLS_MAP",
     "DEFAULT_TOOLS",
     "ToolExecutor",
+    "ToolResult",
     "get_all_tools",
     "get_all_tools_map",
     "get_default_tools",
@@ -83,6 +84,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         xray_search_linkedin,
     )
     from visual_agent_forge.backend.forge.tools.library.memory_tool import (
+        memory_delete_fact,
         memory_list_keys,
         memory_retrieve_fact,
         memory_store_fact,
@@ -101,6 +103,10 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     )
     from visual_agent_forge.backend.forge.tools.library.run_sub_agent import (
         run_sub_agent,
+    )
+    from visual_agent_forge.backend.forge.tools.library.session_history_tool import (
+        session_history_read,
+        session_history_search,
     )
     from visual_agent_forge.backend.forge.tools.library.skill_loader_tool import (
         load_skill_profile,
@@ -129,6 +135,9 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         calculator,
         load_skill_profile,
         load_skill_resource,
+        # The model sees only the last turns; these find the older ones
+        session_history_search,
+        session_history_read,
     ]
 
     all_tools = [
@@ -150,6 +159,9 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         memory_store_fact,
         memory_retrieve_fact,
         memory_list_keys,
+        memory_delete_fact,
+        session_history_search,
+        session_history_read,
         analyze_tabular_file,
         add_tabular_column,
         append_tabular_rows,
@@ -207,8 +219,9 @@ def resolve_tools(
 
     resolved: list[Callable] = []
     for tool_name in requested_tools:
-        clean_name = tool_name.strip()
-        if clean_name in tools_map:
+        # ".py" suffix: older agent files used the module name "run_sub_agent.py"
+        clean_name = tool_name.strip().removesuffix(".py")
+        if clean_name in tools_map and tools_map[clean_name] not in resolved:
             resolved.append(tools_map[clean_name])
 
     return resolved if resolved else None

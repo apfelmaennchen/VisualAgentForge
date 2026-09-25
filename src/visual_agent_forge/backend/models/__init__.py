@@ -7,8 +7,10 @@ class Base(DeclarativeBase):
     pass
 
 from visual_agent_forge.backend.models.chat import SessionMessage, SessionTurn
-from visual_agent_forge.backend.models.knowledge import ChunkModel
+from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
 from visual_agent_forge.backend.models.memory import SessionMemoryModel
 from visual_agent_forge.backend.models.jobs import AgentJob
+from visual_agent_forge.backend.models.flows import FlowRun
+from visual_agent_forge.backend.models.audit import ToolCallLog
 
-__all__ = ["Base", "SessionTurn", "SessionMessage", "AgentJob"]
+__all__ = ["Base", "SessionTurn", "SessionMessage", "AgentJob", "FlowRun", "ToolCallLog"]

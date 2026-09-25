@@ -1,50 +1,27 @@
-from pathlib import Path
-from typing import Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, status
+"""Agents of the current project: their ids and one agent's parsed config."""
 
-from visual_agent_forge.backend.core.agent_loader import AgentLoader
-from visual_agent_forge.backend.core.project_loader import (
-    get_current_project,
-    CurrentProject,
-)
-from visual_agent_forge.backend.schemas.agents import AgentConfig, AgentInfo, AgentNameResponse
-from visual_agent_forge.config import settings
+from fastapi import APIRouter, HTTPException, status
+
+from visual_agent_forge.backend.core import agent_loader
+from visual_agent_forge.backend.core.project_loader import CurrentProject
+from visual_agent_forge.backend.schemas.agents import AgentConfig, AgentNameResponse
 
 router = APIRouter()
 
-@router.get(
-    "",
-    response_model=AgentNameResponse,
-    summary="Get a list of available agent ids",
-    description="Returns a list of available agent ids (e.g. 'master_gui_agent').",
-)
-def get_agent_names_endpoint(project: CurrentProject):
-    """Returns a list of available agent ids (e.g. 'master_gui_agent')."""
-    project_dir = Path(project.path)
-    names = AgentLoader.get_agent_names_in_project(project_dir)
+
+@router.get("", response_model=AgentNameResponse, summary="Ids of the project's agents")
+def get_agent_names_endpoint(project: CurrentProject) -> AgentNameResponse:
+    names = agent_loader.agent_ids(project.agents_dir)
     return AgentNameResponse(agents=names, count=len(names))
 
 
-@router.get("/{agent_id:path}",
-    response_model=AgentConfig,
-    summary="Get the full agent config.",
-    description="Returns the full config of an agent based on it's id.",
-)
-async def get_agent_config(
-    agent_id: str,
-    project: CurrentProject,
-):
-    """Fetches the full config of an agent."""
-    project_dir = Path(project.path)
-    clean_agent_id = (
-        agent_id[:-3] if agent_id.endswith(".md") else agent_id
-    )
-    agents_dir = project.get("agents_dir") or (project_dir / settings.AGENTS_DIRNAME)
-    agent_file_path = agents_dir / f"{clean_agent_id}.md"
-
-    agent = AgentLoader.load_from_file(agent_file_path)
-
-    return agent
-
-
-
+@router.get("/{agent_id:path}", response_model=AgentConfig, summary="One agent's parsed config")
+def get_agent_config(agent_id: str, project: CurrentProject) -> AgentConfig:
+    try:
+        _, path = agent_loader.agent_file(project, agent_id)
+    except FileNotFoundError as err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(err)) from err
+    try:
+        return agent_loader.load_from_file(path)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err

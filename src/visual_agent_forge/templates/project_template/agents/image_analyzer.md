@@ -1,6 +1,6 @@
 ---
 name: "image_analyzer"
-model: "bvassie/gemma4:12b-it-qat-mtp"
+model: "default-vision"
 max_tool_turns: 1
 include_thinking_history: false
 tools: []

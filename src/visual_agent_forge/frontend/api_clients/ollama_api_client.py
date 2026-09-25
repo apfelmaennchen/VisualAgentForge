@@ -10,10 +10,10 @@ class OllamaClient:
     def __init__(self, host: Optional[str] = None, timeout: float = 3.0):
         """
         Args:
-            host: Base URL of the Ollama instance. Defaults to settings.DEFAULT_OLLAMA_HOST.
+            host: Base URL of the Ollama instance. Defaults to settings.OLLAMA_URL (OLLAMA_HOST).
             timeout: Default request timeout in seconds.
         """
-        self.host = (host or settings.DEFAULT_OLLAMA_HOST).rstrip("/")
+        self.host = (host or settings.OLLAMA_URL).rstrip("/")
         self.timeout = timeout
         self._client = httpx.AsyncClient(timeout=self.timeout)
 

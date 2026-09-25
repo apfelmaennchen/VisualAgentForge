@@ -1,152 +1,148 @@
 """
-Visual Agent Forge - Web File Download Tool
-===========================================
-Downloads files from web URLs directly into the active session workbench directory
-(workbench/<session_id>/) with file size enforcement and filename sanitization.
+Visual Agent Forge - File Download Tool
+=======================================
+Downloads a file from an http(s) URL into the session folder
+(workbench/<session_id>/), with size and time limits. Existing files are
+never overwritten; a numbered name is used instead.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
-Review Status:  Reviewed & Refactored
-AI Provenance:  AI-Assisted
 """
 
+from __future__ import annotations
+
 import re
+import time
 import urllib.parse
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated
 
 import httpx
 from pydantic import Field
 
+from visual_agent_forge.backend.forge.tools.http_utils import (
+    content_length,
+    format_size,
+    public_request_hooks,
+    validate_public_url,
+)
+from visual_agent_forge.backend.forge.tools.path_resolver import (
+    display_path,
+    safe_filename,
+    session_dir,
+    unique_path,
+)
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 MAX_FILE_SIZE_MB = 15
+TIMEOUT_SECONDS = 30.0  # per network operation (connect, each read)
+MAX_TOTAL_SECONDS = 120.0  # whole transfer
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) VisualAgentForge"
+
+EXTENSIONS_BY_TYPE = {
+    "text/csv": ".csv",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    "application/vnd.ms-excel": ".xls",
+    "application/pdf": ".pdf",
+    "application/json": ".json",
+    "text/plain": ".txt",
+    "text/html": ".html",
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/webp": ".webp",
+}
 
 
-def _sanitize_filename(raw_filename: str) -> str:
-    """Strips path components and illegal characters to prevent directory traversal attacks."""
-    clean_name = Path(raw_filename).name
-    clean_name = re.sub(r'[\\/*?:"<>|]', "_", clean_name)
-    return clean_name or "downloaded_file.bin"
+def filename_from_response(headers: httpx.Headers, url: str) -> str:
+    """File name from Content-Disposition, else from the URL path, else
+    "download" plus an extension for the content type."""
+    disposition = headers.get("Content-Disposition") or ""
+    # filename*=UTF-8''name.pdf wins over filename="name.pdf" (RFC 6266)
+    encoded = re.search(r"filename\*\s*=\s*[^']*'[^']*'([^;]+)", disposition, re.IGNORECASE)
+    plain = re.search(r'filename\s*=\s*"?([^";]+)"?', disposition, re.IGNORECASE)
+    for match in (encoded, plain):
+        if match:
+            name = urllib.parse.unquote(match.group(1).strip())
+            if name:
+                return name
 
+    url_name = urllib.parse.unquote(Path(urllib.parse.urlsplit(url).path).name)
+    if "." in url_name:
+        return url_name
 
-def _get_filename_from_response(response: httpx.Response, url: str) -> str:
-    """Extracts the filename from Content-Disposition header or fallback URL/MIME parsing."""
-    cd = response.headers.get("Content-Disposition")
-    if cd:
-        filenames = re.findall(
-            r'filename\*?=["\']?(?:UTF-8\'\')?([^"\';]+)["\']?', cd, re.IGNORECASE
-        )
-        if filenames:
-            return urllib.parse.unquote(filenames[0])
-
-    parsed_url = urllib.parse.urlparse(url)
-    url_filename = Path(parsed_url.path).name
-
-    if url_filename and "." in url_filename:
-        return urllib.parse.unquote(url_filename)
-
-    content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
-    ext_map = {
-        "text/csv": ".csv",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
-        "application/vnd.ms-excel": ".xls",
-        "application/pdf": ".pdf",
-        "application/json": ".json",
-        "text/plain": ".txt",
-        "image/png": ".png",
-        "image/jpeg": ".jpg",
-    }
-    ext = ext_map.get(content_type, ".bin")
-    return f"downloaded_file{ext}"
+    content_type = (headers.get("Content-Type") or "").split(";")[0].strip().lower()
+    return f"download{EXTENSIONS_BY_TYPE.get(content_type, '.bin')}"
 
 
 @ollama_tool(
+    category=ToolCategory.DOCUMENTS,
     name="download_file",
     description=(
-        "Downloads a file (CSV, Excel, PDF, JSON, image, etc.) from a web URL and saves it "
-        "directly into the current session workbench directory. Returns the local filename and path."
+        "Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into "
+        "the session's work folder and returns the local file name for other tools. "
+        f"Maximum size {MAX_FILE_SIZE_MB} MB; existing files are not overwritten."
     ),
 )
 def download_file(
     _project: ProjectContext,
-    _session_id: str,  # Injected framework parameter (Session ID)
-    url: Annotated[
-        str, Field(description="The direct HTTP/HTTPS URL of the file to download")
-    ],
+    _session_id: str,
+    url: Annotated[str, Field(description="Direct http(s) URL of the file")],
     filename: Annotated[
-        Optional[str],
+        str | None,
         Field(
             default=None,
-            description=(
-                "Optional custom filename to save as. If omitted, the filename is extracted "
-                "automatically from HTTP headers or the URL."
-            ),
+            description="Optional file name to save as; by default taken from the server or the URL.",
         ),
     ] = None,
 ) -> str:
-    """Downloads a file from a URL and stores it in workbench/<session_id>/."""
-    try:
-        # Isolated Session Workbench Path: workbench / <session_id> /
-        session_workbench_dir = Path(_project.workbench_dir) / _session_id
-        session_workbench_dir.mkdir(parents=True, exist_ok=True)
+    validate_public_url(url, _project)
+    target_dir = session_dir(_project, _session_id, create=True)
+    max_bytes = MAX_FILE_SIZE_MB * 1024 * 1024
 
-        with httpx.Client(
-            timeout=30.0,
-            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
-            follow_redirects=True,
-        ) as client:
-            with client.stream("GET", url) as response:
-                response.raise_for_status()
+    with httpx.Client(
+        timeout=TIMEOUT_SECONDS,
+        headers={"User-Agent": USER_AGENT},
+        follow_redirects=True,
+        event_hooks=public_request_hooks(_project),  # redirects stay public too
+    ) as client, client.stream("GET", url) as response:
+        if response.status_code >= 400:
+            raise ValueError(f"HTTP {response.status_code} {response.reason_phrase} for '{url}'.")
 
-                # Fast check via Content-Length header if available
-                content_length = response.headers.get("Content-Length")
-                if content_length:
-                    size_mb = int(content_length) / (1024 * 1024)
-                    if size_mb > MAX_FILE_SIZE_MB:
-                        return (
-                            f"Error: File size ({size_mb:.1f} MB) exceeds maximum allowed "
-                            f"limit of {MAX_FILE_SIZE_MB} MB."
-                        )
+        announced = content_length(response.headers)
+        if announced is not None and announced > max_bytes:
+            raise ValueError(
+                f"File exceeds the limit of {MAX_FILE_SIZE_MB} MB (size: {format_size(announced)})."
+            )
 
-                # Determine and sanitize output filename
-                raw_filename = filename or _get_filename_from_response(response, url)
-                safe_filename = _sanitize_filename(raw_filename)
-                file_path = session_workbench_dir / safe_filename
+        name = safe_filename(filename or filename_from_response(response.headers, str(response.url)), "download.bin")
+        target = unique_path(target_dir, name)
+        partial = target.with_name(target.name + ".part")
 
-                downloaded_bytes = 0
-                max_bytes = MAX_FILE_SIZE_MB * 1024 * 1024
+        started = time.monotonic()
+        received = 0
+        try:
+            with open(partial, "wb") as file:
+                for chunk in response.iter_bytes(chunk_size=64 * 1024):
+                    received += len(chunk)
+                    if received > max_bytes:
+                        raise ValueError(f"Download aborted: file exceeds {MAX_FILE_SIZE_MB} MB.")
+                    if time.monotonic() - started > MAX_TOTAL_SECONDS:
+                        raise TimeoutError(f"Download aborted after {MAX_TOTAL_SECONDS:g} s.")
+                    file.write(chunk)
+            # Only complete downloads get the real name
+            partial.replace(target)
+        finally:
+            partial.unlink(missing_ok=True)
 
-                # Stream chunks into session workbench
-                with open(file_path, "wb") as f:
-                    for chunk in response.iter_bytes(chunk_size=8192):
-                        if chunk:
-                            downloaded_bytes += len(chunk)
-                            if downloaded_bytes > max_bytes:
-                                f.close()
-                                file_path.unlink(missing_ok=True)
-                                return (
-                                    "Error: Download aborted. File size exceeded maximum limit "
-                                    f"of {MAX_FILE_SIZE_MB} MB."
-                                )
-                            f.write(chunk)
+        content_type = response.headers.get("Content-Type", "unknown")
 
-                size_kb = downloaded_bytes / 1024
-                content_type = response.headers.get("Content-Type", "unknown")
-
-                return (
-                    f"Successfully downloaded file to session workbench!\n"
-                    f"• Filename: {safe_filename}\n"
-                    f"• Full Local Path: {file_path.as_posix()}\n"
-                    f"• Size: {size_kb:.1f} KB\n"
-                    f"• Content-Type: {content_type}\n\n"
-                    f"You can reference '{safe_filename}' directly in subsequent tools."
-                )
-
-    except httpx.HTTPStatusError as e:
-        return f"Error downloading file: HTTP {e.response.status_code} - {e.response.reason_phrase}"
-    except httpx.HTTPError as e:
-        return f"Error downloading file from '{url}': {e!s}"
-    except Exception as e:
-        return f"Error saving file: {e!s}"
+    renamed = f" (a file named '{name}' already existed)" if target.name != name else ""
+    return (
+        f"Downloaded '{target.name}'{renamed}\n"
+        f"• Location: {display_path(_project, target)}\n"
+        f"• Size: {format_size(received)}\n"
+        f"• Content-Type: {content_type}\n\n"
+        f"Use '{target.name}' as file name in other tools."
+    )

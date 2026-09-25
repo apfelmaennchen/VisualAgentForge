@@ -1,0 +1,379 @@
+"""
+Visual Agent Forge - Knowledge Index Status
+===========================================
+What the Knowledge view shows: the folders of knowledge/, every file with its
+index status (indexed, changed since, not indexed, failed, unsupported, or
+still in the index although the file is gone), the chunks of a file, and the
+indexing run of each project with its progress.
+
+Synchronous functions; call them from a worker thread.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import shutil
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sqlalchemy import func
+
+from visual_agent_forge.backend.core.database import get_session_by_path
+from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
+from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor, forget_file
+from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file, normalize_sub_path
+from visual_agent_forge.config import settings
+from visual_agent_forge.schemas.knowledge import (
+    SUPPORTED_SUFFIXES,
+    ChunkView,
+    FileChunks,
+    FolderInfo,
+    IngestionState,
+    KnowledgeCounts,
+    KnowledgeFileInfo,
+    KnowledgeStatus,
+    UploadResult,
+)
+
+IGNORED_FOLDERS = {"__pycache__", "node_modules", ".git", ".venv"}
+
+
+class KnowledgePathError(ValueError):
+    """A folder or file outside the knowledge folder, or one that does not exist."""
+
+
+def _hidden(parts: tuple[str, ...]) -> bool:
+    return any(part.startswith(".") or part in IGNORED_FOLDERS for part in parts)
+
+
+def resolve_folder(project: ProjectContext, folder: str | None) -> tuple[Path, str]:
+    """(absolute folder, relative folder without slashes); '' is the whole
+    knowledge folder. Refuses paths that leave it."""
+    base = Path(project.knowledge_dir).resolve()
+    relative = normalize_sub_path(folder).rstrip("/") if folder else ""
+    target = (base / relative).resolve()
+    if not target.is_relative_to(base):
+        raise KnowledgePathError(f"'{folder}' is outside the knowledge folder.")
+    if relative and not target.is_dir():
+        raise KnowledgePathError(f"The folder '{relative}' does not exist in knowledge/.")
+    return target, target.relative_to(base).as_posix() if target != base else ""
+
+
+def list_folders(project: ProjectContext) -> list[str]:
+    base = Path(project.knowledge_dir)
+    if not base.is_dir():
+        return []
+    return sorted(
+        p.relative_to(base).as_posix()
+        for p in base.rglob("*")
+        if p.is_dir() and not _hidden(p.relative_to(base).parts)
+    )
+
+
+def _utc(value: datetime | None) -> datetime | None:
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+PENDING = ("queued", "changed", "not_indexed", "failed", "missing")
+
+
+def file_statuses(project: ProjectContext, folder: str = "") -> tuple[list[KnowledgeFileInfo], KnowledgeCounts]:
+    """The files of `folder` (with its sub-folders) and their counts."""
+    _, relative = resolve_folder(project, folder)
+    prefix = f"{relative}/" if relative else ""
+    files = [f for f in all_file_statuses(project) if f.path.startswith(prefix)]
+    return files, count_files(files)
+
+
+def count_files(files: list[KnowledgeFileInfo]) -> KnowledgeCounts:
+    counts = KnowledgeCounts(files=len(files), chunks=sum(f.chunks for f in files))
+    for info in files:
+        setattr(counts, info.status, getattr(counts, info.status) + 1)
+    return counts
+
+
+def folder_infos(folders: list[str], files: list[KnowledgeFileInfo]) -> list[FolderInfo]:
+    infos = []
+    for folder in ["", *folders]:
+        prefix = f"{folder}/" if folder else ""
+        inside = [f for f in files if f.path.startswith(prefix)]
+        infos.append(FolderInfo(path=folder, files=len(inside),
+                                pending=sum(1 for f in inside if f.status in PENDING)))
+    return infos
+
+
+def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
+    """Every file of knowledge/ (and every indexed file gone from it). While
+    a rebuild runs, the files it has not reached yet are "queued", not
+    "indexed": their chunks are about to be replaced."""
+    base = Path(project.knowledge_dir)
+    rebuild = ingestion_tracker.get(project.id)
+    if rebuild is not None and not (rebuild.running and rebuild.force):
+        rebuild = None
+    rebuild_prefix = f"{rebuild.folder}/" if rebuild and rebuild.folder else ""
+    target = base
+
+    db = get_session_by_path(project.db_path)
+    try:
+        records = {r.file_path: r for r in db.query(KnowledgeFile).all()}
+        chunk_counts = dict(
+            db.query(ChunkModel.file_path, func.count(ChunkModel.id)).group_by(ChunkModel.file_path).all()
+        )
+    finally:
+        db.close()
+
+    infos: dict[str, KnowledgeFileInfo] = {}
+    if target.is_dir():
+        for path in target.rglob("*"):
+            if not path.is_file() or _hidden(path.relative_to(base).parts):
+                continue
+            rel = path.relative_to(base).as_posix()
+            stat = path.stat()
+            modified = datetime.fromtimestamp(stat.st_mtime, timezone.utc)
+            record = records.get(rel)
+            chunks = chunk_counts.get(rel, 0)
+            if path.suffix.lower() not in SUPPORTED_SUFFIXES:
+                status = "unsupported"
+            elif record is not None and record.error:
+                status = "failed"
+            elif record is not None:
+                changed = record.size != stat.st_size or record.mtime != stat.st_mtime
+                status = "changed" if changed else "indexed"
+            else:
+                # Indexed before VAF kept track: chunks, but no record
+                status = "indexed" if chunks else "not_indexed"
+            if (rebuild and status != "unsupported" and rel.startswith(rebuild_prefix)
+                    and not (record and _utc(record.indexed_at) >= rebuild.started_at)):
+                status = "queued"
+            infos[rel] = KnowledgeFileInfo(
+                path=rel,
+                status=status,
+                size=stat.st_size,
+                modified_at=modified,
+                indexed_at=_utc(record.indexed_at) if record else None,
+                chunks=chunks,
+                error=record.error if record else None,
+            )
+    for rel in set(records) | set(chunk_counts):
+        if rel in infos:
+            continue
+        record = records.get(rel)
+        infos[rel] = KnowledgeFileInfo(
+            path=rel,
+            status="missing",
+            indexed_at=_utc(record.indexed_at) if record else None,
+            chunks=chunk_counts.get(rel, 0),
+            error=record.error if record else None,
+        )
+
+    return sorted(infos.values(), key=lambda f: f.path)
+
+
+def knowledge_status(project: ProjectContext, folder: str = "") -> KnowledgeStatus:
+    _, relative = resolve_folder(project, folder)
+    prefix = f"{relative}/" if relative else ""
+    everything = all_file_statuses(project)
+    files = [f for f in everything if f.path.startswith(prefix)]
+    folders = list_folders(project)
+    return KnowledgeStatus(
+        folder=relative,
+        folders=folders,
+        folder_infos=folder_infos(folders, everything),
+        files=files,
+        counts=count_files(files),
+        ingestion=ingestion_tracker.get(project.id),
+        embeddings_model=settings.DEFAULT_EMBEDDINGS_MODEL,
+    )
+
+
+def file_chunks(project: ProjectContext, path: str) -> FileChunks:
+    relative = normalize_sub_path(path).rstrip("/")
+    if not relative or ".." in Path(relative).parts:
+        raise KnowledgePathError(f"'{path}' is not a file in the knowledge folder.")
+    db = get_session_by_path(project.db_path)
+    try:
+        chunks = get_chunks_for_file(db, relative)
+        return FileChunks(
+            path=relative,
+            chunks=[
+                ChunkView(id=c.id, chunk_index=c.chunk_index, header_path=c.header_path, content=c.content)
+                for c in chunks
+            ],
+        )
+    finally:
+        db.close()
+
+
+# ---------------------------------------------------------------------------
+# Files and folders
+# ---------------------------------------------------------------------------
+
+
+def _check_name(name: str) -> str:
+    """A plain file or folder name: no path, not hidden."""
+    clean = Path(str(name or "").replace("\\", "/")).name.strip()
+    if not clean or clean.startswith(".") or clean in IGNORED_FOLDERS:
+        raise KnowledgePathError(f"'{name}' is not allowed as a name.")
+    return clean
+
+
+def _file_path(project: ProjectContext, path: str) -> tuple[Path, str]:
+    """(absolute, relative) path of a file inside knowledge/ (may not exist)."""
+    base = Path(project.knowledge_dir).resolve()
+    relative = normalize_sub_path(path).rstrip("/")
+    target = (base / relative).resolve()
+    if not relative or not target.is_relative_to(base) or target == base or _hidden(target.relative_to(base).parts):
+        raise KnowledgePathError(f"'{path}' is not a file in the knowledge folder.")
+    return target, target.relative_to(base).as_posix()
+
+
+def _not_while_indexing(project: ProjectContext) -> None:
+    state = ingestion_tracker.get(project.id)
+    if state is not None and state.running:
+        raise IngestionBusy("Wait until the indexing run has finished.")
+
+
+def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, bytes]]) -> UploadResult:
+    """Saves uploaded files into `folder`; an existing file is replaced (the
+    next index update sees it as changed)."""
+    Path(project.knowledge_dir).mkdir(parents=True, exist_ok=True)
+    target, relative = resolve_folder(project, folder)
+    result = UploadResult()
+    for name, content in files:
+        clean = _check_name(name)
+        path = target / clean
+        rel = f"{relative}/{clean}" if relative else clean
+        if path.exists():
+            if not path.is_file():
+                raise KnowledgePathError(f"'{rel}' is a folder.")
+            result.replaced.append(rel)
+        path.write_bytes(content)
+        result.saved.append(rel)
+    if result.saved:
+        logger.info(f"Knowledge: uploaded {', '.join(result.saved)} ({project.slug}).")
+    return result
+
+
+def delete_file(project: ProjectContext, path: str) -> None:
+    """Deletes a file and takes it out of the index at once (also a file
+    that is only left in the index)."""
+    _not_while_indexing(project)
+    target, relative = _file_path(project, path)
+    if target.is_dir():
+        raise KnowledgePathError(f"'{relative}' is a folder.")
+    db = get_session_by_path(project.db_path)
+    try:
+        known = db.get(KnowledgeFile, relative) is not None or db.query(ChunkModel.id).filter(
+            ChunkModel.file_path == relative).first() is not None
+        if not target.exists() and not known:
+            raise KnowledgePathError(f"'{relative}' does not exist.")
+        forget_file(db, relative)
+        db.commit()
+    finally:
+        db.close()
+    target.unlink(missing_ok=True)
+    logger.info(f"Knowledge: deleted {relative} ({project.slug}).")
+
+
+def create_folder(project: ProjectContext, path: str) -> str:
+    base = Path(project.knowledge_dir).resolve()
+    parts = [_check_name(part) for part in normalize_sub_path(path).strip("/").split("/") if part]
+    if not parts or ".." in parts:
+        raise KnowledgePathError(f"'{path}' is not a valid folder name.")
+    target = base.joinpath(*parts)
+    if target.exists():
+        raise KnowledgePathError(f"'{'/'.join(parts)}' exists already.")
+    target.mkdir(parents=True)
+    logger.info(f"Knowledge: created folder {'/'.join(parts)} ({project.slug}).")
+    return "/".join(parts)
+
+
+def delete_folder(project: ProjectContext, path: str) -> int:
+    """Deletes a sub-folder with everything in it and takes its files out of
+    the index; returns the number of files removed from the index."""
+    _not_while_indexing(project)
+    target, relative = resolve_folder(project, path)
+    if not relative:
+        raise KnowledgePathError("The knowledge folder itself cannot be deleted.")
+    prefix = f"{relative}/"
+    db = get_session_by_path(project.db_path)
+    try:
+        known = {r.file_path for r in db.query(KnowledgeFile.file_path).all()}
+        known |= {c.file_path for c in db.query(ChunkModel.file_path).distinct().all()}
+        forgotten = [p for p in known if p.startswith(prefix)]
+        for rel in forgotten:
+            forget_file(db, rel)
+        db.commit()
+    finally:
+        db.close()
+    shutil.rmtree(target)
+    logger.info(f"Knowledge: deleted folder {relative} with {len(forgotten)} indexed files ({project.slug}).")
+    return len(forgotten)
+
+
+# ---------------------------------------------------------------------------
+# Indexing runs
+# ---------------------------------------------------------------------------
+
+
+class IngestionBusy(RuntimeError):
+    """The project is being indexed already."""
+
+
+class IngestionTracker:
+    """One indexing run per project at a time, in a worker thread; its state
+    (with progress) stays readable after it ended."""
+
+    def __init__(self) -> None:
+        self._states: dict[str, IngestionState] = {}
+        self._lock = threading.Lock()
+
+    def get(self, project_id: str) -> IngestionState | None:
+        with self._lock:
+            state = self._states.get(project_id)
+            return state.model_copy(deep=True) if state else None
+
+    def start(self, project: ProjectContext, folder: str, force: bool) -> IngestionState:
+        target, relative = resolve_folder(project, folder)
+        if not target.is_dir():
+            raise KnowledgePathError("The project has no knowledge folder yet.")
+        with self._lock:
+            current = self._states.get(project.id)
+            if current is not None and current.running:
+                raise IngestionBusy(f"Indexing of knowledge/{current.folder} is still running.")
+            state = IngestionState(folder=relative, force=force, running=True,
+                                   started_at=datetime.now(timezone.utc))
+            self._states[project.id] = state
+        asyncio.get_running_loop().run_in_executor(None, self._run, project, state)
+        return state.model_copy()
+
+    def _run(self, project: ProjectContext, state: IngestionState) -> None:
+        def progress(done: int, total: int, current: str | None) -> None:
+            with self._lock:
+                state.done, state.total, state.current = done, total, current
+
+        db = get_session_by_path(project.db_path)
+        try:
+            result = KnowledgeIngestor(db).ingest_directory(
+                Path(project.knowledge_dir), state.folder or None, force=state.force, progress=progress
+            )
+            with self._lock:
+                state.indexed, state.skipped, state.removed = result.indexed, result.skipped, result.removed
+                state.errors = result.errors
+        except Exception as exc:  # shown in the view; the next run can retry
+            logger.exception(f"Knowledge indexing of {project.slug} failed")
+            with self._lock:
+                state.errors.append(str(exc) or type(exc).__name__)
+        finally:
+            db.close()
+            with self._lock:
+                state.running, state.current = False, None
+                state.finished_at = datetime.now(timezone.utc)
+
+
+ingestion_tracker = IngestionTracker()

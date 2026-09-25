@@ -1,0 +1,74 @@
+# Tasks
+
+**A task is a reusable job description: a prompt with placeholders for its
+inputs and the answer format it expects. Flows run tasks as steps; you can
+try and run them on their own in the Tasks view.**
+
+```markdown
+---
+name: Weather Forecast
+description: A weather forecast for a location.
+input_variables:
+  - location
+output_format: text          # or json (with output_schema), yaml, markdown, csv, xml
+---
+Please provide a weather forecast for {{ location }}.
+```
+
+Files live in `tasks/` (directly, not in sub-folders); the file name
+without `.md` is the task's id.
+
+## When to use it
+
+- The same kind of request with different details: a forecast for a place,
+  a summary of given notes, an answer to a mail.
+- As a step of a flow: the flow step names the task and the agent, the
+  flow fills in the inputs.
+- For a one-off question, just ask in the chat.
+
+## Walkthrough: the Tasks view
+
+1. Open **Tasks** in the sidebar (mode **Run**). Choose a task (⊕ creates
+   one) and the **agent** that works on it. The task file opens in the inspector on the
+   right; change it there and *Save* — the form follows changed inputs.
+2. Fill in the task's inputs (one field per input variable; all are
+   required) and click **▶** (run).
+3. The task runs **like a flow step**: its prompt with your inputs and its
+   answer format; a JSON task with an `output_schema` must answer in that
+   schema. The chat below shows the run; ask follow-up questions there.
+4. Each task has its own chat session (`task-<id>`), so earlier runs stay
+   visible.
+
+## Writing a task with the assistant
+
+Instead of typing the frontmatter (an `output_schema` in particular),
+switch **Run / Edit** on the left (like in Flows) to **Edit**: the form and
+▶ step aside and the chat talks to a *Builder*, `vaf_builder` unless you
+choose another one (created in the project on first use). Runs and the
+builder share the task's session, so the builder sees what went wrong in
+the last run. Ask e.g. *"Make a task that summarizes customer mails with
+sender, topic and urgency as JSON"*; it answers with the complete task file; **→ Task inspector** under the answer takes
+it into the inspector — it replaces the content there, nothing is saved
+yet. *Save* writes `tasks/<name>.md` and the view switches to the new task
+so you can run it right away in **Run**. For a review, tick **Include
+task file** in the input bar (Edit only): the message carries the task as
+it is in the inspector, unsaved edits included; the box unticks itself
+after sending. The button appears under any chat answer with a task file, also in
+the Workbench. Any agent with the skill `task_authoring` can write tasks.
+
+In the **Workbench**, 📋 in the input bar puts a task's prompt into the
+input field instead, to be read, extended and sent to the chat's agent;
+there the answer format is asked for, not enforced.
+
+## Under the hood
+
+- Loading: `backend/core/task_loader.py`; the prompt is rendered by
+  `JobExecutionFactory.render_task_prompt` (Jinja2, a missing input is an
+  error) — the same for flow steps, the Tasks view and the Workbench.
+- API: `GET /api/v1/tasks` (tasks with their inputs, `schemas/tasks.py`),
+  `POST /api/v1/tasks/{id}/prompt` (the prompt for the Workbench); a run
+  is `POST /api/v1/jobs/run` with `task_id` and `task_inputs`.
+- UI: `frontend/components/tasks_ui.py` (the view: the Workbench chat with
+  `fixed=True` and the form above it), `task_inspector.py`,
+  `chat_ui/task_prompt.py` (form fields, the Workbench dialog).
+- Tests: `tests/test_task_prompt.py`.

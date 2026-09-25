@@ -5,7 +5,7 @@ Loads and parses Flow configuration files (.md files with YAML frontmatter)
 into validated FlowConfig schemas. Supports inline script extraction via explicit
 tags or function name inference, with pre-execution AST syntax validation.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 
@@ -20,11 +20,15 @@ import yaml
 from yaml.error import YAMLError
 
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.schemas.flows import FlowConfig
+from visual_agent_forge.schemas.flows import FlowConfig, FlowInfo
 
 
 class FlowLoaderError(Exception):
     """Raised when loading or parsing a flow configuration fails."""
+
+
+class FlowNotFoundError(FlowLoaderError):
+    """No flow file matches the requested id."""
 
 
 class ScriptSyntaxError(FlowLoaderError):
@@ -128,6 +132,20 @@ class FlowLoaderService:
 
         return frontmatter, inline_scripts, documentation
 
+    def load_flow_from_text(self, text: str, flow_ref: str) -> FlowConfig:
+        """Parses flow file content that is not (yet) saved, e.g. from the
+        editor. Raises pydantic.ValidationError / FlowLoaderError."""
+        pseudo_path = Path(f"{flow_ref}.md")
+        raw_data, inline_scripts, documentation = self._extract_yaml_frontmatter_and_scripts(
+            text, pseudo_path
+        )
+        if "id" not in raw_data and "flow_id" not in raw_data:
+            raw_data["id"] = flow_ref
+        raw_data.setdefault("name", raw_data["id"])
+        raw_data["inline_scripts"] = inline_scripts
+        raw_data["documentation"] = documentation
+        return FlowConfig.model_validate(raw_data)
+
     def load_flow_from_file(self, file_path: Path) -> FlowConfig:
         """
         Loads a flow configuration from a Markdown file with YAML frontmatter (.md / .flow.md).
@@ -166,6 +184,10 @@ class FlowLoaderService:
         """
         Locates and loads a flow configuration by name/id within a project's flows directory.
         """
+        return self.load_flow_from_file(self.find_flow_file(project_dir, flow_name))
+
+    def find_flow_file(self, project_dir: Path, flow_name: str) -> Path:
+        """Resolves a flow id/name to its file inside the project's flows dir."""
         flows_dir = project_dir / "flows"
 
         candidates = [
@@ -176,9 +198,12 @@ class FlowLoaderService:
 
         for candidate in candidates:
             if candidate.is_file():
-                return self.load_flow_from_file(candidate)
+                # Guard against "../" style ids escaping the flows dir
+                if flows_dir.resolve() not in candidate.resolve().parents:
+                    break
+                return candidate
 
-        raise FlowLoaderError(
+        raise FlowNotFoundError(
             f"Flow '{flow_name}' not found in '{flows_dir}'. "
             f"Searched candidates: {[c.name for c in candidates]}"
         )
@@ -190,6 +215,43 @@ class FlowLoaderService:
     def load_flow(self, flow_id: str, project_dir: Path) -> FlowConfig:
         """Alias for load_flow_by_id."""
         return self.load_flow_by_id(flow_id=flow_id, project_dir=project_dir)
+
+    @staticmethod
+    def flow_ref_for(file_path: Path) -> str:
+        """The addressable flow id: file name without .flow.md / .md.
+        The file is the identity of a flow (the frontmatter 'id' is kept as
+        metadata but may differ)."""
+        return file_path.name.removesuffix(".flow.md").removesuffix(".md")
+
+    def list_flow_infos(self, project_dir: Path) -> list[FlowInfo]:
+        """Lists all valid flows of a project with their addressable id.
+        Files that fail to parse are skipped (and logged)."""
+        flows_dir = project_dir / "flows"
+        if not flows_dir.is_dir():
+            return []
+
+        infos: list[FlowInfo] = []
+        for file_path in sorted(flows_dir.rglob("*.md")):
+            try:
+                config = self.load_flow_from_file(file_path)
+            except Exception as exc:
+                logger.warning(f"Skipping invalid flow file '{file_path}': {exc}")
+                continue
+            infos.append(self._info(file_path, config))
+        return infos
+
+    def get_flow_info(self, flow_ref: str, project_dir: Path) -> FlowInfo:
+        file_path = self.find_flow_file(project_dir, flow_ref)
+        return self._info(file_path, self.load_flow_from_file(file_path))
+
+    def _info(self, file_path: Path, config: FlowConfig) -> FlowInfo:
+        return FlowInfo(
+            id=self.flow_ref_for(file_path),
+            name=config.name,
+            file_name=file_path.name,
+            file_path=str(file_path),
+            config=config,
+        )
 
     def list_flows_in_project(self, project_dir: Path) -> list[FlowConfig]:
         """

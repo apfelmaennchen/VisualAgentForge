@@ -1,0 +1,481 @@
+"""Knowledge index: incremental indexing with a per-file record, removal of
+deleted files, failures, the status of every file and the endpoints of the
+Knowledge view. No Ollama and no tokenizer download: chunker and embeddings
+are replaced."""
+
+import asyncio
+import os
+import time
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from sqlalchemy import text
+
+from flow_helpers import make_project
+from visual_agent_forge.backend.api.v1.endpoints import knowledge as knowledge_endpoint
+from visual_agent_forge.backend.core.database import get_session_by_path
+from visual_agent_forge.backend.core.project_loader import get_current_project
+from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
+from visual_agent_forge.backend.services.knowledge import ingestor as ingestor_module
+from visual_agent_forge.backend.services.knowledge import embeddings
+from visual_agent_forge.backend.services.knowledge.knowledge_status import (
+    KnowledgePathError,
+    file_statuses,
+    resolve_folder,
+    save_uploads,
+)
+from visual_agent_forge.config import settings
+from visual_agent_forge.frontend.components import knowledge_ui as view
+from visual_agent_forge.schemas.knowledge import (
+    FileChunks,
+    FolderInfo,
+    IngestionState,
+    KnowledgeStatus,
+    SearchHit,
+)
+
+DIM = 2560  # as qwen3-embedding:4b
+
+
+def one_hot(index: int) -> list[float]:
+    vector = [0.0] * DIM
+    vector[index % DIM] = 1.0
+    return vector
+
+
+class ParagraphChunker:
+    """One chunk per paragraph instead of the tokenizer-based chunker."""
+
+    def __init__(self, **kwargs):
+        pass
+
+    def chunk_markdown(self, markdown: str):
+        return [{"content": p.strip(), "header_path": "Intro"} for p in markdown.split("\n\n") if p.strip()]
+
+
+def fake_embed(texts: list[str], model: str | None = None, stats=None) -> list[list[float]]:
+    if any("boom" in t for t in texts):
+        raise RuntimeError("embeddings model not found")
+    return [one_hot(len(t)) for t in texts]
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    monkeypatch.setattr(ingestor_module, "MarkdownChunker", ParagraphChunker)
+    monkeypatch.setattr(embeddings, "embed", fake_embed)
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: one_hot(20))
+    project = make_project(tmp_path)
+    files = {
+        "a.md": "# A\n\nPayment terms are 30 days.\n\nLate fees apply.",
+        "contracts/b.txt": "Contract with Miller.\n\nValid until 2027.",
+        "contracts/logo.png": "not an image",
+        ".hidden/secret.md": "hidden",
+    }
+    for name, content in files.items():
+        path = tmp_path / "knowledge" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+    return project
+
+
+def ingest(project, folder=None, force=False):
+    db = get_session_by_path(project.db_path)
+    try:
+        return ingestor_module.KnowledgeIngestor(db).ingest_directory(project.knowledge_dir, folder, force=force)
+    finally:
+        db.close()
+
+
+def index_rows(project, path):
+    db = get_session_by_path(project.db_path)
+    try:
+        conn = db.connection()
+        return (
+            db.query(ChunkModel).filter(ChunkModel.file_path == path).count(),
+            conn.execute(text("SELECT count(*) FROM chunks_fts WHERE file_path = :p"), {"p": path}).scalar(),
+            conn.execute(text("SELECT count(*) FROM vec_chunks WHERE file_path = :p"), {"p": path}).scalar(),
+        )
+    finally:
+        db.close()
+
+
+def touch(path, content):
+    path.write_text(content)
+    stamp = time.time() + 5  # a clearly different modification time
+    os.utime(path, (stamp, stamp))
+
+
+def test_only_new_and_changed_files_are_indexed(project):
+    first = ingest(project)
+    assert (first.total, first.indexed, first.skipped, first.errors) == (2, 2, 0, [])
+    assert index_rows(project, "a.md") == (3, 3, 3)
+
+    again = ingest(project)
+    assert (again.indexed, again.skipped) == (0, 2)
+
+    touch(project.knowledge_dir / "a.md", "Only one paragraph now.")
+    changed = ingest(project)
+    assert (changed.indexed, changed.skipped) == (1, 1)
+    assert index_rows(project, "a.md") == (1, 1, 1)  # old chunks replaced
+
+    assert ingest(project, force=True).indexed == 2
+
+
+def test_deleted_files_leave_the_index(project):
+    ingest(project)
+    (project.knowledge_dir / "contracts" / "b.txt").unlink()
+    result = ingest(project)
+    assert result.removed == 1
+    assert index_rows(project, "contracts/b.txt") == (0, 0, 0)
+    db = get_session_by_path(project.db_path)
+    assert db.get(KnowledgeFile, "contracts/b.txt") is None
+    db.close()
+
+
+def test_a_sub_folder_run_leaves_other_folders_alone(project):
+    ingest(project)
+    (project.knowledge_dir / "a.md").unlink()
+    result = ingest(project, "contracts")
+    assert (result.total, result.removed) == (1, 0)
+    assert index_rows(project, "a.md")[0] == 3
+
+
+def test_failures_are_recorded_and_keep_the_old_chunks(project):
+    ingest(project)
+    touch(project.knowledge_dir / "a.md", "This will go boom.")
+    (project.knowledge_dir / "empty.md").write_text("   ")
+    result = ingest(project)
+    assert sorted(result.errors) == ["a.md: embeddings model not found", "empty.md: No text found in the file."]
+    assert index_rows(project, "a.md")[0] == 3  # rolled back, the old chunks stay
+
+    files, counts = file_statuses(project)
+    by_path = {f.path: f for f in files}
+    assert by_path["a.md"].status == "failed" and by_path["a.md"].error == "embeddings model not found"
+    assert counts.failed == 2
+    # A failed file is retried on the next run
+    touch(project.knowledge_dir / "a.md", "Fixed.")
+    assert ingest(project).indexed == 1
+
+
+def test_status_of_every_file(project):
+    ingest(project)
+    touch(project.knowledge_dir / "contracts" / "b.txt", "Changed.")
+    (project.knowledge_dir / "new.md").write_text("New file.")
+    (project.knowledge_dir / "a.md").unlink()
+    # Indexed before VAF kept records: chunks without a KnowledgeFile row
+    (project.knowledge_dir / "legacy.md").write_text("Old.")
+    db = get_session_by_path(project.db_path)
+    db.add(ChunkModel(file_path="legacy.md", chunk_index=0, content="Old."))
+    db.commit()
+    db.close()
+
+    files, counts = file_statuses(project)
+    assert {f.path: f.status for f in files} == {
+        "a.md": "missing",
+        "contracts/b.txt": "changed",
+        "contracts/logo.png": "unsupported",
+        "legacy.md": "indexed",
+        "new.md": "not_indexed",
+    }
+    assert (counts.files, counts.indexed, counts.missing, counts.chunks) == (5, 1, 1, 3 + 2 + 1)
+    in_contracts, _ = file_statuses(project, "contracts")
+    assert [f.path for f in in_contracts] == ["contracts/b.txt", "contracts/logo.png"]
+
+
+@pytest.mark.parametrize("folder", ["../outside", "contracts/../../x", "nope"])
+def test_folders_stay_inside_the_knowledge_folder(project, folder):
+    with pytest.raises(KnowledgePathError):
+        resolve_folder(project, folder)
+
+
+def test_folder_forms(project):
+    assert resolve_folder(project, "knowledge/contracts/")[1] == "contracts"
+    assert resolve_folder(project, "")[1] == ""
+
+
+# --- endpoints ----------------------------------------------------------------
+
+
+@pytest.fixture
+def app(project):
+    app = FastAPI()
+    app.include_router(knowledge_endpoint.router, prefix="/api/v1/knowledge")
+    app.dependency_overrides[get_current_project] = lambda: project
+    return app
+
+
+def call(app, method, url, **kwargs):
+    async def run():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+            response = await client.request(method, url, **kwargs)
+            if method == "POST" and url.endswith("/index") and response.status_code == 202:
+                for _ in range(100):  # the run is a worker thread of this loop
+                    state = (await client.get(url)).json()
+                    if not state["running"]:
+                        return response, state
+                    await asyncio.sleep(0.05)
+            return response, None
+    return asyncio.run(run())
+
+
+def test_index_status_chunks_and_search_endpoints(app, project):
+    res, final = call(app, "POST", "/api/v1/knowledge/index", json={"folder": "", "force": False})
+    assert res.status_code == 202 and IngestionState.model_validate(res.json()).running
+    final = IngestionState.model_validate(final)
+    assert (final.total, final.done, final.indexed, final.running) == (2, 2, 2, False)
+    assert final.finished_at is not None
+
+    res, _ = call(app, "GET", "/api/v1/knowledge/status", params={"folder": "contracts"})
+    status = KnowledgeStatus.model_validate(res.json())
+    assert status.folder == "contracts" and status.folders == ["contracts"]
+    assert [(f.path, f.status, f.chunks) for f in status.files] == [
+        ("contracts/b.txt", "indexed", 2), ("contracts/logo.png", "unsupported", 0)]
+    assert status.ingestion.indexed == 2
+
+    res, _ = call(app, "GET", "/api/v1/knowledge/chunks", params={"path": "a.md"})
+    chunks = FileChunks.model_validate(res.json())
+    assert [c.chunk_index for c in chunks.chunks] == [0, 1, 2] and chunks.chunks[1].content == "Payment terms are 30 days."
+
+    res, _ = call(app, "POST", "/api/v1/knowledge/search", json={"query": "payment terms", "limit": 3})
+    hits = [SearchHit.model_validate(h) for h in res.json()]
+    top = next(h for h in hits if h.content == "Payment terms are 30 days.")
+    assert top.rank_fts == 1 and top.rank_vec is not None and top.chunk_index == 1
+
+
+def test_endpoint_errors(app):
+    assert call(app, "GET", "/api/v1/knowledge/status", params={"folder": "../x"})[0].status_code == 404
+    assert call(app, "POST", "/api/v1/knowledge/index", json={"folder": "nope"})[0].status_code == 404
+    assert call(app, "GET", "/api/v1/knowledge/chunks", params={"path": "../x.md"})[0].status_code == 404
+
+
+# --- view logic (no browser) ---------------------------------------------------
+
+
+
+
+def test_view_helpers():
+    options = view.folder_options([FolderInfo(path="contracts", files=3), FolderInfo(path="", files=5, pending=1),
+                                   FolderInfo(path="contracts/2026", files=1, pending=1)])
+    assert options == {
+        "": "knowledge/ · 5 files · 1 to index",
+        "contracts": "knowledge/contracts/ · 3 files",
+        "contracts/2026": "knowledge/contracts/2026/ · 1 file · 1 to index",
+    }
+    assert view.folder_options([]) == {"": "knowledge/"}
+    assert view.breadcrumb("") == "knowledge/" and view.breadcrumb("a/b") == "knowledge/a/b/"
+    assert view.short_path("contracts/2026/a.pdf", "contracts") == "2026/a.pdf"
+    assert view.short_path("contracts/a.pdf", "") == "contracts/a.pdf"
+    both = SearchHit(chunk_id=1, file_path="a.md", content="x", rrf_score=0.0323, distance=0.41,
+                     rank_vec=2, rank_fts=1)
+    assert view.score_line(both) == "score 0.0323 · meaning #2 (distance 0.410) · keywords #1"
+    keywords_only = SearchHit(chunk_id=1, file_path="a.md", content="x", rrf_score=0.0161, rank_fts=2)
+    assert view.score_line(keywords_only) == "score 0.0161 · meaning: – · keywords #2"
+    state = IngestionState(folder="contracts", indexed=3, skipped=2, removed=1, errors=["x"])
+    assert view.ingestion_summary(state) == "knowledge/contracts: 3 indexed · 2 unchanged · 1 removed · 1 failed"
+    assert view.approx_tokens("a" * 400) == 100
+
+
+# --- files and folders --------------------------------------------------------
+
+
+def test_upload_delete_and_folders(app, project):
+    base = project.knowledge_dir
+    res, _ = call(app, "POST", "/api/v1/knowledge/files", data={"folder": "contracts"},
+                  files=[("files", ("new.md", b"Fresh.", "text/markdown")),
+                         ("files", ("b.txt", b"Replaced.", "text/plain"))])
+    assert res.status_code == 200, res.text
+    assert res.json() == {"saved": ["contracts/new.md", "contracts/b.txt"], "replaced": ["contracts/b.txt"]}
+    assert (base / "contracts" / "b.txt").read_text() == "Replaced."
+
+    ingest(project)
+    res, _ = call(app, "DELETE", "/api/v1/knowledge/files", params={"path": "a.md"})
+    assert res.status_code == 204
+    assert not (base / "a.md").exists() and index_rows(project, "a.md") == (0, 0, 0)
+    assert call(app, "DELETE", "/api/v1/knowledge/files", params={"path": "a.md"})[0].status_code == 400
+
+    res, _ = call(app, "POST", "/api/v1/knowledge/folders", json={"path": "contracts/2026"})
+    assert res.status_code == 201 and res.json() == {"path": "contracts/2026"}
+    assert (base / "contracts" / "2026").is_dir()
+    assert call(app, "POST", "/api/v1/knowledge/folders", json={"path": "contracts/2026"})[0].status_code == 400
+
+    res, _ = call(app, "GET", "/api/v1/knowledge/status")
+    infos = {f["path"]: (f["files"], f["pending"]) for f in res.json()["folder_infos"]}
+    assert infos == {"": (3, 0), "contracts": (3, 0), "contracts/2026": (0, 0)}  # b.txt, logo.png, new.md
+
+    res, _ = call(app, "DELETE", "/api/v1/knowledge/folders", params={"path": "contracts"})
+    assert res.status_code == 200 and res.json() == {"removed_from_index": 2}
+    assert not (base / "contracts").exists() and index_rows(project, "contracts/new.md") == (0, 0, 0)
+
+
+@pytest.mark.parametrize("method,url,kwargs", [
+    ("POST", "/api/v1/knowledge/files", {"data": {"folder": "../x"}, "files": [("files", ("a.md", b"x"))]}),
+    ("POST", "/api/v1/knowledge/files", {"data": {"folder": ""}, "files": [("files", (".env", b"x"))]}),
+    ("DELETE", "/api/v1/knowledge/files", {"params": {"path": "../../secret.txt"}}),
+    ("DELETE", "/api/v1/knowledge/files", {"params": {"path": "contracts"}}),
+    ("POST", "/api/v1/knowledge/folders", {"json": {"path": "../outside"}}),
+    ("POST", "/api/v1/knowledge/folders", {"json": {"path": ".git"}}),
+    ("DELETE", "/api/v1/knowledge/folders", {"params": {"path": ""}}),
+    ("DELETE", "/api/v1/knowledge/folders", {"params": {"path": "../"}}),
+])
+def test_file_operations_stay_inside_the_knowledge_folder(app, project, method, url, kwargs):
+    res, _ = call(app, method, url, **kwargs)
+    assert res.status_code in (400, 404), res.text
+    assert (project.knowledge_dir / "a.md").exists() and (project.knowledge_dir / "contracts").is_dir()
+
+
+def test_upload_names_are_plain(project):
+    result = save_uploads(project, "", [("sub/dir/evil.md", b"x"), ("C:\\temp\\win.md", b"y")])
+    assert result.saved == ["evil.md", "win.md"]
+
+
+def test_indexing_is_logged_per_run_and_file(project, caplog):
+    caplog.set_level("INFO", logger="vaf")
+    ingest(project)
+    lines = [r.getMessage() for r in caplog.records if r.name == "vaf"]
+    assert "Knowledge: indexing all folders (2 files)." in lines
+    assert "Knowledge: indexed a.md (3 chunks" in "\n".join(lines)
+    assert any(line.startswith("Knowledge: done in") and "2 indexed, 0 unchanged" in line for line in lines)
+
+
+def test_pdf_and_word_files_are_converted(project, caplog):
+    import pymupdf
+    from zipfile import ZipFile
+
+    pdf = pymupdf.open()
+    page = pdf.new_page()
+    page.insert_text((72, 72), "Payment Terms", fontsize=22)
+    page.insert_text((72, 120), "Invoice terms: 30 days.", fontsize=10)
+    for row, cells in enumerate((("Item", "Price"), ("Workshop", "900"))):
+        for col, cell in enumerate(cells):
+            rect = pymupdf.Rect(72 + col * 120, 160 + row * 20, 192 + col * 120, 180 + row * 20)
+            page.draw_rect(rect)
+            page.insert_textbox(rect + (3, 3, 0, 0), cell, fontsize=10)
+    pdf.new_page().insert_text((72, 72), "Late fees: 5 percent.", fontsize=10)
+    pdf.save(project.knowledge_dir / "terms.pdf")
+    # A minimal .docx (markitdown reads it with mammoth, headings included)
+    body = ('<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Contract</w:t></w:r></w:p>'
+            '<w:p><w:r><w:t>Payment within 30 days.</w:t></w:r></w:p>')
+    with ZipFile(project.knowledge_dir / "contract.docx", "w") as docx:
+        docx.writestr("[Content_Types].xml",
+                      '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                      '<Default Extension="xml" ContentType="application/xml"/>'
+                      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-'
+                      'officedocument.wordprocessingml.document.main+xml"/></Types>')
+        docx.writestr("_rels/.rels",
+                      '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                      '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
+                      'officeDocument" Target="word/document.xml"/></Relationships>')
+        docx.writestr("word/document.xml",
+                      '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/'
+                      f'2006/main"><w:body>{body}</w:body></w:document>')
+
+    caplog.set_level("INFO", logger="vaf")
+    result = ingest(project)
+    assert result.errors == [] and result.indexed == 4
+    db = get_session_by_path(project.db_path)
+    try:
+        contents = {c.file_path: [] for c in db.query(ChunkModel).all()}
+        for chunk in db.query(ChunkModel).all():
+            contents[chunk.file_path].append(chunk.content)
+    finally:
+        db.close()
+    pdf_text = "\n".join(contents["terms.pdf"])
+    assert "Late fees: 5 percent." in pdf_text
+    assert "# Payment Terms" in pdf_text  # a heading, found by its font size
+    assert "|Workshop|900|" in pdf_text.replace(" ", "")  # the ruled table as a Markdown table
+    assert "Payment within 30 days." in "\n".join(contents["contract.docx"])
+    log = "\n".join(r.getMessage() for r in caplog.records if r.name == "vaf")
+    assert "Knowledge: indexed terms.pdf (" in log and "converting" in log and "embedding" in log
+
+
+
+def test_a_changed_embeddings_model_needs_a_rebuild(project, monkeypatch):
+    from visual_agent_forge.backend.models.knowledge import KnowledgeIndex
+    from visual_agent_forge.backend.services.knowledge import knowledge_service
+
+    ingest(project)
+    small = 64  # e.g. qwen3-embedding:0.6b instead of :4b
+    monkeypatch.setattr(embeddings, "embed", lambda texts, model=None, stats=None: [[1.0] * small for _ in texts])
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: [1.0] * small)
+    touch(project.knowledge_dir / "a.md", "Changed text.")
+
+    update = ingest(project)  # a normal update cannot mix vectors of two models
+    assert update.indexed == 0 and "returns 64 values per vector" in update.errors[0]
+    assert "Rebuild the index" in update.errors[0]
+    db = get_session_by_path(project.db_path)
+    try:
+        with pytest.raises(ValueError, match="Rebuild the index"):
+            knowledge_service.search_hybrid(db, "payment")
+    finally:
+        db.close()
+
+    rebuild = ingest(project, force=True)  # all files: a new index for the model
+    assert (rebuild.indexed, rebuild.errors) == (2, [])
+    db = get_session_by_path(project.db_path)
+    try:
+        assert db.get(KnowledgeIndex, 1).dim == small
+        assert knowledge_service.search_hybrid(db, "contract")
+    finally:
+        db.close()
+
+    # Another model with the same vector size: noticed by its name
+    monkeypatch.setattr(settings, "DEFAULT_EMBEDDINGS_MODEL", "other-embedder")
+    db = get_session_by_path(project.db_path)
+    try:
+        with pytest.raises(ValueError, match="built with .*, the embeddings model is now other-embedder"):
+            knowledge_service.search_hybrid(db, "payment")
+    finally:
+        db.close()
+
+
+def test_an_index_of_an_older_version_needs_a_rebuild(project):
+    from visual_agent_forge.backend.models.knowledge import KnowledgeIndex
+
+    ingest(project)
+    db = get_session_by_path(project.db_path)
+    try:
+        db.delete(db.get(KnowledgeIndex, 1))  # as before the index was recorded
+        db.commit()
+    finally:
+        db.close()
+    touch(project.knowledge_dir / "a.md", "Changed text.")
+    assert "older VAF version" in ingest(project).errors[0]
+    assert ingest(project, force=True).errors == []
+
+
+def test_vectors_use_the_whole_int8_range():
+    import numpy as np
+    from visual_agent_forge.backend.services.knowledge import vector_index
+
+    vector = np.random.default_rng(1).normal(size=2560)
+    vector /= np.linalg.norm(vector)  # like an embedding: values around 0.02
+    encoded = np.frombuffer(vector_index.encode(vector), dtype=np.int8)
+    assert np.abs(encoded).max() == 127 and len(np.unique(encoded)) > 150
+    assert vector_index.encode([0.0, 0.0]) == bytes(2)
+
+
+def test_a_running_rebuild_shows_files_it_has_not_reached_as_queued(project):
+    from datetime import datetime, timezone
+
+    from visual_agent_forge.backend.services.knowledge.knowledge_status import ingestion_tracker
+
+    ingest(project)
+    assert {f.status for f in file_statuses(project)[0]} == {"indexed", "unsupported"}
+
+    ingestion_tracker._states[project.id] = IngestionState(
+        running=True, force=True, started_at=datetime.now(timezone.utc)
+    )
+    try:
+        files, counts = file_statuses(project)
+        assert {f.path: f.status for f in files}["a.md"] == "queued"
+        assert counts.queued == 2 and counts.indexed == 0
+        ingest(project, folder="contracts", force=True)  # the rebuild reaches contracts/
+        statuses = {f.path: f.status for f in file_statuses(project)[0]}
+        assert statuses["contracts/b.txt"] == "indexed" and statuses["a.md"] == "queued"
+        assert statuses["contracts/logo.png"] == "unsupported"
+    finally:
+        ingestion_tracker._states.pop(project.id, None)
+    assert {f.path: f.status for f in file_statuses(project)[0]}["a.md"] == "indexed"  # no rebuild running

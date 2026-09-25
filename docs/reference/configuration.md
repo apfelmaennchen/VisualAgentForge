@@ -1,0 +1,102 @@
+# Configuration
+
+**Two places, two purposes: app settings (models, Ollama, data folder) as
+`VAF_*` variables, and each project's credentials and rules in its own
+`.env`.**
+
+```bash
+# ~/VisualAgentForge/.env  — app settings, shared by all projects
+VAF_DEFAULT_MODEL=bvassie/gemma4:12b-it-qat-mtp
+OLLAMA_HOST=http://gpu-box:11434
+
+# ~/VisualAgentForge/projects/demo/.env  — this project's secrets and rules
+IMAP_SERVER=imap.example.com
+IMAP_USER=me@example.com
+IMAP_PASSWORD=app-password
+ALLOW_CLOUD_MODELS=true
+```
+
+## Where settings are read from
+
+For every name, the first place that has it wins:
+
+1. the project's `.env` (`~/VisualAgentForge/projects/<project>/.env`) —
+   project settings only
+2. `~/VisualAgentForge/.env`
+3. the shell environment
+4. `~/.env`
+
+Changes to a project's `.env` apply to the next tool call; app settings are
+read at start (restart VAF after changing them).
+
+## App settings
+
+All app settings, their defaults and descriptions live in
+[`src/visual_agent_forge/config.py`](../../src/visual_agent_forge/config.py).
+Override any of them with `VAF_<NAME>`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `VAF_DIR` | `~/VisualAgentForge` | Data folder: projects, `projects.json`, `project_keys.json`, logs |
+| `OLLAMA_HOST` | `http://localhost:11434` | The Ollama server, same variable as for the `ollama` command (`0.0.0.0:11434` or a bare host name work too) |
+| `VAF_DEFAULT_MODEL` | `gemma4:12b` | What `model: default` in an agent file means. Faster alternative: `bvassie/gemma4:12b-it-qat-mtp` (multi-token prediction) |
+| `VAF_DEFAULT_VISION_MODEL` | `gemma4:12b` | What `model: default-vision` means (image analyzer); the same model as the default, so one download serves both |
+| `VAF_DEFAULT_MAX_TOOL_TURNS` | `10` | Tool turns of new agents |
+| `VAF_HISTORY_TURNS` | `5` | Earlier turns of a session the model gets (older tool results shortened); older turns are found with `session_history_search` ([agents](../concepts/agents.md)) |
+| `VAF_DEFAULT_EMBEDDINGS_MODEL` | `qwen3-embedding:4b` | Embeddings for the knowledge base; after a change, *Rebuild* the index ([knowledge](../concepts/knowledge.md)). Much faster for large collections: `qwen3-embedding:0.6b` |
+| `VAF_APPROVAL_TIMEOUT_SECONDS` | `1800` | How long a tool call waits for approval in the UI before it is denied |
+| `VAF_API_URL` | `http://localhost:8000` | The REST API as seen by the UI; the server listens on its port |
+| `VAF_HOST` | `localhost` | Where the server listens. `localhost`: 127.0.0.1 and ::1, this computer only. For other computers: addresses separated by commas, e.g. `::` (all, IPv6 and IPv4), `0.0.0.0` (all IPv4) or `localhost, 192.168.1.20`. **The UI has no login:** whoever reaches it can use your projects, keys and mailboxes and run the flows' scripts; VAF warns at start |
+| `VAF_API_KEY` | – | A project key the UI imports on its very first start |
+| `VAF_ENV` | `production` | `development` starts uvicorn with `--reload` (on changes to VAF's own code only) |
+| `VAF_ACCESS_LOG` | `false` | `true`: one console line per HTTP request (uvicorn's access log), e.g. to follow other apps using the API. Requests with a wrong or missing API key are always logged as warnings |
+
+Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS`, …; a change needs a
+*Rebuild* of the index) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
+
+### Model aliases
+
+An agent file may name a model directly (`model: llama3.3:70b`) or use an
+alias that follows the app settings:
+
+- `model: default` → `VAF_DEFAULT_MODEL`
+- `model: default-vision` → `VAF_DEFAULT_VISION_MODEL`
+
+The example agents of a new project use the aliases, so they run with the
+models you pulled. The inspector shows what an alias resolves to and marks
+models that are not installed. Flow runs record the real model per step.
+
+## Project settings
+
+Every setting a tool reads is listed with examples in the project's
+**`.env.example`** (copied into each new project). Copy what you need into
+`.env`. The `.env` is in the project's `.gitignore`: secrets never go into
+the project's git history.
+
+| Setting | Used by | Meaning |
+|---|---|---|
+| `ALLOW_CLOUD_MODELS` | agents, flow check | `true` allows Ollama cloud models (`…-cloud`). Default: refused |
+| `ALLOW_PRIVATE_HOSTS` | web tools | Local hosts the web tools may call anyway, e.g. `nas.local, 192.168.178.20`. Default: public hosts only |
+| `IMAP_SERVER`, `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_USE_SSL`, `IMAP_PORT` | `imap_*` tools | Mailbox access (SSL on port 993 by default) |
+| `SMTP_SERVER`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_USE_TLS`, `SMTP_USE_SSL`, `SMTP_SENDER_EMAIL` | `smtp_send_email` | Sending mail (STARTTLS on port 587 by default; sender defaults to `SMTP_USER`) |
+| `<NAME>` + `<NAME>_HOSTS` | `generic_api_request` | An API key and the hosts it may be sent to. Without `_HOSTS` the key is not used |
+
+## Files in the data folder
+
+| File | Written by | Content |
+|---|---|---|
+| `projects.json` | backend | Registered projects with a hash of their API key |
+| `project_keys.json` | UI | The projects' API keys and the active project (readable by your user only) |
+| `.env` | you | App settings (see above) |
+| `log/vaf.log` | VAF | Log file (rotating, 10 MB × 5) |
+
+## Under the hood
+
+- `config.py` loads `~/.env` and `~/VisualAgentForge/.env` into the process
+  environment when it is imported; `Settings` (pydantic-settings, prefix
+  `VAF_`) reads them. Project `.env` files are read by
+  `ProjectContext.get_env`, re-read when the file changes.
+- `tests/test_config.py` fails if a tool reads a project setting that
+  `.env.example` does not document, or if code outside `config.py` reads
+  `os.environ` directly. New app settings go into `config.py`, new project
+  settings into the template's `.env.example`.

@@ -21,19 +21,17 @@ steps:
         task_id: websearch_task
         inputs:
           topic: "{{ topic }}"
-          index: "{{ loop.index }}"
   - id: summarize
     type: agent
     agent_id: default_agent
     task_id: summarize_task
     inputs:
       date: "N/A"
-      hello: "N/A"
       research_data: "{{ steps.research_loop }}"
 ---
 
 ### Visual Agent Forge - example workflow
-This workflow demonstrates input and variable handling as well as cli and python inline scrips.
+This workflow demonstrates input and variable handling as well as inline Python scripts.
 
 ### Inline Python Scripts
 

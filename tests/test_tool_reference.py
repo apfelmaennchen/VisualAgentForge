@@ -1,0 +1,54 @@
+"""docs/reference/tools.md is generated from the tools' metadata and must be current."""
+
+from pathlib import Path
+
+from visual_agent_forge.backend.forge.tools import get_all_tools_map, get_tool_name
+from visual_agent_forge.backend.forge.tools import reference
+from visual_agent_forge.schemas.tools import ToolCategory
+
+PAGE = Path(__file__).resolve().parents[1] / "docs" / "reference" / "tools.md"
+
+
+def test_reference_page_is_current():
+    assert PAGE.read_text(encoding="utf-8") == reference.render_markdown(), (
+        "docs/reference/tools.md is out of date: run "
+        "'uv run vaf tools --markdown > docs/reference/tools.md'"
+    )
+
+
+def test_every_parameter_is_described():
+    """The model reads these descriptions too; an empty one is a bad prompt."""
+    missing = [
+        f"{get_tool_name(tool)}.{row['name']}"
+        for tool in get_all_tools_map().values()
+        for row in reference.parameters(tool)
+        if not row["description"].strip()
+    ]
+    assert not missing, f"Parameters without a description: {missing}"
+
+
+def test_conditional_approvals_are_explained():
+    unexplained = [
+        get_tool_name(tool) for tool in get_all_tools_map().values()
+        if callable(getattr(tool, "requires_approval", False)) and not getattr(tool, "approval_note", None)
+    ]
+    assert not unexplained, f"Add approval_note=... to @ollama_tool of: {unexplained}"
+
+
+def test_every_tool_has_a_category():
+    missing = [get_tool_name(t) for t in get_all_tools_map().values()
+               if not isinstance(getattr(t, "category", None), ToolCategory)]
+    assert not missing, f"Add category=ToolCategory.<...> to @ollama_tool of: {missing}"
+
+
+def test_tool_info_for_the_ui():
+    infos = {i.name: i for i in reference.all_tool_infos()}
+    assert len(infos) == len(get_all_tools_map())
+    send = infos["smtp_send_email"]
+    assert (send.category, send.category_label, send.approval) == (ToolCategory.MAIL, "Mail", "always")
+    assert "SMTP_SERVER" in send.settings
+    assert {p.name for p in send.parameters} >= {"to_addresses", "subject", "body"}
+    assert infos["calculator"].approval is None and infos["calculator"].category is ToolCategory.AGENT
+    # Grouped in the categories' order
+    order = [i.category for i in reference.all_tool_infos()]
+    assert order == sorted(order, key=list(ToolCategory).index)

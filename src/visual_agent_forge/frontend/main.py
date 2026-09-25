@@ -1,101 +1,99 @@
-import sys
 from pathlib import Path
+from typing import Any
 
-from dotenv import load_dotenv
+# Loads ~/.env and ~/VisualAgentForge/.env into the process environment
+# (see config.py) before anything else reads settings
+from visual_agent_forge import APP_VERSION, SOURCE_URL
+from visual_agent_forge.config import settings
 
-from visual_agent_forge.frontend.components.chat_ui.session_job_store import (
-    SessionJobStore,
-)
-
-# ---------------------------------------------------------------------------
-# Level 1 & 2 Env Loading (Beim App-Start einmalig für den Prozess)
-# ---------------------------------------------------------------------------
-# 1. Level 1: User Home global fallback (~/.env)
-root_dir = Path(__file__).resolve().parent.parent.parent
-if str(root_dir) not in sys.path:
-    sys.path.insert(0, str(root_dir))
-
-user_home = Path.home()
-user_home_env = user_home / ".env"
-if user_home_env.is_file():
-    load_dotenv(dotenv_path=user_home_env, override=False)
-
-workspace = user_home / "VisualAgentForge"
-workspace.mkdir(parents=True, exist_ok=True)
-workspace_env = workspace / ".env"
-
-# 2. Level 2: App Root .env (VAF System-Einstellungen)
-if workspace_env.is_file():
-    load_dotenv(dotenv_path=workspace_env, override=True)
+settings.VAF_DIR.mkdir(parents=True, exist_ok=True)
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
 from nicegui import app as nicegui_app
 from nicegui import ui
 
+from visual_agent_forge.backend.api.errors import install_error_handlers
 from visual_agent_forge.backend.api.v1.router import api_router
 from visual_agent_forge.backend.core.database import (
-    cleanup_orphaned_jobs_all_projects,
+    enable_orphan_cleanup,
     close_all_engines,
 )
 from visual_agent_forge.backend.core.logger import logger, setup_logger
-from visual_agent_forge.backend.core.vaf_exceptions import (
-    InvalidAPIKeyError,
-    ProjectConfigError,
+from visual_agent_forge.frontend.components.project_selector import (
+    open_project_dialog,
+    render_project_selector,
 )
-from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
+from visual_agent_forge.frontend.project_workspace import ProjectKeyring, ProjectWorkspace
 from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClient
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
+from visual_agent_forge.frontend.components.view_memory import recall, remember
+from visual_agent_forge.frontend.components.dashboard import DashboardUI
+from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
-from visual_agent_forge.frontend.components.frontmatter_card import (
-    FlexibleFrontmatterCard,
+from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
+from visual_agent_forge.frontend.components.task_inspector import TaskInspectorEditor
+from visual_agent_forge.frontend.components.skill_inspector import SkillInspectorEditor
+from visual_agent_forge.frontend.components.skills_ui import SkillsUI
+from visual_agent_forge.frontend.components.tasks_ui import TasksUI
+from visual_agent_forge.frontend.components.agents_ui import AgentsUI
+from visual_agent_forge.frontend.components.frontmatter_form import (
+    FrontmatterForm,
 )
 
-# API Client Instance
-api_client = BackendApiClient(api_key="vaf_live_OwqCalJSbIcan-FuLPBlGzJROw9Jhytr")
-ollama_client = OllamaClient()
-session_job_store = SessionJobStore(api_client=api_client)
+# Views that use the inspector column for their own content
+VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills", "tasks", "agents")
+KNOWN_VIEWS = ("dashboard", "workbench", "flows", "agents", "tasks", "skills", "knowledge")
+# Below the dashboard, the sidebar in the order users grow into it: chat with
+# an agent and shape it, give it skills and knowledge, then let agents work
+# together in flows. (title, tooltip, [(label, icon, view)])
+SIDEBAR_GROUPS = (
+    ("Forge the Agents", "Talk to agents, shape your own and give them reusable tasks", (
+        ("Workbench", "build", "workbench"),
+        ("Agents", "smart_toy", "agents"),
+        ("Tasks", "assignment", "tasks"),
+    )),
+    ("Temper the Engine", "Give your agents procedures (skills) and documents (knowledge)", (
+        ("Skills", "extension", "skills"),
+        ("Knowledge", "menu_book", "knowledge"),
+    )),
+    ("Unleash the Crew", "Let several agents work together, step by step, also on a schedule", (
+        ("Flows", "account_tree", "flows"),
+    )),
+)
+# The very first start: just chat. Later the view used last opens again
+# (except the dashboard, reached from its icon).
+FIRST_VIEW = "workbench"
+
+# Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
+# API client and job/flow-run store per project
+projects = ProjectWorkspace(ProjectKeyring(settings.PROJECT_KEYS_JSON))
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    log_path = workspace / "log" / "vaf.log"
+    log_path = settings.LOG_FILE
     log_path.parent.mkdir(parents=True, exist_ok=True)
     setup_logger(log_file=log_path)
     logger.info("Visual Agent Forge Backend starting up...")
-    cleaned_jobs = cleanup_orphaned_jobs_all_projects()
-    if cleaned_jobs > 0:
-        logger.info(
-            f"Startup cleanup complete: {cleaned_jobs} orphaned job(s) cancelled across all projects."
-        )
+    # Each project's database is cleaned up after a stop when it is first
+    # opened, not all of them now (most may not be used in this session)
+    enable_orphan_cleanup()
     yield
     close_all_engines()
     logger.info("Visual Agent Forge Backend shutting down...")
 
-app = FastAPI(title="Visual Agent Forge API", version="0.0.1", lifespan=lifespan)
+app = FastAPI(title="Visual Agent Forge API", version=APP_VERSION, lifespan=lifespan)
 app.include_router(api_router, prefix="/api/v1")
 
 assets_dir = Path(__file__).resolve().parent / "assets"
 if assets_dir.exists():
     nicegui_app.add_static_files('/assets', str(assets_dir))
 
-@app.exception_handler(InvalidAPIKeyError)
-async def invalid_api_key_handler(request: Request, exc: InvalidAPIKeyError):
-    return JSONResponse(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        content={"detail": str(exc)},
-    )
-
-@app.exception_handler(ProjectConfigError)
-async def project_config_handler(request: Request, exc: ProjectConfigError):
-    return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": str(exc)},
-    )
+install_error_handlers(app)
 
 
 @app.get("/health", tags=["system"])
@@ -107,71 +105,195 @@ async def health_check():
 async def main_dashboard():
     ui.colors(primary='#0284c7')
 
+    bundle = await projects.active()
+    api_client = bundle.api_client if bundle else None
+
     # State variable for active view tracking
-    active_view = {"name": "workbench"}
+    active_view: dict[str, object] = {"name": "dashboard"}
 
     # Dynamic UI container references
     main_view_container: ui.column | None = None
+    inspector_panel: ui.column | None = None
 
-    async def switch_view(view_name: str) -> None:
-        """Swaps out the active UI component inside main_view_container."""
+    editors: dict[str, Any] = {}
+
+    async def set_inspector(view_name: str) -> None:
+        """The dashboard (system information, statistics) and the knowledge
+        view (chunks of a file) fill the inspector column themselves; leaving
+        them brings back the default agent's file."""
+        if view_name in VIEWS_WITH_OWN_INSPECTOR:
+            inspector_panel.clear()
+            inspector_state["open"] = ("system", None)
+            inspector_panel.set_visibility(True)
+        elif inspector_state.get("open") in (("system", None), None) or inspector_state["open"][0] == "flow_result":
+            await editors["agent"].render(agent_id="default_agent")
+            inspector_state["open"] = ("agent_config", "default_agent")
+            inspector_panel.set_visibility(True)
+        # Shown by the page, not opened by the user: a flow result may replace it
+        inspector_state["explicit"] = False
+
+    async def open_target(target: dict[str, Any]) -> None:
+        """A dashboard row: the flow run in Flows or the session in the Workbench."""
+        view = target.pop("view")
+        await switch_view(view, **target)
+
+    def bar_state(view: str, project_id: str) -> dict | None:
+        """The Run/Edit mode and its agents of the Agents/Tasks/Skills view."""
+        remembered = recall(f"{view}_bar", project_id)
+        return remembered if isinstance(remembered, dict) else None
+
+    async def switch_view(view_name: str, **target: Any) -> None:
+        """Swaps out the active UI component inside main_view_container.
+        `target` opens a given session (workbench) or run (flows)."""
         if not main_view_container:
             return
 
         active_view["name"] = view_name
+        if bundle:
+            # After a reload (e.g. a restart with VAF_ENV=development) the
+            # page opens this view again instead of the dashboard
+            remember("last_view", bundle.project.id, view_name)
+        # Let the previous view release process-wide resources (e.g. ChatUI's
+        # job store subscription) before its elements are deleted.
+        previous = active_view.get("component")
+        if previous is not None and hasattr(previous, "dispose"):
+            previous.dispose()
         main_view_container.clear()
 
+        await set_inspector(view_name)
         with main_view_container:
             if view_name == "workbench":
-                chat = ChatUI(api_client=api_client, job_store=session_job_store)
+                chat_target = {k: v for k, v in target.items() if k in ("session_id", "agent_id") and v}
+                project_id = bundle.project.id
+                if "session_id" not in chat_target:
+                    remembered = recall("workbench", project_id)
+                    if isinstance(remembered, str) and remembered:
+                        chat_target["session_id"] = remembered
+                chat = ChatUI(
+                    api_client=api_client, job_store=bundle.job_store,
+                    on_session_change=lambda sid, pid=project_id: remember("workbench", pid, sid),
+                    **chat_target,
+                )
+                active_view["component"] = chat
                 chat.render()
                 await chat.initialize()
             elif view_name == "flows":
-                flow = FlowUI(api_client=api_client)
+                project_id = bundle.project.id
+                if not target.get("flow_id"):
+                    remembered = recall("flows", project_id)
+                    if isinstance(remembered, dict):
+                        target = {**target, **remembered}
+                flow = FlowUI(
+                    api_client=api_client,
+                    run_store=bundle.flow_run_store,
+                    flow_id=target.get("flow_id"),
+                    execution_id=target.get("execution_id"),
+                    on_state_change=lambda state, pid=project_id: remember("flows", pid, state),
+                )
+                active_view["component"] = flow
                 flow.render()
                 await flow.initialize()
+            elif view_name == "agents":
+                project_id = bundle.project.id
+                remembered = recall("agents", project_id)
+                agents_view = AgentsUI(
+                    api_client=api_client, job_store=bundle.job_store,
+                    state=remembered if isinstance(remembered, dict) else None,
+                    on_state_change=lambda state, pid=project_id: remember("agents", pid, state),
+                    bar_state=bar_state("agents", project_id),
+                    on_bar_state=lambda st, pid=project_id: remember("agents_bar", pid, st),
+                    agent_text=agent_editor.text_of,
+                )
+                active_view["component"] = agents_view
+                agents_view.render()
+                await agents_view.initialize()
+            elif view_name == "tasks":
+                project_id = bundle.project.id
+                remembered = recall("tasks", project_id)
+                tasks_view = TasksUI(
+                    api_client=api_client, job_store=bundle.job_store,
+                    state=remembered if isinstance(remembered, dict) else None,
+                    on_state_change=lambda state, pid=project_id: remember("tasks", pid, state),
+                    bar_state=bar_state("tasks", project_id),
+                    on_bar_state=lambda st, pid=project_id: remember("tasks_bar", pid, st),
+                    task_text=task_editor.text_of,
+                )
+                active_view["component"] = tasks_view
+                tasks_view.render()
+                await tasks_view.initialize()
+            elif view_name == "skills":
+                project_id = bundle.project.id
+                skill = target.get("skill") or recall("skills", project_id)
+                skills_view = SkillsUI(
+                    api_client=api_client, job_store=bundle.job_store,
+                    skill=skill if isinstance(skill, str) else None,
+                    on_skill_change=lambda name, pid=project_id: remember("skills", pid, name),
+                    skill_text=skill_editor.text_of,
+                    bar_state=bar_state("skills", project_id),
+                    on_bar_state=lambda st, pid=project_id: remember("skills_bar", pid, st),
+                )
+                active_view["component"] = skills_view
+                skills_view.render()
+                await skills_view.initialize()
+            elif view_name == "knowledge":
+                knowledge = KnowledgeUI(api_client=api_client, side=inspector_panel)
+                active_view["component"] = knowledge
+                knowledge.render()
+                await knowledge.initialize()
+            elif view_name == "dashboard":
+                dashboard = DashboardUI(api_client=api_client, on_open=open_target, side=inspector_panel)
+                active_view["component"] = dashboard
+                dashboard.render()
+                await dashboard.initialize()
 
-        # 1. SIDEBAR
-        with ui.left_drawer(value=True).classes(
-                'bg-slate-50 border-r border-slate-200 p-4 w-64 flex flex-col justify-between'):
-            with ui.column().classes('w-full gap-4 items-stretch'):
-                ui.image('/assets/img/vaf_logo.png').classes(
-                    'w-full h-auto object-contain py-2 border-b border-slate-200')
+    # 1. SIDEBAR
+    with ui.left_drawer(value=True).classes(
+            'bg-slate-50 border-r border-slate-200 p-4 w-64 flex flex-col justify-between'):
+        with ui.column().classes('w-full gap-4 items-stretch'):
+            ui.image('/assets/img/vaf_logo.png').classes(
+                'w-full h-auto object-contain py-2 border-b border-slate-200')
 
-                # Dummy Project Selector
-                ui.select(
-                    options=['Default Project', 'Marketing Automation', 'Code Analysis'],
-                    value='Default Project',
-                    label='Active Project',
-                    on_change=lambda e: ui.notify(f"Switched project to: {e.value}", color="info")
-                ).props('dense options-dense outlined bg-white icon=folder').classes('w-full text-xs')
+            # The dashboard is the overview of the project: an icon beside it
+            with ui.row().classes('w-full items-center gap-1 no-wrap'):
+                with ui.button(icon='dashboard', on_click=lambda: switch_view('dashboard')).props(
+                    'flat round color=grey-8'
+                ).classes('flex-none').tooltip('Dashboard: what runs, what waits for you, the log'):
+                    # Review steps and approvals waiting for a person
+                    waiting_badge = ui.badge('', color='warning').props('floating rounded')
+                    waiting_badge.set_visibility(False)
+                    waiting_badge.tooltip('Waiting for you: review steps and approvals')
+                with ui.element('div').classes('flex-1 min-w-0'):
+                    render_project_selector(projects, bundle.project.id if bundle else None)
 
-                ui.separator()
+            ui.separator()
 
+            def nav(label: str, icon: str, view: str) -> None:
+                ui.button(label, icon=icon, on_click=lambda: switch_view(view)).props(
+                    'flat align=left color=grey-9'
+                ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
+
+            # The way into AI step by step: forge an agent, temper it, unleash the crew
+            for title, hint, entries in SIDEBAR_GROUPS:
                 with ui.column().classes('w-full gap-1'):
-                    ui.button('Agents', icon='smart_toy').props('flat align=left color=grey-9').classes(
-                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+                    ui.label(title.upper()).classes(
+                        'text-[10px] font-bold text-slate-400 tracking-wider pl-3'
+                    ).tooltip(hint)
+                    for label, icon, view in entries:
+                        nav(label, icon, view)
 
-                    ui.button('Tasks', icon='assignment').props('flat align=left color=grey-9').classes(
-                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
+            ui.separator()
 
-                    ui.button('Flows', icon='account_tree', on_click=lambda: switch_view('flows')).props(
-                        'flat align=left color=grey-9'
-                    ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
+        # The AGPL asks that people using VAF over a network can get its source
+        ui.link(f'v{APP_VERSION} · source', SOURCE_URL, new_tab=True).classes(
+            'text-xs text-slate-400 text-center w-full no-underline hover:text-slate-600'
+        ).tooltip('Visual Agent Forge is free software (AGPL-3.0-or-later): its source code')
 
-                    ui.button('Workbench', icon='build', on_click=lambda: switch_view('workbench')).props(
-                        'flat align=left color=grey-9'
-                    ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
-
-                    ui.button('Skills', icon='extension').props('flat align=left color=grey-9').classes(
-                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
-
-                    ui.button('Knowledge', icon='menu_book').props('flat align=left color=grey-9').classes(
-                        'w-full ml-1 rounded-lg hover:bg-slate-200/60')
-
-                ui.separator()
-
-            ui.label('v1.0.0').classes('text-xs text-slate-400 text-center w-full')
+    # Ollama down or configured models missing: a banner with Pull buttons.
+    # Loaded after the page is shown (an unreachable Ollama host takes seconds).
+    setup_box = ui.column().classes("w-full px-2 pt-2 gap-0")
+    setup_box.set_visibility(False)
+    model_banner = ModelSetupBanner(setup_box)
+    ui.timer(0.1, model_banner.load, once=True)
 
     # 2. MAIN WORKSPACE (55 / 45 Split)
     with ui.row().classes('w-full h-[calc(100vh-50px)] p-2 bg-slate-50 gap-2 items-stretch no-wrap justify-start'):
@@ -183,37 +305,140 @@ async def main_dashboard():
             'w-[calc(45%-0.5rem)] h-full bg-white border border-slate-200 rounded-lg p-4 flex-none gap-3 items-stretch'
         )
 
-    # Initial view load
-    await switch_view('workbench')
+    if bundle is None:
+        # No project yet: nothing else can work without one
+        inspector_panel.set_visibility(False)
+        with main_view_container:
+            with ui.card().classes("w-full p-6 gap-3 items-start"):
+                ui.label("Welcome to Visual Agent Forge").classes("text-lg font-bold")
+                ui.label(
+                    "Create your first project. It comes with example agents, tasks, "
+                    "skills and flows to start from."
+                ).classes("text-sm text-slate-600")
+                ui.button("Create project", icon="add_circle",
+                          on_click=lambda: open_project_dialog(projects)).props("color=primary")
+        return
+
+    async def update_waiting_badge() -> None:
+        data, err = await api_client.dashboard.get(days=1, limit=1)
+        if err or data is None:
+            return
+        waiting = data.counts.waiting
+        waiting_badge.set_text(str(waiting))
+        waiting_badge.set_visibility(waiting > 0)
+
+    ui.timer(10.0, update_waiting_badge)
+    ui.timer(0.5, update_waiting_badge, once=True)
+
+    inspector_state: dict[str, Any] = {"open": None}
 
     # Instantiate the editor manager
     agent_editor = AgentInspectorEditor(
         container=inspector_panel,
         api_client=api_client,
         ollama_client_cls=OllamaClient,
-        card_cls=FlexibleFrontmatterCard
+        card_cls=FrontmatterForm
+    )
+    editors["agent"] = agent_editor
+
+    task_editor = TaskInspectorEditor(
+        container=inspector_panel, api_client=api_client, card_cls=FrontmatterForm
+    )
+    skill_editor = SkillInspectorEditor(
+        container=inspector_panel, api_client=api_client, card_cls=FrontmatterForm
     )
 
-    # Initial load of default agent content
-    await agent_editor.render(agent_id="default_agent")
+    page_client = ui.context.client
 
     async def handle_open_inspector(data: dict):
         """
         EventBus listener to toggle or switch mode inside inspector panel.
+        The bus is process-wide: only react to events emitted by this page.
         """
+        try:
+            sender = ui.context.client
+        except RuntimeError:
+            sender = None
+        if sender is not None and sender is not page_client:
+            return
         mode = data.get("mode", "agent_config")
-        agent_id = data.get("agent_id", "default_agent")
+        target = {
+            "task_config": data.get("task_id"),
+            "flow_config": data.get("flow_id"),
+            "flow_result": data.get("execution_id"),
+            "skill_config": data.get("skill_id"),
+        }.get(mode, data.get("agent_id", "default_agent"))
+        auto = bool(data.get("auto"))
 
-        # If already open with the exact same agent, toggle close; otherwise reload/switch
-        if inspector_panel.visible and agent_editor.current_agent_id == agent_id:
+        if auto:
+            # A finished run shows its result by itself, but never over a
+            # file the user opened (it may have unsaved edits)
+            current = inspector_state.get("open")
+            if inspector_panel.visible and inspector_state.get("explicit") and current and current[0] != "flow_result":
+                if data.get("on_skipped"):
+                    data["on_skipped"]()
+                return
+        elif inspector_panel.visible and inspector_state.get("open") == (mode, target) and "content" not in data and not data.get("keep_open"):
+            # Same file already open -> toggle close; otherwise load it
             inspector_panel.set_visibility(False)
+            inspector_state["open"] = None
+            return
+        if mode == "flow_result" and data.get("controller"):
+            await data["controller"].render_result(inspector_panel)
+        elif mode == "flow_config" and data.get("controller"):
+            await data["controller"].render_inspector(inspector_panel, FrontmatterForm)
+        elif mode == "task_config" and target:
+            await task_editor.render(task_id=target, content=data.get("content"))
+        elif mode == "skill_config" and target:
+            # "content": a SKILL.md taken over from a chat answer
+            await skill_editor.render(skill_id=target, content=data.get("content"))
         else:
-            if mode == "agent_config":
-                await agent_editor.render(agent_id=agent_id)
-            inspector_panel.set_visibility(True)
+            await agent_editor.render(agent_id=target, content=data.get("content"))
+        inspector_state["open"] = (mode, target)
+        inspector_state["explicit"] = not auto and mode != "flow_result"
+        inspector_panel.set_visibility(True)
 
-    # Register EventBus listener
+    async def handle_close_flow_result(data: dict):
+        """Flows shows a flow or run without a result: a result of another
+        run in the inspector goes back to the default agent's file."""
+        try:
+            sender = ui.context.client
+        except RuntimeError:
+            sender = None
+        if sender is not None and sender is not page_client:
+            return
+        current = inspector_state.get("open")
+        if not current or current[0] != "flow_result" or current[1] == data.get("keep"):
+            return
+        await editors["agent"].render(agent_id="default_agent")
+        inspector_state["open"] = ("agent_config", "default_agent")
+        inspector_state["explicit"] = False
+
+    async def handle_switch_view(data: dict):
+        """Another view asks to show a view (e.g. a flow result's session in
+        the Workbench). Process-wide bus: only this page's events."""
+        try:
+            sender = ui.context.client
+        except RuntimeError:
+            sender = None
+        if sender is not None and sender is not page_client:
+            return
+        target = dict(data)
+        await switch_view(target.pop("view"), **target)
+
+    # Register EventBus listeners
     bus.on("open_inspector", handle_open_inspector)
+    bus.on("switch_view", handle_switch_view)
+    bus.on("close_flow_result", handle_close_flow_result)
+    page_client.on_delete(lambda: bus.off("open_inspector", handle_open_inspector))
+    page_client.on_delete(lambda: bus.off("switch_view", handle_switch_view))
+    page_client.on_delete(lambda: bus.off("close_flow_result", handle_close_flow_result))
+
+    # Initial view load: the view used last in this project, else the
+    # Workbench. After the bus handlers: views open their inspector at start.
+    last_view = recall("last_view", bundle.project.id) if bundle else None
+    # The dashboard is a look at the project, not a place to come back to
+    await switch_view(last_view if last_view in KNOWN_VIEWS and last_view != "dashboard" else FIRST_VIEW)
 
 
 ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")
@@ -221,4 +446,9 @@ ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_
 if __name__ in {"__main__", "__mp_main__"}:
     import uvicorn
 
-    uvicorn.run("visual_agent_forge.frontend.main:app", host="127.0.0.1", port=8000, reload=True)
+    from visual_agent_forge.config import PACKAGE_DIR
+    from visual_agent_forge.launcher import api_port
+
+    # Development entry point; the launcher (`visual-agent-forge`) is the normal one
+    uvicorn.run("visual_agent_forge.frontend.main:app", host="127.0.0.1", port=api_port(),
+                reload=True, reload_dirs=[str(PACKAGE_DIR)], access_log=settings.ACCESS_LOG)

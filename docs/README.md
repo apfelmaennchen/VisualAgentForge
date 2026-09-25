@@ -1,0 +1,330 @@
+# Visual Agent Forge documentation
+
+Start with the [project README](../README.md) for what VAF is and the
+quickstart. The pages here go into detail, from the user's view to the
+developer's.
+
+## Pages
+
+| Page | Status |
+|---|---|
+| [Getting started](getting-started.md): install, first project, chat and flow, dashboard, models, troubleshooting | written |
+| **Concepts** | |
+| [Flows](concepts/flows.md): steps, templates, declared inputs, review steps, runs | written |
+| [Tools](concepts/tools.md): the tools, approvals, safety rules, sub-agents | written |
+| [Agents](concepts/agents.md): model, tools, skills, prompt; the Agents view | written |
+| [Tasks](concepts/tasks.md): reusable job descriptions, the Tasks view | written |
+| [Skills](concepts/skills.md): procedures agents load, the Skills view and skill inspector | written |
+| [Knowledge](concepts/knowledge.md): documents for the agents, indexing, search, the Knowledge view | written |
+| Projects, agents, tasks, skills | planned |
+| **Reference** | |
+| [The `vaf` command](reference/cli.md): run flows from a terminal or cron | written |
+| [Configuration](reference/configuration.md): app settings, project `.env`, model aliases | written |
+| [Tool reference](reference/tools.md): every tool with its parameters, approval rule and settings | generated |
+| Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
+| **Guides** (task recipes, e.g. "process invoices from the inbox") | planned |
+| **Developer** (architecture, flow engine, writing tools) | planned |
+| [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md) | kept current |
+
+Each page follows the same order: a one-sentence pitch with an example,
+when to use it, a walkthrough, the reference, and "under the hood" for
+developers.
+
+## Recent changes
+
+Newest first. Details are in the pages above and in the git log.
+
+**2026-09-24**
+- Windows: the check whether a job's process still runs no longer uses
+  `os.kill(pid, 0)`, which sends Ctrl+C there; the example flow gets its
+  date from Python (`date` is no program on Windows).
+- Rufus thinks a little (`think: "low"`) and has a personality (warm,
+  curious, a light touch of humour). He is livelier on `gemma4:26b`: pull
+  it and set it as his model; he starts on the default model.
+- Workbench: type a name into *Session Context* to open that session or
+  start a new one (e.g. `rufus`); session ids were only generated before.
+- Rufus answers without thinking (`think: false`) and with a shorter,
+  decisive prompt: telling him your name and asking for the weather made
+  the model plan its two tool calls in circles.
+- An agent can have its own conversation: `session: rufus` in its file (or
+  *Own session* in the inspector) makes the Workbench open that session
+  when the agent is picked. Rufus has one.
+- Memory is kept for the project: a fact an agent stores (the user's name,
+  a preference) is known in every later conversation, shared or private
+  to the agent, and survives deleting a session. New tool
+  `memory_delete_fact`. Rufus now gets to know the user (name, work,
+  interests, preferred answers) and remembers it.
+- New example agents: `rufus`, a conversation partner who searches the
+  session history, reads turns in full and keeps facts in memory, and
+  `session_summarizer`, which he calls for summaries of longer stretches.
+  The session history tools of a sub-agent read its caller's conversation.
+- Long sessions: the model gets the last 5 turns (`VAF_HISTORY_TURNS`, was
+  10), only the newest with its full tool results, and a note when the
+  session is longer. New tools `session_history_search` (by words, turn
+  numbers or date; each turn compressed) and `session_history_read` (a turn
+  in full) let the agent look older turns up. See [agents](concepts/agents.md).
+- README: Open WebUI in the comparison: the better app for chatting with
+  your models, VAF for putting them to work.
+- Licence: VAF is now under the GNU AGPL v3.0 or later (was MIT), like the
+  PyMuPDF library it uses for PDFs. The sidebar's version links to the
+  source code.
+- VAF listens on this computer only by default: 127.0.0.1 and ::1 (IPv4
+  and IPv6). Before, it listened on every network interface, and the UI has
+  no login. `VAF_HOST` opens it to the network on purpose, with a warning
+  at start. See [configuration](reference/configuration.md).
+- Knowledge view: during a **Rebuild** the files it has not reached yet
+  show "queued" instead of staying green, and turn green one by one.
+- Reviewed the files untouched so far: chat attachments are named by the
+  file name the server stored (a file uploaded twice is listed once); the
+  upload response no longer contains the server's absolute path; a failing
+  UI event listener no longer keeps the others from the event. New
+  projects: `summarize_task` no longer asks for a "hello world statement";
+  the example flow's Python step counts words and sources of the research.
+- Script steps (reviewed, `flows/script_runner.py`): `print()` in a
+  function no longer turns its result into text; errors name the line and
+  show the script's last output; a timeout or a cancelled run also stops
+  the processes a script started; commands never read the server's
+  terminal; `execution_mode: python` never falls back to a program on the
+  PATH; a command may carry arguments (`pandoc --version`); an input can
+  no longer replace `PATH`. Scripts get the project's `.env`, not VAF's own
+  environment. See [flows](concepts/flows.md#scripts-script).
+- Knowledge: PDFs are converted with pymupdf4llm: headings (a book's
+  chunks now carry their chapter) and ruled tables survive; markitdown
+  found neither. Word files are indexed again: markitdown's Word support
+  was not installed, so every .docx failed. Vectors use the whole int8
+  range (scaled per vector, cosine distance); with the fixed scale before,
+  a test found only 76% of the 10 nearest chunks, now 99%. The index
+  records its embeddings model, so changing it (e.g. to the much faster
+  `qwen3-embedding:0.6b`) takes one *Rebuild* instead of mixing vectors.
+  **Rebuild the index once after updating.** The log shows per file how
+  long converting and embedding took. See [knowledge](concepts/knowledge.md).
+- `analyze_pdf_file` returns pages as Markdown too (headings, tables as
+  Markdown tables: an invoice's line items stay rows), with PyMuPDF
+  instead of pypdf. `VAF_DEFAULT_EMBEDDINGS_DIM` is gone: the vector size
+  comes from the embeddings model.
+- README brought up to date (sub-flows, tool budget, offline knowledge
+  indexing, dashboard; the roadmap outlook). The sidebar, the API docs and
+  the dashboard now all show the installed package version (the sidebar
+  said v1.0.0, the API 0.0.1).
+- Flows: new step type `flow` runs another flow of the project as one step
+  (its declared inputs mapped like a task's variables, its output as the
+  result); a loop with `flow_ref` runs a flow per item (before, it silently
+  returned `[]`). Loops take `on_error: continue | collect` to go on after a
+  failed iteration. See [flows](concepts/flows.md).
+- Startup opens no project database any more: the server cleans up what a
+  stop left "running" (jobs, turns, flow runs) in a project when it first
+  opens it. Jobs and flow runs record the process that runs them, so the
+  runs of a `vaf` CLI process (e.g. from cron) are never marked as ended
+  while they go on, and the run view shows them as running.
+- `VAF_ACCESS_LOG=true` shows one console line per HTTP request again
+  (off by default); requests with a wrong or missing API key are always
+  logged as warnings, without the key. A missing key is now a 401 like a
+  wrong one (it was a 422). See [configuration](reference/configuration.md).
+- Log: jobs (start, end), every tool call, flow run starts and indexing
+  runs (start, each file, summary) are logged at level Info; before, the
+  log showed hardly more than the server start. Also: review answers
+  (yes/no only), pause/resume/restart/cancel of flow runs, saved and
+  deleted definitions and knowledge files, deleted sessions, Ollama
+  coming and going, model pulls; refused tool accesses as warnings. No
+  content in the log, and no line per HTTP request any more. Fixed on the
+  way: `vaf knowledge reindex` failed since the knowledge review; session
+  functions logged to a logger that never reached the log file.
+- Tool limits: `max_tool_turns` now counts the rounds with tool calls (it
+  counted the answer too, so `max_tool_turns: 1` allowed no tool at all,
+  and an agent file without the field got 1 instead of the default 10).
+  When an agent wants more tools than allowed, the chat shows *Tool limit
+  reached* and the agent answers with what it has (never a blank answer);
+  a tool call repeated right after itself is not run again, and a model
+  stuck repeating it is made to answer. See [agents](concepts/agents.md).
+  The answer after the limit is given without thinking (qwen3 used it to
+  plan the next tool call instead of answering) and with a clearer
+  instruction to answer with what the agent has.
+- Chat: the live view of a running job is the same component as in the
+  flow run view (no visible change); after switching the project no stray
+  "Ollama" warning from the previous page any more.
+- Knowledge: nested lists were indexed twice, HTML blocks and quotes not
+  at all, and headings with brackets ("Results (2024)") were not used as
+  headings; large tables are split with their header row in every piece;
+  indexing needs no network any more (chunk sizes are estimated from the
+  text length instead of a tokenizer downloaded from Hugging Face; the
+  `tokenizers` and `huggingface-hub` dependencies are gone; the log shows
+  the model's real tokens per chunk after each run) and embeds a file's
+  chunks in batches instead of one call per chunk. Re-index (*Rebuild*)
+  to apply this to indexed files.
+- Launcher: listens on the port of `VAF_API_URL`; with `VAF_ENV=development`
+  it reloads only on changes to VAF's code (it watched the folder VAF was
+  started from, so saving a flow script could restart the server).
+- Review of the REST API and its clients: the files API keeps every path
+  inside its folder (`agents/../.env` was accepted, as anything inside the
+  project); pausing a flow run needs the project's key, and a run or a
+  waiting tool approval can only be seen and decided with the key of its
+  own project; a sub-agent's workbench files are its caller's session
+  folder, as for its tools. Removed: `GET /sessions/<id>/jobs` (use
+  `GET /jobs?session_id=`) and `GET /skills/<name>` (use
+  `GET /skills/<name>/file`).
+- Memory tools: a sub-agent now reads and writes the facts of the session
+  that called it (it used to have an empty memory of its own), like it
+  already shares the caller's files. See [tools](concepts/tools.md).
+- Review of the project management: creating a project can no longer
+  wipe the list of projects (`projects.json` is written atomically, and an
+  unreadable one is reported instead of being reset); a failed creation
+  removes its half-made folder, so the name can be used again. The unused
+  `templates/dev_templates` folder is gone.
+- Review of the agent, task and skill loaders: agents in sub-folders of
+  `agents/` are no longer offered (they could never run, like tasks in
+  sub-folders); the whole text below an agent's frontmatter is its system
+  prompt (a line `---user---` used to cut off the rest unnoticed); a broken
+  frontmatter names the file and the problem. `GET /api/v1/agents/<id>`
+  works again (404 for unknown agents).
+- Review of the job worker (chat, task and flow-step jobs): a failed job's
+  error appears once in the log instead of twice; the jobs API
+  (`/api/v1/jobs`) has typed responses. Nothing changes in how jobs run or
+  stop.
+- Agents and Tasks views: **Include agent file** / **Include task file** in
+  the input bar sends the file as the inspector shows it to the builder,
+  like *Include SKILL.md* in Skills. All three boxes show in Edit only.
+  The Tasks view's chat now ends where it does in the other views; its
+  form takes its room from the messages.
+- Dashboard: an icon left of the project selector (with the waiting badge)
+  instead of a sidebar entry, and a **Log** view (Activity | Log): the
+  newest entries of `~/VisualAgentForge/log/vaf.log` with level, filter
+  and follow. The log file is now actually written (the file handler was
+  never added before). Starting VAF opens the view used last, the
+  Workbench at first, never the dashboard.
+- Sidebar as a way in, step by step: Dashboard on top, then **Forge the
+  Agents** (Workbench, Agents, Tasks), **Temper the Engine** (Skills,
+  Knowledge), **Unleash the Crew** (Flows). The very first start opens
+  the Workbench. See [getting started](getting-started.md#step-by-step-forge-temper-unleash).
+- Agents, Tasks and Skills views: **Run / Edit** on the left like in Flows.
+  Run uses the thing (run a task, try an agent or skill); Edit talks to a
+  *Builder* (`vaf_builder` unless chosen otherwise) that writes it; in
+  Tasks, Edit hides the form. Replaces ✎ and the Agents view's *Chat with*.
+- One builder agent `vaf_builder` (default model; preloads the agent, task
+  and skill authoring skills and `vaf_help`) replaces `skill_builder` in
+  new projects; it is created on first use. Skills view: the default
+  agent; Agents and Tasks views: **✎** switches the chat to it and back
+  (▶ still runs a task with the chosen agent). Existing `skill_builder`
+  files stay as ordinary agents.
+- Skills view: an *Agent* selector like in the Tasks view (default
+  `skill_builder`). The template skill `open_meteo_weather` names the real
+  tools `geocode_search` and `get_current_datetime` (projects created before
+  keep the old names; the skill inspector points them out). After a reload
+  the view's inspector opens again.
+- **Agents view** like Tasks and Skills: *Agent* (edited in the inspector)
+  and *Chat with* (the agent itself to try it, or e.g. `default_agent` to
+  write it); **→ Agent inspector** takes an agent file from any chat
+  answer; new built-in skill `agent_authoring`. See [agents](concepts/agents.md).
+- Tasks view: **→ Task inspector** under chat answers takes a task file
+  into the task inspector (new built-in skill `task_authoring` writes one,
+  output schema included); after saving, the view switches to the new task.
+  The run button is an icon like the chat's stop button.
+- **Tasks view**: choose a task and an agent, fill in the inputs, *Run*
+  runs it like a flow step (answer format enforced), one session per task,
+  the task file in the inspector. Sidebar in two groups: Dashboard,
+  Workbench, Flows | Agents, Tasks,
+  Skills, Knowledge. See [tasks](concepts/tasks.md).
+- Tools accept object and list parameters sent as JSON strings (e.g. by
+  qwen: `"params": "{…}"` for `generic_api_request`), in every tool.
+- Workbench: 📋 loads a **task as prompt** (choose, fill in its inputs, the
+  rendered prompt lands in the input field; `GET /api/v1/tasks`,
+  `POST /api/v1/tasks/{id}/prompt`). The input field is multi-line (Enter
+  sends, Shift+Enter new line). After a reload VAF opens the view used last.
+- Agents: **Preload skills** (`preload_skills: true`) puts the instructions
+  of the agent's skills into its system prompt; the skill list is appended
+  to prompts without `{{ formatted_skills }}` (before, such agents did not
+  learn about their skills). `skill_builder` preloads its skills.
+- **Skills view**: write skills with the assistant `skill_builder` (created
+  in the project on first use; its own session per skill), take a SKILL.md
+  from any chat answer into the new **skill inspector** with one click and
+  save it there. *Include SKILL.md* sends the inspector's version with a
+  message for a review. New built-in skill `skill_authoring`. See
+  [skills](concepts/skills.md).
+- Flows: a flow or run without a result no longer leaves the result of the
+  previously shown run in the inspector.
+- Skill picker in the agent inspector (🧩 in the *Skills* field): project
+  and built-in skills with description, tags, the tools they use and the
+  start of their instructions; same dialog as the tool picker.
+- A turn's steps are saved while it runs: a stopped or failed turn keeps
+  the tool calls it made, with a closing line in the chat that the agent
+  also gets in its next turn; turns cut off by a restart show as
+  *interrupted*. New append-only tool call log (`tool_calls` table,
+  `vaf tool-calls`). See [tools](concepts/tools.md#what-happened-history-and-tool-call-log).
+- Mail: `imap_delete_email`, `imap_move_email` and `imap_set_flags` take a
+  list of IDs (`email_ids`, up to 50): one IMAP command and one approval for
+  the batch; the result lists IDs that were not found.
+- The Workbench opens the last session and *Flows* the last flow and run of
+  the project again (per browser), unless the dashboard or a flow result
+  opens a specific one.
+- Flow result in the inspector: a finished run shows its result (Markdown,
+  table or JSON; copy, download, open the session in the Workbench; all
+  step results), a failed run its error with *Retry at this step*. The flow
+  file's new `output:` names the result (a step or an expression); default:
+  the last step with a result. See [flows](concepts/flows.md#the-result-output).
+- Default model `gemma4:12b` for chat and images (`VAF_DEFAULT_MODEL`,
+  `VAF_DEFAULT_VISION_MODEL`): consistent tool calls in tests, one download;
+  faster variant `bvassie/gemma4:12b-it-qat-mtp`. The setup check lists a
+  model used for both only once.
+- Tool picker in the agent inspector (🛠 in the *Tools* field): tools grouped
+  by category with summary, approval and settings badges, details with
+  description and parameters, filter, all/none per category.
+- Every tool declares its category in `@ollama_tool(category=...)`;
+  `/api/v1/tools` returns category, description, parameters, approval rule
+  and settings; the [tool reference](reference/tools.md) lists the tools of
+  a category in registry order.
+
+**2026-09-23**
+- Knowledge view: the files of `knowledge/` with their index status,
+  *Update index* (only new and changed files; deleted ones leave the index)
+  and *Rebuild* with progress, the chunks of a file, and a search
+  playground showing why a chunk was found (meaning and keyword rank);
+  `vaf knowledge reindex` skips unchanged files too (`--force` for all).
+  Upload and delete files, new/delete folder in the folder selector. New page [knowledge](concepts/knowledge.md).
+- Dashboard: what waits for you (review steps, approvals), runs and chats
+  of the last days (also from `vaf`/cron) with filters, retry for failed
+  flow runs, model usage per agent; a badge in the sidebar counts what
+  waits ([getting started](getting-started.md#keeping-track-the-dashboard)).
+  It is the start page; its right column shows model usage, project
+  statistics and the Ollama/model status; 🧹 cleans up the run history.
+- Built-in help: agents with the `vaf_help` skill answer questions about
+  VAF from these pages (shipped with the installed version); new
+  [getting started](getting-started.md) page.
+- Tool reference generated from the tools' own metadata
+  ([reference/tools.md](reference/tools.md)); `vaf tools [<tool>]` shows the
+  same in the terminal.
+- First start: the launcher checks Ollama and the configured models and
+  offers to pull missing ones; `vaf setup`; a banner with *Pull* buttons and
+  progress in the UI (the download continues when the page is closed).
+- `vaf` command: `flow run/check/list/runs`, `knowledge reindex`, exit codes
+  for cron, approvals in the terminal or rejected when unattended.
+- Declared flow inputs: `inputs:` in the flow file, typed start form,
+  checked at run start and by the consistency check; *Declare from steps*
+  in the editor; new input/form type `list`.
+- Knowledge search: the full-text half now searches the words of a question
+  (it used to search the whole question as one phrase).
+- Model aliases `model: default` / `default-vision`; the example agents use
+  them.
+- Images passed to a (sub-)agent reach the model; image names in a
+  sub-agent prompt are attached.
+- Sub-agents work with their caller's files; the chat shows a flow's
+  running agent steps live.
+- Configuration in one place (`config.py`, `VAF_*`), `.env.example` and
+  `.gitignore` in new projects.
+- Web tools reach public hosts only (`ALLOW_PRIVATE_HOSTS` for exceptions);
+  project list endpoint removed; no `.env` values in `/projects/resolve`.
+- Project selector in the sidebar (create, add by API key, switch).
+- Create agents/tasks from their selectors, delete agents/tasks/flows in
+  the inspector.
+
+## Keeping the docs current
+
+Docs change together with the code they describe: a change to the `vaf`
+command updates `reference/cli.md`, a new setting goes into
+`reference/configuration.md` (and `.env.example` or `config.py`), and every
+user-visible change gets a line under *Recent changes*.
+
+These pages are also the agents' help: the built-in `vaf_help` skill
+(`src/visual_agent_forge/builtin_skills/vaf_help/SKILL.md`) serves them,
+and the wheel ships them. So updating a page updates the help. A **new**
+page needs a row in the skill's page map, and a new top-level folder an
+entry in `pyproject.toml` (`force-include`); `tests/test_vaf_help_skill.py`
+fails until both are there.

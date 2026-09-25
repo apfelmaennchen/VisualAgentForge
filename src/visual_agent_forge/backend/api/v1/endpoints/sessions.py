@@ -1,13 +1,11 @@
-from urllib.parse import unquote
+"""Chat sessions of a project: their ids, a session's history, deleting it."""
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import get_db
 from visual_agent_forge.backend.core.project_loader import CurrentProject
-from visual_agent_forge.backend.models import AgentJob
-from visual_agent_forge.backend.schemas.chat import UISessionHistoryResponse
-from visual_agent_forge.backend.schemas.sessions import SessionListResponse
+from visual_agent_forge.schemas.sessions import SessionListResponse, UISessionHistoryResponse
 from visual_agent_forge.backend.services.db_services import (
     clear_session_history,
     get_all_session_ids,
@@ -71,10 +69,9 @@ def get_session_history_endpoint(
     ),
     db: Session = Depends(get_db),
 ):
-    decoded_session_id = unquote(session_id)
     history = get_ui_session_history(
         db=db,
-        session_id=decoded_session_id,
+        session_id=session_id,
         max_turns=max_turns,
         job_id=job_id,
         flow_id=flow_id,
@@ -82,7 +79,7 @@ def get_session_history_endpoint(
     )
 
     return UISessionHistoryResponse(
-        session_id=decoded_session_id,
+        session_id=session_id,
         messages=history or [],
     )
 
@@ -98,51 +95,7 @@ def delete_session_history_endpoint(
     project: CurrentProject,
     db: Session = Depends(get_db),
 ):
-    decoded_session_id = unquote(session_id)
     workbench_root = project.workbench_dir
     clear_session_history(
-        db=db, session_id=decoded_session_id, workbench_root=workbench_root
+        db=db, session_id=session_id, workbench_root=workbench_root
     )
-
-
-# -----------------------------------------------------------------------------
-# 3. Session Jobs Endpoint
-# -----------------------------------------------------------------------------
-@router.get(
-    "/{session_id:path}/jobs",
-    summary="Get all jobs for a specific session",
-)
-async def get_session_jobs(
-    session_id: str,
-    project: CurrentProject,
-    db: Session = Depends(get_db),
-    status: str | None = Query(
-        default=None,
-        description="Filter jobs by status (e.g. 'started', 'completed', 'error')",
-    ),
-):
-    """Fetches all agent execution jobs associated with a given session handle."""
-    decoded_session_id = unquote(session_id)
-    query = db.query(AgentJob).filter(AgentJob.session_id == decoded_session_id)
-
-    if status:
-        query = query.filter(AgentJob.status == status)
-
-    jobs = query.order_by(AgentJob.created_at.asc()).all()
-
-    return {
-        "session_id": decoded_session_id,
-        "total": len(jobs),
-        "jobs": [
-            {
-                "id": job.id,
-                "agent_id": job.agent_id,
-                "status": job.status,
-                "result": job.result,
-                "error_message": job.error_message,
-                "created_at": job.created_at.isoformat() if job.created_at else None,
-                "updated_at": job.updated_at.isoformat() if job.updated_at else None,
-            }
-            for job in jobs
-        ],
-    }

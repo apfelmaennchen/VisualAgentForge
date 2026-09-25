@@ -1,19 +1,14 @@
 # visual_agent_forge/backend/core/database.py
-import json
 from pathlib import Path
 from typing import Any, Dict, Generator, Tuple, Union
 
-from fastapi import Depends
-import numpy as np
-from sqlalchemy import Engine, create_engine, event, text, update
+from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 import sqlite_vec
 
+from visual_agent_forge.schemas.jobs import JOB_CANCELLED, JOB_STARTED
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.core.project_loader import (
-    get_current_project,
-    CurrentProject,
-)
+from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.models import Base, AgentJob
 from visual_agent_forge.config import settings
 
@@ -37,11 +32,10 @@ def load_sqlite_extensions(dbapi_connection, connection_record):
         dbapi_connection.enable_load_extension(False)
 
 
-def init_virtual_tables(
-    db_session: Session,
-    embedding_dim: int = settings.DEFAULT_EMBEDDINGS_DIM,
-) -> None:
-    """Initializes FTS5 and sqlite-vec virtual tables if they do not exist."""
+def init_virtual_tables(db_session: Session) -> None:
+    """Initializes the full-text table if it does not exist. The vector
+    table follows when the first file is indexed: its size is the size of
+    the embeddings model's vectors (knowledge/vector_index.py)."""
     conn = db_session.connection()
 
     # Full-Text Search Table
@@ -53,12 +47,14 @@ def init_virtual_tables(
     """)
     )
 
-    # Vector Search Table (NO DROP TABLE)
+
+def create_vector_table(conn: Any, dim: int) -> None:
+    """The sqlite-vec table of the chunk vectors, for vectors of `dim` values."""
     conn.execute(
         text(f"""
             CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks USING vec0(
-                chunk_id INTEGER PRIMARY KEY, 
-                embedding int8[{embedding_dim}],
+                chunk_id INTEGER PRIMARY KEY,
+                embedding int8[{int(dim)}] distance_metric=cosine,
                 file_path TEXT
             )
         """)
@@ -82,6 +78,7 @@ def _get_or_create_engine_and_factory(
 
         # Create standard relational tables
         Base.metadata.create_all(bind=engine)
+        _add_missing_columns(engine)
 
         factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -91,8 +88,29 @@ def _get_or_create_engine_and_factory(
             session.commit()
 
         _engine_cache[db_str] = (engine, factory)
+        if _clean_up_on_open:
+            _clean_up_orphans(db_str, factory)
 
     return _engine_cache[db_str]
+
+
+# Columns added to existing tables after their first release. create_all()
+# creates missing tables but never alters existing ones, so databases of
+# older projects get these columns here: (table, column, SQL definition).
+ADDED_COLUMNS: list[Tuple[str, str, str]] = [
+    ("session_messages", "status", "VARCHAR NOT NULL DEFAULT 'completed'"),
+    ("agent_jobs", "pid", "INTEGER"),
+    ("flow_runs", "pid", "INTEGER"),
+]
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    with engine.begin() as conn:
+        for table, column, definition in ADDED_COLUMNS:
+            existing = {row[1] for row in conn.execute(text(f"PRAGMA table_info({table})"))}
+            if existing and column not in existing:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {definition}"))
+                logger.info(f"Database migration: added column {table}.{column}.")
 
 
 def get_db(
@@ -117,86 +135,58 @@ def get_session_by_path(db_path: Union[str, Path]) -> Session:
     return session_factory()
 
 
-def quantize_to_int8(embedding: list[float] | np.ndarray) -> bytes:
-    """Converts a Float32 embedding to a 1-byte Int8 byte-array for sqlite-vec."""
-    arr = np.asarray(embedding, dtype=np.float32)
-    scaled = np.clip(arr * 127.0, -128.0, 127.0)
-    int8_arr = scaled.astype(np.int8)
-    return int8_arr.tobytes()
-
 def close_all_engines() -> None:
     """Disposes all cached SQLAlchemy engines and clears the cache."""
     for engine, _ in _engine_cache.values():
         engine.dispose()
     _engine_cache.clear()
 
-def iter_all_project_db_paths() -> list[Path]:
-    """Iterates over PROJECTS_JSON and collects all existing project database paths."""
-    if not settings.PROJECTS_JSON.exists():
-        logger.warning(f"PROJECTS_JSON does not exist at: {settings.PROJECTS_JSON}")
-        return []
+# Set by the server at startup: the first time it opens a project's
+# database, it cleans up what a stopped server or CLI left "running". Not
+# in the CLI: it must not touch the runs of a server working at the same time.
+_clean_up_on_open = False
+
+
+def enable_orphan_cleanup() -> None:
+    global _clean_up_on_open
+    _clean_up_on_open = True
+
+
+def _clean_up_orphans(db_str: str, factory: sessionmaker) -> None:
+    """Jobs, their turns and flow runs still marked running whose process is
+    gone (see core/processes.py) are closed; the steps saved so far stay."""
+    from visual_agent_forge.backend.core.processes import owned_elsewhere
+    from visual_agent_forge.backend.models.flows import FlowRun
+    from visual_agent_forge.backend.services.db_services import interrupt_running_messages
+    from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus
 
     try:
-        with open(settings.PROJECTS_JSON, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except Exception as err:
-        logger.error(f"Failed to read PROJECTS_JSON: {err}")
-        return []
+        with factory() as db:
+            started = db.query(AgentJob).filter(AgentJob.status == JOB_STARTED).all()
+            elsewhere = {job.id for job in started if owned_elsewhere(job.pid)}
+            orphans = [job for job in started if job.id not in elsewhere]
+            for job in orphans:
+                job.status = JOB_CANCELLED
+                job.error_message = "Stopped: Visual Agent Forge ended while this job ran."
+            db.commit()
+            turns = interrupt_running_messages(db, keep_job_ids=elsewhere)
 
-    projects: dict[str, dict[str, Any]] = data.get("projects", {})
-    db_paths: list[Path] = []
-
-    for proj_info in projects.values():
-        raw_path = proj_info.get("path")
-        if not raw_path:
-            continue
-
-        db_path = (
-            Path(raw_path)
-            / settings.FORGE_DIRNAME
-            / settings.DB_DIRNAME
-            / settings.DB_NAME
-        )
-        if db_path.exists():
-            db_paths.append(db_path)
-
-    return db_paths
-
-
-def cleanup_orphaned_jobs_all_projects() -> int:
-    """Iterates through all registered project DBs and marks orphaned running/started jobs as cancelled."""
-    db_paths = iter_all_project_db_paths()
-    if not db_paths:
-        logger.info("No project databases found for startup cleanup.")
-        return 0
-
-    active_statuses = ["started", "running", "executing", "pending"]
-    total_cleaned = 0
-
-    for db_path in db_paths:
-        try:
-            session = get_session_by_path(db_path)
-            with session:
-                stmt = (
-                    update(AgentJob)
-                    .where(AgentJob.status.in_(active_statuses))
-                    .values(
-                        status="cancelled",
-                        error_message="Job was cancelled due to backend restart or crash.",
-                    )
-                )
-                result = session.execute(stmt)
-                session.commit()
-
-                cleaned_count = result.rowcount
-                if cleaned_count > 0:
-                    logger.warning(
-                        f"Cleaned up {cleaned_count} orphaned job(s) in project DB: {db_path.name}"
-                    )
-                    total_cleaned += cleaned_count
-        except Exception as err:
-            logger.error(
-                f"Failed to perform job cleanup on project DB '{db_path}': {err}"
+            runs = 0
+            for row in db.query(FlowRun).filter(FlowRun.status == FlowRunStatus.RUNNING.value).all():
+                if owned_elsewhere(row.pid):
+                    continue
+                state = FlowRunState.model_validate_json(row.state_json)
+                state.status = FlowRunStatus.FAILED
+                state.error = "Interrupted: the server stopped while this run was active."
+                row.status, row.error = state.status.value, state.error
+                row.state_json = state.model_dump_json()
+                runs += 1
+            db.commit()
+        if orphans or turns or runs:
+            logger.warning(
+                f"Cleaned up after a stop: {len(orphans)} job(s), {turns} turn(s), {runs} flow run(s) "
+                f"marked as ended in {db_str}"
+                + (f"; {len(elsewhere)} job(s) still running in another process." if elsewhere else ".")
             )
-
-    return total_cleaned
+    except Exception as err:
+        logger.error(f"Could not clean up after a stop in {db_str}: {err}")

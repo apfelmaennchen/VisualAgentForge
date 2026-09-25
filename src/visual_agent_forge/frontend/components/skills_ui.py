@@ -1,0 +1,178 @@
+"""
+Visual Agent Forge - Skills view
+================================
+Writing skills with an assistant: the Workbench chat, tidied up for this one
+job. The agent is `vaf_builder` (created in the project from the template
+if it is missing), each skill has its own session (`skill-<name>`), so
+improving it days later continues the conversation. The skill itself is
+edited in the skill inspector; answers with a SKILL.md have a button that
+takes it over there. Nothing is written until the user saves.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from nicegui import ui
+
+from visual_agent_forge.frontend.components.chat_ui import ChatUI
+from visual_agent_forge.frontend.components.definition_files import (
+    DEFINITIONS_CHANGED,
+    IncludeBox,
+    add_button,
+    definition_slug,
+    is_own_event,
+)
+from visual_agent_forge.frontend.components.builder import BUILDER, ModeBar
+from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.skill_inspector import skill_title
+
+def session_for(skill: str | None) -> str:
+    return f"skill-{definition_slug(skill)}" if skill else "skill-new"
+
+
+class SkillsUI:
+    def __init__(
+        self,
+        api_client: Any,
+        job_store: Any,
+        skill: str | None = None,
+        on_skill_change: Callable[[str], None] | None = None,
+        skill_text: Callable[[str], str | None] | None = None,
+        bar_state: dict[str, str] | None = None,
+        on_bar_state: Callable[[dict[str, str]], None] | None = None,
+    ):
+        """`skill_text(name)` is the skill's text in the inspector (with
+        unsaved edits), None if the inspector shows another one. `bar_state`:
+        the Run/Edit mode (Edit to start with) and its agents."""
+        self.api_client = api_client
+        self.skill = skill
+        # Edit: a builder writes the skill (the start); Run: try it with an agent that uses it
+        self.bar = ModeBar(api_client, state=bar_state, default_mode="edit", run_default="default_agent",
+                           on_change=self._mode_changed, on_state=on_bar_state)
+        self.on_skill_change = on_skill_change
+        self.skill_text = skill_text
+        self.skill_select: ui.select | None = None
+        self.include = IncludeBox("Include SKILL.md", "SKILL.md", self._skill_file)
+        self._pending: list[str] = []  # new skills not saved yet
+        self.chat = ChatUI(
+            api_client=api_client, job_store=job_store, agent_id=self.bar.chat_agent or BUILDER,
+            session_id=session_for(skill), header=self._header, fixed=True,
+            input_addon=lambda: self.include.render(self.bar.editing), prepare_prompt=self.include.prepare,
+            task_button=False,
+        )
+        self._client: Any = None
+
+    def render(self) -> None:
+        self._client = ui.context.client
+        bus.on(DEFINITIONS_CHANGED, self._on_definitions_changed)
+        self.chat.render()
+
+    def dispose(self) -> None:
+        bus.off(DEFINITIONS_CHANGED, self._on_definitions_changed)
+        self.chat.dispose()
+
+    async def initialize(self) -> None:
+        await self.bar.load()
+        self.chat.agent_id = self.bar.chat_agent or BUILDER
+        names = await self._load_skills()
+        if self.skill not in names:
+            self.skill = next(iter(names), None)
+        if self.skill_select:
+            self.skill_select.set_value(self.skill)
+        self.chat.session_id = session_for(self.skill)
+        await self.chat.initialize()
+        self._open_inspector(keep_open=True)
+
+    def _header(self) -> None:
+        self.bar.render_toggle()
+        self.skill_select = (
+            ui.select([], label="Skill", on_change=lambda e: self._select(e.value))
+            .props("dense options-dense outlined bg-white")
+            .classes("flex-[1.5] min-w-[220px]")
+        )
+        with self.skill_select.add_slot("append"):
+            ui.button(icon="preview").props("flat round dense color=primary size=sm").tooltip(
+                "Open the skill in the inspector"
+            ).on("click.stop", lambda: self._open_inspector())
+            add_button("New skill").on("click.stop", self._new_skill)
+        self.bar.render_select()
+
+    async def _mode_changed(self) -> None:
+        self.chat.agent_id = self.bar.chat_agent or BUILDER
+        self.include.set_visible(self.bar.editing)
+
+    async def _skill_file(self) -> tuple[str, str] | None:
+        if not self.skill:
+            return None
+        text = self.skill_text(self.skill) if self.skill_text else None
+        if text is None:
+            skill_file, _ = await self.api_client.skills.get_file(self.skill)
+            text = skill_file.content if skill_file else None
+        return (skill_title(self.skill), text) if text else None
+
+    async def _load_skills(self) -> list[str]:
+        skills, err = await self.api_client.skills.fetch_infos()
+        if err:
+            ui.notify(f"⚠️ Skills error: {err}", color="warning")
+        # Project skills first, then the built-in ones (opened to copy them)
+        ordered = sorted(skills or [], key=lambda s: (s.builtin, s.name.lower()))
+        options = {s.name: f"{s.name} (built-in)" if s.builtin else s.name for s in ordered}
+        self._pending = [p for p in self._pending if p not in options]
+        options = {**{p: f"{p} (new)" for p in self._pending}, **options}
+        if self.skill_select:
+            self.skill_select.set_options(options, value=self.skill if self.skill in options else None)
+        return list(options)
+
+    async def _select(self, skill: str | None) -> None:
+        if not skill or skill == self.skill:
+            return
+        self.skill = skill
+        if self.on_skill_change:
+            self.on_skill_change(skill)
+        await self.chat.switch_session(session_for(skill))
+        self._open_inspector(keep_open=True)
+
+    def _open_inspector(self, keep_open: bool = False) -> None:
+        """The ◉ button toggles the inspector; choosing a skill only opens it."""
+        if self.skill:
+            bus.emit("open_inspector", {"mode": "skill_config", "skill_id": self.skill, "keep_open": keep_open})
+
+    async def _new_skill(self) -> None:
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[320px]"):
+            ui.label("New skill").classes("text-sm font-bold")
+            name = ui.input("Name", placeholder="e.g. Weekly client report").props("dense outlined autofocus")
+            file_label = ui.label("").classes("text-[10px] font-mono text-slate-500")
+            name.on_value_change(lambda e: file_label.set_text(
+                f"skills/{definition_slug(e.value)}/SKILL.md" if definition_slug(e.value) else ""
+            ))
+            name.on("keydown.enter", lambda: dialog.submit(name.value))
+            ui.label("Describe the skill in the chat; the file is written when you save it "
+                     "in the inspector.").classes("text-xs text-slate-500")
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
+                ui.button("Create", on_click=lambda: dialog.submit(name.value)).props("color=primary")
+        value = await dialog
+        dialog.delete()
+        slug = definition_slug(value or "")
+        if not slug:
+            return
+        if slug not in self._pending:
+            self._pending.append(slug)
+        await self._load_skills()
+        if self.skill_select:
+            self.skill_select.set_value(slug)
+
+    async def _on_definitions_changed(self, data: Any) -> None:
+        if not is_own_event(data, self._client) or data.get("kind") not in ("skills", "agents"):
+            return
+        with self._client:
+            if data.get("kind") == "agents":
+                await self.bar.load()
+                return
+            if data.get("action") == "deleted" and data.get("name") == self.skill:
+                self.skill = None
+            if data.get("action") == "created" and data.get("name"):
+                self.skill = data["name"]
+            await self._load_skills()

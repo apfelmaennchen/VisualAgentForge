@@ -1,17 +1,67 @@
+"""
+Visual Agent Forge - Knowledge Indexing
+=======================================
+Brings the index of the knowledge folder in line with its files: converts
+each new or changed file to Markdown (PDFs with pymupdf4llm, OCR for
+scanned ones; Word with markitdown; Markdown and text as they are),
+chunks it, embeds the chunks and writes them to the three index tables
+(chunks, full text, vectors). A KnowledgeIngestor lives for one indexing
+run and reports the embeddings' real token counts once at its end.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
-import ollama
+import pymupdf
 from markitdown import MarkItDown
+from pymupdf4llm.helpers import pymupdf_rag
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from visual_agent_forge.backend.core.database import quantize_to_int8
-from visual_agent_forge.backend.models.knowledge import ChunkModel
+from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
+from visual_agent_forge.backend.services.knowledge import embeddings, vector_index
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
 from visual_agent_forge.backend.services.ocr_service import ocr_service
 from visual_agent_forge.config import settings
+from visual_agent_forge.schemas.knowledge import SUPPORTED_SUFFIXES
+
+ProgressCallback = Callable[[int, int, "str | None"], None]
+
+
+@dataclass
+class IngestResult:
+    total: int = 0
+    indexed: int = 0
+    skipped: int = 0
+    removed: int = 0
+    errors: list[str] = field(default_factory=list)
+
+
+def delete_chunks(db: Session, rel_path: str) -> int:
+    """Removes a file's chunks from the three index tables (no commit)."""
+    ids = [c.id for c in db.query(ChunkModel.id).filter(ChunkModel.file_path == rel_path).all()]
+    if not ids:
+        return 0
+    db.query(ChunkModel).filter(ChunkModel.id.in_(ids)).delete(synchronize_session=False)
+    params = [{"id": cid} for cid in ids]
+    conn = db.connection()
+    conn.execute(text("DELETE FROM vec_chunks WHERE chunk_id = :id"), params)
+    conn.execute(text("DELETE FROM chunks_fts WHERE rowid = :id"), params)
+    return len(ids)
+
+
+def forget_file(db: Session, rel_path: str) -> None:
+    """Removes a file from the index: its chunks and its record (no commit)."""
+    delete_chunks(db, rel_path)
+    db.query(KnowledgeFile).filter(KnowledgeFile.file_path == rel_path).delete()
 
 
 class KnowledgeIngestor:
@@ -19,136 +69,217 @@ class KnowledgeIngestor:
         self,
         db_session: Session,
         embedding_model: str = settings.DEFAULT_EMBEDDINGS_MODEL,
-        tokenizer_model: str = settings.DEFAULT_EMBEDDINGS_TOKENIZER,
         target_tokens: int = settings.DEFAULT_CHUNK_TOKENS,
         hard_max_tokens: int = settings.DEFAULT_CHUNK_MAX_TOKENS,
     ):
         self.db = db_session
         self.embedding_model = embedding_model
         self.markitdown = MarkItDown()
+        self.stats = embeddings.EmbedStats()
+        self._full_rebuild = False
+        # Seconds of the current file, for its log line
+        self._convert_seconds = 0.0
+        self._embed_seconds = 0.0
         self.chunker = MarkdownChunker(
-            model_name=tokenizer_model,
             target_tokens=target_tokens,
             hard_max_tokens=hard_max_tokens,
         )
 
-    def _get_embedding(self, text_input: str) -> list[float]:
-        response = ollama.embed(model=self.embedding_model, input=text_input)
-        return response["embeddings"][0]
+    # --- directory -----------------------------------------------------------
 
     def ingest_directory(
-        self, target_dir: Path | str, sub_path: str | None = None
-    ) -> int:
+        self,
+        target_dir: Path | str,
+        sub_path: str | None = None,
+        force: bool = False,
+        progress: ProgressCallback | None = None,
+    ) -> IngestResult:
+        """Brings the index of `target_dir` (the knowledge folder), or of its
+        `sub_path`, in line with the files: new and changed files are indexed,
+        unchanged ones skipped (all with `force`), files gone from disk are
+        removed from the index. `progress(done, total, current_file)` is
+        called before each file and at the end."""
         base_path = Path(target_dir)
         scan_path = base_path / sub_path if sub_path else base_path
-
         if not scan_path.exists():
             raise FileNotFoundError(f"Path '{scan_path}' does not exist.")
 
-        processed_files = 0
-        patterns = ["*.md", "*.txt", "*.pdf", "*.docx"]
-        files = []
-        for pattern in patterns:
-            files.extend(scan_path.rglob(pattern))
+        files = sorted(
+            p for p in scan_path.rglob("*")
+            if p.is_file() and p.suffix.lower() in SUPPORTED_SUFFIXES
+            and not any(part.startswith(".") for part in p.relative_to(base_path).parts)
+        )
+        result = IngestResult(total=len(files))
+        # Every file is indexed again: a new vector index may be started (another
+        # embeddings model, vector size or format)
+        self._full_rebuild = force and not sub_path
+        records = {r.file_path: r for r in self.db.query(KnowledgeFile).all()}
+        started = time.monotonic()
+        logger.info(f"Knowledge: indexing {sub_path or 'all folders'} ({len(files)} files"
+                    f"{', all again' if force else ''}).")
 
-        conn = self.db.connection()
-
-        for file_path in files:
-            # Relevanter Pfad bezogen auf base_path (behält den sub_path Prefix)
+        for done, file_path in enumerate(files):
             rel_path = file_path.relative_to(base_path).as_posix()
+            if progress:
+                progress(done, len(files), rel_path)
+            stat = file_path.stat()
+            record = records.get(rel_path)
+            if (not force and record is not None and record.error is None
+                    and record.size == stat.st_size and record.mtime == stat.st_mtime):
+                result.skipped += 1
+                continue
+            file_started = time.monotonic()
+            self._convert_seconds = self._embed_seconds = 0.0
+            error = self._ingest_file(file_path, rel_path, stat.st_size, stat.st_mtime)
+            if error:
+                result.errors.append(f"{rel_path}: {error}")
+            else:
+                result.indexed += 1
+                record = self.db.get(KnowledgeFile, rel_path)
+                logger.info(f"Knowledge: indexed {rel_path} ({record.chunks if record else '?'} chunks, "
+                            f"{time.monotonic() - file_started:.1f} s: converting "
+                            f"{self._convert_seconds:.1f} s, embedding {self._embed_seconds:.1f} s).")
 
-            try:
-                result = self.markitdown.convert(str(file_path))
-                markdown_content = result.text_content
+        result.removed = self._remove_missing(base_path, sub_path)
+        logger.info(
+            f"Knowledge: done in {time.monotonic() - started:.1f} s: {result.indexed} indexed, "
+            f"{result.skipped} unchanged, {result.removed} removed, {len(result.errors)} failed."
+        )
+        if self.stats.chunks:
+            logger.info(f"Knowledge: {self.stats.summary()}")
+        if progress:
+            progress(len(files), len(files), None)
+        return result
 
-                # OCR Fallback für gescannte PDFs ohne Text-Layer
-                if (
-                    file_path.suffix.lower() == ".pdf"
-                    and (not markdown_content or not markdown_content.strip())
-                ):
-                    markdown_content = ocr_service.extract_text_from_pdf(file_path)
+    def _fit_index(self, dim: int) -> None:
+        """New vectors must be comparable with those in the index. If not, a
+        full rebuild (all files get new vectors anyway) or an empty index
+        starts a new one; otherwise the file fails with a message to rebuild,
+        instead of mixing vectors or one sqlite-vec error per file."""
+        problem = vector_index.mismatch(self.db, self.embedding_model, dim)
+        if problem is None:
+            return
+        if self._full_rebuild or vector_index.is_empty(self.db):
+            vector_index.reset(self.db, self.embedding_model, dim)
+            logger.info(f"Knowledge: new vector index for {self.embedding_model} ({dim} values per vector).")
+            return
+        raise RuntimeError(f"{problem}. {vector_index.REBUILD_HINT}")
 
-                if not markdown_content or not markdown_content.strip():
-                    continue
+    def _to_text(self, file_path: Path) -> str:
+        """The file as Markdown for the chunker, whose chunks follow headings.
 
-                chunks = self.chunker.chunk_markdown(markdown_content)
+        PDFs: pymupdf4llm finds headings (by font size) and ruled tables;
+        markitdown found neither (plain pdfminer text, tables as loose
+        words). Its table search is most of the time (a 450-page test book:
+        about 50 s, 5 s without tables), still well below embedding the
+        book. Its "layout" mode is not used: it found fewer headings and runs
+        its own OCR. Scans without a text layer go through our OCR."""
+        suffix = file_path.suffix.lower()
+        if suffix == ".pdf":
+            with pymupdf.open(file_path) as doc:
+                try:
+                    text_content = pymupdf_rag.to_markdown(doc, show_progress=False, ignore_images=True)
+                except Exception as err:  # a PDF it cannot lay out still has text
+                    logger.warning(f"Knowledge: {file_path.name}: no Markdown ({err}), indexing its plain text.")
+                    text_content = "\n\n".join(page.get_text() for page in doc)
+            if not text_content.strip():
+                text_content = ocr_service.extract_text_from_pdf(file_path)
+            return text_content
+        if suffix in (".md", ".txt"):
+            return file_path.read_text(encoding="utf-8", errors="replace")
+        return self.markitdown.convert(str(file_path)).text_content or ""
 
-                # Idempotenz: Alte Einträge über SQLAlchemy löschen
-                existing_chunks = (
-                    self.db.query(ChunkModel.id)
-                    .filter(ChunkModel.file_path == rel_path)
-                    .all()
+    def _ingest_file(self, file_path: Path, rel_path: str, size: int, mtime: float) -> str | None:
+        """Indexes one file and records the attempt; returns the error."""
+        conn = self.db.connection()
+        chunk_count = 0
+        try:
+            started = time.monotonic()
+            markdown_content = self._to_text(file_path)
+            self._convert_seconds = time.monotonic() - started
+
+            if not markdown_content or not markdown_content.strip():
+                self._delete_chunks(rel_path)  # the file has no text any more
+                self._record(rel_path, size, mtime, 0, "No text found in the file.")
+                self.db.commit()
+                return "No text found in the file."
+
+            chunks = self.chunker.chunk_markdown(markdown_content)
+            # All vectors first: if the model fails, the old chunks stay untouched
+            started = time.monotonic()
+            vectors = embeddings.embed([c["content"] for c in chunks], self.embedding_model, self.stats) if chunks else []
+            self._embed_seconds = time.monotonic() - started
+            if vectors:
+                self._fit_index(len(vectors[0]))
+            self._delete_chunks(rel_path)
+            for chunk_idx, (chunk, vector) in enumerate(zip(chunks, vectors)):
+                content = chunk["content"]
+                header_path = chunk["header_path"]
+
+                new_chunk = ChunkModel(
+                    file_path=rel_path,
+                    chunk_index=chunk_idx,
+                    header_path=header_path,
+                    content=content,
+                )
+                self.db.add(new_chunk)
+                self.db.flush()  # assigns new_chunk.id
+
+                conn.execute(
+                    text(
+                        "INSERT INTO chunks_fts (rowid, content, file_path, header_path) "
+                        "VALUES (:id, :content, :file_path, :header_path)"
+                    ),
+                    {"id": new_chunk.id, "content": content, "file_path": rel_path, "header_path": header_path},
                 )
 
-                if existing_chunks:
-                    ids_to_delete = [c.id for c in existing_chunks]
+                # Vector index (file_path as auxiliary column for pre-filtering)
+                embedding_bytes = vector_index.encode(vector)
+                conn.execute(
+                    text(
+                        "INSERT INTO vec_chunks (chunk_id, embedding, file_path) "
+                        "VALUES (:chunk_id, vec_int8(:embedding), :file_path)"
+                    ),
+                    {"chunk_id": new_chunk.id, "embedding": embedding_bytes, "file_path": rel_path},
+                )
+            chunk_count = len(chunks)
+            self._record(rel_path, size, mtime, chunk_count, None)
+            self.db.commit()
+            return None
 
-                    # 1. ORM Cleanup
-                    self.db.query(ChunkModel).filter(
-                        ChunkModel.id.in_(ids_to_delete)
-                    ).delete(synchronize_session=False)
-
-                    # 2. Virtual Tables Cleanup
-                    delete_params = [{"id": cid} for cid in ids_to_delete]
-                    conn.execute(
-                        text("DELETE FROM vec_chunks WHERE chunk_id = :id"),
-                        delete_params,
-                    )
-                    conn.execute(
-                        text("DELETE FROM chunks_fts WHERE rowid = :id"),
-                        delete_params,
-                    )
-
-                # Chunks einfügen
-                for chunk_idx, chunk in enumerate(chunks):
-                    content = chunk["content"]
-                    header_path = chunk["header_path"]
-
-                    # 1. ORM Model Chunk
-                    new_chunk = ChunkModel(
-                        file_path=rel_path,
-                        chunk_index=chunk_idx,
-                        header_path=header_path,
-                        content=content,
-                    )
-                    self.db.add(new_chunk)
-                    self.db.flush()  # Erzeugt new_chunk.id
-
-                    # 2. Full-Text-Search Index
-                    conn.execute(
-                        text(
-                            "INSERT INTO chunks_fts (rowid, content, file_path, header_path) "
-                            "VALUES (:id, :content, :file_path, :header_path)"
-                        ),
-                        {
-                            "id": new_chunk.id,
-                            "content": content,
-                            "file_path": rel_path,
-                            "header_path": header_path,
-                        },
-                    )
-
-                    # 3. Vector Index (Inkl. file_path Auxiliary Column für Pre-Filtering)
-                    embedding = self._get_embedding(content)
-                    embedding_bytes = quantize_to_int8(embedding)
-
-                    conn.execute(
-                        text(
-                            "INSERT INTO vec_chunks (chunk_id, embedding, file_path) "
-                            "VALUES (:chunk_id, vec_int8(:embedding), :file_path)"
-                        ),
-                        {
-                            "chunk_id": new_chunk.id,
-                            "embedding": embedding_bytes,
-                            "file_path": rel_path,
-                        },
-                    )
-
+        except Exception as e:
+            self.db.rollback()
+            logger.warning(f"Knowledge: could not index {rel_path}: {e}")
+            # The old chunks stay (rolled back); the failure is recorded
+            try:
+                self._record(rel_path, size, mtime, 0, str(e) or type(e).__name__)
                 self.db.commit()
-                processed_files += 1
-
-            except Exception as e:
+            except Exception:
                 self.db.rollback()
-                print(f"Error processing file {rel_path}: {e}")
+            return str(e) or type(e).__name__
 
-        return processed_files
+    def _record(self, rel_path: str, size: int, mtime: float, chunks: int, error: str | None) -> None:
+        record = self.db.get(KnowledgeFile, rel_path) or KnowledgeFile(file_path=rel_path)
+        record.size, record.mtime, record.chunks, record.error = size, mtime, chunks, error
+        record.indexed_at = datetime.now(timezone.utc)
+        self.db.add(record)
+
+    def _delete_chunks(self, rel_path: str) -> int:
+        return delete_chunks(self.db, rel_path)
+
+    def _remove_missing(self, base_path: Path, sub_path: str | None) -> int:
+        """Removes files from the index that are no longer on disk (within
+        the scanned folder)."""
+        prefix = sub_path.strip("/") + "/" if sub_path else ""
+        known = {r.file_path for r in self.db.query(KnowledgeFile.file_path).all()}
+        known |= {c.file_path for c in self.db.query(ChunkModel.file_path).distinct().all()}
+        removed = 0
+        for rel_path in sorted(known):
+            if prefix and not rel_path.startswith(prefix):
+                continue
+            if (base_path / rel_path).is_file():
+                continue
+            forget_file(self.db, rel_path)
+            removed += 1
+        self.db.commit()
+        return removed

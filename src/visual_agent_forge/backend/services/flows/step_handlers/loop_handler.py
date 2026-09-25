@@ -4,7 +4,7 @@ Visual Agent Forge - Loop Step Handler
 Executes nested flow steps in a loop over an iterable target sequence.
 Supports sequential or parameter-controlled parallel execution via asyncio.Semaphore.
 
-License:        SPDX-License-Identifier: MIT
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 
@@ -13,14 +13,9 @@ from __future__ import annotations
 import ast
 import asyncio
 import json
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import (
-    generate_job_id,
-)
-from visual_agent_forge.backend.schemas.flows import FlowStep
 from visual_agent_forge.backend.services.flows.input_resolver_service import (
     InputResolverService,
 )
@@ -28,6 +23,12 @@ from visual_agent_forge.backend.services.flows.step_handlers.base import (
     BaseStepHandler,
     FlowExecutionContext,
 )
+from visual_agent_forge.backend.services.flows.step_handlers.step_runner import (
+    AwaitingInputError,
+    StepFailedError,
+    run_step_sequence,
+)
+from visual_agent_forge.schemas.flows import FlowStep, StepType
 
 if TYPE_CHECKING:
     from visual_agent_forge.backend.services.flows.step_handlers.dispatcher import (
@@ -39,12 +40,25 @@ class LoopStepHandler(BaseStepHandler):
     """
     Executes a LOOP step over an iterable sequence of items.
 
-    Features:
-    - Parallel execution control (concurrency parameter via asyncio.Semaphore).
-    - Isolated iteration state tracking to prevent race conditions during parallel execution.
-    - Support for inline sub-steps ('steps') or external flow references ('flow_ref').
-    - Output aggregation modes ('all' vs 'last_only').
-    - Automatic parsing and Jinja resolution of target iteration sequences.
+    - Each iteration runs the nested 'steps' in a child context:
+      path "<loop>[<i>].<sub_step>", session "<session>/<loop>_<i>", and a
+      variable scope with the item variable and a `loop` helper object.
+    - Iterations see the flow's results/inputs but cannot overwrite them.
+    - concurrency > 1 runs iterations in parallel (asyncio.Semaphore); if one
+      iteration fails, the remaining ones are cancelled (asyncio.TaskGroup).
+    - An iteration that reaches a HITL step waits; the other iterations
+      still run, then the loop (and the run) waits for input. On resume,
+      completed iterations are replayed from their stored results.
+    - output_mode 'all' returns the list of iteration results, 'last_only'
+      only the last one.
+    - on_error: 'fail' (default) stops the loop at the first failing
+      iteration (in parallel: the others are cancelled) and fails the run;
+      'continue' leaves failed iterations out of the results; 'collect'
+      puts {error, failed_step, item} in their place. The failed steps stay
+      visible in the run; a resumed loop retries them.
+    - flow_ref instead of steps: each iteration runs that flow (a `flow`
+      step), with the item as the input named like item_var plus the
+      loop's other inputs.
     """
 
     def __init__(
@@ -62,33 +76,134 @@ class LoopStepHandler(BaseStepHandler):
         context: FlowExecutionContext,
         resolved_inputs: dict[str, Any],
     ) -> Any:
-        # 1. Resolve raw collection expression from inputs or step attributes
+        items = self._resolve_items(step, context, resolved_inputs)
+        item_var = step.item_var or "item"
+        sub_steps: list[FlowStep] = step.steps or [self._flow_body(step, item_var, resolved_inputs)]
+        concurrency = step.concurrency or 1
+        total_items = len(items)
+        loop_path = context.path_for(step.id)
+
+        logger.info(
+            f"Executing loop step '{loop_path}' for {total_items} items "
+            f"(concurrency={concurrency}, item_var='{item_var}')..."
+        )
+
+        async def _execute_iteration(index: int, item_value: Any) -> Any:
+            iteration_inputs = {
+                **context.scope_inputs,
+                **resolved_inputs,
+                item_var: item_value,
+                "loop": {
+                    "index": index + 1,
+                    "index0": index,
+                    "total": total_items,
+                    "is_first": index == 0,
+                    "is_last": index == total_items - 1,
+                },
+            }
+            iter_context = context.child(
+                path_prefix=f"{loop_path}[{index}]",
+                session_id=f"{context.session_id}/{step.id}_{index}",
+                # Copy: iterations must not leak results into each other or
+                # into the parent scope.
+                scope_results=dict(context.scope_results),
+                scope_inputs=iteration_inputs,
+            )
+
+            try:
+                return await run_step_sequence(
+                    self.dispatcher, self.input_resolver, sub_steps, iter_context
+                )
+            except AwaitingInputError as exc:
+                # The other iterations keep working; the loop waits at the end.
+                waiting.append(exc)
+                return None
+            except StepFailedError as exc:
+                if step.on_error == "fail":
+                    raise
+                logger.warning(f"Loop '{loop_path}': iteration {index + 1} failed ({step.on_error}): {exc}")
+                failed[index] = {"error": str(exc.cause) or type(exc.cause).__name__,
+                                 "failed_step": exc.path, "item": item_value}
+                return None
+
+        waiting: list[AwaitingInputError] = []
+        failed: dict[int, dict[str, Any]] = {}
+
+        if concurrency > 1:
+            semaphore = asyncio.Semaphore(concurrency)
+
+            async def _bounded(index: int, item_value: Any) -> Any:
+                async with semaphore:
+                    return await _execute_iteration(index, item_value)
+
+            try:
+                async with asyncio.TaskGroup() as group:
+                    tasks = [
+                        group.create_task(_bounded(i, item))
+                        for i, item in enumerate(items)
+                    ]
+            except ExceptionGroup as eg:
+                # Surface the first real failure (StepFailedError with the
+                # innermost path) instead of an ExceptionGroup.
+                raise eg.exceptions[0] from None
+            results = [task.result() for task in tasks]
+        else:
+            results = [
+                await _execute_iteration(i, item) for i, item in enumerate(items)
+            ]
+
+        if waiting:
+            raise waiting[0]
+        if failed:
+            state = context.step_state(step)
+            state.inputs = {**(state.inputs or {}), "failed_iterations": len(failed), "on_error": step.on_error}
+            if step.on_error == "collect":
+                results = [failed.get(i, result) for i, result in enumerate(results)]
+            else:
+                results = [result for i, result in enumerate(results) if i not in failed]
+        if step.output_mode == "last_only":
+            return results[-1] if results else None
+        return results
+
+    @staticmethod
+    def _flow_body(step: FlowStep, item_var: str, resolved_inputs: dict[str, Any]) -> FlowStep:
+        """The loop body for `flow_ref`: one flow step that gets the item
+        (as input `item_var`) and the loop's other inputs."""
+        passed = {
+            name: f"{{{{ {name} }}}}"
+            for name in (item_var, *resolved_inputs)
+            if name not in ("items", "over", "loop_over")
+        }
+        return FlowStep(id=step.flow_ref or "flow", type=StepType.FLOW, flow_ref=step.flow_ref, inputs=passed)
+
+    def _resolve_items(
+        self,
+        step: FlowStep,
+        context: FlowExecutionContext,
+        resolved_inputs: dict[str, Any],
+    ) -> list[Any]:
+        """Resolves the iteration target (from inputs or the step's
+        loop_over/over/items field) into a list."""
         raw_items = (
             resolved_inputs.get("items")
             or resolved_inputs.get("over")
             or resolved_inputs.get("loop_over")
         )
         if raw_items is None:
-            raw_items = (
-                getattr(step, "items", None)
-                or getattr(step, "over", None)
-                or getattr(step, "loop_over", None)
-            )
+            raw_items = step.loop_over or step.over or step.items
 
         if raw_items is None:
             logger.warning(f"Loop step '{step.id}' received no items to iterate over.")
             return []
 
-        # Evaluate Jinja template expression if target is a raw template string (e.g. "{{ steps.generate_topics }}")
+        # Evaluate Jinja expressions such as "{{ steps.generate_topics }}"
         if isinstance(raw_items, str) and "{{" in raw_items:
-            jinja_context = {
-                "steps": context.tracker.step_results,
-                "inputs": context.tracker.initial_inputs,
-                **context.tracker.initial_inputs,
-            }
-            raw_items = self.input_resolver._resolve_value(raw_items, jinja_context)
+            jinja_context = self.input_resolver.build_context(
+                context.scope_results, context.scope_inputs
+            )
+            raw_items = self.input_resolver.resolve_value(raw_items, jinja_context, "over")
 
-        # Safely parse stringified lists rendered by Jinja templates (e.g. "['a', 'b']")
+        # Parse stringified lists rendered by Jinja (e.g. "['a', 'b']")
         if isinstance(raw_items, str):
             cleaned = raw_items.strip()
             if cleaned.startswith("[") and cleaned.endswith("]"):
@@ -100,106 +215,4 @@ class LoopStepHandler(BaseStepHandler):
                     except Exception:
                         pass
 
-        # Ensure items is an iterable list
-        items: list[Any] = raw_items if isinstance(raw_items, list) else [raw_items]
-
-        item_var: str = getattr(step, "item_var", None) or "item"
-        concurrency: int = getattr(step, "concurrency", 1) or 1
-        output_mode: str = getattr(step, "output_mode", "all") or "all"
-        sub_steps: list[FlowStep] = getattr(step, "steps", None) or []
-
-        if not sub_steps:
-            logger.warning(f"Loop step '{step.id}' has no inner 'steps' defined.")
-            return []
-
-        total_items = len(items)
-        logger.info(
-            f"Executing Loop Step '{step.id}' for {total_items} items "
-            f"(concurrency={concurrency}, item_var='{item_var}')..."
-        )
-
-        # 2. Sub-Routine: Single Iteration Execution
-        async def _execute_iteration(index: int, item_value: Any) -> Any:
-            # Build iteration-local variable scope
-            loop_context = {
-                "index": index + 1,
-                "index0": index,
-                "total": total_items,
-                "is_first": index == 0,
-                "is_last": index == total_items - 1,
-            }
-
-            iteration_inputs = {
-                **resolved_inputs,
-                item_var: item_value,
-                "loop": loop_context,
-            }
-
-            # Create an isolated step_results scope for this iteration
-            iteration_step_results = dict(context.tracker.step_results)
-
-            # Pre-generate or map step_job_ids for sub-steps in this iteration
-            iteration_job_ids = dict(context.tracker.step_job_ids)
-            for sub in sub_steps:
-                iteration_job_ids[sub.id] = (
-                    f"{context.tracker.step_job_ids.get(step.id, generate_job_id())}_iter_{index}_{sub.id}"
-                )
-
-            # Dynamically instantiate tracker class to prevent circular import
-            tracker_cls = type(context.tracker)
-            iter_tracker = tracker_cls(
-                session_id=f"{context.tracker.session_id}/loop_{index}",
-                execution_id=context.tracker.execution_id,
-                flow_id=context.tracker.flow_id,
-                initial_inputs=iteration_inputs,
-                step_results=iteration_step_results,
-                step_job_ids=iteration_job_ids,
-                current_step_index=0,
-            )
-
-            iter_context = replace(context, tracker=iter_tracker)
-
-            last_sub_result: Any = None
-            for sub_idx, sub_step in enumerate(sub_steps):
-                # Resolve sub-step inputs using iteration scope
-                sub_resolved_inputs = self.input_resolver.resolve_step_inputs(
-                    step=sub_step,
-                    step_results=iteration_step_results,
-                    initial_inputs=iteration_inputs,
-                )
-
-                # Dispatch sub-step via central dispatcher
-                last_sub_result = await self.dispatcher.dispatch(
-                    step=sub_step,
-                    step_index=sub_idx,
-                    context=iter_context,
-                    resolved_inputs=sub_resolved_inputs,
-                )
-
-                # Update iteration step results for subsequent sub-steps in same iteration
-                iteration_step_results[sub_step.id] = last_sub_result
-
-            return last_sub_result
-
-        # 3. Execution Strategy (Sequential vs Parallel)
-        results: list[Any] = []
-
-        if concurrency > 1:
-            semaphore = asyncio.Semaphore(concurrency)
-
-            async def _sem_iteration(idx: int, item_val: Any) -> Any:
-                async with semaphore:
-                    return await _execute_iteration(idx, item_val)
-
-            tasks = [_sem_iteration(i, item) for i, item in enumerate(items)]
-            results = list(await asyncio.gather(*tasks))
-        else:
-            # Sequential execution (concurrency == 1)
-            for i, item in enumerate(items):
-                res = await _execute_iteration(i, item)
-                results.append(res)
-
-        # 4. Result Formatting
-        if output_mode == "last_only":
-            return results[-1] if results else None
-        return results
+        return raw_items if isinstance(raw_items, list) else [raw_items]

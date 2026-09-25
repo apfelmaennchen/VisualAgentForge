@@ -1,0 +1,263 @@
+# Flows
+
+**A flow is a repeatable process in a Markdown file: it fixes the order of
+the work, agents think and act inside the steps, and people step in where
+you want them to.**
+
+![A flow run waiting at a review step](../img/flow-review.png)
+
+```yaml
+---
+name: Research with review
+inputs:
+  - name: topic
+    label: Topic
+steps:
+  - id: draft
+    type: agent
+    agent_id: default_agent
+    task_id: websearch_task
+    inputs:
+      topic: "{{ inputs.topic }}"
+  - id: review
+    type: hitl
+    message: "Please review the research on **{{ inputs.topic }}**."
+    show: "{{ steps.draft }}"
+    form:
+      - name: decision
+        type: choice
+        options: [approve, rework]
+  - id: route
+    type: condition
+    condition: "steps.review.decision == 'approve'"
+    then:
+      - id: summarize
+        type: agent
+        agent_id: default_agent
+        task_id: summarize_task
+        inputs:
+          research_data: "{{ steps.draft }}"
+---
+Documentation of the flow (Markdown), and inline Python scripts.
+```
+
+## When to use a flow (and when a chat)
+
+- **Flow:** the same work again and again, in a known order, with results
+  you want to compare and trace: weekly reports, invoice processing,
+  research briefs, anything you want to run from cron.
+- **Chat:** exploring, one-off questions, work whose steps you don't know
+  yet. A good chat often becomes a flow later.
+
+## Walkthrough
+
+1. **Flows › Run**, pick *Research with review*, fill in *Topic* in the start
+   form and press ▶.
+2. The *draft* card runs: you see the agent's thinking and tool calls live.
+3. The run stops at *review*: read the draft, choose *approve* or *rework*,
+   *Submit*.
+4. *route* runs the `then` or the `else` branch depending on your answer.
+5. Every run is kept: pick an earlier run in the *Run* selector, restart it
+   from any top-level step, or run it again in the same session.
+
+To change a flow, switch to **Edit**: one card per step, and the file view in
+the inspector (the two stay in sync, comments are kept). Or edit the `.md`
+file in any editor — it's the same file.
+
+## Steps
+
+| Type | What it does | Result (`{{ steps.<id> }}`) |
+|---|---|---|
+| `agent` | Runs an agent with a task; `inputs` fill the task's variables | The agent's answer (text, or an object if the task has an output schema) |
+| `script` | Runs an inline Python function (in the flow file) or a CLI command | The function's return value / the command's output |
+| `flow` | Runs another flow of the project (a sub-flow) as one step | The sub-flow's `output`, or its last result |
+| `loop` | Runs its `steps` (or a sub-flow) for every item of a list | A list of the iteration results (`output_mode: last_only`: only the last) |
+| `condition` | Runs `then` or `else` depending on an expression | The result of the branch that ran |
+| `hitl` | Waits for a person: shows `message` and `show`, asks the `form` | A dict of the answered fields |
+
+### Fields
+
+| Field | Steps | Meaning |
+|---|---|---|
+| `id` | all | Unique name; later steps use the result as `{{ steps.<id> }}` |
+| `name` | all | Optional label in the UI |
+| `inputs` | agent, script, flow, loop | Values for the task variables / function parameters; templates allowed |
+| `agent_id`, `task_id` | agent | File names in `agents/` and `tasks/` (without `.md`; files in sub-folders are not used). A task can also be tried in the chat: 📋 in the Workbench |
+| `session_history` | agent | `true`: the agent sees the session's chat history. Default: the flow's `session_history`, which defaults to `false` (every step isolated) |
+| `script` | script | Name of an inline function (a ```` ```python #name ```` block in the flow file) or a command |
+| `execution_mode` | script | `auto` (default), `python` or `cli` |
+| `timeout` | script | Seconds |
+| `over` (or `loop_over`, `items`) | loop | The list to iterate, e.g. `"{{ steps.topics }}"` or `"{{ inputs.brands }}"` |
+| `item_var` | loop | Name of the current item (default `item`); `loop.index` is available too |
+| `concurrency` | loop | Parallel iterations (default 1); useful up to Ollama's `OLLAMA_NUM_PARALLEL` |
+| `output_mode` | loop | `all` (default) or `last_only` |
+| `on_error` | loop | `fail` (default): a failed iteration fails the loop · `continue`: skip failed iterations (the result lists only the others) · `collect`: keep their place with `{error, failed_step, item}` |
+| `flow_ref` | flow, loop | Id of a flow in `flows/` (file name without `.md`). In a loop: runs once per item instead of nested `steps` |
+| `condition` | condition | Expression on earlier results, e.g. `steps.classify.category == 'invoice'` (`{{ }}` optional) |
+| `then`, `else` | condition | Steps of the two branches (one may be omitted) |
+| `message`, `show`, `form` | hitl | Text for the reviewer (Markdown, templates), what to review, the fields to fill in |
+
+### Scripts (`script`)
+
+`script` names, in this order (`execution_mode: python` stops after 2,
+`cli` starts at 3):
+
+1. a function in a ```` ```python ```` block of the flow file: `inputs` are
+   its arguments, its return value is the result (anything JSON cannot hold,
+   e.g. a date, becomes text; `async def` works too);
+2. `scripts/<name>.py`: its function `<name>` or `main`, with the inputs it
+   accepts;
+3. a command: a file in `scripts/` or a program on the PATH, with arguments
+   if you like (`pandoc --version`). The input `args` adds arguments, the
+   other inputs become environment variables (`topic` → `$TOPIC`, never
+   replacing one that is set, e.g. `PATH`). Its output is the result
+   (parsed if it is JSON).
+
+Each script runs in a process of its own, in the project folder, with the
+project's `.env` (e.g. an API key a script needs) but not VAF's own
+settings. `print()` output does not end up in the result; if the script
+fails, its last lines are shown with the error, which names the line
+(`in parse, line 3 of the code block`). After `timeout` (default 120 s)
+the script is stopped, with any processes it started; so is a script whose
+run is cancelled. A subprocess is not a sandbox: scripts run with your
+rights, like anything else in the project.
+
+### Sub-flows (`flow`)
+
+A `flow` step runs another flow of the project with its own steps, in the
+same run and session. `inputs` fill the sub-flow's declared inputs (checked
+like a start form: types, required fields, defaults); its `output` (or its
+last result) is the step result. In the run view its steps appear inside the
+step's card; restart works from top-level steps, like in loops.
+
+```yaml
+- id: offer
+  type: flow
+  flow_ref: write_offer
+  inputs:
+    customer: "{{ inputs.customer }}"
+```
+
+A loop with `flow_ref` and no `steps` runs the sub-flow once per item; the
+item is passed as the input named like `item_var`, plus the loop's other
+`inputs`. A flow cannot run itself (directly or through others), and
+sub-flows nest at most 5 levels. The consistency check reports unknown
+flows, unmapped required inputs and inputs the sub-flow does not declare.
+
+### Errors in loops (`on_error`)
+
+By default one failed iteration fails the loop (and the run). With
+`on_error: continue` the failed iterations are left out of the result, with
+`collect` they keep their place as `{error, failed_step, item}`, so a later
+step can report or retry them. Either way the loop's step state lists them
+under `failed_iterations`, and the log has a warning per failure.
+
+### Templates
+
+Values in `inputs`, `over`, `condition`, `message` and `show` are Jinja
+templates:
+
+- `{{ inputs.topic }}` — a flow input
+- `{{ steps.draft }}`, `{{ steps.classify.category }}` — results of earlier steps
+- `{{ topic }}`, `{{ loop.index }}` — inside a loop: the current item and index
+
+A value that is only one expression keeps its type: `"{{ steps.topics }}"`
+is a list, not the text of a list. Unknown names are errors (no silent empty
+strings), and the consistency check finds most of them before a run starts.
+
+## Inputs
+
+A flow can **declare its inputs**. Then the run view shows a typed start
+form, `vaf flow run` checks `-i` values, and the consistency check compares
+the steps with the declaration.
+
+```yaml
+inputs:
+  - name: brands
+    type: list
+    label: Brands
+    description: One brand per line
+  - name: depth
+    type: number
+    default: 2
+    required: false
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | Used as `{{ inputs.<name> }}` |
+| `type` | `text` (default), `textarea`, `number`, `bool`, `choice` (with `options`), `list` (one item per line, commas or a JSON array) |
+| `label`, `description` | Shown in the start form |
+| `default` | Used when the field is left empty |
+| `required` | Default `true` (a `bool` is never empty) |
+
+When a run starts, values are converted to their type, defaults applied, and
+missing or unknown inputs refused — nothing runs with bad inputs. The check
+reports a step that uses an undeclared input as an error, and a declared
+input that no step uses as a warning.
+
+Flows without `inputs:` still work: the run view offers the names the steps
+use in a free-form editor. In the editor, **Flow inputs › Declare from
+steps** writes the declaration for you (an input a loop iterates over
+becomes a `list`).
+
+## Review steps (`hitl`)
+
+The run stops with status `awaiting_input` until someone answers in the run
+view (also for runs started with `vaf`). The form uses the same field types
+as inputs; defaults may be templates, e.g. `default: "{{ steps.draft }}"` to
+let the reviewer edit a draft. A `hitl` step without `form` is a simple
+*Continue* gate.
+
+## The result (`output`)
+
+When a run finishes, its result opens in the inspector column: Markdown as
+text, a list of records as a table, other data as JSON, with copy, download
+and *Open session in the Workbench* to continue in the chat; below it the
+results of all steps. A failed run shows its error there and *Retry at this
+step*. The **Result** button in the status line brings it back; if the
+inspector holds a file you opened, it is not replaced and the button
+pulses instead. Selecting a flow or run without a result (no run yet, or
+one still running or waiting) takes the previous result out of the
+inspector, so it never shows another run's result.
+
+Which value is the result:
+
+```yaml
+output: report                       # the result of the top-level step 'report'
+output: "{{ steps.report.text }}"   # or an expression on the step results
+```
+
+Without `output`, it is the result of the last top-level step that produced
+one; review steps do not count (their result is the decision), a condition
+step does (its result is that of the branch that ran). Declare `output`
+when the last step is not the result, e.g. when it only sends the report by
+mail. The consistency check reports an `output` that names an unknown step.
+`vaf flow run` prints the result, `--json` has it as `output`.
+
+## Runs, sessions and control
+
+- **Where you left off:** *Flows* opens the flow and run you had open last
+  (per project and browser); a deleted run falls back to the flow's latest.
+- **Session:** runs happen in a session (a work folder and a chat history).
+  By default every run gets a new one; pick or name a session to let runs
+  build on each other (and on the chat, if `session_history` is on). The
+  chat shows a flow's agent steps live when you open its session.
+- **Pause / step mode:** pause after the current step, or after every step.
+- **Restart from a step:** earlier results are kept, later steps run again.
+- **Consistency check:** runs before every start and in the editor; errors
+  block the start (you can start anyway).
+- **Approvals:** a tool that needs approval (sending mail, …) shows an
+  approval card on the step; see [tools](tools.md#approvals).
+- **From cron:** [`vaf flow run`](../reference/cli.md).
+
+## Under the hood
+
+- Schemas: `src/visual_agent_forge/schemas/flows.py` (definitions, inputs,
+  `validate_form_values`) and `flow_runs.py` (run state, stream events).
+- Engine: `backend/services/flows/` — `flow_executor_service.py`, one handler
+  per step type in `step_handlers/`, `flow_run_manager.py` (start, resume,
+  restart, input, persistence), `flow_check_service.py`.
+- UI: `frontend/components/flow_ui/` — run view (`flow_ui.py`, `step_card.py`),
+  editor (`flow_editor.py`, `flow_editor_model.py`).
+- Plans: [`docs/plans/flows_roadmap.md`](../plans/flows_roadmap.md).

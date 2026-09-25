@@ -1,90 +1,140 @@
-# This is a prototype / proof of concept, not yet fully implemented
-# key/value pairs are stored per session
-from typing import Annotated, Any
+"""
+Visual Agent Forge - Memory Tools
+=================================
+Let agents remember facts (key/value) beyond a conversation: kept for the
+project, so every later session knows them (the user's name, preferences,
+lasting decisions). A fact is shared by all agents, or private to the
+storing agent. What was said in a conversation is in its session history
+(session_history tools), not here. The user can have a fact forgotten
+(memory_delete_fact). Facts stored per session before are still read in
+their session (and a sub-agent's in its caller's).
+
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Annotated, Any, TypeVar
 
 from pydantic import Field
 
 from visual_agent_forge.backend.core.database import get_session_by_path
+from visual_agent_forge.backend.forge.tools.path_resolver import file_session_id
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.memory_service import MemoryService
+from visual_agent_forge.backend.services import memory_service
+from visual_agent_forge.backend.services.memory_service import PROJECT, SHARED
+
+MAX_KEY_CHARS = 200
+MAX_VALUE_CHARS = 20_000
+
+T = TypeVar("T")
 
 
-def _get_memory_service(project: ProjectContext) -> MemoryService:
-    """Helper to instantiate MemoryService from the active project context."""
-    db_path = project.db_path
-    if not db_path:
-        raise ValueError("No 'db_path' found in active project context.")
-
-    db_session = get_session_by_path(db_path)
-    return MemoryService(db_session=db_session)
-
-@ollama_tool(
-    name="memory_store_fact",
-    description="Store an important fact or preference in memory.",
-)
-def memory_store_fact(
-        _project: ProjectContext,
-        key: Annotated[str, Field(description="A short descriptive key.")],
-        value: Annotated[str, Field(description="The information to remember.")],
-        is_private: Annotated[
-            bool, Field(description="If true, only this agent can see the fact. Default false (shared).")] = False,
-        _session_id: str = "default_session",
-        _agent_id: str = "shared",
-) -> str:
+def _with_memory(project: ProjectContext, action: Callable[[Any], T]) -> T:
+    """Runs `action` with its own DB session (closed afterwards)."""
+    db = get_session_by_path(project.db_path)
     try:
-        service = _get_memory_service(_project)
-        target_agent = _agent_id if is_private else "shared"
+        return action(db)
+    finally:
+        db.close()
 
-        service.store_fact(
-            session_id=_session_id,
-            key=key,
-            value=value,
-            agent_id=target_agent
-        )
-        scope_str = "private" if is_private else "shared"
-        return f"Successfully stored '{key}' in {scope_str} memory."
-    except Exception as e:
-        return f"Failed to store memory: {e!s}"
+
+def _clean_key(key: str) -> str:
+    value = str(key or "").strip()
+    if not value:
+        raise ValueError("The key must not be empty.")
+    if len(value) > MAX_KEY_CHARS:
+        raise ValueError(f"The key is longer than {MAX_KEY_CHARS} characters.")
+    return value
+
 
 @ollama_tool(
-    name="memory_retrieve_fact",
+    category=ToolCategory.AGENT,
+    name="memory_store_fact",
     description=(
-            "Retrieve a specific fact from your memory using its key. "
-            "If you cannot remember a key, use the 'memory_list_keys' tool to see all stored keys."
+        "Remembers a fact under a short key, for all later conversations too (the user's name, "
+        "preferences, lasting decisions); overwrites the old value. Shared facts are visible to "
+        "all agents, private ones only to you. Never store passwords or other secrets."
     ),
 )
-
-# TODO Add agent_id to retrieve private and shared facts
-def memory_retrieve_fact(
-        _project: ProjectContext,
-        key: Annotated[str, Field(description="The key of the memory to retrieve.")],
-        _session_id: str = "default_session",
+def memory_store_fact(
+    _project: ProjectContext,
+    key: Annotated[str, Field(description="Short descriptive key, e.g. 'customer_name'")],
+    value: Annotated[str, Field(description="The information to remember")],
+    is_private: Annotated[
+        bool, Field(default=False, description="True: only you can read it; default shared")
+    ] = False,
+    _session_id: str = "default_session",
+    _agent_id: str = SHARED,
 ) -> str:
-    try:
-        service = _get_memory_service(_project)
-        val = service.retrieve_fact(session_id=_session_id, key=key)
-        if val is None:
-            return f"No memory found for key '{key}'."
-        return str(val)
-    except Exception as e:
-        return f"Failed to retrieve memory: {e!s}"
+    clean_key = _clean_key(key)
+    text = str(value)
+    if len(text) > MAX_VALUE_CHARS:
+        raise ValueError(f"The value is longer than {MAX_VALUE_CHARS:,} characters; store a summary instead.")
+    owner = _agent_id if is_private and _agent_id else SHARED
+    _with_memory(_project, lambda db: memory_service.store_fact(db, PROJECT, clean_key, text, agent_id=owner))
+    return f"Stored '{clean_key}' ({'private' if owner != SHARED else 'shared'})."
 
 
-# TODO Make sure that without agent_id only shared keys are returned
 @ollama_tool(
+    category=ToolCategory.AGENT,
+    name="memory_retrieve_fact",
+    description=(
+        "Reads a remembered fact by its key (your private value first, then the shared one). "
+        "Use memory_list_keys if you do not know the key."
+    ),
+)
+def memory_retrieve_fact(
+    _project: ProjectContext,
+    key: Annotated[str, Field(description="Key of the fact")],
+    _session_id: str = "default_session",
+    _agent_id: str = SHARED,
+) -> str:
+    clean_key = _clean_key(key)
+    session = file_session_id(_session_id)
+    value = _with_memory(_project, lambda db: memory_service.retrieve_fact(db, session, clean_key, agent_id=_agent_id))
+    if value is None:
+        return f"Nothing stored under '{clean_key}'. Use memory_list_keys to see the stored keys."
+    return value
+
+
+@ollama_tool(
+    category=ToolCategory.AGENT,
     name="memory_list_keys",
-    description="List all available keys in your memory so you know what you have stored.",
+    description="Lists the keys of all facts you can read (shared and your private ones).",
 )
 def memory_list_keys(
-        _project: ProjectContext,
-        _session_id: str = "default_session",
+    _project: ProjectContext,
+    _session_id: str = "default_session",
+    _agent_id: str = SHARED,
 ) -> str:
-    try:
-        service = _get_memory_service(_project)
-        keys = service.list_keys(session_id=_session_id)
-        if not keys:
-            return "Memory is currently empty."
-        return f"Stored keys: {', '.join(keys)}"
-    except Exception as e:
-        return f"Failed to list memory keys: {e!s}"
+    session = file_session_id(_session_id)
+    keys = _with_memory(_project, lambda db: memory_service.list_keys(db, session, agent_id=_agent_id))
+    if not keys:
+        return "No facts stored yet."
+    return "Stored keys: " + ", ".join(f"{k} (private)" if private else k for k, private, _ in keys)
+
+
+@ollama_tool(
+    category=ToolCategory.AGENT,
+    name="memory_delete_fact",
+    description=(
+        "Forgets a remembered fact, e.g. when the user asks you to forget something."
+    ),
+)
+def memory_delete_fact(
+    _project: ProjectContext,
+    key: Annotated[str, Field(description="Key of the fact to forget")],
+    _session_id: str = "default_session",
+    _agent_id: str = SHARED,
+) -> str:
+    clean_key = _clean_key(key)
+    session = file_session_id(_session_id)
+    removed = _with_memory(_project, lambda db: memory_service.delete_fact(db, session, clean_key, agent_id=_agent_id))
+    if not removed:
+        return f"Nothing stored under '{clean_key}'. Use memory_list_keys to see the stored keys."
+    return f"Forgot '{clean_key}'."

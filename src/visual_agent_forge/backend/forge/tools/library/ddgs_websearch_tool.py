@@ -1,33 +1,47 @@
+"""
+Visual Agent Forge - Web Search Tool
+====================================
+Searches the public web with DuckDuckGo (no API key needed).
+
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
 from typing import Annotated
 
 from ddgs import DDGS
 from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
+
+MAX_RESULTS = 10
 
 
 @ollama_tool(
-    name="websearch", 
+    category=ToolCategory.WEB,
+    name="websearch",
     description=(
-        "Search the public internet for external information, real-time news, current weather, "
-        "or external library docs. Do NOT use this for internal project documentation — "
-        "use knowledge_search instead."
-    )
+        "Searches the public internet (DuckDuckGo) for current or external information: "
+        "news, facts, companies, documentation. Returns links with title and snippet; read "
+        "a page with scrape_website. For the project's own documents use knowledge_search."
+    ),
 )
 def websearch(
-    query: Annotated[str, Field(description="The search query keywords to look up on DuckDuckGo.")],
-    max_results: Annotated[int, Field(default=4000, description="Maximum number of search results")] = 4
+    query: Annotated[str, Field(description="Search terms")],
+    max_results: Annotated[int, Field(default=4, description=f"Number of results (1-{MAX_RESULTS})")] = 4,
 ) -> str:
-    try:
-        with DDGS() as ddgs:
-            results = list(ddgs.text(query, max_results=max_results))
-        if not results:
-            return "No web search results found for this query."
-        
-        formatted_results = []
-        for i, res in enumerate(results, 1):
-            formatted_results.append(f"[{i}] Source: {res.get('href')}\nTitle: {res.get('title')}\nSnippet: {res.get('body')}\n")
-        return "\n".join(formatted_results)
-
-    except Exception as e:
-        return f"Search execution failed: {e!s}"
+    text = str(query or "").strip()
+    if not text:
+        raise ValueError("The search query is empty.")
+    count = min(max(int(max_results or 4), 1), MAX_RESULTS)
+    with DDGS() as ddgs:
+        results = list(ddgs.text(text, max_results=count) or [])
+    if not results:
+        return f"No web results for '{text}'."
+    return "\n".join(
+        f"[{i}] Source: {r.get('href')}\nTitle: {r.get('title')}\nSnippet: {r.get('body')}\n"
+        for i, r in enumerate(results[:count], 1)
+    )

@@ -1,3 +1,11 @@
+"""
+Visual Agent Forge - Chat File Staging
+======================================
+Files attached in the chat: uploaded to the session's work folder at once,
+shown as chips, and named in the message that is sent, so the agent knows
+they are there. Tools find them by file name in the session's folder.
+"""
+
 from typing import Any
 
 import httpx
@@ -61,13 +69,10 @@ class FileStaging:
                 ui.notify(f"⚠️ Upload error: {err}", color="negative")
                 return
 
-            server_path = (
-                result.get("path") or result.get("file_path")
-                if isinstance(result, dict)
-                else None
-            ) or f"{session_id}/{filename}"
-
-            self.staged_files.append({"name": filename, "path": server_path})
+            # The name the server stored the file under (it keeps the base name only)
+            stored = (result or {}).get("filename") or filename
+            self.staged_files = [f for f in self.staged_files if f["name"] != stored]  # uploaded again: replaced
+            self.staged_files.append({"name": stored})
             self.refresh_chips()
             ui.notify(f"File uploaded: {filename}", color="positive")
 
@@ -80,12 +85,8 @@ class FileStaging:
         full_content = prompt_text.strip() if prompt_text else ""
 
         if self.staged_files:
-            file_info_lines = [
-                f.get("path") or f"{session_id}/{f['name']}"
-                for f in self.staged_files
-            ]
-            file_msg = "Uploaded files to workbench:\n" + "\n".join(
-                file_info_lines
+            file_msg = "Files uploaded to your work folder:\n" + "\n".join(
+                f["name"] for f in self.staged_files
             )
             full_content = (
                 f"{full_content}\n\n[{file_msg}]"

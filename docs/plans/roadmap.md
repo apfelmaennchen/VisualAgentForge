@@ -1,0 +1,411 @@
+# Visual Agent Forge Roadmap
+
+> Status: draft · Last update: 2026-09-24
+
+This is the project-level plan. It groups the open work into workstreams and
+suggests an order. Detailed plans live in their own files:
+
+- Flows: [`flows_roadmap.md`](flows_roadmap.md)
+
+---
+
+## 1. Positioning (why the order below)
+
+VAF is a **local-first, git-ops agent workbench** for people and small teams
+who do repeatable knowledge work (research, proposals, reports, document and
+mail processing) and cannot or do not want to send client data to the cloud.
+
+| | Open WebUI | crewAI | OpenClaw | **Visual Agent Forge** |
+|---|---|---|---|---|
+| Built for | Chatting with models, alone or as a team | Python developers | Individuals, always-on assistant | Freelancers and small teams |
+| Work is defined in | Chats, prompts, plugins | Code | Chat + skills; the agent decides | `.md` files (agents, tasks, skills, flows) + UI |
+| Control | The user, message by message | Code | Autonomous | Explicit flows; agents act inside the steps |
+| Knowledge | Built-in RAG, documents per chat or collection | Bring your own | Memory files | Built-in RAG over git-tracked folders |
+| Traceability | Chat history | Limited | Limited | **Audit trail: file versions → knowledge → tools → output** |
+
+Open WebUI is what most Ollama users already know: the better chat app
+(model switching per message, regenerate/branch, users and roles, voice,
+images). VAF does not compete there; it puts the models to work. Switching
+models in VAF means switching agents, which is quick. The chat gaps that
+matter for long work are in D2 (searching and compressing long histories).
+
+What is already there and sets VAF apart:
+
+- Everything is a file: agents, tasks, skills (`SKILL.md`), flows, knowledge
+  folders. The UI edits those files and keeps comments and formatting.
+- "Batteries included": 39 LLM-callable tools (mail, spreadsheets, PDF, OCR,
+  web, OSM, generic API, knowledge search, memory, skills, sub-agents).
+- Per-agent limits for tools and skills, per-step model choice, structured
+  output (JSON schema).
+- Sub-agents as a tool, so the LLM controls its own context (e.g. image
+  analysis via OCR, sub-agent or both, steered by a domain skill).
+- RAG: markitdown → custom chunker → sqlite-vec, hybrid search (vector +
+  full text) scoped to sub-folders.
+- Flows with run state, pause/resume/restart, a card editor and a consistency
+  check before any LLM time is spent.
+
+The gaps were less about features than about **operating and trusting** the
+system: HITL, scheduled runs, an overview of what ran, a UI for the
+knowledge base, and a consistent, reviewed code base. ✅ All of these are
+done; what is left for trust is the full audit trail (F).
+
+---
+
+## 2. Decisions
+
+- **Installation via uv.** Prerequisites are uv and Ollama;
+  `uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git`
+  installs the `visual-agent-forge` command (developers: clone + `uv sync`).
+  A packaged installer is not planned for now.
+- **No built-in scheduler.** Scheduled work runs through a CLI that cron,
+  systemd timers or the Windows Task Scheduler call (workstream C).
+- **Files remain the source of truth**; the database holds runtime state
+  (sessions, jobs, runs, knowledge index) only.
+
+---
+
+## 3. Workstreams
+
+### A. Flows: control flow and HITL
+
+Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
+
+1. ✅ **Condition and HITL steps**, strict native input resolver, replay of
+   completed steps on resume.
+2. ✅ **M2 rest:** declared flow `inputs:` with a start form, sub-flow node,
+   loop error policy (`on_error`).
+3. **M3 rest:** edit inputs & retry, skip with manual result. (✅ Approval
+   gate per tool is done, see B.)
+4. **M5 Dynamic sub-flows** (later).
+
+### B. Tool review and hardening — done
+
+All 36 tools, `path_resolver`, the tool decorator and executor were reviewed
+for path safety, robustness, English comments and tests (tests/test_tool_*.py,
+test_path_resolver.py). Rules every tool now follows:
+
+- Files only through `path_resolver`: reads from the session hierarchy or
+  the knowledge folder, new files in the session folder, shared files are
+  copied on write, no absolute server paths in tool output.
+- Errors are raised (the executor flags them); arguments are validated and
+  converted; `_` context parameters cannot be set by the LLM.
+- A registry test fails for any new tool with a file-like parameter until
+  its path rules are tested.
+
+Security fixes found on the way: secrets via `generic_api_request` (now
+host-bound through `<VAR>_HOSTS`), arbitrary files as mail attachments,
+IMAP ID ranges (`1:*`), skill limits only in the prompt, cross-session
+reads in PDF/OCR/sub-agent tools, agent/task ids with `../`, web tools
+reaching localhost and the local network (now public hosts only, checked on
+every redirect; a project allows local services with
+`ALLOW_PRIVATE_HOSTS=<host>`), project slugs with `../`, an unauthenticated
+project list and `.env` values in `/projects/resolve`.
+
+Follow-ups:
+
+1. `docs/developer/writing-tools.md` describing these rules.
+2. ✅ Knowledge search quality: the full-text part searched the whole query
+   as one phrase and kept arbitrary matches; now significant words (OR,
+   BM25), best matches first, a larger candidate pool for RRF.
+3. Verify the OSM tools against the live services (Nominatim, FOSSGIS
+   routing); the sandbox could not reach them.
+4. ✅ Approval gate for sensitive tools: `@ollama_tool(requires_approval=...)`,
+   per-agent `approval_required` / `auto_approve`, waiting in the job worker,
+   approval card in chat and flow run view, decision kept in the history.
+
+### C. CLI for headless runs — done (first version)
+
+`vaf` (src/visual_agent_forge/cli.py): `projects`, `flow list/check/run/runs`,
+`knowledge reindex`; exit codes 0/1/2/3/4, `--json`, lock per flow + session,
+approvals asked in the terminal or rejected when unattended. Open: `job run`
+(single agent/task), live progress of CLI runs in the UI (another process).
+
+Original plan:
+
+A `vaf` command next to the app, so cron and scripts can use VAF without the
+UI and without a scheduler of our own.
+
+```text
+vaf flow run <flow> [--project P] [--session S] [--input key=value ...] [--inputs-file f.json]
+vaf flow check <flow> [--project P]
+vaf flow runs [--project P] [--status failed]
+vaf job run --agent A --task T [--input key=value ...]
+vaf knowledge reindex [--project P] [--folder F]
+```
+
+- Runs **in-process** (same executor, same SQLite), so CLI runs show up in the
+  UI and the dashboard like any other run. SQLite in WAL mode for the
+  UI + CLI in parallel.
+- Runs the consistency check first; exit codes for cron (`0` ok, `1` failed,
+  `2` check failed, `3` waiting for input).
+- A lock per flow + session prevents overlapping cron runs.
+- A run that reaches a HITL step stops in `awaiting_input` and is continued
+  in the UI (depends on A/M3).
+- Output as a readable run report (text/Markdown) or `--json`.
+
+### D. UI
+
+1. ✅ **Dashboard:** one page for what is running, what ran and what waits
+   (`GET /api/v1/dashboard`, `frontend/components/dashboard.py`):
+   - ✅ Recent flow runs and chat jobs (also from the CLI) with status,
+     progress, duration and error, filterable, opening the run or chat.
+   - ✅ Review steps and tool approvals waiting for a person, with a badge
+     in the sidebar.
+   - ✅ Failed flow runs: retry at the failed step (resume).
+   - ✅ Tokens and time per agent / model from the turn telemetry.
+   - ✅ Log view (Activity | Log) of `~/VisualAgentForge/log/vaf.log`; the
+     dashboard is an icon beside the project selector.
+   - Open: live progress of CLI runs (another process), cost per flow run,
+     charts over time, approve/reject directly in the dashboard.
+2. ✅ **Knowledge UI** for the RAG system (`frontend/components/knowledge_ui.py`,
+   [concepts/knowledge.md](../concepts/knowledge.md)):
+   - ✅ Files per folder with index status (indexed, changed, not indexed,
+     failed, not supported, deleted), chunks and last indexing; *Update
+     index* (incremental, removes deleted files) and *Rebuild* per folder
+     with progress.
+   - ✅ Search playground: the tools' hybrid search with the vector and
+     full-text rank and the RRF score per hit, opening the chunk.
+   - ✅ Chunk viewer per file in the inspector column.
+   - ✅ Upload and delete files, new/delete folder in the folder selector.
+   - Open: moving/renaming files, chunk settings per project, detecting an index
+     built with another embeddings model.
+3. **Further UI elements** (collect here):
+   - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
+   - ✅ Tasks view (run a task like a flow step), task as prompt in the
+     Workbench. ✅ Agents view alike (try it / write it, → Agent inspector).
+   - ✅ Sidebar grouped *Forge the Agents* (Workbench, Agents, Tasks),
+     *Temper the Engine* (Skills, Knowledge), *Unleash the Crew* (Flows);
+     the start page is the last view, never the dashboard.
+   - ✅ Skill inspector and Skills view. ✅ Agents, Tasks and Skills share
+     one pattern: a Run / Edit switch like in Flows; Edit talks to a builder
+     (`vaf_builder`, created on first use, or one of your own), "→ … inspector"
+     takes a file from any chat answer, *Include … file* sends the edited
+     file along (Edit only). Open: the skill folder's other files
+     (templates, reference material) in the inspector.
+   - Editor for a task's `output_schema` (today typed as YAML).
+   - ✅ Tool picker with explanations in the agent inspector; tool categories in `@ollama_tool`.
+   - ✅ Skill picker with descriptions, tags and an instructions preview.
+   - ✅ Flow result in the inspector, `output:` in the flow file.
+   - Tools overview: which tools exist, which agents may use them.
+   - Drag & drop for flow steps (optional; up/down exists).
+   - Group loop sub-sessions under their parent in the chat session list.
+   - Idea: a **UI agent** in the chat that does what the UI does (create an
+     agent, start a flow, look up a run) through dedicated tools with the
+     approval gate, never through raw HTTP calls to the local API.
+4. ✅ **Clean-up:** `ChatUI` uses the shared `LiveStepsView` instead of its own
+   live rendering; the unused `stream_renderer.py` is removed.
+
+### D2. Model robustness (from testing with local models)
+
+- ✅ Object/list arguments sent as JSON strings are decoded (qwen).
+- ✅ Incremental turn history (a stopped or crashed turn keeps its steps)
+  and the append-only `tool_calls` log (`vaf tool-calls`).
+- ✅ Turn limits: `max_tool_turns` counts tool rounds (the default applies
+  to agent files without it); reaching the limit shows a notice and the
+  model answers without tools (never blank); an identical call right after
+  itself is not run again, two such rounds end the loop
+  (`tests/test_turn_limits.py`). Open: per-model defaults.
+- Long sessions (gaps next to chat apps like Open WebUI):
+  - ✅ **Search the session history**: `session_history_search` (words,
+    turn numbers, dates; each turn compressed to a few lines) and
+    `session_history_read` (a turn in full, with neighbours). Open: a
+    search box in the Workbench.
+  - ✅ **Short history by default**: the model gets the last
+    `VAF_HISTORY_TURNS` (5, was 10) turns, older tool results shortened,
+    and a note when older turns exist. Open: summaries by the model
+    (the compression is shortening, nothing is summarized away).
+  - Already there as mid-term memory: the memory service
+    (`memory_store_fact` / `memory_retrieve_fact`), facts that outlive a
+    session.
+
+### D3. Offline mode (data protection)
+
+- ✅ Indexing needs no network (no tokenizer download from Hugging Face).
+- A switch `VAF_OFFLINE=true` that blocks every outbound connection in one
+  place: web tools (`websearch`, `scrape_website`, `download_file`,
+  `generic_api_request`, OSM), cloud models, model pulls; the tools say
+  why instead of failing on the network. Plus a list in the docs of every
+  connection VAF can make.
+
+### E. Code review and tests
+
+Modules were built as needs came up, so conventions differ between areas.
+Review one area at a time; each review ships tests and a docs page.
+
+Status per area:
+
+| Area | Status |
+|---|---|
+| Tools, `path_resolver`, tool executor | ✅ reviewed (see B) |
+| Config (`config.py`, project `.env`) | ✅ reviewed (one place, tested) |
+| Knowledge / RAG | ✅ reviewed (2026-09-24, see below) |
+| Sessions, turn history, DB services | partly: history reworked (incremental, `tool_calls`); `db_services.py` not reviewed |
+| Flows (executor, resolver, check) | built with tests in M1–M4; no separate review |
+| Agent / task / skill loaders | ✅ reviewed (2026-09-24, see below) |
+| Project handling (`project_loader`, templates) | ✅ reviewed (2026-09-24, see below) |
+| Job service and worker, job broadcaster, jobs API | ✅ reviewed (2026-09-24, see below) |
+| Memory service | ✅ reviewed (2026-09-24, see below) |
+| API layer and frontend API clients | ✅ reviewed (2026-09-24, see below) |
+| Chat UI | ✅ reviewed (2026-09-24, see below) |
+| Launcher | ✅ reviewed (2026-09-24, see below) |
+
+Job service review (2026-09-24):
+
+- The worker is a class per job (`AgentJobRun`) instead of a 300-line
+  closure with `nonlocal` state; `run_agent_worker()` and cancellation
+  (cooperative, checked between orchestrator steps) are unchanged.
+- Job statuses in one place (`schemas/jobs.py`): `started`, `completed`,
+  `error`, `cancelled`; the unused `running/executing/pending` are gone.
+- The jobs API returns schemas (`JobInfo`, `JobListResponse`, …) instead of
+  hand-built dicts. `JobExecutionFactory` became module functions.
+- A failed chat job is logged once (it was raised again into the server,
+  which logged the same traceback a second time).
+- Known, left as is: a sub-agent runs in its own event loop and is not
+  stopped with its parent (it ends, then the parent stops); stopping a
+  flow step's job stops the flow run (its task is the run's task).
+
+Loader review (2026-09-24):
+
+- `AgentLoader`, `TaskLoader`, `SkillLoader` (only static/class methods)
+  became modules of functions (`agent_loader.load_from_file(...)`); the
+  loaders also own "id → file" (`agent_file`, `task_file`, moved from the
+  job factory), so the lists and what a job can run agree: only files
+  directly in `agents/` and `tasks/`.
+- One frontmatter parser (`core/frontmatter.py`) for all three; the agent
+  and task loaders split at the first `---` anywhere and accepted a
+  frontmatter that is no mapping.
+- Removed: the `---user---` split (its template was never used and cut
+  the system prompt), unused list functions, `print` warnings (now the log).
+- Fixed: `GET /agents/<id>` always failed (`project.get` does not exist)
+  and did not keep the id inside `agents/`.
+
+Project handling review (2026-09-24):
+
+- `projects.json` is read in one place (`registered_projects()`, used by
+  the API, the CLI and the startup clean-up; it was parsed three times)
+  and written atomically. Before, an unreadable file was treated as empty
+  when a project was created, which dropped every other project.
+- Creating a project removes its folder again if a step fails (the name
+  stayed blocked by "already exists"); the database is created on first
+  use like for every project (with its virtual tables), not by a second
+  engine at creation.
+- `dev_templates/` (unused, one agent without frontmatter) removed;
+  German docstrings in `schemas/project.py` translated; first tests for
+  project creation (`tests/test_projects.py`).
+- Seen on the way (frontend): after switching the project the agent
+  inspector still notified on the old page ("Client has been deleted"
+  warning); ✅ fixed in the chat UI review.
+
+Memory service review (2026-09-24):
+
+- `MemoryService(db)` (a class holding only the DB session) became
+  functions taking `db`, like `db_services`; `SHARED` lives with the model.
+- Fixed: a sub-agent (`<session>/sub_<id>`) had a memory of its own and
+  could not read the facts its caller shared; it now uses the caller's
+  session, the same rule as for files (`file_session_id`).
+- Known, left as is: an agent named `shared` cannot store private facts
+  (its name is the owner of shared ones).
+
+API and client review (2026-09-24):
+
+- Files API: paths were only kept inside the project folder, so
+  `GET /files/agents/..%2F.env` returned the project's secrets and the
+  workbench type could write `.env`; now inside the file type's folder.
+  Workbench files of a session use `path_resolver.session_dir` (a
+  sub-agent's session was cut to its last part).
+- `POST /flows/executions/{id}/pause` needed no key; flow runs of another
+  project could be read, paused and cancelled, and tool approvals of every
+  project were listed and could be decided with any key. A test now
+  checks that every endpoint but "create project" needs a key.
+- Hand-built dicts replaced by schemas (approval decision, knowledge
+  folders); the session contract moved to `schemas/sessions.py`, so the
+  client validates it instead of guessing field names.
+- One `error_text()` for the clients' error messages (six variants).
+- Removed: `GET /sessions/{id}/jobs` (duplicate of `GET /jobs?session_id=`),
+  `GET /skills/{name}`, unused client methods, a probing `hasattr` chain
+  in the tool schema endpoint; German comments translated.
+
+Launcher and knowledge review (2026-09-24):
+
+- Launcher: `--reload` watched the working directory (from the home
+  folder: every project's scripts), now only the package; the port comes
+  from `VAF_API_URL`; a failing server exits with its code, no traceback.
+  `--host ::` stays.
+- Chunker: nested lists duplicated their later items, HTML blocks and
+  block quotes were dropped, a heading with brackets or '=' counted as
+  code; large tables repeat their header row per piece; a heading is no
+  chunk of its own. No tokenizer any more (a Hugging Face download that
+  failed every file offline): sizes are estimated from the length, the
+  model's real counts (`prompt_eval_count`) are logged as an average per
+  indexing run.
+- Embeddings: one request per batch of 32 chunks instead of per chunk,
+  computed before the old chunks are replaced (`embeddings.py`, shared by
+  indexing and search).
+- `KnowledgeService` (a class holding only the DB session) became module
+  functions; indexing uses `KnowledgeIngestor` (one object per run: its
+  tokenizer is loaded once).
+
+Chat UI review (2026-09-24):
+
+- The chat's live view of a running job was a copy of `LiveStepsView`
+  (the flow run view's); it uses `LiveStepsView` now, with the answer as a
+  "Final answer" card (`answer_title`). `stream_renderer.py` (unused) and
+  the `thinking_live` special cases are gone: `render_message_step`
+  (moved to `components/`, shared by chat and flows) knows the type.
+- Views switch the chat's session with `ChatUI.switch_session()` instead
+  of calling a private handler.
+- The agent inspector no longer notifies (or renders) on a page that a
+  project switch has already replaced.
+
+Checklist per area:
+
+- Shared contracts in `schemas/`, no hand-built dicts on the wire.
+- English comments and docstrings (e.g. `launcher.py` is still German).
+- Errors are visible (no silent fallbacks, no `hasattr` probing).
+- Tests without Ollama; UI logic tested without a browser where possible,
+  plus a few browser smoke tests for the main views.
+
+✅ Small known item: the example flow's script tag `#pdate` (now `#hello`).
+
+### F. Audit trail (designed, postponed)
+
+Goal: for every output, show exactly what produced it.
+
+- Per job / flow run: git `HEAD`, dirty flag and a content hash of every
+  agent, task, flow and skill file used.
+- RAG provenance: chunk ids, source file and file hash per retrieval.
+- HITL decisions and edits (who, when, what changed) as part of the run.
+- An exportable run report.
+- ✅ First piece: turns saved step by step (cancelled and failed turns keep
+  their tool calls) and the append-only `tool_calls` log (`vaf tool-calls`).
+
+### G. Docs and examples
+
+Started. Structure and page template are in
+[`flows_roadmap.md` §5](flows_roadmap.md#5-documentation-workstream):
+user perspective first, developer perspective last. Examples should run
+end-to-end on a typical laptop model (e.g. proposal from a tender, weekly
+client report, research brief, mail triage).
+
+Launch polish: a version number that is shown and released, CI running the
+tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
+
+---
+
+## 4. Suggested order
+
+| # | What | Why now |
+|---|---|---|
+| 1 | ✅ B Tool review (path safety, robustness, tests) | Security; small, clear scope |
+| 2 | ✅ Conditions + HITL, ✅ declared flow inputs | Unblocks real flows and the CLI's `--input` |
+| 3 | ✅ C CLI (`flow run/check`, `knowledge reindex`) | Scheduled runs without a scheduler |
+| 4 | ✅ A/M3 tool approval gate | Needed before unattended runs send mails or call APIs |
+| 5 | ✅ D.1 Dashboard | Overview of CLI/cron runs and waiting HITL steps |
+| 6 | ✅ D.2 Knowledge UI | Makes the RAG system visible and tunable |
+| 7 | ✅ D2 Turn limits | Felt daily with local models |
+| 8 | ✅ A/M2 sub-flow, loop `on_error` | Real flows need them |
+| 9 | F Audit trail | Builds on runs, HITL and RAG provenance |
+| 10 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
+
+Running alongside: E (review + tests, one area at a time), G (docs and
+examples), D.3/D.4 (small UI items when they fit).

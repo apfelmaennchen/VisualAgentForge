@@ -1,15 +1,59 @@
 import inspect
+import json
 from collections.abc import Callable
 from functools import wraps
 from typing import Any, get_type_hints
 
-from pydantic import BaseModel, create_model
+from pydantic import BaseModel, ValidationError, create_model
+
+from visual_agent_forge.schemas.tools import ToolCategory
 
 
-def ollama_tool(name: str | None = None, description: str | None = None):
+def validate_args(model: type[BaseModel], kwargs: dict[str, Any]) -> tuple[BaseModel, dict[str, Any]]:
+    """Validates a tool call's arguments. Some models (e.g. qwen) send an
+    object or list parameter as a JSON string ('params': '{"a": 1}'): where
+    such a string is rejected, it is decoded and validated again. Returns
+    the validated model and the (decoded) arguments; raises the original
+    error if decoding does not help."""
+    try:
+        return model(**kwargs), kwargs
+    except ValidationError as error:
+        decoded = dict(kwargs)
+        for problem in error.errors():
+            name = problem["loc"][0] if problem["loc"] else None
+            value = decoded.get(name) if isinstance(name, str) else None
+            if isinstance(value, str) and value.strip()[:1] in ("{", "["):
+                try:
+                    parsed = json.loads(value)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(parsed, (dict, list)):
+                    decoded[name] = parsed
+        if decoded == kwargs:
+            raise
+        try:
+            return model(**decoded), decoded
+        except ValidationError:
+            raise error from None
+
+
+def ollama_tool(
+    name: str | None = None,
+    description: str | None = None,
+    requires_approval: bool | Callable[[dict[str, Any]], bool] = False,
+    approval_note: str | None = None,
+    category: ToolCategory | None = None,
+):
     """
     Decorator that converts a Python function into an Ollama-compatible tool.
     Extracts type hints, generates a Pydantic input schema, and attached metadata.
+
+    requires_approval: True, or a function of the call's arguments (e.g.
+    only for non-GET requests). Such calls wait for a person's approval
+    (see ToolExecutor); agents can extend or waive this per tool.
+    approval_note: for a function, when it asks, in words (for the docs).
+    category: the group the tool is listed in (reference, UI); every tool
+    of the library names one (tests/test_tool_reference.py).
     """
     def decorator(func: Callable) -> Callable:
         tool_name = name or func.__name__
@@ -57,13 +101,19 @@ def ollama_tool(name: str | None = None, description: str | None = None):
         # 3. Main execution wrapper
         @wraps(func)
         def wrapper(*args, **kwargs):
-            # Filter out internal infrastructure arguments (e.g., _context, _session_id)
-            # to validate only the payload arguments provided by the LLM
+            # Only the LLM's arguments are validated; "_" parameters are
+            # injected infrastructure context (_project, _session_id, ...)
             llm_kwargs = {k: v for k, v in kwargs.items() if not k.startswith("_")}
-            input_model(**llm_kwargs)
-
-            # Execute the underlying function with all arguments, including infrastructure context
-            return func(*args, **kwargs)
+            unknown = sorted(set(llm_kwargs) - set(fields))
+            if unknown:
+                raise ValueError(
+                    f"Unknown argument(s) {', '.join(unknown)} for '{tool_name}'. "
+                    f"Valid: {', '.join(fields) or 'none'}."
+                )
+            validated, llm_kwargs = validate_args(input_model, llm_kwargs)
+            # Pass the validated (converted) values: "5" -> 5, "false" -> False
+            converted = {name: getattr(validated, name) for name in llm_kwargs}
+            return func(*args, **{**kwargs, **converted})
 
         # 4. Helpers & Exports
         def get_summary(max_len: int = 60) -> str:
@@ -81,6 +131,9 @@ def ollama_tool(name: str | None = None, description: str | None = None):
         wrapper.get_description = lambda: tool_desc
         wrapper.get_summary = get_summary
         wrapper.format_display = lambda max_len=60: f"{tool_name} — {get_summary(max_len=max_len)}"
+        wrapper.requires_approval = requires_approval
+        wrapper.approval_note = approval_note
+        wrapper.category = category
 
         return wrapper
 

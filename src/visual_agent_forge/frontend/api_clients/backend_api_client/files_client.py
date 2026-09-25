@@ -1,6 +1,8 @@
-import json
-from typing import Any, Dict, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple
+
 import httpx
+
+from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
 
 
 class FilesClient:
@@ -9,6 +11,16 @@ class FilesClient:
     def __init__(self, client: httpx.AsyncClient, base_url: str):
         self._client = client
         self._base_url = base_url.rstrip("/")
+
+    async def list_files(self, file_type: str) -> Tuple[Optional[List[str]], Optional[str]]:
+        """Lists the .md files of a definition folder (agents, tasks, flows, skills)."""
+        try:
+            res = await self._client.get(f"{self._base_url}/api/v1/files/{file_type}", timeout=10.0)
+            if res.status_code == 200:
+                return res.json(), None
+            return None, self._parse_error_response(res)
+        except httpx.HTTPError as e:
+            return None, f"Error listing files: {e}"
 
     async def upload_file(
         self,
@@ -175,16 +187,4 @@ class FilesClient:
 
     @staticmethod
     def _parse_error_response(res: httpx.Response) -> str:
-        """Utility method to parse FastAPI error details."""
-        err_detail = res.text
-        try:
-            err_json = res.json()
-            if "detail" in err_json:
-                err_detail = (
-                    json.dumps(err_json["detail"])
-                    if isinstance(err_json["detail"], (dict, list))
-                    else str(err_json["detail"])
-                )
-        except Exception:
-            pass
-        return f"HTTP {res.status_code}: {err_detail}"
+        return f"HTTP {res.status_code}: {error_text(res)}"

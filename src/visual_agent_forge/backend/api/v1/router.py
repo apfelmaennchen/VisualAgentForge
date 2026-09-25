@@ -1,7 +1,7 @@
 # backend/api/v1/router.py
 from fastapi import APIRouter
 
-from visual_agent_forge.backend.api.v1.endpoints import sessions, agents, knowledge, flows, jobs, projects, skills, files, tools
+from visual_agent_forge.backend.api.v1.endpoints import sessions, agents, knowledge, flows, jobs, projects, skills, files, tools, dashboard, tasks
 
 api_router = APIRouter()
 
@@ -14,4 +14,6 @@ api_router.include_router(skills.router, prefix="/skills", tags=["skills"])
 api_router.include_router(flows.router, prefix="/flows", tags=["flows"])
 api_router.include_router(files.router, prefix="/files", tags=["files"])
 api_router.include_router(tools.router, prefix="/tools", tags=["tools"])
+api_router.include_router(tasks.router, prefix="/tasks", tags=["tasks"])
 
+api_router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
