@@ -14,6 +14,8 @@ You've pulled great local models. Chatting in Open WebUI is nice, but repetitive
 
 **Visual Agent Forge (VAF)** upgrades your local setup from simple chats to **agents, tasks, and structured flows** running locally on [Ollama](https://ollama.com/). It comes packed with 39 built-in tools, a local knowledge base, and an intuitive UI to build, run, and supervise your agents.
 
+VAF doesn't replace your chat UI: Open WebUI is fantastic for **chatting** with your models. VAF adds what comes next, **putting them to work** on repeatable, multi-step tasks.
+
 **Try it in two commands** (you need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/)):
 
 ```bash
@@ -166,21 +168,6 @@ vaf knowledge reindex --folder contracts           # Refresh vector index for a 
 # Run weekly report every Monday at 7:00 AM
 0 7 * * 1 vaf flow run weekly_report -i client=miller --session weekly-miller
 ```
-
----
-
-## How Visual Agent Forge Compares
-
-| | Open WebUI | crewAI | OpenClaw | **Visual Agent Forge** |
-|---|---|---|---|---|
-| **Primary Focus** | Conversational chat UI | Python developer framework | Personal assistant | Local workflows & task automation |
-| **Workflow Definition**| Chat prompts, plugins | Python code | Direct chat | Markdown files + Visual flow editor |
-| **Runtime Environment**| Ollama / Cloud APIs | Python code / Cloud LLMs | Local / Autonomous | Local Ollama, explicit flows |
-| **Human-in-the-Loop** | Manual chat interaction | Code callbacks | Chat interaction | Native approval gates & review steps |
-| **Knowledge Base** | Built-in (per chat/collection) | External integrations | File memory | Built-in hybrid search over folder trees |
-| **Traceability** | Chat history | Limited | Limited | Full step-by-step audit logs & Git tracking |
-
-*In short: Open WebUI is fantastic for **chatting** with your models. Visual Agent Forge is built for **putting them to work** on complex, multi-step tasks.*
 
 ---
 
