@@ -10,6 +10,11 @@ The models come from the app settings: VAF_DEFAULT_MODEL (what agents with
 optional, VAF_DEFAULT_VISION_MODEL (`model: default-vision`, the image
 analyzer). Nothing is pulled without being asked: models are gigabytes.
 
+On the first start in a terminal the launcher asks which models to use
+(choose_models): the installed ones are listed, our defaults are only the
+suggestion. The choice goes into ~/VisualAgentForge/.env, so it is asked
+once; `vaf setup --models` asks again.
+
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
@@ -17,13 +22,15 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 import json
+import os
+import re
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 
 import httpx
 
 from visual_agent_forge.config import settings
-from visual_agent_forge.schemas.models import is_cloud_model
+from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
 
 CHECK_TIMEOUT = 5.0
 
@@ -47,6 +54,7 @@ class SetupStatus:
     reachable: bool
     error: str | None = None
     models: list[RequiredModel] = field(default_factory=list)
+    installed: list[str] = field(default_factory=list)  # every model Ollama has
 
     @property
     def missing(self) -> list[RequiredModel]:
@@ -99,7 +107,7 @@ def _status(reachable: bool, installed: list[str], error: str | None) -> SetupSt
     models = required_models()
     for model in models:
         model.installed = is_installed(model.name, installed)
-    return SetupStatus(settings.OLLAMA_URL, reachable, error, models)
+    return SetupStatus(settings.OLLAMA_URL, reachable, error, models, list(installed))
 
 
 def _tag_names(payload: dict) -> list[str]:
@@ -250,14 +258,103 @@ def pull_in_terminal(name: str, out: Callable[[str], None] = print,
     return True
 
 
+# --- choosing the models -------------------------------------------------------------
+
+MODEL_SETTINGS = {  # role -> (setting, what it is for)
+    "chat": ("VAF_DEFAULT_MODEL", "Chat model: agents with model: default"),
+    "vision": ("VAF_DEFAULT_VISION_MODEL", "Vision model: the image analyzer (model: default-vision)"),
+    "embeddings": ("VAF_DEFAULT_EMBEDDINGS_MODEL", "Embeddings model: the knowledge base"),
+}
+
+
+def models_chosen() -> bool:
+    """Chosen once (in ~/VisualAgentForge/.env, ~/.env or the shell): then
+    the first start does not ask again."""
+    return any(os.environ.get(key) for key, _ in MODEL_SETTINGS.values())
+
+
+def _pick(answer: str, installed: list[str], suggestion: str) -> str:
+    """Enter: the suggestion; a number: that installed model; else the name typed."""
+    text = answer.strip()
+    if not text:
+        return suggestion
+    if text.isdigit() and 1 <= int(text) <= len(installed):
+        return installed[int(text) - 1]
+    return text
+
+
+def choose_models(status: SetupStatus, ask: Callable[[str], str] = input,
+                  out: Callable[[str], None] = print) -> dict[str, str]:
+    """Asks for the chat, vision and embeddings model; returns the settings
+    to save (VAF_DEFAULT_MODEL=…, …, and ALLOW_CLOUD_MODELS if a cloud model
+    was chosen and allowed)."""
+    installed = sorted(status.installed)
+    out("Which models should Visual Agent Forge use? Enter takes the suggestion in [ ].")
+    if installed:
+        out("Installed in Ollama:")
+        for number, name in enumerate(installed, 1):
+            out(f"  {number:>2}) {name}")
+        out("A number picks one of these; a name (also a cloud model, e.g. gemma4:31b-cloud) is pulled if needed.")
+    elif not status.reachable:
+        out("(Ollama does not answer, so the installed models cannot be listed; type names.)")
+
+    chat = _pick(ask(f"{MODEL_SETTINGS['chat'][1]} [{settings.DEFAULT_MODEL}]: "), installed, settings.DEFAULT_MODEL)
+    vision_default = settings.DEFAULT_VISION_MODEL
+    if vision_default.strip().lower() == settings.DEFAULT_MODEL.strip().lower():
+        vision_default = chat  # one model for both, as by default
+    vision = _pick(ask(f"{MODEL_SETTINGS['vision'][1]} [{vision_default}]: "), installed, vision_default)
+    out("  (for the knowledge base, qwen3-embedding:0.6b is much lighter than :4b, a little less precise)")
+    embeddings = _pick(ask(f"{MODEL_SETTINGS['embeddings'][1]} [{settings.DEFAULT_EMBEDDINGS_MODEL}]: "),
+                       installed, settings.DEFAULT_EMBEDDINGS_MODEL)
+
+    chosen = {"chat": chat, "vision": vision, "embeddings": embeddings}
+    values = {MODEL_SETTINGS[role][0]: name for role, name in chosen.items()}
+    cloud = list(dict.fromkeys(name for name in (chat, vision) if is_cloud_model(name)))
+    if cloud and not os.environ.get(CLOUD_SETTING):
+        answer = ask(f"{', '.join(cloud)} runs on ollama.com (prompts leave this computer; 'ollama signin' needed). "
+                     f"Allow cloud models for all projects? [y/N] ").strip().lower()
+        if answer in ("y", "yes", "j", "ja"):
+            values[CLOUD_SETTING] = "true"
+        else:
+            out(f"   Not allowed: set {CLOUD_SETTING}=true in a project's .env to use it there.")
+    return values
+
+
+def save_app_settings(values: dict[str, str]) -> None:
+    """Writes the settings into ~/VisualAgentForge/.env (other lines stay)
+    and applies them to this process."""
+    path = settings.VAF_DIR / ".env"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    for key, value in values.items():
+        line = f"{key}={value}"
+        pattern = re.compile(rf"^\s*#?\s*{re.escape(key)}\s*=")
+        index = next((i for i, text in enumerate(lines) if pattern.match(text)), None)
+        if index is None:
+            lines.append(line)
+        else:
+            lines[index] = line
+        os.environ[key] = value
+        if key.startswith("VAF_"):
+            setattr(settings, key.removeprefix("VAF_"), value)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def first_start(interactive: bool, ask: Callable[[str], str] = input,
-                out: Callable[[str], None] = print) -> SetupStatus:
+                out: Callable[[str], None] = print, choose: bool | None = None) -> SetupStatus:
     """What the launcher does before starting VAF: report, and in a terminal
     offer to pull missing models (required ones first, then the optional
     vision model). Silent when the required models are there: a missing
     optional model is not worth a question on every start (`vaf setup
-    --with-vision` pulls it). Never blocks the start without being asked."""
+    --with-vision` pulls it). Never blocks the start without being asked.
+    Before that, the first time (`choose`: None = not chosen yet), it asks
+    which models to use."""
     status = check()
+    if interactive and (choose if choose is not None else not models_chosen()):
+        save_app_settings(choose_models(status, ask, out))
+        out(f"Saved in {settings.VAF_DIR / '.env'} (change there, or run 'vaf setup --models').")
+        out("")
+        status = check()
     if status.ok:
         return status
     out("Checking Ollama and models:")

@@ -34,6 +34,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-09-25**
+- The first start asks which models to use (chat, vision, embeddings): the
+  models already in Ollama are listed, VAF's defaults only suggested, cloud
+  models allowed on request; saved in `~/VisualAgentForge/.env`. `vaf setup
+  --models` asks again.
+
 **2026-09-24**
 - Windows: the check whether a job's process still runs no longer uses
   `os.kill(pid, 0)`, which sends Ctrl+C there; the example flow gets its

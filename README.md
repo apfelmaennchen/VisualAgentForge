@@ -70,23 +70,21 @@ You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/).
 
 ```bash
 uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
-
-ollama pull gemma4:12b            # the default model: tool calling and images
-ollama pull qwen3-embedding:4b    # embeddings for the knowledge base
-
 visual-agent-forge
 ```
 
-Missing a model? On start, `visual-agent-forge` offers to pull the
-configured models, the UI shows them with a *Pull* button, and
-`vaf setup` does the same from the terminal.
+The first start asks which models to use: it lists what you already have
+in Ollama and suggests the defaults, `gemma4:12b` (chat, tool calling and
+images) and `qwen3-embedding:4b` (knowledge base), and pulls what is
+missing. Cloud models (`gemma4:31b-cloud`) work too. Change the choice
+later with `vaf setup --models`; the UI shows missing models with a *Pull*
+button.
 
 Open **http://localhost:8000** and create a project (➕ next to the project
 selector). It comes with example agents, tasks, skills and flows, ready to
 chat. The example agents say `model: default` (or `default-vision`), so
-they use the models above; to use others, set `VAF_DEFAULT_MODEL` /
-`VAF_DEFAULT_VISION_MODEL` in `~/VisualAgentForge/.env`, or pick a model
-per agent in the inspector (models that are not installed are marked red).
+they use the models you chose; pick another model per agent in the
+inspector (models that are not installed are marked red).
 
 Update with `uv tool upgrade visual-agent-forge`. To work on VAF itself:
 

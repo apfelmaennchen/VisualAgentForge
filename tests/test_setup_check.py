@@ -43,6 +43,7 @@ def ollama(monkeypatch):
     monkeypatch.setattr(settings, "DEFAULT_MODEL", "qwen3.5:9b")
     monkeypatch.setattr(settings, "DEFAULT_EMBEDDINGS_MODEL", "qwen3-embedding:4b")
     monkeypatch.setattr(settings, "DEFAULT_VISION_MODEL", "gemma3:12b")
+    monkeypatch.setenv("VAF_DEFAULT_MODEL", "qwen3.5:9b")  # chosen before: the first start does not ask
     fake = FakeOllama(installed=["qwen3-embedding:4b", "llama3:latest"])
     transport = httpx.MockTransport(fake.handler)
     monkeypatch.setattr(setup_check.httpx, "Client", lambda *a, **k: _REAL_CLIENT(transport=transport, **k))
@@ -135,3 +136,66 @@ def test_one_model_for_chat_and_vision_is_listed_once(monkeypatch):
     models = setup_check.required_models()
     assert [(m.role, m.name, m.required) for m in models] == [
         ("chat + vision", "gemma4:12b", True), ("embeddings", "qwen3-embedding:4b", True)]
+
+
+
+# --- choosing the models on the first start -------------------------------------------------
+
+
+@pytest.fixture
+def first_time(ollama, monkeypatch, tmp_path):
+    # save_app_settings writes os.environ: a copy, so nothing leaks into other tests
+    monkeypatch.setattr(setup_check.os, "environ", dict(setup_check.os.environ))
+    for key, _ in setup_check.MODEL_SETTINGS.values():
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.delenv("ALLOW_CLOUD_MODELS", raising=False)
+    monkeypatch.setattr(settings, "DIR", tmp_path)
+    (tmp_path / ".env").write_text("# my settings\nOLLAMA_HOST=http://gpu-box:11434\n# VAF_DEFAULT_MODEL=old\n")
+    return ollama
+
+
+def run_first_start(answers):
+    questions, lines = [], []
+    answers = iter(answers)
+
+    def ask(question):
+        questions.append(question)
+        return next(answers)
+
+    status = setup_check.first_start(interactive=True, ask=ask, out=lines.append)
+    return status, questions, lines
+
+
+def test_the_first_start_asks_for_the_models_and_saves_them(first_time, tmp_path):
+    # Installed (sorted): 1) llama3:latest 2) qwen3-embedding:4b
+    # chat, vision, embeddings; then: pull the embeddings model? yes; the optional vision model? no
+    status, questions, lines = run_first_start(["1", "", "qwen3-embedding:0.6b", "y", "n"])
+    assert "Chat model: agents with model: default [qwen3.5:9b]: " in questions
+    assert any("1) llama3:latest" in line for line in lines)
+    env = (tmp_path / ".env").read_text()
+    assert "VAF_DEFAULT_MODEL=llama3:latest" in env and "# VAF_DEFAULT_MODEL=old" not in env
+    assert "VAF_DEFAULT_VISION_MODEL=gemma3:12b" in env  # Enter: the suggestion
+    assert "VAF_DEFAULT_EMBEDDINGS_MODEL=qwen3-embedding:0.6b" in env
+    assert "OLLAMA_HOST=http://gpu-box:11434" in env and "# my settings" in env  # other lines stay
+    assert settings.DEFAULT_MODEL == "llama3:latest"  # used right away
+    assert first_time.pulled == ["qwen3-embedding:0.6b"]  # the new embeddings model, pulled after asking
+    assert setup_check.models_chosen()
+
+
+def test_a_cloud_model_asks_whether_cloud_models_are_allowed(first_time, tmp_path):
+    status, questions, _ = run_first_start(["gemma4:31b-cloud", "", "", "y", "n"])
+    assert "Allow cloud models for all projects?" in questions[3]
+    env = (tmp_path / ".env").read_text()
+    assert "VAF_DEFAULT_MODEL=gemma4:31b-cloud" in env and "ALLOW_CLOUD_MODELS=true" in env
+    assert "VAF_DEFAULT_VISION_MODEL=gemma3:12b" in env
+    assert first_time.pulled == []  # cloud models are not pulled
+
+
+def test_asked_once_and_never_without_a_terminal(first_time):
+    setup_check.first_start(interactive=False, ask=lambda q: pytest.fail("must not ask"), out=lambda line: None)
+    run_first_start(["", "", "", "n", "n", "n"])
+    def no_model_questions(question):
+        assert "model:" not in question.split("?")[0].lower() or question.startswith("Pull "), "asked again"
+        return "n"  # pull questions for missing models still come
+
+    setup_check.first_start(interactive=True, ask=no_model_questions, out=lambda line: None)

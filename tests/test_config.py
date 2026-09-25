@@ -22,6 +22,7 @@ ENV_READERS = {
     "config.py",  # the app settings
     "backend/schemas/project.py",  # ProjectContext.get_env: project .env, then process env
     "backend/services/flows/script_runner.py",  # PATH etc. for subprocesses
+    "setup_check.py",  # whether the models were chosen (the settings cannot tell a default from a choice)
 }
 _ENV_READ = re.compile(r"os\.getenv\(|os\.environ\.get\(|os\.environ\[")
 
