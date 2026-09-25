@@ -21,6 +21,12 @@ class FakeOllama:
     def handler(self, request):
         if request.url.path == "/api/tags":
             return httpx.Response(200, json={"models": [{"model": m} for m in self.installed]})
+        if request.url.path == "/api/show":
+            name = json.loads(request.content)["model"]
+            if name not in self.installed:
+                return httpx.Response(404, json={"error": f"model '{name}' not found"})
+            capabilities = ["embedding"] if "embed" in name else ["completion", "tools"]
+            return httpx.Response(200, json={"capabilities": capabilities})
         if request.url.path == "/api/pull":
             name = json.loads(request.content)["model"]
             if name == self.fail_pull:
@@ -199,3 +205,15 @@ def test_asked_once_and_never_without_a_terminal(first_time):
         return "n"  # pull questions for missing models still come
 
     setup_check.first_start(interactive=True, ask=no_model_questions, out=lambda line: None)
+
+
+
+def test_a_model_that_cannot_do_the_job_is_asked_about(first_time, tmp_path):
+    # 2) qwen3-embedding:4b as chat model: refused once, then 1) llama3
+    status, questions, lines = run_first_start(["2", "", "1", "", "", "n"])
+    assert any("2) qwen3-embedding:4b  (embeddings)" in line for line in lines)
+    assert any("1) llama3:latest  (chat, tools)" in line for line in lines)
+    assert any("qwen3-embedding:4b cannot chat (probably an embeddings model). Use it anyway?" in q for q in questions)
+    env = (tmp_path / ".env").read_text()
+    assert "VAF_DEFAULT_MODEL=llama3:latest" in env
+    assert "VAF_DEFAULT_EMBEDDINGS_MODEL=qwen3-embedding:4b" in env

@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-25**
+- Model setup mistakes are explained: the first start labels the installed
+  models (chat, tools, vision, embeddings) and asks again when a model
+  cannot do its job; a job failing with 401 says to run `ollama signin`,
+  "does not support chat" that the agent needs a chat model.
 - The first start asks which models to use (chat, vision, embeddings): the
   models already in Ollama are listed, VAF's defaults only suggested, cloud
   models allowed on request; saved in `~/VisualAgentForge/.env`. `vaf setup

@@ -279,3 +279,14 @@ def test_job_tool_calls_are_logged_and_survive_clearing_the_session(project):
             ("delete_mail", {"email_id": "2"}, True, "Deleted 2"),
         ]
         assert {(r.session_id, r.job_id, r.agent_id) for r in rows} == {("s1", job.job_id, "cleaner")}
+
+
+def test_known_model_errors_are_explained():
+    import ollama
+
+    from visual_agent_forge.backend.services.job_service import explain_error
+
+    assert "'ollama signin'" in explain_error(ollama.ResponseError("Unauthorized", 401))
+    assert "no chat model" in explain_error(ollama.ResponseError('"qwen3-embedding:0.6b" does not support chat', 400))
+    assert "pull it" in explain_error(ollama.ResponseError('model "x" not found, try pulling it first', 404))
+    assert explain_error(RuntimeError("something else")) is None

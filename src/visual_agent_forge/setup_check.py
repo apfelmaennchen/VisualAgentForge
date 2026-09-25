@@ -267,6 +267,30 @@ MODEL_SETTINGS = {  # role -> (setting, what it is for)
 }
 
 
+# What a role needs (Ollama's capability names) and what to say if it is missing
+NEEDS = {
+    "chat": ("completion", "cannot chat (probably an embeddings model)"),
+    "vision": ("vision", "cannot see images"),
+    "embeddings": ("embedding", "makes no embeddings (probably a chat model)"),
+}
+_CAPABILITY_WORDS = {"completion": "chat", "tools": "tools", "vision": "vision", "embedding": "embeddings",
+                     "thinking": "thinking"}
+
+
+def capabilities(name: str, client: httpx.Client) -> set[str] | None:
+    """What an installed model can do, as Ollama reports it ('completion',
+    'embedding', 'vision', 'tools', …); None if unknown (not installed, a
+    cloud model not pulled, an older Ollama)."""
+    try:
+        response = client.post(f"{settings.OLLAMA_URL}/api/show", json={"model": name})
+        if response.status_code != 200:
+            return None
+        found = response.json().get("capabilities")
+        return {str(c) for c in found} if isinstance(found, list) else None
+    except (httpx.HTTPError, ValueError):
+        return None
+
+
 def models_chosen() -> bool:
     """Chosen once (in ~/VisualAgentForge/.env, ~/.env or the shell): then
     the first start does not ask again."""
@@ -289,23 +313,50 @@ def choose_models(status: SetupStatus, ask: Callable[[str], str] = input,
     to save (VAF_DEFAULT_MODEL=…, …, and ALLOW_CLOUD_MODELS if a cloud model
     was chosen and allowed)."""
     installed = sorted(status.installed)
-    out("Which models should Visual Agent Forge use? Enter takes the suggestion in [ ].")
-    if installed:
-        out("Installed in Ollama:")
-        for number, name in enumerate(installed, 1):
-            out(f"  {number:>2}) {name}")
-        out("A number picks one of these; a name (also a cloud model, e.g. gemma4:31b-cloud) is pulled if needed.")
-    elif not status.reachable:
-        out("(Ollama does not answer, so the installed models cannot be listed; type names.)")
+    client = httpx.Client(timeout=CHECK_TIMEOUT) if status.reachable else None
+    known: dict[str, set[str] | None] = {}
 
-    chat = _pick(ask(f"{MODEL_SETTINGS['chat'][1]} [{settings.DEFAULT_MODEL}]: "), installed, settings.DEFAULT_MODEL)
-    vision_default = settings.DEFAULT_VISION_MODEL
-    if vision_default.strip().lower() == settings.DEFAULT_MODEL.strip().lower():
-        vision_default = chat  # one model for both, as by default
-    vision = _pick(ask(f"{MODEL_SETTINGS['vision'][1]} [{vision_default}]: "), installed, vision_default)
-    out("  (for the knowledge base, qwen3-embedding:0.6b is much lighter than :4b, a little less precise)")
-    embeddings = _pick(ask(f"{MODEL_SETTINGS['embeddings'][1]} [{settings.DEFAULT_EMBEDDINGS_MODEL}]: "),
-                       installed, settings.DEFAULT_EMBEDDINGS_MODEL)
+    def caps(name: str) -> set[str] | None:
+        if client is None:
+            return None
+        if name not in known:
+            known[name] = capabilities(name, client)
+        return known[name]
+
+    def choose(role: str, suggestion: str) -> str:
+        """Asks until the model can do the job, or the user wants it anyway."""
+        need, problem = NEEDS[role]
+        while True:
+            name = _pick(ask(f"{MODEL_SETTINGS[role][1]} [{suggestion}]: "), installed, suggestion)
+            found = caps(name)
+            if found is None or need in found:
+                return name
+            again = ask(f"   {name} {problem}. Use it anyway? [y/N] ").strip().lower()
+            if again in ("y", "yes", "j", "ja"):
+                return name
+
+    try:
+        out("Which models should Visual Agent Forge use? Enter takes the suggestion in [ ].")
+        if installed:
+            out("Installed in Ollama:")
+            for number, name in enumerate(installed, 1):
+                found = caps(name)
+                what = f"  ({', '.join(_CAPABILITY_WORDS[c] for c in sorted(found) if c in _CAPABILITY_WORDS)})" if found else ""
+                out(f"  {number:>2}) {name}{what}")
+            out("A number picks one of these; a name (also a cloud model, e.g. gemma4:31b-cloud) is pulled if needed.")
+        elif not status.reachable:
+            out("(Ollama does not answer, so the installed models cannot be listed; type names.)")
+
+        chat = choose("chat", settings.DEFAULT_MODEL)
+        vision_default = settings.DEFAULT_VISION_MODEL
+        if vision_default.strip().lower() == settings.DEFAULT_MODEL.strip().lower():
+            vision_default = chat  # one model for both, as by default
+        vision = choose("vision", vision_default)
+        out("  (for the knowledge base, qwen3-embedding:0.6b is much lighter than :4b, a little less precise)")
+        embeddings = choose("embeddings", settings.DEFAULT_EMBEDDINGS_MODEL)
+    finally:
+        if client is not None:
+            client.close()
 
     chosen = {"chat": chat, "vision": vision, "embeddings": embeddings}
     values = {MODEL_SETTINGS[role][0]: name for role, name in chosen.items()}
