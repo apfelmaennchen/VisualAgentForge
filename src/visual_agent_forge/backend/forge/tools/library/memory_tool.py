@@ -15,6 +15,7 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import Annotated, Any, TypeVar
 
@@ -30,6 +31,7 @@ from visual_agent_forge.backend.services.memory_service import PROJECT, SHARED
 
 MAX_KEY_CHARS = 200
 MAX_VALUE_CHARS = 20_000
+MAX_KEYS = 20  # per memory_retrieve_fact call
 
 T = TypeVar("T")
 
@@ -84,22 +86,52 @@ def memory_store_fact(
     category=ToolCategory.AGENT,
     name="memory_retrieve_fact",
     description=(
-        "Reads a remembered fact by its key (your private value first, then the shared one). "
-        "Use memory_list_keys if you do not know the key."
+        "Reads remembered facts by their keys (your private value first, then the shared one): "
+        "one key, or several at once, e.g. [\"user_name\", \"user_interests\"]. Pick the keys "
+        "that matter from memory_list_keys."
     ),
 )
 def memory_retrieve_fact(
     _project: ProjectContext,
-    key: Annotated[str, Field(description="Key of the fact")],
+    key: Annotated[
+        list[str] | str,
+        Field(description=f"Key of the fact, or a list of up to {MAX_KEYS} keys"),
+    ],
     _session_id: str = "default_session",
     _agent_id: str = SHARED,
 ) -> str:
-    clean_key = _clean_key(key)
+    keys = _keys(key)
     session = file_session_id(_session_id)
-    value = _with_memory(_project, lambda db: memory_service.retrieve_fact(db, session, clean_key, agent_id=_agent_id))
-    if value is None:
-        return f"Nothing stored under '{clean_key}'. Use memory_list_keys to see the stored keys."
-    return value
+    values = _with_memory(_project, lambda db: {
+        k: memory_service.retrieve_fact(db, session, k, agent_id=_agent_id) for k in keys
+    })
+    missing = [k for k in keys if values[k] is None]
+    if len(keys) == 1:
+        if missing:
+            return f"Nothing stored under '{keys[0]}'. Use memory_list_keys to see the stored keys."
+        return values[keys[0]]
+    parts = [f"[{k}]\n{values[k]}" for k in keys if values[k] is not None]
+    if missing:
+        parts.append("Nothing stored under: " + ", ".join(missing) + " (memory_list_keys shows the stored keys).")
+    return "\n\n".join(parts)
+
+
+def _keys(value: list[str] | str) -> list[str]:
+    """One key or several: a list, a list written as JSON text, or keys
+    separated by commas (models write all three). Duplicates removed,
+    order kept."""
+    if isinstance(value, str) and value.strip().startswith("["):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            pass
+    raw = value.split(",") if isinstance(value, str) else list(value or [])
+    keys = list(dict.fromkeys(_clean_key(k) for k in raw if str(k or "").strip()))
+    if not keys:
+        raise ValueError("Give at least one key.")
+    if len(keys) > MAX_KEYS:
+        raise ValueError(f"At most {MAX_KEYS} keys per call.")
+    return keys
 
 
 @ollama_tool(

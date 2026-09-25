@@ -394,11 +394,11 @@ Remembers a fact under a short key, for all later conversations too (the user's 
 
 ### `memory_retrieve_fact`
 
-Reads a remembered fact by its key (your private value first, then the shared one). Use memory_list_keys if you do not know the key.
+Reads remembered facts by their keys (your private value first, then the shared one): one key, or several at once, e.g. ["user_name", "user_interests"]. Pick the keys that matter from memory_list_keys.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `key` | text | yes |  | Key of the fact |
+| `key` | list of text or text | yes |  | Key of the fact, or a list of up to 20 keys |
 
 ### `memory_list_keys`
 

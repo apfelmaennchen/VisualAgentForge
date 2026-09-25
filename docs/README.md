@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-25**
+- `memory_retrieve_fact` reads several keys in one call (a list, up to
+  20): an agent picks what matters from `memory_list_keys` and reads it at
+  once, whether the facts are stored in one key or in many small ones.
+  Rufus reads his memory this way at the start of a conversation.
 - The Workbench remembers the agent too, not only the session: back from
   the dashboard or the logs, Rufus is still Rufus. A session without
   messages yet (Rufus's before the first one, a new one) no longer jumps
