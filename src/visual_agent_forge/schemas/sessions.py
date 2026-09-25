@@ -21,6 +21,12 @@ class SessionListResponse(BaseModel):
     count: int
 
 
+class SessionClearedResponse(BaseModel):
+    # Files of the work folder that could not be deleted (e.g. open in
+    # another program on Windows), relative to the workbench
+    kept_files: list[str] = Field(default_factory=list)
+
+
 class UIMessageResponse(BaseModel):
     """One message of a session's history, as the chat shows it."""
 

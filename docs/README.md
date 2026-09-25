@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-25**
+- Deleting a session no longer takes along sessions whose name merely
+  starts the same (deleting `s1` also deleted `s10`), and no longer stops at
+  the first locked file (Windows: open in another program): the other files
+  go, the locked ones are named. The dialog said the work folder stays; it
+  is deleted.
 - Windows: script steps also work with `VAF_ENV=development` (they no
   longer depend on the event loop uvicorn picks there); a timeout or Stop
   ends a script's whole process tree (`taskkill /T`). A second start on the

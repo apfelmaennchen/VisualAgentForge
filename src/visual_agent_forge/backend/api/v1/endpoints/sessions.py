@@ -1,11 +1,15 @@
 """Chat sessions of a project: their ids, a session's history, deleting it."""
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import get_db
 from visual_agent_forge.backend.core.project_loader import CurrentProject
-from visual_agent_forge.schemas.sessions import SessionListResponse, UISessionHistoryResponse
+from visual_agent_forge.schemas.sessions import (
+    SessionClearedResponse,
+    SessionListResponse,
+    UISessionHistoryResponse,
+)
 from visual_agent_forge.backend.services.db_services import (
     clear_session_history,
     get_all_session_ids,
@@ -86,16 +90,20 @@ def get_session_history_endpoint(
 
 @router.delete(
     "/{session_id:path}/history",
-    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=SessionClearedResponse,
     summary="Clear Session History",
-    description="Deletes all turns and messages for the specified session ID.",
+    description=(
+        "Deletes the session's turns, messages and work folder, with its sub-sessions. "
+        "409 while a job runs in it; files that could not be deleted are listed."
+    ),
 )
 def delete_session_history_endpoint(
     session_id: str,
     project: CurrentProject,
     db: Session = Depends(get_db),
-):
-    workbench_root = project.workbench_dir
-    clear_session_history(
-        db=db, session_id=session_id, workbench_root=workbench_root
-    )
+) -> SessionClearedResponse:
+    try:
+        kept = clear_session_history(db=db, session_id=session_id, workbench_root=project.workbench_dir)
+    except ValueError as err:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+    return SessionClearedResponse(kept_files=kept)

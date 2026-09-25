@@ -345,100 +345,75 @@ def save_turn_history(
 
 def clear_session_history(
     db: Session, session_id: str, workbench_root: Path | None = None
-) -> int:
-    """Deletes all turns, messages, key-value memories, sub-sessions, and
-    associated workbench directories for a given session, unless active jobs exist.
+) -> list[str]:
+    """Deletes the session: its turns, messages and session memories, those of
+    its sub-sessions ('<session>/...') and its work folder, unless a job is
+    running in it.
 
-    Returns total deleted turn count across primary and sub-sessions.
-    Raises ValueError if active jobs are currently running for any affected session.
+    Returns the files that could not be deleted (on Windows, a file open in
+    another program is locked); the history is gone either way.
+    Raises ValueError if a job is running in the session or a sub-session.
     """
-    session_pattern = f"{session_id}%"
+    # The session and its sub-sessions: 's1' and 's1/sub_…', not 's10'
+    prefix = session_id.rstrip("/") + "/"
+    session_ids = sorted(
+        {
+            sid
+            for sid in db.scalars(select(SessionTurn.session_id).distinct()).all()
+            if sid == session_id or sid.startswith(prefix)
+        }
+        | {session_id}
+    )
 
-    # 1. Gather all matching primary and sub-session IDs
-    matching_session_ids = db.scalars(
-        select(SessionTurn.session_id)
-        .where(SessionTurn.session_id.like(session_pattern))
-        .distinct()
-    ).all()
-
-    if session_id not in matching_session_ids:
-        matching_session_ids = list(matching_session_ids) + [session_id]
-
-    # 2. Safety Check: Check if any active/running jobs exist for these sessions
     active_jobs = db.scalars(
         select(AgentJob.id).where(
-            AgentJob.session_id.in_(matching_session_ids),
+            AgentJob.session_id.in_(session_ids),
             AgentJob.status == JOB_STARTED,
         )
     ).all()
-
     if active_jobs:
         job_list = ", ".join(active_jobs)
-        logger.warning(
-            f"Blocked deletion of session '{session_id}': Active jobs running [{job_list}]"
-        )
+        logger.warning(f"Session '{session_id}' not deleted: jobs running ({job_list}).")
         raise ValueError(
             f"Cannot clear session '{session_id}': Active jobs currently running ({job_list})."
         )
 
-    # 3. Retrieve turn IDs for deletion
     turn_ids = db.scalars(
-        select(SessionTurn.id).where(
-            SessionTurn.session_id.in_(matching_session_ids)
-        )
+        select(SessionTurn.id).where(SessionTurn.session_id.in_(session_ids))
     ).all()
-
-    # 4. Delete session memories
-    db.execute(
-        delete(SessionMemoryModel).where(
-            SessionMemoryModel.session_id.in_(matching_session_ids)
-        )
-    )
-
-    deleted_count = len(turn_ids)
-
-    # 5. Delete messages and turns
+    db.execute(delete(SessionMemoryModel).where(SessionMemoryModel.session_id.in_(session_ids)))
     if turn_ids:
-        db.execute(
-            delete(SessionMessage).where(SessionMessage.turn_id.in_(turn_ids))
-        )
-        db.execute(
-            delete(SessionTurn).where(
-                SessionTurn.session_id.in_(matching_session_ids)
-            )
-        )
-
+        db.execute(delete(SessionMessage).where(SessionMessage.turn_id.in_(turn_ids)))
+        db.execute(delete(SessionTurn).where(SessionTurn.session_id.in_(session_ids)))
     db.commit()
-    logger.info(f"Session '{session_id}' deleted ({deleted_count} turns, "
-                f"{len(matching_session_ids) - 1} sub-sessions).")
+    logger.info(f"Session '{session_id}' deleted ({len(turn_ids)} turns, "
+                f"{len(session_ids) - 1} sub-sessions).")
 
-    # 6. Cleanup physical file workbench directories
-    if workbench_root and workbench_root.exists():
-        workbench_root_resolved = workbench_root.resolve()
+    return _delete_work_folder(Path(workbench_root), session_id) if workbench_root else []
 
-        for target_id in matching_session_ids:
-            try:
-                safe_folder_name = target_id.replace("::", "/")
-                target_dir = (workbench_root / safe_folder_name).resolve()
 
-                if (
-                    target_dir.exists()
-                    and workbench_root_resolved in target_dir.parents
-                ):
-                    shutil.rmtree(target_dir)
-                    logger.info(f"Deleted workbench folder: {target_dir}")
-                elif target_dir == workbench_root_resolved:
-                    for item in target_dir.iterdir():
-                        if item.is_dir():
-                            shutil.rmtree(item)
-                        else:
-                            item.unlink()
-            except Exception as err:
-                logger.error(
-                    f"Failed to remove workbench directory for session {target_id}: {err}"
-                )
+def _delete_work_folder(workbench_root: Path, session_id: str) -> list[str]:
+    """Deletes the session's folder (its sub-sessions' folders lie inside it).
+    Files that cannot be deleted are skipped, not the rest: one open PDF must
+    not keep all the others. Returns the skipped ones, relative to the
+    workbench."""
+    root = workbench_root.resolve()
+    folder = (root / session_id).resolve()
+    if folder == root or not folder.is_relative_to(root) or not folder.is_dir():
+        return []
+    kept: list[str] = []
 
-    return deleted_count
+    def skip(_function, path, _error) -> None:
+        if Path(path) != folder:  # the folder itself stays when a file in it does
+            kept.append(Path(path).relative_to(root).as_posix())
+
+    shutil.rmtree(folder, onexc=skip)
+    # A folder that stays because a file in it does is not worth naming
+    kept = sorted(k for k in kept if not any(other.startswith(k + "/") for other in kept))
+    if kept:
+        logger.warning(f"Session '{session_id}': {len(kept)} file(s) in its work folder could not be deleted.")
+    return kept
+
 
 def get_all_session_ids(db: Session) -> list[str]:
     """Retrieves a list of all unique session IDs present in the database,

@@ -5,7 +5,11 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 
-from visual_agent_forge.schemas.sessions import SessionListResponse, UISessionHistoryResponse
+from visual_agent_forge.schemas.sessions import (
+    SessionClearedResponse,
+    SessionListResponse,
+    UISessionHistoryResponse,
+)
 
 
 class SessionsClient:
@@ -29,18 +33,20 @@ class SessionsClient:
         except (httpx.HTTPError, ValidationError) as e:
             return [], f"Error connecting to backend: {e}"
 
-    async def clear_history(self, session_id: str) -> tuple[bool, str | None]:
-        """Clears the chat history and memories for a specific session."""
+    async def clear_history(self, session_id: str) -> tuple[list[str], str | None]:
+        """Deletes the session's history and work folder; returns the files
+        that could not be deleted (open in another program)."""
         try:
             res = await self._client.delete(
                 f"{self._base_url}/api/v1/sessions/{session_id}/history",
                 timeout=5.0,
             )
-            if res.status_code in (200, 204):
-                return True, None
-            return False, f"Failed to clear session ({res.status_code}): {res.text}"
-        except httpx.HTTPError as e:
-            return False, f"Error connecting to backend: {e}"
+            if res.status_code == 200:
+                return SessionClearedResponse.model_validate(res.json()).kept_files, None
+            detail = res.json().get("detail") if res.headers.get("content-type", "").startswith("application/json") else res.text
+            return [], f"Failed to clear session ({res.status_code}): {detail}"
+        except (httpx.HTTPError, ValidationError) as e:
+            return [], f"Error connecting to backend: {e}"
 
     async def fetch_history(
         self,
