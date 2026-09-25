@@ -165,13 +165,16 @@ async def main_dashboard():
             if view_name == "workbench":
                 chat_target = {k: v for k, v in target.items() if k in ("session_id", "agent_id") and v}
                 project_id = bundle.project.id
-                if "session_id" not in chat_target:
-                    remembered = recall("workbench", project_id)
-                    if isinstance(remembered, str) and remembered:
-                        chat_target["session_id"] = remembered
+                # Session and agent as left, unless a target names them (the
+                # dashboard or a flow result opens a session)
+                for key, view_key in (("session_id", "workbench"), ("agent_id", "workbench_agent")):
+                    remembered = recall(view_key, project_id)
+                    if key not in chat_target and isinstance(remembered, str) and remembered:
+                        chat_target[key] = remembered
                 chat = ChatUI(
                     api_client=api_client, job_store=bundle.job_store,
                     on_session_change=lambda sid, pid=project_id: remember("workbench", pid, sid),
+                    on_agent_change=lambda aid, pid=project_id: remember("workbench_agent", pid, aid),
                     **chat_target,
                 )
                 active_view["component"] = chat

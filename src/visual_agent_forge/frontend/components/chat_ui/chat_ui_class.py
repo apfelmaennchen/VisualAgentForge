@@ -41,6 +41,7 @@ class ChatUI:
         agent_id: str = "default_agent",
         session_id: str = "default_session",
         on_session_change: Callable[[str], None] | None = None,
+        on_agent_change: Callable[[str], None] | None = None,
         header: Callable[[], None] | None = None,
         fixed: bool = False,
         input_addon: Callable[[], None] | None = None,
@@ -48,8 +49,8 @@ class ChatUI:
         above_feed: Callable[[], None] | None = None,
         task_button: bool = True,
     ):
-        """`on_session_change` is told the session shown (e.g. to open it
-        again next time). A detail view (e.g. Skills) passes `fixed=True`:
+        """`on_session_change` and `on_agent_change` are told the session and
+        agent shown (e.g. to open them again next time). A detail view (e.g. Skills) passes `fixed=True`:
         it chooses session and agent itself, the chat hides their selectors
         and shows `header` (drawn into the top bar) instead. `input_addon`
         is drawn into the input bar (e.g. an option), `prepare_prompt` may
@@ -62,6 +63,7 @@ class ChatUI:
         self.agent_id = agent_id
         self.session_id = session_id
         self.on_session_change = on_session_change
+        self.on_agent_change = on_agent_change
         self.header = header
         self.fixed = fixed
         self.input_addon = input_addon
@@ -111,6 +113,8 @@ class ChatUI:
         if self.on_session_change:
             # The session actually shown (a remembered one may be gone)
             self.on_session_change(self.session_id)
+        if self.on_agent_change:
+            self.on_agent_change(self.agent_id)
         await self._follow_running_job()
 
     async def _follow_running_job(self) -> None:
@@ -310,7 +314,8 @@ class ChatUI:
         if agents and self.agent_select and self.agent_select._is_safe_to_interact():
             self.agent_select.options = agents
             if self.agent_id not in agents and len(agents) > 0:
-                self.agent_id = agents[0]
+                # A remembered agent may have been deleted meanwhile
+                self.agent_id = "default_agent" if "default_agent" in agents else agents[0]
                 self.agent_select.value = self.agent_id
             else:
                 self.agent_select.update()
@@ -324,16 +329,14 @@ class ChatUI:
             return
 
         if self.session_select and self.session_select._is_safe_to_interact():
-            if not sessions:
-                sessions = [self.session_id]
-
             self._known_sessions = list(sessions)
+            # Sessions are listed once they have a turn: a new or not yet used
+            # one (e.g. Rufus's before the first message) stays open, empty,
+            # instead of jumping to another session
+            if self.session_id not in sessions:
+                sessions = [*sessions, self.session_id]
             self.session_select.options = sessions
-            if self.session_id not in sessions and len(sessions) > 0:
-                self.session_id = sessions[0]
-                self.session_select.value = self.session_id
-            else:
-                self.session_select.update()
+            self.session_select.update()
 
     async def fetch_remote_history(self, max_turns: int = 10) -> None:
         messages, err = await self.api_client.sessions.fetch_history(
@@ -707,6 +710,8 @@ class ChatUI:
         if not val:
             return
         self.agent_id = str(val)
+        if self.on_agent_change:
+            self.on_agent_change(self.agent_id)
         await self._open_agent_session()
 
     async def _open_agent_session(self) -> None:
