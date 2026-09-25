@@ -122,6 +122,16 @@ def test_model_aliases_resolve_to_the_settings(monkeypatch):
     assert AgentConfig(name="a", system_prompt="x").model == "llama3.3:70b"
 
 
+def test_the_vision_model_falls_back_to_the_default_model(monkeypatch):
+    from visual_agent_forge.config import Settings
+
+    monkeypatch.delenv("VAF_DEFAULT_VISION_MODEL", raising=False)
+    monkeypatch.setenv("VAF_DEFAULT_MODEL", "gemma4:31b-cloud")
+    assert Settings().DEFAULT_VISION_MODEL == "gemma4:31b-cloud"
+    monkeypatch.setenv("VAF_DEFAULT_VISION_MODEL", "qwen2.5vl:7b")
+    assert Settings().DEFAULT_VISION_MODEL == "qwen2.5vl:7b"
+
+
 def test_template_agents_use_the_aliases():
     from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument
     from visual_agent_forge.schemas.models import MODEL_ALIASES

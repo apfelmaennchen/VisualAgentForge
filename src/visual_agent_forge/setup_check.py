@@ -359,7 +359,10 @@ def choose_models(status: SetupStatus, ask: Callable[[str], str] = input,
             client.close()
 
     chosen = {"chat": chat, "vision": vision, "embeddings": embeddings}
-    values = {MODEL_SETTINGS[role][0]: name for role, name in chosen.items()}
+    values: dict[str, str | None] = {MODEL_SETTINGS[role][0]: name for role, name in chosen.items()}
+    if vision.strip() == chat.strip():
+        # Not saved: the vision model follows the chat model (also when that changes later)
+        values[MODEL_SETTINGS["vision"][0]] = None
     cloud = list(dict.fromkeys(name for name in (chat, vision) if is_cloud_model(name)))
     if cloud and not os.environ.get(CLOUD_SETTING):
         answer = ask(f"{', '.join(cloud)} runs on ollama.com (prompts leave this computer; 'ollama signin' needed). "
@@ -371,23 +374,26 @@ def choose_models(status: SetupStatus, ask: Callable[[str], str] = input,
     return values
 
 
-def save_app_settings(values: dict[str, str]) -> None:
-    """Writes the settings into ~/VisualAgentForge/.env (other lines stay)
-    and applies them to this process."""
+def save_app_settings(values: dict[str, str | None]) -> None:
+    """Writes the settings into ~/VisualAgentForge/.env (other lines stay;
+    None removes a setting) and applies them to this process."""
     path = settings.VAF_DIR / ".env"
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
     for key, value in values.items():
-        line = f"{key}={value}"
         pattern = re.compile(rf"^\s*#?\s*{re.escape(key)}\s*=")
-        index = next((i for i, text in enumerate(lines) if pattern.match(text)), None)
-        if index is None:
-            lines.append(line)
+        if value is None:
+            lines = [text for text in lines if not re.match(rf"^\s*{re.escape(key)}\s*=", text)]
+            os.environ.pop(key, None)
         else:
-            lines[index] = line
-        os.environ[key] = value
+            index = next((i for i, text in enumerate(lines) if pattern.match(text)), None)
+            if index is None:
+                lines.append(f"{key}={value}")
+            else:
+                lines[index] = f"{key}={value}"
+            os.environ[key] = value
         if key.startswith("VAF_"):
-            setattr(settings, key.removeprefix("VAF_"), value)
+            setattr(settings, key.removeprefix("VAF_"), value or "")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

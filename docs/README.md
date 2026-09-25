@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-25**
+- `VAF_DEFAULT_VISION_MODEL` falls back to `VAF_DEFAULT_MODEL` when unset
+  (it had its own fixed default, so setting only the chat model left the
+  image analyzer on a model that might not be installed). The first start
+  saves a vision model only if it differs from the chat model.
 - Model setup mistakes are explained: the first start labels the installed
   models (chat, tools, vision, embeddings) and asks again when a model
   cannot do its job; a job failing with 401 says to run `ollama signin`,

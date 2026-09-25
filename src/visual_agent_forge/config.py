@@ -89,7 +89,13 @@ class Settings(BaseSettings):
     # One model for both: consistent tool calls in tests, sees images, small
     # enough for local use; users pull a single model
     DEFAULT_MODEL: str = "gemma4:12b"  # agents with `model: default`
-    DEFAULT_VISION_MODEL: str = "gemma4:12b"  # agents with `model: default-vision`
+    # Agents with `model: default-vision`; unset: the default model (read
+    # DEFAULT_VISION_MODEL, which resolves that)
+    VISION_MODEL_SETTING: str = Field(
+        default="",
+        validation_alias=AliasChoices("VAF_DEFAULT_VISION_MODEL"),
+        description="Model for `model: default-vision` (the image analyzer); empty: VAF_DEFAULT_MODEL",
+    )
     DEFAULT_MAX_TOOL_TURNS: int = 10
     # Earlier turns of a session the model gets (older ones: session_history tools)
     HISTORY_TURNS: int = 5
@@ -115,6 +121,17 @@ class Settings(BaseSettings):
     TASKS_DIRNAME: str = "tasks"
     FLOWS_DIRNAME: str = "flows"
     SCRIPTS_DIRNAME: str = "scripts"
+
+    @property
+    def DEFAULT_VISION_MODEL(self) -> str:
+        """The vision model: its own setting, else the default model, so
+        setting VAF_DEFAULT_MODEL alone changes both."""
+        return self.VISION_MODEL_SETTING.strip() or self.DEFAULT_MODEL
+
+    @DEFAULT_VISION_MODEL.setter
+    def DEFAULT_VISION_MODEL(self, value: str) -> None:
+        # The default model itself means "follow it" (stays so when it changes)
+        self.VISION_MODEL_SETTING = "" if (value or "").strip() == self.DEFAULT_MODEL else (value or "")
 
     # --- derived from DIR ----------------------------------------------------------
     @property

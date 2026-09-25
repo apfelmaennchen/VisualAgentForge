@@ -180,7 +180,7 @@ def test_the_first_start_asks_for_the_models_and_saves_them(first_time, tmp_path
     assert any("1) llama3:latest" in line for line in lines)
     env = (tmp_path / ".env").read_text()
     assert "VAF_DEFAULT_MODEL=llama3:latest" in env and "# VAF_DEFAULT_MODEL=old" not in env
-    assert "VAF_DEFAULT_VISION_MODEL=gemma3:12b" in env  # Enter: the suggestion
+    assert "VAF_DEFAULT_VISION_MODEL=gemma3:12b" in env  # Enter: the suggestion (its own model here)
     assert "VAF_DEFAULT_EMBEDDINGS_MODEL=qwen3-embedding:0.6b" in env
     assert "OLLAMA_HOST=http://gpu-box:11434" in env and "# my settings" in env  # other lines stay
     assert settings.DEFAULT_MODEL == "llama3:latest"  # used right away
@@ -217,3 +217,17 @@ def test_a_model_that_cannot_do_the_job_is_asked_about(first_time, tmp_path):
     env = (tmp_path / ".env").read_text()
     assert "VAF_DEFAULT_MODEL=llama3:latest" in env
     assert "VAF_DEFAULT_EMBEDDINGS_MODEL=qwen3-embedding:4b" in env
+
+
+
+def test_a_vision_model_like_the_chat_model_is_not_saved(first_time, tmp_path, monkeypatch):
+    # The vision model follows the chat model unless it is set on its own
+    monkeypatch.setattr(settings, "VISION_MODEL_SETTING", "")
+    (tmp_path / ".env").write_text("VAF_DEFAULT_VISION_MODEL=old-vision\n")
+    # vision: Enter = the chat model; the fake llama3 sees no images: use it anyway
+    run_first_start(["llama3:latest", "", "y", "", "n", "n"])
+    env = (tmp_path / ".env").read_text()
+    assert "VAF_DEFAULT_MODEL=llama3:latest" in env and "VAF_DEFAULT_VISION_MODEL" not in env
+    assert settings.DEFAULT_VISION_MODEL == "llama3:latest"
+    monkeypatch.setattr(settings, "DEFAULT_MODEL", "gemma4:26b")
+    assert settings.DEFAULT_VISION_MODEL == "gemma4:26b"  # follows a later change too
