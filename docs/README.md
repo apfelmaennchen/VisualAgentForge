@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-25**
+- The Workbench remembers the agent too, not only the session: back from
+  the dashboard or the logs, Rufus is still Rufus. A session without
+  messages yet (Rufus's before the first one, a new one) no longer jumps
+  to another session when you come back.
 - New example flow *Weekend trip planner* (`weekend_trip`) with its agent
   `trip_planner` and the tasks `check_destination` and `day_plan`: route and
   weather per destination in a loop, a ranking script in `scripts/`, a
