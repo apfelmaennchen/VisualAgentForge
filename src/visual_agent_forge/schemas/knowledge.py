@@ -14,8 +14,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-# Files the ingestor can convert (PDF: pymupdf4llm, scans via OCR; Word: markitdown)
-SUPPORTED_SUFFIXES = (".md", ".txt", ".pdf", ".docx")
+# Files the ingestor can convert (PDF: pymupdf4llm, scans via OCR; Word: markitdown;
+# OpenDocument: odt_reader). Legacy .doc would need LibreOffice: not supported
+SUPPORTED_SUFFIXES = (".md", ".txt", ".pdf", ".docx", ".odt")
 
 # queued: a rebuild is running and has not reached the file yet
 FileStatus = Literal["indexed", "queued", "changed", "not_indexed", "failed", "unsupported", "missing"]

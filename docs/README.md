@@ -34,6 +34,27 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-09-25**
+- Windows: script steps also work with `VAF_ENV=development` (they no
+  longer depend on the event loop uvicorn picks there); a timeout or Stop
+  ends a script's whole process tree (`taskkill /T`). A second start on the
+  same port stops with "port in use" instead of starting again (Windows let
+  two servers share the port); the start prints the address VAF listens on.
+- Knowledge: `.odt` files (LibreOffice) are indexed, with headings, lists
+  and tables. Old `.doc` files are not (save them as .docx).
+- `VAF_DEFAULT_VISION_MODEL` falls back to `VAF_DEFAULT_MODEL` when unset
+  (it had its own fixed default, so setting only the chat model left the
+  image analyzer on a model that might not be installed). The first start
+  saves a vision model only if it differs from the chat model.
+- Model setup mistakes are explained: the first start labels the installed
+  models (chat, tools, vision, embeddings) and asks again when a model
+  cannot do its job; a job failing with 401 says to run `ollama signin`,
+  "does not support chat" that the agent needs a chat model.
+- The first start asks which models to use (chat, vision, embeddings): the
+  models already in Ollama are listed, VAF's defaults only suggested, cloud
+  models allowed on request; saved in `~/VisualAgentForge/.env`. `vaf setup
+  --models` asks again.
+
 **2026-09-24**
 - Windows: the check whether a job's process still runs no longer uses
   `os.kill(pid, 0)`, which sends Ctrl+C there; the example flow gets its

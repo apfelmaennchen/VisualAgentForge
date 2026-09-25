@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge import embeddings, vector_index
+from visual_agent_forge.backend.services.knowledge import embeddings, odt_reader, vector_index
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
@@ -187,6 +187,8 @@ class KnowledgeIngestor:
             return text_content
         if suffix in (".md", ".txt"):
             return file_path.read_text(encoding="utf-8", errors="replace")
+        if suffix == ".odt":
+            return odt_reader.to_markdown(file_path)
         return self.markitdown.convert(str(file_path)).text_content or ""
 
     def _ingest_file(self, file_path: Path, rel_path: str, size: int, mtime: float) -> str | None:

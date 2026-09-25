@@ -79,6 +79,22 @@ RUNNING_TASKS: dict[str, asyncio.Task[Any]] = {}
 
 
 
+def explain_error(err: Exception) -> str | None:
+    """What to do about a known model error (Ollama's own text is short and
+    technical); None for anything else."""
+    status = getattr(err, "status_code", None)
+    text = str(getattr(err, "error", "") or err)
+    if status in (401, 403):
+        return (f"Ollama refused the model ({status} {text}). A cloud model (…-cloud) needs "
+                "'ollama signin' on this computer, or give the agent a local model.")
+    if status == 400 and "does not support chat" in text:
+        return (f"{text}: it is no chat model (probably an embeddings model). Give the agent a chat "
+                "model in the inspector, or choose the default models again with 'vaf setup --models'.")
+    if status == 404 and "not found" in text:
+        return f"{text}: pull it ('ollama pull <model>' or the Pull button in the UI) or choose another model."
+    return None
+
+
 class JobCancelled(asyncio.CancelledError):
     """Raised in the worker thread when the job was cancelled."""
 
@@ -285,17 +301,22 @@ class AgentJobRun:
         return result
 
     def _fail(self, err: Exception) -> None:
-        logger.exception(f"Job '{self.job_id}' failed: {err}")
-        self._close_turn(JOB_ERROR, str(err))
+        explained = explain_error(err)
+        if explained:  # a setup problem, not a bug: no traceback
+            logger.error(f"Job '{self.job_id}' failed: {explained}")
+        else:
+            logger.exception(f"Job '{self.job_id}' failed: {err}")
+        message = explained or str(err)
+        self._close_turn(JOB_ERROR, message)
         try:
             self.db.rollback()
             if self.job_record is not None:
                 self.job_record.status = JOB_ERROR
-                self.job_record.error_message = str(err)
+                self.job_record.error_message = message
                 self.db.commit()
         except Exception as db_err:
             logger.error(f"Could not record the error of job '{self.job_id}': {db_err}")
-        self._publish(ErrorEvent(message=str(err)))
+        self._publish(ErrorEvent(message=message))
         self._publish(StopEvent())
 
     # --- history and stream -------------------------------------------------

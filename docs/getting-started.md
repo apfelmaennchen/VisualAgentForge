@@ -18,10 +18,19 @@ uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
 visual-agent-forge
 ```
 
-On start, VAF checks Ollama and the models it is configured to use. In a
-terminal it offers to pull missing ones (`Pull gemma4:12b now? [Y/n]`);
-the UI shows the same as a banner with *Pull* buttons. From the terminal
-at any time: `vaf setup`.
+The first start in a terminal asks which models to use: the chat model
+(for agents with `model: default`), the vision model and the embeddings
+model for the knowledge base. It lists the models already in Ollama with
+what they can do (chat, tools, vision, embeddings; pick one by number),
+suggests VAF's defaults (Enter takes them) and takes any name, also a
+cloud model like `gemma4:31b-cloud` (it then asks whether cloud models may
+be used). A model that cannot do the job, e.g. an embeddings model as chat
+model, is questioned before it is saved. The choice is saved in
+`~/VisualAgentForge/.env`; `vaf setup --models` asks again.
+
+On every start VAF checks Ollama and these models. In a terminal it offers
+to pull missing ones (`Pull gemma4:12b now? [Y/n]`); the UI shows the same
+as a banner with *Pull* buttons. From the terminal at any time: `vaf setup`.
 
 Open **http://localhost:8000**. It starts on the *Dashboard* (see below).
 

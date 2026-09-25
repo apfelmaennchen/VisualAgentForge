@@ -71,7 +71,7 @@ $ echo $?
 | `vaf flow run <flow>` | Starts a run and waits for its end; prints progress and a report |
 | `vaf flow runs [<flow>]` | Recent runs: time, status, flow, session, run id, error |
 | `vaf knowledge reindex` | Indexes new and changed files of the project's `knowledge/` folder (or one sub-folder), removes deleted ones; see [knowledge](../concepts/knowledge.md) |
-| `vaf setup` | Checks Ollama and the configured models, pulls missing ones |
+| `vaf setup` | Checks Ollama and the configured models, pulls missing ones; `--models` chooses them |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
 | `vaf tool-calls` | The log of tool calls agents made, oldest of the newest N first: time, ✔ ran / ✘ failed or refused / – not run, tool, approval, arguments, agent, session; results of failed calls below. See [tools](../concepts/tools.md#what-happened-history-and-tool-call-log) |
 
@@ -114,6 +114,9 @@ Pull gemma4:12b? [Y/n]
 
 The models are `VAF_DEFAULT_MODEL`, `VAF_DEFAULT_EMBEDDINGS_MODEL` and
 `VAF_DEFAULT_VISION_MODEL` (see [configuration](configuration.md#app-settings)).
+`vaf setup --models` asks for them (the installed ones are listed, the
+defaults suggested, cloud models allowed on request) and saves them in
+`~/VisualAgentForge/.env`, as the first start does.
 By default chat and vision use the same model (`gemma4:12b`), listed and
 pulled once; a different vision model is optional (`--with-vision`). Cloud models (`…-cloud`)
 are never pulled. Without a terminal, `vaf setup` only reports unless you

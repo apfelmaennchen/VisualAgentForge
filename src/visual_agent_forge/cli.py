@@ -13,7 +13,7 @@ mode), so CLI runs show up in the UI's run history.
                               [--inputs-file f.json] [--skip-checks] [--json]
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
     vaf knowledge reindex [--project P] [--folder F] [--force]
-    vaf setup          [--yes] [--with-vision]
+    vaf setup          [--yes] [--with-vision] [--models]
     vaf tools          [<tool>] [--markdown]
 
 Exit codes of `flow run` (for cron): 0 completed, 1 failed or cancelled,
@@ -396,6 +396,13 @@ async def cmd_setup(args) -> int:
     from visual_agent_forge import setup_check
 
     status = await asyncio.to_thread(setup_check.check)
+    if args.models:
+        if not sys.stdin.isatty():
+            print("--models asks in a terminal.", file=sys.stderr)
+            return EXIT_FAILED
+        setup_check.save_app_settings(setup_check.choose_models(status))
+        print(f"Saved in {setup_check.settings.VAF_DIR / '.env'}; restart Visual Agent Forge to use them.\n")
+        status = await asyncio.to_thread(setup_check.check)
     print(f"Ollama: {status.ollama_url}")
     setup_check.describe(status)
     if not status.reachable:
@@ -506,6 +513,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     setup = sub.add_parser("setup", help="check Ollama and pull missing models")
     setup.add_argument("--yes", "-y", action="store_true", help="pull without asking (e.g. in scripts)")
+    setup.add_argument("--models", action="store_true",
+                       help="choose the chat, vision and embeddings models (asks; suggests the defaults)")
     setup.add_argument("--with-vision", action="store_true",
                        help="also pull the optional vision model (VAF_DEFAULT_VISION_MODEL)")
     setup.set_defaults(func=cmd_setup)

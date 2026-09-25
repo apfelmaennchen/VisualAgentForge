@@ -27,6 +27,7 @@ import os
 import shlex
 import shutil
 import signal
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -210,41 +211,47 @@ async def _run(
     stdin: bytes | None = None,
 ) -> tuple[str, str, int]:
     """(stdout, stderr, exit status). A timeout or a cancelled run kills the
-    whole process group: a shell script's children must not live on."""
-    proc = await asyncio.create_subprocess_exec(
-        *command,
+    whole process tree: a shell script's children must not live on.
+
+    The process is waited for in a worker thread, not with asyncio's own
+    subprocesses: those need a particular event loop, and on Windows the
+    server's auto-reload (VAF_ENV=development) runs one that cannot start
+    processes at all."""
+    proc = subprocess.Popen(
+        command,
         # Never the server's stdin: a command reading it would hang or take the terminal's input
-        stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
+        stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         cwd=str(cwd),
         env=env,
-        start_new_session=_POSIX,
+        start_new_session=_POSIX,  # its own process group, killed as a whole
     )
     try:
-        out, err = await asyncio.wait_for(proc.communicate(stdin), timeout=timeout)
-    except TimeoutError:
+        out, err = await asyncio.to_thread(proc.communicate, stdin, timeout)
+    except subprocess.TimeoutExpired:
         _kill(proc)
-        await proc.wait()
+        await asyncio.to_thread(proc.communicate)  # reap it and close its pipes
         raise ScriptExecutionException(script_name, -1, f"Timed out after {timeout:g} seconds.") from None
     except asyncio.CancelledError:
+        # The thread still waits in communicate(); it returns once the process is gone
         _kill(proc)
-        try:
-            await asyncio.shield(proc.wait())  # reap it; a second cancel must not skip that
-        except asyncio.CancelledError:
-            pass
         raise
-    decode = lambda data: data.decode("utf-8", errors="replace").strip()  # noqa: E731
+    decode = lambda data: (data or b"").decode("utf-8", errors="replace").strip()  # noqa: E731
     return decode(out), decode(err), proc.returncode if proc.returncode is not None else -1
 
 
-def _kill(proc: asyncio.subprocess.Process) -> None:
+def _kill(proc: subprocess.Popen) -> None:
+    """The process and everything it started."""
     try:
         if _POSIX:
             os.killpg(proc.pid, signal.SIGKILL)
         else:
-            proc.kill()
-    except (ProcessLookupError, PermissionError):
+            # /T: the whole tree (a cmd script's programs too), /F: without asking
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)
+            if proc.poll() is None:
+                proc.kill()
+    except (ProcessLookupError, PermissionError, OSError):
         pass
 
 
