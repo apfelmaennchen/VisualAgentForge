@@ -3,7 +3,7 @@
 import pytest
 from sqlalchemy import text
 
-from tool_helpers import run_tool, workbench  # noqa: F401
+from tool_helpers import run_tool, symlink, workbench  # noqa: F401
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunk import knowledge_fetch_chunk
 from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_context_window import (
@@ -249,7 +249,7 @@ def skills(workbench):
     (base / "mail_triage" / "templates").mkdir()
     (base / "mail_triage" / "templates" / "reply.md").write_text("Dear {{ name }}")
     (base / "mail_triage" / "logo.png").write_bytes(b"\x89PNG\x00\x00binary")
-    (base / "mail_triage" / "link.md").symlink_to(workbench.outside / "secret.txt")
+    symlink(base / "mail_triage" / "link.md", workbench.outside / "secret.txt")
     (base / "broken").mkdir()
     (base / "broken" / "SKILL.md").write_text("no frontmatter")
     return workbench

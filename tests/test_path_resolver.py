@@ -66,8 +66,9 @@ def test_write_new_files_go_to_the_session_folder(workbench):
 
 def test_write_existing_file_updates_in_place_and_symlinks_are_refused(workbench):
     assert resolve_write_path(workbench.project, "s1/child", "a.txt") == (workbench.root / "s1" / "a.txt").resolve()
-    with pytest.raises(PermissionError):
-        resolve_write_path(workbench.project, "s1/child", "link.txt")
+    if workbench.has_link:
+        with pytest.raises(PermissionError):
+            resolve_write_path(workbench.project, "s1/child", "link.txt")
     with pytest.raises(PermissionError):
         resolve_write_path(workbench.project, "s1/child", "..")
 

@@ -179,7 +179,7 @@ async def _run_command(
         command = [sys.executable, str(candidate)] if candidate.suffix == ".py" else [str(candidate)]
         work_dir = candidate.parent
     else:
-        command = shlex.split(script_name)
+        command = split_command(script_name)
         if not command or not shutil.which(command[0], path=env["PATH"]):
             raise FileNotFoundError(
                 f"Script '{script_name}' not found: no function in the flow's Python blocks, no file in "
@@ -189,7 +189,7 @@ async def _run_command(
 
     raw_args = inputs.get("args") or inputs.get("cli_args")
     if isinstance(raw_args, str):
-        command += shlex.split(raw_args)
+        command += split_command(raw_args)
     elif isinstance(raw_args, list):
         command += [str(a) for a in raw_args]
 
@@ -239,6 +239,16 @@ async def _run(
         raise
     decode = lambda data: (data or b"").decode("utf-8", errors="replace").strip()  # noqa: E731
     return decode(out), decode(err), proc.returncode if proc.returncode is not None else -1
+
+
+def split_command(text: str) -> list[str]:
+    """A command line into its words, quotes grouping. On Windows backslashes
+    are path separators, not escapes: POSIX splitting made C:\\Tools\\x.exe
+    'C:Toolsx.exe'."""
+    if _POSIX:
+        return shlex.split(text)
+    words = shlex.split(text, posix=False)
+    return [w[1:-1] if len(w) > 1 and w[0] == w[-1] and w[0] in "\"'" else w for w in words]
 
 
 def _kill(proc: subprocess.Popen) -> None:

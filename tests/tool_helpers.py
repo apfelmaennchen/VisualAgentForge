@@ -46,10 +46,21 @@ class Workbench:
         for path, text in files.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
-        (self.root / "s1" / "child" / "link.txt").symlink_to(self.outside / "secret.txt")
+        self.has_link = symlink(self.root / "s1" / "child" / "link.txt", self.outside / "secret.txt")
 
     def escapes(self) -> list[str]:
         return [e.format(outside=self.outside) for e in ESCAPES]
+
+
+def symlink(link: Path, target: Path) -> bool:
+    """Creates the symlink if the system lets us: Windows allows it only to
+    administrators or in developer mode. Without it, 'link.txt' is simply a
+    missing file, still refused."""
+    try:
+        link.symlink_to(target)
+    except OSError:
+        return False
+    return True
 
 
 @pytest.fixture
