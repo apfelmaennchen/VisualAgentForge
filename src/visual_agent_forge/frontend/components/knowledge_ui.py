@@ -44,7 +44,7 @@ STATUS_HELP = {
     "queued": "The rebuild running now has not reached this file yet.",
     "changed": "The file changed after it was indexed; updating the index (🔍) indexes it again.",
     "not_indexed": "Not in the index yet; updating the index (🔍) adds it.",
-    "unsupported": "Only .md, .txt, .pdf and .docx files are indexed.",
+    "unsupported": "Only .md, .txt, .pdf, .docx and .odt files are indexed (old .doc files: save them as .docx).",
     "missing": "Still in the index, but the file is gone; updating the index (🔍) removes it.",
 }
 LIMITS = {5: "5 hits", 10: "10 hits", 20: "20 hits"}
@@ -498,7 +498,7 @@ class KnowledgeUI:
         with self.list_box:
             if not self.status.files:
                 ui.label(
-                    "No files here yet. Add documents (.md, .txt, .pdf, .docx) with the upload button, "
+                    "No files here yet. Add documents (.md, .txt, .pdf, .docx, .odt) with the upload button, "
                     "or copy them into this folder and update the index (🔍)."
                 ).classes("text-xs text-slate-500 p-2")
             for info in files:

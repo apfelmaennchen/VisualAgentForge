@@ -36,8 +36,8 @@ like everything else (large binaries may belong into `.gitignore`).
 2. **Upload** (upload icon in the folder selector) adds files to the selected folder (a file with the same name
    is replaced) and updates the index afterwards. You can also copy files
    into the project's `knowledge/` folder directly. Indexed are **.md,
-   .txt, .pdf and .docx**; PDFs without a text layer (scans) are read with
-   OCR. Sub-folders help to search narrowly.
+   .txt, .pdf, .docx and .odt**; PDFs without a text layer (scans) are read
+   with OCR. Old Word files (.doc) are not: save them as .docx. Sub-folders help to search narrowly.
 3. The *Files* list shows every file of the selected folder with its
    status; 🗑 on a row deletes the file and takes it out of the index at
    once:

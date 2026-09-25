@@ -479,3 +479,38 @@ def test_a_running_rebuild_shows_files_it_has_not_reached_as_queued(project):
     finally:
         ingestion_tracker._states.pop(project.id, None)
     assert {f.path: f.status for f in file_statuses(project)[0]}["a.md"] == "indexed"  # no rebuild running
+
+
+def test_odt_files_are_converted_with_their_structure(project, tmp_path):
+    from odf.opendocument import OpenDocumentText
+    from odf.table import Table, TableCell, TableRow
+    from odf.text import H, List, ListItem, P
+
+    from visual_agent_forge.backend.services.knowledge import odt_reader
+
+    doc = OpenDocumentText()
+    doc.text.addElement(H(outlinelevel=1, text="Größe und Preise"))
+    doc.text.addElement(P(text="Die Zahlung erfolgt in 30 Tagen."))
+    items = List()
+    for text in ("Erstens", "Zweitens"):
+        item = ListItem()
+        item.addElement(P(text=text))
+        items.addElement(item)
+    doc.text.addElement(items)
+    table = Table()
+    for cells in (("Posten", "Preis"), ("Workshop", "900")):
+        row = TableRow()
+        for value in cells:
+            cell = TableCell()
+            cell.addElement(P(text=value))
+            row.addElement(cell)
+        table.addElement(row)
+    doc.text.addElement(table)
+    path = project.knowledge_dir / "Angebot Größe.odt"
+    doc.save(str(path))
+
+    markdown = odt_reader.to_markdown(path)
+    assert markdown.startswith("# Größe und Preise")
+    assert "- Erstens\n- Zweitens" in markdown and "| Workshop | 900 |" in markdown
+    result = ingest(project)
+    assert result.errors == [] and result.indexed == 3

@@ -9,6 +9,7 @@ reaches VAF whichever of the two `localhost` resolves to.
 
 from __future__ import annotations
 
+import errno
 import ipaddress
 import socket
 import sys
@@ -39,10 +40,21 @@ def is_local_only(addresses: list[str]) -> bool:
         return False
 
 
+# A family the system does not have (IPv6 switched off): errno, and Windows' own codes
+_NO_FAMILY = {errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL, 10047, 10049}
+
+
 def bind(address: str, port: int) -> socket.socket:
     family = socket.AF_INET6 if ":" in address else socket.AF_INET
     sock = socket.socket(family, socket.SOCK_STREAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+        # Windows: SO_REUSEADDR would let a second VAF take the same port;
+        # this makes the port ours alone
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    else:
+        # POSIX: restart right after a stop (the old connections' TIME_WAIT);
+        # a port in use by a running server still fails
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     if family == socket.AF_INET6 and hasattr(socket, "IPV6_V6ONLY"):
         # '::' also takes IPv4 where the system allows it (as before); an IPv6
         # address next to an IPv4 one must not also claim the IPv4 port
@@ -64,15 +76,24 @@ def bind_all(addresses: list[str], port: int) -> list[socket.socket]:
         try:
             sockets.append(bind(address, port))
         except OSError as err:
-            if address in LOCALHOST and set(addresses) >= set(LOCALHOST):
+            if address in LOCALHOST and set(addresses) >= set(LOCALHOST) and err.errno in _NO_FAMILY:
                 print(f"Not listening on {address}: {err}", file=sys.stderr)
                 continue
             for sock in sockets:
                 sock.close()
-            raise SystemExit(f"Cannot listen on {address} port {port}: {err}") from None
+            hint = ""
+            if err.errno in (errno.EADDRINUSE, 10048):
+                hint = (f"\nPort {port} is in use: is Visual Agent Forge already running? Another port: "
+                        f"VAF_API_URL=http://localhost:{port + 1} in ~/VisualAgentForge/.env.")
+            raise SystemExit(f"Cannot listen on {address} port {port}: {err}{hint}") from None
     if not sockets:
         raise SystemExit(f"Cannot listen on any address of '{settings.HOST}' port {port}.")
     return sockets
+
+
+def _url(sock: socket.socket) -> str:
+    host, port = sock.getsockname()[:2]
+    return f"http://[{host}]:{port}" if ":" in host else f"http://{host}:{port}"
 
 
 def run(port: int) -> None:
@@ -88,6 +109,8 @@ def run(port: int) -> None:
         reload_dirs=[str(PACKAGE_DIR)] if development else None,
     )
     sockets = bind_all(listen_addresses(settings.HOST), port)
+    print(f"Visual Agent Forge: http://localhost:{port}  (listening on "
+          + ", ".join(_url(s) for s in sockets) + ")", flush=True)
     server = uvicorn.Server(config)
     if development:
         ChangeReload(config, target=server.run, sockets=sockets).run()

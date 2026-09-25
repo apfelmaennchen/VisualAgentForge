@@ -35,6 +35,13 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-25**
+- Windows: script steps also work with `VAF_ENV=development` (they no
+  longer depend on the event loop uvicorn picks there); a timeout or Stop
+  ends a script's whole process tree (`taskkill /T`). A second start on the
+  same port stops with "port in use" instead of starting again (Windows let
+  two servers share the port); the start prints the address VAF listens on.
+- Knowledge: `.odt` files (LibreOffice) are indexed, with headings, lists
+  and tables. Old `.doc` files are not (save them as .docx).
 - `VAF_DEFAULT_VISION_MODEL` falls back to `VAF_DEFAULT_MODEL` when unset
   (it had its own fixed default, so setting only the chat model left the
   image analyzer on a model that might not be installed). The first start
