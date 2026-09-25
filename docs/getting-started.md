@@ -5,7 +5,10 @@
 
 ## What you need
 
-- [uv](https://docs.astral.sh/uv/) (installs VAF and its Python)
+- [uv](https://docs.astral.sh/uv/) (installs VAF and its Python). Not there yet?
+  `curl -LsSf https://astral.sh/uv/install.sh | sh` (macOS, Linux) or
+  `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
+  (Windows), then open a new terminal
 - [Ollama](https://ollama.com/), running (`ollama serve` or the Ollama app)
 - Enough RAM or VRAM for the model you choose: the default `gemma4:12b`
   (a 12B model, several GB) does chat, tool calls and images; cloud models
