@@ -102,11 +102,20 @@ this documentation.
 
 ## First flow
 
-*Flows › Run*, choose *Research with review*, type a topic in the start
-form, ▶. The agent drafts, the run stops at the review step for your
-decision, then continues. Switch to *Edit* to see how the flow is built
-(cards and the file side by side), or open `flows/example_review.md` in
-any editor. From a terminal: `vaf flow run example_review -i topic="…"`.
+*Flows › Run*, choose *Weekend trip planner*, keep the defaults (or enter
+your own starting point and places), ▶. An agent checks route and weekend
+weather of every place, a script ranks them, and the run stops at the
+review step with a table: ☀️ or 🌧️, travel time, score. Pick a place, add
+wishes if you like, *Submit*: rain or not decides whether the day plan is
+for indoors or outdoors. No API keys needed (OpenStreetMap, Open-Meteo,
+DuckDuckGo).
+
+Switch to *Edit* to see how the flow is built (cards and the file side by
+side), or open `flows/weekend_trip.md` in any editor: it uses an inline
+Python function, a loop, an agent with its own tools and a skill, a script
+from `scripts/`, a review step and a condition. *Research with review*
+(`flows/example_review.md`) is the short one: draft, review, route. From a
+terminal: `vaf flow run weekend_trip -i home=Hamburg -i destinations="Lübeck, Bremen"`.
 
 ## Keeping track: the dashboard
 

@@ -30,8 +30,8 @@ $ vaf projects
 * demo                      Demo                           /home/anna/VisualAgentForge/projects/demo
 
 $ vaf flow list
-example_flow                   Visual Agent Forge - example workflow  [inputs: topic:text]
 example_review                 Research with review  [inputs: topic:text]
+weekend_trip                   Weekend trip planner  [inputs: home:text, destinations:list, travel_mode:choice]
 
 $ vaf flow check example_review -i topic="heat pumps"
 ✔ example_review: no problems

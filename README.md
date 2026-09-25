@@ -32,7 +32,7 @@ The first start asks which models to use and pulls them; then open http://localh
 
 - **Your models, your rules.** Assign specific models per agent: a small, fast model for triage, a larger model for writing, or a vision model for document scans. Supports custom `num_ctx` settings and external hosts via `OLLAMA_HOST` (e.g., a dedicated GPU server).
 - **39 Production-ready tools.** Mail (IMAP/SMTP), CSV/Excel spreadsheets, PDFs, OCR, web search & scraping, REST APIs, OpenStreetMap, local knowledge search, and sub-agents. You control exactly which tools each agent can access.
-- **Human-in-the-loop safety.** Sending or deleting emails waits for your explicit approval by default; add any other tool per agent (`approval_required`). You see the exact arguments before anything runs.
+- **Human-in-the-loop safety.** Sending or deleting emails and API calls that change something (anything but GET) wait for your explicit approval by default; add any other tool per agent (`approval_required`). You see the exact arguments before anything runs.
 - **Git-friendly plain text.** Agents, tasks, skills, and flows are simple Markdown files with YAML frontmatter inside a per-project Git repository. Review diffs, track history, or roll back changes seamlessly.
 - **Structured processes over single chats.** Define deterministic steps with flows. Combine LLM reasoning with loops, conditions, sub-flows, and human review gates. Pause, step through, or restart runs at any step.
 - **Predictable execution.** Built-in tool budgets prevent endless looping. If an agent hits its budget, it synthesizes its current results and answers gracefully.
@@ -73,7 +73,7 @@ Cloud models (e.g. `gemma4:31b-cloud`, after `ollama signin`) work too, so you c
 1. Open **http://localhost:8000** in your browser.
 2. Create a project with the **➕** next to the project selector. It comes with example agents, tasks, skills and flows.
 3. In the *Workbench*, pick the agent `rufus` and say hello: a chat agent that gets to know you, remembers what matters and looks up earlier conversations. `default_agent` works with all tools.
-4. Run the example flows under *Flows* to see steps, review gates and conditions in action.
+4. Under *Flows*, run the **Weekend trip planner**: an agent checks route and weather of your destinations (OpenStreetMap, Open-Meteo, no API keys), a script ranks them, you pick one in a review step, and the weather decides whether the day plan is for indoors or outdoors.
 
 ### Configuration Tips
 - **Custom Default Models:** The example agents use `model: default` or `default-vision`. To change these globally, set `VAF_DEFAULT_MODEL` and `VAF_DEFAULT_VISION_MODEL` in `~/VisualAgentForge/.env`.
