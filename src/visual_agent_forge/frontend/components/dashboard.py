@@ -28,6 +28,7 @@ from visual_agent_forge.schemas.dashboard import (
     SystemInfo,
     WaitingItem,
 )
+from visual_agent_forge.frontend.components.session_manager import SessionManagerUI
 from visual_agent_forge.setup_check import format_size
 
 OpenTarget = dict[str, Any]
@@ -149,8 +150,12 @@ class DashboardUI:
         self._last_json: str | None = None
         self._loading = False
 
-        # "activity" (runs, chats, waiting items) or "log" (the VAF log file)
+        # "activity" (runs, chats, waiting items), "sessions" (the session
+        # manager) or "log" (the VAF log file)
         self.view = "activity"
+        self.sessions = SessionManagerUI(api_client, on_open)
+        self.session_controls: ui.row | None = None
+        self.session_body: ui.column | None = None
         self.log_level = "INFO"
         self.log_filter = ""
         self.log_limit = 300
@@ -180,10 +185,12 @@ class DashboardUI:
                 "w-full items-center gap-2 bg-slate-100 p-2 rounded-lg border border-slate-200 "
                 "shadow-xs no-wrap flex-none"
             ):
-                ui.toggle({"activity": "Activity", "log": "Log"}, value=self.view,
+                ui.toggle({"activity": "Activity", "sessions": "Sessions", "log": "Log"}, value=self.view,
                           on_change=lambda e: self._set_view(e.value)).props(
                     "dense no-caps toggle-color=primary"
-                ).classes("flex-none").tooltip("Activity: runs, chats and what waits. Log: the VAF log file.")
+                ).classes("flex-none").tooltip(
+                    "Activity: runs, chats and what waits. Sessions: archive or delete them. Log: the VAF log file."
+                )
                 # Filters of the run list, in the top bar like the chat's and
                 # the flow view's selectors
                 select_props = "dense options-dense outlined bg-white"
@@ -219,6 +226,9 @@ class DashboardUI:
                         "Reload every few seconds and keep the newest entries in view"
                     )
                 self.log_controls.set_visibility(False)
+                with ui.row().classes("flex-1 items-center gap-2 no-wrap") as self.session_controls:
+                    self.sessions.render_controls()
+                self.session_controls.set_visibility(False)
                 with ui.button(icon="refresh", on_click=self._reload_all).props(
                     "flat round dense color=grey-7"
                 ):
@@ -238,6 +248,13 @@ class DashboardUI:
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("RUNS AND CHATS").classes("text-xs font-bold text-slate-600")
                     self.activity_box = ui.column().classes("w-full gap-0")
+
+            with ui.column().classes(
+                "w-full flex-1 overflow-y-auto p-3 bg-slate-50 border border-slate-200 rounded-lg "
+                "gap-2 items-stretch no-wrap"
+            ) as self.session_body:
+                self.sessions.render_body()
+            self.session_body.set_visibility(False)
 
             with ui.column().classes(
                 "w-full flex-1 overflow-y-auto p-3 bg-slate-900 border border-slate-700 rounded-lg "
@@ -276,22 +293,29 @@ class DashboardUI:
         if self.view == "log":
             await self.refresh_log(force=True)
             return
+        if self.view == "sessions":
+            await self.sessions.refresh()
+            return
         await self.refresh(force=True)
         await self.refresh_system()
 
     # --- log view ----------------------------------------------------------
 
     async def _set_view(self, view: str | None) -> None:
-        if view not in ("activity", "log") or view == self.view:
+        if view not in ("activity", "sessions", "log") or view == self.view:
             return
         self.view = view
-        logging = view == "log"
-        for element, visible in ((self.activity_controls, not logging), (self.activity_body, not logging),
-                                 (self.log_controls, logging), (self.log_body, logging)):
+        for element, visible in (
+            (self.activity_controls, view == "activity"), (self.activity_body, view == "activity"),
+            (self.session_controls, view == "sessions"), (self.session_body, view == "sessions"),
+            (self.log_controls, view == "log"), (self.log_body, view == "log"),
+        ):
             if element:
                 element.set_visibility(visible)
-        if logging:
+        if view == "log":
             await self.refresh_log(force=True)
+        elif view == "sessions":
+            await self.sessions.refresh()
 
     async def _log_option(self, name: str, value: Any) -> None:
         setattr(self, name, value)

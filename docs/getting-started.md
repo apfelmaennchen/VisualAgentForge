@@ -126,8 +126,9 @@ terminal: `vaf flow run weekend_trip -i home=Hamburg -i destinations="Lübeck, B
 ## Keeping track: the dashboard
 
 The *Dashboard* icon left of the project selector (its badge counts what
-waits for you) shows the project at a glance. **Activity | Log** on the
-left of its top bar switches between the overview and the log.
+waits for you) shows the project at a glance. **Activity | Sessions | Log**
+on the left of its top bar switches between the overview, the session
+manager and the log.
 
 **Activity:**
 
@@ -154,6 +155,22 @@ left of its top bar switches between the overview and the log.
     the VAF version.
 
 It refreshes every few seconds (Ollama every 30 seconds).
+
+**Sessions:** every session of the project, most recently used first: its
+turns (sub-agents' and loop iterations' counted in), the files in its work
+folder, when it was last used and what it started with; an icon tells
+chats, flow runs and test sessions (of the Agents, Tasks and Skills views)
+apart. *Search* (name or first message), *Kind* and *Last use* ("unused for
+30 days") filter the list; a click opens the session in the *Workbench*.
+
+- **Archive** keeps a session whole (history, files, the agents' history
+  search) but takes it out of the session selectors of the Workbench and
+  the flow view; the 🗃 switch shows archived ones, *Restore* brings one
+  back.
+- **Delete** removes its history and work folder, after asking (facts in
+  the project memory stay). A session a job runs in is skipped.
+- Tick several (or all shown) for *Archive*, *Restore* or *Delete* at once,
+  e.g. every test session unused for 30 days.
 
 **Log:** the newest entries of VAF's log file `~/VisualAgentForge/log/vaf.log`
 (all projects; rotated at 10 MB, 5 old files kept): time, level, message

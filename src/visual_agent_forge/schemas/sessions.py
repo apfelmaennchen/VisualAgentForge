@@ -7,6 +7,7 @@ visual_agent_forge.schemas).
 """
 
 import re
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -19,6 +20,28 @@ SESSION_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 class SessionListResponse(BaseModel):
     sessions: list[str]
     count: int
+
+
+class SessionSummary(BaseModel):
+    """A session in the session manager (Dashboard › Sessions): its
+    sub-sessions (sub-agents, loop iterations) are counted in."""
+
+    session_id: str
+    # chat · flow (a flow run's session) · test (Agents/Tasks/Skills views)
+    kind: str = "chat"
+    turns: int = 0
+    sub_sessions: int = 0
+    first_at: datetime | None = None
+    last_at: datetime | None = None
+    first_prompt: str = ""
+    files: int = 0
+    bytes: int = 0
+    archived: bool = False
+    running: bool = False
+
+
+class SessionOverviewResponse(BaseModel):
+    sessions: list[SessionSummary] = Field(default_factory=list)
 
 
 class SessionClearedResponse(BaseModel):
