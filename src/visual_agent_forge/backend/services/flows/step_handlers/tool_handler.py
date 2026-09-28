@@ -16,6 +16,9 @@ approval (sending or deleting mail, API calls other than GET) runs only
 with `approve: true` on the step; the call is written in the flow, and a
 review step before it lets a person see what will happen.
 
+Tools marked `in_flows=False` (skills, sub agents: they help a model
+think) are refused; an agent step does their job.
+
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
@@ -54,6 +57,10 @@ class ToolStepHandler(BaseStepHandler):
         tool = get_all_tools_map().get(name)
         if tool is None:
             raise ValueError(f"Tool step '{step.id}': there is no tool '{name}'.")
+        if not getattr(tool, "in_flows", True):
+            # Written by hand past the check: skills and sub agents need a model
+            note = getattr(tool, "flow_note", None) or "it only helps a model."
+            raise ValueError(f"Tool step '{step.id}': '{name}' is not for flows: {note}")
 
         project = context.project
         agent_id = flow_agent_id(context.flow_config.id)

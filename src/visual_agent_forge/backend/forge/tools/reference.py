@@ -40,6 +40,18 @@ def approval_rule(tool: Callable) -> str | None:
     return "always" if flag else None
 
 
+def in_flows(tool: Callable) -> bool:
+    return getattr(tool, "in_flows", True)
+
+
+def flow_rule(tool: Callable) -> str | None:
+    """The reference's line on flows: only for tools with something to say."""
+    note = getattr(tool, "flow_note", None)
+    if not in_flows(tool):
+        return "not in a tool step" + (f". {note}" if note else "")
+    return note
+
+
 def settings_used(tool: Callable) -> list[str]:
     """Project settings the tool's module reads (see .env.example)."""
     try:
@@ -105,6 +117,8 @@ def tool_info(tool: Callable) -> ToolInfo:
         category_label=category.label if category else OTHER_AREA,
         approval=approval_rule(tool),
         settings=settings_used(tool),
+        in_flows=in_flows(tool),
+        flow_note=getattr(tool, "flow_note", None),
         parameters=[ToolParameter(**row) for row in parameters(tool)],
     )
 
@@ -123,6 +137,9 @@ def render_tool(tool: Callable, heading: str = "###") -> str:
     used = settings_used(tool)
     if used:
         facts.append("**Settings:** " + ", ".join(f"`{s}`" for s in used))
+    flows = flow_rule(tool)
+    if flows:
+        facts.append(f"**Flows:** {flows}")
     if facts:
         lines += [" · ".join(facts), ""]
     rows = parameters(tool)
@@ -174,6 +191,6 @@ def render_text(name: str | None = None) -> str:
     for area, grouped in tools_by_area().items():
         lines.append(area)
         for tool in grouped:
-            mark = " (approval)" if approval_rule(tool) else ""
+            mark = (" (approval)" if approval_rule(tool) else "") + ("" if in_flows(tool) else " (not in flows)")
             lines.append(f"  {get_tool_name(tool):<32} {tool.get_summary(70)}{mark}")
     return "\n".join(lines) + "\n"

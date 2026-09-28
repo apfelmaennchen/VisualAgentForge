@@ -25,6 +25,8 @@ from visual_agent_forge.backend.schemas.project import ProjectContext
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="load_skill_profile",
+    in_flows=False,
+    flow_note="Skills are instructions for a model: use an agent step whose agent has the skill.",
     description="Loads the instructions of one of your skills (see 'Available skills') and lists its files.",
 )
 def load_skill_profile(
@@ -42,6 +44,8 @@ def load_skill_profile(
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="load_skill_resource",
+    in_flows=False,
+    flow_note="Skills are instructions for a model: use an agent step whose agent has the skill.",
     description=(
         "Reads one file of a skill (template, reference, schema, example) as listed by "
         "load_skill_profile."

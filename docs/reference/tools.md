@@ -378,6 +378,8 @@ Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1,
 
 Loads the instructions of one of your skills (see 'Available skills') and lists its files.
 
+**Flows:** not in a tool step. Skills are instructions for a model: use an agent step whose agent has the skill.
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `skill_name` | text | yes |  | Skill name as listed under 'Available skills' |
@@ -385,6 +387,8 @@ Loads the instructions of one of your skills (see 'Available skills') and lists 
 ### `load_skill_resource`
 
 Reads one file of a skill (template, reference, schema, example) as listed by load_skill_profile.
+
+**Flows:** not in a tool step. Skills are instructions for a model: use an agent step whose agent has the skill.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -427,6 +431,8 @@ Forgets a remembered fact, e.g. when the user asks you to forget something.
 
 Searches the earlier turns of this conversation, also those no longer in your context: by words ('query'), turn numbers ('first_turn', 'last_turn') or date ('since', 'until': 'today', 'yesterday', '2026-09-24'). Without a query it lists the turns of that range, the newest last; without anything the last 'limit' turns. Each turn comes compressed: the request, the tools used, the answer, shortened. Read one in full with session_history_read.
 
+**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run.
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `query` | text |  | `` | Words to find, e.g. 'Miller offer price' |
@@ -440,6 +446,8 @@ Searches the earlier turns of this conversation, also those no longer in your co
 
 Reads an earlier turn of this conversation in full: the request, every tool call with its result and the whole answer. 'before'/'after' add the neighbouring turns.
 
+**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run.
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `turn` | integer | yes |  | Turn number, from session_history_search |
@@ -449,6 +457,8 @@ Reads an earlier turn of this conversation in full: the request, every tool call
 ### `run_sub_agent`
 
 Runs a specialised agent (e.g. image_analyzer) on one self-contained task and returns its answer. The sub-agent does not see your conversation: put everything it needs into the prompt, and pass images as file names.
+
+**Flows:** not in a tool step. Use an agent step: it runs the agent with its own task and shows it in the run.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

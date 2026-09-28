@@ -121,6 +121,8 @@ def images_in_prompt(project: ProjectContext, session_id: str, prompt: str) -> l
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="run_sub_agent",
+    in_flows=False,
+    flow_note="Use an agent step: it runs the agent with its own task and shows it in the run.",
     description=(
         "Runs a specialised agent (e.g. image_analyzer) on one self-contained task and "
         "returns its answer. The sub-agent does not see your conversation: put everything "

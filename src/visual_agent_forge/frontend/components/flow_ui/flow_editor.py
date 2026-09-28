@@ -744,7 +744,8 @@ class FlowEditor:
         if source == "flows":
             return sorted(self.flows)
         if source == "tools":
-            return sorted(self.tools)
+            # Tools for a model only (skills, sub agents) are not offered
+            return sorted(name for name, info in self.tools.items() if info.in_flows)
         return list(source or [])
 
     # --- document changes ----------------------------------------------------
@@ -864,6 +865,9 @@ class FlowEditor:
             if info.parameters:
                 ui.label("Arguments: " + ", ".join(
                     f"{p.name}{'' if p.required else '?'} ({p.type})" for p in info.parameters))
+            if info.flow_note:
+                ui.label(("Not for flows: " if not info.in_flows else "") + info.flow_note).classes(
+                    "text-amber-700" if info.in_flows else "text-red-700")
             if info.approval and not step.get("approve"):
                 ui.label(f"Needs approval: {info.approval} — set Approve for such calls.").classes("text-amber-700")
 

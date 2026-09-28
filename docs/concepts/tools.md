@@ -158,6 +158,9 @@ If a name is wrong, the error lists the images of the session.
   in the reference, in `GET /api/v1/tools` and in the tool picker; a test
   fails for a tool without one; parameters starting with `_` (`_project`,
   `_session_id`) are filled by the executor, never by the model.
+  `in_flows=False` keeps a tool that only helps a model (skills, sub
+  agents) out of flows' tool steps; `flow_note` says why, or with
+  `in_flows=True` gives flows a hint (a warning in the flow check).
 - `ToolExecutor` (`tool_executor.py`) validates and converts arguments, runs
   the approval gate and turns exceptions into error results for the model.
   Some models send an object or list parameter as a JSON string

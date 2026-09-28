@@ -260,8 +260,9 @@ class FlowChecker:
                 )
 
     def _check_tool(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
-        """The tool exists, its required arguments are mapped, no unknown
-        ones; a tool that needs approval has 'approve: true'."""
+        """The tool exists and is one for flows (its flow_note otherwise, as
+        a warning when it runs but rarely helps), its required arguments are
+        mapped, no unknown ones; a tool that needs approval has 'approve: true'."""
         from visual_agent_forge.backend.forge.tools import get_all_tools_map
 
         tool = get_all_tools_map().get(step.tool or "")
@@ -269,6 +270,13 @@ class FlowChecker:
             self._add("error", f"There is no tool '{step.tool}' (see docs/reference/tools.md).",
                       step, path, "tool")
             return
+        note = getattr(tool, "flow_note", None)
+        if not getattr(tool, "in_flows", True):
+            self._add("error", f"Tool '{step.tool}' is not for flows" + (f": {note}" if note else "."),
+                      step, path, "tool")
+            return
+        if note:
+            self._add("warning", f"Tool '{step.tool}': {note}", step, path, "tool")
         args_model = getattr(tool, "args_model", None)
         if args_model is not None:
             fields = {n: f for n, f in args_model.model_fields.items() if not n.startswith("_")}

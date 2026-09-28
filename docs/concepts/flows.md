@@ -156,10 +156,18 @@ the same every time, no tokens. The inputs are the tool's arguments.
   a person's approval (sending or deleting mail, API calls other than GET)
   runs only with `approve: true` on the step; the call is written in the
   flow. Put a review step before it, so a person sees what will be sent.
-- The consistency check reports an unknown tool, arguments that are
-  missing or unknown, and a tool that needs approval without `approve`.
-- In the editor, choosing the tool shows what it does and maps its required
-  arguments to flow inputs (change them to fixed values where they are).
+- **Not every tool:** tools that only help a model think are not for tool
+  steps: `load_skill_profile`, `load_skill_resource` (use an agent step
+  whose agent has the skill) and `run_sub_agent` (use an agent step). The
+  session history tools run, but rarely help: a flow has its results as
+  `steps.<id>`. The [tool reference](../reference/tools.md) says so under
+  **Flows**.
+- The consistency check reports an unknown tool or one not for flows,
+  arguments that are missing or unknown, and a tool that needs approval
+  without `approve`.
+- In the editor, the tool list offers only tools for flows; choosing one
+  shows what it does and maps its required arguments to flow inputs
+  (change them to fixed values where they are).
 
 A tool step fetches with VAF's means (knowledge, mail, tables, the web); a
 script step computes with the result (`inputs: "{{ steps.outline }}"`).

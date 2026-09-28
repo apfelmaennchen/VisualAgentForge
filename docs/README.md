@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-28**
+- Tools say whether they are for flows: skill loading and `run_sub_agent`
+  help a model think and are not for tool steps (the check reports them,
+  the editor does not offer them, the step refuses them); the session
+  history tools give a warning. The tool reference shows it under **Flows**.
 - Knowledge tools trimmed to five with one purpose each:
   `knowledge_fetch_chunk` is gone (`knowledge_fetch_context_window` with
   `before: 0, after: 0` reads a chunk alone); the context window is for the

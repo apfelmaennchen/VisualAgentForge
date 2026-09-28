@@ -121,3 +121,17 @@ def test_the_check_knows_the_tools(project):
     assert ("d", "warning", "Tool 'generic_api_request' needs a person's approval (every method except GET)") in problems
     with pytest.raises(ValueError, match="requires 'tool'"):
         FlowConfig.model_validate({"id": "f", "name": "F", "steps": [{"id": "x", "type": "tool"}]})
+
+
+def test_tools_for_a_model_only_are_not_for_flows(project):
+    flow = FlowConfig.model_validate({"id": "f", "name": "F", "steps": [
+        {"id": "a", "type": "tool", "tool": "load_skill_profile", "inputs": {"skill_name": "x"}},
+        {"id": "b", "type": "tool", "tool": "session_history_search", "inputs": {"query": "x"}},
+    ]})
+    problems = {(p.step_id, p.severity, p.message.split(":")[0]) for p in check_flow(flow, project)}
+    assert problems == {("a", "error", "Tool 'load_skill_profile' is not for flows"),
+                        ("b", "warning", "Tool 'session_history_search'")}
+    # Written by hand past the check: the step refuses it
+    state = run(project, {"id": "sub", "type": "tool", "tool": "run_sub_agent",
+                          "inputs": {"prompt": "p"}})
+    assert state.status is FlowRunStatus.FAILED and "'run_sub_agent' is not for flows: Use an agent step" in state.error

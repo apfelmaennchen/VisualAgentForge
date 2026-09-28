@@ -57,6 +57,8 @@ class ToolInfo(BaseModel):
     category_label: str = ""
     approval: str | None = Field(default=None, description="When a call waits for approval; None: never")
     settings: list[str] = Field(default_factory=list, description="Project settings (.env) the tool reads")
+    in_flows: bool = Field(default=True, description="Whether a flow's tool step may call it")
+    flow_note: str | None = Field(default=None, description="Why not, or a hint for flows")
     parameters: list[ToolParameter] = Field(default_factory=list)
 
 

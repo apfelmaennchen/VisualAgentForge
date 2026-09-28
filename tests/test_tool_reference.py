@@ -35,6 +35,14 @@ def test_conditional_approvals_are_explained():
     assert not unexplained, f"Add approval_note=... to @ollama_tool of: {unexplained}"
 
 
+def test_tools_kept_out_of_flows_say_why():
+    tools = get_all_tools_map().values()
+    silent = [get_tool_name(t) for t in tools if not getattr(t, "in_flows", True) and not getattr(t, "flow_note", None)]
+    assert not silent, f"Add flow_note=... to @ollama_tool of: {silent}"
+    assert {get_tool_name(t) for t in tools if not t.in_flows} == {
+        "load_skill_profile", "load_skill_resource", "run_sub_agent"}
+
+
 def test_every_tool_has_a_category():
     missing = [get_tool_name(t) for t in get_all_tools_map().values()
                if not isinstance(getattr(t, "category", None), ToolCategory)]
