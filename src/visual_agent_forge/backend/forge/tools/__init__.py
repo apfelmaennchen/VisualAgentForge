@@ -80,6 +80,9 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         knowledge_list_structure,
         knowledge_search,
     )
+    from visual_agent_forge.backend.forge.tools.library.knowledge_file_outline import (
+        knowledge_file_outline,
+    )
     from visual_agent_forge.backend.forge.tools.library.linkedin_search_tool import (
         xray_search_linkedin,
     )
@@ -154,6 +157,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         knowledge_search,
         knowledge_fetch_chunk,
         knowledge_fetch_context_window,
+        knowledge_file_outline,
         load_skill_profile,
         load_skill_resource,
         memory_store_fact,

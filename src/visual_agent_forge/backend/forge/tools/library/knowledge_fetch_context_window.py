@@ -19,8 +19,8 @@ from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
-MAX_NEIGHBOURS = 5
-MAX_TOTAL_CHARS = 20_000
+MAX_NEIGHBOURS = 10
+MAX_TOTAL_CHARS = 20000
 
 
 @ollama_tool(
