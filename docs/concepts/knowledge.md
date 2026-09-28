@@ -115,10 +115,14 @@ Settings: [configuration](../reference/configuration.md#app-settings).
 - Code: `backend/services/knowledge/` — `ingestor.py` (convert, chunk,
   embed; skips unchanged files, removes deleted ones), `markdown_chunker.py`,
   `embeddings.py`, `knowledge_service.py` (hybrid search), `knowledge_status.py` (file status,
-  indexing runs with progress, upload, delete, folders). API:
-  `/api/v1/knowledge/status`, `/index`, `/chunks`, `/search`, `/files`
-  (upload, delete), `/folders` (create, delete); deleting waits for a
-  running indexing run (409); contracts in `schemas/knowledge.py`; view:
+  indexing runs with progress, upload, delete, folders). API, JSON only:
+  `/api/v1/knowledge/status`, `/index`, `/chunks`, `/search`
+  (`schemas/knowledge.py`). Files and folders are in the file API with the
+  rest of the file system (`schemas/files.py`): `POST /api/v1/files/knowledge`
+  (upload, `sub_path` = folder), `GET`/`DELETE /api/v1/files/knowledge/<path>`,
+  `POST`/`DELETE /api/v1/files/folders/knowledge`; they go through the
+  knowledge service, so a deleted file or folder leaves the index, and
+  nothing changes while an indexing run is on (409). View:
   `frontend/components/knowledge_ui.py`.
 - Storage, in the project database (`.forge/db/forge.db`): `chunks`, the
   full-text table `chunks_fts`, the vector table `vec_chunks` (sqlite-vec,

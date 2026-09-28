@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-28**
+- API: all file system work is in the file API (`/api/v1/files`), the
+  other APIs are JSON only. Knowledge files and folders moved there from
+  `/api/v1/knowledge/files|folders` (new: `/api/v1/files/folders/{knowledge|workbench}`);
+  deleting a knowledge file through the file API now also takes it out of
+  the search index (it used to leave its chunks behind).
 - **Session manager** in the dashboard (*Sessions*): all sessions with
   turns, files, last use and first message; search and filter (kind,
   unused for N days), open, **archive** (kept whole, out of the session

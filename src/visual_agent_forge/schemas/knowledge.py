@@ -119,18 +119,6 @@ class SearchHit(BaseModel):
     rank_fts: int | None = None
 
 
-class FolderRequest(BaseModel):
-    path: str = Field(..., description="New folder relative to knowledge/, e.g. 'contracts/2026'")
-
-
-class FolderResponse(BaseModel):
-    path: str = Field(..., description="The folder relative to knowledge/")
-
-
-class FolderDeleteResponse(BaseModel):
-    removed_from_index: int = Field(..., description="Files whose index entries were removed")
-
-
 class UploadResult(BaseModel):
     saved: list[str] = Field(default_factory=list, description="Paths relative to knowledge/")
     replaced: list[str] = Field(default_factory=list, description="Of those, files that existed before")

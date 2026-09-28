@@ -1,6 +1,11 @@
-"""Files of a project for the UI: definition files (agents, tasks, flows,
-skills; Markdown only), knowledge files and a session's workbench files."""
+"""The project's file system for the UI, in one place: definition files
+(agents, tasks, flows, skills; Markdown only), knowledge files and folders,
+a session's work files and folders. Knowledge files go through the
+knowledge service, so the search index stays in step (a deleted file leaves
+it, nothing changes while an indexing run is on). The other APIs are JSON
+only."""
 
+import asyncio
 import shutil
 from pathlib import Path
 from typing import Annotated
@@ -21,8 +26,16 @@ from fastapi.responses import FileResponse
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.forge.tools.path_resolver import session_dir
-from visual_agent_forge.backend.schemas.files import FileType, UploadResponse
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.knowledge import knowledge_status
+from visual_agent_forge.backend.services.knowledge.knowledge_status import IngestionBusy, KnowledgePathError
+from visual_agent_forge.schemas.files import (
+    FileType,
+    FolderDeleteResponse,
+    FolderRequest,
+    FolderResponse,
+    UploadResponse,
+)
 
 router = APIRouter()
 
@@ -77,6 +90,82 @@ def _validate_extension(file_type: FileType, filename: str) -> None:
         )
 
 
+def _knowledge_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, IngestionBusy):
+        return HTTPException(status.HTTP_409_CONFLICT, detail=str(exc))
+    return HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+# --- folders (before the file routes: '/folders/…' is no file type) ------------
+
+
+@router.post("/folders/{file_type}", response_model=FolderResponse, status_code=status.HTTP_201_CREATED,
+             summary="Create a folder in knowledge/ or a session's work folder")
+async def create_folder(
+    file_type: FileType,
+    req: FolderRequest,
+    project: CurrentProject,
+    session_id: Annotated[str | None, Query()] = None,
+) -> FolderResponse:
+    if file_type == FileType.KNOWLEDGE:
+        try:
+            return FolderResponse(path=await asyncio.to_thread(knowledge_status.create_folder, project, req.path))
+        except KnowledgePathError as exc:
+            raise _knowledge_error(exc) from exc
+    base = _folder_base(file_type, project, session_id)
+    target = _inside(base, req.path)
+    if target.exists():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"'{req.path}' exists already.")
+    target.mkdir(parents=True)
+    return FolderResponse(path=target.relative_to(base).as_posix())
+
+
+@router.delete("/folders/{file_type}", response_model=FolderDeleteResponse,
+               summary="Delete a folder with its files (knowledge: and their index entries)")
+async def delete_folder(
+    file_type: FileType,
+    project: CurrentProject,
+    path: Annotated[str, Query()],
+    session_id: Annotated[str | None, Query()] = None,
+) -> FolderDeleteResponse:
+    if file_type == FileType.KNOWLEDGE:
+        try:
+            removed = await asyncio.to_thread(knowledge_status.delete_folder, project, path)
+        except (KnowledgePathError, IngestionBusy) as exc:
+            raise _knowledge_error(exc) from exc
+        return FolderDeleteResponse(removed_from_index=removed)
+    target = _inside(_folder_base(file_type, project, session_id), path)
+    if not target.is_dir():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=f"No folder '{path}'.")
+    shutil.rmtree(target)
+    return FolderDeleteResponse()
+
+
+def _folder_base(file_type: FileType, project: ProjectContext, session_id: str | None) -> Path:
+    """Folders are for knowledge/ and a session's work folder; definitions
+    are single files in their folders."""
+    if file_type != FileType.WORKBENCH or not session_id:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="Folders exist in knowledge/ and in a session's work folder (session_id).",
+        )
+    base = _base_dir(file_type, project, session_id)
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def _inside(base: Path, path: str) -> Path:
+    """A folder below `base` (never `base` itself or outside it)."""
+    relative = Path(str(path or "").replace("\\", "/").strip("/"))
+    target = (base / relative).resolve()
+    if target == base or not target.is_relative_to(base) or any(p.startswith(".") for p in relative.parts):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"'{path}' is not a valid folder.")
+    return target
+
+
+# --- files ------------------------------------------------------------------------
+
+
 @router.get("/{file_type}", response_model=list[str])
 async def list_markdown_files(file_type: FileType, project: CurrentProject) -> list[str]:
     """Lists the .md files of a definition folder (agents, tasks, flows,
@@ -100,8 +189,23 @@ async def upload_file(
     sub_path: Annotated[str | None, Form()] = None,
     session_id: Annotated[str | None, Form()] = None,
 ):
-    """Upload a new file using multipart form-data."""
-    filename = Path(file.filename).name
+    """Upload a new file using multipart form-data; one of that name is
+    replaced. Knowledge files: any type (only some are indexed), in the
+    folder `sub_path`; nothing is indexed yet."""
+    filename = Path(file.filename or "").name
+    if file_type == FileType.KNOWLEDGE:
+        content = await file.read()
+        await file.close()
+        try:
+            result = await asyncio.to_thread(
+                knowledge_status.save_uploads, project, sub_path or "", [(filename, content)])
+        except (KnowledgePathError, IngestionBusy) as exc:
+            raise _knowledge_error(exc) from exc
+        return UploadResponse(
+            filename=Path(result.saved[0]).name, file_type=file_type,
+            relative_path=f"{Path(project.knowledge_dir).name}/{result.saved[0]}",
+            project_id=str(project.id), replaced=bool(result.replaced),
+        )
     _validate_extension(file_type, filename)
 
     target_path, project_root = _get_target_file_path(
@@ -113,6 +217,7 @@ async def upload_file(
     )
 
     target_path.parent.mkdir(parents=True, exist_ok=True)
+    replaced = target_path.is_file()
 
     try:
         with target_path.open("wb") as buffer:
@@ -131,6 +236,7 @@ async def upload_file(
         relative_path=target_path.relative_to(project_root).as_posix(),
         project_id=str(project.id),
         session_id=session_id,
+        replaced=replaced,
     )
 
 
@@ -223,7 +329,14 @@ async def delete_file(
     filename: str,
     session_id: Annotated[str | None, Query()] = None,
 ):
-    """Delete a file from the server."""
+    """Delete a file from the server; a knowledge file also leaves the index
+    (also one that is only left in the index)."""
+    if file_type == FileType.KNOWLEDGE:
+        try:
+            await asyncio.to_thread(knowledge_status.delete_file, project, filename)
+        except (KnowledgePathError, IngestionBusy) as exc:
+            raise _knowledge_error(exc) from exc
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     file_path_obj = Path(filename)
     actual_filename = file_path_obj.name
     sub_path = str(file_path_obj.parent) if file_path_obj.parent != Path(".") else None

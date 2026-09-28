@@ -303,14 +303,16 @@ class KnowledgeUI:
 
             async def handle(e: Any) -> None:
                 content = await e.file.read()
-                result, err = await self.api_client.knowledge.upload(self.folder, [(e.file.name, content)])
+                result, err = await self.api_client.files.upload_file(
+                    "knowledge", e.file.name, content, sub_path=self.folder or None, timeout=120.0)
                 if err or result is None:
                     ui.notify(f"{e.file.name}: {err}", color="negative")
                     return
-                saved.extend(result.saved)
-                note = " (replaced)" if result.replaced else ""
+                path = result["relative_path"].split("/", 1)[-1]  # below knowledge/
+                saved.append(path)
+                note = " (replaced)" if result.get("replaced") else ""
                 with done_box:
-                    ui.label(f"✔ {result.saved[0]}{note}").classes("text-xs text-slate-700")
+                    ui.label(f"✔ {path}{note}").classes("text-xs text-slate-700")
 
             ui.upload(multiple=True, auto_upload=True, on_upload=handle,
                       label="Drop files here or click +").props("flat bordered").classes("w-full")
@@ -341,7 +343,7 @@ class KnowledgeUI:
         dialog.delete()
         if not confirmed:
             return
-        err = await self.api_client.knowledge.delete_file(info.path)
+        _, err = await self.api_client.files.delete_file("knowledge", info.path)
         if err:
             ui.notify(err, color="negative")
             return
@@ -366,8 +368,8 @@ class KnowledgeUI:
         value = (value or "").strip().strip("/")
         if not value:
             return
-        path, err = await self.api_client.knowledge.create_folder(
-            f"{self.folder}/{value}" if self.folder else value
+        path, err = await self.api_client.files.create_folder(
+            "knowledge", f"{self.folder}/{value}" if self.folder else value
         )
         if err:
             ui.notify(err, color="negative")
@@ -395,7 +397,7 @@ class KnowledgeUI:
         if not confirmed:
             return
         folder = self.folder
-        _, err = await self.api_client.knowledge.delete_folder(folder)
+        _, err = await self.api_client.files.delete_folder("knowledge", folder)
         if err:
             ui.notify(err, color="negative")
             return

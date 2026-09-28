@@ -1,4 +1,5 @@
-"""Sub-client for /api/v1/knowledge: index status, indexing, chunks and search."""
+"""Sub-client for /api/v1/knowledge: index status, indexing, chunks and
+search. Uploading, deleting and folders: FilesClient (file type 'knowledge')."""
 
 from __future__ import annotations
 
@@ -12,12 +13,8 @@ from visual_agent_forge.schemas.knowledge import (
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
-    FolderDeleteResponse,
-    FolderRequest,
-    FolderResponse,
     SearchHit,
     SearchRequest,
-    UploadResult,
 )
 from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
 
@@ -61,21 +58,3 @@ class KnowledgeClient:
     async def search(self, query: str, sub_path: str | None = None, limit: int = 5) -> Result[list[SearchHit]]:
         return await self._call("POST", "/search", _Hits.validate_python, timeout=60.0,
                                 json=SearchRequest(query=query, sub_path=sub_path or None, limit=limit))
-
-    async def upload(self, folder: str, files: list[tuple[str, bytes]]) -> Result[UploadResult]:
-        return await self._call(
-            "POST", "/files", UploadResult.model_validate, timeout=120.0,
-            data={"folder": folder},
-            files=[("files", (name, content, "application/octet-stream")) for name, content in files],
-        )
-
-    async def delete_file(self, path: str) -> str | None:
-        _, err = await self._call("DELETE", "/files", lambda _: None, params={"path": path})
-        return err
-
-    async def create_folder(self, path: str) -> Result[str]:
-        return await self._call("POST", "/folders", lambda body: FolderResponse.model_validate(body).path, json=FolderRequest(path=path))
-
-    async def delete_folder(self, path: str) -> Result[int]:
-        return await self._call("DELETE", "/folders", lambda body: FolderDeleteResponse.model_validate(body).removed_from_index,
-                                params={"path": path})

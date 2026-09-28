@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from flow_helpers import make_project
+from visual_agent_forge.backend.api.v1.endpoints import files as files_endpoint
 from visual_agent_forge.backend.api.v1.endpoints import knowledge as knowledge_endpoint
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.project_loader import get_current_project
@@ -201,6 +202,7 @@ def test_folder_forms(project):
 def app(project):
     app = FastAPI()
     app.include_router(knowledge_endpoint.router, prefix="/api/v1/knowledge")
+    app.include_router(files_endpoint.router, prefix="/api/v1/files")
     app.dependency_overrides[get_current_project] = lambda: project
     return app
 
@@ -281,43 +283,69 @@ def test_view_helpers():
 
 
 def test_upload_delete_and_folders(app, project):
+    # File system work is in the file API; the knowledge API is JSON only
     base = project.knowledge_dir
-    res, _ = call(app, "POST", "/api/v1/knowledge/files", data={"folder": "contracts"},
-                  files=[("files", ("new.md", b"Fresh.", "text/markdown")),
-                         ("files", ("b.txt", b"Replaced.", "text/plain"))])
+    res, _ = call(app, "POST", "/api/v1/files/knowledge", data={"sub_path": "contracts"},
+                  files={"file": ("new.md", b"Fresh.", "text/markdown")})
     assert res.status_code == 200, res.text
-    assert res.json() == {"saved": ["contracts/new.md", "contracts/b.txt"], "replaced": ["contracts/b.txt"]}
-    assert (base / "contracts" / "b.txt").read_text() == "Replaced."
+    assert (res.json()["relative_path"], res.json()["replaced"]) == ("knowledge/contracts/new.md", False)
+    res, _ = call(app, "POST", "/api/v1/files/knowledge", data={"sub_path": "contracts"},
+                  files={"file": ("b.txt", b"Replaced.", "text/plain")})  # any type, not only .md
+    assert res.json()["replaced"] and (base / "contracts" / "b.txt").read_text() == "Replaced."
+    res, _ = call(app, "POST", "/api/v1/files/knowledge", files={"file": ("Offer #3.md", b"Hash in the name.")})
+    assert res.status_code == 200 and (base / "Offer #3.md").is_file()
+    assert call(app, "DELETE", "/api/v1/files/knowledge/Offer%20%233.md")[0].status_code == 204
 
     ingest(project)
-    res, _ = call(app, "DELETE", "/api/v1/knowledge/files", params={"path": "a.md"})
+    res, _ = call(app, "DELETE", "/api/v1/files/knowledge/a.md")
     assert res.status_code == 204
-    assert not (base / "a.md").exists() and index_rows(project, "a.md") == (0, 0, 0)
-    assert call(app, "DELETE", "/api/v1/knowledge/files", params={"path": "a.md"})[0].status_code == 400
+    assert not (base / "a.md").exists() and index_rows(project, "a.md") == (0, 0, 0)  # the index follows
+    assert call(app, "DELETE", "/api/v1/files/knowledge/a.md")[0].status_code == 400
 
-    res, _ = call(app, "POST", "/api/v1/knowledge/folders", json={"path": "contracts/2026"})
+    res, _ = call(app, "POST", "/api/v1/files/folders/knowledge", json={"path": "contracts/2026"})
     assert res.status_code == 201 and res.json() == {"path": "contracts/2026"}
     assert (base / "contracts" / "2026").is_dir()
-    assert call(app, "POST", "/api/v1/knowledge/folders", json={"path": "contracts/2026"})[0].status_code == 400
+    assert call(app, "POST", "/api/v1/files/folders/knowledge", json={"path": "contracts/2026"})[0].status_code == 400
 
     res, _ = call(app, "GET", "/api/v1/knowledge/status")
     infos = {f["path"]: (f["files"], f["pending"]) for f in res.json()["folder_infos"]}
     assert infos == {"": (3, 0), "contracts": (3, 0), "contracts/2026": (0, 0)}  # b.txt, logo.png, new.md
 
-    res, _ = call(app, "DELETE", "/api/v1/knowledge/folders", params={"path": "contracts"})
+    res, _ = call(app, "DELETE", "/api/v1/files/folders/knowledge", params={"path": "contracts"})
     assert res.status_code == 200 and res.json() == {"removed_from_index": 2}
     assert not (base / "contracts").exists() and index_rows(project, "contracts/new.md") == (0, 0, 0)
+    assert call(app, "POST", "/api/v1/knowledge/files", files={"files": ("x.md", b"x")})[0].status_code in (404, 405)
+
+
+def test_nothing_changes_while_an_indexing_run_is_on(app, project, monkeypatch):
+    from visual_agent_forge.backend.services.knowledge import knowledge_status as ks
+
+    monkeypatch.setattr(ks, "_not_while_indexing", lambda p: (_ for _ in ()).throw(ks.IngestionBusy("busy")))
+    assert call(app, "DELETE", "/api/v1/files/knowledge/a.md")[0].status_code == 409
+    assert (project.knowledge_dir / "a.md").exists()
+
+
+def test_work_folders_of_a_session(app, project):
+    res, _ = call(app, "POST", "/api/v1/files/folders/workbench", params={"session_id": "s1"},
+                  json={"path": "drafts/2026"})
+    assert res.status_code == 201 and (project.workbench_dir / "s1" / "drafts" / "2026").is_dir()
+    for bad in ("../s2", "", ".hidden"):
+        assert call(app, "POST", "/api/v1/files/folders/workbench", params={"session_id": "s1"},
+                    json={"path": bad})[0].status_code == 400
+    assert call(app, "POST", "/api/v1/files/folders/agents", json={"path": "x"})[0].status_code == 400
+    res, _ = call(app, "DELETE", "/api/v1/files/folders/workbench", params={"session_id": "s1", "path": "drafts"})
+    assert res.status_code == 200 and not (project.workbench_dir / "s1" / "drafts").exists()
 
 
 @pytest.mark.parametrize("method,url,kwargs", [
-    ("POST", "/api/v1/knowledge/files", {"data": {"folder": "../x"}, "files": [("files", ("a.md", b"x"))]}),
-    ("POST", "/api/v1/knowledge/files", {"data": {"folder": ""}, "files": [("files", (".env", b"x"))]}),
-    ("DELETE", "/api/v1/knowledge/files", {"params": {"path": "../../secret.txt"}}),
-    ("DELETE", "/api/v1/knowledge/files", {"params": {"path": "contracts"}}),
-    ("POST", "/api/v1/knowledge/folders", {"json": {"path": "../outside"}}),
-    ("POST", "/api/v1/knowledge/folders", {"json": {"path": ".git"}}),
-    ("DELETE", "/api/v1/knowledge/folders", {"params": {"path": ""}}),
-    ("DELETE", "/api/v1/knowledge/folders", {"params": {"path": "../"}}),
+    ("POST", "/api/v1/files/knowledge", {"data": {"sub_path": "../x"}, "files": {"file": ("a.md", b"x")}}),
+    ("POST", "/api/v1/files/knowledge", {"files": {"file": (".env", b"x")}}),
+    ("DELETE", "/api/v1/files/knowledge/..%2F..%2Fsecret.txt", {}),
+    ("DELETE", "/api/v1/files/knowledge/contracts", {}),
+    ("POST", "/api/v1/files/folders/knowledge", {"json": {"path": "../outside"}}),
+    ("POST", "/api/v1/files/folders/knowledge", {"json": {"path": ".git"}}),
+    ("DELETE", "/api/v1/files/folders/knowledge", {"params": {"path": ""}}),
+    ("DELETE", "/api/v1/files/folders/knowledge", {"params": {"path": "../"}}),
 ])
 def test_file_operations_stay_inside_the_knowledge_folder(app, project, method, url, kwargs):
     res, _ = call(app, method, url, **kwargs)
