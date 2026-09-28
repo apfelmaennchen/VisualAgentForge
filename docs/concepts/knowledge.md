@@ -105,8 +105,10 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
   significant words (keywords, BM25). A folder (`sub_path`) narrows both
   before ranking.
 - Agents use `knowledge_list_structure` (folders), `knowledge_search`,
-  `knowledge_fetch_chunk` and `knowledge_fetch_context_window` (the chunks
-  around a hit), see the [tool reference](../reference/tools.md).
+  `knowledge_fetch_chunk`, `knowledge_fetch_context_window` (the chunks
+  around a hit) and `knowledge_file_outline` (a file's sections with their
+  chunk ranges, to read a document part by part), see the
+  [tool reference](../reference/tools.md).
 
 Settings: [configuration](../reference/configuration.md#app-settings).
 

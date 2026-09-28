@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-28**
+- New tool `knowledge_file_outline`: the sections of an indexed knowledge
+  file with the chunk range of each, to read a long document part by part;
+  `knowledge_fetch_context_window` takes up to 10 neighbours. New example
+  agents `knowledge_analyzer` and `email_analyzer`.
 - API: all file system work is in the file API (`/api/v1/files`), the
   other APIs are JSON only. Knowledge files and folders moved there from
   `/api/v1/knowledge/files|folders` (new: `/api/v1/files/folders/{knowledge|workbench}`);

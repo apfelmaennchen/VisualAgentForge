@@ -111,6 +111,21 @@ def test_fetch_chunk_and_window(knowledge):
     assert window.count("--- Chunk ID") == 3 and "[ANCHOR]" in window  # same document only
 
 
+def test_file_outline_and_its_paths(knowledge):
+    import json
+
+    from visual_agent_forge.backend.forge.tools.library.knowledge_file_outline import knowledge_file_outline
+
+    outline = json.loads(run_tool(knowledge_file_outline, knowledge, file_path="knowledge/docs/a.md"))
+    assert outline["total_chunks"] == 3 and outline["sections"] == [
+        {"header": "Intro", "first_chunk": 1, "last_chunk": 3, "chunk_count": 3}
+    ]
+    # Only the index is read, never a file: other paths find nothing
+    for path in ("../../outside/secret.txt", "/etc/passwd", "docs"):
+        assert json.loads(run_tool(knowledge_file_outline, knowledge, file_path=path))["total_chunks"] == 0
+    assert run_tool(knowledge_file_outline, knowledge, file_path="  ").is_error
+
+
 def test_list_structure(knowledge):
     result = run_tool(knowledge_list_structure, knowledge, max_depth=1)
     assert "- docs/" in result and "- docs_x/" in result and "docs/2026" not in result and ".hidden" not in result

@@ -1,3 +1,15 @@
+"""
+Visual Agent Forge - Knowledge File Outline Tool
+================================================
+The sections of an indexed knowledge file with the chunk range of each
+(first/last chunk id, count): an agent sees how a document is built and
+reads it part by part (knowledge_fetch_chunk, knowledge_fetch_context_window)
+instead of searching blindly.
+
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
 import json
 from typing import Annotated
 
@@ -28,7 +40,7 @@ def knowledge_file_outline(
         normalize_sub_path,
     )
 
-    relative = normalize_sub_path(file_path).rstrip("/")
+    relative = normalize_sub_path(str(file_path or "").strip()).rstrip("/")
     if not relative:
         raise ValueError("File path cannot be empty.")
 
@@ -41,7 +53,7 @@ def knowledge_file_outline(
             "message": f"No indexed chunks found for file '{relative}'."
         })
 
-    # Gruppierung der Chunks nach Abschnitten / Überschriften
+    # Consecutive chunks under the same heading path form one section
     sections = []
     current_header = None
     current_first = None

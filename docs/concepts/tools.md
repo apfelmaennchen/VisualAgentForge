@@ -38,7 +38,7 @@ Every tool with its parameters, approval rule and settings:
 | Mail (SMTP) | `smtp_send_email` (with attachments from the work or knowledge folder) |
 | Spreadsheets (CSV/XLSX/ODS) | `analyze_tabular_file`, `search_tabular_file_rows`, `compare_tabular_files`, `add_tabular_column`, `append_tabular_rows`, `update_tabular_file_cell`, `batch_update_tabular_rows` |
 | Documents | `analyze_pdf_file`, `ocr_image_file`, `download_file` |
-| Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_chunk`, `knowledge_fetch_context_window` |
+| Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_chunk`, `knowledge_fetch_context_window`, `knowledge_file_outline` |
 | Web | `websearch`, `scrape_website`, `xray_search_linkedin`, `generic_api_request` |
 | Places | `geocode_search`, `route_planner` (OpenStreetMap) |
 | Agent helpers | `run_sub_agent`, `load_skill_profile`, `load_skill_resource`, `memory_store_fact`, `memory_retrieve_fact`, `memory_list_keys`, `memory_delete_fact`, `session_history_search`, `session_history_read`, `calculator`, `get_current_datetime` |

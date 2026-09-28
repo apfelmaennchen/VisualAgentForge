@@ -178,6 +178,7 @@ FILE_TOOLS = {
     "imap_download_attachments": "test_tool_mail",
     "smtp_send_email": "test_tool_mail",
     "load_skill_resource": "test_tool_knowledge_memory_skills",
+    "knowledge_file_outline": "test_tool_knowledge_memory_skills",
     "run_sub_agent": "test_tool_sub_agent",
     "analyze_tabular_file": "test_tool_tabular",
     "compare_tabular_files": "test_tool_tabular",
@@ -193,7 +194,7 @@ FILE_PARAM = re.compile(r"(path|file|attachment|image|filename)", re.IGNORECASE)
 
 def test_every_tool_is_described_and_file_tools_are_covered():
     names = [get_tool_name(tool) for tool in get_all_tools()]
-    assert len(names) == len(set(names)) == 39
+    assert len(names) == len(set(names)) == 40
     for tool in get_all_tools():
         name = get_tool_name(tool)
         assert re.fullmatch(r"[a-z][a-z0-9_]*", name), name

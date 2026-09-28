@@ -246,8 +246,9 @@ def fetch_context_window(db: Session, chunk_id: int, before: int = 1, after: int
         "chunks": [dict(r) for r in rows],
     }
 
+
 def get_file_outline(db: Session, file_path: str) -> List[Dict[str, Any]]:
-    """Gibt die Überschriften und zugehörigen Chunk-IDs einer Datei zurück."""
+    """The chunks of a file in order with their heading path (for the outline)."""
     sql = text("""
         SELECT 
             id,
