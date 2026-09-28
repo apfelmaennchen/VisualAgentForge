@@ -64,7 +64,7 @@ class AgentsUI:
         self.chat = ChatUI(
             api_client=api_client, job_store=job_store, agent_id=self._chat_agent(),
             session_id=session_for(self.agent_id), header=self._header, fixed=True, task_button=False,
-            input_addon=lambda: self.include.render(self.bar.editing), prepare_prompt=self.include.prepare,
+            input_addon=lambda: self.include.render(self.bar.editing), prepare_prompt=self.include.prepare, fresh_runs=True,
         )
         self._client: Any = None
 

@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-28**
+- Test runs start from a defined point: in the *Agents* view every message
+  clears the agent's test session first, in the *Tasks* view every run
+  (follow-up questions continue it). Attached files stay.
 - Rufus's prompt reworked: one fact per memory key with clear names
   (`family_son_bruno_age`), all of them stored in the turn they come up
   and read in one call at the start; heavy work (inbox, documents,

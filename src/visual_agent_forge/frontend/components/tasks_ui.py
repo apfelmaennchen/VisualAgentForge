@@ -229,7 +229,8 @@ class TasksUI:
             return
         if self.error:
             self.error.set_text("")
-        await self.chat.run_task(task.task_id, values, run_label(task, values), agent_id=self.bar.run_agent)
+        # Every run from the same point; follow-up questions in the chat keep it
+        await self.chat.run_task(task.task_id, values, run_label(task, values), agent_id=self.bar.run_agent, fresh=True)
 
     async def _on_definitions_changed(self, data: Any) -> None:
         if not is_own_event(data, self._client) or data.get("kind") not in ("tasks", "agents"):

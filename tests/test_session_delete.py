@@ -87,3 +87,12 @@ def test_the_workbench_itself_is_never_deleted(project):
     with get_session_by_path(project.db_path) as db:
         assert clear_session_history(db, ".", workbench_root=project.workbench_dir) == []
     assert (project.workbench_dir / "s10/a.txt").exists()
+
+
+def test_a_fresh_test_run_keeps_the_attached_files(project):
+    # The Agents and Tasks views clear the history before each run; files
+    # attached for that run are already in the work folder
+    response = client(project).delete("/sessions/s1/history", params={"keep_files": "true"})
+    assert response.status_code == 200
+    assert turns(project, "s1") == 0 and turns(project, "s1/sub_0123abcd") == 0
+    assert (project.workbench_dir / "s1/a.txt").exists() and (project.workbench_dir / "s1/items_0/b.txt").exists()

@@ -36,8 +36,9 @@ without `.md` is the task's id.
 3. The task runs **like a flow step**: its prompt with your inputs and its
    answer format; a JSON task with an `output_schema` must answer in that
    schema. The chat below shows the run; ask follow-up questions there.
-4. Each task has its own chat session (`task-<id>`), so earlier runs stay
-   visible.
+4. Each task has its own chat session (`task-<id>`). Every run starts it
+   afresh (the history is cleared, attached files stay), so runs are
+   comparable; follow-up questions in the chat continue the run.
 
 ## Writing a task with the assistant
 
