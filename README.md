@@ -23,7 +23,7 @@ uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
 visual-agent-forge
 ```
 
-# No [uv](https://docs.astral.sh/uv/) yet? 
+**No [uv](https://docs.astral.sh/uv/) yet?** 
 Install it first, then open a new terminal:
 **macOS / Linux**
 ```bash
