@@ -1,22 +1,5 @@
-# backend/schemas/files.py
+# The file API's contract lives in visual_agent_forge.schemas.files (shared
+# with the frontend); kept here for existing imports.
+from visual_agent_forge.schemas.files import FileType, UploadResponse
 
-from enum import Enum
-from typing import Optional
-from pydantic import BaseModel
-
-
-class FileType(str, Enum):
-    WORKBENCH = "workbench"
-    KNOWLEDGE = "knowledge"
-    SKILLS = "skills"
-    AGENTS = "agents"
-    TASKS = "tasks"
-    FLOWS = "flows"
-
-
-class UploadResponse(BaseModel):
-    filename: str
-    file_type: FileType
-    relative_path: str
-    project_id: str
-    session_id: Optional[str] = None
+__all__ = ["FileType", "UploadResponse"]

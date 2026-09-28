@@ -1,12 +1,21 @@
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 
 import httpx
 
 from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
+from visual_agent_forge.schemas.files import FolderDeleteResponse, FolderRequest, FolderResponse
+
+
+def _quoted(filename: str) -> str:
+    """A path for the URL: '#', '?' or '%' in a file name ('Offer #3.pdf')
+    would otherwise cut it short."""
+    return quote(filename.lstrip("/"), safe="/")
 
 
 class FilesClient:
-    """Sub-client for managing file operations via the /api/v1/files endpoints."""
+    """Sub-client for /api/v1/files, the project's file system: definition
+    files, knowledge files and folders (the index follows), work files."""
 
     def __init__(self, client: httpx.AsyncClient, base_url: str):
         self._client = client
@@ -72,7 +81,7 @@ class FilesClient:
         Downloads a file as raw bytes from /api/v1/files/{file_type}/{filename}.
         `filename` can include sub-paths (e.g., 'web_search/scrape.md').
         """
-        url = f"{self._base_url}/api/v1/files/{file_type}/{filename.lstrip('/')}"
+        url = f"{self._base_url}/api/v1/files/{file_type}/{_quoted(filename)}"
         params = {}
         if session_id:
             params["session_id"] = session_id
@@ -133,7 +142,7 @@ class FilesClient:
         Updates or creates a text file using PUT with plain text content.
         Ideal for saving modifications directly from GUI editors.
         """
-        url = f"{self._base_url}/api/v1/files/{file_type}/{filename.lstrip('/')}"
+        url = f"{self._base_url}/api/v1/files/{file_type}/{_quoted(filename)}"
         params = {}
         if session_id:
             params["session_id"] = session_id
@@ -165,7 +174,7 @@ class FilesClient:
         """
         Deletes a file from /api/v1/files/{file_type}/{filename}.
         """
-        url = f"{self._base_url}/api/v1/files/{file_type}/{filename.lstrip('/')}"
+        url = f"{self._base_url}/api/v1/files/{file_type}/{_quoted(filename)}"
         params = {}
         if session_id:
             params["session_id"] = session_id
@@ -184,6 +193,37 @@ class FilesClient:
 
         except httpx.HTTPError as e:
             return False, f"Error deleting file: {e}"
+
+    async def create_folder(
+        self, file_type: str, path: str, session_id: Optional[str] = None
+    ) -> Tuple[Optional[str], Optional[str]]:
+        """Creates a folder (knowledge/ or a session's work folder); returns its path."""
+        try:
+            res = await self._client.post(
+                f"{self._base_url}/api/v1/files/folders/{file_type}",
+                json=FolderRequest(path=path).model_dump(),
+                params={"session_id": session_id} if session_id else None, timeout=10.0,
+            )
+            if res.status_code in (200, 201):
+                return FolderResponse.model_validate(res.json()).path, None
+            return None, error_text(res)
+        except httpx.HTTPError as e:
+            return None, f"Error creating the folder: {e}"
+
+    async def delete_folder(
+        self, file_type: str, path: str, session_id: Optional[str] = None
+    ) -> Tuple[Optional[int], Optional[str]]:
+        """Deletes a folder with its files; returns how many left the knowledge index."""
+        params = {"path": path, **({"session_id": session_id} if session_id else {})}
+        try:
+            res = await self._client.delete(
+                f"{self._base_url}/api/v1/files/folders/{file_type}", params=params, timeout=60.0,
+            )
+            if res.status_code == 200:
+                return FolderDeleteResponse.model_validate(res.json()).removed_from_index, None
+            return None, error_text(res)
+        except httpx.HTTPError as e:
+            return None, f"Error deleting the folder: {e}"
 
     @staticmethod
     def _parse_error_response(res: httpx.Response) -> str:
