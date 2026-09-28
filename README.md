@@ -25,6 +25,7 @@ visual-agent-forge
 
 **No [uv](https://docs.astral.sh/uv/) yet?** 
 Install it first, then open a new terminal:
+
 **macOS / Linux**
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
