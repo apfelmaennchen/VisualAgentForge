@@ -122,8 +122,49 @@ def test_file_outline_and_its_paths(knowledge):
     ]
     # Only the index is read, never a file: other paths find nothing
     for path in ("../../outside/secret.txt", "/etc/passwd", "docs"):
-        assert json.loads(run_tool(knowledge_file_outline, knowledge, file_path=path))["total_chunks"] == 0
+        result = run_tool(knowledge_file_outline, knowledge, file_path=path)
+        assert result.is_error and "No indexed chunks" in result
     assert run_tool(knowledge_file_outline, knowledge, file_path="  ").is_error
+
+
+def test_reading_windows_group_small_and_split_long_sections():
+    from visual_agent_forge.backend.services.knowledge.knowledge_service import outline_sections, reading_windows
+
+    # Ids are numbered across files: gaps inside one file must not matter
+    rows = [{"id": i, "header_path": h} for i, h in [
+        (10, "**Intro**"), (11, "A"), (12, "A"), (20, "B"), (21, "C"),
+        (30, "Long"), (31, "Long"), (35, "Long"), (36, "Long"), (37, "Long"), (40, "D"),
+    ]]
+    sections = outline_sections(rows)
+    assert [s["header"] for s in sections] == ["Intro", "A", "B", "C", "Long", "D"]
+    windows = reading_windows(sections, 3)
+    assert [(w["title"], w["first_chunk"], w["last_chunk"], w["chunk_count"]) for w in windows] == [
+        ("Intro & A", 10, 12, 3),
+        ("B & C", 20, 21, 2),
+        ("Long (part 1/2)", 30, 35, 3),
+        ("Long (part 2/2)", 36, 37, 2),
+        ("D", 40, 40, 1),
+    ]
+    many = reading_windows([{"header": h, "ids": [i]} for i, h in enumerate("PQRS")], 10)
+    assert many[0]["title"] == "P … S (4 sections)" and many[0]["headers"] == ["P", "Q", "R", "S"]
+
+
+def test_outline_windows_and_reading_a_range(knowledge):
+    import json
+
+    from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunks import knowledge_fetch_chunks
+    from visual_agent_forge.backend.forge.tools.library.knowledge_file_outline import knowledge_file_outline
+
+    outline = json.loads(run_tool(knowledge_file_outline, knowledge, file_path="docs/a.md", max_chunks=2))
+    assert [(w["first_chunk"], w["last_chunk"]) for w in outline["windows"]] == [(1, 2), (3, 3)]
+    assert "windows" not in json.loads(run_tool(knowledge_file_outline, knowledge, file_path="docs/a.md"))
+
+    text = run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=3)
+    assert text.startswith("=== docs/a.md: chunks 1-3 (3) ===") and text.count("## Intro") == 1
+    assert "Payment terms are 30 days." in text and "Contact the accounting team." in text
+    assert "different files" in run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=4)
+    assert "comes after" in run_tool(knowledge_fetch_chunks, knowledge, first_chunk=3, last_chunk=1)
+    assert "No chunk with ID 99" in run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=99)
 
 
 def test_list_structure(knowledge):

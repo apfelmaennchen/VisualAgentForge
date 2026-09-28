@@ -120,7 +120,10 @@ Switch to *Edit* to see how the flow is built (cards and the file side by
 side), or open `flows/weekend_trip.md` in any editor: it uses an inline
 Python function, a loop, an agent with its own tools and a skill, a script
 from `scripts/`, a review step and a condition. *Research with review*
-(`flows/example_review.md`) is the short one: draft, review, route. From a
+(`flows/example_review.md`) is the short one: draft, review, route.
+*Summarize a document* (`flows/summarize_document.md`) reads an indexed
+knowledge file part by part with tool steps (no model deciding what to
+read), summarizes each part and writes an overview. From a
 terminal: `vaf flow run weekend_trip -i home=Hamburg -i destinations="Lübeck, Bremen"`.
 
 ## Keeping track: the dashboard

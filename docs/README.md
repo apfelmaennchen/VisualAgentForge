@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-28**
+- Reading documents part by part: `knowledge_file_outline` plans reading
+  portions with `max_chunks` (`windows`: small sections grouped, long ones
+  split), the new tool `knowledge_fetch_chunks` reads one in a call. New
+  example flow *Summarize a document* (tool steps plan and read, an agent
+  summarizes each part, one writes the overview) with the agent
+  `text_summarizer` and the tasks `summarize_section`, `combine_summaries`.
 - Flows: **tool steps** (`type: tool`): one tool call without a model, the
   inputs are its arguments, through the same checks, context and log as an
   agent's call; its result is data when the tool returns data (a dict or

@@ -31,6 +31,7 @@ $ vaf projects
 
 $ vaf flow list
 example_review                 Research with review  [inputs: topic:text]
+summarize_document             Summarize a document  [inputs: file:text, focus:text, portion:number]
 weekend_trip                   Weekend trip planner  [inputs: home:text, destinations:list, travel_mode:choice]
 
 $ vaf flow check example_review -i topic="heat pumps"

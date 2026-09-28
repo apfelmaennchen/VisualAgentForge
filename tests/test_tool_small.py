@@ -194,7 +194,7 @@ FILE_PARAM = re.compile(r"(path|file|attachment|image|filename)", re.IGNORECASE)
 
 def test_every_tool_is_described_and_file_tools_are_covered():
     names = [get_tool_name(tool) for tool in get_all_tools()]
-    assert len(names) == len(set(names)) == 40
+    assert len(names) == len(set(names)) == 41
     for tool in get_all_tools():
         name = get_tool_name(tool)
         assert re.fullmatch(r"[a-z][a-z0-9_]*", name), name

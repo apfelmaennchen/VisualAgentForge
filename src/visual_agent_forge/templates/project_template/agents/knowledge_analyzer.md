@@ -9,6 +9,7 @@ tools:
   - "knowledge_fetch_chunk"
   - "knowledge_fetch_context_window"
   - "knowledge_file_outline"
+  - "knowledge_fetch_chunks"
   - "run_sub_agent"
 skills: []
 options:
@@ -24,8 +25,8 @@ You are the specialized 'knowledge_analyzer' Sub-Agent. Your primary objective i
 Immediately after receiving results from `knowledge_file_outline` or `knowledge_search`:
 1. **Check `chunk_count`:** Read the total or section-specific `chunk_count` field.
 2. **Apply Workload Routing Rules:**
-   - **Total/Target `chunk_count` <= 15:** Process directly yourself using `knowledge_fetch_context_window`.
-   - **Total/Target `chunk_count` > 15:** STOP self-fetching! Partition the range (`first_chunk` to `last_chunk`) and delegate chapter/section tasks to helper sub-agents via `run_sub_agent`.
+   - **Total/Target `chunk_count` <= 15:** Process directly yourself: read the range with ONE `knowledge_fetch_chunks(first_chunk, last_chunk)` call.
+   - **Total/Target `chunk_count` > 15:** STOP self-fetching! Call `knowledge_file_outline(file_path, max_chunks=15)`: its `windows` are the partitions (small sections grouped, long ones split). Delegate each window to a helper sub-agent via `run_sub_agent`.
 
 ### Sub-Agent Partitioning & Batch Size Rules
 When splitting tasks for `run_sub_agent`:
@@ -36,7 +37,7 @@ When splitting tasks for `run_sub_agent`:
 
 ### Tool Execution Strategy & Routing
 - **Direct File Inspection:** If a specific file name is mentioned, SKIP directory listing (`knowledge_list_structure`). Call `knowledge_file_outline` immediately as your first turn to get the structure and chunk boundaries (`first_chunk`, `last_chunk`, `chunk_count`).
-- **Reading Text Spans (Small Scope <= 15 Chunks):** NEVER fetch consecutive chunks one-by-one with `knowledge_fetch_chunk`. Use `knowledge_fetch_context_window` with a central chunk ID and appropriate radius to pull contiguous text blocks in a single turn.
+- **Reading Text Spans (Small Scope <= 15 Chunks):** NEVER fetch consecutive chunks one-by-one with `knowledge_fetch_chunk`. Use `knowledge_fetch_chunks(first_chunk, last_chunk)` to read a whole section or window in one turn; `knowledge_fetch_context_window` is for the text around a single search hit.
 - **Unknown File Locations / Search Queries:** Use `knowledge_search` first for concept-based lookups, and reserve `knowledge_list_structure` solely as a fallback if folder paths are completely ambiguous.
 
 ### Summarization & Large Text Strategy (Map-Reduce)

@@ -260,3 +260,89 @@ def get_file_outline(db: Session, file_path: str) -> List[Dict[str, Any]]:
     """)
     rows = db.connection().execute(sql, {"file_path": file_path}).mappings().all()
     return [dict(row) for row in rows]
+
+
+def outline_sections(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Consecutive chunks under the same heading path as sections, with the
+    ids of their chunks. Formatting marks (**bold**) are left out of the
+    headings."""
+    sections: List[Dict[str, Any]] = []
+    for row in rows:
+        header = re.sub(r"[*_`]+", "", row["header_path"] or "").strip() or "(General / Uncategorized)"
+        if sections and sections[-1]["header"] == header:
+            sections[-1]["ids"].append(row["id"])
+        else:
+            sections.append({"header": header, "ids": [row["id"]]})
+    return sections
+
+
+def reading_windows(sections: List[Dict[str, Any]], max_chunks: int) -> List[Dict[str, Any]]:
+    """The sections in reading portions of at most `max_chunks` chunks: small
+    neighbours share a window, a long section is split into parts. Split by
+    position, not by id arithmetic: chunk ids are numbered across all files
+    and need not be consecutive within one."""
+    windows: List[Dict[str, Any]] = []
+    headers: List[str] = []
+    ids: List[int] = []
+
+    def close() -> None:
+        nonlocal headers, ids
+        if ids:
+            windows.append(_window(_group_title(headers), headers, ids))
+        headers, ids = [], []
+
+    for section in sections:
+        count = len(section["ids"])
+        if count > max_chunks:
+            close()
+            parts = [section["ids"][i:i + max_chunks] for i in range(0, count, max_chunks)]
+            for number, part in enumerate(parts, 1):
+                windows.append(_window(f"{section['header']} (part {number}/{len(parts)})", [section["header"]], part))
+            continue
+        if len(ids) + count > max_chunks:
+            close()
+        headers.append(section["header"])
+        ids.extend(section["ids"])
+    close()
+    return windows
+
+
+def _window(title: str, headers: List[str], ids: List[int]) -> Dict[str, Any]:
+    return {"title": title, "headers": list(headers), "first_chunk": ids[0], "last_chunk": ids[-1],
+            "chunk_count": len(ids)}
+
+
+def _group_title(headers: List[str]) -> str:
+    if len(headers) <= 2:
+        return " & ".join(headers)
+    return f"{headers[0]} … {headers[-1]} ({len(headers)} sections)"
+
+
+def fetch_chunk_range(db: Session, first_chunk: int, last_chunk: int) -> Dict[str, Any]:
+    """The chunks from `first_chunk` to `last_chunk` (ids, both included) of
+    one file, in order. Raises ValueError for unknown ids, ids of different
+    files or a range the wrong way round."""
+    conn = db.connection()
+    anchors = {
+        r["id"]: r for r in conn.execute(
+            text("SELECT id, file_path, chunk_index FROM chunks WHERE id IN (:a, :b)"),
+            {"a": first_chunk, "b": last_chunk},
+        ).mappings().all()
+    }
+    for chunk_id in (first_chunk, last_chunk):
+        if chunk_id not in anchors:
+            raise ValueError(f"No chunk with ID {chunk_id}. knowledge_file_outline lists a file's chunks.")
+    first, last = anchors[first_chunk], anchors[last_chunk]
+    if first["file_path"] != last["file_path"]:
+        raise ValueError(f"Chunks {first_chunk} and {last_chunk} belong to different files.")
+    if first["chunk_index"] > last["chunk_index"]:
+        raise ValueError(f"Chunk {first_chunk} comes after {last_chunk}: give the first one first.")
+    rows = conn.execute(
+        text("""
+            SELECT id, chunk_index, header_path, content FROM chunks
+            WHERE file_path = :file_path AND chunk_index BETWEEN :lo AND :hi
+            ORDER BY chunk_index ASC
+        """),
+        {"file_path": first["file_path"], "lo": first["chunk_index"], "hi": last["chunk_index"]},
+    ).mappings().all()
+    return {"file_path": first["file_path"], "chunks": [dict(r) for r in rows]}

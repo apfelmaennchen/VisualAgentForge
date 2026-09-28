@@ -106,9 +106,12 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
   before ranking.
 - Agents use `knowledge_list_structure` (folders), `knowledge_search`,
   `knowledge_fetch_chunk`, `knowledge_fetch_context_window` (the chunks
-  around a hit) and `knowledge_file_outline` (a file's sections with their
-  chunk ranges, to read a document part by part), see the
-  [tool reference](../reference/tools.md).
+  around a hit), `knowledge_file_outline` (a file's sections with their
+  chunk ranges; with `max_chunks` also reading portions, `windows`) and
+  `knowledge_fetch_chunks` (a range from one chunk to another in one call),
+  see the [tool reference](../reference/tools.md). The example flow
+  *Summarize a document* reads a file part by part with them, without a
+  model deciding what to read.
 
 Settings: [configuration](../reference/configuration.md#app-settings).
 

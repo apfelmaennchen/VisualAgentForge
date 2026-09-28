@@ -1,13 +1,13 @@
 # Tool reference
 
-**All 40 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 41 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
 - **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`ocr_image_file`](#ocr_image_file)
-- **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_chunk`](#knowledge_fetch_chunk), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline)
+- **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_chunk`](#knowledge_fetch_chunk), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
 - **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent)
@@ -274,11 +274,21 @@ Returns the chunks before and after a chunk_id (same document) for more context.
 
 ### `knowledge_file_outline`
 
-Returns the structural outline of a knowledge file as a JSON string, including total chunks and section boundaries (first_chunk, last_chunk, chunk_count).
+Returns the outline of an indexed knowledge file as JSON: total chunks and its sections (header, first_chunk, last_chunk, chunk_count). With max_chunks also 'windows': reading portions of at most that many chunks, each to read with one knowledge_fetch_chunks call.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | Relative path of the file in knowledge/, e.g. 'contracts/vendor.pdf' |
+| `max_chunks` | integer |  |  | Plan reading portions of at most this many chunks (1-50), e.g. 12 |
+
+### `knowledge_fetch_chunks`
+
+Reads a knowledge file from one chunk to another (ids from knowledge_file_outline: a section's or a window's first_chunk and last_chunk), up to 50 chunks, in order, with their section headings.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `first_chunk` | integer | yes |  | Id of the first chunk to read |
+| `last_chunk` | integer | yes |  | Id of the last chunk to read (same file) |
 
 ## Web
 

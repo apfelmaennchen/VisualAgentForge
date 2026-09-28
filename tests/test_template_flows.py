@@ -83,3 +83,55 @@ def test_weekend_trip_runs_end_to_end(project, choice, branch):
     plan_inputs = agent.calls[-1][1]
     assert plan_inputs["wishes"] == "none" and plan_inputs["travel"].startswith("about ")
     assert ("rainy day" in plan_inputs["style"]) == branch.endswith("rainy_day")
+
+
+class SummaryAgent(BaseStepHandler):
+    """What text_summarizer would answer: a line naming what it was given."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append(resolved_inputs)
+        if step.task_id == "summarize_section":
+            return f"- {resolved_inputs['section']}: {resolved_inputs['text'].count('## ')} heading(s)"
+        return "In short: a test document."
+
+
+def test_summarize_document_reads_every_part(project):
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.models import ChunkModel
+
+    with get_session_by_path(project.db_path) as db:
+        for index, header in enumerate(["Intro", "Terms", "Terms", "Terms", "Prices", "Contact"]):
+            db.add(ChunkModel(file_path="contracts/terms.md", chunk_index=index, header_path=header,
+                              content=f"Text {index} of {header}."))
+        db.add(ChunkModel(file_path="other.md", chunk_index=0, header_path="Other", content="Elsewhere."))
+        db.commit()
+
+    flow = load(project, "summarize_document")
+    executor, agent = FlowExecutorService(), SummaryAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs={"file": "contracts/terms.md", "focus": "the main points", "portion": 2})
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+
+    titles = [w["title"] for w in run.results["plan"]["windows"]]
+    assert titles == ["Intro", "Terms (part 1/2)", "Terms (part 2/2)", "Prices & Contact"]
+    sections = [c["section"] for c in agent.calls if "section" in c]
+    assert sections == titles  # every part read, in order
+    report = run.results["report"]
+    assert report.startswith("# contracts/terms.md\n\nIn short: a test document.")
+    assert "## Prices & Contact\n\n- Prices & Contact: 2 heading(s)" in report and "Elsewhere" not in report
+
+
+def test_summarize_document_says_when_the_file_is_not_indexed(project):
+    flow = load(project, "summarize_document")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.AGENT, SummaryAgent())
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs={"file": "missing.pdf", "focus": "x", "portion": 12})
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.FAILED and "Step 'plan' failed" in run.error
+    assert "index the file in Knowledge first" in run.error
