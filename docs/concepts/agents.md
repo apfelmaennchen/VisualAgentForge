@@ -41,8 +41,9 @@ as well.
 
 **Rufus**, an example agent of new projects, is made for conversation. He
 gets to know you: asks for your name early and, over time, about your
-work, interests and how you like answers, and keeps that in memory, so he
-knows you in the next conversation too (ask him what he knows about you,
+work, interests and how you like answers, and keeps that in memory, one
+fact per key (`family_son_bruno_age`), so he knows you in the next
+conversation too (ask him what he knows about you,
 or to forget something). He has his own conversation: picking him in the
 Workbench opens the session `rufus`, one ongoing conversation instead of
 a new one each time (the short history and the session history tools
