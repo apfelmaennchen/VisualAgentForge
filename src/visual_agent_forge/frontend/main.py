@@ -46,7 +46,11 @@ from visual_agent_forge.frontend.components.frontmatter_form import (
 
 # Views that use the inspector column for their own content
 VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills", "tasks", "agents")
-KNOWN_VIEWS = ("dashboard", "workbench", "flows", "agents", "tasks", "skills", "knowledge")
+KNOWN_VIEWS = ("dashboard", "rufus", "workbench", "flows", "agents", "tasks", "skills", "knowledge")
+# The companion: a chat of its own, fixed agent and session, no selectors (in
+# the Workbench it was easy to go on in his session with another agent).
+# Shown when the project has the agent.
+COMPANION = "rufus"
 # Below the dashboard, the sidebar in the order users grow into it: chat with
 # an agent and shape it, give it skills and knowledge, then let agents work
 # together in flows. (title, tooltip, [(label, icon, view)])
@@ -107,6 +111,16 @@ async def main_dashboard():
 
     bundle = await projects.active()
     api_client = bundle.api_client if bundle else None
+    agent_ids, _ = await api_client.agents.fetch_available() if api_client else ([], None)
+    has_companion = COMPANION in (agent_ids or [])
+
+    def companion_header() -> None:
+        with ui.row().classes("items-center gap-2 flex-1 min-w-0 no-wrap"):
+            ui.icon("face", size="sm").classes("text-sky-600")
+            ui.label(COMPANION.capitalize()).classes("text-sm font-bold text-slate-700")
+            ui.label("one ongoing conversation; he remembers you").classes(
+                "text-xs text-slate-500 truncate"
+            )
 
     # State variable for active view tracking
     active_view: dict[str, object] = {"name": "dashboard"}
@@ -121,7 +135,16 @@ async def main_dashboard():
         """The dashboard (system information, statistics) and the knowledge
         view (chunks of a file) fill the inspector column themselves; leaving
         them brings back the default agent's file."""
-        if view_name in VIEWS_WITH_OWN_INSPECTOR:
+        # A calm conversation: the chat takes the width, no inspector
+        wide = view_name == COMPANION
+        main_view_container.classes(
+            add="w-full max-w-5xl mx-auto" if wide else "w-[55%]",
+            remove="w-[55%]" if wide else "w-full max-w-5xl mx-auto",
+        )
+        if wide:
+            inspector_panel.set_visibility(False)
+            inspector_state["open"] = ("system", None)
+        elif view_name in VIEWS_WITH_OWN_INSPECTOR:
             inspector_panel.clear()
             inspector_state["open"] = ("system", None)
             inspector_panel.set_visibility(True)
@@ -196,6 +219,16 @@ async def main_dashboard():
                 active_view["component"] = flow
                 flow.render()
                 await flow.initialize()
+            elif view_name == COMPANION:
+                config, _ = await api_client.agents.fetch_config(COMPANION)
+                chat = ChatUI(
+                    api_client=api_client, job_store=bundle.job_store,
+                    agent_id=COMPANION, session_id=(config or {}).get("session") or COMPANION,
+                    fixed=True, task_button=False, header=companion_header,
+                )
+                active_view["component"] = chat
+                chat.render()
+                await chat.initialize()
             elif view_name == "agents":
                 project_id = bundle.project.id
                 remembered = recall("agents", project_id)
@@ -270,10 +303,16 @@ async def main_dashboard():
 
             ui.separator()
 
-            def nav(label: str, icon: str, view: str) -> None:
-                ui.button(label, icon=icon, on_click=lambda: switch_view(view)).props(
+            def nav(label: str, icon: str, view: str) -> ui.button:
+                return ui.button(label, icon=icon, on_click=lambda: switch_view(view)).props(
                     'flat align=left color=grey-9'
                 ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
+
+            # The companion first: the friendliest way in, apart from the work below
+            if has_companion:
+                nav(COMPANION.capitalize(), 'face', COMPANION).tooltip(
+                    'Talk with Rufus: he gets to know you and remembers you, one ongoing conversation'
+                )
 
             # The way into AI step by step: forge an agent, temper it, unleash the crew
             for title, hint, entries in SIDEBAR_GROUPS:
@@ -441,7 +480,8 @@ async def main_dashboard():
     # Workbench. After the bus handlers: views open their inspector at start.
     last_view = recall("last_view", bundle.project.id) if bundle else None
     # The dashboard is a look at the project, not a place to come back to
-    await switch_view(last_view if last_view in KNOWN_VIEWS and last_view != "dashboard" else FIRST_VIEW)
+    usable = last_view in KNOWN_VIEWS and last_view != "dashboard" and (last_view != COMPANION or has_companion)
+    await switch_view(last_view if usable else FIRST_VIEW)
 
 
 ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")

@@ -75,10 +75,13 @@ answer into the inspector, where you save it.
 
 ## First chat
 
-*Workbench* is the chat. Pick an agent and ask: `rufus` for a
-conversation (he looks up earlier turns and remembers what matters),
-`default_agent` for work with all tools. Picking Rufus opens his own
-session `rufus`; any session can be opened, or started, by typing its name
+**Rufus**, at the top of the sidebar, is the easiest start: a chat of its
+own with the agent `rufus`, one ongoing conversation (he looks up earlier
+turns and remembers what matters), no selectors to get wrong.
+
+*Workbench* is the chat with any agent and any session. Pick an agent and
+ask, e.g. `default_agent` for work with all tools. Picking Rufus there opens
+his own session `rufus` too; any session can be opened, or started, by typing its name
 into *Session Context* (➕ starts one with a generated name). The chat
 opens the session and agent you had open last (per project and browser),
 unless you come from the dashboard or a flow result, which open their session. You

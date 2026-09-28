@@ -94,16 +94,19 @@ def get_session_history_endpoint(
     summary="Clear Session History",
     description=(
         "Deletes the session's turns, messages and work folder, with its sub-sessions. "
-        "409 while a job runs in it; files that could not be deleted are listed."
+        "keep_files=true keeps the work folder (a fresh test run with the files attached "
+        "for it). 409 while a job runs in it; files that could not be deleted are listed."
     ),
 )
 def delete_session_history_endpoint(
     session_id: str,
     project: CurrentProject,
     db: Session = Depends(get_db),
+    keep_files: bool = Query(False, description="Keep the work folder"),
 ) -> SessionClearedResponse:
     try:
-        kept = clear_session_history(db=db, session_id=session_id, workbench_root=project.workbench_dir)
+        folder = None if keep_files else project.workbench_dir
+        kept = clear_session_history(db=db, session_id=session_id, workbench_root=folder)
     except ValueError as err:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
     return SessionClearedResponse(kept_files=kept)

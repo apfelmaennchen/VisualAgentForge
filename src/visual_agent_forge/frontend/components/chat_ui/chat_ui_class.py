@@ -48,6 +48,7 @@ class ChatUI:
         prepare_prompt: Callable[[str], Awaitable[str]] | None = None,
         above_feed: Callable[[], None] | None = None,
         task_button: bool = True,
+        fresh_runs: bool = False,
     ):
         """`on_session_change` and `on_agent_change` are told the session and
         agent shown (e.g. to open them again next time). A detail view (e.g. Skills) passes `fixed=True`:
@@ -56,7 +57,11 @@ class ChatUI:
         is drawn into the input bar (e.g. an option), `prepare_prompt` may
         extend the prompt before it is sent (e.g. with the skill's text).
         `above_feed` draws something between the top bar and the messages
-        (e.g. a task's input form), sharing the messages' height."""
+        (e.g. a task's input form), sharing the messages' height.
+        `fresh_runs`: every message starts in an empty session (the history
+        is cleared, attached files stay), so a test run of an agent always
+        starts from the same point; `run_task(fresh=True)` does the same
+        for one task run."""
         self.api_client: BackendApiClient = api_client
         self.job_store: SessionJobStore = job_store
         self.app = app_instance
@@ -70,6 +75,7 @@ class ChatUI:
         self.prepare_prompt = prepare_prompt
         self.above_feed = above_feed
         self.task_button = task_button  # 📋 task as prompt: the Workbench only
+        self.fresh_runs = fresh_runs
 
         self.messages: list[dict[str, Any]] = []
 
@@ -633,6 +639,9 @@ class ChatUI:
         )
         if self.prepare_prompt:
             full_payload = await self.prepare_prompt(full_payload)
+        if not await self._start_fresh():
+            self.input_field.value = user_text_cache
+            return
 
         user_msg = {"role": "user", "content": full_payload}
         self.messages.append(user_msg)
@@ -650,18 +659,35 @@ class ChatUI:
                 self.messages.remove(user_msg)
             self._update_ui_state()
 
+    async def _start_fresh(self, fresh: bool = False) -> bool:
+        """With `fresh_runs` (or `fresh`), clears the session's history
+        before a run (the attached files stay). False if that failed: the
+        run does not start on an old history unnoticed."""
+        if not (self.fresh_runs or fresh) or not self.messages:
+            return True
+        _, err = await self.api_client.sessions.clear_history(self.session_id, keep_files=True)
+        if err:
+            ui.notify(f"⚠️ Could not reset the test session: {err}", color="negative")
+            return False
+        self.messages.clear()
+        self._update_ui_state()
+        return True
+
     def is_running(self) -> bool:
         active_job = self.job_store.get_active_job_for_session(self.session_id)
         return active_job is not None and active_job.status == "running"
 
     async def run_task(
-        self, task_id: str, inputs: dict[str, Any], label: str, agent_id: str | None = None
+        self, task_id: str, inputs: dict[str, Any], label: str, agent_id: str | None = None,
+        fresh: bool = False,
     ) -> None:
         """Runs a task like a flow step (its prompt, inputs and answer
         format) in this chat's session; `label` stands for the prompt until
         the history shows the rendered one."""
         if self.is_running():
             ui.notify("A job is running in this session.", color="warning")
+            return
+        if not await self._start_fresh(fresh):
             return
         user_msg = {"role": "user", "content": label}
         self.messages.append(user_msg)

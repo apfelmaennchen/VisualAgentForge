@@ -34,6 +34,21 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-09-28**
+- **Rufus** has his own entry at the top of the sidebar: a calm chat with
+  only him in his session, no agent or session selectors (in the
+  Workbench it was easy to go on in his session with another agent). It
+  shows when the project has the agent `rufus`.
+- Test runs start from a defined point: in the *Agents* view every message
+  clears the agent's test session first, in the *Tasks* view every run
+  (follow-up questions continue it). Attached files stay.
+- Rufus's prompt reworked: one fact per memory key with clear names
+  (`family_son_bruno_age`), all of them stored in the turn they come up
+  and read in one call at the start; heavy work (inbox, documents,
+  research, long history) goes to a named sub-agent (`default_agent`,
+  `session_summarizer`, `image_analyzer`); only the tools he was given.
+  Temperature 1.0 (gemma4's recommendation).
+
 **2026-09-25**
 - `memory_retrieve_fact` reads several keys in one call (a list, up to
   20): an agent picks what matters from `memory_list_keys` and reads it at

@@ -33,12 +33,14 @@ class SessionsClient:
         except (httpx.HTTPError, ValidationError) as e:
             return [], f"Error connecting to backend: {e}"
 
-    async def clear_history(self, session_id: str) -> tuple[list[str], str | None]:
-        """Deletes the session's history and work folder; returns the files
-        that could not be deleted (open in another program)."""
+    async def clear_history(self, session_id: str, keep_files: bool = False) -> tuple[list[str], str | None]:
+        """Deletes the session's history and work folder (`keep_files`: only
+        the history); returns the files that could not be deleted (open in
+        another program)."""
         try:
             res = await self._client.delete(
                 f"{self._base_url}/api/v1/sessions/{session_id}/history",
+                params={"keep_files": "true"} if keep_files else None,
                 timeout=5.0,
             )
             if res.status_code == 200:
