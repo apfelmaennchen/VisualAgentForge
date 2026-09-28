@@ -104,11 +104,12 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
   nearest vectors to the question (meaning) and a full-text search for its
   significant words (keywords, BM25). A folder (`sub_path`) narrows both
   before ranking.
-- Agents use `knowledge_list_structure` (folders), `knowledge_search`,
-  `knowledge_fetch_chunk`, `knowledge_fetch_context_window` (the chunks
-  around a hit), `knowledge_file_outline` (a file's sections with their
-  chunk ranges; with `max_chunks` also reading portions, `windows`) and
-  `knowledge_fetch_chunks` (a range from one chunk to another in one call),
+- Agents use five tools, each for one purpose: `knowledge_list_structure`
+  (folders), `knowledge_search` (where is something), `knowledge_fetch_context_window`
+  (the text around a hit; 0/0 for the chunk alone), `knowledge_file_outline`
+  (a file's sections with their chunk ranges; with `max_chunks` also reading
+  portions, `windows`) and `knowledge_fetch_chunks` (a section or window in
+  one call),
   see the [tool reference](../reference/tools.md). The example flow
   *Summarize a document* reads a file part by part with them, without a
   model deciding what to read.

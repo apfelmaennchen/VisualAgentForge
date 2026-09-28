@@ -70,9 +70,6 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         imap_read_emails,
         imap_set_flags,
     )
-    from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunk import (
-        knowledge_fetch_chunk,
-    )
     from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_context_window import (
         knowledge_fetch_context_window,
     )
@@ -156,7 +153,6 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         xray_search_linkedin,
         knowledge_list_structure,
         knowledge_search,
-        knowledge_fetch_chunk,
         knowledge_fetch_context_window,
         knowledge_file_outline,
         knowledge_fetch_chunks,

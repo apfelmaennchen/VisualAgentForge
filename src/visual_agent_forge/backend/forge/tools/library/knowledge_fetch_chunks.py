@@ -29,9 +29,9 @@ MAX_TOTAL_CHARS = 60_000
     category=ToolCategory.KNOWLEDGE,
     name="knowledge_fetch_chunks",
     description=(
-        "Reads a knowledge file from one chunk to another (ids from knowledge_file_outline: a "
-        f"section's or a window's first_chunk and last_chunk), up to {MAX_CHUNKS} chunks, in order, "
-        "with their section headings."
+        "Reads a section or a reading window of a knowledge file: from first_chunk to last_chunk "
+        f"as knowledge_file_outline gives them, up to {MAX_CHUNKS} chunks, in order, with their "
+        "headings. For the text around a search hit use knowledge_fetch_context_window."
     ),
 )
 def knowledge_fetch_chunks(

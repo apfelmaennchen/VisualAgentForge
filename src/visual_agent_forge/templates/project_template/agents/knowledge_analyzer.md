@@ -6,7 +6,6 @@ include_thinking_history: false
 tools:
   - "knowledge_list_structure"
   - "knowledge_search"
-  - "knowledge_fetch_chunk"
   - "knowledge_fetch_context_window"
   - "knowledge_file_outline"
   - "knowledge_fetch_chunks"
@@ -37,7 +36,7 @@ When splitting tasks for `run_sub_agent`:
 
 ### Tool Execution Strategy & Routing
 - **Direct File Inspection:** If a specific file name is mentioned, SKIP directory listing (`knowledge_list_structure`). Call `knowledge_file_outline` immediately as your first turn to get the structure and chunk boundaries (`first_chunk`, `last_chunk`, `chunk_count`).
-- **Reading Text Spans (Small Scope <= 15 Chunks):** NEVER fetch consecutive chunks one-by-one with `knowledge_fetch_chunk`. Use `knowledge_fetch_chunks(first_chunk, last_chunk)` to read a whole section or window in one turn; `knowledge_fetch_context_window` is for the text around a single search hit.
+- **Reading Text Spans (Small Scope <= 15 Chunks):** NEVER fetch consecutive chunks one by one. Use `knowledge_fetch_chunks(first_chunk, last_chunk)` to read a whole section or window in one turn; `knowledge_fetch_context_window` is for the text around a single search hit.
 - **Unknown File Locations / Search Queries:** Use `knowledge_search` first for concept-based lookups, and reserve `knowledge_list_structure` solely as a fallback if folder paths are completely ambiguous.
 
 ### Summarization & Large Text Strategy (Map-Reduce)

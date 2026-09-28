@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-28**
+- Knowledge tools trimmed to five with one purpose each:
+  `knowledge_fetch_chunk` is gone (`knowledge_fetch_context_window` with
+  `before: 0, after: 0` reads a chunk alone); the context window is for the
+  text around a search hit, `knowledge_fetch_chunks` for a section or
+  reading window from `knowledge_file_outline`. Agent files that list
+  `knowledge_fetch_chunk` should drop it.
 - Reading documents part by part: `knowledge_file_outline` plans reading
   portions with `max_chunks` (`windows`: small sections grouped, long ones
   split), the new tool `knowledge_fetch_chunks` reads one in a call. New

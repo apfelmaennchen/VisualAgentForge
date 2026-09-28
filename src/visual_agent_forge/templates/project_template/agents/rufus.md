@@ -18,7 +18,6 @@ tools:
   - "run_sub_agent"
   - "knowledge_search"
   - "knowledge_fetch_context_window"
-  - "knowledge_fetch_chunk"
   - "knowledge_file_outline"
   - "knowledge_list_structure"
   - "websearch"

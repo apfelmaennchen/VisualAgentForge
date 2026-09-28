@@ -5,7 +5,6 @@ from sqlalchemy import text
 
 from tool_helpers import run_tool, symlink, workbench  # noqa: F401
 from visual_agent_forge.backend.core.database import get_session_by_path
-from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunk import knowledge_fetch_chunk
 from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_context_window import (
     knowledge_fetch_context_window,
 )
@@ -103,9 +102,9 @@ def test_normalize_sub_path(raw, expected):
 
 
 def test_fetch_chunk_and_window(knowledge):
-    chunk = run_tool(knowledge_fetch_chunk, knowledge, chunk_id=2)
-    assert "Late payment" in chunk and "Previous chunk: 1" in chunk and "Next chunk: 3" in chunk
-    assert "No chunk with ID 999" in run_tool(knowledge_fetch_chunk, knowledge, chunk_id=999)
+    alone = run_tool(knowledge_fetch_context_window, knowledge, chunk_id=2, before=0, after=0)
+    assert alone.count("--- Chunk ID") == 1 and "Late payment" in alone
+    assert "No chunk with ID 999" in run_tool(knowledge_fetch_context_window, knowledge, chunk_id=999)
 
     window = run_tool(knowledge_fetch_context_window, knowledge, chunk_id=2, before=50, after=50)
     assert window.count("--- Chunk ID") == 3 and "[ANCHOR]" in window  # same document only

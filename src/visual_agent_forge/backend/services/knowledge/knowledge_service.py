@@ -162,51 +162,6 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
     return [dict(row) for row in results]
 
 
-def fetch_chunk_with_neighbors(db: Session, chunk_id: int) -> Optional[Dict[str, Any]]:
-    """A chunk with the ids and headings of its neighbours in the file."""
-    chunk_sql = text("""
-        SELECT id, file_path, chunk_index, header_path, content 
-        FROM chunks 
-        WHERE id = :chunk_id
-    """)
-    conn = db.connection()
-    row = conn.execute(chunk_sql, {"chunk_id": chunk_id}).mappings().first()
-
-    if not row:
-        return None
-
-    file_path = row["file_path"]
-    chunk_index = row["chunk_index"]
-
-    neighbors_sql = text("""
-        SELECT id, header_path, chunk_index 
-        FROM chunks 
-        WHERE file_path = :file_path 
-          AND chunk_index IN (:prev_idx, :next_idx)
-    """)
-    neighbors = (
-        conn.execute(
-            neighbors_sql,
-            {
-                "file_path": file_path,
-                "prev_idx": chunk_index - 1,
-                "next_idx": chunk_index + 1,
-            },
-        )
-        .mappings()
-        .all()
-    )
-
-    prev_row = next((n for n in neighbors if n["chunk_index"] == chunk_index - 1), None)
-    next_row = next((n for n in neighbors if n["chunk_index"] == chunk_index + 1), None)
-
-    return {
-        "chunk": dict(row),
-        "prev": dict(prev_row) if prev_row else None,
-        "next": dict(next_row) if next_row else None,
-    }
-
-
 def fetch_context_window(db: Session, chunk_id: int, before: int = 1, after: int = 1) -> Optional[Dict[str, Any]]:
     """The chunks around an anchor chunk (`before` and `after` of it), in order."""
     anchor_sql = text("SELECT file_path, chunk_index FROM chunks WHERE id = :chunk_id")

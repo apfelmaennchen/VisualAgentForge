@@ -88,8 +88,8 @@ def knowledge_list_structure(
     name="knowledge_search",
     description=(
         "Searches the project's knowledge base (hybrid: meaning + keywords). Returns "
-        "matching chunks with chunk_id, file, section and a snippet. Read a full chunk "
-        "with knowledge_fetch_chunk."
+        "matching chunks with chunk_id, file, section and a snippet. Read the text around a hit "
+        "with knowledge_fetch_context_window."
     ),
 )
 def knowledge_search(
