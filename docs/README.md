@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-28**
+- **Session manager** in the dashboard (*Sessions*): all sessions with
+  turns, files, last use and first message; search and filter (kind,
+  unused for N days), open, **archive** (kept whole, out of the session
+  selectors) or delete them, one by one or several at once. The session
+  selectors list no sub-sessions (`…/sub_…`, `…/items_0`) any more.
 - **Rufus** has his own entry at the top of the sidebar: a calm chat with
   only him in his session, no agent or session selectors (in the
   Workbench it was easy to go on in his session with another agent). It

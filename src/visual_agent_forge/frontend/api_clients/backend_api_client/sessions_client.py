@@ -8,6 +8,8 @@ from pydantic import ValidationError
 from visual_agent_forge.schemas.sessions import (
     SessionClearedResponse,
     SessionListResponse,
+    SessionOverviewResponse,
+    SessionSummary,
     UISessionHistoryResponse,
 )
 
@@ -32,6 +34,25 @@ class SessionsClient:
             return [], f"Failed to fetch sessions ({res.status_code})"
         except (httpx.HTTPError, ValidationError) as e:
             return [], f"Error connecting to backend: {e}"
+
+    async def overview(self) -> tuple[list[SessionSummary], str | None]:
+        """Every session with size, last use and archive state (session manager)."""
+        try:
+            res = await self._client.get(f"{self._base_url}/api/v1/sessions/overview", timeout=15.0)
+            if res.status_code == 200:
+                return SessionOverviewResponse.model_validate(res.json()).sessions, None
+            return [], f"Failed to load the sessions ({res.status_code})"
+        except (httpx.HTTPError, ValidationError) as e:
+            return [], f"Error connecting to backend: {e}"
+
+    async def set_archived(self, session_id: str, archived: bool) -> str | None:
+        """Archives a session (kept, but out of the selectors) or restores it."""
+        url = f"{self._base_url}/api/v1/sessions/{session_id}/archive"
+        try:
+            res = await (self._client.put(url, timeout=5.0) if archived else self._client.delete(url, timeout=5.0))
+            return None if res.status_code in (200, 204) else f"Failed ({res.status_code}): {res.text}"
+        except httpx.HTTPError as e:
+            return f"Error connecting to backend: {e}"
 
     async def clear_history(self, session_id: str, keep_files: bool = False) -> tuple[list[str], str | None]:
         """Deletes the session's history and work folder (`keep_files`: only

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from visual_agent_forge.schemas.jobs import JOB_STARTED
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.models import AgentJob, SessionMemoryModel, SessionMessage, SessionTurn
+from visual_agent_forge.backend.models import AgentJob, SessionArchive, SessionMemoryModel, SessionMessage, SessionTurn
 from visual_agent_forge.backend.schemas.telemetry import TurnTelemetry
 
 
@@ -382,6 +382,7 @@ def clear_session_history(
         select(SessionTurn.id).where(SessionTurn.session_id.in_(session_ids))
     ).all()
     db.execute(delete(SessionMemoryModel).where(SessionMemoryModel.session_id.in_(session_ids)))
+    db.execute(delete(SessionArchive).where(SessionArchive.session_id.in_(session_ids)))
     if turn_ids:
         db.execute(delete(SessionMessage).where(SessionMessage.turn_id.in_(turn_ids)))
         db.execute(delete(SessionTurn).where(SessionTurn.session_id.in_(session_ids)))
@@ -413,19 +414,6 @@ def _delete_work_folder(workbench_root: Path, session_id: str) -> list[str]:
     if kept:
         logger.warning(f"Session '{session_id}': {len(kept)} file(s) in its work folder could not be deleted.")
     return kept
-
-
-def get_all_session_ids(db: Session) -> list[str]:
-    """Retrieves a list of all unique session IDs present in the database,
-
-    ordered by session_id.
-    """
-    stmt = (
-        select(SessionTurn.session_id)
-        .distinct()
-        .order_by(SessionTurn.session_id)
-    )
-    return list(db.scalars(stmt).all())
 
 
 def save_script_turn(
