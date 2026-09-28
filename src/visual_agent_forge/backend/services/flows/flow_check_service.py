@@ -127,6 +127,8 @@ class FlowChecker:
                 self._check_agent(step, path)
             elif step.type.value == "script":
                 self._check_script(step, path)
+            elif step.type.value == "tool":
+                self._check_tool(step, path)
             elif step.type.value == "flow":
                 self._check_sub_flow(step, path, set((step.inputs or {}).keys()))
             elif step.type.value == "loop":
@@ -256,6 +258,38 @@ class FlowChecker:
                     f"Function '{step.script}' has no parameter '{name}'.",
                     step, path, f"inputs.{name}",
                 )
+
+    def _check_tool(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
+        """The tool exists, its required arguments are mapped, no unknown
+        ones; a tool that needs approval has 'approve: true'."""
+        from visual_agent_forge.backend.forge.tools import get_all_tools_map
+
+        tool = get_all_tools_map().get(step.tool or "")
+        if tool is None:
+            self._add("error", f"There is no tool '{step.tool}' (see docs/reference/tools.md).",
+                      step, path, "tool")
+            return
+        args_model = getattr(tool, "args_model", None)
+        if args_model is not None:
+            fields = {n: f for n, f in args_model.model_fields.items() if not n.startswith("_")}
+            mapped = set((step.inputs or {}).keys())
+            for name, info in fields.items():
+                if info.is_required() and name not in mapped:
+                    self._add("error", f"Tool '{step.tool}' requires argument '{name}', but it is not mapped.",
+                              step, path, f"inputs.{name}")
+            for name in sorted(mapped - set(fields)):
+                self._add("error", f"Tool '{step.tool}' has no argument '{name}' "
+                          f"(arguments: {', '.join(fields) or '-'}).", step, path, f"inputs.{name}")
+        flag = getattr(tool, "requires_approval", False)
+        if flag and not step.approve:
+            always = not callable(flag)
+            note = getattr(tool, "approval_note", "")
+            self._add(
+                "error" if always else "warning",
+                f"Tool '{step.tool}' needs a person's approval{'' if always else f' ({note})' if note else ' for some calls'}: "
+                "set 'approve: true' on the step and put a review step before it.",
+                step, path, "approve",
+            )
 
     # --- references ------------------------------------------------------------
 

@@ -27,6 +27,7 @@ class StepType(str, Enum):
     LOOP = "loop"
     HITL = "hitl"
     FLOW = "flow"  # another flow as one step (sub-flow)
+    TOOL = "tool"  # one tool call without a model, the inputs are its arguments
 
 
 # Loop steps: what a failing iteration does (see FlowStep.on_error)
@@ -102,6 +103,19 @@ class FlowStep(BaseModel):
     )
     timeout: float | None = Field(
         default=None, description="Script timeout in seconds (default: service default)"
+    )
+
+    # --- Tool Step ---
+    tool: str | None = Field(
+        default=None,
+        description="Tool steps: the tool to call (its name, e.g. 'knowledge_file_outline'); "
+        "the inputs are its arguments",
+    )
+    approve: bool = Field(
+        default=False,
+        description="Tool steps: run a tool that needs a person's approval (sending or deleting "
+        "mail, API calls other than GET). The call is written in the flow; put a review step "
+        "before it so a person sees what will happen.",
     )
 
     # --- Control Flow Requirements (Condition / Loop) ---
@@ -244,6 +258,10 @@ class FlowStep(BaseModel):
             names = [f.name for f in self.form or []]
             if len(names) != len(set(names)):
                 raise ValueError(f"HITL step '{self.id}' has duplicate form field names.")
+
+        elif self.type == StepType.TOOL:
+            if not self.tool:
+                raise ValueError(f"Tool step '{self.id}' requires 'tool' (the name of the tool to call).")
 
         elif self.type == StepType.FLOW:
             if not self.flow_ref:

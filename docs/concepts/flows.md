@@ -69,6 +69,7 @@ file in any editor — it's the same file.
 | Type | What it does | Result (`{{ steps.<id> }}`) |
 |---|---|---|
 | `agent` | Runs an agent with a task; `inputs` fill the task's variables | The agent's answer (text, or an object if the task has an output schema) |
+| `tool` | Calls one tool (the same the agents use) without a model; the inputs are its arguments | The tool's value: data (dict/list, or JSON it returns) or its text |
 | `script` | Runs an inline Python function (in the flow file) or a CLI command | The function's return value / the command's output |
 | `flow` | Runs another flow of the project (a sub-flow) as one step | The sub-flow's `output`, or its last result |
 | `loop` | Runs its `steps` (or a sub-flow) for every item of a list | A list of the iteration results (`output_mode: last_only`: only the last) |
@@ -84,6 +85,7 @@ file in any editor — it's the same file.
 | `inputs` | agent, script, flow, loop | Values for the task variables / function parameters; templates allowed |
 | `agent_id`, `task_id` | agent | File names in `agents/` and `tasks/` (without `.md`; files in sub-folders are not used). A task can also be tried in the chat: 📋 in the Workbench |
 | `session_history` | agent | `true`: the agent sees the session's chat history. Default: the flow's `session_history`, which defaults to `false` (every step isolated) |
+| `tool`, `approve` | tool | Name of the tool ([reference](../reference/tools.md)); `approve: true` lets a tool that needs approval run |
 | `script` | script | Name of an inline function (a ```` ```python #name ```` block in the flow file) or a command |
 | `execution_mode` | script | `auto` (default), `python` or `cli` |
 | `timeout` | script | Seconds |
@@ -121,6 +123,46 @@ fails, its last lines are shown with the error, which names the line
 the script is stopped, with any processes it started; so is a script whose
 run is cancelled. A subprocess is not a sandbox: scripts run with your
 rights, like anything else in the project.
+
+### Tools (`tool`)
+
+A `tool` step calls one of VAF's tools directly, without a model: fast,
+the same every time, no tokens. The inputs are the tool's arguments.
+
+```yaml
+- id: outline
+  type: tool
+  tool: knowledge_file_outline
+  inputs:
+    file_path: "{{ inputs.file }}"
+- id: summaries
+  type: loop
+  over: "{{ steps.outline.sections }}"
+  item_var: section
+  steps: [...]
+```
+
+- **Try it in a chat first:** an agent with the tool shows what it takes
+  and returns; the step calls it the same way, through the same checks
+  (arguments, paths inside the project, URLs) and with the same context:
+  the project, the flow's session (its work folder and history), the flow
+  as the caller (a private memory fact belongs to the flow). Every call is
+  in the tool call log.
+- **Result:** what the tool returns. A tool that returns data (a dict or
+  a list, or JSON like `knowledge_file_outline`) gives data, so later
+  steps use `{{ steps.outline.sections }}`; others give their text. A tool
+  error fails the step (in a loop: see `on_error`).
+- **Approval:** there is no approval card in a tool step. A tool that needs
+  a person's approval (sending or deleting mail, API calls other than GET)
+  runs only with `approve: true` on the step; the call is written in the
+  flow. Put a review step before it, so a person sees what will be sent.
+- The consistency check reports an unknown tool, arguments that are
+  missing or unknown, and a tool that needs approval without `approve`.
+- In the editor, choosing the tool shows what it does and maps its required
+  arguments to flow inputs (change them to fixed values where they are).
+
+A tool step fetches with VAF's means (knowledge, mail, tables, the web); a
+script step computes with the result (`inputs: "{{ steps.outline }}"`).
 
 ### Sub-flows (`flow`)
 

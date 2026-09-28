@@ -76,7 +76,9 @@ These calls wait for a person by default:
 
 The chat and the flow run view show an approval card with the exact
 arguments (recipient, subject, text, attachments …). *Approve* runs the tool,
-*Reject* returns your note to the agent. The decision stays in the session
+*Reject* returns your note to the agent. (A flow's `tool` step has no
+approval card: a tool that needs approval runs there only with `approve:
+true` on the step, see [flows](flows.md#tools-tool).) The decision stays in the session
 history. Without a decision the call is denied after
 `VAF_APPROVAL_TIMEOUT_SECONDS` (30 minutes).
 

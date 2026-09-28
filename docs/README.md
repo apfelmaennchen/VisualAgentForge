@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-28**
+- Flows: **tool steps** (`type: tool`): one tool call without a model, the
+  inputs are its arguments, through the same checks, context and log as an
+  agent's call; its result is data when the tool returns data (a dict or
+  list, or JSON), otherwise its text. Tools that need approval run only
+  with `approve: true` (put a review step before). A tool may now return a
+  dict or list: the model sees it as JSON.
 - New tool `knowledge_file_outline`: the sections of an indexed knowledge
   file with the chunk range of each, to read a long document part by part;
   `knowledge_fetch_context_window` takes up to 10 neighbours. New example

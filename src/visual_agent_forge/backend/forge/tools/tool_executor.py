@@ -52,18 +52,23 @@ _SOFT_ERROR_PREFIX = re.compile(
 
 
 class ToolResult(str):
-    """Tool output as seen by the LLM, plus a structured `is_error` flag.
+    """Tool output as seen by the LLM, plus a structured `is_error` flag and
+    the tool's own value as `data`.
 
     Subclasses str so every existing consumer (orchestrator message history,
     str() calls, JSON serialisation) keeps working unchanged; only code that
-    cares about the flag (StreamSequencer) reads `is_error`.
+    cares about the flag (StreamSequencer) reads `is_error`, and a flow's
+    tool step takes `data`: a dict or list a tool returns (the model sees it
+    as JSON), JSON text read back, otherwise the text itself.
     """
 
     is_error: bool
+    data: Any
 
-    def __new__(cls, content: Any = "", is_error: bool = False) -> "ToolResult":
+    def __new__(cls, content: Any = "", is_error: bool = False, data: Any = None) -> "ToolResult":
         obj = super().__new__(cls, content)
         obj.is_error = is_error
+        obj.data = str(content) if data is None else data
         return obj
 
     @classmethod
@@ -73,8 +78,21 @@ class ToolResult(str):
     @classmethod
     def from_tool_output(cls, output: Any) -> "ToolResult":
         """Wraps a tool's return value, flagging it by the soft-error convention."""
+        if isinstance(output, (dict, list)):
+            return cls(json.dumps(output, ensure_ascii=False, default=str), data=output)
         text = str(output)
-        return cls(text, is_error=bool(_SOFT_ERROR_PREFIX.match(text)))
+        return cls(text, is_error=bool(_SOFT_ERROR_PREFIX.match(text)), data=_parsed(text))
+
+
+def _parsed(text: str) -> Any:
+    """JSON text as data (e.g. knowledge_file_outline), other text as is."""
+    stripped = text.strip()
+    if stripped[:1] in ("{", "["):
+        try:
+            return json.loads(stripped)
+        except ValueError:
+            pass
+    return text
 
 
 class ToolExecutor:

@@ -47,6 +47,7 @@ AUTO_EXPAND = ("running", "failed", "awaiting_input")
 TYPE_ICON = {
     "agent": "smart_toy",
     "script": "terminal",
+    "tool": "build",
     "flow": "account_tree",
     "loop": "repeat",
     "condition": "call_split",
@@ -193,6 +194,8 @@ class StepCard:
             return f"agent: {d.agent_id} · task: {d.task_id}"
         if d.type.value == "script":
             return f"script: {d.script} ({d.execution_mode})"
+        if d.type.value == "tool":
+            return f"tool: {d.tool}" + (" · approved in the flow" if d.approve else "")
         if d.type.value == "flow":
             return f"flow: {d.flow_ref}"
         if d.type.value == "loop":

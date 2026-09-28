@@ -75,6 +75,8 @@ class FlowEditor:
         self.tasks: list[str] = []
         # Other flows of the project (for flow steps): id -> declared input names
         self.flows: dict[str, list[str]] = {}
+        # tool name -> ToolInfo (summary, parameters, approval)
+        self.tools: dict[str, Any] = {}
         # task_id -> (input_variables, output_schema fields)
         self._task_info: dict[str, tuple[list[str], list[str]]] = {}
         # Consistency check by the backend (debounced after every change)
@@ -123,6 +125,8 @@ class FlowEditor:
         self.agents = [a.removesuffix(".md") for a in agents or []]
         tasks, _ = await self.api_client.files.list_files("tasks")
         self.tasks = [t.removesuffix(".md") for t in tasks or []]
+        tools, _ = await self.api_client.tools.fetch_infos()
+        self.tools = {t.name: t for t in tools or []}
         flows, _ = await self.api_client.flows.list()
         self.flows = {
             f.id: [field.name for field in f.config.inputs] for f in flows or [] if f.id != self.flow.id
@@ -350,6 +354,9 @@ class FlowEditor:
                 if step_type == "hitl":
                     self._render_form(step, base, path)
 
+                if step_type == "tool":
+                    self._render_tool_info(step)
+
                 # Conditions and HITL steps rarely need extra variables
                 if step_type not in ("condition", "hitl") or step.get(inputs_key(step)):
                     self._render_inputs(step, base, step_type, path)
@@ -572,6 +579,12 @@ class FlowEditor:
             if hint:
                 number.tooltip(hint)
             return None
+        if widget == "bool":
+            box = ui.checkbox(label, value=bool(value), on_change=lambda e, p=path: self._set(
+                p, True if e.value else None)).props("dense").classes("text-xs")
+            if hint:
+                box.tooltip(hint)
+            return None
         if widget == "text":
             text = self._text_field(path, label, classes="flex-1 min-w-[140px]")
             if hint:
@@ -592,6 +605,7 @@ class FlowEditor:
             on_change=lambda e, p=path, s=source, st=step, b=base: (
                 self._on_task_selected(b, st, e.value) if s == "tasks"
                 else self._on_flow_selected(b, st, e.value) if s == "flows"
+                else self._on_tool_selected(b, st, e.value) if s == "tools"
                 else self._set_structural(p, e.value) if s == "agents"
                 else self._set(p, e.value)
             ),
@@ -729,6 +743,8 @@ class FlowEditor:
             return script_names(self.doc.body)
         if source == "flows":
             return sorted(self.flows)
+        if source == "tools":
+            return sorted(self.tools)
         return list(source or [])
 
     # --- document changes ----------------------------------------------------
@@ -821,6 +837,35 @@ class FlowEditor:
                 color="info",
             )
         self._changed(structural=True)
+
+    def _on_tool_selected(self, base: list, step: dict[str, Any], name: str | None) -> None:
+        """Like a task: selecting a tool maps its required arguments right
+        away (as flow inputs; many are constants, change them in place)."""
+        if not self._can_edit():
+            return
+        self.doc.set(base + ["tool"], name)
+        info = self.tools.get(name or "")
+        mapping_path = base + [inputs_key(step)]
+        mapping = self.doc.get(mapping_path) or {}
+        added = [p.name for p in (info.parameters if info else []) if p.required and p.name not in mapping]
+        for arg in added:
+            self.doc.set(mapping_path + [arg], f"{{{{ inputs.{arg} }}}}")
+        if added:
+            ui.notify(f"Mapped {', '.join(added)} to flow inputs — adjust with the {{ }} picker.", color="info")
+        self._changed(structural=True)
+
+    def _render_tool_info(self, step: dict[str, Any]) -> None:
+        """What the selected tool does and takes, below its card fields."""
+        info = self.tools.get(str(step.get("tool") or ""))
+        if info is None:
+            return
+        with ui.column().classes("w-full gap-0 text-[11px] text-slate-500"):
+            ui.label(info.summary)
+            if info.parameters:
+                ui.label("Arguments: " + ", ".join(
+                    f"{p.name}{'' if p.required else '?'} ({p.type})" for p in info.parameters))
+            if info.approval and not step.get("approve"):
+                ui.label(f"Needs approval: {info.approval} — set Approve for such calls.").classes("text-amber-700")
 
     def _on_flow_selected(self, base: list, step: dict[str, Any], flow_id: str | None) -> None:
         """Like a task: selecting a flow maps its declared inputs right away

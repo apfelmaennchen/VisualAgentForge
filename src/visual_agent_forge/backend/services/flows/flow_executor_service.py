@@ -36,6 +36,7 @@ from visual_agent_forge.backend.services.flows.step_handlers.condition_handler i
     ConditionStepHandler,
 )
 from visual_agent_forge.backend.services.flows.step_handlers.flow_handler import FlowStepHandler
+from visual_agent_forge.backend.services.flows.step_handlers.tool_handler import ToolStepHandler
 from visual_agent_forge.backend.services.flows.step_handlers.hitl_handler import (
     HitlStepHandler,
 )
@@ -97,6 +98,7 @@ class FlowExecutorService:
         self.dispatcher.register_handler(
             StepType.HITL, HitlStepHandler(input_resolver=self.input_resolver)
         )
+        self.dispatcher.register_handler(StepType.TOOL, ToolStepHandler())
         self.dispatcher.register_handler(
             StepType.FLOW,
             FlowStepHandler(
