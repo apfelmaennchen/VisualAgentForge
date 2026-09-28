@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-28**
+- **Rufus** has his own entry at the top of the sidebar: a calm chat with
+  only him in his session, no agent or session selectors (in the
+  Workbench it was easy to go on in his session with another agent). It
+  shows when the project has the agent `rufus`.
 - Test runs start from a defined point: in the *Agents* view every message
   clears the agent's test session first, in the *Tasks* view every run
   (follow-up questions continue it). Attached files stay.

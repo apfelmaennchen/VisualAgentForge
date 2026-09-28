@@ -44,16 +44,18 @@ gets to know you: asks for your name early and, over time, about your
 work, interests and how you like answers, and keeps that in memory, one
 fact per key (`family_son_bruno_age`), so he knows you in the next
 conversation too (ask him what he knows about you,
-or to forget something). He has his own conversation: picking him in the
-Workbench opens the session `rufus`, one ongoing conversation instead of
-a new one each time (the short history and the session history tools
+or to forget something). He has his own entry at the top of the sidebar: a
+calm chat with only him, always in his session `rufus`, one ongoing
+conversation instead of a new one each time (picking him in the Workbench
+opens the same session) (the short history and the session history tools
 keep it light, however long it gets). Any agent can have that:
 `session: <name>` in its file, or *Own session* in the inspector. The
 *Agents* view keeps its own test session per agent (`agent-rufus`), and
 every message there starts it afresh (history cleared, attached files
 stay), so a test always starts from the same point; conversations over
-several turns belong in the Workbench. You can also type `rufus` into the
-Workbench's *Session Context* field.
+several turns belong in the Workbench. The sidebar entry shows when the
+project has an agent `rufus`; projects from before it came along can copy
+`agents/rufus.md` from a new project.
 
 Rufus is livelier on `gemma4:26b`: `ollama pull gemma4:26b`, then set
 `model: gemma4:26b` in his file (or pick it in the inspector). He starts on

@@ -81,7 +81,7 @@ Cloud models (e.g. `gemma4:31b-cloud`, after `ollama signin`) work too, so you c
 
 1. Open **http://localhost:8000** in your browser.
 2. Create a project with the **➕** next to the project selector. It comes with example agents, tasks, skills and flows.
-3. In the *Workbench*, pick the agent `rufus` and say hello: a chat agent that gets to know you, remembers what matters and looks up earlier conversations. `default_agent` works with all tools.
+3. Click **Rufus** at the top of the sidebar and say hello: a companion that gets to know you, remembers what matters and looks up earlier conversations, in one calm, ongoing chat. For work with all tools, pick `default_agent` in the *Workbench*.
 4. Under *Flows*, run the **Weekend trip planner**: an agent checks route and weather of your destinations (OpenStreetMap, Open-Meteo, no API keys), a script ranks them, you pick one in a review step, and the weather decides whether the day plan is for indoors or outdoors.
 
 ### Configuration Tips
