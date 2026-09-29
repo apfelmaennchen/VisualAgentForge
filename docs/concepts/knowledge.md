@@ -76,9 +76,11 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
 *Sources* shows one chip per file (the tooltip names the sections). A
 click opens the file's chunks in the inspector, the one the agent read
 marked. Counted is what the agent read (the text around a hit, a range of
-chunks); if it only searched, the files its search found. Work a sub-agent
-did (e.g. Rufus handing a question to `knowledge_analyzer`) is in the
-sub-agent's own turn, not under Rufus's answer.
+chunks); if it only searched, the files its search found. A sub-agent's
+reading counts too: `run_sub_agent` ends its answer with the knowledge
+the sub-agent used, so when Rufus hands a question to
+`knowledge_analyzer`, the sources appear under Rufus's answer (and he can
+name them).
 
 ## How it works
 

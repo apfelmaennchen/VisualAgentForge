@@ -19,4 +19,6 @@ documents say about X" across many parts. For a quick fact use
 folder (paths as Knowledge shows them), the question or focus, and the form
 of the answer (a summary, a table, a list of points with sources).
 
-**Back:** a grounded report with sources. Answer from it, name the files.
+**Back:** a grounded report; it ends with "Knowledge the sub-agent used"
+(files, chunks, sections). Answer from it and name those files; the chat
+shows them as sources.

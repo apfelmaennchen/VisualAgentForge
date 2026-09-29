@@ -389,7 +389,7 @@ def test_chat_sources_follow_what_the_tools_return(knowledge):
     """The source chips of a chat answer parse these tools' text: read
     chunks count, search hits only if nothing was read."""
     from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunks import knowledge_fetch_chunks
-    from visual_agent_forge.frontend.components.knowledge_sources import Source, find_sources
+    from visual_agent_forge.schemas.knowledge_sources import Source, find_sources
 
     def step(name, result):
         return {"type": "tool", "name": name, "args": {}, "result": str(result), "is_error": result.is_error}

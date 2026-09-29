@@ -23,7 +23,8 @@ from visual_agent_forge.frontend.components.definition_files import (
 )
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.file_preview import find_documents, render_document_chips
-from visual_agent_forge.frontend.components.knowledge_sources import find_sources, render_source_chips
+from visual_agent_forge.frontend.components.knowledge_sources import render_source_chips
+from visual_agent_forge.schemas.knowledge_sources import find_sources
 from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
 from visual_agent_forge.frontend.components.chat_ui.session_job_store import SessionJobStore, JobState
 from visual_agent_forge.schemas.sessions import SESSION_NAME

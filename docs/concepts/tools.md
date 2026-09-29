@@ -199,7 +199,10 @@ are downloaded once from packages.typst.org into VAF's folder
 context, e.g. an image to `image_analyzer` (a vision model, `model:
 default-vision`). Images can be passed in `images` or just named in the
 prompt (`"describe scan.png"`); both are found with the caller's file rules.
-If a name is wrong, the error lists the images of the session.
+If a name is wrong, the error lists the images of the session. When the
+sub-agent read in the knowledge base, the answer ends with *Knowledge the
+sub-agent used* (files, chunks, sections): the caller can cite it, and the
+chat shows it as sources under the caller's answer.
 
 ## Flows from the chat
 

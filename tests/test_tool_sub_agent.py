@@ -148,3 +148,34 @@ def test_unknown_image_lists_the_available_ones(sub):
                       prompt="x", agent="image_analyzer", images=["tset-ocr-image.png"])
     assert result.is_error and not jobs
     assert "scans/page1.jpg" in result and "test-ocr-image.png" in result
+
+
+def test_the_answer_reports_the_knowledge_the_sub_agent_read(sub, monkeypatch):
+    """The sub-agent's reading comes back with its answer: the caller can
+    cite it, and the chat shows it as sources under the caller's answer."""
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.services.db_services import save_partial_steps, save_user_prompt_turn, start_assistant_message
+    from visual_agent_forge.schemas.knowledge_sources import Source, find_sources
+
+    workbench, _ = sub
+    read = ("=== CONTEXT (document: contracts/miller.pdf) ===\n\n"
+            "--- Chunk ID: 41 | Section: Contract > Terms ---\nText.\n\n"
+            "--- Chunk ID: 42 [ANCHOR] | Section: Contract > Payment ---\nPayment within 30 days.")
+
+    async def reading_worker(job_ctx):
+        db = get_session_by_path(workbench.project.db_path)
+        try:
+            turn = save_user_prompt_turn(db=db, session_id=job_ctx.session_id, turn_index=0, prompt=job_ctx.prompt)
+            message = start_assistant_message(db, turn, telemetry={})
+            save_partial_steps(db, message, [{"type": "tool", "name": "knowledge_fetch_context_window",
+                                              "args": {"chunk_id": 42}, "result": read, "is_error": False}])
+        finally:
+            db.close()
+        return "Payment is due within 30 days."
+
+    monkeypatch.setattr(module, "run_agent_worker", reading_worker)
+    result = run_tool(run_sub_agent, workbench.project, prompt="Payment terms of Miller?", agent="default_agent")
+    assert str(result) == ("Payment is due within 30 days.\n\nKnowledge the sub-agent used:\n"
+                           "- knowledge/contracts/miller.pdf (chunk 42; Contract > Payment)")
+    caller_step = {"type": "tool", "name": "run_sub_agent", "result": str(result), "is_error": False}
+    assert find_sources([caller_step]) == [Source("contracts/miller.pdf", 42, ["Contract > Payment"])]

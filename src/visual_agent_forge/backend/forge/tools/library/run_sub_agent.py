@@ -16,6 +16,9 @@ calling agent decides what it hands over and keeps its own context small.
   in the prompt are attached as well: a sub-agent without tools (e.g.
   image_analyzer) could not open them otherwise.
 - Nesting is limited to MAX_DEPTH levels.
+- The answer ends with the knowledge the sub-agent read (files, chunks,
+  sections; schemas/knowledge_sources.py): the caller can cite it, and
+  the chat shows it as source chips under the caller's answer.
 - No delegation without a skill: only agents that one of the caller's
   skills names (frontmatter `agents:`) can be run. The skill says when and
   how; the error names the agents the caller's skills cover.
@@ -35,6 +38,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from visual_agent_forge.backend.core import skill_loader
+from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.backend.forge.tools.path_resolver import (
@@ -45,7 +49,9 @@ from visual_agent_forge.backend.forge.tools.path_resolver import (
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.db_services import get_ui_session_history
 from visual_agent_forge.backend.services.job_service import run_agent_worker
+from visual_agent_forge.schemas.knowledge_sources import find_sources, format_sources
 
 MAX_DEPTH = 2
 MAX_IMAGES = 10
@@ -198,6 +204,16 @@ async def run_sub_agent(
     logger.info(f"Running sub-agent '{job_ctx.agent_id}' (job {job_ctx.job_id}, session {sub_session_id})")
 
     result = await run_agent_worker(job_ctx)
-    if isinstance(result, (dict, list)):
-        return json.dumps(result, ensure_ascii=False)
-    return str(result or "")
+    answer = json.dumps(result, ensure_ascii=False) if isinstance(result, (dict, list)) else str(result or "")
+    sources = sub_agent_sources(_project, sub_session_id)
+    return f"{answer}\n\n{format_sources(sources)}" if sources else answer
+
+
+def sub_agent_sources(project: ProjectContext, sub_session_id: str) -> list:
+    """The knowledge the sub-agent's turn read, from its saved steps."""
+    db = get_session_by_path(project.db_path)
+    try:
+        history = get_ui_session_history(db, session_id=sub_session_id, max_turns=1)
+    finally:
+        db.close()
+    return find_sources([step for message in history for step in message.get("steps") or []])
