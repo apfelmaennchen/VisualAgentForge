@@ -73,7 +73,8 @@ Fifteen minutes from nothing to your first PDF invoice. The first answer of each
 
 **3. Write an invoice.** Open **Flows**, choose **Write an invoice**, and fill in the form:
 
-- a recipient, and the items the way you would say them: `6h Beratung à 95 €`, `Reisekosten pauschal 64,50`;
+- a recipient, and the items the way you would say them: `6h consulting at 95 €`, `travel costs flat 64.50`;
+- set *Language* to `en` for an English invoice (`de` is the default);
 - press ▶. A small model turns your lines into items; the run stops and shows them as a table for you to check;
 - choose *create*: the PDF appears under **Documents** in the result on the right. Click it for the preview.
 
