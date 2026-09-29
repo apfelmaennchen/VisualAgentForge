@@ -182,6 +182,8 @@ Changes one cell of a table file (row number from analyze_tabular_file, column n
 
 Returns the rows of a table file whose column matches a value: 'exact' (ignoring case), 'contains' or 'fuzzy' (similar spelling).
 
+**Data in flows:** {rows: [{'_row': n, column: value, ...}], matches}; up to 100 rows
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name or path of the table |
@@ -211,7 +213,7 @@ Changes several cells of a table file in one call. 'updates' is a list of flat d
 
 Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into the session's work folder and returns the local file name for other tools. Maximum size 15 MB; existing files are not overwritten.
 
-**Settings:** `ALLOW_PRIVATE_HOSTS`
+**Settings:** `ALLOW_PRIVATE_HOSTS` · **Data in flows:** {files: [file name], paths: [workbench/... path], size (bytes), content_type}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -262,6 +264,8 @@ Lists the folders of the project's knowledge base. Use it before searching to pa
 ### `knowledge_search`
 
 Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, section and a snippet. Read the text around a hit with knowledge_fetch_context_window.
+
+**Data in flows:** {hits: [{chunk_id, file, section, score, text}]}, text is the whole chunk
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -356,6 +360,8 @@ Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns 
 
 Finds the coordinates (latitude/longitude) and address of a place name, address, landmark or POI via OpenStreetMap. Use it before route_planner.
 
+**Data in flows:** {places: [{name, lat, lon, coords, type}]}, coords as 'lat,lon' for route_planner
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `query` | text | yes |  | Place, e.g. 'Elbphilharmonie Hamburg' or 'Alexanderplatz Berlin' |
@@ -365,6 +371,8 @@ Finds the coordinates (latitude/longitude) and address of a place name, address,
 ### `route_planner`
 
 Calculates distance, travel time and route segments between two coordinates ('lat,lon', e.g. '53.5511,9.9937') by car (default), bike or on foot. Use geocode_search first to turn place names into coordinates.
+
+**Data in flows:** {distance_km, duration_min, duration ('1 h 5 min'), mode}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -378,6 +386,8 @@ Calculates distance, travel time and route segments between two coordinates ('la
 ### `get_current_datetime`
 
 Returns the current date, time, weekday, calendar week and time zone. Use it first whenever the answer depends on today's date, e.g. before searching for current or recent news, events or information.
+
+**Data in flows:** {date, time, weekday, weekday_number (1 = Monday), week, year, month, day, time_zone, tomorrow, saturday, sunday}; dates as YYYY-MM-DD, saturday/sunday the coming weekend
 
 No parameters.
 

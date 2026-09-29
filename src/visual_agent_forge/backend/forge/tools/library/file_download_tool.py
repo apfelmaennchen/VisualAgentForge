@@ -15,7 +15,7 @@ import re
 import time
 import urllib.parse
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import httpx
 from pydantic import Field
@@ -84,6 +84,7 @@ def filename_from_response(headers: httpx.Headers, url: str) -> str:
         "the session's work folder and returns the local file name for other tools. "
         f"Maximum size {MAX_FILE_SIZE_MB} MB; existing files are not overwritten."
     ),
+    data_note='{files: [file name], paths: [workbench/... path], size (bytes), content_type}',
 )
 def download_file(
     _project: ProjectContext,
@@ -96,7 +97,8 @@ def download_file(
             description="Optional file name to save as; by default taken from the server or the URL.",
         ),
     ] = None,
-) -> str:
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
     validate_public_url(url, _project)
     target_dir = session_dir(_project, _session_id, create=True)
     max_bytes = MAX_FILE_SIZE_MB * 1024 * 1024
@@ -138,6 +140,9 @@ def download_file(
 
         content_type = response.headers.get("Content-Type", "unknown")
 
+    if _json_output:
+        return {"files": [target.name], "paths": [display_path(_project, target)],
+                "size": received, "content_type": content_type}
     renamed = f" (a file named '{name}' already existed)" if target.name != name else ""
     return (
         f"Downloaded '{target.name}'{renamed}\n"

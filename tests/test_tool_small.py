@@ -20,10 +20,11 @@ from visual_agent_forge.backend.forge.tools.library.linkedin_search_tool import 
 from visual_agent_forge.backend.forge.tools.library.osm_route_planner import parse_coordinates, route_planner
 
 
-def call(tool, **args):
+def call(tool, json_output=False, **args):
+    """`json_output`: as a flow's tool step calls it (data, not text)."""
     from visual_agent_forge.backend.forge.tools import ToolExecutor
 
-    return ToolExecutor([tool]).execute(get_tool_name(tool), args)
+    return ToolExecutor([tool], context={"_json_output": json_output}).execute(get_tool_name(tool), args)
 
 
 # --- calculator -------------------------------------------------------------------------
@@ -203,3 +204,33 @@ def test_every_tool_is_described_and_file_tools_are_covered():
         file_params = [p for p in inspect.signature(tool).parameters if not p.startswith("_") and FILE_PARAM.search(p)]
         if file_params:
             assert name in FILE_TOOLS, f"{name} takes {file_params}: add path-rule tests and list it in FILE_TOOLS"
+
+
+# --- data for flows ------------------------------------------------------------------------
+
+
+def test_flows_get_data(monkeypatch):
+    import datetime
+
+    now = call(get_current_datetime, json_output=True).data
+    saturday = datetime.date.fromisoformat(now["saturday"])
+    assert now["date"] == datetime.date.today().isoformat() and saturday.weekday() == 5
+    assert 0 <= (saturday - datetime.date.today()).days <= 6 and now["sunday"] == (saturday + datetime.timedelta(days=1)).isoformat()
+
+    monkeypatch.setattr(ddgs_websearch_tool, "DDGS", FakeDDGS)
+    FakeDDGS.queries = []
+    found = call(ddgs_websearch_tool.websearch, json_output=True, query="vaf", max_results=2).data
+    assert found == {"results": [{"title": "T0", "url": "https://x/0", "snippet": "b"},
+                                 {"title": "T1", "url": "https://x/1", "snippet": "b"}]}
+
+    mock_http(monkeypatch, lambda r: httpx.Response(200, json=[
+        {"display_name": "Hamburg", "lat": "53.55", "lon": "9.99", "category": "place", "type": "city"}]))
+    monkeypatch.setattr(osm_geocode_search, "MIN_INTERVAL_SECONDS", 0)
+    places = call(osm_geocode_search.geocode_search, json_output=True, query="Hamburg").data
+    assert places == {"places": [{"name": "Hamburg", "lat": 53.55, "lon": 9.99, "coords": "53.55,9.99", "type": "place/city"}]}
+
+    mock_http(monkeypatch, lambda r: httpx.Response(200, json={"code": "Ok", "routes": [{"distance": 12345, "duration": 4000}]}))
+    route = call(route_planner, json_output=True, origin_coords="53.55,9.99", destination_coords="53.6,10.0").data
+    assert route == {"distance_km": 12.3, "duration_min": 67, "duration": "1 h 7 min", "mode": "driving"}
+    mock_http(monkeypatch, lambda r: httpx.Response(200, json={"code": "NoRoute", "routes": []}))
+    assert call(route_planner, json_output=True, origin_coords="1,1", destination_coords="2,2").is_error  # a flow step fails

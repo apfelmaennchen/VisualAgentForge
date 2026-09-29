@@ -158,3 +158,9 @@ def test_records_for_flows(files):
     assert data["total_rows"] >= 2 and [r["_row"] for r in data["rows"]] == [0, 1]
     assert set(data["rows"][0]) >= {"_row", "Name", "PLZ"}
     assert isinstance(ToolResult.from_tool_output(data).data, dict)
+
+
+def test_search_rows_gives_flows_records(files):
+    data = run_tool(search_tabular_file_rows, files.project, json_output=True, file_path="kunden.csv",
+                    column="Name", search_value="Müller").data
+    assert data["matches"] == 1 and data["rows"][0]["Name"] == "Müller" and "_row" in data["rows"][0]

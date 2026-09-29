@@ -71,7 +71,8 @@ def test_tools_with_data_for_flows_say_what_it_holds():
     offering = [t for t in get_all_tools_map().values() if "_json_output" in inspect.signature(t).parameters]
     assert {get_tool_name(t) for t in offering} >= {
         "analyze_tabular_file", "imap_read_emails", "imap_list_folders", "imap_download_attachments",
-        "websearch", "render_typst"}
+        "websearch", "render_typst", "search_tabular_file_rows", "knowledge_search", "geocode_search",
+        "route_planner", "get_current_datetime", "download_file"}
     for tool in offering:
         assert getattr(tool, "data_note", None), get_tool_name(tool)
         assert "_json_output" not in json.dumps(tool.ollama_schema), get_tool_name(tool)

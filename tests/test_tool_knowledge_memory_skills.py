@@ -369,3 +369,17 @@ def test_resource_reading(skills):
     assert "binary file" in skill_tool(load_skill_resource, p, None, skill_name="mail_triage", resource_path="logo.png")
     missing = skill_tool(load_skill_resource, p, None, skill_name="mail_triage", resource_path="nope.md")
     assert "templates/reply.md" in missing  # lists what exists
+
+
+def test_knowledge_search_gives_flows_the_hits(monkeypatch):
+    """In a flow: the hits as data, with the whole chunk text."""
+    from visual_agent_forge.backend.forge.tools import ToolExecutor
+    from visual_agent_forge.backend.forge.tools.library import knowledge_search as module
+
+    rows = [{"chunk_id": 7, "file_path": "a.md", "header_path": "Intro", "rrf_score": 0.0321, "distance": 0.2,
+             "content": "Full text of the chunk."}]
+    monkeypatch.setattr(module, "with_knowledge", lambda project, work: rows)
+    executor = ToolExecutor([module.knowledge_search], context={"_project": None, "_json_output": True})
+    data = executor.execute("knowledge_search", {"query": "intro"}).data
+    assert data == {"hits": [{"chunk_id": 7, "file": "a.md", "section": "Intro", "score": 0.0321,
+                              "text": "Full text of the chunk."}]}

@@ -91,6 +91,7 @@ def knowledge_list_structure(
         "matching chunks with chunk_id, file, section and a snippet. Read the text around a hit "
         "with knowledge_fetch_context_window."
     ),
+    data_note='{hits: [{chunk_id, file, section, score, text}]}, text is the whole chunk',
 )
 def knowledge_search(
     _project: ProjectContext,
@@ -100,11 +101,18 @@ def knowledge_search(
         Field(default=None, description="Optional folder to search in, e.g. 'contracts/2026'"),
     ] = None,
     limit: Annotated[int, Field(default=5, description=f"Number of results (1-{MAX_RESULTS})")] = 5,
-) -> str:
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
     if not str(query or "").strip():
         raise ValueError("The search query is empty.")
     count = clamp(limit, 1, MAX_RESULTS, 5)
     rows = with_knowledge(_project, lambda db: knowledge_service.search_hybrid(db, query=query, sub_path=sub_path, limit=count))
+    if _json_output:
+        return {"hits": [
+            {"chunk_id": r["chunk_id"], "file": r["file_path"], "section": r["header_path"],
+             "score": round(float(r["rrf_score"]), 4), "text": r["content"] or ""}
+            for r in rows
+        ]}
     if not rows:
         scope = f" in '{sub_path}'" if sub_path else ""
         return f"Nothing found in the knowledge base{scope} for this query."

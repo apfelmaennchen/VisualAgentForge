@@ -284,6 +284,15 @@ def _sheet_info(table: Table) -> str:
     return ""
 
 
+def _records(view: pd.DataFrame) -> list[dict[str, Any]]:
+    """Rows as data for a flow: {'_row': n, column: value}, empty cells ""."""
+    values = json.loads(view.to_json(orient="records", date_format="iso", force_ascii=False))
+    return [
+        {"_row": int(index), **{k: ("" if v is None else v) for k, v in record.items()}}
+        for index, record in zip(view.index, values)
+    ]
+
+
 # --- tools -------------------------------------------------------------------------------
 
 
@@ -345,16 +354,7 @@ def analyze_tabular_file(
         note += f"\nUnknown columns ignored: {', '.join(unknown)}."
     if _json_output:
         # Data for a flow: a loop goes over 'rows'; empty cells are ""
-        values = json.loads(view.to_json(orient="records", date_format="iso", force_ascii=False))
-        return {
-            "file": table.path.name,
-            "total_rows": total_rows,
-            "rows": [
-                {"_row": int(index), **{k: ("" if v is None else v) for k, v in record.items()}}
-                for index, record in zip(view.index, values)
-            ],
-            "note": note.strip(),
-        }
+        return {"file": table.path.name, "total_rows": total_rows, "rows": _records(view), "note": note.strip()}
     table_text = view.to_string(index=True) if len(view) else "(no rows)"
 
     if explicit:
@@ -567,6 +567,7 @@ def batch_update_tabular_rows(
         "Returns the rows of a table file whose column matches a value: 'exact' "
         "(ignoring case), 'contains' or 'fuzzy' (similar spelling)."
     ),
+    data_note="{rows: [{'_row': n, column: value, ...}], matches}; up to 100 rows",
 )
 def search_tabular_file_rows(
     _project: ProjectContext,
@@ -583,7 +584,8 @@ def search_tabular_file_rows(
     delimiter: DelimiterArg = None,
     encoding: EncodingArg = None,
     sheet: SheetArg = None,
-) -> str:
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
     table = _open(_project, _session_id, file_path, encoding=encoding, delimiter=delimiter, sheet=sheet)
     df = table.df
     target_column = _column(df, column)
@@ -602,6 +604,8 @@ def search_tabular_file_rows(
     else:
         raise ValueError("match_mode must be 'exact', 'contains' or 'fuzzy'.")
 
+    if _json_output:
+        return {"rows": _records(found.head(MAX_FETCH_ROWS)), "matches": len(found)}
     if found.empty:
         return f"No rows in '{table.path.name}' where '{target_column}' matches '{search_value}' ({mode})."
     note = ""

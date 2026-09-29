@@ -151,9 +151,14 @@ the same every time, no tokens. The inputs are the tool's arguments.
 - **Result:** in a flow, tools that offer data return data instead of the
   text a model reads: `imap_read_emails` gives `{emails: [...], matches}`,
   `analyze_tabular_file` `{rows: [...]}` (up to 100 rows), `websearch`
-  `{results: [...]}`, `render_typst` and `imap_download_attachments`
-  `{files: [...]}`, `imap_list_folders` `{folders: [...]}`; the editor and
-  the [tool reference](../reference/tools.md) show it as *Data in flows*.
+  `{results: [...]}`, `render_typst`, `download_file` and
+  `imap_download_attachments` `{files: [...]}`, `imap_list_folders`
+  `{folders: [...]}`, `search_tabular_file_rows` `{rows: [...], matches}`,
+  `knowledge_search` `{hits: [...]}`, `geocode_search` `{places: [...]}`,
+  `route_planner` `{distance_km, duration_min, ...}`,
+  `get_current_datetime` `{date, weekday, week, ..., saturday, sunday}`;
+  the editor and the [tool reference](../reference/tools.md) show it as
+  *Data in flows*.
   So a loop goes over `{{ steps.mails.emails }}`. Other tools give their
   text (JSON text like `knowledge_file_outline`'s is read as data). A tool
   error fails the step (in a loop: see `on_error`).

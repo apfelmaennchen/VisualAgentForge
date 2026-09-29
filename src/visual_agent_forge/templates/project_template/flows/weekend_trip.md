@@ -19,11 +19,11 @@ inputs:
     default: driving
 output: plan
 steps:
-  # 1. Inline Python (the block at the end of this file): no model needed
+  # 1. A tool step, no model: today's date and the coming weekend as data
   - id: weekend
-    type: script
-    script: next_weekend
-    execution_mode: python
+    type: tool
+    tool: get_current_datetime
+    inputs: {}
 
   # 2. A loop: one agent run per destination. The task has an output schema,
   #    so every result is data (rain_probability, travel_minutes, ...).
@@ -116,7 +116,7 @@ the skill `open_meteo_weather`), DuckDuckGo for sights.
 
 | Step | Shows |
 |---|---|
-| `weekend` | an inline Python function (below) |
+| `weekend` | a **tool step**: `get_current_datetime` gives the coming Saturday and Sunday as data |
 | `scout` | a loop over the start form's list, an agent with its own tools and a skill, a task with an output schema |
 | `ranking` | a script from `scripts/`: exact numbers by code, a Markdown table |
 | `choose` | a review step: the run waits for you, the form is prefilled from earlier steps |
@@ -127,15 +127,6 @@ Scripts can also call programs (`execution_mode: cli`, e.g.
 `script: "pandoc --version"`).
 
 ```python
-import datetime
-
-
-def next_weekend():
-    today = datetime.date.today()
-    saturday = today + datetime.timedelta(days=(5 - today.weekday()) % 7)
-    return {"saturday": saturday.isoformat(), "sunday": (saturday + datetime.timedelta(days=1)).isoformat()}
-
-
 def pick(ranked, choice):
     """The chosen place's record (case does not matter), else the best one."""
     chosen = [o for o in ranked if o["destination"].lower() == str(choice).strip().lower()] or ranked
