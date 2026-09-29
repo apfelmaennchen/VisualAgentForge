@@ -54,6 +54,28 @@ two skills: it costs tokens in every call, and it needs a list of skills
 (not `["*"]`, then it is ignored). The skills' files are still read with
 `load_skill_resource`.
 
+### In a longer conversation
+
+A skill loaded with `load_skill_profile` stays in the agent's context for
+the answer that loaded it and the next turn (a follow-up like "now send
+it" still has it). In turns before that, its instructions are left out
+and the model sees a note to load the skill again when it needs it. A
+long chat so does not carry every skill it ever used, and the agent never
+works from half a procedure. Preloaded skills are part of the system
+prompt and stay in every call.
+
+### A slim agent with a handful of skills
+
+Small models do best with a short system prompt and one skill at a time,
+not one long prompt that covers everything. The template's
+`email_manager` shows the pattern: a prompt of a few rules, the mail
+tools, and four skills it loads per job: `email_search` (find and read),
+`email_triage` (sort, flag, move, delete), `email_replies` (write and
+send) and `email_attachments` (save and read attachments). Tasks then
+aim it at one job with a fixed result: `inbox_digest` (Markdown),
+`draft_reply` and `sort_suggestions` (JSON, nothing sent or moved; a flow
+can show them in a review step and act after approval).
+
 In the agent inspector, the 🧩 button in the *Skills* field opens the
 **skill picker**: project skills and built-in ones with description, tags,
 the tools they use and the start of their instructions.

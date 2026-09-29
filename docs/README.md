@@ -34,6 +34,17 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-09-29**
+- New template agent `email_manager` (replaces `email_analyzer`): a short
+  prompt, the mail tools and four skills it loads per job (`email_search`,
+  `email_triage`, `email_replies`, `email_attachments`), plus the tasks
+  `inbox_digest`, `draft_reply` and `sort_suggestions`. New projects get
+  them; for an existing one copy the files from
+  `src/visual_agent_forge/templates/project_template/`.
+- Skills are unloaded in long conversations: instructions loaded more than
+  one turn ago are left out of the model's context with a note to load the
+  skill again (before, a cut-off part of them stayed).
+
 **2026-09-28**
 - Tools say whether they are for flows: skill loading and `run_sub_agent`
   help a model think and are not for tool steps (the check reports them,
