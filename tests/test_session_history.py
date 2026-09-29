@@ -193,7 +193,7 @@ def test_a_sub_agent_reads_its_callers_conversation(project):
 def test_an_agent_can_have_its_own_session():
     from pydantic import ValidationError
 
-    from visual_agent_forge.backend.schemas.agents import AgentConfig
+    from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 
     assert AgentConfig(name="rufus", system_prompt="Hi", session="rufus").session == "rufus"
     assert AgentConfig(name="a", system_prompt="Hi", session=" ").session is None

@@ -223,7 +223,7 @@ async def main_dashboard():
                 config, _ = await api_client.agents.fetch_config(COMPANION)
                 chat = ChatUI(
                     api_client=api_client, job_store=bundle.job_store,
-                    agent_id=COMPANION, session_id=(config or {}).get("session") or COMPANION,
+                    agent_id=COMPANION, session_id=(config.session if config else None) or COMPANION,
                     fixed=True, task_button=False, header=companion_header,
                 )
                 active_view["component"] = chat

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from visual_agent_forge.backend.core.frontmatter import read_frontmatter
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.schemas.task import TaskConfig, TaskInfo
+from visual_agent_forge.backend.schemas.task_files import TaskConfig, TaskInfo
 
 # Older task files named the agent; the agent is chosen by the step or the view now
 _DEPRECATED_KEYS = ("agent_id", "agent")

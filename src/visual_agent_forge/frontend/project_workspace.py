@@ -171,8 +171,7 @@ class ProjectWorkspace:
         if err:
             return None, err
         entry = ProjectKey(
-            id=created["project_id"], name=created["name"], slug=created["slug"],
-            api_key=created["api_key"],
+            id=created.project_id, name=created.name, slug=created.slug, api_key=created.api_key,
         )
         self.keyring.add(entry)
         return entry, None
@@ -189,7 +188,7 @@ class ProjectWorkspace:
             await client.close()
         if err or not info:
             return None, "The backend does not know this key." if err and "401" in err else err
-        entry = ProjectKey(id=info["id"], name=info["name"], slug=info["slug"], api_key=api_key)
+        entry = ProjectKey(id=info.id, name=info.name, slug=info.slug, api_key=api_key)
         self.keyring.add(entry)
         return entry, None
 

@@ -8,7 +8,7 @@ from visual_agent_forge.backend.forge.ollama_agent.react_orchestrator import (
 )
 from visual_agent_forge.backend.forge.ollama_agent.stream_sequencer import StreamSequencer
 from visual_agent_forge.backend.forge.tools import ToolExecutor, ollama_tool
-from visual_agent_forge.backend.schemas.agents import AgentConfig
+from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 from visual_agent_forge.config import settings
 
 RUNS: list[str] = []

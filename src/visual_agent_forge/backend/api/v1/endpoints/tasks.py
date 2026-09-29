@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, status
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.core import task_loader
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
-from visual_agent_forge.backend.schemas.task import TaskConfig
+from visual_agent_forge.backend.schemas.task_files import TaskConfig
 from visual_agent_forge.schemas.tasks import (
     TaskPromptRequest,
     TaskPromptResponse,

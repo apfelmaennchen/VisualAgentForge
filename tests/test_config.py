@@ -95,7 +95,7 @@ def test_ollama_host_is_the_ollama_variable(monkeypatch, value, url):
 
 def test_new_project_gets_template_files_and_an_empty_env(tmp_path, monkeypatch):
     from visual_agent_forge.backend.core.project_loader import create_new_project
-    from visual_agent_forge.backend.schemas.project import CreateProjectRequest
+    from visual_agent_forge.schemas.projects import CreateProjectRequest
 
     monkeypatch.setattr(settings, "DIR", tmp_path)
     created = create_new_project(CreateProjectRequest(name="Client Miller", slug="client_miller"))
@@ -111,7 +111,7 @@ def test_new_project_gets_template_files_and_an_empty_env(tmp_path, monkeypatch)
 
 
 def test_model_aliases_resolve_to_the_settings(monkeypatch):
-    from visual_agent_forge.backend.schemas.agents import AgentConfig
+    from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 
     monkeypatch.setattr(settings, "DEFAULT_MODEL", "llama3.3:70b")
     monkeypatch.setattr(settings, "DEFAULT_VISION_MODEL", "qwen2.5vl:7b")

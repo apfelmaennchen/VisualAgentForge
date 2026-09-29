@@ -42,7 +42,7 @@ from jinja2.sandbox import SandboxedEnvironment
 from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.schemas.task import TaskConfig
+from visual_agent_forge.backend.schemas.task_files import TaskConfig
 from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed, is_cloud_model
 

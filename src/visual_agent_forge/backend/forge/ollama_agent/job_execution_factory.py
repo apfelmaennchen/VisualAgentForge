@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.schemas.jobs import JobRequest
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.schemas.task import TaskConfig
+from visual_agent_forge.backend.schemas.task_files import TaskConfig
 
 
 def generate_job_id(prefix: str = "job") -> str:

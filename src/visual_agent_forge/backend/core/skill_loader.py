@@ -26,7 +26,7 @@ from pathlib import Path
 
 from visual_agent_forge.backend.core.frontmatter import read_frontmatter
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.schemas.skills import SkillInfo, SkillMD
+from visual_agent_forge.backend.schemas.skill_files import SkillInfo, SkillMD
 from visual_agent_forge.config import PACKAGE_DIR
 
 MAX_RESOURCE_CHARS = 60_000

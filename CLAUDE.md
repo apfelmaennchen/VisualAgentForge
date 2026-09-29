@@ -28,7 +28,10 @@
 - App settings only in `config.py` (`VAF_*`), project settings via `project.get_env()` and documented
   in `templates/project_template/.env.example` (`tests/test_config.py` enforces both).
 - Tools touch files only through `path_resolver`, URLs only through `http_utils`.
-- Shared contracts in `schemas/`; frontend talks to the backend through the REST API clients.
+- Shared contracts in `schemas/` (every endpoint's request and response model; pydantic and the
+  standard library only); `backend/schemas/` holds backend-only models (parsed agent, task and
+  skill files, `ProjectContext`, telemetry). The frontend talks to the backend through the REST
+  API clients, which return the `schemas/` models (`tests/test_schema_boundaries.py`).
 - Functions or classes:
   - Module functions by default: stateless work (loaders, parsers, building a job, services that
     get the DB session as a parameter, tools, endpoints).

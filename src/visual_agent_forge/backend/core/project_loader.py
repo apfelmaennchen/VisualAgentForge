@@ -31,11 +31,8 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.vaf_exceptions import InvalidAPIKeyError, ProjectConfigError
-from visual_agent_forge.backend.schemas.project import (
-    CreateProjectRequest,
-    CreateProjectResponse,
-    ProjectContext,
-)
+from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.schemas.projects import CreateProjectRequest, CreateProjectResponse, ProjectInfo
 from visual_agent_forge.config import settings
 
 # Contexts of the keys seen so far (by key hash): a request must not read
@@ -149,6 +146,12 @@ CurrentProject = Annotated[ProjectContext, Depends(get_current_project)]
 
 
 # --- creating a project ------------------------------------------------------
+
+
+def project_info(project: ProjectContext) -> ProjectInfo:
+    """What API clients learn about a project: name and folders, never
+    the values of its .env."""
+    return ProjectInfo(**{name: str(getattr(project, name)) for name in ProjectInfo.model_fields})
 
 
 def create_new_project(req: CreateProjectRequest) -> CreateProjectResponse:

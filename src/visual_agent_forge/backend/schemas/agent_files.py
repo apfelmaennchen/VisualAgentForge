@@ -1,3 +1,8 @@
+"""
+An agent file (agents/*.md) as the backend reads it: defaults and the model
+alias come from the app settings. API clients get schemas.agents.AgentInfo.
+"""
+
 from typing import Any, List, Optional
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from visual_agent_forge.config import settings
@@ -77,8 +82,3 @@ class AgentConfig(BaseModel):
         if not SESSION_NAME.fullmatch(name):
             raise ValueError(f"session '{name}' must be a plain name (letters, digits, '-', '_', '.').")
         return name
-
-
-class AgentNameResponse(BaseModel):
-    agents: List[str]
-    count: int

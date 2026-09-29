@@ -111,8 +111,8 @@ preloading: see [skills](skills.md).
 
 ## Under the hood
 
-- Loading: `backend/core/agent_loader.py`, `backend/schemas/agents.py`
-  (`AgentConfig`); building the system prompt with the skill list or the
+- Loading: `backend/core/agent_loader.py`, `backend/schemas/agent_files.py`
+  (`AgentConfig`; the API answers with `AgentInfo` from `schemas/agents.py`); building the system prompt with the skill list or the
   preloaded skills: `backend/forge/ollama_agent/agent_factory.py`,
   `system_prompt_builder.py`.
 - UI: `frontend/components/agents_ui.py` (the view: the Workbench chat with

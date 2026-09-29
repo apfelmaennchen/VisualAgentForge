@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from visual_agent_forge.backend.core.frontmatter import read_frontmatter
-from visual_agent_forge.backend.schemas.agents import AgentConfig
+from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 def load_from_file(file_path: Path) -> AgentConfig:

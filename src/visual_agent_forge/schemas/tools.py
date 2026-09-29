@@ -9,6 +9,7 @@ categories tools belong to and what the UI shows about a tool.
 from __future__ import annotations
 
 from enum import Enum
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -64,3 +65,29 @@ class ToolInfo(BaseModel):
 
 class ToolInfoListResponse(BaseModel):
     tools: list[ToolInfo]
+
+
+# What the model gets for a tool (GET /api/v1/tools/{name})
+class FunctionParameters(BaseModel):
+    type: Literal["object"] = "object"
+    properties: dict[str, dict[str, Any]] = Field(
+        default_factory=dict,
+        description="Dictionary mapping parameter names to JSON schema field definitions."
+    )
+    required: list[str] = Field(
+        default_factory=list,
+        description="List of required parameter names."
+    )
+
+
+class FunctionDefinition(BaseModel):
+    name: str = Field(..., description="The name of the function/tool.")
+    description: str = Field(..., description="A description of what the function does.")
+    parameters: FunctionParameters = Field(
+        ..., description="The JSON schema parameters object."
+    )
+
+
+class OllamaToolSchema(BaseModel):
+    type: Literal["function"] = "function"
+    function: FunctionDefinition

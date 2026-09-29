@@ -34,7 +34,7 @@ from visual_agent_forge.backend.forge.ollama_agent.think_tag_filter import (
     ThinkTagFilter,
 )
 from visual_agent_forge.backend.forge.tools import ToolExecutor, ToolResult
-from visual_agent_forge.backend.schemas.agents import OllamaOptionsSchema
+from visual_agent_forge.backend.schemas.agent_files import OllamaOptionsSchema
 
 # Execution payload return strategies
 ReturnMode = Literal["full_context", "history_only", "final_message"]

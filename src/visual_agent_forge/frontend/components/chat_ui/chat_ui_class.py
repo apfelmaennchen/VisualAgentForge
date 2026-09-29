@@ -747,7 +747,7 @@ class ChatUI:
         if self.fixed:
             return
         config, _ = await self.api_client.agents.fetch_config(self.agent_id)
-        session = (config or {}).get("session")
+        session = config.session if config else None
         if not session or session == self.session_id:
             return
         if self.session_select and self.session_select._is_safe_to_interact():

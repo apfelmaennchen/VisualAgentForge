@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from visual_agent_forge.backend.api.v1.endpoints import projects as projects_endpoint
 from visual_agent_forge.backend.core import project_loader
 from visual_agent_forge.backend.core.vaf_exceptions import InvalidAPIKeyError, ProjectConfigError
-from visual_agent_forge.backend.schemas.project import CreateProjectRequest
+from visual_agent_forge.schemas.projects import CreateProjectRequest
 from visual_agent_forge.config import settings
 
 

@@ -13,7 +13,7 @@ from visual_agent_forge.backend.forge.ollama_agent.system_prompt_builder import 
 from visual_agent_forge.backend.forge.tools import resolve_tools
 from visual_agent_forge.backend.forge.tools.tool_executor import ToolExecutor
 from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
-from visual_agent_forge.backend.schemas.agents import AgentConfig
+from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 from visual_agent_forge.config import settings
 
 
