@@ -12,7 +12,8 @@ from visual_agent_forge.config import settings
 
 TEMPLATE = Path(settings.TEMPLATES_DIR)
 SKILLS_DIR = TEMPLATE / "skills"
-AGENTS = sorted((TEMPLATE / "agents").glob("*.md"))
+# The template's agents and the built-in ones (Rufus, vaf_builder)
+AGENTS = sorted((TEMPLATE / "agents").glob("*.md")) + sorted(agent_loader.BUILTIN_AGENTS_DIR.glob("*.md"))
 
 
 @pytest.mark.parametrize("path", AGENTS, ids=lambda p: p.stem)

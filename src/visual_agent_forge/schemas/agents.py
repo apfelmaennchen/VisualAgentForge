@@ -17,6 +17,17 @@ from pydantic import BaseModel, Field
 class AgentNameResponse(BaseModel):
     agents: list[str]
     count: int = 0
+    builtin: list[str] = Field(default_factory=list, description="Ids that ship with VAF (a project file may replace them)")
+
+
+class AgentFile(BaseModel):
+    """An agent's file for the inspector: the project's own, or the
+    built-in one (saving that creates a project copy, which replaces it)."""
+
+    agent_id: str
+    content: str
+    builtin: bool = Field(default=False, description="Ships with VAF")
+    overridden: bool = Field(default=False, description="Built in, replaced by the project's own file")
 
 
 class AgentInfo(BaseModel):

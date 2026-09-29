@@ -51,8 +51,8 @@ def test_agent_file_and_system_prompt(project):
     assert agent_id == "writer" and config.name == "writer"  # the file name when there is no name
     # The whole body is the system prompt, also after a Markdown rule
     assert config.system_prompt == "You write.\n\n---\n\nMore rules."
-    # Only files directly in agents/: nested ones could never run
-    assert agent_loader.agent_ids(project.agents_dir) == ["writer"]
+    # Only files directly in agents/ (nested ones could never run), plus the built-in agents
+    assert agent_loader.agent_ids(project.agents_dir) == ["rufus", "vaf_builder", "writer"]
     for bad in ("sub/nested", "../tasks/mail", "missing"):
         with pytest.raises(FileNotFoundError):
             agent_loader.agent_file(project, bad)
@@ -83,9 +83,39 @@ def test_agents_api(project):
     app.include_router(agents_endpoint.router, prefix="/agents")
     app.dependency_overrides[get_current_project] = lambda: project
     client = TestClient(app)
-    assert client.get("/agents").json() == {"agents": ["writer"], "count": 1}
+    assert client.get("/agents").json() == {"agents": ["rufus", "vaf_builder", "writer"], "count": 3,
+                                            "builtin": ["rufus", "vaf_builder"]}
     assert client.get("/agents/writer").json()["system_prompt"].endswith("More rules.")
     assert client.get("/agents/missing").status_code == 404
     assert client.get("/agents/sub/nested").status_code == 404
     (project.agents_dir / "bad.md").write_text("---\n- x\n---\n")
     assert client.get("/agents/bad").status_code == 422
+
+
+def test_builtin_agents_and_project_copies(project):
+    """Rufus and vaf_builder ship with VAF; a project file of the same id
+    replaces one, deleting it brings the built-in back."""
+    app = FastAPI()
+    app.include_router(agents_endpoint.router, prefix="/agents")
+    app.dependency_overrides[get_current_project] = lambda: project
+    client = TestClient(app)
+
+    _, path = agent_loader.agent_file(project, "rufus")
+    assert path.parent == agent_loader.BUILTIN_AGENTS_DIR
+    built_in = client.get("/agents/rufus/file").json()
+    assert built_in["builtin"] and not built_in["overridden"] and "You are Rufus" in built_in["content"]
+    assert client.get("/agents/rufus").json()["session"] == "rufus"
+
+    (project.agents_dir / "rufus.md").write_text("---\nname: rufus\n---\nMy own Rufus.\n", encoding="utf-8")
+    copy = client.get("/agents/rufus/file").json()
+    assert copy["builtin"] and copy["overridden"] and "My own Rufus." in copy["content"]
+    assert client.get("/agents/writer/file").json() == {
+        "agent_id": "writer", "content": (project.agents_dir / "writer.md").read_text(encoding="utf-8"),
+        "builtin": False, "overridden": False}
+    assert client.get("/agents/nobody/file").status_code == 404
+
+
+def test_delegating_agents_learn_the_project_agents(project):
+    lines = agent_loader.delegates(project.path, exclude="rufus")
+    assert lines[0] == "- `writer`: You write."  # the first line of its prompt; itself and vaf_builder left out
+    assert all("vaf_builder" not in line and "`rufus`" not in line for line in lines)

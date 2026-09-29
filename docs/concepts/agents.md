@@ -39,7 +39,7 @@ agent is told so, and with the tools `session_history_search` and
 itself: "what did we decide about the Miller offer?" works after 50 turns
 as well.
 
-**Rufus**, an example agent of new projects, is made for conversation. He
+**Rufus**, built into VAF (see below), is made for conversation. He
 gets to know you: asks for your name early and, over time, about your
 work, interests and how you like answers, and keeps that in memory, one
 fact per key (`family_son_bruno_age`), so he knows you in the next
@@ -49,13 +49,30 @@ calm chat with only him, always in his session `rufus`, one ongoing
 conversation instead of a new one each time (picking him in the Workbench
 opens the same session) (the short history and the session history tools
 keep it light, however long it gets). Any agent can have that:
-`session: <name>` in its file, or *Own session* in the inspector. The
+`session: <name>` in its file (typed into the text; the form has no field
+for it). The
 *Agents* view keeps its own test session per agent (`agent-rufus`), and
 every message there starts it afresh (history cleared, attached files
 stay), so a test always starts from the same point; conversations over
-several turns belong in the Workbench. The sidebar entry shows when the
-project has an agent `rufus`; projects from before it came along can copy
-`agents/rufus.md` from a new project.
+several turns belong in the Workbench.
+
+### Built-in agents
+
+`rufus` and `vaf_builder` (the assistant that writes agents, tasks and
+skills) ship with VAF, like the built-in skills: every project has them,
+and they improve with every update. The inspector marks them *built-in*.
+Saving one there (e.g. with another model) writes a **project copy**
+(`agents/rufus.md`) that replaces the built-in agent in this project; the
+inspector marks it *project copy*, and ↺ *Reset to built-in* deletes the
+copy. Projects from before this had their own `agents/rufus.md` and
+`agents/vaf_builder.md`: those count as project copies; reset them to get
+the current versions.
+
+An agent with `run_sub_agent` gets the project's agents listed at the end
+of its system prompt (id and the first line of its prompt), so it
+delegates to agents that exist instead of names it remembers or invents.
+Start an agent's prompt with who it is and what it does: that line is its
+description there.
 
 Rufus is livelier on `gemma4:26b`: `ollama pull gemma4:26b`, then set
 `model: gemma4:26b` in his file (or pick it in the inspector). He starts on
@@ -111,9 +128,12 @@ preloading: see [skills](skills.md).
 
 ## Under the hood
 
-- Loading: `backend/core/agent_loader.py`, `backend/schemas/agent_files.py`
-  (`AgentConfig`; the API answers with `AgentInfo` from `schemas/agents.py`); building the system prompt with the skill list or the
-  preloaded skills: `backend/forge/ollama_agent/agent_factory.py`,
+- Loading: `backend/core/agent_loader.py` (project file first, then
+  `builtin_agents/`), `backend/schemas/agent_files.py` (`AgentConfig`; the
+  API answers with `AgentInfo` and `AgentFile` from `schemas/agents.py`,
+  `GET /api/v1/agents/{id}/file` for the inspector); building the system
+  prompt with the skill list, the preloaded skills and the agents to
+  delegate to: `backend/forge/ollama_agent/agent_factory.py`,
   `system_prompt_builder.py`.
 - UI: `frontend/components/agents_ui.py` (the view: the Workbench chat with
   `fixed=True`), `agent_inspector.py`; finding agent, task and skill files

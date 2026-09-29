@@ -35,6 +35,13 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Built-in agents: `rufus` and `vaf_builder` ship with VAF (like the
+  built-in skills) and update with it; saving one in the inspector makes
+  a project copy, ↺ resets it. Existing projects' own files count as
+  copies: reset them to get the current Rufus. Agents with
+  `run_sub_agent` get the project's agents listed in their prompt. The
+  inspector has no *Own session* field any more (`session:` stays in the
+  file).
 - Tools give flows data, models text: in a flow's tool step
   `imap_read_emails`, `imap_list_folders`, `imap_download_attachments`,
   `websearch`, `render_typst`, `analyze_tabular_file`,

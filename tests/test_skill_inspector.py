@@ -58,7 +58,9 @@ def test_builder_template_uses_existing_skills_and_tools():
     from visual_agent_forge.frontend.components.builder import BUILDER
 
     assert BUILDER == "vaf_builder"
-    doc = FrontmatterDocument((settings.TEMPLATES_DIR / "agents" / f"{BUILDER}.md").read_text(encoding="utf-8"))
+    from visual_agent_forge.backend.core.agent_loader import BUILTIN_AGENTS_DIR
+
+    doc = FrontmatterDocument((BUILTIN_AGENTS_DIR / f"{BUILDER}.md").read_text(encoding="utf-8"))
     assert doc.get(["model"]) == "default" and doc.get(["preload_skills"]) is True
     assert {"agent_authoring", "task_authoring", "skill_authoring"} <= set(doc.get(["skills"]))
     tools = get_all_tools_map()

@@ -105,6 +105,17 @@ class AgentFactory:
         # Fallback for agent_id if not explicitly provided in call
         resolved_agent_id = agent_id or agent.name
 
+        # An agent that delegates learns the project's agents (it would
+        # otherwise name agents from its prompt that the project may lack)
+        if self.project_dir and tool_executor and "run_sub_agent" in tool_executor.registry:
+            others = agent_loader.delegates(self.project_dir, exclude=resolved_agent_id)
+            if others:
+                system_instructions = (
+                    system_instructions.rstrip()
+                    + "\n\n## Agents you can delegate to (run_sub_agent)\n\n"
+                    + "\n".join(others) + "\n"
+                )
+
         # The skill tools only load skills assigned to this agent; sensitive
         # tools follow the agent's approval lists (see ToolExecutor)
         tool_context = {

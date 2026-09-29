@@ -157,10 +157,8 @@ class ChatUI:
     async def _on_definitions_changed(self, data: Any) -> None:
         """Agents created or deleted in this tab (e.g. in the inspector)."""
         if is_own_event(data, self._client) and data["kind"] == "agents":
-            if data["action"] == "deleted" and data["name"] == self.agent_id:
-                self.agent_id = "default_agent"
-                if self.agent_select and self.agent_select._is_safe_to_interact():
-                    self.agent_select.set_value(self.agent_id)
+            # A deleted agent falls back to default_agent there; a deleted
+            # project copy of a built-in agent leaves the agent in place
             await self.fetch_available_agents()
 
     # --- STORE OBSERVER & MAIN-THREAD POLLING ---

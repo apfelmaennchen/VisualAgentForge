@@ -2,7 +2,7 @@ from typing import List, Optional, Tuple
 
 import httpx
 
-from visual_agent_forge.schemas.agents import AgentInfo, AgentNameResponse
+from visual_agent_forge.schemas.agents import AgentFile, AgentInfo, AgentNameResponse
 
 
 class AgentsClient:
@@ -31,6 +31,19 @@ class AgentsClient:
             res = await self._client.get(f"{self._base_url}/api/v1/agents/{agent_id}", timeout=5.0)
             if res.status_code == 200:
                 return AgentInfo.model_validate(res.json()), None
+            return None, f"Failed to read agent '{agent_id}' ({res.status_code})"
+        except httpx.HTTPError as e:
+            return None, f"Error connecting to backend: {e}"
+
+    async def fetch_file(self, agent_id: str) -> Tuple[Optional[AgentFile], Optional[str]]:
+        """An agent's file for the inspector: the project's, else the built-in one
+        (None without error: no such agent yet)."""
+        try:
+            res = await self._client.get(f"{self._base_url}/api/v1/agents/{agent_id}/file", timeout=5.0)
+            if res.status_code == 200:
+                return AgentFile.model_validate(res.json()), None
+            if res.status_code == 404:
+                return None, None
             return None, f"Failed to read agent '{agent_id}' ({res.status_code})"
         except httpx.HTTPError as e:
             return None, f"Error connecting to backend: {e}"

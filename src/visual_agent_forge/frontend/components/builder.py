@@ -3,10 +3,10 @@ Visual Agent Forge - The builder agent
 ======================================
 `vaf_builder` writes agents, tasks and skills (it preloads the three
 authoring skills). The Agents, Tasks and Skills views talk to it in their
-Edit mode (ModeBar); the Skills view starts in Edit. Its file is
-copied from the project template when a project does not have it yet, so it
-uses the default model until the user changes it (or picks their own
-builder agent in the selectors).
+Edit mode (ModeBar); the Skills view starts in Edit. It is a built-in
+agent (builtin_agents/): every project has it and it improves with VAF;
+saving it in the inspector (e.g. with another model) makes a project copy,
+or pick your own builder agent in the selectors.
 """
 
 from __future__ import annotations
@@ -16,26 +16,11 @@ from typing import Any
 
 from nicegui import ui
 
-from visual_agent_forge.config import settings
 from visual_agent_forge.frontend.components.definition_files import add_button, create_definition
 from visual_agent_forge.frontend.components.event_bus import bus
 
 BUILDER = "vaf_builder"
 
-
-async def ensure_builder(api_client: Any) -> None:
-    agents, err = await api_client.agents.fetch_available()
-    if err or BUILDER in (agents or []):
-        return
-    template = settings.TEMPLATES_DIR / "agents" / f"{BUILDER}.md"
-    _, save_err = await api_client.files.save_file_content(
-        "agents", f"{BUILDER}.md", template.read_text(encoding="utf-8")
-    )
-    if save_err:
-        ui.notify(f"Could not create agents/{BUILDER}.md: {save_err}", color="negative")
-    else:
-        ui.notify(f"Created agents/{BUILDER}.md (writes agents, tasks and skills; change its model there).",
-                  color="info")
 
 
 class ModeBar:
@@ -104,8 +89,6 @@ class ModeBar:
             add_button("New agent").on("click.stop", self._new_agent)
 
     async def load(self) -> None:
-        if self.editing:
-            await ensure_builder(self.api_client)
         agents, err = await self.api_client.agents.fetch_available()
         if err or not agents:
             return
