@@ -74,10 +74,10 @@ Fifteen minutes from nothing to your first PDF invoice. The first answer of each
 **3. Write an invoice.** Open **Flows**, choose **Write an invoice**, and fill in the form:
 
 - a recipient, and the items the way you would say them: `6h consulting at 95 €`, `travel costs flat 64.50`;
-- press ▶ (*Language* switches to German). A small model turns your lines into items; the run stops and shows them as a table for you to check;
+- press ▶. A small model turns your lines into items; the run stops and shows them as a table for you to check;
 - choose *create*: the PDF appears under **Documents** in the result on the right. Click it for the preview.
 
-This is VAF in a nutshell: the model does the fuzzy part (reading your lines), a template does the exact part (sums, VAT, dates, layout), and you decide in between. Put your own name, address and bank details into the flow's input defaults once (*Edit › Flow inputs*).
+This is VAF in a nutshell: the model does the fuzzy part (reading your lines), a template does the exact part (sums, VAT, dates, layout), and you decide in between. Put your own name, address and bank details into the flow's input defaults once (*Edit › Flow inputs*). *Language* `de` writes the invoice in German.
 
 **4. Ask your documents.** Open **Knowledge**, upload a PDF or Word file and update the index (🔍). Then ask Rufus about it, or run the flow **Summarize a document**: it reads the file part by part and writes a summary of each part plus an overview.
 
