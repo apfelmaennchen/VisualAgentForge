@@ -86,8 +86,12 @@ class FlowResultView:
 
     async def show_documents(self, api_client: Any, run: FlowRunState) -> None:
         """Documents the run's steps created (e.g. a PDF of render_typst),
-        as thumbnails that open the preview."""
-        documents = find_documents([run.output, run.results])
+        as thumbnails that open the preview. All steps count, also those in
+        branches and loops: the flow's result may be something else (the
+        mail that sent the PDF, or a branch that ended without a result)."""
+        documents = find_documents(
+            [run.output, run.results, [state.result for state in run.steps.values()]]
+        )
         if documents:
             with self.documents_box:
                 await render_thumbnails(api_client, documents)

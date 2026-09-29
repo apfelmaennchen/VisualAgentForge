@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- A flow run's *Documents* come from all its steps, also those inside
+  branches and loops: a PDF shows even when the run's result is something
+  else (the mail that sent it, or no result).
+- A flow run's *Documents* come from all its steps, also those inside
+  branches and loops: a PDF shows even when the run's result is something
+  else (the mail that sent it, or no result).
 - Flow results: a branch's result is its last step that produced one, so
   *Write an invoice* with *create* shows the PDF instead of `null` (the
   skipped mail step no longer blanks it out). Switching to another flow

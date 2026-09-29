@@ -321,7 +321,7 @@ one still running or waiting) takes the previous result out of the
 inspector, so it never shows another run's result.
 
 Documents the run created (a PDF from `render_typst`, a chart as PNG or
-SVG, found in the steps' results) appear under **Documents** as
+SVG, found in the results of all steps, also inside branches and loops) appear under **Documents** as
 thumbnails; a click opens the document in the inspector, page by page, with
 download.
 
