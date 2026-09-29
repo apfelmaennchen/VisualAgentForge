@@ -1,6 +1,6 @@
 ---
 name: Invoice items from text
-description: Free-text item lines (e.g. '6h Beratung à 95 €') as invoice items for the template invoice.
+description: Free-text item lines (e.g. '6h consulting at 95 €') as invoice items for the template invoice.
 input_variables:
   - text
 output_format: "json"
@@ -18,7 +18,7 @@ output_schema:
             type: "number"
           unit:
             type: "string"
-            description: "e.g. 'h', 'Std.', 'Stück'; empty if none"
+            description: "e.g. 'h', 'pcs', 'day'; empty if none"
           price:
             type: "number"
             description: "Price per unit, as written"

@@ -10,7 +10,7 @@ inputs:
   - name: items
     type: textarea
     label: Items
-    description: 'One per line, as you like, e.g. "6h Beratung à 95 €" or "Reisekosten pauschal 64,50"'
+    description: 'One per line, as you like, e.g. "6h consulting at 95 €" or "travel costs flat 64.50"'
   - name: number
     type: text
     label: Invoice number
@@ -25,17 +25,17 @@ inputs:
   - name: lang
     type: choice
     label: Language
-    options: [de, en]
-    default: de
+    options: [en, de]
+    default: en
   - name: sender
     type: textarea
     label: Your name and address
-    default: "Anna Beispiel\nMusterweg 1\n20095 Hamburg"
+    default: "Anna Example\n1 Sample Street\n20095 Hamburg"
     description: Put your own details here once (Edit › Flow inputs › Default)
   - name: payment_details
     type: textarea
     label: Bank and tax details (footer)
-    default: "IBAN DE02 1203 0000 0000 2020 51 · BIC BYLADEM1001\nSteuernr. 12/345/67890"
+    default: "IBAN DE02 1203 0000 0000 2020 51 · BIC BYLADEM1001\nTax ID DE123456789"
   - name: email_to
     type: text
     label: Mail to (optional)

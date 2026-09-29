@@ -1,12 +1,12 @@
 {
-  "lang": "de",
-  "sender": {"name": "Anna Beispiel", "address": ["Musterweg 1", "20095 Hamburg"], "email": "anna@example.com"},
-  "recipient": {"name": "Hausverwaltung Nord GmbH", "address": ["Frau Schulz", "Hafenstraße 12", "20459 Hamburg"]},
+  "lang": "en",
+  "sender": {"name": "Anna Example", "address": ["1 Sample Street", "20095 Hamburg"], "email": "anna@example.com"},
+  "recipient": {"name": "Northern Property Management", "address": ["Ms Schulz", "12 Harbour Street", "20459 Hamburg"]},
   "place": "Hamburg",
-  "date": "29. September 2026",
-  "subject": "Kündigung des Stellplatzes Nr. 14",
-  "salutation": "Sehr geehrte Frau Schulz,",
-  "body": "hiermit kündige ich den Mietvertrag für den Tiefgaragenstellplatz Nr. 14 fristgerecht zum *31. Dezember 2026*.\n\nBitte bestätigen Sie mir den Eingang dieser Kündigung und das Ende des Mietverhältnisses schriftlich. Für die Übergabe stimme ich gern einen Termin mit Ihnen ab.",
-  "closing": "Mit freundlichen Grüßen",
-  "enclosures": ["Kopie des Mietvertrags"]
+  "date": "29 September 2026",
+  "subject": "Termination of parking space no. 14",
+  "salutation": "Dear Ms Schulz,",
+  "body": "I hereby give notice to terminate the rental agreement for underground parking space no. 14 with effect from *31 December 2026*.\n\nPlease confirm in writing that you have received this notice and the end of the tenancy. I will gladly arrange a date with you for the handover.",
+  "closing": "Kind regards",
+  "enclosures": ["Copy of the rental agreement"]
 }

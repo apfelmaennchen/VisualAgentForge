@@ -3,7 +3,7 @@
 // are not listed as templates.
 
 #let data = json(bytes(sys.inputs.at("data", default: "{}")))
-#let lang = data.at("lang", default: "de")
+#let lang = data.at("lang", default: "en")
 
 // A value or a default: data fields are optional unless a template says so
 #let field(d, key, default: none) = if d == none { default } else { d.at(key, default: default) }

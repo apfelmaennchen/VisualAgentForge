@@ -328,8 +328,8 @@ def test_sort_inbox_moves_only_after_the_review(project, mail, decision):
 ITEMS = {"items": [{"description": "Beratung", "quantity": 6, "unit": "Std.", "price": 95},
                    {"description": "Reisekosten", "quantity": 1, "price": 64.5}]}
 INVOICE_INPUTS = {
-    "recipient": "Firma Kunde GmbH\nKundenstraße 7\n80331 München",
-    "items": "6h Beratung à 95 €\nReisekosten pauschal 64,50", "number": "2026/017",
+    "recipient": "Customer Ltd\n7 Client Road\n80331 Munich",
+    "items": "6h consulting at 95 €\ntravel costs flat 64.50", "number": "2026/017",
 }
 
 
@@ -344,25 +344,25 @@ def test_write_invoice(project, mail, decision):
     executor, agent = FlowExecutorService(), Answers(invoice_items=ITEMS)
     executor.register_custom_handler(StepType.AGENT, agent)
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="inv",
-                       inputs=start_inputs(flow, {**INVOICE_INPUTS, "email_to": "buchhaltung@kunde.example"}))
+                       inputs=start_inputs(flow, {**INVOICE_INPUTS, "email_to": "accounts@customer.example"}))
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
     assert agent.calls == [("invoice_items", {"text": INVOICE_INPUTS["items"]})]
-    assert "Firma Kunde GmbH" in run.steps["review"].request["message"]
+    assert "Customer Ltd" in run.steps["review"].request["message"]
 
     answer_review(executor, run, flow, project, "review", {"decision": decision})
-    pdf = Path(project.workbench_dir) / "inv" / "rechnung-2026-017.pdf"
+    pdf = Path(project.workbench_dir) / "inv" / "invoice-2026-017.pdf"
     if decision == "cancel":
         assert not pdf.exists() and mail == []
         return
     # 570 + 64.50 = 634.50 net, 120.56 VAT, 755.06 total; dates and bank from the template
     text = pymupdf.open(pdf)[0].get_text()
-    assert "755,06 EUR" in text and "Kundenstraße 7" in text and "IBAN DE02" in text and "Fällig am" in text
+    assert "755.06 EUR" in text and "7 Client Road" in text and "IBAN DE02" in text and "Due" in text
     sent = [m for m in mail if m[0] == "send"]
     if decision == "send":
-        assert sent == [("send", ["buchhaltung@kunde.example"], "Rechnung 2026/017",
-                         "Guten Tag,\n\nanbei erhalten Sie meine Rechnung 2026/017.\n\nAnna Beispiel",
-                         ["rechnung-2026-017.pdf"])]
+        assert sent == [("send", ["accounts@customer.example"], "Invoice 2026/017",
+                         "Hello,\n\nplease find attached my invoice 2026/017.\n\nAnna Example",
+                         ["invoice-2026-017.pdf"])]
     else:
         assert sent == []
 
@@ -372,7 +372,7 @@ def letter(inputs):
     if "Kaya" in str(record):
         raise RuntimeError("no JSON in the answer")
     name = record["name"]
-    return {"recipient": name, "salutation": f"Guten Tag {name},", "body": f"danke für *{record['last_order']}*."}
+    return {"recipient": name, "salutation": f"Dear {name},", "body": f"thank you for *{record['last_order']}*."}
 
 
 def test_serial_letters_write_check_render_send(project, mail):
@@ -389,14 +389,14 @@ def test_serial_letters_write_check_render_send(project, mail):
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
     # One row per call, never the list
     assert len(agent.calls) == 4 and all(isinstance(c[1]["contact"], dict) for c in agent.calls)
-    assert agent.calls[0][1]["contact"]["company"] == "Schulz Gartenbau"
+    assert agent.calls[0][1]["contact"]["company"] == "Schulz Gardening"
     assert run.steps["review"].request["message"] == "4 letters written. Create them?"
 
     answer_review(executor, run, flow, project, "review", {"decision": "send", "skip": ["4"]})
     folder = Path(project.workbench_dir) / "letters"
     pdfs = sorted(p.name for p in folder.rglob("*.pdf"))
-    assert pdfs == ["brief-1.pdf", "brief-2.pdf"]  # Kaya (3) failed, Nowak (4) left out
-    text = pymupdf.open(next(folder.rglob("brief-1.pdf")))[0].get_text()
-    assert "Schulz Gartenbau" in text and "22301 Hamburg" in text and "Bewässerungsanlage" in text
+    assert pdfs == ["letter-1.pdf", "letter-2.pdf"]  # Kaya (3) failed, Nowak (4) left out
+    text = pymupdf.open(next(folder.rglob("letter-1.pdf")))[0].get_text()
+    assert "Schulz Gardening" in text and "22301 Hamburg" in text and "irrigation system" in text
     # Mail only where the list has an address (Weber has none); the PDF found as attachment
-    assert [(m[1], m[4]) for m in mail if m[0] == "send"] == [(["petra.schulz@example.com"], ["brief-1.pdf"])]
+    assert [(m[1], m[4]) for m in mail if m[0] == "send"] == [(["petra.schulz@example.com"], ["letter-1.pdf"])]

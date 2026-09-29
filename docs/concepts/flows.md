@@ -179,7 +179,7 @@ the same every time, no tokens. The inputs are the tool's arguments.
     the review shows them as tables, then a loop per folder creates it if
     it is new and moves the mails.
   - *Write an invoice* (`write_invoice`): a small agent turns free item
-    lines ("6h Beratung à 95 €") into data, you check the table,
+    lines ("6h consulting at 95 €") into data, you check the table,
     `render_typst` makes the PDF (the template adds dates, sums and VAT),
     optionally mailed.
   - *Personal serial letters* (`serial_letters`): `analyze_tabular_file`

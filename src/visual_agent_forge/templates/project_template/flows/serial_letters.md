@@ -7,7 +7,7 @@ inputs:
     type: text
     label: Contact list
     default: examples/contacts.csv
-    description: A CSV or Excel file in knowledge/ with a header row (name, company, street, zip, city, email; German names work too). Other columns are facts for the letter.
+    description: A CSV or Excel file in knowledge/ with a header row (name, company, street, zip, city, email; German column names work too). Other columns are facts for the letter.
   - name: purpose
     type: textarea
     label: What the letters are about
@@ -15,12 +15,12 @@ inputs:
   - name: subject
     type: text
     label: Subject line
-    default: Einladung zum Kundentag am 14. November
+    default: Invitation to our customer day on 14 November
   - name: lang
     type: choice
     label: Language
-    options: [de, en]
-    default: de
+    options: [en, de]
+    default: en
   - name: limit
     type: number
     label: At most this many contacts
@@ -28,7 +28,7 @@ inputs:
   - name: sender
     type: textarea
     label: Your name and address
-    default: "Anna Beispiel\nMusterweg 1\n20095 Hamburg"
+    default: "Anna Example\n1 Sample Street\n20095 Hamburg"
     description: Put your own details here once (Edit › Flow inputs › Default)
 output: route
 steps:

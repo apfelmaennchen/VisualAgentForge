@@ -31,12 +31,12 @@ With a template you only fill in data; layout, fonts and sums are done.
    `{"template": "invoice", "data": {...}, "output_name": "invoice-2026-017.pdf"}`.
 
 Notes for all templates:
-- `"lang": "de"` or `"en"` sets labels, number and money format.
+- `"lang": "en"` (the default) or `"de"` sets labels, number and money format.
 - Text fields (`body`, `summary`, `points`, `description`, `notes`) may use
   `*bold*` and `_italic_`; a blank line (`\n\n`) starts a new paragraph.
-- `address` is a list of lines: `["Musterweg 1", "20095 Hamburg"]`.
+- `address` is a list of lines: `["1 Sample Street", "20095 Hamburg"]`.
   `sender` and `recipient` may also be plain text lines, name first:
-  `"Anna Beispiel\nMusterweg 1\n20095 Hamburg"`.
+  `"Anna Example\n1 Sample Street\n20095 Hamburg"`.
 - Dates: leave out `date` for today; `due_days: 14` instead of `due_date`.
 - Invoice: give `price` per unit and `quantity` as numbers; the template
   computes line totals, tax and total itself. `tax_rate: 0` plus a
@@ -52,7 +52,7 @@ no `#` headings.
 
 ```typst
 #set page(paper: "a4", margin: 2cm)
-#set text(lang: "de", size: 11pt)
+#set text(lang: "en", size: 11pt)
 
 = Heading
 == Subheading
@@ -66,7 +66,7 @@ next line. A blank line starts a new paragraph.
 #table(
   columns: (auto, 1fr, auto),
   [*Pos.*], [*Item*], [*Price*],
-  [1], [Consulting], [95,00 €],
+  [1], [Consulting], [€95.00],
 )
 
 #image("logo.png", width: 4cm)

@@ -14,13 +14,13 @@ output_schema:
       description: "The contact's name as in the record (for your check)"
     salutation:
       type: "string"
-      description: "e.g. 'Sehr geehrte Frau Schulz,' or 'Dear Dr. Kaya,'"
+      description: "e.g. 'Dear Ms Schulz,' or 'Sehr geehrte Frau Schulz,'"
     body:
       type: "string"
       description: "The text: two or three paragraphs separated by a blank line; *bold* allowed; no sign-off"
   required: ["recipient", "salutation", "body"]
 ---
-Write a letter in the language `{{ lang }}` (de = German, formal "Sie").
+Write a letter in the language `{{ lang }}` (en = English, de = German with the formal "Sie").
 
 Purpose of the letter: {{ purpose }}
 

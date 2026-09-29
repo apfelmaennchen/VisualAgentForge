@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- English first: the example flows, the Typst templates and their
+  examples, and the sample contact list default to English; German stays
+  one choice away (*Language* `de`, `"lang": "de"`).
 - The project README has one quickstart per system (macOS / Linux,
   Windows), a guided first run (project, Rufus, an invoice, knowledge, a
   flow, your own agent, mail) and tips on models and `.env` secrets;

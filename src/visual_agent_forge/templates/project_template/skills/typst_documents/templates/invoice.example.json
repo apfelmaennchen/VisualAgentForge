@@ -1,27 +1,27 @@
 {
-  "lang": "de",
+  "lang": "en",
   "currency": "EUR",
   "number": "2026-017",
-  "date": "29.09.2026",
-  "due_date": "13.10.2026",
+  "date": "2026-09-29",
+  "due_date": "2026-10-13",
   "sender": {
-    "name": "Anna Beispiel",
-    "address": ["Musterweg 1", "20095 Hamburg"],
+    "name": "Anna Example",
+    "address": ["1 Sample Street", "20095 Hamburg"],
     "email": "anna@example.com",
     "phone": "+49 40 123456",
     "tax_id": "DE123456789",
-    "bank": {"name": "Musterbank", "iban": "DE02 1203 0000 0000 2020 51", "bic": "BYLADEM1001"}
+    "bank": {"name": "Sample Bank", "iban": "DE02 1203 0000 0000 2020 51", "bic": "BYLADEM1001"}
   },
   "recipient": {
-    "name": "Firma Kunde GmbH",
-    "address": ["z. Hd. Herrn Meier", "Kundenstraße 7", "80331 München"],
-    "customer_id": "K-104"
+    "name": "Customer Ltd",
+    "address": ["Attn. Mr Meier", "7 Client Road", "80331 Munich"],
+    "customer_id": "C-104"
   },
   "items": [
-    {"description": "Beratung *Projektstart*", "quantity": 6, "unit": "Std.", "price": 95},
-    {"description": "Workshop, halbtags", "quantity": 1, "price": 480},
-    {"description": "Reisekosten (pauschal)", "quantity": 1, "price": 64.5}
+    {"description": "Consulting *project kick-off*", "quantity": 6, "unit": "h", "price": 95},
+    {"description": "Workshop, half day", "quantity": 1, "price": 480},
+    {"description": "Travel costs (flat rate)", "quantity": 1, "price": 64.5}
   ],
   "tax_rate": 19,
-  "notes": "Leistungszeitraum: September 2026."
+  "notes": "Service period: September 2026."
 }
