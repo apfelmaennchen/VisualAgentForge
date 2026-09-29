@@ -12,7 +12,7 @@ Organize work into repeatable, traceable flows. **Nothing sensitive happens with
 
 You've pulled great local models. Chatting in Open WebUI is nice, but repetitive work stays the same: client reports, tender proposals, invoices, or sifting through a busy inbox.
 
-**Visual Agent Forge (VAF)** upgrades your local setup from simple chats to **agents, tasks and structured flows** running on [Ollama](https://ollama.com/). It comes with 41 built-in tools, a local knowledge base, documents as PDF, and a UI to build, run and supervise your agents. VAF doesn't replace your chat UI: Open WebUI is fantastic for **chatting** with your models; VAF adds what comes next, **putting them to work**.
+**Visual Agent Forge (VAF)** upgrades your local setup from simple chats to **agents, tasks and structured flows** running on [Ollama](https://ollama.com/). It comes with 41 built-in tools, a local knowledge base, PDF document generation from templates (invoices, letters, CVs, charts), and a UI to build, run and supervise your agents. VAF doesn't replace your chat UI: Open WebUI is fantastic for **chatting** with your models; VAF adds what comes next, **putting them to work**.
 
 ![An agent waits for approval before it sends an email](docs/img/chat-approval.png)
 *Human in the loop: an agent drafts an email and waits for your approval. You see recipient, subject, attachments and text before deciding.*
