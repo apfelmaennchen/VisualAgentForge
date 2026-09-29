@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- New example flow *Personal serial letters* (`serial_letters`): contacts
+  from a CSV or Excel file (German column names work too), agent
+  `letter_writer` with the task `personal_letter` writes each text from one
+  contact's record, you check all drafts at once, then a PDF per letter
+  (template `letter`) and optionally a mail with it. Example list:
+  `knowledge/examples/contacts.csv`.
 - Document preview in the inspector: chips under a chat answer and
   thumbnails in a flow's result open PDFs (page by page), PNGs and SVGs the
   agent or flow created, with download. New endpoint

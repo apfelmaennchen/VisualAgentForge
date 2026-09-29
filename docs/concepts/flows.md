@@ -169,6 +169,10 @@ the same every time, no tokens. The inputs are the tool's arguments.
   missing folders are created and one `imap_move_email` runs per folder.
   *Write an invoice* (`write_invoice`) needs no model at all: a script,
   `render_typst` as a tool step, and an optional review before sending.
+  *Personal serial letters* (`serial_letters`) lets the model write one
+  text per contact of a list (a CRM export in `knowledge/`), from that
+  contact's record only; you check all drafts on one page, then a loop
+  renders a PDF per letter and optionally mails it.
 - **Not every tool:** tools that only help a model think are not for tool
   steps: `load_skill_profile`, `load_skill_resource` (use an agent step
   whose agent has the skill) and `run_sub_agent` (use an agent step). The
@@ -311,6 +315,12 @@ mail. The consistency check reports an `output` that names an unknown step.
   By default every run gets a new one; pick or name a session to let runs
   build on each other (and on the chat, if `session_history` is on). The
   chat shows a flow's agent steps live when you open its session.
+- **Files in loops:** each pass of a loop works in its own subfolder of the
+  session's work folder (`<session>/<loop>_0`, `_1`, …), so parallel passes
+  never overwrite each other's files. A pass reads the session's files and
+  its own; a file one pass creates is for the later steps of the same pass
+  (render and send in one pass, as *Personal serial letters* does), not for
+  a later loop.
 - **Pause / step mode:** pause after the current step, or after every step.
 - **Restart from a step:** earlier results are kept, later steps run again.
 - **Consistency check:** runs before every start and in the editor; errors

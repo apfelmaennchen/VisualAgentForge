@@ -299,8 +299,13 @@ def mail_out(monkeypatch):
     sent: list[dict] = []
 
     @ollama_tool(name="smtp_send_email", requires_approval=True)
-    def smtp_send_email(to_addresses: list[str], subject: str, body: str, attachments: list[str] | None = None) -> str:
-        """Test stand-in."""
+    def smtp_send_email(_project, _session_id: str, to_addresses: list[str], subject: str, body: str,
+                        attachments: list[str] | None = None) -> str:
+        """Test stand-in; finds attachments with the real tool's path rules."""
+        from visual_agent_forge.backend.forge.tools.path_resolver import resolve_input_path
+
+        for name in attachments or []:
+            resolve_input_path(_project, _session_id, name)  # raises like the real tool
         sent.append({"to": to_addresses, "subject": subject, "body": body, "attachments": attachments})
         return "Email sent."
 
@@ -367,3 +372,63 @@ def test_write_invoice_names_a_bad_item_line(project):
                        inputs=start_inputs(flow, {**INVOICE_INPUTS, "items": ["Beratung; sechs; 95"]}))
     asyncio.run(FlowExecutorService().execute(run, flow, project))
     assert run.status is FlowRunStatus.FAILED and "Item line 1: 'sechs' is not a number." in run.error
+
+
+class LetterAgent(BaseStepHandler):
+    """What letter_writer would write: it can only use the record it gets;
+    Dr. Kaya's letter fails, like a model that returns no JSON."""
+
+    def __init__(self) -> None:
+        self.records: list[str] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        record = resolved_inputs["contact"]
+        self.records.append(record)
+        if "Kaya" in record:
+            raise RuntimeError("no JSON in the answer")
+        name = next(line.split(": ", 1)[1] for line in record.splitlines() if line.startswith("name: "))
+        order = next((line.split(": ", 1)[1] for line in record.splitlines() if line.startswith("last_order: ")), "")
+        return {"salutation": f"Guten Tag {name},", "body": f"danke für *{order}*.\n\nWir laden Sie ein."}
+
+
+def test_serial_letters_write_check_render_send(project, mail_out, monkeypatch):
+    from pathlib import Path
+
+    import pymupdf
+
+    monkeypatch.setattr(type(settings), "TYPST_PACKAGE_CACHE", property(lambda self: project.path / "cache"))
+    flow = load(project, "serial_letters")
+    executor, agent = FlowExecutorService(), LetterAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="letters",
+                       inputs=start_inputs(flow, {"send": True}))  # the example list, the defaults
+
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    # One record per call, never the list; the e-mail address stays out of it
+    assert len(agent.records) == 4 and all(r.count("name: ") == 1 for r in agent.records)
+    assert "Schulz Gartenbau" in agent.records[0] and "@" not in agent.records[0]
+    overview = run.results["overview"]
+    assert overview["count"] == 3 and "_No letter: " in overview["text"] and "Bewässerungsanlage" in overview["text"]
+
+    review = run.steps["review"]
+    review.result, review.status = {"decision": "create", "skip": ["4"]}, StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+
+    folder = Path(project.workbench_dir) / "letters"
+    pdfs = sorted(p.name for p in folder.rglob("*.pdf"))  # one subfolder per loop pass
+    assert pdfs == ["brief-01-frau-petra-schulz.pdf", "brief-02-herr-jonas-weber.pdf"]  # Kaya failed, Nowak skipped
+    text = pymupdf.open(next(folder.rglob(pdfs[0])))[0].get_text()
+    assert "Schulz Gartenbau" in text and "Lindenallee 4" in text and "Bewässerungsanlage" in text
+    # Mail only where the list has an address (Weber has none)
+    assert [(m["to"], m["attachments"]) for m in mail_out] == [(["petra.schulz@example.com"], ["brief-01-frau-petra-schulz.pdf"])]
+    assert run.output.startswith("2 of 4 letters created: Frau Petra Schulz, Herr Jonas Weber.")
+
+
+def test_serial_letters_refuse_files_outside_knowledge(project):
+    flow = load(project, "serial_letters")
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="letters",
+                       inputs=start_inputs(flow, {"contacts": "../.env"}))
+    asyncio.run(FlowExecutorService().execute(run, flow, project))
+    assert run.status is FlowRunStatus.FAILED and "is not a file in knowledge/" in run.error

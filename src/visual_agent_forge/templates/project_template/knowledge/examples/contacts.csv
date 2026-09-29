@@ -1,0 +1,5 @@
+name;company;street;zip;city;email;customer_since;last_order;notes
+Frau Petra Schulz;Schulz Gartenbau;Lindenallee 4;22301;Hamburg;petra.schulz@example.com;2019;Bewässerungsanlage (Mai 2026);interessiert an Wartungsvertrag
+Herr Jonas Weber;Weber & Söhne GmbH;Industriestraße 17;28199;Bremen;;2023;zwei Tauchpumpen (März 2026);bevorzugt Post, kein Mail
+Dr. Aylin Kaya;Praxis Dr. Kaya;Marktplatz 2;24103;Kiel;a.kaya@example.com;2021;Regenwassertank 5000 l (2025);fragte nach Förderprogrammen
+Herr Marek Nowak;;Birkenweg 9;23552;Lübeck;marek.nowak@example.com;2026;Erstkunde, Beratung im Juli;Neukunde, Gartenhaus geplant
