@@ -35,9 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
-- Knowledge indexes PowerPoint (.pptx), Excel (.xlsx, .xls), CSV, web
-  pages (.html, .htm) and e-books (.epub) too, with markitdown: slides with
-  their speaker notes, every sheet under its name as a table.
+- Knowledge indexes presentations (.pptx, .odp), spreadsheets (.xlsx,
+  .xls, .ods, .csv), web pages (.html, .htm) and e-books (.epub) too,
+  Microsoft Office with markitdown, OpenDocument with odfpy: slides with
+  their number and speaker notes, every sheet under its name as a table.
 - Rufus starts flows: new tools `list_flows`, `start_flow` (with your
   approval) and `get_flow_run`, and the built-in skill `run_flows`. The run
   works in the background; when it stops, Rufus's chat gets a note that

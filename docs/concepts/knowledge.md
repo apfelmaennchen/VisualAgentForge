@@ -37,9 +37,9 @@ like everything else (large binaries may belong into `.gitignore`).
 2. **Upload** (upload icon in the folder selector) adds files to the selected folder (a file with the same name
    is replaced) and updates the index afterwards. You can also copy files
    into the project's `knowledge/` folder directly. Indexed are **PDF
-   (.pdf), Word (.docx), OpenDocument text (.odt), PowerPoint (.pptx), Excel
-   (.xlsx, .xls), CSV, web pages (.html, .htm), e-books (.epub), Markdown
-   and text (.md, .txt)**; PDFs without a text layer (scans) are read with
+   (.pdf), texts (.docx, .odt), presentations (.pptx, .odp), spreadsheets
+   (.xlsx, .xls, .ods, .csv), web pages (.html, .htm), e-books (.epub),
+   Markdown and text (.md, .txt)**, Microsoft Office and OpenDocument alike; PDFs without a text layer (scans) are read with
    OCR. Old Word and PowerPoint files (.doc, .ppt) are not: save them as
    .docx or .pptx. Sub-folders help to search narrowly.
 3. The *Files* list shows every file of the selected folder with its
@@ -84,8 +84,11 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
   headings; a slide becomes its title as heading, its text and its speaker
   notes, its number in the heading ("Roadmap (slide 3)"); every sheet of a workbook a heading with its
   table (so its chunks carry the sheet name); a web page its text without
-  scripts; an e-book its chapters. OpenDocument text is read with its
-  headings, lists and tables; Markdown and text files are used as they are.
+  scripts; an e-book its chapters. OpenDocument files (LibreOffice) are
+  read the same way with odfpy: text with its headings, lists and tables,
+  every spreadsheet sheet a heading with its table (empty rows and columns
+  left out), every slide its title with the slide number, its text and
+  notes. Markdown and text files are used as they are.
   Large data tables (thousands of rows) are better read with the
   spreadsheet tools, which count and filter exactly.
 - **Chunking:** a Markdown-aware chunker splits it at headings, tables and

@@ -3,7 +3,8 @@ Visual Agent Forge - Knowledge Indexing
 =======================================
 Brings the index of the knowledge folder in line with its files: converts
 each new or changed file to Markdown (PDFs with pymupdf4llm, OCR for
-scanned ones; OpenDocument text with odt_reader; Word, PowerPoint, Excel,
+scanned ones; OpenDocument text, spreadsheets and presentations with
+odf_reader; Word, PowerPoint, Excel,
 CSV, HTML and e-books with markitdown; Markdown and text as they are),
 chunks it, embeds the chunks and writes them to the three index tables
 (chunks, full text, vectors). A KnowledgeIngestor lives for one indexing
@@ -27,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge import embeddings, odt_reader, vector_index
+from visual_agent_forge.backend.services.knowledge import embeddings, odf_reader, vector_index
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
@@ -202,8 +203,8 @@ class KnowledgeIngestor:
             return text_content
         if suffix in (".md", ".txt"):
             return file_path.read_text(encoding="utf-8", errors="replace")
-        if suffix == ".odt":
-            return odt_reader.to_markdown(file_path)
+        if suffix in (".odt", ".ods", ".odp"):
+            return odf_reader.to_markdown(file_path)
         # Spreadsheets: one heading per sheet, each a Markdown table (the
         # chunker repeats its header row in every piece); slides: title as
         # heading, then text and speaker notes

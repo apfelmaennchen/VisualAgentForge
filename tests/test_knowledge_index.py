@@ -576,7 +576,7 @@ def test_odt_files_are_converted_with_their_structure(project, tmp_path):
     from odf.table import Table, TableCell, TableRow
     from odf.text import H, List, ListItem, P
 
-    from visual_agent_forge.backend.services.knowledge import odt_reader
+    from visual_agent_forge.backend.services.knowledge import odf_reader
 
     doc = OpenDocumentText()
     doc.text.addElement(H(outlinelevel=1, text="Größe und Preise"))
@@ -599,8 +599,76 @@ def test_odt_files_are_converted_with_their_structure(project, tmp_path):
     path = project.knowledge_dir / "Angebot Größe.odt"
     doc.save(str(path))
 
-    markdown = odt_reader.to_markdown(path)
+    markdown = odf_reader.to_markdown(path)
     assert markdown.startswith("# Größe und Preise")
     assert "- Erstens\n- Zweitens" in markdown and "| Workshop | 900 |" in markdown
     result = ingest(project)
     assert result.errors == [] and result.indexed == 3
+
+
+def test_opendocument_spreadsheets_and_presentations(project):
+    from odf.draw import Frame, Page, TextBox
+    from odf.opendocument import OpenDocumentPresentation, OpenDocumentSpreadsheet
+    from odf.namespaces import PRESENTATIONNS
+    from odf.presentation import Notes
+    from odf.style import MasterPage, PageLayout
+    from odf.table import Table, TableCell, TableRow
+    from odf.text import P
+
+    from visual_agent_forge.backend.services.knowledge import odf_reader
+
+    sheets = OpenDocumentSpreadsheet()
+    for name, rows in (("2026", [("Item", "Price"), ("Pump", "120.5"), ("Tank | XL", "899")]), ("Extras", [("Hose", "9.9")])):
+        table = Table(name=name)
+        for values in rows:
+            row = TableRow()
+            for value in values:
+                cell = TableCell()
+                cell.addElement(P(text=value))
+                row.addElement(cell)
+            row.addElement(TableCell(numbercolumnsrepeated=16382))  # empty to the sheet's end, as LibreOffice saves it
+            table.addElement(row)
+        table.addElement(TableRow(numberrowsrepeated=1048570))  # likewise the empty rows
+        sheets.spreadsheet.addElement(table)
+    sheets.save(str(project.knowledge_dir / "prices.ods"))
+
+    deck = OpenDocumentPresentation()
+    layout = PageLayout(name="layout")
+    deck.automaticstyles.addElement(layout)
+    master = MasterPage(name="master", pagelayoutname=layout)
+    deck.masterstyles.addElement(master)
+    for title, body, note in (("Roadmap 2027", "Launch in March", "Beta users get 20 percent off"), (None, "Questions?", None)):
+        page = Page(masterpagename=master)
+        if title:
+            frame = Frame()
+            frame.setAttrNS(PRESENTATIONNS, "class", "title")
+            box = TextBox()
+            box.addElement(P(text=title))
+            frame.addElement(box)
+            page.addElement(frame)
+        frame = Frame()
+        frame.setAttrNS(PRESENTATIONNS, "class", "outline")
+        box = TextBox()
+        box.addElement(P(text=body))
+        frame.addElement(box)
+        page.addElement(frame)
+        if note:
+            notes = Notes()
+            frame = Frame()
+            frame.setAttrNS(PRESENTATIONNS, "class", "notes")
+            box = TextBox()
+            box.addElement(P(text=note))
+            frame.addElement(box)
+            notes.addElement(frame)
+            page.addElement(notes)
+        deck.presentation.addElement(page)
+    deck.save(str(project.knowledge_dir / "deck.odp"))
+
+    table_md = odf_reader.to_markdown(project.knowledge_dir / "prices.ods")
+    assert table_md == ("## 2026\n\n| Item | Price |\n| --- | --- |\n| Pump | 120.5 |\n| Tank \\| XL | 899 |"
+                        "\n\n## Extras\n\n| Hose | 9.9 |\n| --- | --- |")
+    slides = odf_reader.to_markdown(project.knowledge_dir / "deck.odp")
+    assert slides == ("# Roadmap 2027 (slide 1)\n\nLaunch in March\n\n### Notes:\n\nBeta users get 20 percent off"
+                      "\n\n# Slide 2\n\nQuestions?")
+    result = ingest(project)
+    assert result.errors == [] and result.indexed == 4
