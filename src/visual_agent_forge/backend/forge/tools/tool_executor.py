@@ -19,6 +19,10 @@ APPROVAL_POLICY_KEY = "_approval_policy"
 # Context key of the tool call log the job worker provides: called with one
 # dict per call (tool, args, approval, executed, is_error, result, ...)
 TOOL_LOG_KEY = "_tool_log"
+# Context key a flow's tool step sets: tools that declare `_json_output`
+# return data (a dict) instead of the text a model reads; the model never
+# sees the parameter
+JSON_OUTPUT_KEY = "_json_output"
 
 
 def needs_approval(func: Callable, tool_name: str, args: dict[str, Any], policy: dict[str, Any] | None) -> bool:

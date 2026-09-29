@@ -35,10 +35,14 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Tools give flows data, models text: in a flow's tool step
+  `imap_read_emails`, `imap_list_folders`, `imap_download_attachments`,
+  `websearch`, `render_typst` and `analyze_tabular_file` return data
+  (e.g. `{emails: [...]}`), in a chat the text as before. The tool
+  reference shows *Data in flows* per tool.
 - Example flows without code: *Write an invoice*, *Personal serial
   letters* and *Sort the inbox* have no Python left (others at most ~10
-  lines). What made it possible: `analyze_tabular_file` with
-  `records: true` (rows as data), `imap_list_folders` returns data, review
+  lines). What made it possible: tools give flows data (below), review
   steps show data as tables, the Typst templates take text lines or table
   rows and compute dates, Jinja filters for the glue (see
   [flows](concepts/flows.md#templates)). New agent `data_extractor` and task

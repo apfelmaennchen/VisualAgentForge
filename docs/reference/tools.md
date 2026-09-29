@@ -18,7 +18,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 
 DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another folder), newest first: ID, date, sender, subject, attachment hint. With include_body=true it also returns the text of each email (shortened). Reading does not mark emails as seen.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}; body only with include_body
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ Deletes emails (a list of IDs, up to 50): moves them to the trash folder if the 
 
 Lists the mail folders on the IMAP server. Only needed for folders other than INBOX or when another tool reports that a folder does not exist.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {folders: [{name, special}]}, special e.g. 'Trash' or ''
 
 No parameters.
 
@@ -85,7 +85,7 @@ No parameters.
 
 Saves the attachments of one email into the session's work folder and returns their file names for other tools (e.g. analyze_pdf_file). Existing files are not overwritten.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {files: [file names for other tools], paths: [workbench/... paths], skipped: [...]}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -111,7 +111,9 @@ Sends an email to one or more recipients, as plain text or HTML, optionally with
 
 ### `analyze_tabular_file`
 
-Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call). records=true returns the rows as a JSON list of objects (for flows).
+Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call).
+
+**Data in flows:** {rows: [{'_row': n, column: value, ...}], total_rows, file, note}; up to 100 rows (or 'rows'), empty cells ""
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -121,7 +123,6 @@ Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder.
 | `delimiter` | text |  |  | CSV delimiter (',', ';', '\t', '\|'); detected if omitted |
 | `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
 | `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
-| `records` | true/false |  | `False` | Return the rows as a list of objects {column: value, '_row': n} instead of a text table |
 
 ### `add_tabular_column`
 
@@ -230,6 +231,8 @@ Reads a PDF file from the session's work folder or the knowledge folder. Without
 
 Renders a document with Typst into the session's work folder: PDF, SVG or PNG (the extension of output_name decides). Either template + data (a template of the skill typst_documents filled from JSON: invoice, cv, letter, chart, ...) or source (Typst markup). Images or data files the document uses go into files.
 
+**Data in flows:** {files: [file names, one per page for SVG/PNG], paths: [workbench/... paths]}
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `output_name` | text | yes |  | File name of the result, e.g. 'invoice-2026-017.pdf' (.pdf, .svg or .png) |
@@ -299,6 +302,8 @@ Reads a section or a reading window of a knowledge file: from first_chunk to las
 ### `websearch`
 
 Searches the public internet (DuckDuckGo) for current or external information: news, facts, companies, documentation. Returns links with title and snippet; read a page with scrape_website. For the project's own documents use knowledge_search.
+
+**Data in flows:** {results: [{title, url, snippet}]}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

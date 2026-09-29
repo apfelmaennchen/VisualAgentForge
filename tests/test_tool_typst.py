@@ -174,3 +174,10 @@ def test_templates_take_text_lines_records_and_compute_dates(project):
     window = lines[lines.index("Frau Petra Schulz"):][:4]
     assert window == ["Frau Petra Schulz", "Schulz Gartenbau", "Lindenallee 4", "22301 Hamburg"]
     assert "September" in text or "Oktober" in text or str(datetime.date.today().year) in text
+
+
+def test_flows_get_the_file_names_as_data(project):
+    executor = ToolExecutor([render_typst], context={"_project": project, "_session_id": SESSION, "_json_output": True})
+    result = executor.execute("render_typst", {"source": "A\n#pagebreak()\nB", "output_name": "two.png"})
+    assert result.data == {"files": ["two-1.png", "two-2.png"],
+                           "paths": [f"workbench/{SESSION}/two-1.png", f"workbench/{SESSION}/two-2.png"]}

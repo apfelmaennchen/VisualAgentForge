@@ -149,10 +149,10 @@ def test_non_text_values_in_text_columns(files):
 
 
 def test_records_for_flows(files):
-    """records=true: the rows as data a flow loops over (row numbers kept, empty cells "")."""
+    """In a flow (_json_output): the rows as data to loop over (row numbers kept, empty cells "")."""
     from visual_agent_forge.backend.forge.tools.tool_executor import ToolResult
 
-    result = run_tool(analyze_tabular_file, files.project, file_path="kunden.csv", records=True, rows="0-1")
+    result = run_tool(analyze_tabular_file, files.project, file_path="kunden.csv", json_output=True, rows="0-1")
     assert not result.is_error, result
     data = result.data
     assert data["total_rows"] >= 2 and [r["_row"] for r in data["rows"]] == [0, 1]

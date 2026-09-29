@@ -207,7 +207,10 @@ If a name is wrong, the error lists the images of the session.
   requires_approval=...)`. The category (`schemas/tools.py`) groups the tool
   in the reference, in `GET /api/v1/tools` and in the tool picker; a test
   fails for a tool without one; parameters starting with `_` (`_project`,
-  `_session_id`) are filled by the executor, never by the model.
+  `_session_id`) are filled by the executor, never by the model. A tool
+  that declares `_json_output` returns data when a flow's tool step calls
+  it (the step sets it) and text for a model; `data_note=` says what the
+  data holds (reference, flow editor; a test requires it).
   `in_flows=False` keeps a tool that only helps a model (skills, sub
   agents) out of flows' tool steps; `flow_note` says why, or with
   `in_flows=True` gives flows a hint (a warning in the flow check).

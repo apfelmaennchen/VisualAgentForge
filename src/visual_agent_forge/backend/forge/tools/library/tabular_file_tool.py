@@ -293,9 +293,9 @@ def _sheet_info(table: Table) -> str:
     description=(
         "Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. "
         "Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. "
-        "With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call). "
-        "records=true returns the rows as a JSON list of objects (for flows)."
+        "With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call)."
     ),
+    data_note="{rows: [{'_row': n, column: value, ...}], total_rows, file, note}; up to 100 rows (or 'rows'), empty cells \"\"",
 )
 def analyze_tabular_file(
     _project: ProjectContext,
@@ -312,10 +312,7 @@ def analyze_tabular_file(
     delimiter: DelimiterArg = None,
     encoding: EncodingArg = None,
     sheet: SheetArg = None,
-    records: Annotated[
-        bool,
-        Field(default=False, description="Return the rows as a list of objects {column: value, '_row': n} instead of a text table"),
-    ] = False,
+    _json_output: bool = False,
 ) -> str | dict[str, Any]:
     table = _open(_project, _session_id, file_path, encoding=encoding, delimiter=delimiter, sheet=sheet)
     df = table.df
@@ -335,7 +332,7 @@ def analyze_tabular_file(
             raise ValueError(f"None of the columns {requested} exist. Columns: {', '.join(df.columns)}.")
 
     view = df[selected]
-    explicit = rows is not None or columns is not None or records
+    explicit = rows is not None or columns is not None or _json_output
     if rows is not None:
         view = view.iloc[parse_rows(rows, total_rows)]
     limit = MAX_FETCH_ROWS if explicit else DEFAULT_PREVIEW_ROWS
@@ -346,7 +343,7 @@ def analyze_tabular_file(
             note = f"\nOutput limited to {limit} rows; request further rows in chunks (e.g. rows='{limit}-{2 * limit - 1}')."
     if unknown:
         note += f"\nUnknown columns ignored: {', '.join(unknown)}."
-    if records:
+    if _json_output:
         # Data for a flow: a loop goes over 'rows'; empty cells are ""
         values = json.loads(view.to_json(orient="records", date_format="iso", force_ascii=False))
         return {

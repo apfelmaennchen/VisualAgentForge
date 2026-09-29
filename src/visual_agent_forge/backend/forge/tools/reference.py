@@ -119,6 +119,7 @@ def tool_info(tool: Callable) -> ToolInfo:
         settings=settings_used(tool),
         in_flows=in_flows(tool),
         flow_note=getattr(tool, "flow_note", None),
+        data_note=getattr(tool, "data_note", None),
         parameters=[ToolParameter(**row) for row in parameters(tool)],
     )
 
@@ -140,6 +141,8 @@ def render_tool(tool: Callable, heading: str = "###") -> str:
     flows = flow_rule(tool)
     if flows:
         facts.append(f"**Flows:** {flows}")
+    if getattr(tool, "data_note", None):
+        facts.append(f"**Data in flows:** {tool.data_note}")
     if facts:
         lines += [" · ".join(facts), ""]
     rows = parameters(tool)

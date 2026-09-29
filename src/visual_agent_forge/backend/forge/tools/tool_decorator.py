@@ -45,6 +45,7 @@ def ollama_tool(
     category: ToolCategory | None = None,
     in_flows: bool = True,
     flow_note: str | None = None,
+    data_note: str | None = None,
 ):
     """
     Decorator that converts a Python function into an Ollama-compatible tool.
@@ -60,6 +61,8 @@ def ollama_tool(
     agents): a flow's tool step refuses them.
     flow_note: why, and what a flow uses instead; with in_flows=True a
     hint the flow check shows as a warning.
+    data_note: for tools with a `_json_output` parameter, what their data
+    holds in a flow (the reference and the flow editor show it).
     """
     def decorator(func: Callable) -> Callable:
         tool_name = name or func.__name__
@@ -142,6 +145,7 @@ def ollama_tool(
         wrapper.category = category
         wrapper.in_flows = in_flows
         wrapper.flow_note = flow_note
+        wrapper.data_note = data_note
 
         return wrapper
 

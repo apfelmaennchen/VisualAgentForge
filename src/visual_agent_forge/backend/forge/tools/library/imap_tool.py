@@ -30,7 +30,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from email.header import decode_header, make_header
 from email.message import Message
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
@@ -261,17 +261,20 @@ def _text_body(message: Message) -> str:
         "Lists the mail folders on the IMAP server. Only needed for folders other than "
         "INBOX or when another tool reports that a folder does not exist."
     ),
+    data_note="{folders: [{name, special}]}, special e.g. 'Trash' or ''",
 )
-def imap_list_folders(_project: ProjectContext) -> list[dict[str, str]]:
-    """The folders as data: a flow uses the names ({{ steps.x | map(attribute='name') }}),
-    the model sees the same list as JSON."""
+def imap_list_folders(_project: ProjectContext, _json_output: bool = False) -> str | dict[str, Any]:
     with imap_connection(_project) as imap:
         folders = _list_folders(imap)
     result = []
     for flags, name in folders:
         special = sorted(f[1:].capitalize() for f in flags & {"\\trash", "\\sent", "\\drafts", "\\junk", "\\archive"})
-        result.append({"name": name, **({"special": ", ".join(special)} if special else {})})
-    return result
+        result.append({"name": name, "special": ", ".join(special)})
+    if _json_output:
+        return {"folders": result}
+    if not result:
+        return "No folders found."
+    return "Folders:\n" + "\n".join(f"- {f['name']}" + (f" ({f['special']})" if f["special"] else "") for f in result)
 
 
 @ollama_tool(
@@ -283,6 +286,7 @@ def imap_list_folders(_project: ProjectContext) -> list[dict[str, str]]:
         "include_body=true it also returns the text of each email (shortened). Reading "
         "does not mark emails as seen."
     ),
+    data_note="{emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}; body only with include_body",
 )
 def imap_read_emails(
     _project: ProjectContext,
@@ -298,7 +302,8 @@ def imap_read_emails(
     include_body: Annotated[
         bool, Field(default=False, description="Also return the text of each email")
     ] = False,
-) -> str:
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
     criteria = clean_criteria(search_criteria)
     count = min(max(int(limit or 10), 1), MAX_EMAILS)
     with imap_connection(_project) as imap:
@@ -311,10 +316,10 @@ def imap_read_emails(
         _ok(status, data, f"Search '{criteria}'")
         uids = (data[0] or b"").split() if data else []
         if not uids:
-            return f"No emails matching '{criteria}' in '{folder}'."
+            return {"emails": [], "matches": 0} if _json_output else f"No emails matching '{criteria}' in '{folder}'."
 
         what = "(UID RFC822.SIZE BODYSTRUCTURE BODY.PEEK[])" if include_body else "(UID RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER])"
-        entries = []
+        entries, records = [], []
         for uid in reversed(uids[-count:]):
             status, fetched = imap.uid("FETCH", uid, what)
             if status != "OK":
@@ -325,6 +330,11 @@ def imap_read_emails(
                 meta = part[0].decode(errors="replace").lower()
                 message = email.message_from_bytes(part[1], policy=email.policy.compat32)
                 has_attachment = "attachment" in meta or '("name"' in meta
+                record = {
+                    "email_id": uid.decode(), "date": message.get("Date", ""),
+                    "sender": decode_mime_header(message.get("From")), "to": decode_mime_header(message.get("To")),
+                    "subject": decode_mime_header(message.get("Subject")), "has_attachments": has_attachment,
+                }
                 entry = (
                     f"ID: {uid.decode()}\n"
                     f"Date: {message.get('Date', 'unknown')}\n"
@@ -338,7 +348,11 @@ def imap_read_emails(
                     if len(body) > MAX_BODY_CHARS:
                         body = body[:MAX_BODY_CHARS] + "\n... [text shortened]"
                     entry += f"\n\n{body or '(no text)'}"
+                    record["body"] = body
                 entries.append(entry)
+                records.append(record)
+    if _json_output:
+        return {"emails": records, "matches": len(uids)}
     more = f"\n\n({len(uids)} emails match; showing the newest {count}.)" if len(uids) > count else ""
     return ("\n---\n".join(entries) or "No emails could be read.") + more
 
@@ -350,13 +364,15 @@ def imap_read_emails(
         "Saves the attachments of one email into the session's work folder and returns "
         "their file names for other tools (e.g. analyze_pdf_file). Existing files are not overwritten."
     ),
+    data_note="{files: [file names for other tools], paths: [workbench/... paths], skipped: [...]}",
 )
 def imap_download_attachments(
     _project: ProjectContext,
     _session_id: str,
     email_id: Annotated[str, Field(description="Email ID as returned by imap_read_emails")],
     folder: Annotated[str, Field(default="INBOX", description="Folder of the email")] = "INBOX",
-) -> str:
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
     uid = check_uid(email_id)
     target_dir = session_dir(_project, _session_id, create=True)
     with imap_connection(_project) as imap:
@@ -375,7 +391,7 @@ def imap_download_attachments(
         raise ValueError(f"Email {email_id} not found in '{folder}'.")
 
     message = email.message_from_bytes(raw, policy=email.policy.compat32)
-    saved, skipped = [], []
+    saved, names, skipped = [], [], []
     for part in message.walk():
         if part.get_content_maintype() == "multipart":
             continue
@@ -392,7 +408,10 @@ def imap_download_attachments(
         target = unique_path(target_dir, name)
         target.write_bytes(payload)
         saved.append(display_path(_project, target))
+        names.append(target.name)
 
+    if _json_output:
+        return {"files": names, "paths": saved, "skipped": skipped}
     if not saved and not skipped:
         return f"Email {email_id} has no attachments."
     lines = [f"Saved {len(saved)} attachment(s) from email {email_id}:"] + [f"- {p}" for p in saved]

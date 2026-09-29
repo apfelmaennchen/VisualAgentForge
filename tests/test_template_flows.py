@@ -256,7 +256,8 @@ def mail(monkeypatch, project):
     @ollama_tool(name="imap_list_folders")
     def imap_list_folders() -> list:
         """Test stand-in, in the real tool's format."""
-        return [{"name": "INBOX"}, {"name": "Newsletters"}, {"name": "Trash", "special": "Trash"}]
+        return {"folders": [{"name": "INBOX", "special": ""}, {"name": "Newsletters", "special": ""},
+                            {"name": "Trash", "special": "Trash"}]}
 
     @ollama_tool(name="imap_create_folder")
     def imap_create_folder(folder_name: str) -> str:

@@ -39,7 +39,6 @@ steps:
     inputs:
       file_path: "{{ inputs.contacts }}"
       rows: "0-{{ inputs.limit - 1 }}"
-      records: true
 
   # 2. The model writes one text per contact, from that contact's row only
   - id: drafts
@@ -126,7 +125,7 @@ and invents nothing beyond it.
 
 | Step | Shows |
 |---|---|
-| `contacts` | a **tool step**: `analyze_tabular_file` with `records: true` reads the list from `knowledge/` as data |
+| `contacts` | a **tool step**: `analyze_tabular_file` reads the list from `knowledge/`; in a flow its result is data (`rows`) |
 | `drafts` | a loop: `letter_writer` with the task `personal_letter` |
 | `review` | all drafts on one page; create, create and send, leave numbers out, or cancel |
 | `each` | per letter: `render_typst` with the template `letter` (it finds name, company and address in the row, German column names too), then optionally the mail with the PDF (`approve: true`) |

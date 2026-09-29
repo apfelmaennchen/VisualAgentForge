@@ -60,6 +60,7 @@ class ToolInfo(BaseModel):
     settings: list[str] = Field(default_factory=list, description="Project settings (.env) the tool reads")
     in_flows: bool = Field(default=True, description="Whether a flow's tool step may call it")
     flow_note: str | None = Field(default=None, description="Why not, or a hint for flows")
+    data_note: str | None = Field(default=None, description="What the tool's result holds in a flow (data)")
     parameters: list[ToolParameter] = Field(default_factory=list)
 
 

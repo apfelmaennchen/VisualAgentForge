@@ -7,9 +7,10 @@ argument checks, context (project, the flow's session), safety rules
 (path_resolver, http_utils) and tool call log; a tool tried in a chat
 works the same in a flow.
 
-The result is the tool's value: a dict or list it returns, JSON text read
-back (e.g. knowledge_file_outline), otherwise its text. A tool error fails
-the step.
+The result is the tool's value: data from tools that offer it (they get
+`_json_output`, which models never see; their data_note says what it
+holds), JSON text read back (e.g. knowledge_file_outline), otherwise its
+text. A tool error fails the step.
 
 Approvals: there is no job with an approval card here. A tool that needs
 approval (sending or deleting mail, API calls other than GET) runs only
@@ -32,7 +33,12 @@ from typing import Any
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.tools import get_all_tools_map
-from visual_agent_forge.backend.forge.tools.tool_executor import APPROVE_KEY, TOOL_LOG_KEY, ToolExecutor
+from visual_agent_forge.backend.forge.tools.tool_executor import (
+    APPROVE_KEY,
+    JSON_OUTPUT_KEY,
+    TOOL_LOG_KEY,
+    ToolExecutor,
+)
 from visual_agent_forge.backend.services.approval_service import ApprovalDecision
 from visual_agent_forge.backend.services.db_services import get_next_turn_index, save_script_turn
 from visual_agent_forge.backend.services.flows.step_handlers.base import BaseStepHandler, FlowExecutionContext
@@ -72,6 +78,8 @@ class ToolStepHandler(BaseStepHandler):
             "_agent_id": agent_id,
             "_job_id": call_id,
             "_flow_exec_id": context.run.execution_id,
+            # Flows get data from the tools that offer it (see data_note)
+            JSON_OUTPUT_KEY: True,
             TOOL_LOG_KEY: make_tool_logger(project.db_path, {
                 "session_id": context.session_id,
                 "job_id": call_id,

@@ -126,6 +126,7 @@ def _outputs(target: Path, rendered: bytes | list[bytes]) -> list[Path]:
         "typst_documents filled from JSON: invoice, cv, letter, chart, ...) or source (Typst "
         "markup). Images or data files the document uses go into files."
     ),
+    data_note="{files: [file names, one per page for SVG/PNG], paths: [workbench/... paths]}",
 )
 def render_typst(
     _project: ProjectContext,
@@ -147,7 +148,8 @@ def render_typst(
         list[str] | None,
         Field(default=None, description="Files from the work or knowledge folder the document uses, e.g. ['logo.png']; used by their plain names"),
     ] = None,
-) -> str:
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
     import typst  # a 30 MB native module: loaded when a document is rendered
 
     if bool(template) == bool(source):
@@ -200,6 +202,8 @@ def render_typst(
 
     target = session_output_path(_project, _session_id, name)
     written = _outputs(target, rendered)
+    if _json_output:
+        return {"files": [p.name for p in written], "paths": [display_path(_project, p) for p in written]}
     shown = ", ".join(display_path(_project, p) for p in written)
     pages = f" ({len(written)} pages)" if len(written) > 1 else ""
     return f"Rendered {shown}{pages}."

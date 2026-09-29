@@ -74,11 +74,12 @@ def approve_all(tool_name, args):
     return ApprovalDecision(approved=True, status="approved")
 
 
-def run_tool(tool, project, session_id: str = "s1/child", approve=approve_all, **args):
+def run_tool(tool, project, session_id: str = "s1/child", approve=approve_all, json_output=False, **args):
     """Runs a tool the way the orchestrator does: through ToolExecutor with
     the job's context, so injection, argument validation and error
     handling are part of the test. Approvals are granted unless `approve`
-    says otherwise (the gate itself is tested in test_tool_approval.py)."""
+    says otherwise (the gate itself is tested in test_tool_approval.py).
+    `json_output` runs it as a flow's tool step does (data, not text)."""
     from visual_agent_forge.backend.forge.tools import ToolExecutor, get_tool_name
 
     executor = ToolExecutor(
@@ -89,6 +90,7 @@ def run_tool(tool, project, session_id: str = "s1/child", approve=approve_all, *
             "_work_dir": project.workbench_dir,
             "_agent_id": "test_agent",
             "_approve": approve,
+            "_json_output": json_output,
         },
     )
     return executor.execute(get_tool_name(tool), args)

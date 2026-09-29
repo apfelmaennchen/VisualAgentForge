@@ -57,7 +57,7 @@ steps:
         steps:
           - id: new_folder
             type: condition
-            condition: "group.target_folder not in (steps.existing | map(attribute='name') | list)"
+            condition: "group.target_folder not in (steps.existing.folders | map(attribute='name') | list)"
             then:
               - id: create
                 type: tool

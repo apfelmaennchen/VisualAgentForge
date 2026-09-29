@@ -865,6 +865,8 @@ class FlowEditor:
             if info.parameters:
                 ui.label("Arguments: " + ", ".join(
                     f"{p.name}{'' if p.required else '?'} ({p.type})" for p in info.parameters))
+            if info.data_note:
+                ui.label(f"Result: {info.data_note}").classes("text-slate-600")
             if info.flow_note:
                 ui.label(("Not for flows: " if not info.in_flows else "") + info.flow_note).classes(
                     "text-amber-700" if info.in_flows else "text-red-700")

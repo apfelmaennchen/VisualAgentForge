@@ -148,9 +148,14 @@ the same every time, no tokens. The inputs are the tool's arguments.
   the project, the flow's session (its work folder and history), the flow
   as the caller (a private memory fact belongs to the flow). Every call is
   in the tool call log.
-- **Result:** what the tool returns. A tool that returns data (a dict or
-  a list, or JSON like `knowledge_file_outline`) gives data, so later
-  steps use `{{ steps.outline.sections }}`; others give their text. A tool
+- **Result:** in a flow, tools that offer data return data instead of the
+  text a model reads: `imap_read_emails` gives `{emails: [...], matches}`,
+  `analyze_tabular_file` `{rows: [...]}` (up to 100 rows), `websearch`
+  `{results: [...]}`, `render_typst` and `imap_download_attachments`
+  `{files: [...]}`, `imap_list_folders` `{folders: [...]}`; the editor and
+  the [tool reference](../reference/tools.md) show it as *Data in flows*.
+  So a loop goes over `{{ steps.mails.emails }}`. Other tools give their
+  text (JSON text like `knowledge_file_outline`'s is read as data). A tool
   error fails the step (in a loop: see `on_error`).
 - **Approval:** there is no approval card in a tool step. A tool that needs
   a person's approval (sending or deleting mail, API calls other than GET)
@@ -173,7 +178,7 @@ the same every time, no tokens. The inputs are the tool's arguments.
     `render_typst` makes the PDF (the template adds dates, sums and VAT),
     optionally mailed.
   - *Personal serial letters* (`serial_letters`): `analyze_tabular_file`
-    with `records: true` reads a contact list (a CRM export in
+    reads a contact list as data (a CRM export in
     `knowledge/`), the model writes one text per contact from that row
     only, you check all drafts on one page, then a loop renders a PDF per
     letter and optionally mails it.

@@ -1,5 +1,6 @@
 """docs/reference/tools.md is generated from the tools' metadata and must be current."""
 
+import json
 from pathlib import Path
 
 from visual_agent_forge.backend.forge.tools import get_all_tools_map, get_tool_name
@@ -60,3 +61,17 @@ def test_tool_info_for_the_ui():
     # Grouped in the categories' order
     order = [i.category for i in reference.all_tool_infos()]
     assert order == sorted(order, key=list(ToolCategory).index)
+
+
+def test_tools_with_data_for_flows_say_what_it_holds():
+    """_json_output is for flows only: never in the model's schema, and the
+    reference and editor tell flow authors what the data holds."""
+    import inspect
+
+    offering = [t for t in get_all_tools_map().values() if "_json_output" in inspect.signature(t).parameters]
+    assert {get_tool_name(t) for t in offering} >= {
+        "analyze_tabular_file", "imap_read_emails", "imap_list_folders", "imap_download_attachments",
+        "websearch", "render_typst"}
+    for tool in offering:
+        assert getattr(tool, "data_note", None), get_tool_name(tool)
+        assert "_json_output" not in json.dumps(tool.ollama_schema), get_tool_name(tool)
