@@ -102,7 +102,7 @@ Everything you created is a Markdown file in the project folder: read it, diff i
 - **Flows without code.** Combine agents with tool steps, loops, conditions, sub-flows and review steps in a visual editor. Tools hand flows their results as data, and review steps show them as tables. Pause, step through, or restart a run at any step.
 - **Slim agents, skills on demand.** An agent loads the instructions it needs (a skill) when a job calls for it, which keeps small models focused. Delegation to other agents goes through skills too.
 - **Git-friendly plain text.** Agents, tasks, skills and flows are Markdown files with YAML frontmatter in a per-project git repository.
-- **Offline knowledge base.** PDFs (with local OCR), Word and Markdown files in `knowledge/`, hybrid search (vectors + full text), all local.
+- **Offline knowledge base.** PDFs (with local OCR), Word, PowerPoint, Excel, web pages, e-books and Markdown in `knowledge/`, hybrid search (vectors + full text), all local.
 - **Complete audit trail.** Every run records prompts, thinking, tool calls, models, tokens and timing.
 
 ---

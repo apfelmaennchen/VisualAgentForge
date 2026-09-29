@@ -3,7 +3,8 @@ Visual Agent Forge - Knowledge Indexing
 =======================================
 Brings the index of the knowledge folder in line with its files: converts
 each new or changed file to Markdown (PDFs with pymupdf4llm, OCR for
-scanned ones; Word with markitdown; Markdown and text as they are),
+scanned ones; OpenDocument text with odt_reader; Word, PowerPoint, Excel,
+CSV, HTML and e-books with markitdown; Markdown and text as they are),
 chunks it, embeds the chunks and writes them to the three index tables
 (chunks, full text, vectors). A KnowledgeIngestor lives for one indexing
 run and reports the embeddings' real token counts once at its end.
@@ -11,6 +12,7 @@ run and reports the embeddings' real token counts once at its end.
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -34,6 +36,19 @@ from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.knowledge import SUPPORTED_SUFFIXES
 
 ProgressCallback = Callable[[int, int, "str | None"], None]
+
+# markitdown marks slides with an HTML comment before the title heading
+_SLIDE_MARK = re.compile(r"<!--\s*Slide number:\s*(\d+)\s*-->[ \t]*\n?(?:#[ \t]+([^\n]+))?")
+
+
+def _slide_headings(markdown: str) -> str:
+    """The slide number goes into the slide's heading ("# Roadmap (slide 3)",
+    "# Slide 4" without a title): the chunks then carry it in their heading
+    path, and no chunk holds just the marker."""
+    def heading(match: re.Match) -> str:
+        number, title = match.group(1), (match.group(2) or "").strip()
+        return f"# {title} (slide {number})" if title else f"# Slide {number}\n"
+    return _SLIDE_MARK.sub(heading, markdown)
 
 
 @dataclass
@@ -189,7 +204,13 @@ class KnowledgeIngestor:
             return file_path.read_text(encoding="utf-8", errors="replace")
         if suffix == ".odt":
             return odt_reader.to_markdown(file_path)
-        return self.markitdown.convert(str(file_path)).text_content or ""
+        # Spreadsheets: one heading per sheet, each a Markdown table (the
+        # chunker repeats its header row in every piece); slides: title as
+        # heading, then text and speaker notes
+        text_content = self.markitdown.convert(str(file_path)).text_content or ""
+        if suffix == ".pptx":
+            text_content = _slide_headings(text_content)
+        return text_content
 
     def _ingest_file(self, file_path: Path, rel_path: str, size: int, mtime: float) -> str | None:
         """Indexes one file and records the attempt; returns the error."""

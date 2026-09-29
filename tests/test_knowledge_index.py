@@ -509,6 +509,68 @@ def test_a_running_rebuild_shows_files_it_has_not_reached_as_queued(project):
     assert {f.path: f.status for f in file_statuses(project)[0]}["a.md"] == "indexed"  # no rebuild running
 
 
+def test_slides_sheets_web_pages_and_books_are_converted(project):
+    from zipfile import ZipFile
+
+    import pandas as pd
+    from pptx import Presentation
+
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[1])
+    slide.shapes.title.text = "Roadmap 2027"
+    slide.placeholders[1].text = "Launch in March"
+    slide.notes_slide.notes_text_frame.text = "Beta users get 20 percent off"
+    deck.save(project.knowledge_dir / "deck.pptx")
+    with pd.ExcelWriter(project.knowledge_dir / "prices.xlsx") as sheets:
+        pd.DataFrame({"Item": ["Pump", "Tank"], "Price": [120.5, 899]}).to_excel(sheets, sheet_name="2026", index=False)
+        pd.DataFrame({"Item": ["Hose"], "Price": [9.9]}).to_excel(sheets, sheet_name="Extras", index=False)
+    (project.knowledge_dir / "stock.csv").write_text("item,count\nvalve,12\n", encoding="utf-8")
+    (project.knowledge_dir / "returns.html").write_text(
+        "<html><head><script>track()</script></head><body><h1>Returns</h1>"
+        "<p>Within <b>30 days</b>.</p></body></html>", encoding="utf-8")
+    with ZipFile(project.knowledge_dir / "garden.epub", "w") as book:
+        book.writestr("mimetype", "application/epub+zip")
+        book.writestr("META-INF/container.xml",
+                      '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                      '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>'
+                      '</rootfiles></container>')
+        book.writestr("OEBPS/content.opf",
+                      '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
+                      '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Garden Book</dc:title></metadata>'
+                      '<manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>'
+                      '<spine><itemref idref="c1"/></spine></package>')
+        book.writestr("OEBPS/c1.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body>'
+                      '<h1>Chapter 1: Soil</h1><p>Loam holds water well.</p></body></html>')
+
+    result = ingest(project)
+    assert result.errors == [] and result.indexed == 7  # with the fixture's a.md and b.txt
+    db = get_session_by_path(project.db_path)
+    try:
+        chunks = [(c.file_path, c.content) for c in db.query(ChunkModel).all()]
+    finally:
+        db.close()
+    text = {path: "\n".join(content for p, content in chunks if p == path) for path, _ in chunks}
+    assert "# Roadmap 2027 (slide 1)" in text["deck.pptx"] and "<!--" not in text["deck.pptx"]
+    assert "Launch in March" in text["deck.pptx"] and "Beta users get 20 percent off" in text["deck.pptx"]
+    assert "| Tank | 899" in text["prices.xlsx"] and "| Hose | 9.9 |" in text["prices.xlsx"]
+    assert "## Extras" in text["prices.xlsx"]  # each sheet a heading (the real chunker makes it the path)
+    from markitdown import MarkItDown
+
+    from visual_agent_forge.backend.services.knowledge.markdown_chunker import MarkdownChunker
+
+    sheets = MarkdownChunker().chunk_markdown(MarkItDown().convert(str(project.knowledge_dir / "prices.xlsx")).text_content)
+    assert [c["header_path"] for c in sheets] == ["2026", "Extras"]
+    from visual_agent_forge.backend.services.knowledge.ingestor import _slide_headings
+
+    slides = _slide_headings("<!-- Slide number: 1 -->\n# Roadmap\nLaunch\n\n### Notes:\nSay hi\n\n"
+                             "<!-- Slide number: 2 -->\nNo title here\n")
+    assert [c["header_path"] for c in MarkdownChunker().chunk_markdown(slides)] == [
+        "Roadmap (slide 1)", "Roadmap (slide 1) > Notes:", "Slide 2"]
+    assert "| valve | 12 |" in text["stock.csv"]
+    assert "Within **30 days**." in text["returns.html"] and "track()" not in text["returns.html"]
+    assert "Loam holds water well." in text["garden.epub"]
+
+
 def test_odt_files_are_converted_with_their_structure(project, tmp_path):
     from odf.opendocument import OpenDocumentText
     from odf.table import Table, TableCell, TableRow

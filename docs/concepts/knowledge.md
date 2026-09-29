@@ -7,7 +7,8 @@ contracts, price lists, manuals, your own notes.**
 ```text
 knowledge/
 ├── contracts/2026/miller.pdf
-├── pricing/price-list.docx
+├── pricing/price-list.xlsx
+├── sales/pitch-2026.pptx
 └── notes/meeting-2026-09.md
 ```
 
@@ -35,9 +36,12 @@ like everything else (large binaries may belong into `.gitignore`).
    selector only reloads the view.
 2. **Upload** (upload icon in the folder selector) adds files to the selected folder (a file with the same name
    is replaced) and updates the index afterwards. You can also copy files
-   into the project's `knowledge/` folder directly. Indexed are **.md,
-   .txt, .pdf, .docx and .odt**; PDFs without a text layer (scans) are read
-   with OCR. Old Word files (.doc) are not: save them as .docx. Sub-folders help to search narrowly.
+   into the project's `knowledge/` folder directly. Indexed are **PDF
+   (.pdf), Word (.docx), OpenDocument text (.odt), PowerPoint (.pptx), Excel
+   (.xlsx, .xls), CSV, web pages (.html, .htm), e-books (.epub), Markdown
+   and text (.md, .txt)**; PDFs without a text layer (scans) are read with
+   OCR. Old Word and PowerPoint files (.doc, .ppt) are not: save them as
+   .docx or .pptx. Sub-folders help to search narrowly.
 3. The *Files* list shows every file of the selected folder with its
    status; 🗑 on a row deletes the file and takes it out of the index at
    once:
@@ -74,9 +78,16 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
   [pymupdf4llm](https://github.com/pymupdf/pymupdf4llm): headings are
   recognized by their font size (so a book's chunks carry their chapter,
   e.g. "Chapter 3 › Dictionaries") and ruled tables become Markdown tables.
-  Scans without a text layer are read with local OCR. Word files become
-  Markdown with [markitdown](https://github.com/microsoft/markitdown),
-  headings included; Markdown and text files are used as they are.
+  Scans without a text layer are read with local OCR. Word, PowerPoint,
+  Excel, CSV, web pages and e-books become Markdown with
+  [markitdown](https://github.com/microsoft/markitdown): Word headings stay
+  headings; a slide becomes its title as heading, its text and its speaker
+  notes, its number in the heading ("Roadmap (slide 3)"); every sheet of a workbook a heading with its
+  table (so its chunks carry the sheet name); a web page its text without
+  scripts; an e-book its chapters. OpenDocument text is read with its
+  headings, lists and tables; Markdown and text files are used as they are.
+  Large data tables (thousands of rows) are better read with the
+  spreadsheet tools, which count and filter exactly.
 - **Chunking:** a Markdown-aware chunker splits it at headings, tables and
   paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (400,
   never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 500) and keeps the
