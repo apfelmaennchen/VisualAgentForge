@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Windows: Python scripts of flows talk UTF-8 through their pipes. A
+  result with an emoji failed (`UnicodeEncodeError: 'charmap' codec`),
+  umlauts in printed output came out garbled.
 - New template agent `email_manager` (replaces `email_analyzer`): a short
   prompt, the mail tools and four skills it loads per job (`email_search`,
   `email_triage`, `email_replies`, `email_attachments`), plus the tasks

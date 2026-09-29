@@ -27,6 +27,17 @@ def test_results_that_json_cannot_hold_become_text(tmp_path):
     assert run(tmp_path, "today", code=code) == {"at": "2026-09-24"}
 
 
+def test_results_and_output_are_utf8_whatever_the_code_page(tmp_path):
+    """Windows pipes use the code page (cp1252): no emoji, and umlauts that
+    VAF would read as UTF-8 garbled. Simulated here with PYTHONIOENCODING."""
+    code = "def weather(place):\n    print('checking', place)\n    return f'{place} ☀️'\n"
+    payload = {"function_name": "weather", "code": code, "inputs": {"place": "Lübeck"}}
+    env = {**script_runner._environment({}), "PYTHONIOENCODING": "cp1252"}
+    assert asyncio.run(script_runner._run_python("weather", payload, tmp_path, env, 30)) == "Lübeck ☀️"
+    # And every script gets UTF-8 pipes; a project cannot switch that off
+    assert script_runner._environment({"PYTHONIOENCODING": "cp1252"})["PYTHONIOENCODING"] == "utf-8"
+
+
 def test_async_functions_and_main_guards(tmp_path):
     code = (
         "import asyncio\n"
