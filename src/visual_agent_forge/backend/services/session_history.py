@@ -30,6 +30,11 @@ RESULT_CHARS = 2_000  # per tool result of a turn read in full
 OLDER_RESULT_CHARS = 500  # tool results of older turns in the model's context
 SNIPPET_CHARS = 80  # on each side of a search hit
 
+# Skill instructions: a cut-off procedure misleads more than none (the
+# model sees it "has" the skill and follows half of it)
+SKILL_TOOLS = ("load_skill_profile", "load_skill_resource")
+SKILL_LEFT_OUT = "[Skill instructions of an earlier turn, left out here: load the skill again when you need it.]"
+
 
 @dataclass
 class ToolUse:
@@ -226,7 +231,9 @@ def parse_when(value: str | None, end: bool = False) -> datetime | None:
 def shorten_older_results(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """History messages (as get_ui_session_history returns them) with the tool
     results of all but the newest turn shortened: a spreadsheet or PDF read
-    three turns ago would otherwise fill the context again on every turn."""
+    three turns ago would otherwise fill the context again on every turn.
+    Skills loaded then are left out whole (unloaded): the agent loads the
+    one it needs now, and a long chat does not carry every skill it used."""
     turn_ids = [m.get("turn_id") for m in messages]
     newest = turn_ids[-1] if turn_ids else None
     result = []
@@ -237,7 +244,9 @@ def shorten_older_results(messages: list[dict[str, Any]]) -> list[dict[str, Any]
         steps = []
         for step in message["steps"]:
             text = str(step.get("result", ""))
-            if step.get("type") == "tool" and len(text) > OLDER_RESULT_CHARS:
+            if step.get("type") == "tool" and step.get("name") in SKILL_TOOLS:
+                step = {**step, "result": SKILL_LEFT_OUT}
+            elif step.get("type") == "tool" and len(text) > OLDER_RESULT_CHARS:
                 where = f"session_history_read(turn={message['turn_index']})" if message.get("turn_index") else "session_history_read"
                 step = {**step, "result": text[:OLDER_RESULT_CHARS] + f"… [shortened; {where} shows it all]"}
             steps.append(step)

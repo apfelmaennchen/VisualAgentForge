@@ -166,6 +166,23 @@ def test_tool_results_of_older_turns_are_shortened():
     assert newest == "y" * 5000
 
 
+def test_skills_of_older_turns_are_unloaded():
+    def turn(turn_id, skill):
+        return [
+            {"role": "user", "turn_id": turn_id, "turn_index": int(turn_id), "content": "q"},
+            {"role": "assistant", "turn_id": turn_id, "turn_index": int(turn_id), "steps": [
+                {"type": "tool", "name": "load_skill_profile", "args": {"skill_name": skill},
+                 "result": f"Loaded Skill Profile [{skill}]: short"},
+                {"type": "content", "content": "a"}]},
+        ]
+
+    messages = session_history.shorten_older_results(turn("7", "email_search") + turn("8", "email_replies"))
+    older, newest = messages[1]["steps"][0], messages[3]["steps"][0]
+    # Even a short profile goes: half a procedure misleads; the call itself stays visible
+    assert older["result"] == session_history.SKILL_LEFT_OUT and older["args"] == {"skill_name": "email_search"}
+    assert newest["result"] == "Loaded Skill Profile [email_replies]: short"
+
+
 def test_a_sub_agent_reads_its_callers_conversation(project):
     # run_sub_agent runs in '<session>/sub_<id>': a summarizer must see the caller's turns
     listed = run_tool(session_history_search, project, session_id=f"{SESSION}/sub_1a2b3c4d", limit=10)
