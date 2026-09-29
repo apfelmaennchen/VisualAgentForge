@@ -72,6 +72,14 @@ like everything else (large binaries may belong into `.gitignore`).
 From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
 [the CLI](../reference/cli.md).
 
+**Sources in the chat.** Under an answer that drew on the knowledge base,
+*Sources* shows one chip per file (the tooltip names the sections). A
+click opens the file's chunks in the inspector, the one the agent read
+marked. Counted is what the agent read (the text around a hit, a range of
+chunks); if it only searched, the files its search found. Work a sub-agent
+did (e.g. Rufus handing a question to `knowledge_analyzer`) is in the
+sub-agent's own turn, not under Rufus's answer.
+
 ## How it works
 
 - **Converting:** PDFs become Markdown with

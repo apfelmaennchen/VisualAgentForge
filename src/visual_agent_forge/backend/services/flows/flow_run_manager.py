@@ -13,6 +13,7 @@ into it as FlowRunListener.
 from __future__ import annotations
 
 import asyncio
+import itertools
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -118,6 +119,12 @@ class FlowRunManager:
         self.executor = executor or FlowExecutorService()
         self.broadcaster = event_broadcaster
         self._active: dict[str, _ActiveRun] = {}
+        # Notes for the session that started a run are numbered when the run
+        # stops; a later stop's note may be written first (the run was
+        # continued at once), and an earlier one must not replace it then
+        self._note_order = itertools.count()
+        self._note_written: dict[str, int] = {}
+        self._note_lock = asyncio.Lock()
 
     # --- queries ---------------------------------------------------------
 
@@ -338,27 +345,40 @@ class FlowRunManager:
             run.status = FlowRunStatus.FAILED
             run.error = str(exc)
         finally:
+            # The note is taken now, before the run can be continued
+            note = self._note(run, flow_config)
             self._active.pop(run.execution_id, None)
             try:
                 await self.save(active)
             finally:
                 self.publish(run, FlowStopEvent(status=run.status, error=run.error))
-            await self._notify_session(active, flow_config)
+            if note is not None:
+                await self._notify_session(active.project, run, *note)
 
-    async def _notify_session(self, active: _ActiveRun, flow_config: FlowConfig) -> None:
-        """A run an agent started (start_flow) tells the agent's chat session
-        how it stopped: the session's next turn gets the note (see
-        session_notices). A pause the user asked for is no news."""
-        run = active.run
+    def _note(self, run: FlowRunState, flow_config: FlowConfig) -> tuple[int, str] | None:
+        """(order, text) of the note for the chat session that started the
+        run (start_flow), or None: no such session, or a pause the user asked
+        for (no news)."""
         if not run.notify_session_id or run.status is FlowRunStatus.PAUSED:
-            return
+            return None
         try:
-            text = flow_report.describe(run, flow_config.name or run.flow_id)
-            await asyncio.to_thread(
-                session_notices.add, active.project.db_path, run.notify_session_id, run.execution_id, text
-            )
+            return next(self._note_order), flow_report.describe(run, flow_config.name or run.flow_id)
         except Exception as exc:  # a lost note must not look like a failed run
-            logger.error(f"Flow run '{run.execution_id}': note for its session failed: {exc}", exc_info=True)
+            logger.error(f"Flow run '{run.execution_id}': no note for its session: {exc}", exc_info=True)
+            return None
+
+    async def _notify_session(self, project: ProjectContext, run: FlowRunState, order: int, text: str) -> None:
+        """Stores the note; the session's next turn gets it (session_notices)."""
+        async with self._note_lock:
+            if order < self._note_written.get(run.execution_id, -1):
+                return  # a newer note on this run is already there
+            self._note_written[run.execution_id] = order
+            try:
+                await asyncio.to_thread(
+                    session_notices.add, project.db_path, run.notify_session_id, run.execution_id, text
+                )
+            except Exception as exc:
+                logger.error(f"Flow run '{run.execution_id}': note for its session failed: {exc}", exc_info=True)
 
     async def _get_inactive(
         self, project: ProjectContext, execution_id: str

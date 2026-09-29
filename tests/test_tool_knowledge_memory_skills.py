@@ -383,3 +383,26 @@ def test_knowledge_search_gives_flows_the_hits(monkeypatch):
     data = executor.execute("knowledge_search", {"query": "intro"}).data
     assert data == {"hits": [{"chunk_id": 7, "file": "a.md", "section": "Intro", "score": 0.0321,
                               "text": "Full text of the chunk."}]}
+
+
+def test_chat_sources_follow_what_the_tools_return(knowledge):
+    """The source chips of a chat answer parse these tools' text: read
+    chunks count, search hits only if nothing was read."""
+    from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunks import knowledge_fetch_chunks
+    from visual_agent_forge.frontend.components.knowledge_sources import Source, find_sources
+
+    def step(name, result):
+        return {"type": "tool", "name": name, "args": {}, "result": str(result), "is_error": result.is_error}
+
+    search = step("knowledge_search", run_tool(knowledge_search, knowledge, query="payment terms"))
+    hits = find_sources([search])
+    files_of = {1: "docs/a.md", 2: "docs/a.md", 3: "docs/a.md", 4: "docs_x/b.md", 5: "other/c.md"}
+    assert hits and all(files_of[s.chunk_id] == s.path and s.sections == ["Intro"] for s in hits)
+
+    window = step("knowledge_fetch_context_window",
+                  run_tool(knowledge_fetch_context_window, knowledge, chunk_id=2, before=1, after=1))
+    assert find_sources([search, window]) == [Source("docs/a.md", 2, ["Intro"])]  # the anchor, not the hits
+    chunks = step("knowledge_fetch_chunks", run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=3))
+    assert find_sources([chunks]) == [Source("docs/a.md", 1, ["Intro"])]
+    failed = step("knowledge_fetch_chunks", run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=99))
+    assert find_sources([failed]) == []

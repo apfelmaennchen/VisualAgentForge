@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Sources in the chat: under an answer that used the knowledge base, a
+  chip per file it read; a click shows the file's chunks in the inspector
+  with the one read marked.
 - Knowledge indexes presentations (.pptx, .odp), spreadsheets (.xlsx,
   .xls, .ods, .csv), web pages (.html, .htm) and e-books (.epub) too,
   Microsoft Office with markitdown, OpenDocument with odfpy: slides with

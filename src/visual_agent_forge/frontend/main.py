@@ -32,7 +32,7 @@ from visual_agent_forge.frontend.components.agent_inspector import AgentInspecto
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.view_memory import recall, remember
 from visual_agent_forge.frontend.components.dashboard import DashboardUI
-from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI
+from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI, render_source
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
 from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
@@ -411,6 +411,7 @@ async def main_dashboard():
             "flow_result": data.get("execution_id"),
             "skill_config": data.get("skill_id"),
             "file_preview": f"{data.get('folder')}/{data.get('path')}",
+            "knowledge_source": f"{data.get('path')}#{data.get('chunk_id')}",
         }.get(mode, data.get("agent_id", "default_agent"))
         auto = bool(data.get("auto"))
 
@@ -440,6 +441,8 @@ async def main_dashboard():
                 async def back(result: dict = result) -> None:
                     await handle_open_inspector({**result, "auto": False, "keep_open": True})
             await FilePreview(inspector_panel, api_client, data["folder"], data["path"], on_back=back).render()
+        elif mode == "knowledge_source":
+            await render_source(inspector_panel, api_client, data["path"], data.get("chunk_id"))
         elif mode == "flow_config" and data.get("controller"):
             await data["controller"].render_inspector(inspector_panel, FrontmatterForm)
         elif mode == "task_config" and target:
