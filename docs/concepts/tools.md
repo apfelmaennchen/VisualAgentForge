@@ -173,6 +173,11 @@ skills/typst_documents/
                       # imported as #import "@local/<name>:<version>"
 ```
 
+The example flow *Write an invoice* (`write_invoice`) uses the template
+without a model: a script parses the item lines and adds dates and your
+details (`SENDER` in its script), a tool step renders the PDF, and with an
+address you check the mail before `smtp_send_email` sends it.
+
 Your own template: copy one, change it, give it an example JSON; the model
 finds it by name (the tool lists the templates when a name is wrong).
 `@preview/...` packages from [Typst Universe](https://typst.app/universe)

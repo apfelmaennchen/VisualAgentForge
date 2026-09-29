@@ -167,6 +167,8 @@ the same every time, no tokens. The inputs are the tool's arguments.
   inbox* (`sort_inbox`) adds loops over tool steps: the agent suggests
   folders as data, a script shows them as a table for the review, then
   missing folders are created and one `imap_move_email` runs per folder.
+  *Write an invoice* (`write_invoice`) needs no model at all: a script,
+  `render_typst` as a tool step, and an optional review before sending.
 - **Not every tool:** tools that only help a model think are not for tool
   steps: `load_skill_profile`, `load_skill_resource` (use an agent step
   whose agent has the skill) and `run_sub_agent` (use an agent step). The

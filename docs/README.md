@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- New example flow *Write an invoice* (`write_invoice`): item lines in, PDF
+  out, without a model (script, `render_typst` tool step with the
+  template `invoice`); with an address, a review and then the mail with
+  the PDF attached. Put your details into `SENDER` in its script.
 - New tool `render_typst`: documents as PDF, SVG or PNG with Typst, from a
   template filled with JSON or from Typst markup. New template skill
   `typst_documents` (templates `invoice`, `cv`, `letter`, `chart` with

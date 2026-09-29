@@ -288,3 +288,82 @@ def test_sort_inbox_moves_only_after_the_review(project, folders_and_moves, deci
         assert "**Newsletters**: 1 mail" in run.output and "New folders: Invoices" in run.output
     else:
         assert folders_and_moves == [] and run.output.startswith("Nothing moved")
+
+
+@pytest.fixture
+def mail_out(monkeypatch):
+    """A stand-in smtp_send_email; render_typst stays the real one."""
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map, ollama_tool
+    from visual_agent_forge.backend.services.flows.step_handlers import tool_handler
+
+    sent: list[dict] = []
+
+    @ollama_tool(name="smtp_send_email", requires_approval=True)
+    def smtp_send_email(to_addresses: list[str], subject: str, body: str, attachments: list[str] | None = None) -> str:
+        """Test stand-in."""
+        sent.append({"to": to_addresses, "subject": subject, "body": body, "attachments": attachments})
+        return "Email sent."
+
+    tools = {**get_all_tools_map(), "smtp_send_email": smtp_send_email}
+    monkeypatch.setattr(tool_handler, "get_all_tools_map", lambda: tools)
+    return sent
+
+
+def start_inputs(flow, values):
+    """The inputs as the start form hands them over (defaults, optional ones as None)."""
+    from visual_agent_forge.schemas.flows import validate_form_values
+
+    return validate_form_values(flow.inputs, values, use_defaults=True)
+
+
+INVOICE_INPUTS = {
+    "recipient": "Firma Kunde GmbH\nKundenstraße 7\n80331 München",
+    "items": ["Beratung; 6; 95; Std.", "Reisekosten; 1; 64,50"],
+    "number": "2026/017", "tax_rate": 19, "due_days": 14, "lang": "de",
+}
+
+
+def test_write_invoice_renders_a_pdf_without_a_model(project, mail_out, monkeypatch):
+    from pathlib import Path
+
+    import pymupdf
+
+    monkeypatch.setattr(type(settings), "TYPST_PACKAGE_CACHE", property(lambda self: project.path / "cache"))
+    flow = load(project, "write_invoice")
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="inv", inputs=start_inputs(flow, INVOICE_INPUTS))
+    asyncio.run(FlowExecutorService().execute(run, flow, project))  # no agent handler needed
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+
+    # 570 + 64.50 = 634.50 net, 120.56 VAT, 755.06 total
+    assert run.output == "Invoice **rechnung-2026-017.pdf** created, total 755,06 EUR."
+    pdf = Path(project.workbench_dir) / "inv" / "rechnung-2026-017.pdf"
+    text = pymupdf.open(pdf)[0].get_text()
+    assert "Firma Kunde GmbH" in text and "755,06 EUR" in text and "Anna Beispiel" in text
+    assert mail_out == []  # no address: no review, no mail
+
+
+def test_write_invoice_sends_after_the_review(project, mail_out, monkeypatch):
+    monkeypatch.setattr(type(settings), "TYPST_PACKAGE_CACHE", property(lambda self: project.path / "cache"))
+    flow = load(project, "write_invoice")
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="inv",
+                       inputs=start_inputs(flow, {**INVOICE_INPUTS, "email_to": "buchhaltung@kunde.example"}))
+    executor = FlowExecutorService()
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    assert "755,06 EUR" in run.results["build"]["summary"] and mail_out == []
+
+    review = run.steps["mail.then.review"]
+    review.result = {"decision": "send", "text": "Anbei die Rechnung."}
+    review.status = StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert mail_out == [{"to": ["buchhaltung@kunde.example"], "subject": "Rechnung 2026/017",
+                         "body": "Anbei die Rechnung.", "attachments": ["rechnung-2026-017.pdf"]}]
+
+
+def test_write_invoice_names_a_bad_item_line(project):
+    flow = load(project, "write_invoice")
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="inv",
+                       inputs=start_inputs(flow, {**INVOICE_INPUTS, "items": ["Beratung; sechs; 95"]}))
+    asyncio.run(FlowExecutorService().execute(run, flow, project))
+    assert run.status is FlowRunStatus.FAILED and "Item line 1: 'sechs' is not a number." in run.error
