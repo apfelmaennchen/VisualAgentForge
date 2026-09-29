@@ -21,6 +21,7 @@ from visual_agent_forge.backend.core.database import (
     close_all_engines,
 )
 from visual_agent_forge.backend.core.logger import logger, setup_logger
+from visual_agent_forge.frontend.components.file_preview import FilePreview
 from visual_agent_forge.frontend.components.project_selector import (
     open_project_dialog,
     render_project_selector,
@@ -409,6 +410,7 @@ async def main_dashboard():
             "flow_config": data.get("flow_id"),
             "flow_result": data.get("execution_id"),
             "skill_config": data.get("skill_id"),
+            "file_preview": f"{data.get('folder')}/{data.get('path')}",
         }.get(mode, data.get("agent_id", "default_agent"))
         auto = bool(data.get("auto"))
 
@@ -427,6 +429,8 @@ async def main_dashboard():
             return
         if mode == "flow_result" and data.get("controller"):
             await data["controller"].render_result(inspector_panel)
+        elif mode == "file_preview":
+            await FilePreview(inspector_panel, api_client, data["folder"], data["path"]).render()
         elif mode == "flow_config" and data.get("controller"):
             await data["controller"].render_inspector(inspector_panel, FrontmatterForm)
         elif mode == "task_config" and target:

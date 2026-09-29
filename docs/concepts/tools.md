@@ -178,6 +178,12 @@ without a model: a script parses the item lines and adds dates and your
 details (`SENDER` in its script), a tool step renders the PDF, and with an
 address you check the mail before `smtp_send_email` sends it.
 
+**Preview:** a chat answer that created documents shows them as chips
+under the answer; a click opens the document in the inspector (PDF page by
+page, PNG, SVG) with download. A flow's result shows them as thumbnails.
+The images come from `GET /api/v1/files/preview/{workbench|knowledge}/<path>`
+(a PDF page as PNG, `?page=`, the page count in `X-Page-Count`).
+
 Your own template: copy one, change it, give it an example JSON; the model
 finds it by name (the tool lists the templates when a name is wrong).
 `@preview/...` packages from [Typst Universe](https://typst.app/universe)

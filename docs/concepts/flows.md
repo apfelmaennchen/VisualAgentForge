@@ -284,6 +284,11 @@ pulses instead. Selecting a flow or run without a result (no run yet, or
 one still running or waiting) takes the previous result out of the
 inspector, so it never shows another run's result.
 
+Documents the run created (a PDF from `render_typst`, a chart as PNG or
+SVG, found in the steps' results) appear under **Documents** as
+thumbnails; a click opens the document in the inspector, page by page, with
+download.
+
 Which value is the result:
 
 ```yaml

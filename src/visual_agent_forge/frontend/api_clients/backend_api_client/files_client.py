@@ -101,6 +101,22 @@ class FilesClient:
         except httpx.HTTPError as e:
             return None, f"Error downloading file: {e}"
 
+    async def preview(
+        self, file_type: str, path: str, page: int = 1, timeout: float = 30.0,
+    ) -> Tuple[Optional[bytes], str, int, Optional[str]]:
+        """(image bytes, media type, page count, error): a PDF page as PNG or an
+        image, from /api/v1/files/preview/{file_type}/{path}; `path` is relative
+        to the work or knowledge folder (e.g. 'flow-x-1/rechnung.pdf')."""
+        url = f"{self._base_url}/api/v1/files/preview/{file_type}/{_quoted(path)}"
+        try:
+            res = await self._client.get(url, params={"page": page}, timeout=timeout)
+            if res.status_code == 200:
+                pages = int(res.headers.get("X-Page-Count") or 1)
+                return res.content, res.headers.get("content-type", "image/png"), pages, None
+            return None, "", 0, self._parse_error_response(res)
+        except httpx.HTTPError as e:
+            return None, "", 0, f"Error loading the preview: {e}"
+
     async def download_as_text(
         self,
         file_type: str,

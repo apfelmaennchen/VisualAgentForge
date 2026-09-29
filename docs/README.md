@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Document preview in the inspector: chips under a chat answer and
+  thumbnails in a flow's result open PDFs (page by page), PNGs and SVGs the
+  agent or flow created, with download. New endpoint
+  `GET /api/v1/files/preview/...`.
 - New example flow *Write an invoice* (`write_invoice`): item lines in, PDF
   out, without a model (script, `render_typst` tool step with the
   template `invoice`); with an address, a review and then the mail with

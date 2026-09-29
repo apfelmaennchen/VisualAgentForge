@@ -16,6 +16,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.file_preview import find_documents, render_thumbnails
 from visual_agent_forge.frontend.components.flow_ui.step_card import render_value
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus
 
@@ -74,12 +75,22 @@ class FlowResultView:
                     self._failed(run, on_retry)
                 else:
                     self._output(run, flow_name)
+                # Filled by show_documents (needs the API: async)
+                self.documents_box = ui.column().classes("w-full gap-1")
                 with ui.row().classes("w-full gap-2"):
                     ui.button("Open session in the Workbench", icon="chat",
                               on_click=lambda: on_open_session(run.session_id)).props(
                         "dense flat no-caps color=primary"
                     ).tooltip(f"Continue in chat: session {run.session_id}")
                 self._all_steps(run)
+
+    async def show_documents(self, api_client: Any, run: FlowRunState) -> None:
+        """Documents the run's steps created (e.g. a PDF of render_typst),
+        as thumbnails that open the preview."""
+        documents = find_documents([run.output, run.results])
+        if documents:
+            with self.documents_box:
+                await render_thumbnails(api_client, documents)
 
     def _header(self, container: ui.column, run: FlowRunState, flow_name: str) -> None:
         with ui.row().classes(

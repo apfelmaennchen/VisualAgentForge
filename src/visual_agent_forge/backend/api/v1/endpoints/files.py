@@ -96,6 +96,57 @@ def _knowledge_error(exc: Exception) -> HTTPException:
     return HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
+# --- previews (before the file routes: '/preview/…' is no file type) ------------
+
+PREVIEW_TYPES = {".pdf", ".png", ".jpg", ".jpeg", ".svg"}
+PREVIEW_DPI = 110
+IMAGE_MEDIA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml"}
+
+
+def render_preview(path: Path, page: int) -> tuple[bytes, str, int]:
+    """(image bytes, media type, page count): a PDF page as PNG, an image
+    as it is."""
+    suffix = path.suffix.lower()
+    if suffix != ".pdf":
+        return path.read_bytes(), IMAGE_MEDIA[suffix], 1
+    import pymupdf
+
+    with pymupdf.open(path) as document:
+        count = document.page_count
+        if not 1 <= page <= count:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                                detail=f"Page {page} does not exist; the document has {count}.")
+        return document[page - 1].get_pixmap(dpi=PREVIEW_DPI).tobytes("png"), "image/png", count
+
+
+@router.get("/preview/{file_type}/{filename:path}", summary="A document page or an image to show",
+            responses={200: {"content": {"image/png": {}}, "description": "The page count is in X-Page-Count."}})
+async def preview_file(
+    file_type: FileType,
+    project: CurrentProject,
+    filename: str,
+    session_id: Annotated[str | None, Query()] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+) -> Response:
+    """For the inspector: page `page` of a PDF as PNG, or a PNG, JPEG or SVG
+    as it is, from the work or knowledge folder (same path rules as the
+    download)."""
+    if file_type not in (FileType.WORKBENCH, FileType.KNOWLEDGE):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Previews are for work and knowledge files.")
+    relative = Path(filename)
+    target, _ = _get_target_file_path(
+        file_type=file_type, filename=relative.name, project=project,
+        sub_path=str(relative.parent) if relative.parent != Path(".") else None, session_id=session_id,
+    )
+    if target.suffix.lower() not in PREVIEW_TYPES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"No preview for '{target.suffix}' files (PDF, PNG, JPEG, SVG).")
+    if not target.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"File '{filename}' not found.")
+    content, media_type, pages = await asyncio.to_thread(render_preview, target, page)
+    return Response(content=content, media_type=media_type, headers={"X-Page-Count": str(pages)})
+
+
 # --- folders (before the file routes: '/folders/…' is no file type) ------------
 
 

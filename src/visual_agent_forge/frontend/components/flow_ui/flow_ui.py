@@ -811,8 +811,9 @@ class FlowUI:
         run = view.run
         info = self.flows.get(run.flow_id)
         retry = self.toggle_pause if run.status.can_resume else None
-        FlowResultView(container, run, info.name if info else run.flow_id,
-                       on_open_session=self._open_session, on_retry=retry)
+        result = FlowResultView(container, run, info.name if info else run.flow_id,
+                                on_open_session=self._open_session, on_retry=retry)
+        await result.show_documents(self.api_client, run)
 
     async def _open_session(self, session_id: str) -> None:
         bus.emit("switch_view", {"view": "workbench", "session_id": session_id})
