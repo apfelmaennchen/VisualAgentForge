@@ -323,7 +323,7 @@ inspector, so it never shows another run's result.
 Documents the run created (a PDF from `render_typst`, a chart as PNG or
 SVG, found in the results of all steps, also inside branches and loops) appear under **Documents** as
 thumbnails; a click opens the document in the inspector, page by page, with
-download.
+download; its ✕ goes back to the result.
 
 Which value is the result:
 

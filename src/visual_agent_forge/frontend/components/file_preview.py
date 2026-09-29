@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import base64
 import re
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
 
 from nicegui import ui
@@ -92,8 +92,14 @@ class FilePreview:
     """The inspector's preview of one document: page navigation, download.
     The page shown is its state."""
 
-    def __init__(self, container: ui.column, api_client: Any, folder: str, path: str) -> None:
+    def __init__(
+        self, container: ui.column, api_client: Any, folder: str, path: str,
+        on_back: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        """`on_back`: where the close button leads (e.g. the flow result the
+        document was opened from); without it, it closes the panel."""
         self.container = container
+        self.on_back = on_back
         self.api_client = api_client
         self.folder = folder
         self.path = path
@@ -113,8 +119,12 @@ class FilePreview:
                 with ui.row().classes("items-center gap-0 no-wrap"):
                     ui.button(icon="download", on_click=self._download).props(
                         "flat round dense color=primary").tooltip("Download")
-                    ui.button(icon="close", on_click=lambda: self.container.set_visibility(False)).props(
-                        "flat round dense color=grey-7").tooltip("Close panel")
+                    if self.on_back:
+                        ui.button(icon="close", on_click=self.on_back).props(
+                            "flat round dense color=grey-7").tooltip("Back to the result")
+                    else:
+                        ui.button(icon="close", on_click=lambda: self.container.set_visibility(False)).props(
+                            "flat round dense color=grey-7").tooltip("Close panel")
             self.body = ui.column().classes("w-full flex-1 overflow-y-auto items-center gap-2 no-wrap")
         await self._show()
 

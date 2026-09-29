@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- A document opened from a flow result's thumbnails: ✕ goes back to the
+  result instead of closing the inspector.
 - A flow run's *Documents* come from all its steps, also those inside
   branches and loops: a PDF shows even when the run's result is something
   else (the mail that sent it, or no result).

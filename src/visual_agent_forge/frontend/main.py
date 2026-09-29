@@ -428,9 +428,18 @@ async def main_dashboard():
             inspector_state["open"] = None
             return
         if mode == "flow_result" and data.get("controller"):
+            inspector_state["result"] = data  # what a preview opened from it goes back to
             await data["controller"].render_result(inspector_panel)
         elif mode == "file_preview":
-            await FilePreview(inspector_panel, api_client, data["folder"], data["path"]).render()
+            # A document opened from a run's result: its close button goes
+            # back to that result instead of closing the panel
+            current = inspector_state.get("open")
+            result = inspector_state.get("result") if current and current[0] == "flow_result" else None
+            back = None
+            if result is not None:
+                async def back(result: dict = result) -> None:
+                    await handle_open_inspector({**result, "auto": False, "keep_open": True})
+            await FilePreview(inspector_panel, api_client, data["folder"], data["path"], on_back=back).render()
         elif mode == "flow_config" and data.get("controller"):
             await data["controller"].render_inspector(inspector_panel, FrontmatterForm)
         elif mode == "task_config" and target:
