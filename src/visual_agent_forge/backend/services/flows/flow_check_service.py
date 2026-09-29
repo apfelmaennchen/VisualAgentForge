@@ -53,6 +53,49 @@ _INPUTS_REF = re.compile(r"\b(?:inputs|initial_inputs)\.(\w+)")
 _BUILTIN_NAMES = {"steps", "inputs", "initial_inputs", "loop", "range", "dict", "lipsum", "cycler", "joiner", "namespace"}
 
 
+class _ReadArgs(dict):
+    """The step's arguments, noting which ones an approval rule reads."""
+
+    def __init__(self, values: dict[str, Any]) -> None:
+        super().__init__(values)
+        self.read: set[str] = set()
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        self.read.add(key)
+        return super().get(key, default)
+
+    def __getitem__(self, key: Any) -> Any:
+        self.read.add(key)
+        return super().__getitem__(key)
+
+
+def _is_template(value: Any) -> bool:
+    if isinstance(value, str):
+        return "{{" in value or "{%" in value
+    if isinstance(value, dict):
+        return any(_is_template(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_is_template(v) for v in value)
+    return False
+
+
+def _approval_needed(flag: Any, inputs: dict[str, Any]) -> bool | None:
+    """Whether a call with these arguments waits for approval: True/False
+    when the rule reads only arguments written into the flow (e.g. flag
+    '\\Answered', method 'GET'); None when it depends on a value known only
+    at run time (a template), or the rule cannot tell."""
+    if not callable(flag):
+        return bool(flag)
+    args = _ReadArgs(inputs)
+    try:
+        needed = bool(flag(args))
+    except Exception:
+        return None
+    if any(_is_template(inputs.get(name)) for name in args.read):
+        return None
+    return needed
+
+
 @dataclass
 class _Scope:
     earlier_steps: dict[str, FlowStep] = field(default_factory=dict)
@@ -290,11 +333,13 @@ class FlowChecker:
                           f"(arguments: {', '.join(fields) or '-'}).", step, path, f"inputs.{name}")
         flag = getattr(tool, "requires_approval", False)
         if flag and not step.approve:
-            always = not callable(flag)
+            needs = _approval_needed(flag, step.inputs or {})
+            if needs is False:
+                return
             note = getattr(tool, "approval_note", "")
             self._add(
-                "error" if always else "warning",
-                f"Tool '{step.tool}' needs a person's approval{'' if always else f' ({note})' if note else ' for some calls'}: "
+                "error" if needs else "warning",
+                f"Tool '{step.tool}' needs a person's approval{'' if needs else f' ({note})' if note else ' for some calls'}: "
                 "set 'approve: true' on the step and put a review step before it.",
                 step, path, "approve",
             )

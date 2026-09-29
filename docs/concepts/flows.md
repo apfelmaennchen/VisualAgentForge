@@ -156,6 +156,14 @@ the same every time, no tokens. The inputs are the tool's arguments.
   a person's approval (sending or deleting mail, API calls other than GET)
   runs only with `approve: true` on the step; the call is written in the
   flow. Put a review step before it, so a person sees what will be sent.
+  Where a tool asks only for some calls (`imap_set_flags` for `\Deleted`,
+  `generic_api_request` for methods other than GET), the check looks at
+  the arguments written into the step: `flag: \Answered` needs nothing,
+  `flag: \Deleted` without `approve` is an error, and a value that is a
+  template (known only at run time) gives a warning. The example flow
+  *Answer an email* (`answer_email`) shows it: an agent drafts, a person
+  edits the draft in a review step, then `smtp_send_email` with
+  `approve: true` and `imap_set_flags` run as tool steps.
 - **Not every tool:** tools that only help a model think are not for tool
   steps: `load_skill_profile`, `load_skill_resource` (use an agent step
   whose agent has the skill) and `run_sub_agent` (use an agent step). The

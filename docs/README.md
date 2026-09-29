@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- New example flow *Answer an email* (`answer_email`): `email_manager`
+  drafts a reply (task `draft_reply`, now taking an ID or a search), you
+  edit it in a review step, then tool steps send it (`approve: true`) and
+  mark the email as answered. The flow check now evaluates conditional
+  approvals when the arguments are written into the step (no warning for
+  `imap_set_flags` with `\Answered`, an error for `\Deleted`).
 - Windows: Python scripts of flows talk UTF-8 through their pipes. A
   result with an emoji failed (`UnicodeEncodeError: 'charmap' codec`),
   umlauts in printed output came out garbled.

@@ -111,7 +111,14 @@ def test_the_check_knows_the_tools(project):
         {"id": "a", "type": "tool", "tool": "calculater", "inputs": {}},
         {"id": "b", "type": "tool", "tool": "calculator", "inputs": {"expresion": "1"}},
         {"id": "c", "type": "tool", "tool": "smtp_send_email", "inputs": {"to": "a@b.c", "subject": "s", "body": "b"}},
-        {"id": "d", "type": "tool", "tool": "generic_api_request", "inputs": {"url": "https://x.y"}},
+        {"id": "d", "type": "tool", "tool": "generic_api_request", "inputs": {"url": "https://x.y", "method": "{{ inputs.m }}"}},
+        # The rule reads only arguments written into the flow: the answer is exact
+        {"id": "e", "type": "tool", "tool": "generic_api_request", "inputs": {"url": "https://x.y"}},
+        {"id": "f", "type": "tool", "tool": "generic_api_request", "inputs": {"url": "https://x.y", "method": "POST"}},
+        {"id": "g", "type": "tool", "tool": "imap_set_flags",
+         "inputs": {"email_ids": ["{{ inputs.id }}"], "flag": "\\Answered"}},
+        {"id": "h", "type": "tool", "tool": "imap_set_flags",
+         "inputs": {"email_ids": ["{{ inputs.id }}"], "flag": "\\Deleted"}},
     ]})
     problems = {(p.step_id, p.severity, p.message.split(":")[0]) for p in check_flow(flow, project)}
     assert ("a", "error", "There is no tool 'calculater' (see docs/reference/tools.md).") in problems
@@ -119,6 +126,9 @@ def test_the_check_knows_the_tools(project):
     assert ("b", "error", "Tool 'calculator' has no argument 'expresion' (arguments") in problems
     assert ("c", "error", "Tool 'smtp_send_email' needs a person's approval") in problems
     assert ("d", "warning", "Tool 'generic_api_request' needs a person's approval (every method except GET)") in problems
+    assert not {p for p in problems if p[0] in ("e", "g")}
+    assert ("f", "error", "Tool 'generic_api_request' needs a person's approval") in problems
+    assert ("h", "error", "Tool 'imap_set_flags' needs a person's approval") in problems
     with pytest.raises(ValueError, match="requires 'tool'"):
         FlowConfig.model_validate({"id": "f", "name": "F", "steps": [{"id": "x", "type": "tool"}]})
 

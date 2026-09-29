@@ -135,3 +135,75 @@ def test_summarize_document_says_when_the_file_is_not_indexed(project):
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.FAILED and "Step 'plan' failed" in run.error
     assert "index the file in Knowledge first" in run.error
+
+
+DRAFT = {"email_id": "4711", "sender": "Anna Miller <anna@example.com>", "to": ["anna@example.com"],
+         "subject": "Re: Offer", "body": "Dear Anna, thank you, confirmed.", "summary": "Asks to confirm the offer."}
+
+
+class MailAgent(BaseStepHandler):
+    """What email_manager would draft, without a model or a mailbox."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append(resolved_inputs)
+        return dict(DRAFT)
+
+
+@pytest.fixture
+def mailbox(monkeypatch):
+    """Stand-ins for the two mail tools (same names and approval rules);
+    the step goes through the ToolExecutor as with the real ones."""
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map, ollama_tool
+    from visual_agent_forge.backend.services.flows.step_handlers import tool_handler
+
+    done: list[tuple] = []
+
+    @ollama_tool(name="smtp_send_email", requires_approval=True)
+    def smtp_send_email(to_addresses: list[str], subject: str, body: str) -> str:
+        """Test stand-in."""
+        done.append(("sent", to_addresses, subject, body))
+        return "Email sent."
+
+    @ollama_tool(name="imap_set_flags")
+    def imap_set_flags(email_ids: list[str], flag: str, action: str = "add") -> str:
+        """Test stand-in."""
+        done.append(("flag", email_ids, flag, action))
+        return "Flag set."
+
+    tools = {**get_all_tools_map(), "smtp_send_email": smtp_send_email, "imap_set_flags": imap_set_flags}
+    monkeypatch.setattr(tool_handler, "get_all_tools_map", lambda: tools)
+    return done
+
+
+@pytest.mark.parametrize("decision", ["send", "discard"])
+def test_answer_email_sends_only_what_the_person_approved(project, mailbox, decision):
+    flow = load(project, "answer_email")
+    executor, agent = FlowExecutorService(), MailAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs={"email": 'FROM "anna@example.com"', "intent": "Confirm the offer."})
+
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    assert agent.calls == [{"email": 'FROM "anna@example.com"', "intent": "Confirm the offer."}]
+    assert mailbox == []  # nothing happens before the review
+
+    review = run.steps["review"]
+    review.result = {"decision": decision, "to": ["anna@example.com", "ben@example.com"],
+                     "subject": "Re: Offer", "body": "Dear Anna, confirmed. Best, Stefan"}
+    review.status = StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+
+    if decision == "send":
+        # The edited text is sent, not the draft; then the original is flagged
+        assert mailbox == [
+            ("sent", ["anna@example.com", "ben@example.com"], "Re: Offer", "Dear Anna, confirmed. Best, Stefan"),
+            ("flag", ["4711"], "\\Answered", "add"),
+        ]
+        assert run.output == "Sent 'Re: Offer' to anna@example.com, ben@example.com; the email is marked as answered."
+    else:
+        assert mailbox == [] and run.output == "Not sent: the draft was discarded."
