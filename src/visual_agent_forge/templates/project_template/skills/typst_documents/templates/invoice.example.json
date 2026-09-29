@@ -1,0 +1,27 @@
+{
+  "lang": "de",
+  "currency": "EUR",
+  "number": "2026-017",
+  "date": "29.09.2026",
+  "due_date": "13.10.2026",
+  "sender": {
+    "name": "Anna Beispiel",
+    "address": ["Musterweg 1", "20095 Hamburg"],
+    "email": "anna@example.com",
+    "phone": "+49 40 123456",
+    "tax_id": "DE123456789",
+    "bank": {"name": "Musterbank", "iban": "DE02 1203 0000 0000 2020 51", "bic": "BYLADEM1001"}
+  },
+  "recipient": {
+    "name": "Firma Kunde GmbH",
+    "address": ["z. Hd. Herrn Meier", "Kundenstraße 7", "80331 München"],
+    "customer_id": "K-104"
+  },
+  "items": [
+    {"description": "Beratung *Projektstart*", "quantity": 6, "unit": "Std.", "price": 95},
+    {"description": "Workshop, halbtags", "quantity": 1, "price": 480},
+    {"description": "Reisekosten (pauschal)", "quantity": 1, "price": 64.5}
+  ],
+  "tax_rate": 19,
+  "notes": "Leistungszeitraum: September 2026."
+}

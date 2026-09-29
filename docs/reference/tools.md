@@ -1,12 +1,12 @@
 # Tool reference
 
-**All 40 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 41 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
-- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`ocr_image_file`](#ocr_image_file)
+- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`render_typst`](#render_typst), [`ocr_image_file`](#ocr_image_file)
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
@@ -224,6 +224,18 @@ Reads a PDF file from the session's work folder or the knowledge folder. Without
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name (e.g. 'offer.pdf') or path relative to the work or knowledge folder. |
 | `pages` | list of integer or integer or text |  |  | Pages to read, e.g. [8, 9] or '8-10'. |
+
+### `render_typst`
+
+Renders a document with Typst into the session's work folder: PDF, SVG or PNG (the extension of output_name decides). Either template + data (a template of the skill typst_documents filled from JSON: invoice, cv, letter, chart, ...) or source (Typst markup). Images or data files the document uses go into files.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `output_name` | text | yes |  | File name of the result, e.g. 'invoice-2026-017.pdf' (.pdf, .svg or .png) |
+| `template` | text |  |  | Template name from the skill typst_documents, e.g. 'invoice', or a .typ file of the work folder |
+| `data` | object |  |  | The template's data as a JSON object (see the template's example in the skill) |
+| `source` | text |  |  | Typst markup of the whole document, instead of a template |
+| `files` | list of text |  |  | Files from the work or knowledge folder the document uses, e.g. ['logo.png']; used by their plain names |
 
 ### `ocr_image_file`
 

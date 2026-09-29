@@ -153,6 +153,12 @@ class Settings(BaseSettings):
         return self.DIR / "project_keys.json"
 
     @property
+    def TYPST_PACKAGE_CACHE(self) -> Path:
+        """Typst packages (@preview/...) downloaded by render_typst, shared
+        by all projects: fetched once, then used offline."""
+        return self.DIR / "cache" / "typst-packages"
+
+    @property
     def LOG_FILE(self) -> Path:
         return self.DIR / "log" / "vaf.log"
 

@@ -51,6 +51,7 @@ dependencies = [
     "trafilatura>=2.1.0",
     "uvicorn>=0.51.0",
     "xlrd>=2.0.2",
+    "typst>=0.15",
 ]
 
 [project.urls]

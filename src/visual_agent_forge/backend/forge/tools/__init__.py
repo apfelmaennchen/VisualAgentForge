@@ -128,6 +128,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     from visual_agent_forge.backend.forge.tools.library.trafilatura_tool import (
         scrape_website,
     )
+    from visual_agent_forge.backend.forge.tools.library.typst_tool import render_typst
 
     default_tools = [
         websearch,
@@ -150,6 +151,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         route_planner,
         download_file,
         analyze_pdf_file,
+        render_typst,
         xray_search_linkedin,
         knowledge_list_structure,
         knowledge_search,

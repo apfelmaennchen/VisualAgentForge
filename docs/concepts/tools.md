@@ -37,7 +37,7 @@ Every tool with its parameters, approval rule and settings:
 | Mail (IMAP) | `imap_read_emails` (search with IMAP criteria), `imap_list_folders`, `imap_create_folder`, `imap_move_email`, `imap_set_flags`, `imap_delete_email` (these three take a list of up to 50 IDs: one call, one approval), `imap_download_attachments` |
 | Mail (SMTP) | `smtp_send_email` (with attachments from the work or knowledge folder) |
 | Spreadsheets (CSV/XLSX/ODS) | `analyze_tabular_file`, `search_tabular_file_rows`, `compare_tabular_files`, `add_tabular_column`, `append_tabular_rows`, `update_tabular_file_cell`, `batch_update_tabular_rows` |
-| Documents | `analyze_pdf_file`, `ocr_image_file`, `download_file` |
+| Documents | `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst) |
 | Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_context_window`, `knowledge_file_outline`, `knowledge_fetch_chunks` |
 | Web | `websearch`, `scrape_website`, `xray_search_linkedin`, `generic_api_request` |
 | Places | `geocode_search`, `route_planner` (OpenStreetMap) |
@@ -141,6 +141,43 @@ received mail or on a scraped page) cannot turn an agent against you:
   the project's `skills/`, VAF ships built-in skills, e.g. `vaf_help`
   (answers questions about VAF from this documentation); a project skill
   with the same name replaces it.
+
+## Documents with Typst
+
+`render_typst` creates finished documents in the session's work folder:
+PDF, SVG or PNG (one file per page), with the [Typst](https://typst.app)
+compiler built into VAF (no LaTeX, no server). The template's agent
+`document_designer` uses it with the skill `typst_documents`.
+
+- **template + data:** the model fills a template with JSON and the layout
+  is done. The template skill brings `invoice` (sums and tax computed in
+  the template), `cv`, `letter` and `chart` (bar or line, drawn without
+  packages), each with an `*.example.json` the model copies the structure
+  from. This works well with small models; Typst itself they know less
+  well.
+- **source:** Typst markup for anything else; the skill has a short cheat
+  sheet (Typst is not LaTeX and not Markdown).
+- **files:** images or data from the work or knowledge folder, found with
+  the usual file rules and used by their plain names. Typst reads only
+  inside a fresh temporary folder per call, never other project files.
+
+The skill folder holds everything a document needs, so you adapt it in
+one place:
+
+```text
+skills/typst_documents/
+├── SKILL.md
+├── templates/        # <name>.typ + <name>.example.json; _*.typ are includes (_common.typ)
+├── fonts/            # optional: your fonts (.ttf/.otf), besides Typst's and the system's
+└── packages/local/   # optional: your own packages, <name>/<version>/typst.toml,
+                      # imported as #import "@local/<name>:<version>"
+```
+
+Your own template: copy one, change it, give it an example JSON; the model
+finds it by name (the tool lists the templates when a name is wrong).
+`@preview/...` packages from [Typst Universe](https://typst.app/universe)
+are downloaded once from packages.typst.org into VAF's folder
+(`cache/typst-packages`, shared by all projects) and then work offline.
 
 ## Images and sub-agents
 

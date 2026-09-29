@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- New tool `render_typst`: documents as PDF, SVG or PNG with Typst, from a
+  template filled with JSON or from Typst markup. New template skill
+  `typst_documents` (templates `invoice`, `cv`, `letter`, `chart` with
+  examples, a Typst cheat sheet, own fonts and `@local` packages in its
+  folder) and agent `document_designer`. See [tools](concepts/tools.md#documents-with-typst).
 - New example flow *Sort the inbox* (`sort_inbox`): the folders the server
   has (tool step), `email_manager` suggests where each mail goes (task
   `sort_suggestions`, now with sender and subject per mail), you check a
