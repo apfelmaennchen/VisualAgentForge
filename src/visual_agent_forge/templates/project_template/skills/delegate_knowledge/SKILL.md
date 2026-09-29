@@ -13,7 +13,9 @@ agents: [knowledge_analyzer]
 
 **When:** "summarize the contract", "compare the two offers", "what do our
 documents say about X" across many parts. For a quick fact use
-`knowledge_search` yourself.
+`knowledge_search` yourself: in the documents' language, with words their
+text likely uses (German documents: German words, even if the question
+came in English); no fitting hit, try other words once.
 
 **How:** `run_sub_agent` with `agent: "knowledge_analyzer"`: which files or
 folder (paths as Knowledge shows them), the question or focus, and the form

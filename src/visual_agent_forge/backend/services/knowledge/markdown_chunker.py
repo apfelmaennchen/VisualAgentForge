@@ -161,7 +161,9 @@ class MarkdownChunker:
 
         def flush() -> None:
             nonlocal buffer, buffer_tokens
-            if buffer:
+            # Headings alone (one followed at once by the next) are no chunk:
+            # they are in the header_path of what follows
+            if any(b.kind != "heading" for b in buffer):
                 chunks.append({"content": "\n\n".join(b.text for b in buffer), "header_path": path})
             buffer, buffer_tokens = [], 0
 

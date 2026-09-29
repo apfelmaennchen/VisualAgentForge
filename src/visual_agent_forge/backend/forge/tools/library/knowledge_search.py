@@ -89,13 +89,15 @@ def knowledge_list_structure(
     description=(
         "Searches the project's knowledge base (hybrid: meaning + keywords). Returns "
         "matching chunks with chunk_id, file, section and a snippet. Read the text around a hit "
-        "with knowledge_fetch_context_window."
+        "with knowledge_fetch_context_window. Search in the language of the documents, with words "
+        "their text likely uses (a German document: German words, not an English translation of "
+        "the question); if no hit fits, search again with other words or synonyms."
     ),
     data_note='{hits: [{chunk_id, file, section, score, text}]}, text is the whole chunk',
 )
 def knowledge_search(
     _project: ProjectContext,
-    query: Annotated[str, Field(description="Question or search terms")],
+    query: Annotated[str, Field(description="Question or search terms, in the documents' language")],
     sub_path: Annotated[
         str | None,
         Field(default=None, description="Optional folder to search in, e.g. 'contracts/2026'"),

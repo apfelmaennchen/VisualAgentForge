@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Cleaner knowledge index: links become their text, footnote marks and
+  markup go; in PDFs running headers and footers go and bold lines become
+  headings (a Wikipedia PDF: 2 → 25 sections, no more header/footer
+  chunks at the top of every search). Agents are told to search in the
+  documents' language. **Rebuild** the index once to clean older entries.
 - Sources in the chat: under an answer that used the knowledge base, a
   chip per file it read; a click shows the file's chunks in the inspector
   with the one read marked. A sub-agent's reading counts too:

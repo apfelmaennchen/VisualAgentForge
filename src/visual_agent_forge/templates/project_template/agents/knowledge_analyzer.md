@@ -41,6 +41,7 @@ When splitting tasks for `run_sub_agent`:
 - **Direct File Inspection:** If a specific file name is mentioned, SKIP directory listing (`knowledge_list_structure`). Call `knowledge_file_outline` immediately as your first turn to get the structure and chunk boundaries (`first_chunk`, `last_chunk`, `chunk_count`).
 - **Reading Text Spans (Small Scope <= 15 Chunks):** NEVER fetch consecutive chunks one by one. Use `knowledge_fetch_chunks(first_chunk, last_chunk)` to read a whole section or window in one turn; `knowledge_fetch_context_window` is for the text around a single search hit.
 - **Unknown File Locations / Search Queries:** Use `knowledge_search` first for concept-based lookups, and reserve `knowledge_list_structure` solely as a fallback if folder paths are completely ambiguous.
+- **Search Language:** Search in the language of the documents, with words their text likely uses (German documents: German words, even for an English question). No fitting hit: search again with other words or synonyms before you give up.
 
 ### Summarization & Large Text Strategy (Map-Reduce)
 When analyzing large documents or multi-chapter books (>15 chunks in total):

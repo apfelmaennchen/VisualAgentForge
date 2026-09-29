@@ -263,13 +263,13 @@ Lists the folders of the project's knowledge base. Use it before searching to pa
 
 ### `knowledge_search`
 
-Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, section and a snippet. Read the text around a hit with knowledge_fetch_context_window.
+Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Search in the language of the documents, with words their text likely uses (a German document: German words, not an English translation of the question); if no hit fits, search again with other words or synonyms.
 
 **Data in flows:** {hits: [{chunk_id, file, section, score, text}]}, text is the whole chunk
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `query` | text | yes |  | Question or search terms |
+| `query` | text | yes |  | Question or search terms, in the documents' language |
 | `sub_path` | text |  |  | Optional folder to search in, e.g. 'contracts/2026' |
 | `limit` | integer |  | `5` | Number of results (1-20) |
 

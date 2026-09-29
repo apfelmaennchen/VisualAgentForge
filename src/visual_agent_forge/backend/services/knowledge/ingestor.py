@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge import embeddings, odf_reader, vector_index
+from visual_agent_forge.backend.services.knowledge import embeddings, markdown_cleanup, odf_reader, vector_index
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
@@ -194,24 +194,26 @@ class KnowledgeIngestor:
         if suffix == ".pdf":
             with pymupdf.open(file_path) as doc:
                 try:
-                    text_content = pymupdf_rag.to_markdown(doc, show_progress=False, ignore_images=True)
+                    # Page by page: running headers and footers are found at the page edges
+                    pages = [page["text"] for page in pymupdf_rag.to_markdown(
+                        doc, show_progress=False, ignore_images=True, page_chunks=True)]
                 except Exception as err:  # a PDF it cannot lay out still has text
                     logger.warning(f"Knowledge: {file_path.name}: no Markdown ({err}), indexing its plain text.")
-                    text_content = "\n\n".join(page.get_text() for page in doc)
-            if not text_content.strip():
-                text_content = ocr_service.extract_text_from_pdf(file_path)
-            return text_content
+                    pages = [page.get_text() for page in doc]
+            if not "".join(pages).strip():
+                return ocr_service.extract_text_from_pdf(file_path)
+            return markdown_cleanup.clean_pdf(pages)
         if suffix in (".md", ".txt"):
             return file_path.read_text(encoding="utf-8", errors="replace")
         if suffix in (".odt", ".ods", ".odp"):
-            return odf_reader.to_markdown(file_path)
+            return markdown_cleanup.clean(odf_reader.to_markdown(file_path))
         # Spreadsheets: one heading per sheet, each a Markdown table (the
         # chunker repeats its header row in every piece); slides: title as
         # heading, then text and speaker notes
         text_content = self.markitdown.convert(str(file_path)).text_content or ""
         if suffix == ".pptx":
             text_content = _slide_headings(text_content)
-        return text_content
+        return markdown_cleanup.clean(text_content)
 
     def _ingest_file(self, file_path: Path, rel_path: str, size: int, mtime: float) -> str | None:
         """Indexes one file and records the attempt; returns the error."""

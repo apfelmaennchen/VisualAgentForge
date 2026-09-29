@@ -101,6 +101,14 @@ name them).
   notes. Markdown and text files are used as they are.
   Large data tables (thousands of rows) are better read with the
   spreadsheet tools, which count and filter exactly.
+- **Cleaning:** what the search should not see goes before chunking. Links
+  become their text (a Wikipedia article printed to PDF was 29 % link
+  URLs), footnote marks like [25] and underline or strike markup go. In
+  PDFs, running headers and footers (a line at the top or bottom of at
+  least half the pages: date, URL, "page 3/10") go, and a line that is only
+  bold text becomes a heading, so articles whose headings are bold keep
+  their sections. Your own Markdown and text files stay as they are.
+  After an update, **Rebuild** once to clean documents indexed before.
 - **Chunking:** a Markdown-aware chunker splits it at headings, tables and
   paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (400,
   never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 500) and keeps the
@@ -124,6 +132,10 @@ name them).
   index records which model built it, with its vector size: vectors of
   two models cannot be compared. After changing the model, **Rebuild**
   once; until then an update or a search says so instead of mixing them.
+- **Search in the documents' language:** the keyword side only finds
+  words that are in the text, so an English query finds little in German
+  documents. `knowledge_search` tells agents so; a question in another
+  language still works through the meaning side.
 - **Searching** combines two rankings with Reciprocal Rank Fusion: the
   nearest vectors to the question (meaning) and a full-text search for its
   significant words (keywords, BM25). A folder (`sub_path`) narrows both
