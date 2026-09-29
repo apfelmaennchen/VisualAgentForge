@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- The project README has one quickstart per system (macOS / Linux,
+  Windows), a guided first run (project, Rufus, an invoice, knowledge, a
+  flow, your own agent, mail) and tips on models and `.env` secrets;
+  architecture and CLI details live in these docs.
 - Built-in agents: `rufus` and `vaf_builder` ship with VAF (like the
   built-in skills) and update with it; saving one in the inspector makes
   a project copy, ↺ resets it. Existing projects' own files count as
