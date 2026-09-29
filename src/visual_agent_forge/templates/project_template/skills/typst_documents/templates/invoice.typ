@@ -2,8 +2,13 @@
 // Data: see invoice.example.json
 #import "_common.typ": *
 
-#let sender = data.at("sender", default: (:))
-#let recipient = data.at("recipient", default: (:))
+#let sender = party(data.at("sender", default: none))
+#let recipient = party(data.at("recipient", default: none))
+#let date = data.at("date", default: short-date(today))
+#let due_days = data.at("due_days", default: none)
+#let due_date = data.at("due_date", default: if due_days != none { short-date(today + duration(days: int(due_days))) })
+// Free lines for the footer (bank, tax number) instead of the sender's fields
+#let payment_details = lines(data.at("payment_details", default: none))
 #let currency = data.at("currency", default: "EUR")
 #let items = data.at("items", default: ())
 #let tax_rate = float(data.at("tax_rate", default: 19))
@@ -22,24 +27,32 @@
     set text(size: 8pt, fill: muted)
     line(length: 100%, stroke: 0.4pt + muted)
     grid(
-      columns: (1fr, 1fr, 1fr),
+      columns: (1fr, 2fr),
       gutter: 1em,
       [
         *#field(sender, "name", default: "")* \
         #lines(field(sender, "address")).join(linebreak())
       ],
-      [
-        #if field(sender, "email") != none [#field(sender, "email") \ ]
-        #if field(sender, "phone") != none [#field(sender, "phone") \ ]
-        #if field(sender, "tax_id") != none [#label("Steuernr./USt-IdNr.", "Tax ID"): #field(sender, "tax_id")]
-      ],
-      {
-        let bank = field(sender, "bank", default: (:))
-        if field(bank, "iban") != none [
-          #field(bank, "name", default: "") \
-          IBAN: #field(bank, "iban") \
-          #if field(bank, "bic") != none [BIC: #field(bank, "bic")]
-        ]
+      if payment_details != () {
+        payment_details.join(linebreak())
+      } else {
+        grid(
+          columns: (1fr, 1fr),
+          gutter: 1em,
+          [
+            #if field(sender, "email") != none [#field(sender, "email") \ ]
+            #if field(sender, "phone") != none [#field(sender, "phone") \ ]
+            #if field(sender, "tax_id") != none [#label("Steuernr./USt-IdNr.", "Tax ID"): #field(sender, "tax_id")]
+          ],
+          {
+            let bank = field(sender, "bank", default: (:))
+            if field(bank, "iban") != none [
+              #field(bank, "name", default: "") \
+              IBAN: #field(bank, "iban") \
+              #if field(bank, "bic") != none [BIC: #field(bank, "bic")]
+            ]
+          },
+        )
       },
     )
   },
@@ -77,9 +90,9 @@
       inset: (x: 0pt, y: 3pt),
       column-gutter: 1em,
       label("Rechnungsnr.", "Invoice no."), [*#data.at("number", default: "")*],
-      label("Datum", "Date"), data.at("date", default: ""),
-      ..if data.at("due_date", default: none) != none {
-        (label("Fällig am", "Due"), data.at("due_date"))
+      label("Datum", "Date"), date,
+      ..if due_date != none {
+        (label("Fällig am", "Due"), due_date)
       },
       ..if field(recipient, "customer_id") != none {
         (label("Kundennr.", "Customer no."), field(recipient, "customer_id"))
@@ -137,10 +150,10 @@
 }
 
 #v(0.8em)
-#md(data.at("payment_terms", default: if data.at("due_date", default: none) != none {
+#md(data.at("payment_terms", default: if due_date != none {
   label(
-    "Bitte überweisen Sie den Betrag bis zum " + data.at("due_date") + " unter Angabe der Rechnungsnummer.",
-    "Please transfer the amount by " + data.at("due_date") + ", quoting the invoice number.",
+    "Bitte überweisen Sie den Betrag bis zum " + due_date + " unter Angabe der Rechnungsnummer.",
+    "Please transfer the amount by " + due_date + ", quoting the invoice number.",
   )
 } else { "" }))
 

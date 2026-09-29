@@ -2,8 +2,8 @@
 // date, subject, text. Data: see letter.example.json
 #import "_common.typ": *
 
-#let sender = data.at("sender", default: (:))
-#let recipient = data.at("recipient", default: (:))
+#let sender = party(data.at("sender", default: none))
+#let recipient = party(data.at("recipient", default: none))
 
 #show: base
 #set page(paper: "a4", margin: (top: 2cm, bottom: 2cm, left: 2.5cm, right: 2cm))
@@ -29,7 +29,7 @@
 #align(right, {
   let place = data.at("place", default: none)
   if place != none { place + ", " }
-  data.at("date", default: "")
+  data.at("date", default: long-date(today))
 })
 
 #v(0.6cm)

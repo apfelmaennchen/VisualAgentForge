@@ -20,6 +20,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.flow_ui.readable import readable
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.approval_card import Decider
 from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
@@ -91,9 +92,11 @@ def format_value(value: Any) -> tuple[str, bool]:
     return text, is_md
 
 
-def render_value(label: str, value: Any, tone: str = "slate") -> None:
+def render_value(label: str, value: Any, tone: str = "slate", readable_data: bool = False) -> None:
+    """A value in a card; `readable_data` shows data as tables and fields
+    (for a person to review) instead of JSON."""
     ui.label(label).classes("text-[10px] font-bold uppercase tracking-wider text-slate-500")
-    text, is_md = format_value(value)
+    text, is_md = (readable(value), True) if readable_data else format_value(value)
     if is_md:
         ui.markdown(text).classes(
             f"w-full text-sm text-slate-800 bg-white border border-{tone}-200 "
@@ -406,7 +409,7 @@ class HitlForm:
             if request.get("message"):
                 ui.markdown(str(request["message"])).classes("w-full text-sm text-slate-800")
             if request.get("show") is not None:
-                render_value("To review", request["show"], tone="amber")
+                render_value("To review", request["show"], tone="amber", readable_data=True)
             self.form = FormFields(request.get("form") or [])
             label = "Submit" if self.form else "Continue"
             self.button = ui.button(label, icon="send", on_click=self._submit).props(

@@ -262,16 +262,16 @@ def _text_body(message: Message) -> str:
         "INBOX or when another tool reports that a folder does not exist."
     ),
 )
-def imap_list_folders(_project: ProjectContext) -> str:
+def imap_list_folders(_project: ProjectContext) -> list[dict[str, str]]:
+    """The folders as data: a flow uses the names ({{ steps.x | map(attribute='name') }}),
+    the model sees the same list as JSON."""
     with imap_connection(_project) as imap:
         folders = _list_folders(imap)
-    if not folders:
-        return "No folders found."
-    lines = []
+    result = []
     for flags, name in folders:
-        special = [f[1:].capitalize() for f in flags & {"\\trash", "\\sent", "\\drafts", "\\junk", "\\archive"}]
-        lines.append(f"- {name}" + (f" ({', '.join(special)})" if special else ""))
-    return "Folders:\n" + "\n".join(lines)
+        special = sorted(f[1:].capitalize() for f in flags & {"\\trash", "\\sent", "\\drafts", "\\junk", "\\archive"})
+        result.append({"name": name, **({"special": ", ".join(special)} if special else {})})
+    return result
 
 
 @ollama_tool(

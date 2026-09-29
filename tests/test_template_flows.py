@@ -221,23 +221,42 @@ SUGGESTION = {
 }
 
 
-class SortAgent(BaseStepHandler):
+class Answers(BaseStepHandler):
+    """A stand-in for the model: answers per task, records what it got; a
+    callable answer sees the inputs (and may raise, like a model that
+    returns no JSON)."""
+
+    def __init__(self, **answers) -> None:
+        self.answers = answers
+        self.calls: list[tuple[str, dict]] = []
+
     async def execute(self, step, step_index, context, resolved_inputs):
-        self.inputs = resolved_inputs
-        return SUGGESTION
+        self.calls.append((step.task_id, resolved_inputs))
+        answer = self.answers[step.task_id]
+        return answer(resolved_inputs) if callable(answer) else answer
+
+
+def stand_ins(monkeypatch, **tools):
+    """Mail tools replaced by stand-ins under their real names (render_typst
+    stays real); attachments are resolved with the real path rules."""
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map
+    from visual_agent_forge.backend.services.flows.step_handlers import tool_handler
+
+    registry = {**get_all_tools_map(), **tools}
+    monkeypatch.setattr(tool_handler, "get_all_tools_map", lambda: registry)
 
 
 @pytest.fixture
-def folders_and_moves(monkeypatch):
-    from visual_agent_forge.backend.forge.tools import get_all_tools_map, ollama_tool
-    from visual_agent_forge.backend.services.flows.step_handlers import tool_handler
+def mail(monkeypatch, project):
+    from visual_agent_forge.backend.forge.tools import ollama_tool
+    from visual_agent_forge.backend.forge.tools.path_resolver import resolve_input_path
 
     done: list[tuple] = []
 
     @ollama_tool(name="imap_list_folders")
-    def imap_list_folders() -> str:
+    def imap_list_folders() -> list:
         """Test stand-in, in the real tool's format."""
-        return "Folders:\n- INBOX\n- Newsletters\n- Trash (Trash)"
+        return [{"name": "INBOX"}, {"name": "Newsletters"}, {"name": "Trash", "special": "Trash"}]
 
     @ollama_tool(name="imap_create_folder")
     def imap_create_folder(folder_name: str) -> str:
@@ -251,67 +270,19 @@ def folders_and_moves(monkeypatch):
         done.append(("move", email_ids, target_folder))
         return "Moved."
 
-    tools = {**get_all_tools_map(), "imap_list_folders": imap_list_folders,
-             "imap_create_folder": imap_create_folder, "imap_move_email": imap_move_email}
-    monkeypatch.setattr(tool_handler, "get_all_tools_map", lambda: tools)
-    return done
-
-
-@pytest.mark.parametrize("decision", ["move", "cancel"])
-def test_sort_inbox_moves_only_after_the_review(project, folders_and_moves, decision):
-    flow = load(project, "sort_inbox")
-    executor, agent = FlowExecutorService(), SortAgent()
-    executor.register_custom_handler(StepType.AGENT, agent)
-    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
-                       inputs={"search_criteria": "UNSEEN", "folders": ["Newsletters", "Invoices"]})
-
-    asyncio.run(executor.execute(run, flow, project))
-    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-    assert agent.inputs == {"search_criteria": "UNSEEN", "folders": "Newsletters, Invoices"}
-    table = run.results["overview"]["table"]
-    assert run.results["overview"]["count"] == 3
-    assert "| Invoices *(new)* | 13 |" in table and "| Newsletters | 11 |" in table  # existing: not new
-    assert "14 · Anna Miller" in table and folders_and_moves == []
-
-    review = run.steps["review"]
-    review.result, review.status = {"decision": decision, "skip": ["12"]}, StepRunStatus.COMPLETED
-    asyncio.run(executor.execute(run, flow, project))
-    assert run.status is FlowRunStatus.COMPLETED, run.error
-
-    if decision == "move":
-        # Missing folder first, then one call per folder; the skipped mail stays
-        assert folders_and_moves == [
-            ("create", "Invoices"),
-            ("move", ["11"], "Newsletters"),
-            ("move", ["13"], "Invoices"),
-        ]
-        assert "**Newsletters**: 1 mail" in run.output and "New folders: Invoices" in run.output
-    else:
-        assert folders_and_moves == [] and run.output.startswith("Nothing moved")
-
-
-@pytest.fixture
-def mail_out(monkeypatch):
-    """A stand-in smtp_send_email; render_typst stays the real one."""
-    from visual_agent_forge.backend.forge.tools import get_all_tools_map, ollama_tool
-    from visual_agent_forge.backend.services.flows.step_handlers import tool_handler
-
-    sent: list[dict] = []
-
     @ollama_tool(name="smtp_send_email", requires_approval=True)
     def smtp_send_email(_project, _session_id: str, to_addresses: list[str], subject: str, body: str,
                         attachments: list[str] | None = None) -> str:
         """Test stand-in; finds attachments with the real tool's path rules."""
-        from visual_agent_forge.backend.forge.tools.path_resolver import resolve_input_path
-
         for name in attachments or []:
-            resolve_input_path(_project, _session_id, name)  # raises like the real tool
-        sent.append({"to": to_addresses, "subject": subject, "body": body, "attachments": attachments})
+            resolve_input_path(_project, _session_id, name)
+        done.append(("send", to_addresses, subject, body, attachments))
         return "Email sent."
 
-    tools = {**get_all_tools_map(), "smtp_send_email": smtp_send_email}
-    monkeypatch.setattr(tool_handler, "get_all_tools_map", lambda: tools)
-    return sent
+    stand_ins(monkeypatch, imap_list_folders=imap_list_folders, imap_create_folder=imap_create_folder,
+              imap_move_email=imap_move_email, smtp_send_email=smtp_send_email)
+    monkeypatch.setattr(type(settings), "TYPST_PACKAGE_CACHE", property(lambda self: project.path / "cache"))
+    return done
 
 
 def start_inputs(flow, values):
@@ -321,114 +292,110 @@ def start_inputs(flow, values):
     return validate_form_values(flow.inputs, values, use_defaults=True)
 
 
+def answer_review(executor, run, flow, project, path, answer):
+    review = run.steps[path]
+    review.result, review.status = answer, StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+
+
+def no_python(project, name):
+    return "```python" not in (project.flows_dir / f"{name}.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("decision", ["move", "cancel"])
+def test_sort_inbox_moves_only_after_the_review(project, mail, decision):
+    assert no_python(project, "sort_inbox")
+    flow = load(project, "sort_inbox")
+    executor, agent = FlowExecutorService(), Answers(sort_suggestions=SUGGESTION)
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=start_inputs(flow, {"folders": ["Newsletters", "Invoices"]}))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    assert agent.calls[0][1]["folders"] == "Newsletters, Invoices" and mail == []
+    assert run.steps["review"].request["show"] == SUGGESTION  # shown as it is (readable in the UI)
+
+    answer_review(executor, run, flow, project, "review", {"decision": decision, "skip": ["12"]})
+    if decision == "move":
+        # The new folder first, then one move per folder; the skipped mail stays
+        assert mail == [("move", ["11"], "Newsletters"), ("create", "Invoices"), ("move", ["13"], "Invoices")]
+    else:
+        assert mail == []
+
+
+ITEMS = {"items": [{"description": "Beratung", "quantity": 6, "unit": "Std.", "price": 95},
+                   {"description": "Reisekosten", "quantity": 1, "price": 64.5}]}
 INVOICE_INPUTS = {
     "recipient": "Firma Kunde GmbH\nKundenstraße 7\n80331 München",
-    "items": ["Beratung; 6; 95; Std.", "Reisekosten; 1; 64,50"],
-    "number": "2026/017", "tax_rate": 19, "due_days": 14, "lang": "de",
+    "items": "6h Beratung à 95 €\nReisekosten pauschal 64,50", "number": "2026/017",
 }
 
 
-def test_write_invoice_renders_a_pdf_without_a_model(project, mail_out, monkeypatch):
+@pytest.mark.parametrize("decision", ["create", "send", "cancel"])
+def test_write_invoice(project, mail, decision):
     from pathlib import Path
 
     import pymupdf
 
-    monkeypatch.setattr(type(settings), "TYPST_PACKAGE_CACHE", property(lambda self: project.path / "cache"))
+    assert no_python(project, "write_invoice")
     flow = load(project, "write_invoice")
-    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="inv", inputs=start_inputs(flow, INVOICE_INPUTS))
-    asyncio.run(FlowExecutorService().execute(run, flow, project))  # no agent handler needed
-    assert run.status is FlowRunStatus.COMPLETED, run.error
-
-    # 570 + 64.50 = 634.50 net, 120.56 VAT, 755.06 total
-    assert run.output == "Invoice **rechnung-2026-017.pdf** created, total 755,06 EUR."
-    pdf = Path(project.workbench_dir) / "inv" / "rechnung-2026-017.pdf"
-    text = pymupdf.open(pdf)[0].get_text()
-    assert "Firma Kunde GmbH" in text and "755,06 EUR" in text and "Anna Beispiel" in text
-    assert mail_out == []  # no address: no review, no mail
-
-
-def test_write_invoice_sends_after_the_review(project, mail_out, monkeypatch):
-    monkeypatch.setattr(type(settings), "TYPST_PACKAGE_CACHE", property(lambda self: project.path / "cache"))
-    flow = load(project, "write_invoice")
+    executor, agent = FlowExecutorService(), Answers(invoice_items=ITEMS)
+    executor.register_custom_handler(StepType.AGENT, agent)
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="inv",
                        inputs=start_inputs(flow, {**INVOICE_INPUTS, "email_to": "buchhaltung@kunde.example"}))
-    executor = FlowExecutorService()
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-    assert "755,06 EUR" in run.results["build"]["summary"] and mail_out == []
+    assert agent.calls == [("invoice_items", {"text": INVOICE_INPUTS["items"]})]
+    assert "Firma Kunde GmbH" in run.steps["review"].request["message"]
 
-    review = run.steps["mail.then.review"]
-    review.result = {"decision": "send", "text": "Anbei die Rechnung."}
-    review.status = StepRunStatus.COMPLETED
-    asyncio.run(executor.execute(run, flow, project))
-    assert run.status is FlowRunStatus.COMPLETED, run.error
-    assert mail_out == [{"to": ["buchhaltung@kunde.example"], "subject": "Rechnung 2026/017",
-                         "body": "Anbei die Rechnung.", "attachments": ["rechnung-2026-017.pdf"]}]
-
-
-def test_write_invoice_names_a_bad_item_line(project):
-    flow = load(project, "write_invoice")
-    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="inv",
-                       inputs=start_inputs(flow, {**INVOICE_INPUTS, "items": ["Beratung; sechs; 95"]}))
-    asyncio.run(FlowExecutorService().execute(run, flow, project))
-    assert run.status is FlowRunStatus.FAILED and "Item line 1: 'sechs' is not a number." in run.error
-
-
-class LetterAgent(BaseStepHandler):
-    """What letter_writer would write: it can only use the record it gets;
-    Dr. Kaya's letter fails, like a model that returns no JSON."""
-
-    def __init__(self) -> None:
-        self.records: list[str] = []
-
-    async def execute(self, step, step_index, context, resolved_inputs):
-        record = resolved_inputs["contact"]
-        self.records.append(record)
-        if "Kaya" in record:
-            raise RuntimeError("no JSON in the answer")
-        name = next(line.split(": ", 1)[1] for line in record.splitlines() if line.startswith("name: "))
-        order = next((line.split(": ", 1)[1] for line in record.splitlines() if line.startswith("last_order: ")), "")
-        return {"salutation": f"Guten Tag {name},", "body": f"danke für *{order}*.\n\nWir laden Sie ein."}
+    answer_review(executor, run, flow, project, "review", {"decision": decision})
+    pdf = Path(project.workbench_dir) / "inv" / "rechnung-2026-017.pdf"
+    if decision == "cancel":
+        assert not pdf.exists() and mail == []
+        return
+    # 570 + 64.50 = 634.50 net, 120.56 VAT, 755.06 total; dates and bank from the template
+    text = pymupdf.open(pdf)[0].get_text()
+    assert "755,06 EUR" in text and "Kundenstraße 7" in text and "IBAN DE02" in text and "Fällig am" in text
+    sent = [m for m in mail if m[0] == "send"]
+    if decision == "send":
+        assert sent == [("send", ["buchhaltung@kunde.example"], "Rechnung 2026/017",
+                         "Guten Tag,\n\nanbei erhalten Sie meine Rechnung 2026/017.\n\nAnna Beispiel",
+                         ["rechnung-2026-017.pdf"])]
+    else:
+        assert sent == []
 
 
-def test_serial_letters_write_check_render_send(project, mail_out, monkeypatch):
+def letter(inputs):
+    record = inputs["contact"]
+    if "Kaya" in str(record):
+        raise RuntimeError("no JSON in the answer")
+    name = record["name"]
+    return {"recipient": name, "salutation": f"Guten Tag {name},", "body": f"danke für *{record['last_order']}*."}
+
+
+def test_serial_letters_write_check_render_send(project, mail):
     from pathlib import Path
 
     import pymupdf
 
-    monkeypatch.setattr(type(settings), "TYPST_PACKAGE_CACHE", property(lambda self: project.path / "cache"))
+    assert no_python(project, "serial_letters")
     flow = load(project, "serial_letters")
-    executor, agent = FlowExecutorService(), LetterAgent()
+    executor, agent = FlowExecutorService(), Answers(personal_letter=letter)
     executor.register_custom_handler(StepType.AGENT, agent)
-    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="letters",
-                       inputs=start_inputs(flow, {"send": True}))  # the example list, the defaults
-
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="letters", inputs=start_inputs(flow, {}))
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-    # One record per call, never the list; the e-mail address stays out of it
-    assert len(agent.records) == 4 and all(r.count("name: ") == 1 for r in agent.records)
-    assert "Schulz Gartenbau" in agent.records[0] and "@" not in agent.records[0]
-    overview = run.results["overview"]
-    assert overview["count"] == 3 and "_No letter: " in overview["text"] and "Bewässerungsanlage" in overview["text"]
+    # One row per call, never the list
+    assert len(agent.calls) == 4 and all(isinstance(c[1]["contact"], dict) for c in agent.calls)
+    assert agent.calls[0][1]["contact"]["company"] == "Schulz Gartenbau"
+    assert run.steps["review"].request["message"] == "4 letters written. Create them?"
 
-    review = run.steps["review"]
-    review.result, review.status = {"decision": "create", "skip": ["4"]}, StepRunStatus.COMPLETED
-    asyncio.run(executor.execute(run, flow, project))
-    assert run.status is FlowRunStatus.COMPLETED, run.error
-
+    answer_review(executor, run, flow, project, "review", {"decision": "send", "skip": ["4"]})
     folder = Path(project.workbench_dir) / "letters"
-    pdfs = sorted(p.name for p in folder.rglob("*.pdf"))  # one subfolder per loop pass
-    assert pdfs == ["brief-01-frau-petra-schulz.pdf", "brief-02-herr-jonas-weber.pdf"]  # Kaya failed, Nowak skipped
-    text = pymupdf.open(next(folder.rglob(pdfs[0])))[0].get_text()
-    assert "Schulz Gartenbau" in text and "Lindenallee 4" in text and "Bewässerungsanlage" in text
-    # Mail only where the list has an address (Weber has none)
-    assert [(m["to"], m["attachments"]) for m in mail_out] == [(["petra.schulz@example.com"], ["brief-01-frau-petra-schulz.pdf"])]
-    assert run.output.startswith("2 of 4 letters created: Frau Petra Schulz, Herr Jonas Weber.")
-
-
-def test_serial_letters_refuse_files_outside_knowledge(project):
-    flow = load(project, "serial_letters")
-    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="letters",
-                       inputs=start_inputs(flow, {"contacts": "../.env"}))
-    asyncio.run(FlowExecutorService().execute(run, flow, project))
-    assert run.status is FlowRunStatus.FAILED and "is not a file in knowledge/" in run.error
+    pdfs = sorted(p.name for p in folder.rglob("*.pdf"))
+    assert pdfs == ["brief-1.pdf", "brief-2.pdf"]  # Kaya (3) failed, Nowak (4) left out
+    text = pymupdf.open(next(folder.rglob("brief-1.pdf")))[0].get_text()
+    assert "Schulz Gartenbau" in text and "22301 Hamburg" in text and "Bewässerungsanlage" in text
+    # Mail only where the list has an address (Weber has none); the PDF found as attachment
+    assert [(m[1], m[4]) for m in mail if m[0] == "send"] == [(["petra.schulz@example.com"], ["brief-1.pdf"])]

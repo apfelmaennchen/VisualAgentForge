@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -292,7 +293,8 @@ def _sheet_info(table: Table) -> str:
     description=(
         "Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. "
         "Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. "
-        "With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call)."
+        "With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call). "
+        "records=true returns the rows as a JSON list of objects (for flows)."
     ),
 )
 def analyze_tabular_file(
@@ -310,7 +312,11 @@ def analyze_tabular_file(
     delimiter: DelimiterArg = None,
     encoding: EncodingArg = None,
     sheet: SheetArg = None,
-) -> str:
+    records: Annotated[
+        bool,
+        Field(default=False, description="Return the rows as a list of objects {column: value, '_row': n} instead of a text table"),
+    ] = False,
+) -> str | dict[str, Any]:
     table = _open(_project, _session_id, file_path, encoding=encoding, delimiter=delimiter, sheet=sheet)
     df = table.df
     total_rows = len(df)
@@ -329,7 +335,7 @@ def analyze_tabular_file(
             raise ValueError(f"None of the columns {requested} exist. Columns: {', '.join(df.columns)}.")
 
     view = df[selected]
-    explicit = rows is not None or columns is not None
+    explicit = rows is not None or columns is not None or records
     if rows is not None:
         view = view.iloc[parse_rows(rows, total_rows)]
     limit = MAX_FETCH_ROWS if explicit else DEFAULT_PREVIEW_ROWS
@@ -340,6 +346,18 @@ def analyze_tabular_file(
             note = f"\nOutput limited to {limit} rows; request further rows in chunks (e.g. rows='{limit}-{2 * limit - 1}')."
     if unknown:
         note += f"\nUnknown columns ignored: {', '.join(unknown)}."
+    if records:
+        # Data for a flow: a loop goes over 'rows'; empty cells are ""
+        values = json.loads(view.to_json(orient="records", date_format="iso", force_ascii=False))
+        return {
+            "file": table.path.name,
+            "total_rows": total_rows,
+            "rows": [
+                {"_row": int(index), **{k: ("" if v is None else v) for k, v in record.items()}}
+                for index, record in zip(view.index, values)
+            ],
+            "note": note.strip(),
+        }
     table_text = view.to_string(index=True) if len(view) else "(no rows)"
 
     if explicit:

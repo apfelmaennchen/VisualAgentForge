@@ -163,16 +163,20 @@ the same every time, no tokens. The inputs are the tool's arguments.
   template (known only at run time) gives a warning. The example flow
   *Answer an email* (`answer_email`) shows it: an agent drafts, a person
   edits the draft in a review step, then `smtp_send_email` with
-  `approve: true` and `imap_set_flags` run as tool steps. *Sort the
-  inbox* (`sort_inbox`) adds loops over tool steps: the agent suggests
-  folders as data, a script shows them as a table for the review, then
-  missing folders are created and one `imap_move_email` runs per folder.
-  *Write an invoice* (`write_invoice`) needs no model at all: a script,
-  `render_typst` as a tool step, and an optional review before sending.
-  *Personal serial letters* (`serial_letters`) lets the model write one
-  text per contact of a list (a CRM export in `knowledge/`), from that
-  contact's record only; you check all drafts on one page, then a loop
-  renders a PDF per letter and optionally mails it.
+  `approve: true` and `imap_set_flags` run as tool steps. These examples
+  need no code at all:
+  - *Sort the inbox* (`sort_inbox`): the agent suggests folders as data,
+    the review shows them as tables, then a loop per folder creates it if
+    it is new and moves the mails.
+  - *Write an invoice* (`write_invoice`): a small agent turns free item
+    lines ("6h Beratung à 95 €") into data, you check the table,
+    `render_typst` makes the PDF (the template adds dates, sums and VAT),
+    optionally mailed.
+  - *Personal serial letters* (`serial_letters`): `analyze_tabular_file`
+    with `records: true` reads a contact list (a CRM export in
+    `knowledge/`), the model writes one text per contact from that row
+    only, you check all drafts on one page, then a loop renders a PDF per
+    letter and optionally mails it.
 - **Not every tool:** tools that only help a model think are not for tool
   steps: `load_skill_profile`, `load_skill_resource` (use an agent step
   whose agent has the skill) and `run_sub_agent` (use an agent step). The
@@ -232,6 +236,20 @@ A value that is only one expression keeps its type: `"{{ steps.topics }}"`
 is a list, not the text of a list. Unknown names are errors (no silent empty
 strings), and the consistency check finds most of them before a run starts.
 
+Small glue needs no script; Jinja's filters and tests do it (the example
+flows use these):
+
+| For | Write |
+|---|---|
+| one field of every item | `{{ group.emails \| map(attribute='email_id') \| list }}` |
+| leave out what the reviewer named | `... \| reject('in', steps.review.skip) \| list` |
+| a name among the folders | `group.target_folder not in (steps.existing \| map(attribute='name') \| list)` |
+| a loop over two lists side by side | `over: "{{ range(steps.drafts \| length) \| list }}"`, then `steps.drafts[i]`, `steps.contacts.rows[i]` |
+| an optional field | `steps.drafts[i].get('body')` |
+| text by language | `{{ 'Rechnung' if inputs.lang == 'de' else 'Invoice' }}` |
+| a safe file name | `{{ inputs.number \| replace('/', '-') }}` |
+| the first line of a text | `{{ inputs.sender.splitlines()[0] }}` |
+
 ## Inputs
 
 A flow can **declare its inputs**. Then the run view shows a typed start
@@ -275,6 +293,10 @@ view (also for runs started with `vaf`). The form uses the same field types
 as inputs; defaults may be templates, e.g. `default: "{{ steps.draft }}"` to
 let the reviewer edit a draft. A `hitl` step without `form` is a simple
 *Continue* gate.
+
+`show` takes text or data. Data is shown readable, no formatting script
+needed: a list of short records as a table, records with longer texts
+(e.g. letter drafts) one after another, nested lists as tables inside them.
 
 ## The result (`output`)
 

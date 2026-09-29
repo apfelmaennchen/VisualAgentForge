@@ -173,10 +173,12 @@ skills/typst_documents/
                       # imported as #import "@local/<name>:<version>"
 ```
 
-The example flow *Write an invoice* (`write_invoice`) uses the template
-without a model: a script parses the item lines and adds dates and your
-details (`SENDER` in its script), a tool step renders the PDF, and with an
-address you check the mail before `smtp_send_email` sends it.
+The templates take what a flow has at hand, without a script: sender and
+recipient as text lines (name first, then the address) or as a row of a
+contact list (columns like name/company/street/zip/city, German ones too),
+`due_days` instead of a due date (today's date is the default), and
+`payment_details` as free footer lines. The example flows *Write an
+invoice* and *Personal serial letters* use them this way.
 
 **Preview:** a chat answer that created documents shows them as chips
 under the answer; a click opens the document in the inspector (PDF page by

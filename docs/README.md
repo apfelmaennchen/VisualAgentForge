@@ -35,6 +35,15 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Example flows without code: *Write an invoice*, *Personal serial
+  letters* and *Sort the inbox* have no Python left (others at most ~10
+  lines). What made it possible: `analyze_tabular_file` with
+  `records: true` (rows as data), `imap_list_folders` returns data, review
+  steps show data as tables, the Typst templates take text lines or table
+  rows and compute dates, Jinja filters for the glue (see
+  [flows](concepts/flows.md#templates)). New agent `data_extractor` and task
+  `invoice_items` (free item lines to data); `personal_letter` also returns
+  the recipient's name. Your details are flow input defaults now, not code.
 - New example flow *Personal serial letters* (`serial_letters`): contacts
   from a CSV or Excel file (German column names work too), agent
   `letter_writer` with the task `personal_letter` writes each text from one
@@ -48,7 +57,7 @@ Newest first. Details are in the pages above and in the git log.
 - New example flow *Write an invoice* (`write_invoice`): item lines in, PDF
   out, without a model (script, `render_typst` tool step with the
   template `invoice`); with an address, a review and then the mail with
-  the PDF attached. Put your details into `SENDER` in its script.
+  the PDF attached.
 - New tool `render_typst`: documents as PDF, SVG or PNG with Typst, from a
   template filled with JSON or from Typst markup. New template skill
   `typst_documents` (templates `invoice`, `cv`, `letter`, `chart` with

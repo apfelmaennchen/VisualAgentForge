@@ -146,3 +146,15 @@ def test_path_rules_apply(files):
 def test_non_text_values_in_text_columns(files):
     run_tool(batch_update_tabular_rows, files.project, file_path="kunden.csv", updates=[{"row_index": 0, "PLZ": 99999, "Notiz": True}])
     assert "Müller;99999;1,50;true" in own(files, "kunden.csv").read_bytes().decode("cp1252")
+
+
+def test_records_for_flows(files):
+    """records=true: the rows as data a flow loops over (row numbers kept, empty cells "")."""
+    from visual_agent_forge.backend.forge.tools.tool_executor import ToolResult
+
+    result = run_tool(analyze_tabular_file, files.project, file_path="kunden.csv", records=True, rows="0-1")
+    assert not result.is_error, result
+    data = result.data
+    assert data["total_rows"] >= 2 and [r["_row"] for r in data["rows"]] == [0, 1]
+    assert set(data["rows"][0]) >= {"_row", "Name", "PLZ"}
+    assert isinstance(ToolResult.from_tool_output(data).data, dict)

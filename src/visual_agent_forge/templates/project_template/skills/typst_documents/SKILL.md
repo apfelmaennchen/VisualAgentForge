@@ -35,6 +35,9 @@ Notes for all templates:
 - Text fields (`body`, `summary`, `points`, `description`, `notes`) may use
   `*bold*` and `_italic_`; a blank line (`\n\n`) starts a new paragraph.
 - `address` is a list of lines: `["Musterweg 1", "20095 Hamburg"]`.
+  `sender` and `recipient` may also be plain text lines, name first:
+  `"Anna Beispiel\nMusterweg 1\n20095 Hamburg"`.
+- Dates: leave out `date` for today; `due_days: 14` instead of `due_date`.
 - Invoice: give `price` per unit and `quantity` as numbers; the template
   computes line totals, tax and total itself. `tax_rate: 0` plus a
   `tax_note` for invoices without VAT.

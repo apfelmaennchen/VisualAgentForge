@@ -43,6 +43,51 @@
   if lang == "de" { text.replace(".", ",") } else { text }
 }
 
+// Dates: today's by default, written the way the language does
+#let today = datetime.today()
+#let months-de = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
+                  "September", "Oktober", "November", "Dezember")
+#let long-date(d) = if lang == "de" { str(d.day()) + ". " + months-de.at(d.month() - 1) + " " + str(d.year()) } else { d.display("[month repr:long] [day], [year]") }
+#let short-date(d) = if lang == "de" { d.display("[day].[month].[year]") } else { d.display("[year]-[month]-[day]") }
+
+// The first value of a record under one of these column names (any case)
+#let pick(record, names) = {
+  for (key, value) in record {
+    if lower(str(key)) in names and value != none and str(value) != "" { return str(value) }
+  }
+  none
+}
+
+// A sender or recipient: text lines (name first, then the address), a dict
+// with name and address, or a record from a table (a CRM export) with
+// columns like name/company/street/zip/city, also in German
+#let party(value) = {
+  if value == none { return (name: "", address: ()) }
+  if type(value) == str {
+    let rows = value.split("\n").map(l => l.trim()).filter(l => l != "")
+    return (name: rows.at(0, default: ""), address: rows.slice(calc.min(1, rows.len())))
+  }
+  let zip-names = ("zip", "plz", "postleitzahl", "postcode", "postal code")
+  let city-names = ("city", "ort", "stadt", "town")
+  if "address" in value and (type(value.address) == array or (pick(value, zip-names) == none and pick(value, city-names) == none)) {
+    // Already name + address lines (e.g. the examples)
+    return value + (name: value.at("name", default: ""), address: lines(value.address))
+  }
+  let name = pick(value, ("name", "kontakt", "ansprechpartner", "contact", "full name"))
+  let company = pick(value, ("company", "firma", "unternehmen", "organisation", "organization"))
+  let street = pick(value, ("street", "straße", "strasse", "adresse", "address"))
+  let zip = pick(value, zip-names)
+  let city = pick(value, city-names)
+  let address = ()
+  if name != none and company != none { address.push(company) }
+  if street != none { address.push(street) }
+  let parts = (zip, city).filter(x => x != none)
+  let place = if parts.len() > 0 { parts.join(" ") } else { "" }
+  if place != "" { address.push(place) }
+  (name: if name != none { name } else if company != none { company } else { "" }, address: address,
+   email: pick(value, ("email", "e-mail", "mail")))
+}
+
 #let accent = rgb(data.at("accent", default: "#1f4e79"))
 #let muted = rgb("#666666")
 

@@ -188,7 +188,8 @@ def test_unknown_folder_is_a_clear_error(workbench, imap):
 
 def test_list_folders_shows_special_use(workbench, imap):
     result = run_tool(imap_list_folders, workbench.project)
-    assert "- Papierkorb (Trash)" in result and "- Gelöschte Elemente" in result
+    assert {"name": "Papierkorb", "special": "Trash"} in result.data
+    assert "Gelöschte Elemente" in [f["name"] for f in result.data]
 
 
 def test_download_attachments_into_session_without_overwriting(workbench, imap):

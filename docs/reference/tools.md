@@ -111,7 +111,7 @@ Sends an email to one or more recipients, as plain text or HTML, optionally with
 
 ### `analyze_tabular_file`
 
-Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call).
+Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call). records=true returns the rows as a JSON list of objects (for flows).
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -121,6 +121,7 @@ Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder.
 | `delimiter` | text |  |  | CSV delimiter (',', ';', '\t', '\|'); detected if omitted |
 | `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
 | `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
+| `records` | true/false |  | `False` | Return the rows as a list of objects {column: value, '_row': n} instead of a text table |
 
 ### `add_tabular_column`
 

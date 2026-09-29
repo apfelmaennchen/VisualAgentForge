@@ -9,13 +9,16 @@ output_format: "json"
 output_schema:
   type: "object"
   properties:
+    recipient:
+      type: "string"
+      description: "The contact's name as in the record (for your check)"
     salutation:
       type: "string"
       description: "e.g. 'Sehr geehrte Frau Schulz,' or 'Dear Dr. Kaya,'"
     body:
       type: "string"
       description: "The text: two or three paragraphs separated by a blank line; *bold* allowed; no sign-off"
-  required: ["salutation", "body"]
+  required: ["recipient", "salutation", "body"]
 ---
 Write a letter in the language `{{ lang }}` (de = German, formal "Sie").
 

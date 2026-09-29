@@ -131,22 +131,13 @@ import datetime
 
 
 def next_weekend():
-    """The coming Saturday and Sunday (today, if it is Saturday)."""
     today = datetime.date.today()
     saturday = today + datetime.timedelta(days=(5 - today.weekday()) % 7)
     return {"saturday": saturday.isoformat(), "sunday": (saturday + datetime.timedelta(days=1)).isoformat()}
 
 
 def pick(ranked, choice):
-    """The checked record of the chosen place; a place typed in by hand
-    that was not checked gets neutral values."""
-    wanted = str(choice or "").strip().lower()
-    for option in ranked or []:
-        if str(option.get("destination", "")).strip().lower() == wanted:
-            break
-    else:
-        option = {"destination": str(choice).strip(), "weather": "not checked", "rain_probability": 0}
-    minutes = option.get("travel_minutes")
-    travel = f"about {minutes:.0f} minutes" if isinstance(minutes, (int, float)) else "not checked"
-    return {**option, "travel": travel}
+    """The chosen place's record (case does not matter), else the best one."""
+    chosen = [o for o in ranked if o["destination"].lower() == str(choice).strip().lower()] or ranked
+    return {**chosen[0], "travel": f"about {chosen[0].get('travel_minutes', 0):.0f} minutes"}
 ```

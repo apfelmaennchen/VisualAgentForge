@@ -142,3 +142,35 @@ def test_path_rules_apply_to_files_and_templates(workbench):
     assert not (child / "x.pdf").exists()
     # A readable file of the session tree is fine
     assert not run_tool(render_typst, workbench.project, source='#read("c.txt")', files=["c.txt"], output_name="ok.pdf").is_error
+
+
+def test_templates_take_text_lines_records_and_compute_dates(project):
+    """What a flow passes without a script: form text, a table row, due_days."""
+    import datetime
+
+    import pymupdf
+
+    invoice = {
+        "lang": "de", "number": "7", "tax_rate": 19, "due_days": 14,
+        "sender": "Anna Beispiel\nMusterweg 1\n20095 Hamburg",
+        "recipient": "Firma Kunde GmbH\nKundenstraße 7\n80331 München",
+        "payment_details": "IBAN DE02 1203 0000 0000 2020 51\nSteuernr. 12/345/67890",
+        "items": [{"description": "Beratung", "quantity": 2, "price": 100}],
+    }
+    assert not render(project, template="invoice", data=invoice, output_name="i.pdf").is_error
+    text = pymupdf.open(out(project, "i.pdf"))[0].get_text()
+    due = (datetime.date.today() + datetime.timedelta(days=14)).strftime("%d.%m.%Y")
+    assert datetime.date.today().strftime("%d.%m.%Y") in text and due in text
+    assert "Kundenstraße 7" in text and "Steuernr. 12/345/67890" in text and "238,00 EUR" in text
+
+    # A row of a CRM export, German column names, a number as postcode
+    record = {"_row": 0, "Ansprechpartner": "Frau Petra Schulz", "Firma": "Schulz Gartenbau",
+              "Straße": "Lindenallee 4", "PLZ": 22301, "Ort": "Hamburg", "E-Mail": "p@example.com"}
+    letter = {"lang": "de", "sender": "Anna Beispiel\nMusterweg 1\n20095 Hamburg", "recipient": record,
+              "subject": "Einladung", "salutation": "Sehr geehrte Frau Schulz,", "body": "Text."}
+    assert not render(project, template="letter", data=letter, output_name="l.pdf").is_error
+    text = pymupdf.open(out(project, "l.pdf"))[0].get_text()
+    lines = [line.strip() for line in text.splitlines()]
+    window = lines[lines.index("Frau Petra Schulz"):][:4]
+    assert window == ["Frau Petra Schulz", "Schulz Gartenbau", "Lindenallee 4", "22301 Hamburg"]
+    assert "September" in text or "Oktober" in text or str(datetime.date.today().year) in text
