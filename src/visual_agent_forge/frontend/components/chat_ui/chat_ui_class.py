@@ -29,6 +29,8 @@ from visual_agent_forge.schemas.sessions import SESSION_NAME
 
 # The messages' height: the rest of the column is the top bar and the input bar
 FEED_HEIGHT = "h-[calc(100vh-200px)]"
+# Seconds between two draws of a streaming job (a chunk arrives far more often)
+STREAM_DRAW_INTERVAL = 0.2
 
 
 class ChatUI:
@@ -91,6 +93,7 @@ class ChatUI:
         self.chat_container: ui.column | None = None
         self.live_stream_container: ui.column | None = None
         self._feed_container: ui.column | None = None
+        self._drawn_history: tuple | None = None  # _history_key of what the feed shows
         self.input_field: ui.input | None = None
         self.send_button: ui.button | None = None
         self.reset_button: ui.button | None = None
@@ -182,8 +185,15 @@ class ChatUI:
                 status,
             )
 
-            # When the store pushes an update (job_state is set), force an immediate redraw
-            force = job_state is not None or len(args) > 0 or kwargs.get("force", False)
+            # Streamed chunks arrive many times a second; drawing each one
+            # floods the browser (and a busy machine loses the connection).
+            # The timer draws them at its pace; only a job's end (answer,
+            # stop, failure) is drawn at once, before the store drops the job.
+            force = kwargs.get("force", False) or (
+                job_state is not None
+                and session_id == self.session_id
+                and (job_state.status != "running" or bool(job_state.final_answer))
+            )
 
             if force or self._last_cache_key != cache_key:
                 self._last_cache_key = cache_key
@@ -235,10 +245,15 @@ class ChatUI:
             self.agent_select.set_value(slug)
         self._emit_edit_agent()
 
-    def _scroll_to_bottom(self) -> None:
-        if self._feed_container and self._feed_container._is_safe_to_interact():
-            self._feed_container.run_method(
-                "scrollTo", {"top": 999999, "behavior": "instant"}
+    def _scroll_to_bottom(self, follow: bool = False) -> None:
+        """`follow`: only if the feed is already at the bottom, so a user
+        who scrolled up to read an earlier step stays there while it streams."""
+        feed = self._feed_container
+        if feed and feed._is_safe_to_interact():
+            near = "el.scrollHeight - el.scrollTop - el.clientHeight < 150" if follow else "true"
+            feed.client.run_javascript(
+                f"const el = getHtmlElement({feed.id}); "
+                f"if (el && {near}) el.scrollTo({{top: el.scrollHeight, behavior: 'instant'}});"
             )
 
     # --- WORKBENCH ACTIONS ---
@@ -397,20 +412,36 @@ class ChatUI:
             ):
                 elem.set_enabled(state)
 
+    def _history_key(self, job_is_live: bool) -> tuple:
+        """What the drawn history depends on: unchanged, a redraw would only
+        throw away what the user opened (and make the feed jump)."""
+        return (
+            self.session_id,
+            job_is_live,
+            tuple(
+                (m.get("role"), m.get("status"), m.get("content"), len(m.get("turn_sequence") or []))
+                for m in self.messages
+            ),
+        )
+
     def _render_messages(self) -> None:
         if not self.chat_container or not self.chat_container._is_safe_to_interact():
             return
 
+        # A running turn saves its steps as they happen; while its job is
+        # shown live below, the saved copy would show them twice
+        # (also while a stopped job's live area waits for its closed turn)
+        active_job = self.job_store.get_active_job_for_session(self.session_id)
+        job_is_live = (
+            active_job is not None and active_job.status == "running"
+        ) or self._live_job_id is not None
+        key = self._history_key(job_is_live)
+        if key == self._drawn_history:
+            return
+        self._drawn_history = key
+
         with self.chat_container:
             self.chat_container.clear()
-
-            # A running turn saves its steps as they happen; while its job is
-            # shown live below, the saved copy would show them twice
-            # (also while a stopped job's live area waits for its closed turn)
-            active_job = self.job_store.get_active_job_for_session(self.session_id)
-            job_is_live = (
-                active_job is not None and active_job.status == "running"
-            ) or self._live_job_id is not None
 
             # Render DB history (past turns, and running ones of other processes)
             for msg in self.messages:
@@ -610,7 +641,7 @@ class ChatUI:
             return
         # The store keeps the answer apart from the steps (it arrives with the stop event)
         self._live_view.update(active_job.steps, answer=active_job.final_answer or None)
-        self._scroll_to_bottom()
+        self._scroll_to_bottom(follow=True)
 
     async def _load_task(self) -> None:
         # Imported here: the dialog uses the flow form widgets, which import the chat's step rendering
@@ -775,6 +806,7 @@ class ChatUI:
 
     def render(self) -> None:
         self._client = ui.context.client
+        self._drawn_history = None  # new containers: nothing drawn yet
         if not self._subscribed:
             self.job_store.subscribe(self._poll_store_state)
             bus.on(DEFINITIONS_CHANGED, self._on_definitions_changed)
@@ -782,7 +814,7 @@ class ChatUI:
             self._client.on_delete(self.dispose)
 
         # Polling timer so live events are rendered smoothly on the main thread
-        ui.timer(0.1, self._poll_store_state)
+        ui.timer(STREAM_DRAW_INTERVAL, self._poll_store_state)
         # Jobs started elsewhere in this session (flow steps)
         ui.timer(2.0, self._follow_running_job)
 

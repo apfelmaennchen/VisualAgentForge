@@ -88,6 +88,11 @@ class FlowEditor:
         self._pending_source: str | None = None
         self._source_error: str | None = None
         self._open: dict[str, bool] = {}  # step id -> card expanded
+        # Fields of the current cards by document path, and the one to focus
+        # after the next rebuild: a rename rebuilds all cards, which would
+        # otherwise drop the cursor the user just moved with TAB or ENTER
+        self._fields: dict[tuple, ui.input] = {}
+        self._refocus: tuple | None = None
 
         self.cards_box: ui.column | None = None
         self.dirty_badge: ui.label | None = None
@@ -234,11 +239,15 @@ class FlowEditor:
         self.cards_box.clear()
         self._error_labels = {}
         self._code_editors = {}
+        self._fields = {}
         with self.cards_box:
             self._render_header()
             steps = self.doc.get(["steps"]) or []
             self._render_step_list(steps if isinstance(steps, list) else [], ())
         self._show_errors()
+        target, self._refocus = self._fields.get(self._refocus), None
+        if target is not None:
+            target.run_method("focus")
 
     def _render_header(self) -> None:
         with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
@@ -300,7 +309,10 @@ class FlowEditor:
         expansion = ui.expansion(value=self._open.get(step_id, False)).classes(
             "w-full border border-slate-200 rounded-lg bg-white shadow-xs text-xs"
         ).props("dense header-class='px-2 py-1'")
-        expansion.on_value_change(lambda e, sid=step_id: self._open.__setitem__(sid, e.value))
+        # The id is looked up when the card is toggled: it may have been renamed since
+        expansion.on_value_change(
+            lambda e, b=base: self._open.__setitem__(str(self.doc.get(b + ["id"])), e.value)
+        )
 
         with expansion.add_slot("header"):
             with ui.row().classes("w-full items-center gap-2 no-wrap min-w-0"):
@@ -326,7 +338,8 @@ class FlowEditor:
             with ui.column().classes("w-full gap-2 p-2 border-t border-slate-100"):
                 with ui.row().classes("w-full gap-2 no-wrap"):
                     self._text_field(
-                        base + ["id"], "Step id", classes="w-1/3", on_blur_only=True
+                        base + ["id"], "Step id", classes="w-1/3", on_blur_only=True,
+                        tab_to=base + ["name"],
                     ).tooltip(FIELD_HINTS["id"])
                     self._text_field(base + ["name"], "Display name", classes="flex-1").tooltip(
                         FIELD_HINTS["name"]
@@ -550,15 +563,32 @@ class FlowEditor:
     # --- field widgets -------------------------------------------------------
 
     def _text_field(
-        self, path: list, label: str | None, classes: str = "", on_blur_only: bool = False
+        self, path: list, label: str | None, classes: str = "", on_blur_only: bool = False,
+        tab_to: list | None = None,
     ) -> ui.input:
+        """`on_blur_only`: applied on leaving the field or ENTER, not per key
+        (ids are references for other steps; only complete edits count).
+        Applying rebuilds the cards; the cursor then goes back to where the
+        user sent it: `tab_to` after TAB, the same field after ENTER."""
         value = self.doc.get(path)
         field = ui.input(label=label, value="" if value is None else str(value)).props(
             "dense outlined"
         ).classes(f"text-xs {classes}")
+        self._fields[tuple(path)] = field
         if on_blur_only:
-            # ids are references for other steps; only apply complete edits
-            field.on("blur", lambda e, p=path, f=field: self._set_structural(p, f.value or None))
+            def apply(focus: list | None = None, p: list = path, f: ui.input = field) -> None:
+                current = self.doc.get(p)
+                if (f.value or None) == (None if current is None else str(current)):
+                    self._refocus = None  # only passing through: the cursor moves on by itself
+                    return
+                self._refocus = tuple(focus) if focus else None
+                self._set_structural(p, f.value or None)
+
+            field.on("keydown.enter", lambda e: apply(path))
+            if tab_to:
+                field.on("keydown.tab", lambda e: None if e.args.get("shiftKey") else setattr(
+                    self, "_refocus", tuple(tab_to)), args=["shiftKey"])
+            field.on("blur", lambda e: apply(self._refocus))
         else:
             field.on_value_change(lambda e, p=path: self._set(p, e.value))
         return field
@@ -769,6 +799,11 @@ class FlowEditor:
     def _set_structural(self, path: list, value: Any) -> None:
         if not self._can_edit():
             return
+        if path and path[-1] == "id":
+            # A renamed step keeps its card open (the state is kept by id)
+            old = str(self.doc.get(path))
+            if old in self._open and value is not None:
+                self._open[str(value)] = self._open.pop(old)
         if value is None:
             self.doc.delete(path)
         else:

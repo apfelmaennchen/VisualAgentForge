@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Calmer UI while a model runs: the chat draws a streaming job at most
+  five times a second and no longer redraws the history for every chunk;
+  a step you open (e.g. a tool call) stays open, and the feed only follows
+  the stream while you are at its bottom. A busy machine no longer
+  reloads the page (the browser may be away 15 s). In the flow editor a
+  renamed step keeps its card open and TAB / ENTER keep the cursor.
 - English first: the example flows, the Typst templates and their
   examples, and the sample contact list default to English; German stays
   one choice away (*Language* `de`, `"lang": "de"`).

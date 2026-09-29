@@ -488,7 +488,17 @@ async def main_dashboard():
     await switch_view(last_view if usable else FIRST_VIEW)
 
 
-ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")
+# NiceGUI reloads a page whose connection was gone longer than this. While
+# a local model keeps the machine busy the browser can miss a few seconds;
+# the default (3 s) then reloads the page in the middle of a run.
+RECONNECT_TIMEOUT = 15.0
+
+ui.run_with(
+    app,
+    title="Visual Agent Forge",
+    storage_secret="visual_agent_forge_secret_key",
+    reconnect_timeout=RECONNECT_TIMEOUT,
+)
 
 if __name__ in {"__main__", "__mp_main__"}:
     import uvicorn
