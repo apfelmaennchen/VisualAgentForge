@@ -113,9 +113,3 @@ def test_builtin_agents_and_project_copies(project):
         "agent_id": "writer", "content": (project.agents_dir / "writer.md").read_text(encoding="utf-8"),
         "builtin": False, "overridden": False}
     assert client.get("/agents/nobody/file").status_code == 404
-
-
-def test_delegating_agents_learn_the_project_agents(project):
-    lines = agent_loader.delegates(project.path, exclude="rufus")
-    assert lines[0] == "- `writer`: You write."  # the first line of its prompt; itself and vaf_builder left out
-    assert all("vaf_builder" not in line and "`rufus`" not in line for line in lines)

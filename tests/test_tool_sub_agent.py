@@ -15,6 +15,10 @@ def sub(workbench, monkeypatch):
     project.agents_dir.mkdir(parents=True, exist_ok=True)
     (project.agents_dir / "image_analyzer.md").write_text("---\nname: image_analyzer\nmodel: m\n---\nLook.\n")
     (project.agents_dir / "default_agent.md").write_text("---\nname: default_agent\nmodel: m\n---\nHelp.\n")
+    # Delegation needs a skill naming the agent
+    skill = project.skills_dir / "delegate_test"
+    skill.mkdir(parents=True, exist_ok=True)
+    (skill / "SKILL.md").write_text("---\nname: delegate_test\nagents: [image_analyzer, default_agent]\n---\nWhen and how.\n")
     (workbench.root / "s1" / "child" / "photo.png").write_bytes(b"\x89PNG fake")
     (workbench.root / "s2" / "foreign.png").write_bytes(b"\x89PNG fake")
     jobs = []
@@ -41,25 +45,40 @@ def test_runs_in_a_sub_session_with_resolved_images(sub):
     assert job.images[1] == "A" * 200  # data URI prefix removed for Ollama
 
 
-def test_default_agent_is_an_agent_not_a_model(sub):
+def test_no_delegation_without_a_skill(sub):
+    """run_sub_agent runs only agents a skill of the caller names; the error
+    says which ones the caller's skills cover."""
     workbench, jobs = sub
-    run_tool(run_sub_agent, workbench.project, prompt="Hi")
-    assert jobs[0].agent_id == "default_agent"
+    run_tool(run_sub_agent, workbench.project, prompt="Hi", agent="default_agent")
+    assert jobs[-1].agent_id == "default_agent"
+
+    invented = run_tool(run_sub_agent, workbench.project, prompt="Hi", agent="weather_agent")
+    assert invented.is_error and "No skill of yours covers the agent 'weather_agent'" in invented
+    assert "default_agent (skill delegate_test), image_analyzer (skill delegate_test)" in invented
+
+    from visual_agent_forge.backend.forge.tools import ToolExecutor
+
+    # The agent's own skills decide (the factory passes them as _allowed_skills)
+    executor = ToolExecutor([run_sub_agent], context={
+        "_project": workbench.project, "_session_id": "s1/child", "_allowed_skills": ["other_skill"]})
+    refused = executor.execute("run_sub_agent", {"prompt": "Hi", "agent": "image_analyzer"})
+    assert refused.is_error and "None of your skills hands work to a sub-agent" in refused
+    assert len(jobs) == 1
 
 
 @pytest.mark.parametrize("image", ["../../s2/foreign.png", "{outside}/secret.txt", "/etc/passwd", "c.txt"])
 def test_images_follow_the_path_rules(sub, image):
     workbench, jobs = sub
-    result = run_tool(run_sub_agent, workbench.project, prompt="x", images=[image.format(outside=workbench.outside)])
+    result = run_tool(run_sub_agent, workbench.project, prompt="x", agent="image_analyzer", images=[image.format(outside=workbench.outside)])
     assert result.is_error and not jobs
 
 
 def test_nesting_is_limited(sub):
     workbench, jobs = sub
     (workbench.root / "s1" / "sub_a" / "sub_b").mkdir(parents=True)
-    result = run_tool(run_sub_agent, workbench.project, session_id="s1/sub_a/sub_b", prompt="x")
+    result = run_tool(run_sub_agent, workbench.project, session_id="s1/sub_a/sub_b", prompt="x", agent="default_agent")
     assert result.is_error and "nested" in result and not jobs
-    assert not run_tool(run_sub_agent, workbench.project, session_id="s1/sub_a", prompt="x").is_error
+    assert not run_tool(run_sub_agent, workbench.project, session_id="s1/sub_a", prompt="x", agent="default_agent").is_error
 
 
 def test_agent_and_task_ids_cannot_leave_their_folders(sub):
@@ -126,6 +145,6 @@ def test_unknown_image_lists_the_available_ones(sub):
     (workbench.root / "default_session" / "scans").mkdir()
     (workbench.root / "default_session" / "scans" / "page1.jpg").write_bytes(b"jpg")
     result = run_tool(run_sub_agent, workbench.project, session_id="default_session",
-                      prompt="x", images=["tset-ocr-image.png"])
+                      prompt="x", agent="image_analyzer", images=["tset-ocr-image.png"])
     assert result.is_error and not jobs
     assert "scans/page1.jpg" in result and "test-ocr-image.png" in result

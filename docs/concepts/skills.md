@@ -43,6 +43,11 @@ instructions with `load_skill_profile` when a task needs them, the skill's
 files with `load_skill_resource`. So the **description** decides whether a
 skill is used: say what it does *and when to load it*.
 
+A skill can also be the way to another agent: `agents: [email_manager]` in
+its frontmatter lets agents with the skill hand work to that agent with
+`run_sub_agent`, and only with such a skill (see
+[agents](agents.md#delegation-no-sub-agent-without-a-skill)).
+
 The list of skills goes where the agent's prompt has `{{ formatted_skills }}`;
 a prompt without it gets the list appended at the end.
 

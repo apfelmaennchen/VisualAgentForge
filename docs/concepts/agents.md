@@ -68,11 +68,23 @@ copy. Projects from before this had their own `agents/rufus.md` and
 `agents/vaf_builder.md`: those count as project copies; reset them to get
 the current versions.
 
-An agent with `run_sub_agent` gets the project's agents listed at the end
-of its system prompt (id and the first line of its prompt), so it
-delegates to agents that exist instead of names it remembers or invents.
-Start an agent's prompt with who it is and what it does: that line is its
-description there.
+### Delegation: no sub-agent without a skill
+
+An agent hands work to another one with `run_sub_agent`, but only to agents
+one of its skills names (`agents: [email_manager]` in the skill's
+frontmatter). The skill says when to delegate, what to put into the task
+and what comes back; the system prompt stays short (only the skill's name
+and description are in it until it is loaded). Asked for another agent,
+`run_sub_agent` refuses and names the agents the caller's skills cover, so
+invented agent names go nowhere.
+
+The template brings one delegation skill per agent worth handing work to:
+`delegate_email` (email_manager), `delegate_documents` (document_designer),
+`delegate_images` (image_analyzer), `delegate_history` (session_summarizer),
+`delegate_knowledge` (knowledge_analyzer) and `delegate_general`
+(default_agent, for one part of a bigger job). Rufus lists them all; those
+a project lacks are left out. For your own agent: write a skill like these
+and add it to the delegating agent's skills.
 
 Rufus is livelier on `gemma4:26b`: `ollama pull gemma4:26b`, then set
 `model: gemma4:26b` in his file (or pick it in the inspector). He starts on

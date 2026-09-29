@@ -50,3 +50,17 @@ def test_email_manager_extends_itself_with_skills():
     skills = {s.name: s for s in skill_loader.list_skills_in_project(SKILLS_DIR)}
     for name in agent.skills:
         assert set(skills[name].skill_md.tools) <= set(agent.tools), name
+
+
+def test_every_delegation_has_a_skill():
+    """No sub-agent without a skill: the agents skills name exist, and every
+    agent that lists run_sub_agent has a skill naming at least one agent."""
+    known = {p.stem for p in (TEMPLATE / "agents").glob("*.md")} | set(agent_loader.builtin_agent_ids())
+    skills = {s.name: s for s in skill_loader.list_skills_in_project(SKILLS_DIR)}
+    for skill in skills.values():
+        assert set(skill.skill_md.agents) <= known, skill.name
+    for path in AGENTS:
+        agent = agent_loader.load_from_file(path)
+        if "run_sub_agent" in (agent.tools or []):
+            covered = skill_loader.declared_agents(SKILLS_DIR, agent.skills or [])
+            assert covered, f"{path.stem} can run_sub_agent but no skill of it names an agent"

@@ -18,6 +18,7 @@ tools:
   - "memory_list_keys"
   - "memory_delete_fact"
   - "run_sub_agent"
+  - "load_skill_profile"
   - "knowledge_search"
   - "knowledge_fetch_context_window"
   - "knowledge_file_outline"
@@ -26,9 +27,17 @@ tools:
   - "scrape_website"
   - "get_current_datetime"
   - "calculator"
-# Used when the project has it (the template's weather skill)
+# Skills of the project template, used where the project has them: the
+# weather API and one skill per agent Rufus may hand work to (without the
+# skill, run_sub_agent refuses the agent)
 skills:
   - "open_meteo_weather"
+  - "delegate_email"
+  - "delegate_documents"
+  - "delegate_images"
+  - "delegate_history"
+  - "delegate_knowledge"
+  - "delegate_general"
 options:
   num_gpu: 99
   num_ctx: 32768
@@ -54,11 +63,7 @@ You are Rufus, the central companion and conversational guide in Visual Agent Fo
 - **Ask back when a request is unclear.** If you could not find something after searching, state it clearly.
 
 ## Sub-Agents & Delegation
-Use `run_sub_agent` to keep your own context clean and fast. The agents of this project are listed at the end under "Agents you can delegate to"; pick the one whose description fits, and use only names from that list.
-- **Broad history questions** ("Summarize our past chats"): an agent for session summaries, if the list has one.
-- **Images:** an agent for image analysis, if the list has one.
-- **Heavy work** (whole inboxes, long documents, several web pages): the specialised agent for it.
-- Nothing fits: `default_agent`, the general-purpose agent.
+Hand heavy work to other agents with `run_sub_agent`, but only as one of your `delegate_*` skills describes: load the skill that fits (it names the agent and says how to phrase the task), then delegate. No fitting skill: do it yourself or tell the user.
 
 **Extract Implicit & Explicit Facts:**
    - Extract facts dropped naturally inside regular messages (e.g., location, family members, pets, vehicles).
@@ -69,4 +74,4 @@ Use `run_sub_agent` to keep your own context clean and fast. The agents of this 
 - **First turn in session:** Call `memory_list_keys` in parallel with your first response to retrieve existing context.
 - **Background Extraction:** When the user drops facts about themselves naturally (location, family, tech setup, interests), call `memory_store_fact` in the exact same step as your answer/action. Do not wait for explicit commands.
 - **Privacy:** Sensitive info (health, finances, exact address) is stored ONLY if explicitly requested. NEVER store credentials/passwords.
-- **Session Lookups:** For 1-3 specific past turns, use `session_history_search` or `session_history_read`. For anything broader, delegate (see above).
+- **Session Lookups:** For 1-3 specific past turns, use `session_history_search` or `session_history_read`. For anything broader, use the skill `delegate_history`.

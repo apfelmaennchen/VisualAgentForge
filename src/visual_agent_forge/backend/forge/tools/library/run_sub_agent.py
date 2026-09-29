@@ -16,6 +16,9 @@ calling agent decides what it hands over and keeps its own context small.
   in the prompt are attached as well: a sub-agent without tools (e.g.
   image_analyzer) could not open them otherwise.
 - Nesting is limited to MAX_DEPTH levels.
+- No delegation without a skill: only agents that one of the caller's
+  skills names (frontmatter `agents:`) can be run. The skill says when and
+  how; the error names the agents the caller's skills cover.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -31,6 +34,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from visual_agent_forge.backend.core import skill_loader
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.backend.forge.tools.path_resolver import (
@@ -124,9 +128,10 @@ def images_in_prompt(project: ProjectContext, session_id: str, prompt: str) -> l
     in_flows=False,
     flow_note="Use an agent step: it runs the agent with its own task and shows it in the run.",
     description=(
-        "Runs a specialised agent (e.g. image_analyzer) on one self-contained task and "
-        "returns its answer. The sub-agent does not see your conversation: put everything "
-        "it needs into the prompt, and pass images as file names."
+        "Runs a specialised agent on one self-contained task and returns its answer; only "
+        "agents one of your skills names (load that skill first: it says when and how). The "
+        "sub-agent does not see your conversation: put everything it needs into the prompt, "
+        "and pass images as file names."
     ),
 )
 async def run_sub_agent(
@@ -143,8 +148,8 @@ async def run_sub_agent(
     ],
     agent: Annotated[
         str,
-        Field(default="default_agent", description="Agent to run, e.g. 'image_analyzer'"),
-    ] = "default_agent",
+        Field(description="Agent to run, as a skill of yours names it, e.g. 'image_analyzer'"),
+    ],
     images: Annotated[
         list[str] | None,
         Field(
@@ -153,9 +158,22 @@ async def run_sub_agent(
         ),
     ] = None,
     _approve: Any = None,
+    _allowed_skills: list[str] | None = None,
 ) -> str:
     if not str(prompt or "").strip():
         raise ValueError("The sub-agent needs a prompt.")
+    covered = skill_loader.declared_agents(Path(_project.skills_dir), _allowed_skills)
+    if agent not in covered:
+        if not covered:
+            raise PermissionError(
+                "None of your skills hands work to a sub-agent, so you cannot delegate: do the task "
+                "yourself. (A skill names the agents it delegates to in its frontmatter: agents: [...].)"
+            )
+        listed = ", ".join(f"{name} (skill {skill})" for name, skill in sorted(covered.items()))
+        raise PermissionError(
+            f"No skill of yours covers the agent '{agent}'. Your skills cover: {listed}. "
+            "Load that skill first and follow it."
+        )
     if sub_agent_depth(_session_id) >= MAX_DEPTH:
         raise RuntimeError(
             f"Sub-agents can be nested at most {MAX_DEPTH} levels deep; answer this task yourself."
@@ -170,7 +188,7 @@ async def run_sub_agent(
     job_ctx = resolve_job(
         project=_project,
         session_id=sub_session_id,
-        agent_id=agent or "default_agent",
+        agent_id=agent,
         prompt=prompt,
         images=resolved_images or None,
         isolated=True,

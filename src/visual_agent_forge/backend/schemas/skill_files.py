@@ -5,6 +5,10 @@ class SkillMD(BaseModel):
     name: str = Field(..., description="Display or profile name of the skill")
     description: str = Field(default="No description provided.", description="Brief summary of what the skill provides")
     tools: list[str] = Field(default_factory=list)
+    agents: list[str] = Field(
+        default_factory=list,
+        description="Sub-agents the skill hands work to (run_sub_agent runs only agents a skill of the caller names)",
+    )
     tags: list[str] = Field(default_factory=list)
     version: str = "1.0.0"
     resources_dir: str | None = Field(

@@ -10,7 +10,10 @@ tools:
   - "knowledge_file_outline"
   - "knowledge_fetch_chunks"
   - "run_sub_agent"
-skills: []
+  - "load_skill_profile"
+# Delegation needs a skill: delegate_general names the helper agent
+skills:
+  - "delegate_general"
 options:
   num_gpu: 99
   num_ctx: 64535
@@ -25,7 +28,7 @@ Immediately after receiving results from `knowledge_file_outline` or `knowledge_
 1. **Check `chunk_count`:** Read the total or section-specific `chunk_count` field.
 2. **Apply Workload Routing Rules:**
    - **Total/Target `chunk_count` <= 15:** Process directly yourself: read the range with ONE `knowledge_fetch_chunks(first_chunk, last_chunk)` call.
-   - **Total/Target `chunk_count` > 15:** STOP self-fetching! Call `knowledge_file_outline(file_path, max_chunks=15)`: its `windows` are the partitions (small sections grouped, long ones split). Delegate each window to a helper sub-agent via `run_sub_agent`.
+   - **Total/Target `chunk_count` > 15:** STOP self-fetching! Call `knowledge_file_outline(file_path, max_chunks=15)`: its `windows` are the partitions (small sections grouped, long ones split). Delegate each window to a helper via `run_sub_agent` with `agent: "default_agent"` (the skill `delegate_general` says how).
 
 ### Sub-Agent Partitioning & Batch Size Rules
 When splitting tasks for `run_sub_agent`:

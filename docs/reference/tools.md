@@ -484,12 +484,12 @@ Reads an earlier turn of this conversation in full: the request, every tool call
 
 ### `run_sub_agent`
 
-Runs a specialised agent (e.g. image_analyzer) on one self-contained task and returns its answer. The sub-agent does not see your conversation: put everything it needs into the prompt, and pass images as file names.
+Runs a specialised agent on one self-contained task and returns its answer; only agents one of your skills names (load that skill first: it says when and how). The sub-agent does not see your conversation: put everything it needs into the prompt, and pass images as file names.
 
 **Flows:** not in a tool step. Use an agent step: it runs the agent with its own task and shows it in the run.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `prompt` | text | yes |  | Complete, precise task for the sub-agent (a local LLM): include all details, what to look at and the structure of the answer you need. |
-| `agent` | text |  | `default_agent` | Agent to run, e.g. 'image_analyzer' |
+| `agent` | text | yes |  | Agent to run, as a skill of yours names it, e.g. 'image_analyzer' |
 | `images` | list of text |  |  | Optional image file names from the work or knowledge folder, or base64 data. |

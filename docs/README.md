@@ -38,10 +38,15 @@ Newest first. Details are in the pages above and in the git log.
 - Built-in agents: `rufus` and `vaf_builder` ship with VAF (like the
   built-in skills) and update with it; saving one in the inspector makes
   a project copy, ↺ resets it. Existing projects' own files count as
-  copies: reset them to get the current Rufus. Agents with
-  `run_sub_agent` get the project's agents listed in their prompt. The
-  inspector has no *Own session* field any more (`session:` stays in the
-  file).
+  copies: reset them to get the current Rufus. The inspector has no *Own
+  session* field any more (`session:` stays in the file).
+- No sub-agent without a skill: `run_sub_agent` runs only agents a skill of
+  the caller names (`agents:` in the skill's frontmatter; the error lists
+  the covered ones), and `agent` is required. New template skills
+  `delegate_email`, `delegate_documents`, `delegate_images`,
+  `delegate_history`, `delegate_knowledge`, `delegate_general`; Rufus and
+  `knowledge_analyzer` use them, `tabular_file_operations` names its
+  worker agent. Your own delegating agents need such a skill now.
 - Tools give flows data, models text: in a flow's tool step
   `imap_read_emails`, `imap_list_folders`, `imap_download_attachments`,
   `websearch`, `render_typst`, `analyze_tabular_file`,

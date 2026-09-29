@@ -1,6 +1,8 @@
 ---
 name: tabular_file_operations
 description: SOP for inspecting, updating, multi-field matching, deduplicating, and orchestrating large-scale updates across CSV, XLSX, and ODS files via batching or sub-agent delegation.
+agents:
+  - tabular_file_sub_agent
 ---
 
 # Tabular Data Operations SOP

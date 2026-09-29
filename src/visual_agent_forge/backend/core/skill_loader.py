@@ -61,6 +61,7 @@ def load_from_file(file_path: Path) -> SkillMD:
         name=str(frontmatter.get("name") or file_path.parent.name),
         description=str(frontmatter.get("description") or "No description provided."),
         tools=str_list(frontmatter.get("tools")),
+        agents=str_list(frontmatter.get("agents")),
         tags=str_list(frontmatter.get("tags")),
         version=str(frontmatter.get("version") or "1.0.0"),
         resources_dir=str(frontmatter["resources_dir"]) if frontmatter.get("resources_dir") else None,
@@ -242,3 +243,15 @@ def load_skill_resource(
     if len(content) > MAX_RESOURCE_CHARS:
         content = content[:MAX_RESOURCE_CHARS] + f"\n... [truncated after {MAX_RESOURCE_CHARS:,} characters]"
     return f"Loaded Skill Resource [{skill.name} -> {resource_path}]:\n\n{content}"
+
+
+def declared_agents(skills_dir: Path, allowed: list[str] | None) -> dict[str, str]:
+    """Sub-agent -> the skill that describes it, for the skills an agent may
+    use (None or '*': all). run_sub_agent runs only these: no delegation
+    without a skill that says when and how."""
+    agents: dict[str, str] = {}
+    for skill in list_skills_in_project(skills_dir):
+        if is_allowed(skill, allowed):
+            for agent in skill.skill_md.agents:
+                agents.setdefault(agent, skill.name)
+    return agents

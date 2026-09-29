@@ -20,11 +20,9 @@ from pathlib import Path
 from visual_agent_forge.backend.core.frontmatter import read_frontmatter
 from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.config import PACKAGE_DIR, settings
+from visual_agent_forge.config import PACKAGE_DIR
 
 BUILTIN_AGENTS_DIR = PACKAGE_DIR / "builtin_agents"
-SUMMARY_CHARS = 160
-MAX_DELEGATES = 25
 
 
 def load_from_file(file_path: Path) -> AgentConfig:
@@ -63,32 +61,3 @@ def agent_file(project: ProjectContext, agent_id: str) -> tuple[str, Path]:
         if path.resolve().parent == folder.resolve() and path.is_file():
             return clean_id, path
     raise FileNotFoundError(f"Agent spec '{agent_id}' not found in {project.agents_dir}.")
-
-
-def summary(path: Path) -> str:
-    """An agent in one line: the first line of its prompt (they start with
-    who the agent is), shortened."""
-    try:
-        _, body = read_frontmatter(path)
-    except Exception:
-        return ""
-    first = next((line.strip() for line in body.splitlines() if line.strip()), "")
-    return first if len(first) <= SUMMARY_CHARS else first[: SUMMARY_CHARS - 1].rstrip() + "…"
-
-
-def delegates(project_dir: Path, exclude: str | None = None) -> list[str]:
-    """For an agent that can run_sub_agent: the agents of its project as
-    '- `id`: what it does', so it delegates to agents that exist (not to
-    names it remembers or invents)."""
-    agents_dir = Path(project_dir) / settings.AGENTS_DIRNAME
-    lines = []
-    for agent_id in agent_ids(agents_dir):
-        if agent_id in (exclude, "vaf_builder"):
-            continue
-        path = agents_dir / f"{agent_id}.md"
-        if not path.is_file():
-            path = BUILTIN_AGENTS_DIR / f"{agent_id}.md"
-        lines.append(f"- `{agent_id}`: {summary(path)}".rstrip(": "))
-        if len(lines) >= MAX_DELEGATES:
-            break
-    return lines
