@@ -24,10 +24,14 @@ def test_agents_name_existing_tools_and_skills(path):
     assert [s for s in agent.skills or [] if s != "*" and s not in known] == []
 
 
-def test_skills_name_existing_tools():
+def test_skills_name_existing_tools_and_their_folder():
+    """Name = folder: one name for a skill, in agent files, docs and the
+    model's skill list (two names confuse small models)."""
     tools = get_all_tools_map()
     for skill in skill_loader.list_skills_in_project(SKILLS_DIR):
         assert [t for t in skill.skill_md.tools if t not in tools] == [], skill.name
+        if not skill.builtin:
+            assert skill.name == Path(skill.file_path).parent.name
 
 
 def test_tasks_load():
@@ -44,5 +48,4 @@ def test_email_manager_extends_itself_with_skills():
     assert "load_skill_profile" in agent.tools and not agent.preload_skills
     skills = {s.name: s for s in skill_loader.list_skills_in_project(SKILLS_DIR)}
     for name in agent.skills:
-        assert name == Path(skills[name].file_path).parent.name  # folder = name
         assert set(skills[name].skill_md.tools) <= set(agent.tools), name

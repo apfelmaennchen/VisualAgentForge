@@ -44,6 +44,9 @@ Newest first. Details are in the pages above and in the git log.
 - Skills are unloaded in long conversations: instructions loaded more than
   one turn ago are left out of the model's context with a note to load the
   skill again (before, a cut-off part of them stayed).
+- The template skill `open_meteo_weather` now also lives in the folder of
+  that name (was `skills/meteo_weather_forecast/`); a test keeps name and
+  folder of template skills the same.
 
 **2026-09-28**
 - Tools say whether they are for flows: skill loading and `run_sub_agent`
