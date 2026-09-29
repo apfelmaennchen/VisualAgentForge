@@ -12,5 +12,6 @@ from visual_agent_forge.backend.models.memory import SessionMemoryModel
 from visual_agent_forge.backend.models.jobs import AgentJob
 from visual_agent_forge.backend.models.flows import FlowRun
 from visual_agent_forge.backend.models.audit import ToolCallLog
+from visual_agent_forge.backend.models.notices import SessionNotice
 
-__all__ = ["Base", "SessionArchive", "SessionTurn", "SessionMessage", "AgentJob", "FlowRun", "ToolCallLog"]
+__all__ = ["Base", "SessionArchive", "SessionTurn", "SessionMessage", "AgentJob", "FlowRun", "ToolCallLog", "SessionNotice"]

@@ -130,6 +130,10 @@ class FlowRunState(BaseModel):
         default_factory=dict, description="Step path -> state, in execution order"
     )
     auto_pause_after_step: bool = False
+    notify_session_id: str | None = Field(
+        default=None,
+        description="The chat session that started the run; it gets a note when the run stops",
+    )
     error: str | None = None
     output: Any = Field(default=None, description="The flow's result, set when the run completes")
     output_from: str | None = Field(
@@ -199,6 +203,10 @@ class FlowRunRequest(BaseModel):
         validation_alias=AliasChoices("inputs", "initial_inputs"),
     )
     auto_pause_after_step: bool = False
+    notify_session_id: str | None = Field(
+        default=None,
+        description="A chat session that gets a note when the run stops (a run an agent started)",
+    )
     skip_checks: bool = Field(
         default=False,
         description="Start even if the consistency check reports errors",

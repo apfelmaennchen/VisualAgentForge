@@ -68,6 +68,9 @@ copy. Projects from before this had their own `agents/rufus.md` and
 `agents/vaf_builder.md`: those count as project copies; reset them to get
 the current versions.
 
+Rufus can also start the project's flows for you (after your approval)
+and hears back when they stop; see [flows from the chat](tools.md#flows-from-the-chat).
+
 ### Delegation: no sub-agent without a skill
 
 An agent hands work to another one with `run_sub_agent`, but only to agents

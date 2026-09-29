@@ -21,6 +21,8 @@ from visual_agent_forge.backend.core.job_broadcaster import JobBroadcaster, broa
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.processes import owned_elsewhere
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services import session_notices
+from visual_agent_forge.backend.services.flows import flow_report
 from visual_agent_forge.backend.services.flows import flow_run_repository as repo
 from visual_agent_forge.backend.services.flows.flow_executor_service import (
     FlowExecutorService,
@@ -193,6 +195,7 @@ class FlowRunManager:
             session_id=request.session_id or f"flow-{flow_ref}-{uuid.uuid4().hex[:8]}",
             inputs=inputs,
             auto_pause_after_step=request.auto_pause_after_step,
+            notify_session_id=request.notify_session_id,
             top_level_steps=[step.id for step in flow_config.steps],
         )
         await self._launch(project, run, flow_config)
@@ -340,6 +343,22 @@ class FlowRunManager:
                 await self.save(active)
             finally:
                 self.publish(run, FlowStopEvent(status=run.status, error=run.error))
+            await self._notify_session(active, flow_config)
+
+    async def _notify_session(self, active: _ActiveRun, flow_config: FlowConfig) -> None:
+        """A run an agent started (start_flow) tells the agent's chat session
+        how it stopped: the session's next turn gets the note (see
+        session_notices). A pause the user asked for is no news."""
+        run = active.run
+        if not run.notify_session_id or run.status is FlowRunStatus.PAUSED:
+            return
+        try:
+            text = flow_report.describe(run, flow_config.name or run.flow_id)
+            await asyncio.to_thread(
+                session_notices.add, active.project.db_path, run.notify_session_id, run.execution_id, text
+            )
+        except Exception as exc:  # a lost note must not look like a failed run
+            logger.error(f"Flow run '{run.execution_id}': note for its session failed: {exc}", exc_info=True)
 
     async def _get_inactive(
         self, project: ProjectContext, execution_id: str

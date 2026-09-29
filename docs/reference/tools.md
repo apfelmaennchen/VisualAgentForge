@@ -1,6 +1,6 @@
 # Tool reference
 
-**All 41 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 44 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
@@ -10,7 +10,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
-- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent)
+- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent), [`list_flows`](#list_flows), [`start_flow`](#start_flow), [`get_flow_run`](#get_flow_run)
 
 ## Mail
 
@@ -493,3 +493,32 @@ Runs a specialised agent on one self-contained task and returns its answer; only
 | `prompt` | text | yes |  | Complete, precise task for the sub-agent (a local LLM): include all details, what to look at and the structure of the answer you need. |
 | `agent` | text | yes |  | Agent to run, as a skill of yours names it, e.g. 'image_analyzer' |
 | `images` | list of text |  |  | Optional image file names from the work or knowledge folder, or base64 data. |
+
+### `list_flows`
+
+Lists the flows of this project: id, name, what each does, and its inputs (type, required or optional with default, choices). Call it before start_flow.
+
+**Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow).
+
+No parameters.
+
+### `start_flow`
+
+Starts a flow of this project in the background (the user approves the start). 'inputs' fill its start form, e.g. {"recipient": "...", "items": "..."}; leave out optional inputs you do not know. Returns the execution_id at once: reviews of the flow happen in the Flows view, and when the run stops you get a system note in this chat.
+
+**Approval:** always · **Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow).
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `flow_id` | text | yes |  | The flow's id from list_flows, e.g. 'write_invoice' |
+| `inputs` | object |  |  | Values for the flow's inputs, by input name |
+
+### `get_flow_run`
+
+The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made.
+
+**Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow).
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `execution_id` | text | yes |  | The execution_id start_flow returned |

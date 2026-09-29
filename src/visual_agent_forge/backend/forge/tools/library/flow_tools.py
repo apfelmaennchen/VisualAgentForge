@@ -1,0 +1,169 @@
+"""
+Visual Agent Forge - Flow Tools
+===============================
+Lets an agent (e.g. Rufus) hand a job to a flow of the project: see which
+flows there are and what they need (list_flows), start one (start_flow,
+with the user's approval) and read a run's state (get_flow_run).
+
+- A run is started, not awaited: flows have reviews that wait for the
+  user, and their agent steps need the model the caller is using. The run
+  gets a session of its own; when it stops (done, failed, waiting for a
+  review), the caller's chat session gets a note that its next turn hands
+  to the model (see session_notices).
+- Runs live on the server's event loop; tools run in the job's worker
+  thread, so the calls are handed to that loop (`_event_loop`).
+- Not in flows, and not from an agent step of a flow: a flow runs other
+  flows with a 'flow' step.
+
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from typing import Annotated, Any
+
+from pydantic import Field
+
+from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.schemas.tools import ToolCategory
+
+TIMEOUT_S = 60
+MAX_DEFAULT_CHARS = 40
+FLOW_NOTE = "A flow runs another flow with a 'flow' step (a sub-flow)."
+
+
+def _manager():
+    # Imported late: the flow services import the job service, which imports the tools
+    from visual_agent_forge.backend.services.flows.flow_run_manager import flow_run_manager
+    return flow_run_manager
+
+
+def _on_loop(loop: asyncio.AbstractEventLoop | None, coro: Any) -> Any:
+    if loop is None or not loop.is_running():
+        coro.close()
+        raise RuntimeError("Flows can only be started from a running VAF server.")
+    return asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=TIMEOUT_S)
+
+
+def _short(value: Any) -> str:
+    text = str(value).replace("\n", " / ")
+    return text if len(text) <= MAX_DEFAULT_CHARS else text[:MAX_DEFAULT_CHARS] + "…"
+
+
+def describe_inputs(fields: list[Any]) -> list[str]:
+    lines = []
+    for field in fields:
+        kind = field.type.value
+        if field.options:
+            kind += " of " + ", ".join(field.options)
+        need = "required" if field.required and field.default in (None, "", []) else "optional"
+        if field.default not in (None, "", []):
+            need += f", default {_short(field.default)}"
+        text = f"    - {field.name} ({kind}; {need})"
+        if field.description or field.label:
+            text += f": {field.description or field.label}"
+        lines.append(text)
+    return lines
+
+
+@ollama_tool(
+    category=ToolCategory.AGENT,
+    in_flows=False,
+    flow_note=FLOW_NOTE,
+    description=(
+        "Lists the flows of this project: id, name, what each does, and its inputs (type, required or "
+        "optional with default, choices). Call it before start_flow."
+    ),
+)
+def list_flows(_project: ProjectContext) -> str:
+    infos = _manager().executor.flow_loader.list_flow_infos(Path(_project.path))
+    if not infos:
+        return "This project has no flows."
+    lines = []
+    for info in infos:
+        config = info.config
+        lines.append(f"- {info.id}: {config.name}" + (f" — {config.description.strip()}" if config.description else ""))
+        lines.extend(describe_inputs(config.inputs) or ["    (no declared inputs)"])
+    return "\n".join(lines)
+
+
+@ollama_tool(
+    category=ToolCategory.AGENT,
+    in_flows=False,
+    flow_note=FLOW_NOTE,
+    requires_approval=True,
+    description=(
+        "Starts a flow of this project in the background (the user approves the start). 'inputs' fill "
+        "its start form, e.g. {\"recipient\": \"...\", \"items\": \"...\"}; leave out optional inputs "
+        "you do not know. Returns the execution_id at once: reviews of the flow happen in the Flows "
+        "view, and when the run stops you get a system note in this chat."
+    ),
+)
+def start_flow(
+    _project: ProjectContext,
+    _session_id: str,
+    _event_loop: Any,
+    flow_id: Annotated[str, Field(description="The flow's id from list_flows, e.g. 'write_invoice'")],
+    inputs: Annotated[
+        dict[str, Any] | None,
+        Field(default=None, description="Values for the flow's inputs, by input name"),
+    ] = None,
+    _flow_exec_id: str | None = None,
+) -> str:
+    if _flow_exec_id:
+        raise PermissionError("An agent step of a flow cannot start flows; the flow uses a 'flow' step.")
+    from visual_agent_forge.backend.services.flows.flow_loader_service import FlowNotFoundError
+    from visual_agent_forge.backend.services.flows.flow_run_manager import FlowCheckFailed, FlowInputInvalid
+    from visual_agent_forge.schemas.flow_runs import FlowRunRequest
+
+    manager = _manager()
+    request = FlowRunRequest(inputs=inputs or {}, notify_session_id=_session_id)
+    try:
+        run = _on_loop(_event_loop, manager.start(_project, flow_id, request))
+    except FlowNotFoundError:
+        ids = [info.id for info in manager.executor.flow_loader.list_flow_infos(Path(_project.path))]
+        return f"Error: there is no flow '{flow_id}'. Flows: {', '.join(ids) or 'none'}."
+    except FlowInputInvalid as exc:
+        return f"Error: {exc}. list_flows shows the inputs; ask the user for missing values."
+    except FlowCheckFailed as exc:
+        problems = "; ".join(p.message for p in exc.problems)
+        return f"Error: the flow has problems and was not started: {problems}"
+    name = manager.executor.flow_loader.load_flow_by_id(flow_id, Path(_project.path)).name
+    return (
+        f"Started flow '{name}' (execution_id {run.execution_id}, session {run.session_id}). It runs "
+        "in the background; reviews it needs are done by the user in the Flows view. When it stops "
+        "you get a system note in this chat; get_flow_run shows its state now."
+    )
+
+
+@ollama_tool(
+    category=ToolCategory.AGENT,
+    in_flows=False,
+    flow_note=FLOW_NOTE,
+    description=(
+        "The state of a flow run started with start_flow: running, waiting for the user's review, "
+        "failed, or completed with its result (shortened) and the documents it made."
+    ),
+)
+def get_flow_run(
+    _project: ProjectContext,
+    _event_loop: Any,
+    execution_id: Annotated[str, Field(description="The execution_id start_flow returned")],
+) -> str:
+    from visual_agent_forge.backend.services.flows import flow_report
+    from visual_agent_forge.backend.services.flows.flow_run_manager import FlowRunNotFound
+
+    manager = _manager()
+    try:
+        run = _on_loop(_event_loop, manager.get(_project, execution_id))
+    except FlowRunNotFound:
+        return f"Error: there is no flow run '{execution_id}' in this project."
+    try:
+        name = manager.executor.flow_loader.load_flow_by_id(run.flow_id, Path(_project.path)).name
+    except Exception:
+        name = run.flow_id  # the flow file was renamed or deleted since
+    return flow_report.describe(run, name)

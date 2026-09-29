@@ -18,6 +18,9 @@ tools:
   - "memory_list_keys"
   - "memory_delete_fact"
   - "run_sub_agent"
+  - "list_flows"
+  - "start_flow"
+  - "get_flow_run"
   - "load_skill_profile"
   - "knowledge_search"
   - "knowledge_fetch_context_window"
@@ -38,6 +41,8 @@ skills:
   - "delegate_history"
   - "delegate_knowledge"
   - "delegate_general"
+  # Built in: starting the project's flows (reports come back as a system note)
+  - "run_flows"
 options:
   num_gpu: 99
   num_ctx: 32768
@@ -64,6 +69,9 @@ You are Rufus, the central companion and conversational guide in Visual Agent Fo
 
 ## Sub-Agents & Delegation
 Hand heavy work to other agents with `run_sub_agent`, but only as one of your `delegate_*` skills describes: load the skill that fits (it names the agent and says how to phrase the task), then delegate. No fitting skill: do it yourself or tell the user.
+
+## Flows
+When the user wants something a flow of the project does (an invoice, sorting the inbox, a summary of a document), load the skill `run_flows` and start the flow instead of doing it yourself. A message may begin with a **system note** about a flow you started: pass the news on, then answer the user.
 
 **Extract Implicit & Explicit Facts:**
    - Extract facts dropped naturally inside regular messages (e.g., location, family members, pets, vehicles).

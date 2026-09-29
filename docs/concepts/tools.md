@@ -201,6 +201,28 @@ default-vision`). Images can be passed in `images` or just named in the
 prompt (`"describe scan.png"`); both are found with the caller's file rules.
 If a name is wrong, the error lists the images of the session.
 
+## Flows from the chat
+
+An agent can hand a job to a flow of the project (Rufus does, with the
+built-in skill `run_flows`):
+
+- `list_flows`: the flows with what they do and their inputs (type,
+  required or optional with default, choices).
+- `start_flow`: starts a flow with values for its inputs, **after your
+  approval** (the card shows the flow and the inputs). The run gets a
+  session of its own and runs in the background; its reviews wait in the
+  Flows view. Wrong or missing inputs and an unknown flow come back as an
+  error the agent can fix.
+- `get_flow_run`: the state of a run: running, waiting for a review,
+  failed, or completed with its result (shortened) and documents.
+
+When a run the agent started stops (completed, failed, cancelled, waiting
+for a review), its chat session gets a **note**. The next message in that
+chat hands it to the model as system information before your prompt, and
+the chat shows it as an info line in that turn; a newer note on the same
+run replaces one not yet delivered. The three tools are not for flows
+(a flow runs another with a `flow` step) and refuse agent steps of a flow.
+
 ## Under the hood
 
 - Tools live in `src/visual_agent_forge/backend/forge/tools/library/`, one

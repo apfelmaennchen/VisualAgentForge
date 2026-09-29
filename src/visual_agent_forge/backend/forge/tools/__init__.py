@@ -102,6 +102,11 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     from visual_agent_forge.backend.forge.tools.library.pdf_file_tool import (
         analyze_pdf_file,
     )
+    from visual_agent_forge.backend.forge.tools.library.flow_tools import (
+        get_flow_run,
+        list_flows,
+        start_flow,
+    )
     from visual_agent_forge.backend.forge.tools.library.run_sub_agent import (
         run_sub_agent,
     )
@@ -183,6 +188,9 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         generic_api_request,
         ocr_image_file,
         run_sub_agent,
+        list_flows,
+        start_flow,
+        get_flow_run,
         smtp_send_email,
     ]
 

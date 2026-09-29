@@ -56,7 +56,7 @@ def skills_dir(tmp_path):
 
 def test_offered_in_every_project_next_to_its_skills(skills_dir):
     skills = {s.name: s.builtin for s in skill_loader.list_skills_in_project(skills_dir)}
-    assert skills == {"reporting": False, "vaf_help": True, "skill_authoring": True, "task_authoring": True, "agent_authoring": True}
+    assert skills == {"reporting": False, "vaf_help": True, "skill_authoring": True, "task_authoring": True, "agent_authoring": True, "run_flows": True}
     assert "vaf_help" in skill_loader.get_available_skills(skills_dir)  # agents with skills: ["*"]
 
 

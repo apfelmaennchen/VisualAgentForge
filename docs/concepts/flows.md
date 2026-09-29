@@ -225,6 +225,15 @@ item is passed as the input named like `item_var`, plus the loop's other
 sub-flows nest at most 5 levels. The consistency check reports unknown
 flows, unmapped required inputs and inputs the sub-flow does not declare.
 
+### Started from the chat
+
+An agent with the tools `start_flow` and `get_flow_run` (Rufus, with the
+skill `run_flows`) starts a flow for you after your approval, e.g. "write
+an invoice to Müller, 6 hours consulting at 95 €". The run appears under
+Flows like any other, with its own session; when it stops, the agent's
+chat gets a note with the result (see
+[tools](tools.md#flows-from-the-chat)).
+
 ### Errors in loops (`on_error`)
 
 By default one failed iteration fails the loop (and the run). With

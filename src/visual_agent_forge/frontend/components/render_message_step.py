@@ -117,6 +117,7 @@ NOTICE_STYLES = {
     "interrupted": ("power_off", "text-slate-800 bg-slate-100 border-slate-300"),
     "running": ("hourglass_top", "text-sky-900 bg-sky-50 border-sky-200"),
     "limit": ("speed", "text-amber-900 bg-amber-50 border-amber-300"),
+    "info": ("info", "text-sky-900 bg-sky-50 border-sky-200"),
 }
 
 

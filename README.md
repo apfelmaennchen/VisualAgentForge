@@ -12,7 +12,7 @@ Organize work into repeatable, traceable flows. **Nothing sensitive happens with
 
 You've pulled great local models. Chatting in Open WebUI is nice, but repetitive work stays the same: client reports, tender proposals, invoices, or sifting through a busy inbox.
 
-**Visual Agent Forge (VAF)** upgrades your local setup from simple chats to **agents, tasks and structured flows** running on [Ollama](https://ollama.com/). It comes with 41 built-in tools, a local knowledge base, PDF document generation from templates (invoices, letters, CVs, charts), and a UI to build, run and supervise your agents. VAF doesn't replace your chat UI: Open WebUI is fantastic for **chatting** with your models; VAF adds what comes next, **putting them to work**.
+**Visual Agent Forge (VAF)** upgrades your local setup from simple chats to **agents, tasks and structured flows** running on [Ollama](https://ollama.com/). It comes with 44 built-in tools, a local knowledge base, PDF document generation from templates (invoices, letters, CVs, charts), and a UI to build, run and supervise your agents. VAF doesn't replace your chat UI: Open WebUI is fantastic for **chatting** with your models; VAF adds what comes next, **putting them to work**.
 
 ![An agent waits for approval before it sends an email](docs/img/chat-approval.png)
 *Human in the loop: an agent drafts an email and waits for your approval. You see recipient, subject, attachments and text before deciding.*
@@ -97,7 +97,7 @@ Everything you created is a Markdown file in the project folder: read it, diff i
 ## What you get
 
 - **Your models, your rules.** Pick the model per agent: a small, fast one for triage, a larger one for writing, a vision model for scans. Custom `num_ctx`, and Ollama on another machine via `OLLAMA_HOST`.
-- **41 tools.** Mail (IMAP/SMTP), CSV/Excel spreadsheets, PDFs, OCR, documents as PDF with Typst (invoices, CVs, letters, charts), web search and scraping, REST APIs, OpenStreetMap, local knowledge search, sub-agents. You choose which tools each agent gets.
+- **44 tools.** Mail (IMAP/SMTP), CSV/Excel spreadsheets, PDFs, OCR, documents as PDF with Typst (invoices, CVs, letters, charts), web search and scraping, REST APIs, OpenStreetMap, local knowledge search, sub-agents, starting flows from the chat. You choose which tools each agent gets.
 - **Human-in-the-loop safety.** Sending or deleting mail and API calls that change something (anything but GET) wait for your approval, showing the exact arguments. Add any other tool per agent.
 - **Flows without code.** Combine agents with tool steps, loops, conditions, sub-flows and review steps in a visual editor. Tools hand flows their results as data, and review steps show them as tables. Pause, step through, or restart a run at any step.
 - **Slim agents, skills on demand.** An agent loads the instructions it needs (a skill) when a job calls for it, which keeps small models focused. Delegation to other agents goes through skills too.

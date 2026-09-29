@@ -54,7 +54,7 @@ from visual_agent_forge.backend.services.db_services import (
     save_user_prompt_turn,
     start_assistant_message,
 )
-from visual_agent_forge.backend.services import session_history
+from visual_agent_forge.backend.services import session_history, session_notices
 from visual_agent_forge.backend.services.tool_call_log import make_tool_logger
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.job_stream_event import (
@@ -187,6 +187,7 @@ class AgentJobRun:
         user_message: dict[str, Any] = {"role": "user", "content": ctx.prompt}
         if ctx.images:
             user_message["images"] = ctx.images
+        notices: list[str] = []
         if ctx.isolated:
             messages = [user_message]
         else:
@@ -195,6 +196,12 @@ class AgentJobRun:
             if note:
                 # Only in what the model gets; the saved prompt stays the user's
                 user_message["content"] = f"{note}\n\n{ctx.prompt}"
+            # News from outside the turns (a flow the agent started has
+            # stopped): system information before the prompt for the model,
+            # a notice in the turn for the user (and in later turns' history)
+            notices = session_notices.take(self.db, ctx.session_id)
+            if notices:
+                user_message["content"] = f"{session_notices.as_system_info(notices)}\n\n{user_message['content']}"
 
         self.turn_id = save_user_prompt_turn(
             db=self.db, session_id=ctx.session_id, turn_index=turn_index, prompt=ctx.prompt
@@ -204,6 +211,11 @@ class AgentJobRun:
         self.message_id = start_assistant_message(
             self.db, self.turn_id, telemetry={key: value for key, value in ids.items() if value}
         )
+        if notices:
+            for text in notices:
+                self.sequencer.add_step({"type": "notice", "status": "info", "content": text})
+            self._save_steps()
+            self._publish_steps()
         return turn_index, messages
 
     def _history(self) -> list[dict[str, Any]]:
@@ -235,6 +247,8 @@ class AgentJobRun:
             "_agent_id": ctx.agent_id,
             "_job_id": self.job_id,
             "_flow_exec_id": ctx.flow_exec_id,
+            # The loop the flow runs live on (tools run in this worker thread)
+            "_event_loop": self.loop,
             TOOL_LOG_KEY: make_tool_logger(ctx.project.db_path, {
                 "session_id": ctx.session_id,
                 "job_id": self.job_id,

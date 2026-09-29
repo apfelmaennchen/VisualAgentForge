@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Rufus starts flows: new tools `list_flows`, `start_flow` (with your
+  approval) and `get_flow_run`, and the built-in skill `run_flows`. The run
+  works in the background; when it stops, Rufus's chat gets a note that
+  his next turn receives as system information (shown as an info line).
 - A document opened from a flow result's thumbnails: ✕ goes back to the
   result instead of closing the inspector.
 - A flow run's *Documents* come from all its steps, also those inside
