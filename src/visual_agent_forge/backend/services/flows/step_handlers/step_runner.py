@@ -145,10 +145,14 @@ async def run_step_sequence(
     context: FlowExecutionContext,
 ) -> Any:
     """Runs a block of steps (loop body, condition branch) one after another
-    in the given context and returns the last result."""
+    in the given context and returns the last result that is not None: a
+    trailing condition whose branch did not run (e.g. "mail it only if
+    asked") must not blank out the result before it."""
     last_result: Any = None
     for index, step in enumerate(steps):
-        last_result = await run_step(dispatcher, input_resolver, step, index, context)
+        result = await run_step(dispatcher, input_resolver, step, index, context)
+        if result is not None:
+            last_result = result
     return last_result
 
 

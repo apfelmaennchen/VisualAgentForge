@@ -359,6 +359,9 @@ def test_write_invoice(project, mail, decision):
     text = pymupdf.open(pdf)[0].get_text()
     assert "755.06 EUR" in text and "7 Client Road" in text and "IBAN DE02" in text and "Due" in text
     sent = [m for m in mail if m[0] == "send"]
+    if decision == "create":
+        # The skipped mail branch at the end does not blank out the result
+        assert run.output["files"] == ["invoice-2026-017.pdf"], run.output
     if decision == "send":
         assert sent == [("send", ["accounts@customer.example"], "Invoice 2026/017",
                          "Hello,\n\nplease find attached my invoice 2026/017.\n\nAnna Example",

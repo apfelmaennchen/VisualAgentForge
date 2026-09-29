@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Flow results: a branch's result is its last step that produced one, so
+  *Write an invoice* with *create* shows the PDF instead of `null` (the
+  skipped mail step no longer blanks it out). Switching to another flow
+  starts with *New session per run* again instead of keeping the session
+  of the run you had open.
 - Calmer UI while a model runs: the chat draws a streaming job at most
   five times a second and no longer redraws the history for every chunk;
   a step you open (e.g. a tool call) stays open, and the feed only follows

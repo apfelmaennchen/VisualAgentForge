@@ -42,7 +42,8 @@ class ConditionStepHandler(BaseStepHandler):
       "<step>.then.<sub_step>" / "<step>.else.<sub_step>".
     - Branch steps see the enclosing scope's results; their own results stay
       inside the branch. The condition step's result is the last result of
-      the branch that ran (None if that branch is empty), so later steps can
+      the branch that ran (steps that produced none, like a nested condition
+      that ran no branch, are skipped) (None if that branch is empty), so later steps can
       use ``{{ steps.<condition_id> }}`` whichever branch ran.
     """
 

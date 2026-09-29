@@ -334,7 +334,9 @@ output: "{{ steps.report.text }}"   # or an expression on the step results
 
 Without `output`, it is the result of the last top-level step that produced
 one; review steps do not count (their result is the decision), a condition
-step does (its result is that of the branch that ran). Declare `output`
+step does (its result is the last result of the branch that ran; a
+nested condition that ran no branch does not count, so "mail it only if
+asked" at the end of a branch keeps the document before it as the result). Declare `output`
 when the last step is not the result, e.g. when it only sends the report by
 mail. The consistency check reports an `output` that names an unknown step.
 `vaf flow run` prints the result, `--json` has it as `output`.

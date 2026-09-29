@@ -720,6 +720,10 @@ class FlowUI:
             return
         self.flow_id = e.value
         self.inputs = {}
+        # A session picked with another flow's run belongs to that flow: runs
+        # of this one would land in its session (and its work folder)
+        self.session_choice = NEW_SESSION
+        await self._refresh_sessions(select=NEW_SESSION)
         await self._load_flow()
         if self.mode == "edit":
             await self._open_editor()

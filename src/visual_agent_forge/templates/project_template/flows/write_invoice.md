@@ -104,7 +104,7 @@ the rest.
 
 | Step | Shows |
 |---|---|
-| `parse` | `data_extractor` with the task `invoice_items`: "6h Beratung à 95 €" becomes data |
+| `parse` | `data_extractor` with the task `invoice_items`: "6h consulting at 95 €" becomes data |
 | `review` | the items as a table; create, create and send, or cancel |
 | `pdf` | a **tool step**: `render_typst` with the template `invoice`, which adds today's date, the due date, sums and VAT |
 | `send` | only with 'send' and an address: the PDF by mail (`approve: true`: your check was the approval) |
