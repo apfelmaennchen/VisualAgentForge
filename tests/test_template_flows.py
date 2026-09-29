@@ -207,3 +207,84 @@ def test_answer_email_sends_only_what_the_person_approved(project, mailbox, deci
         assert run.output == "Sent 'Re: Offer' to anna@example.com, ben@example.com; the email is marked as answered."
     else:
         assert mailbox == [] and run.output == "Not sent: the draft was discarded."
+
+
+SUGGESTION = {
+    "moves": [
+        {"target_folder": "Newsletters", "reason": "newsletters", "emails": [
+            {"email_id": "11", "sender": "Shop <news@shop.example>", "subject": "Autumn sale"},
+            {"email_id": "12", "sender": "Blog <hi@blog.example>", "subject": "Weekly digest"}]},
+        {"target_folder": "Invoices", "reason": "bills", "emails": [
+            {"email_id": "13", "sender": "Power Ltd <bill@power.example>", "subject": "Invoice 9/2026"}]},
+    ],
+    "keep": [{"email_id": "14", "sender": "Anna Miller <anna@example.com>", "subject": "Offer"}],
+}
+
+
+class SortAgent(BaseStepHandler):
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.inputs = resolved_inputs
+        return SUGGESTION
+
+
+@pytest.fixture
+def folders_and_moves(monkeypatch):
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map, ollama_tool
+    from visual_agent_forge.backend.services.flows.step_handlers import tool_handler
+
+    done: list[tuple] = []
+
+    @ollama_tool(name="imap_list_folders")
+    def imap_list_folders() -> str:
+        """Test stand-in, in the real tool's format."""
+        return "Folders:\n- INBOX\n- Newsletters\n- Trash (Trash)"
+
+    @ollama_tool(name="imap_create_folder")
+    def imap_create_folder(folder_name: str) -> str:
+        """Test stand-in."""
+        done.append(("create", folder_name))
+        return f"Folder '{folder_name}' created."
+
+    @ollama_tool(name="imap_move_email")
+    def imap_move_email(email_ids: list[str], target_folder: str, source_folder: str = "INBOX") -> str:
+        """Test stand-in."""
+        done.append(("move", email_ids, target_folder))
+        return "Moved."
+
+    tools = {**get_all_tools_map(), "imap_list_folders": imap_list_folders,
+             "imap_create_folder": imap_create_folder, "imap_move_email": imap_move_email}
+    monkeypatch.setattr(tool_handler, "get_all_tools_map", lambda: tools)
+    return done
+
+
+@pytest.mark.parametrize("decision", ["move", "cancel"])
+def test_sort_inbox_moves_only_after_the_review(project, folders_and_moves, decision):
+    flow = load(project, "sort_inbox")
+    executor, agent = FlowExecutorService(), SortAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs={"search_criteria": "UNSEEN", "folders": ["Newsletters", "Invoices"]})
+
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    assert agent.inputs == {"search_criteria": "UNSEEN", "folders": "Newsletters, Invoices"}
+    table = run.results["overview"]["table"]
+    assert run.results["overview"]["count"] == 3
+    assert "| Invoices *(new)* | 13 |" in table and "| Newsletters | 11 |" in table  # existing: not new
+    assert "14 · Anna Miller" in table and folders_and_moves == []
+
+    review = run.steps["review"]
+    review.result, review.status = {"decision": decision, "skip": ["12"]}, StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+
+    if decision == "move":
+        # Missing folder first, then one call per folder; the skipped mail stays
+        assert folders_and_moves == [
+            ("create", "Invoices"),
+            ("move", ["11"], "Newsletters"),
+            ("move", ["13"], "Invoices"),
+        ]
+        assert "**Newsletters**: 1 mail" in run.output and "New folders: Invoices" in run.output
+    else:
+        assert folders_and_moves == [] and run.output.startswith("Nothing moved")

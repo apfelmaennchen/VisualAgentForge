@@ -163,7 +163,10 @@ the same every time, no tokens. The inputs are the tool's arguments.
   template (known only at run time) gives a warning. The example flow
   *Answer an email* (`answer_email`) shows it: an agent drafts, a person
   edits the draft in a review step, then `smtp_send_email` with
-  `approve: true` and `imap_set_flags` run as tool steps.
+  `approve: true` and `imap_set_flags` run as tool steps. *Sort the
+  inbox* (`sort_inbox`) adds loops over tool steps: the agent suggests
+  folders as data, a script shows them as a table for the review, then
+  missing folders are created and one `imap_move_email` runs per folder.
 - **Not every tool:** tools that only help a model think are not for tool
   steps: `load_skill_profile`, `load_skill_resource` (use an agent step
   whose agent has the skill) and `run_sub_agent` (use an agent step). The

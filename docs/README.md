@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- New example flow *Sort the inbox* (`sort_inbox`): the folders the server
+  has (tool step), `email_manager` suggests where each mail goes (task
+  `sort_suggestions`, now with sender and subject per mail), you check a
+  table and can leave mails out, then loops of tool steps create missing
+  folders and move the mails. Nothing is deleted.
 - New example flow *Answer an email* (`answer_email`): `email_manager`
   drafts a reply (task `draft_reply`, now taking an ID or a search), you
   edit it in a review step, then tool steps send it (`approve: true`) and
