@@ -132,9 +132,10 @@ name them).
   index records which model built it, with its vector size: vectors of
   two models cannot be compared. After changing the model, **Rebuild**
   once; until then an update or a search says so instead of mixing them.
-- **Languages:** indexing notes each file's language (German, English,
-  French, Spanish, Italian, Dutch), found from its most frequent small
-  words: no model needed, milliseconds per file. The meaning side of the
+- **Languages:** indexing notes each file's language with
+  [py3langid](https://github.com/adbar/py3langid) (97 languages, a small
+  model shipped with VAF, milliseconds per file); a file with too little
+  text to tell (a table of numbers) gets none. The meaning side of the
   search works across languages (the embeddings model is multilingual),
   the keyword side only finds words that are in the text. So a hit names
   its document's language, and with documents in several languages

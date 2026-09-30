@@ -14,13 +14,20 @@ FRENCH = ("Le premier séjour sur la surface de la Lune a duré deux heures et d
           "sont restés sur place pendant des années. ") * 2
 
 
+POLISH = ("Pierwszy pobyt na powierzchni Księżyca zakończył się po dwóch godzinach i trzydziestu jednej "
+          "minucie. Astronauci zebrali próbki gruntu i ponad dwadzieścia kilogramów skał, a lądowanie było "
+          "trudne, ponieważ paliwa zostało niewiele. ") * 2
+
+
 def test_languages_are_told_apart():
     assert detect(GERMAN) == "de" and detect(ENGLISH) == "en" and detect(FRENCH) == "fr"
+    assert detect(POLISH) == "pl"  # beyond the few languages a word list would cover
 
 
 def test_too_little_text_says_nothing():
     assert detect("Apollo 11, 1969") is None and detect("") is None
     assert detect("| 12 | 13 |\n| 14 | 15 |") is None
+    assert detect("| Item | Price |\n| Pump | 120.5 |\n| Hose | 9.9 |\n" * 10) is None  # names and numbers
 
 
 def test_a_german_text_with_english_quotes_stays_german():
@@ -29,4 +36,5 @@ def test_a_german_text_with_english_quotes_stays_german():
 
 
 def test_summary_names_the_languages_most_files_first():
-    assert summary({"en": 1, "de": 12, "xx": 2}) == "German (12 files), xx (2 files), English (1 file)"
+    assert summary({"en": 1, "de": 12, "xx": 2, "pl": 2}) == \
+        "German (12 files), Polish (2 files), xx (2 files), English (1 file)"
