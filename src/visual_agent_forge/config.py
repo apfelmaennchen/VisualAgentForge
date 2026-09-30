@@ -100,6 +100,12 @@ class Settings(BaseSettings):
     # Earlier turns of a session the model gets (older ones: session_history tools)
     HISTORY_TURNS: int = 5
     DEFAULT_EMBEDDINGS_MODEL: str = "qwen3-embedding:4b"
+    RERANK_MODEL_SETTING: str = Field(
+        default="",
+        validation_alias=AliasChoices("VAF_RERANK_MODEL"),
+        description="Model that reranks knowledge search hits (the Rerank switch in the Knowledge search); "
+        "empty: VAF_DEFAULT_MODEL",
+    )
     DEFAULT_CHUNK_TOKENS: int = 400
     DEFAULT_CHUNK_MAX_TOKENS: int = 500
     DEFAULT_SNIPPET_LENGTH: int = 300
@@ -132,6 +138,12 @@ class Settings(BaseSettings):
     def DEFAULT_VISION_MODEL(self, value: str) -> None:
         # The default model itself means "follow it" (stays so when it changes)
         self.VISION_MODEL_SETTING = "" if (value or "").strip() == self.DEFAULT_MODEL else (value or "")
+
+    @property
+    def rerank_model(self) -> str:
+        """The model that reranks knowledge search hits: its own setting,
+        else the default model."""
+        return self.RERANK_MODEL_SETTING.strip() or self.DEFAULT_MODEL
 
     # --- derived from DIR ----------------------------------------------------------
     @property

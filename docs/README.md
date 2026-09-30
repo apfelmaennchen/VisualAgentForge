@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Experimental reranking in the Knowledge search: the *Rerank* switch lets
+  the chat model (`VAF_RERANK_MODEL`) score the best 20 hits and reorder
+  them, showing each hit's score, its place before and the time taken.
 - Multilingual knowledge: indexing notes each file's language (py3langid,
   97 languages, offline); hits name it, and with several languages
   `knowledge_search` says so and takes the question in each of them

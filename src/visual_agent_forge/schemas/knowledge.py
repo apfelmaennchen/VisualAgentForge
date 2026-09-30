@@ -105,6 +105,9 @@ class SearchRequest(BaseModel):
     query: str
     sub_path: str | None = None
     limit: int = Field(default=5, ge=1, le=50)
+    rerank: bool = Field(
+        default=False, description="Let the chat model reorder the best candidates (experimental, costs seconds)"
+    )
 
 
 class SearchHit(BaseModel):
@@ -121,6 +124,8 @@ class SearchHit(BaseModel):
     distance: float | None = None
     rank_vec: int | None = None
     rank_fts: int | None = None
+    rerank_score: float | None = Field(default=None, description="0-10 from the reranking model, if reranked")
+    rank_before: int | None = Field(default=None, description="Place in the hybrid search before reranking")
 
 
 class UploadResult(BaseModel):

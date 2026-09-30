@@ -55,6 +55,9 @@ class KnowledgeClient:
     async def chunks(self, path: str) -> Result[FileChunks]:
         return await self._call("GET", "/chunks", FileChunks.model_validate, params={"path": path})
 
-    async def search(self, query: str, sub_path: str | None = None, limit: int = 5) -> Result[list[SearchHit]]:
-        return await self._call("POST", "/search", _Hits.validate_python, timeout=60.0,
-                                json=SearchRequest(query=query, sub_path=sub_path or None, limit=limit))
+    async def search(
+        self, query: str, sub_path: str | None = None, limit: int = 5, rerank: bool = False
+    ) -> Result[list[SearchHit]]:
+        # Reranking waits for the chat model (it may still have to be loaded)
+        return await self._call("POST", "/search", _Hits.validate_python, timeout=300.0 if rerank else 60.0,
+                                json=SearchRequest(query=query, sub_path=sub_path or None, limit=limit, rerank=rerank))

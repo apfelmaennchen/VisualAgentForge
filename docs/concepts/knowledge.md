@@ -68,6 +68,11 @@ like everything else (large binaries may belong into `.gitignore`).
    *meaning* (embeddings) and by *keywords* (full text). A hit found only by
    keywords, or only by meaning, tells you what to change — a better
    question, a narrower folder, or a document with clearer headings.
+   **Rerank** (experimental) lets the chat model (`VAF_RERANK_MODEL`, else
+   the default model) score the best 20 candidates 0–10 and reorder them;
+   each hit then shows its score and its place before ("was #7"), and the
+   line above the hits how long it took. Compare the same question with
+   and without it; the agents' `knowledge_search` does not rerank (yet).
 
 From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
 [the CLI](../reference/cli.md).

@@ -15,6 +15,7 @@ knowledge_search tool):
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from nicegui import ui
@@ -80,7 +81,11 @@ def short_path(path: str, folder: str) -> str:
 
 
 def score_line(hit: SearchHit) -> str:
-    parts = [f"score {hit.rrf_score:.4f}"]
+    parts = []
+    if hit.rank_before is not None:
+        judged = f"rerank {hit.rerank_score:g}/10" if hit.rerank_score is not None else "rerank: –"
+        parts.append(f"{judged} (was #{hit.rank_before})")
+    parts.append(f"score {hit.rrf_score:.4f}")
     parts.append(
         f"meaning #{hit.rank_vec} (distance {hit.distance:.3f})" if hit.rank_vec is not None
         else "meaning: –"
@@ -119,6 +124,8 @@ class KnowledgeUI:
         self.chunks_box: ui.column | None = None
         self.query_input: ui.input | None = None
         self.limit_select: ui.select | None = None
+        self.rerank_switch: ui.switch | None = None
+        self.search_info: ui.label | None = None
         self.timer: ui.timer | None = None
 
     # --- lifecycle ---------------------------------------------------------
@@ -176,12 +183,17 @@ class KnowledgeUI:
                             self.limit_select = ui.select(LIMITS, value=5).props(
                                 "dense options-dense outlined"
                             ).classes("w-28")
+                            self.rerank_switch = ui.switch("Rerank").props("dense").classes("text-xs").tooltip(
+                                "Experimental: the chat model (VAF_RERANK_MODEL, else the default model) "
+                                "scores the best 20 candidates 0-10 and reorders them; costs seconds"
+                            )
                             ui.button(icon="search", on_click=self.search).props("color=primary dense")
                         ui.label(
                             "The same hybrid search as the knowledge_search tool, in the selected folder: "
                             "'meaning' is the rank by embeddings, 'keywords' the full-text rank (BM25); "
-                            "the score combines both."
+                            "the score combines both. With Rerank, 'was #n' is a hit's place before."
                         ).classes("text-xs text-slate-500")
+                        self.search_info = ui.label("").classes("text-xs text-slate-500")
                     self.results_box = ui.column().classes("w-full gap-2 items-stretch")
 
         if self.side is not None:
@@ -409,9 +421,16 @@ class KnowledgeUI:
         query = (self.query_input.value or "").strip() if self.query_input else ""
         if not query:
             return
+        rerank = bool(self.rerank_switch and self.rerank_switch.value)
+        if self.search_info:
+            self.search_info.set_text("Searching and reranking…" if rerank else "Searching…")
+        started = time.monotonic()
         hits, err = await self.api_client.knowledge.search(
-            query, sub_path=self.folder or None, limit=int(self.limit_select.value or 5)
+            query, sub_path=self.folder or None, limit=int(self.limit_select.value or 5), rerank=rerank
         )
+        if self.search_info:
+            took = f"{time.monotonic() - started:.1f} s"
+            self.search_info.set_text(f"{len(hits or [])} hits in {took}" + (" (reranked)" if rerank and not err else ""))
         self.results_box.clear()
         with self.results_box:
             if err:
