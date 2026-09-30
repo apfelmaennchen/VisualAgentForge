@@ -365,6 +365,92 @@ async def cmd_flow_runs(args) -> int:
     return EXIT_OK
 
 
+async def cmd_triggers_list(args) -> int:
+    from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
+    from visual_agent_forge.backend.services.flows.trigger_service import TriggerService
+
+    project = resolve_project(args.project)
+    service = TriggerService()
+    found = False
+    for info in FlowLoaderService().list_flow_infos(Path(project.path)):
+        if not info.config.triggers or (args.flow and info.id != args.flow):
+            continue
+        for trigger in await service.list(project, info.id):
+            found = True
+            state = "on " if trigger.enabled else "off"
+            spec = f"{trigger.kind} {trigger.spec}"
+            nxt = f"next {trigger.next_fire.astimezone():%Y-%m-%d %H:%M}" if trigger.next_fire else ""
+            last = trigger.recent[0] if trigger.recent else None
+            last_text = f"  last: {last.outcome} {last.fired_at.astimezone():%Y-%m-%d %H:%M}" if last else ""
+            problem = f"  ! {trigger.problem}" if trigger.problem else ""
+            print(f"{state}  {info.id:<25} {trigger.id:<15} {spec:<22} {nxt:<22}{last_text}{problem}")
+    if not found:
+        print("No triggers (a flow gets them with 'triggers:' in its file).")
+    return EXIT_OK
+
+
+async def cmd_triggers_switch(args) -> int:
+    from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderError
+    from visual_agent_forge.backend.services.flows.trigger_service import TriggerNotFound, TriggerService
+
+    project = resolve_project(args.project)
+    try:
+        trigger_id = await _trigger_id(project, args.flow, args.trigger)
+        info = await TriggerService().set_enabled(project, args.flow, trigger_id, args.triggers_command == "on")
+    except (TriggerNotFound, FlowLoaderError) as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_NOT_STARTED
+    nxt = f", next {info.next_fire.astimezone():%Y-%m-%d %H:%M}" if info.next_fire else ""
+    print(f"Trigger '{info.id}' of flow '{args.flow}' is {'on' if info.enabled else 'off'}{nxt}. "
+          "A running VAF picks this up within half a minute.")
+    return EXIT_OK
+
+
+async def cmd_triggers_fire(args) -> int:
+    """A test fire in this process: the trigger's inputs and session; waits for the run."""
+    from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderError
+    from visual_agent_forge.backend.services.flows.flow_run_manager import flow_run_manager
+    from visual_agent_forge.backend.services.flows.trigger_service import TriggerNotFound, TriggerService
+    from visual_agent_forge.schemas.flow_runs import FlowRunStatus
+
+    project = resolve_project(args.project)
+    install_approval_decider(interactive=sys.stdin.isatty() and not args.json)
+    try:
+        trigger_id = await _trigger_id(project, args.flow, args.trigger)
+        fire = await TriggerService().fire_now(project, args.flow, trigger_id)
+    except (TriggerNotFound, FlowLoaderError) as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_NOT_STARTED
+    if fire.outcome != "started" or not fire.execution_id:
+        print(f"Trigger '{trigger_id}': {fire.outcome}: {fire.reason}", file=sys.stderr)
+        return EXIT_LOCKED if fire.outcome == "skipped" else EXIT_NOT_STARTED
+    if not args.json:
+        print(f"▶ {args.flow} · trigger {trigger_id} · run {fire.execution_id}")
+    await flow_run_manager.wait(fire.execution_id)
+    run = await flow_run_manager.get(project, fire.execution_id)
+    if args.json:
+        print(run.model_dump_json(indent=2, fallback=str))
+    else:
+        print_report(run)
+    if run.status is FlowRunStatus.COMPLETED:
+        return EXIT_OK
+    return EXIT_WAITING if run.status is FlowRunStatus.AWAITING_INPUT else EXIT_FAILED
+
+
+async def _trigger_id(project, flow_id: str, trigger_id: str | None) -> str:
+    """The trigger named, or the flow's only one."""
+    from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
+    from visual_agent_forge.backend.services.flows.trigger_service import TriggerNotFound
+
+    triggers = FlowLoaderService().load_flow_by_id(flow_id, Path(project.path)).triggers
+    if trigger_id:
+        return trigger_id
+    if len(triggers) == 1:
+        return triggers[0].id
+    names = ", ".join(t.id for t in triggers) or "none"
+    raise TriggerNotFound(f"Flow '{flow_id}' has several triggers or none ({names}): name one.")
+
+
 async def cmd_knowledge_reindex(args) -> int:
     from visual_agent_forge.backend.forge.tools.library.knowledge_search import with_knowledge
     from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor
@@ -510,6 +596,22 @@ def build_parser() -> argparse.ArgumentParser:
                       help="only runs with this status")
     runs.add_argument("--limit", type=int, default=20, help="number of runs (default 20)")
     runs.set_defaults(func=cmd_flow_runs)
+
+    triggers = sub.add_parser("triggers", help="the flows' triggers (schedules)").add_subparsers(
+        dest="triggers_command", required=True)
+    tlist = with_project(triggers.add_parser("list", help="triggers with their state and next fire"))
+    tlist.add_argument("flow", nargs="?", help="only this flow")
+    tlist.set_defaults(func=cmd_triggers_list)
+    for name, text in (("on", "switch a trigger on"), ("off", "switch a trigger off")):
+        switch = with_project(triggers.add_parser(name, help=text))
+        switch.add_argument("flow", help="flow id: the file name in flows/ without .md")
+        switch.add_argument("trigger", nargs="?", help="trigger id (default: the flow's only trigger)")
+        switch.set_defaults(func=cmd_triggers_switch)
+    tfire = with_project(triggers.add_parser("fire", help="fire a trigger now (a test run) and wait for the end"))
+    tfire.add_argument("flow", help="flow id: the file name in flows/ without .md")
+    tfire.add_argument("trigger", nargs="?", help="trigger id (default: the flow's only trigger)")
+    tfire.add_argument("--json", action="store_true", help="print the final run state as JSON")
+    tfire.set_defaults(func=cmd_triggers_fire)
 
     setup = sub.add_parser("setup", help="check Ollama and pull missing models")
     setup.add_argument("--yes", "-y", action="store_true", help="pull without asking (e.g. in scripts)")

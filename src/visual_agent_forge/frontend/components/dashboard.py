@@ -171,6 +171,8 @@ class DashboardUI:
         self.tiles_box: ui.row | None = None
         self.waiting_box: ui.column | None = None
         self.activity_box: ui.column | None = None
+        self.scheduled_card: ui.card | None = None
+        self.scheduled_box: ui.column | None = None
         self.usage_box: ui.column | None = None
         self.system_box: ui.column | None = None
         self.project_box: ui.column | None = None
@@ -245,6 +247,10 @@ class DashboardUI:
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("WAITING FOR YOU").classes("text-xs font-bold text-slate-600")
                     self.waiting_box = ui.column().classes("w-full gap-1")
+                with ui.card().classes("w-full p-3 gap-2 shadow-xs") as self.scheduled_card:
+                    ui.label("SCHEDULED").classes("text-xs font-bold text-slate-600")
+                    self.scheduled_box = ui.column().classes("w-full gap-0")
+                self.scheduled_card.set_visibility(False)
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("RUNS AND CHATS").classes("text-xs font-bold text-slate-600")
                     self.activity_box = ui.column().classes("w-full gap-0")
@@ -468,6 +474,7 @@ class DashboardUI:
     def _render_all(self) -> None:
         self._render_tiles()
         self._render_waiting()
+        self._render_scheduled()
         self._render_activity()
         self._render_usage()
 
@@ -524,6 +531,24 @@ class DashboardUI:
                     ui.button("Open", icon="open_in_new",
                               on_click=lambda i=item: self._open(open_target(i))).props(
                         "dense no-caps color=warning"
+                    )
+
+    def _render_scheduled(self) -> None:
+        """The next fires of switched-on flow triggers."""
+        if not self.scheduled_box or not self.scheduled_card or not self.data:
+            return
+        self.scheduled_card.set_visibility(bool(self.data.scheduled))
+        self.scheduled_box.clear()
+        with self.scheduled_box:
+            for fire in self.data.scheduled:
+                with ui.row().classes(
+                    "w-full items-center gap-2 no-wrap px-1 py-1 border-b border-slate-100 "
+                    "hover:bg-slate-50 cursor-pointer"
+                ).on("click", lambda f=fire: self._open({"view": "flows", "flow_id": f.flow_id})):
+                    ui.icon("schedule", color="grey-7").classes("text-base")
+                    ui.label(f"{fire.flow_id} · {fire.trigger_id}").classes("text-sm text-slate-800 truncate flex-1")
+                    ui.label(f"{fire.next_fire.astimezone():%a %d.%m. %H:%M}").classes(
+                        "text-xs text-slate-500 whitespace-nowrap"
                     )
 
     def _render_activity(self) -> None:

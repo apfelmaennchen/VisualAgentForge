@@ -21,6 +21,7 @@ from visual_agent_forge.backend.core.database import (
     close_all_engines,
 )
 from visual_agent_forge.backend.core.logger import logger, setup_logger
+from visual_agent_forge.backend.services.flows.trigger_service import trigger_service
 from visual_agent_forge.frontend.components.file_browser import FileBrowser
 from visual_agent_forge.frontend.components.file_preview import FilePreview
 from visual_agent_forge.frontend.components.project_selector import (
@@ -88,7 +89,10 @@ async def lifespan(app: FastAPI):
     # Each project's database is cleaned up after a stop when it is first
     # opened, not all of them now (most may not be used in this session)
     enable_orphan_cleanup()
+    # Flows with switched-on triggers start on their own while the server runs
+    await trigger_service.start()
     yield
+    await trigger_service.stop()
     close_all_engines()
     logger.info("Visual Agent Forge Backend shutting down...")
 

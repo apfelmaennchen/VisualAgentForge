@@ -1,0 +1,50 @@
+"""
+Visual Agent Forge - Flow Trigger Contracts
+===========================================
+The triggers of a flow as the API shows them: what is in the flow file,
+whether it is switched on, when it fires next and what it did.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+FireOutcome = Literal["claimed", "started", "skipped", "failed"]
+
+
+class TriggerFireInfo(BaseModel):
+    planned_at: datetime = Field(..., description="The slot it fired for (the time of a manual fire)")
+    fired_at: datetime
+    manual: bool = Field(default=False, description="Fired by hand (Fire now), not by its schedule")
+    outcome: FireOutcome
+    reason: str | None = Field(default=None, description="Why it was skipped or failed")
+    execution_id: str | None = Field(default=None, description="The run it started")
+
+
+class TriggerInfo(BaseModel):
+    flow_id: str
+    id: str
+    kind: Literal["schedule", "every"]
+    spec: str = Field(..., description="The cron expression or the interval as written")
+    inputs: dict[str, Any] = Field(default_factory=dict)
+    session: str | None = None
+    catch_up: Literal["last", "none"] = "last"
+    enabled: bool = False
+    next_fire: datetime | None = Field(default=None, description="Next planned time while switched on")
+    problem: str | None = Field(default=None, description="Why it cannot fire (e.g. an invalid schedule)")
+    recent: list[TriggerFireInfo] = Field(default_factory=list, description="Latest fires, newest first")
+
+
+class TriggerUpdateRequest(BaseModel):
+    enabled: bool = Field(..., description="Switch the trigger on or off")
+
+
+class ScheduledFire(BaseModel):
+    """A switched-on trigger's next fire, for the dashboard."""
+
+    flow_id: str
+    trigger_id: str
+    next_fire: datetime

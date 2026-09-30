@@ -371,7 +371,56 @@ mail. The consistency check reports an `output` that names an unknown step.
   block the start (you can start anyway).
 - **Approvals:** a tool that needs approval (sending mail, …) shows an
   approval card on the step; see [tools](tools.md#approvals).
-- **From cron:** [`vaf flow run`](../reference/cli.md).
+- **From cron:** [`vaf flow run`](../reference/cli.md); while VAF runs, a
+  flow's own [triggers](#triggers-flows-that-start-themselves) do it.
+
+## Triggers: flows that start themselves
+
+A flow can start on a schedule while VAF runs, with the inputs you give it:
+
+```yaml
+triggers:
+  - id: weekly                # optional; default: its kind, numbered
+    schedule: "0 7 * * 1"     # cron: Mondays at 7:00, this computer's time
+    inputs: {client: miller}  # checked like the start form
+    session: weekly-miller    # optional: all its runs in one session
+  - every: 15m                # or an interval: 15m, 2h, 1d (at least 1m)
+    catch_up: none            # missed runs: last (default) or none
+```
+
+- **Off until you switch it on.** The *Triggers* section of the run view
+  (under *Inputs*, only for flows that have triggers) lists each trigger
+  with a switch, its next time and what it did last; the switch is not in
+  the file, so a flow copied or pulled from git never starts by surprise.
+  ⚡ *Fire now* starts a test run with the trigger's inputs and session,
+  on or off. From a terminal: [`vaf triggers`](../reference/cli.md).
+- **Schedule** is a standard cron expression (minute hour day month
+  weekday; weekday 0 or 7 is Sunday, 1 Monday, names like `mon-fri` work
+  too). **every** counts from the moment the trigger was switched on.
+- **Only while VAF runs.** Missed times (VAF not running, the computer
+  asleep): with `catch_up: last` the latest one runs when VAF runs again,
+  with `none` it is logged as skipped. For a computer where VAF is not
+  running, schedule [`vaf flow run`](../reference/cli.md#scheduling) with
+  cron instead.
+- **One run at a time:** while the trigger's previous run is still going
+  (running, paused, waiting for a review), the next time is skipped and
+  logged with the reason.
+- **Unattended approvals:** a tool that needs approval waits for you on
+  the dashboard (*Waiting for you*) until `VAF_APPROVAL_TIMEOUT_SECONDS`;
+  `auto_approve` on the agent lets a triggered flow send mail on its own.
+- **Checked:** the consistency check reports an invalid schedule and
+  inputs that do not fit the declared ones. A typo in a trigger's fields
+  is an error, not ignored. Quote ids like `on`, `off`, `yes`: YAML reads
+  them as true/false.
+- **Where it shows:** the dashboard lists the next times under
+  *Scheduled*; every run a trigger started is in *Runs and chats* like
+  any other. Changes to the file apply within half a minute.
+- **Once per time, even with two VAFs:** a run is recorded under its
+  planned time in the project database before it starts; a second VAF on
+  the same project (or a `vaf` process) sees the record and skips it.
+
+More trigger kinds (a folder, mail, a watched value, webhooks) are planned
+in the [triggers roadmap](../plans/triggers_roadmap.md).
 
 ## Under the hood
 
@@ -380,6 +429,14 @@ mail. The consistency check reports an `output` that names an unknown step.
 - Engine: `backend/services/flows/` — `flow_executor_service.py`, one handler
   per step type in `step_handlers/`, `flow_run_manager.py` (start, resume,
   restart, input, persistence), `flow_check_service.py`.
-- UI: `frontend/components/flow_ui/` — run view (`flow_ui.py`, `step_card.py`),
+- Triggers: `trigger_schedule.py` (cron and interval arithmetic from
+  APScheduler's triggers; weekdays counted like cron), `trigger_service.py`
+  (a task per switched-on trigger, rescans the flow files every 30 s),
+  `trigger_store.py` (tables `trigger_states` and `trigger_fires`; the
+  unique planned time is the fire key). API: `GET /api/v1/flows/{id}/triggers`,
+  `PUT …/triggers/{trigger}` (on/off), `POST …/triggers/{trigger}/fire`
+  (`schemas/triggers.py`). Tests: `tests/test_triggers.py`.
+- UI: `frontend/components/flow_ui/` — run view (`flow_ui.py`, `step_card.py`,
+  `trigger_panel.py`),
   editor (`flow_editor.py`, `flow_editor_model.py`).
 - Plans: [`docs/plans/flows_roadmap.md`](../plans/flows_roadmap.md).

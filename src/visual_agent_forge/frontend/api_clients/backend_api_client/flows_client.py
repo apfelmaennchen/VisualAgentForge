@@ -1,4 +1,4 @@
-"""Sub-client for all /api/v1/flows/... endpoints (flow definitions and runs)."""
+"""Sub-client for all /api/v1/flows/... endpoints (flow definitions, runs and triggers)."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ from visual_agent_forge.schemas.flows import (
     FlowInfo,
     FlowProblem,
 )
+from visual_agent_forge.schemas.triggers import TriggerFireInfo, TriggerInfo, TriggerUpdateRequest
 from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_detail, error_text
 
 T = TypeVar("T")
@@ -33,6 +34,7 @@ Result = tuple[T | None, str | None]
 
 _FlowInfoList = TypeAdapter(list[FlowInfo])
 _RunSummaryList = TypeAdapter(list[FlowRunSummary])
+_TriggerList = TypeAdapter(list[TriggerInfo])
 
 
 class FlowsClient:
@@ -73,6 +75,18 @@ class FlowsClient:
 
     async def get(self, flow_id: str) -> Result[FlowInfo]:
         return await self._call("GET", f"/{flow_id}", FlowInfo.model_validate)
+
+    # --- triggers ---
+
+    async def triggers(self, flow_id: str) -> Result[list[TriggerInfo]]:
+        return await self._call("GET", f"/{flow_id}/triggers", _TriggerList.validate_python)
+
+    async def set_trigger(self, flow_id: str, trigger_id: str, enabled: bool) -> Result[TriggerInfo]:
+        return await self._call("PUT", f"/{flow_id}/triggers/{trigger_id}", TriggerInfo.model_validate,
+                                json=TriggerUpdateRequest(enabled=enabled))
+
+    async def fire_trigger(self, flow_id: str, trigger_id: str) -> Result[TriggerFireInfo]:
+        return await self._call("POST", f"/{flow_id}/triggers/{trigger_id}/fire", TriggerFireInfo.model_validate)
 
     # --- runs ---
 

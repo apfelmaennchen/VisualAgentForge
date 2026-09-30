@@ -1,6 +1,6 @@
 # Flow Triggers Roadmap
 
-> Status: draft · Last update: 2026-09-30 (runtime decisions, §6)
+> Status: phase 1 done · Last update: 2026-09-30
 
 This document plans **triggers**: what starts a flow besides a person
 clicking *Run*. It collects the ideas from the brainstorming of 2026-09-29
@@ -141,7 +141,7 @@ and grows with each type.
   the log. The dashboard lists the next scheduled fires.
 - **Server as a service:** triggers only fire while VAF runs. Document
   running it as a login item (macOS launchd, systemd user unit, Windows
-  task) and catch up missed schedules on start (`catch_up: last | all |
+  task) and catch up missed schedules on start (`catch_up: last |
   none`).
 - **CLI:** `vaf triggers list`, `vaf triggers fire <flow> [<trigger>]`
   for tests and scripts.
@@ -186,28 +186,36 @@ same table is the trigger log of §5.
 
 | Option | Verdict |
 |---|---|
-| **APScheduler 3.11**, `AsyncIOScheduler` | ✅ Mature; no dependency beyond `tzlocal` (already installed); cron and interval triggers, time zones, `coalesce`, `max_instances`, `misfire_grace_time`; runs on our loop |
+| **APScheduler 3.11** | ✅ Mature; no dependency beyond `tzlocal` (already installed); cron and interval triggers, time zones, daylight saving. Used for its triggers, see below |
 | APScheduler 4 | ❌ Alpha for years, different API; its multi-worker coordination is not needed (see above) |
 | Celery beat, Huey, arq, RQ | ❌ Need Redis or another broker: not local-first |
 | `croniter` / `cronsim` + our own loop | Possible, but that is the wheel we do not reinvent |
 | OS scheduler (cron, launchd, Task Scheduler) + `vaf flow run` | Works today; different per system, invisible in the UI. Stays the answer for "VAF is not running" |
 
-How it is used:
+How it is used (built in phase 1, with one change to the plan):
 
-- **Jobs in memory only, rebuilt from the flow files** on start and when a
-  flow file changes. The flow file stays the single source of truth;
-  APScheduler's SQLAlchemy job store would keep pickled jobs that drift
-  from the files.
-- **Our own tables** for what must survive a restart: enabled/paused, last
-  fire, dedupe keys, the log with the fire key.
-- **Catch-up from our table:** from `last_fire` and
-  `CronTrigger.get_next_fire_time` the missed slots are known on start;
-  `catch_up: last | all | none` decides what fires.
-- **`max_instances=1`, `coalesce=True`** per trigger. "Previous run still
-  busy" is checked against `flow_run_manager` itself, because a flow run
-  outlives the scheduler job that started it.
+- **APScheduler's triggers, our own loop.** Its scheduler does not tell a
+  job which planned time it runs for, and the fire key and the catch-up
+  need exactly that. So `CronTrigger`/`IntervalTrigger` do the arithmetic
+  (cron fields, time zones, daylight saving) and a small asyncio task per
+  switched-on trigger sleeps until the next time (at most 60 s at a time,
+  so a sleeping computer or a changed clock does not shift it). Found on
+  the way: APScheduler 3 counts weekdays from Monday = 0, so `0 7 * * 1`
+  would fire on Tuesdays; weekday numbers are turned into names first.
+- **Triggers in memory only, rebuilt from the flow files** on start, when a
+  flow file changes and when a trigger is switched (the flow files and the
+  switches are checked every 30 s). The flow file stays the single source
+  of truth.
+- **Our own tables:** `trigger_states` (on/off, switched on at, last
+  planned time) and `trigger_fires` (the log, unique per trigger and
+  planned time: the fire key).
+- **Catch-up from our table:** the latest missed time since the last
+  planned one (at most 35 days back); `catch_up: last | none`. `all` was
+  left out: with one run at a time it would start one and skip the rest.
+- **One run at a time:** the trigger's previous run (running, paused,
+  waiting for a review) makes the next time a logged skip.
 - **The other types reuse it:** `watch`, `mail` (IMAP polling) and the
-  polling fallback of `folder` are interval jobs; `folder` uses
+  polling fallback of `folder` are interval loops; `folder` uses
   `watchfiles` (already installed with NiceGUI/uvicorn) where the file
   system reports changes.
 
@@ -249,7 +257,7 @@ Found in the review:
 | Phase | Content | State |
 |---|---|---|
 | 0 | Runtime review (§6): ✅ sub-agents on the server loop; ✅ *one process* in the docs; ✅ job places (`VAF_MAX_PARALLEL_JOBS`) with their own thread pool and a visible queue | ✅ |
-| 1 | APScheduler 3, `triggers:` field + flow check, trigger service, state and log in the DB, enable/pause/fire in the Flows view, `schedule` with catch-up, approvals waiting on the dashboard | planned |
+| 1 | APScheduler 3 triggers, `triggers:` field (`schedule`, `every`) + flow check, trigger service, state and log in the DB, switch / Fire now / last fires in the Flows view, next times on the dashboard, `vaf triggers`, catch-up, approvals waiting on the dashboard | ✅ |
 | 2 | `folder`: new files in a project folder (settle time, one run per file, moved to `done/` or marked seen) — the Automator folder action | planned |
 | 3 | `mail`: IMAP search and "moved into a folder", attachments into the run's work folder | planned |
 | 4 | `watch`: read-only tool + `when` + `once_per` + `flow_inputs`, list results with watermark | planned |

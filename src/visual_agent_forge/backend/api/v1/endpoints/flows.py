@@ -3,7 +3,7 @@ Visual Agent Forge - Flow Execution Router
 ===========================================
 FastAPI router for flow definitions and flow runs: list/get flows, start a
 run, query/list runs, control them (pause, resume, cancel, restart) and
-stream their state via SSE.
+stream their state via SSE; list, switch and fire the flows' triggers.
 
 The addressable flow id is the flow file name without .md / .flow.md.
 
@@ -50,6 +50,8 @@ from visual_agent_forge.schemas.flow_runs import (
     FlowSnapshotEvent,
     FlowStopEvent,
 )
+from visual_agent_forge.backend.services.flows.trigger_service import TriggerNotFound, trigger_service
+from visual_agent_forge.schemas.triggers import TriggerFireInfo, TriggerInfo, TriggerUpdateRequest
 from visual_agent_forge.schemas.flows import (
     FlowCheckRequest,
     FlowCheckResponse,
@@ -294,3 +296,41 @@ async def run_flow(
         return _response(await manager.start(project, flow_id, req))
     except Exception as exc:
         raise _http_error(exc) from exc
+
+
+# --------------------------------------------------------------------------
+# 4. Triggers (the flow's `triggers:`, switched on here)
+# --------------------------------------------------------------------------
+
+
+@router.get("/{flow_id}/triggers", response_model=list[TriggerInfo], summary="The flow's triggers")
+async def list_triggers(flow_id: str, project: CurrentProject) -> list[TriggerInfo]:
+    try:
+        return await trigger_service.list(project, flow_id)
+    except Exception as exc:
+        raise _trigger_error(exc) from exc
+
+
+@router.put("/{flow_id}/triggers/{trigger_id}", response_model=TriggerInfo,
+            summary="Switch a trigger on or off")
+async def update_trigger(flow_id: str, trigger_id: str, req: TriggerUpdateRequest,
+                         project: CurrentProject) -> TriggerInfo:
+    try:
+        return await trigger_service.set_enabled(project, flow_id, trigger_id, req.enabled)
+    except Exception as exc:
+        raise _trigger_error(exc) from exc
+
+
+@router.post("/{flow_id}/triggers/{trigger_id}/fire", response_model=TriggerFireInfo,
+             summary="Fire a trigger now (a test: its inputs and session, on or off)")
+async def fire_trigger(flow_id: str, trigger_id: str, project: CurrentProject) -> TriggerFireInfo:
+    try:
+        return await trigger_service.fire_now(project, flow_id, trigger_id)
+    except Exception as exc:
+        raise _trigger_error(exc) from exc
+
+
+def _trigger_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, TriggerNotFound):
+        return HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return _http_error(exc)

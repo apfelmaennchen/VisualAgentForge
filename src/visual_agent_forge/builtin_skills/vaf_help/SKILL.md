@@ -33,14 +33,14 @@ the user is running.
 |---|---|
 | Installing, first start, the sidebar (forge, temper, unleash), the log file and log view, first chat (tasks as prompt, multi-line input) and flow, the dashboard (what runs, what waits, model usage), choosing models, troubleshooting | `getting-started.md` |
 | Overview of all pages, what changed recently | `README.md` |
-| Flows: steps, templates, inputs and the start form, review steps, conditions, loops (errors: `on_error`), sub-flows (`flow` steps), the result (`output`), sessions, restarting runs | `concepts/flows.md` |
+| Flows: steps, templates, inputs and the start form, review steps, conditions, loops (errors: `on_error`), sub-flows (`flow` steps), the result (`output`), sessions, restarting runs, triggers (schedules: `triggers:`, switching on, Fire now, catch-up) | `concepts/flows.md` |
 | The knowledge base: which files, upload/delete, folders, indexing (update, rebuild), file status, chunks, how the search works, the Knowledge view | `concepts/knowledge.md` |
 | Agents: agent files (model, tools, skills, preload, approvals, prompt), the Agents view (try an agent, write one with the assistant, → Agent inspector) | `concepts/agents.md` |
 | Tasks: task files (inputs, answer format, output schema), the Tasks view (run a task like a flow step), writing a task with the assistant (→ Task inspector), a task as prompt in the Workbench | `concepts/tasks.md` |
 | Skills: what a skill is, SKILL.md fields, how agents load skills, the skill picker, writing skills in the Skills view with the assistant, the skill inspector, built-in skills | `concepts/skills.md` |
 | Tools in general: which tools exist, approvals, `auto_approve`, the tool call log and stopped turns, safety rules, files, sub-agents, images | `concepts/tools.md` |
 | One tool in detail: its parameters, approval rule, settings | `reference/tools.md` |
-| The `vaf` command: running flows from a terminal or cron, exit codes, `vaf setup`, `vaf tools`, `vaf tool-calls` | `reference/cli.md` |
+| The `vaf` command: running flows from a terminal or cron, exit codes, `vaf triggers`, `vaf setup`, `vaf tools`, `vaf tool-calls` | `reference/cli.md` |
 | Settings: `VAF_*`, `OLLAMA_HOST`, model aliases (`model: default`), the project `.env` (IMAP, SMTP, API keys, cloud models, local hosts) | `reference/configuration.md` |
 | What is planned, what is not built yet | `plans/roadmap.md` |
 | Plans and status of the flow engine | `plans/flows_roadmap.md` |

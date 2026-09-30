@@ -41,9 +41,10 @@ from jinja2.sandbox import SandboxedEnvironment
 
 from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
+from visual_agent_forge.backend.services.flows import trigger_schedule
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
-from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep
+from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep, validate_form_values
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed, is_cloud_model
 
 _ENV = SandboxedEnvironment()
@@ -119,6 +120,7 @@ class FlowChecker:
     def run(self) -> list[FlowProblem]:
         self._check_steps(self.flow.steps, (), _Scope())
         self._check_output()
+        self._check_triggers()
         for field in self.flow.inputs:
             if field.name not in self._used_inputs:
                 self._add(
@@ -147,6 +149,22 @@ class FlowChecker:
             return
         expression = declared if "{{" in declared else f"{{{{ {declared} }}}}"
         self._check_value(expression, None, (), "output", _Scope(earlier_steps=top_level))
+
+    def _check_triggers(self) -> None:
+        """A schedule must parse, and the inputs a trigger starts the flow
+        with must pass the start form: nobody is there to correct them."""
+        for trigger in self.flow.triggers:
+            where = f"triggers.{trigger.id}"
+            if trigger.schedule:
+                try:
+                    trigger_schedule.cron_trigger(trigger.schedule)
+                except ValueError as err:
+                    self._add("error", f"Trigger '{trigger.id}': schedule {err}", field_name=f"{where}.schedule")
+            if self.flow.inputs:
+                try:
+                    validate_form_values(self.flow.inputs, trigger.inputs, use_defaults=True)
+                except ValueError as err:
+                    self._add("error", f"Trigger '{trigger.id}': inputs: {err}", field_name=f"{where}.inputs")
 
     def _add(self, severity: str, message: str, step: FlowStep | None = None,
              path: tuple[int | str, ...] = (), field_name: str | None = None) -> None:

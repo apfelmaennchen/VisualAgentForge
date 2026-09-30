@@ -71,6 +71,9 @@ $ echo $?
 | `vaf flow check <flow>` | Consistency check without LLM calls; with `-i` also checks the inputs |
 | `vaf flow run <flow>` | Starts a run and waits for its end; prints progress and a report |
 | `vaf flow runs [<flow>]` | Recent runs: time, status, flow, session, run id, error |
+| `vaf triggers list [<flow>]` | The flows' [triggers](../concepts/flows.md#triggers-flows-that-start-themselves): on/off, schedule, next time, last fire |
+| `vaf triggers on\|off <flow> [<trigger>]` | Switches a trigger on or off (default: the flow's only trigger); a running VAF picks it up within half a minute |
+| `vaf triggers fire <flow> [<trigger>]` | A test fire in this process: the trigger's inputs and session, now; waits for the run like `flow run` (same exit codes; 4 when its previous run is still going) |
 | `vaf knowledge reindex` | Indexes new and changed files of the project's `knowledge/` folder (or one sub-folder), removes deleted ones; see [knowledge](../concepts/knowledge.md) |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones; `--models` chooses them |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
@@ -87,7 +90,7 @@ $ echo $?
 | `--inputs-file FILE` | `flow run`, `flow check` | A JSON object with inputs; `-i` values override it |
 | `--session`, `-s` | `flow run` | Session to run in. Default: a new session per run. Runs in the same session share the chat history (if the flow enables it) and the work folder |
 | `--skip-checks` | `flow run` | Start even if the consistency check reports errors |
-| `--json` | `flow run` | Print only the final run state as JSON (for scripts) |
+| `--json` | `flow run`, `triggers fire` | Print only the final run state as JSON (for scripts) |
 | `--status`, `--limit` | `flow runs` | Filter by status; number of runs (default 20) |
 | `--folder` | `knowledge reindex` | Only this sub-folder of `knowledge/` |
 | `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
@@ -155,7 +158,7 @@ every `{{ inputs.x }}` the steps use is given.
 | 1 | Run failed or was cancelled |
 | 2 | Not started: unknown project or flow, invalid inputs, check errors |
 | 3 | The run waits at a review step: answer it in the UI (Flows › Run), the run then continues there |
-| 4 | The same flow is already running in the same session (see locks) |
+| 4 | The same flow is already running in the same session (see locks); `triggers fire`: the trigger's previous run is still going |
 
 ### Approvals
 
@@ -176,6 +179,11 @@ left behind by a crashed run is taken over automatically. Runs without
 `--session` get a new session each time and never block each other.
 
 ## Scheduling
+
+While VAF runs, a flow can schedule itself with
+[triggers](../concepts/flows.md#triggers-flows-that-start-themselves)
+(switched on in the Flows view or with `vaf triggers on`). cron, systemd or
+the Windows Task Scheduler with `vaf flow run` work without VAF running:
 
 ### cron (Linux, macOS)
 

@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from visual_agent_forge.schemas.triggers import ScheduledFire
 
 # Flow runs and chat jobs use different words for the same states; the
 # dashboard shows one set: running, paused, awaiting_input, completed,
@@ -86,6 +87,9 @@ class DashboardResponse(BaseModel):
     waiting: list[WaitingItem] = Field(default_factory=list)
     activity: list[ActivityItem] = Field(default_factory=list, description="Newest first")
     usage: list[UsageRow] = Field(default_factory=list, description="Most turns first")
+    scheduled: list[ScheduledFire] = Field(
+        default_factory=list, description="Next fires of switched-on flow triggers, soonest first"
+    )
 
 
 # ---------------------------------------------------------------------------

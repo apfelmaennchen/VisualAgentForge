@@ -14,10 +14,11 @@ AI Provenance:  AI-Assisted
 from __future__ import annotations
 
 import json
+import re
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import AliasChoices, BaseModel, Field, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 
 class StepType(str, Enum):
@@ -288,6 +289,85 @@ class FlowStep(BaseModel):
         return self
 
 
+EVERY_UNITS = {"m": 60, "min": 60, "h": 3600, "d": 86400}
+_EVERY = re.compile(r"^\s*(\d+)\s*(m|min|h|d)\s*$")
+_NAME = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+TRIGGER_KINDS = ("schedule", "every")
+
+
+def every_seconds(text: str) -> int:
+    """'15m', '2h', '1d' in seconds; ValueError for anything else."""
+    match = _EVERY.match(text or "")
+    if not match:
+        raise ValueError(f"every: '{text}' is not an interval like '15m', '2h' or '1d'.")
+    seconds = int(match.group(1)) * EVERY_UNITS[match.group(2)]
+    if seconds < 60:
+        raise ValueError("every: the shortest interval is one minute ('1m').")
+    return seconds
+
+
+class FlowTrigger(BaseModel):
+    """Something that starts the flow without a person clicking Run. Off
+    until switched on in the Flows view; the switch is not in the file, so
+    a flow copied or pulled from git never starts by surprise."""
+
+    model_config = ConfigDict(extra="forbid")  # a typo is an error, not a silent no-op
+
+    id: str | None = Field(
+        default=None, pattern=_NAME,
+        description="Name of the trigger within the flow; default: its kind ('schedule', 'every'), "
+        "numbered when there are several",
+    )
+    schedule: str | None = Field(
+        default=None,
+        description="Cron expression, 5 fields (minute hour day month weekday) in this computer's "
+        "time zone, e.g. '0 7 * * 1' = Mondays at 7:00",
+    )
+    every: str | None = Field(
+        default=None,
+        description="Interval instead of a schedule: '15m', '2h', '1d' (at least one minute), "
+        "counted from when the trigger was switched on",
+    )
+    inputs: dict[str, Any] = Field(
+        default_factory=dict, description="Flow inputs of the runs it starts (checked like the start form)"
+    )
+    session: str | None = Field(
+        default=None, pattern=_NAME,
+        description="Session all its runs share (they see each other with session_history); "
+        "default: a new session per run",
+    )
+    catch_up: Literal["last", "none"] = Field(
+        default="last",
+        description="Runs missed while VAF was not running: 'last' starts the latest one when "
+        "VAF starts again, 'none' skips them",
+    )
+
+    @model_validator(mode="after")
+    def one_kind(self) -> FlowTrigger:
+        kinds = [kind for kind in TRIGGER_KINDS if getattr(self, kind)]
+        if len(kinds) != 1:
+            raise ValueError(
+                "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1') or every (e.g. '15m')."
+            )
+        if self.every:
+            every_seconds(self.every)
+        if self.schedule and len(self.schedule.split()) != 5:
+            raise ValueError(
+                f"schedule: '{self.schedule}' needs 5 fields (minute hour day month weekday), "
+                "e.g. '0 7 * * 1'."
+            )
+        return self
+
+    @property
+    def kind(self) -> str:
+        return "schedule" if self.schedule else "every"
+
+    @property
+    def spec(self) -> str:
+        """The schedule as written: the cron expression or the interval."""
+        return self.schedule or self.every or ""
+
+
 class FlowConfig(BaseModel):
     id: str
     name: str
@@ -311,6 +391,11 @@ class FlowConfig(BaseModel):
         "expression ('{{ steps.report.text }}'). Default: the result of the last top-level "
         "step that produced one, not counting review (hitl) steps.",
     )
+    triggers: list[FlowTrigger] = Field(
+        default_factory=list,
+        description="What starts the flow on its own (a schedule, an interval); each is off until "
+        "switched on in the Flows view",
+    )
     inline_scripts: dict[str, str] = Field(
         default_factory=dict,
         description="Extracted Python scripts from the flow Markdown body",
@@ -325,6 +410,22 @@ class FlowConfig(BaseModel):
         duplicates = sorted({n for n in names if names.count(n) > 1})
         if duplicates:
             raise ValueError(f"Flow inputs declared twice: {', '.join(duplicates)}.")
+        return self
+
+    @model_validator(mode="after")
+    def trigger_ids(self) -> FlowConfig:
+        """Unnamed triggers get their kind as id, numbered from the second
+        of a kind on ('schedule', 'schedule_2')."""
+        seen: dict[str, int] = {}
+        for trigger in self.triggers:
+            if trigger.id is None:
+                seen[trigger.kind] = seen.get(trigger.kind, 0) + 1
+                count = seen[trigger.kind]
+                trigger.id = trigger.kind if count == 1 else f"{trigger.kind}_{count}"
+        ids = [trigger.id for trigger in self.triggers]
+        duplicates = sorted({i for i in ids if ids.count(i) > 1})
+        if duplicates:
+            raise ValueError(f"Trigger ids used twice: {', '.join(duplicates)}; give each an 'id'.")
         return self
 
 

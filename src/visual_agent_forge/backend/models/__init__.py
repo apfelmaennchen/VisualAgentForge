@@ -13,5 +13,6 @@ from visual_agent_forge.backend.models.jobs import AgentJob
 from visual_agent_forge.backend.models.flows import FlowRun
 from visual_agent_forge.backend.models.audit import ToolCallLog
 from visual_agent_forge.backend.models.notices import SessionNotice
+from visual_agent_forge.backend.models.triggers import TriggerFire, TriggerState
 
-__all__ = ["Base", "SessionArchive", "SessionTurn", "SessionMessage", "AgentJob", "FlowRun", "ToolCallLog", "SessionNotice"]
+__all__ = ["Base", "SessionArchive", "SessionTurn", "SessionMessage", "AgentJob", "FlowRun", "ToolCallLog", "SessionNotice", "TriggerState", "TriggerFire"]

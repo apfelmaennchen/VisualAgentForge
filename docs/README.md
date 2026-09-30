@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-30**
+- Flow triggers: `triggers:` in a flow file starts it on a schedule (cron)
+  or every N minutes/hours/days while VAF runs. Each trigger is off until
+  switched on in the new *Triggers* section of the run view (or with
+  `vaf triggers on`); ⚡ *Fire now* tests it; missed times are caught up
+  (`catch_up`); the dashboard lists the next times under *Scheduled*.
 - Roadmap: several Ollama servers (D4): VAF spreads turns over the
   servers of your network by model, loaded models and load; planned.
 - At most `VAF_MAX_PARALLEL_JOBS` (4) agent turns run at once; the next

@@ -37,6 +37,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_run_store import (
     RunView,
 )
 from visual_agent_forge.frontend.components.flow_ui.step_card import FormFields, StepCard
+from visual_agent_forge.frontend.components.flow_ui.trigger_panel import TriggerPanel
 from visual_agent_forge.schemas.flow_runs import FlowRunStatus
 from visual_agent_forge.schemas.flows import FlowInfo, FlowStep
 
@@ -125,6 +126,7 @@ class FlowUI:
         self.inputs: dict[str, str] = {}
         self.declared_inputs: list[dict[str, Any]] = []
         self.start_form: FormFields | None = None
+        self.triggers = TriggerPanel(api_client, on_run_started=self._show_triggered_run)
 
         self._client: Client | None = None
         self._subscribed = False
@@ -246,6 +248,8 @@ class FlowUI:
         self.execution_id = None
         self._result_key = None
         self._build_flow()
+        info = self.flows.get(self.flow_id) if self.flow_id else None
+        await self.triggers.load(self.flow_id, bool(info and info.config.triggers))
         wanted, self._open_run = self._open_run, None
         if wanted and not await self._run_exists(wanted):
             wanted = None  # e.g. the run open last was deleted meanwhile
@@ -283,6 +287,11 @@ class FlowUI:
         if select_latest and options:
             await self._select_run(next(iter(options)))
         self._update_controls()
+
+    async def _show_triggered_run(self, execution_id: str) -> None:
+        """A run a trigger started (a test fire, a click on its last fire)."""
+        await self._refresh_runs()
+        await self._select_run(execution_id)
 
     async def _run_exists(self, execution_id: str) -> bool:
         run, err = await self.api_client.flows.get_run(execution_id)
@@ -1001,6 +1010,7 @@ class FlowUI:
                         "text-slate-700 shadow-xs"
                     ):
                         self.inputs_box = ui.column().classes("w-full gap-2 p-2 font-normal")
+                    self.triggers.render()
                     self.steps_box = ui.column().classes("w-full gap-2 items-stretch")
 
                 with ui.row().classes(
