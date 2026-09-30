@@ -101,3 +101,9 @@ the project's git history.
   `.env.example` does not document, or if code outside `config.py` reads
   `os.environ` directly. New app settings go into `config.py`, new project
   settings into the template's `.env.example`.
+- **One server process.** VAF runs as a single uvicorn process with one
+  event loop; do not start it with several workers (`--workers`). The UI
+  (NiceGUI) and the live parts (job streams, approvals, running flows) live
+  in that process, and the model calls, not the web server, set the pace.
+  A job runs in a thread of its own; `vaf flow run` from cron is a second
+  process on the same project database, which is safe.

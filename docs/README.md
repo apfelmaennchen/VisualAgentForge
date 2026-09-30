@@ -38,6 +38,9 @@ Newest first. Details are in the pages above and in the git log.
 - Sub-agents run on the server's event loop: *Stop* on the calling turn
   stops them too (before, the caller waited for the sub-agent's end), and
   their steps stream without delay.
+- Triggers roadmap: runtime decisions (one server process, a fire key in
+  the DB against double runs, APScheduler 3 for schedules) and phase 0,
+  the review of threads and the event loop.
 - Roadmap for flow triggers ([triggers roadmap](plans/triggers_roadmap.md)):
   schedule, folder, mail, a generic `watch` trigger (a read-only tool plus
   a condition), webhooks, flow events; planned, not built yet.

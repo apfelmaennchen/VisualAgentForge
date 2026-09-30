@@ -1,6 +1,6 @@
 # Flow Triggers Roadmap
 
-> Status: draft · Last update: 2026-09-30
+> Status: draft · Last update: 2026-09-30 (runtime decisions, §6)
 
 This document plans **triggers**: what starts a flow besides a person
 clicking *Run*. It collects the ideas from the brainstorming of 2026-09-29
@@ -116,9 +116,9 @@ Every trigger type needs the same machinery; it is built once in phase 1
 and grows with each type.
 
 - **Trigger service** in the server process: loads the `triggers:` of all
-  flows of the open projects, runs schedules and probes on the event loop,
-  starts runs through `FlowRunManager` like the UI does. Reloads when a
-  flow file changes.
+  flows of the open projects, runs schedules and probes on the event loop
+  (APScheduler, see §6), starts runs through `FlowRunManager` like the UI
+  does. Reloads when a flow file changes.
 - **State in the project DB:** per trigger enabled/paused, last fire, last
   error, the dedupe keys already seen (`once_per`, processed files and
   mails), the watermark of `watch`.
@@ -148,11 +148,106 @@ and grows with each type.
 
 ---
 
-## 6. Phases
+## 6. Runtime: process, scheduler, threads
+
+Decided on 2026-09-30, after a review of how VAF uses its event loop and
+threads.
+
+### One server process, on purpose
+
+VAF runs as **one** uvicorn process with **one** event loop, and stays so:
+no `--workers N`.
+
+- NiceGUI supports a single process only: the UI's state and websockets
+  live in it.
+- The in-process registries (`broadcaster`, `approval_registry`,
+  `flow_run_manager`, `ingestion_tracker`, the event bus) assume it: with
+  several workers a live stream could attach to worker A while the job
+  runs on worker B, and an approval would never reach the job waiting for
+  it.
+- It would not be faster: the model calls are the bottleneck, served by
+  one Ollama and usually one GPU.
+
+If a split is ever needed, it is a UI/API process plus **one** engine
+process (jobs, flows, triggers), not N identical workers. The
+[configuration page](../reference/configuration.md#under-the-hood) says so.
+
+### Still safe with more than one process
+
+A second process exists already: `vaf flow run` from cron works on the
+same project DB (SQLite in WAL mode, lock files per flow and session), and
+two VAF servers on different ports can open the same project. So a trigger
+fires through a **fire key** in the DB: `INSERT` of (trigger, planned time)
+into the trigger log under a unique constraint. The process whose insert
+succeeds starts the run, every other one skips. No lease, no heartbeat; the
+same table is the trigger log of §5.
+
+### Scheduler: APScheduler 3
+
+| Option | Verdict |
+|---|---|
+| **APScheduler 3.11**, `AsyncIOScheduler` | ✅ Mature; no dependency beyond `tzlocal` (already installed); cron and interval triggers, time zones, `coalesce`, `max_instances`, `misfire_grace_time`; runs on our loop |
+| APScheduler 4 | ❌ Alpha for years, different API; its multi-worker coordination is not needed (see above) |
+| Celery beat, Huey, arq, RQ | ❌ Need Redis or another broker: not local-first |
+| `croniter` / `cronsim` + our own loop | Possible, but that is the wheel we do not reinvent |
+| OS scheduler (cron, launchd, Task Scheduler) + `vaf flow run` | Works today; different per system, invisible in the UI. Stays the answer for "VAF is not running" |
+
+How it is used:
+
+- **Jobs in memory only, rebuilt from the flow files** on start and when a
+  flow file changes. The flow file stays the single source of truth;
+  APScheduler's SQLAlchemy job store would keep pickled jobs that drift
+  from the files.
+- **Our own tables** for what must survive a restart: enabled/paused, last
+  fire, dedupe keys, the log with the fire key.
+- **Catch-up from our table:** from `last_fire` and
+  `CronTrigger.get_next_fire_time` the missed slots are known on start;
+  `catch_up: last | all | none` decides what fires.
+- **`max_instances=1`, `coalesce=True`** per trigger. "Previous run still
+  busy" is checked against `flow_run_manager` itself, because a flow run
+  outlives the scheduler job that started it.
+- **The other types reuse it:** `watch`, `mail` (IMAP polling) and the
+  polling fallback of `folder` are interval jobs; `folder` uses
+  `watchfiles` (already installed with NiceGUI/uvicorn) where the file
+  system reports changes.
+
+### Threads and the event loop
+
+How it works today: the ReAct orchestrator is synchronous (Ollama calls,
+tools), so a job runs it in a worker thread (`asyncio.to_thread`); tools run
+synchronously in that thread; stream events and the flow tools' calls go
+to the server loop with `run_coroutine_threadsafe`; cancellation is
+cooperative (`threading.Event`, checked between steps). A model call
+blocks for seconds to minutes, so a thread per job is the honest model and
+stays.
+
+Found in the review:
+
+- ✅ **Sub-agents ran on a loop of their own** (`run_async_sync`: a thread
+  with `asyncio.run`). Their stream events went into queues of the server
+  loop without waking it, so the UI saw a sub-agent's steps only when
+  something else woke the loop, and *Stop* on the caller did not reach the
+  sub-agent: the caller's thread waited for its end. Async tools now run
+  on the job's server loop and are cancelled with their job (tests in
+  `tests/test_tool_sub_agent.py`).
+- **One thread pool for everything.** `to_thread` uses the default
+  executor, `min(32, CPUs + 4)` threads (8 on four cores). Jobs that last
+  minutes (a sub-agent holds two threads: its caller's and its own),
+  parallel loop passes and indexing take them; short calls (saving a flow
+  run's state, a DB read of an endpoint) then queue behind them and the UI
+  stalls. Triggers add unattended runs. Plan: a separate, bounded executor
+  for job threads, and jobs beyond its size wait visibly (queued on the
+  dashboard) instead of all "running" against one Ollama
+  (`OLLAMA_NUM_PARALLEL`).
+
+---
+
+## 7. Phases
 
 | Phase | Content | State |
 |---|---|---|
-| 1 | `triggers:` field + flow check, trigger service, state and log in the DB, enable/pause/fire in the Flows view, `schedule` with catch-up, approvals waiting on the dashboard | planned |
+| 0 | Runtime review (§6): ✅ sub-agents on the server loop; ✅ *one process* in the docs; a bounded executor for job threads with a visible queue | in progress |
+| 1 | APScheduler 3, `triggers:` field + flow check, trigger service, state and log in the DB, enable/pause/fire in the Flows view, `schedule` with catch-up, approvals waiting on the dashboard | planned |
 | 2 | `folder`: new files in a project folder (settle time, one run per file, moved to `done/` or marked seen) — the Automator folder action | planned |
 | 3 | `mail`: IMAP search and "moved into a folder", attachments into the run's work folder | planned |
 | 4 | `watch`: read-only tool + `when` + `once_per` + `flow_inputs`, list results with watermark | planned |
@@ -165,13 +260,13 @@ CLI reference and this table.
 
 ---
 
-## 7. Open questions
+## 8. Open questions
 
 - **Where the service runs** when several projects are open: one scheduler
   for all, triggers of closed projects paused?
 - **The CLI and the server at once:** a schedule in the server and a cron
-  job for the same flow; the existing lock file covers the session, but
-  should the docs recommend one or the other?
+  job for the same flow; the fire key and the lock file keep them from
+  running twice, but should the docs recommend one or the other?
 - **Mail "seen" state:** keep it in VAF's DB, or set an IMAP flag or
   keyword (visible in the mail client, survives a new project DB)?
 - **Folder trigger outside the project** (a Downloads folder): only through
