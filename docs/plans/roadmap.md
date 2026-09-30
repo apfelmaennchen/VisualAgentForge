@@ -1,11 +1,12 @@
 # Visual Agent Forge Roadmap
 
-> Status: draft · Last update: 2026-09-24
+> Status: draft · Last update: 2026-09-30
 
 This is the project-level plan. It groups the open work into workstreams and
 suggests an order. Detailed plans live in their own files:
 
 - Flows: [`flows_roadmap.md`](flows_roadmap.md)
+- Flow triggers: [`triggers_roadmap.md`](triggers_roadmap.md)
 
 ---
 
@@ -227,6 +228,51 @@ vaf knowledge reindex [--project P] [--folder F]
   why instead of failing on the network. Plus a list in the docs of every
   connection VAF can make.
 
+### D4. Several Ollama servers
+
+Not a bigger model, but more small ones in parallel: a Mac mini, an old
+gaming PC and the laptop each run an 8B model, and VAF spreads the work.
+Parallel work exists already (flow loops with `concurrency`,
+`knowledge_analyzer` handing chunk windows to helpers, several chats); with
+one Ollama it only queues. It suits the concept: one server process, so
+the process knows every server's load without any coordination, and the
+job places (`VAF_MAX_PARALLEL_JOBS`) already limit how many turns run.
+
+Small in code: the model is called in three places (`react_orchestrator.py`,
+`ollama.Client()` per turn; `embeddings.py`, `ollama.embed`; `reranker.py`,
+`ollama.chat`), model lists and pulls in `setup_check`, `model_setup` and
+the dashboard. All get their server from one module.
+
+- **Setting:** `VAF_OLLAMA_HOSTS`, e.g.
+  `http://gpu-box:11434 [4], http://mini:11434 [1]` with each server's
+  capacity (its `OLLAMA_NUM_PARALLEL`); without it `OLLAMA_HOST` as today.
+  Pinning in the list, not in agent files (agents stay portable), e.g. the
+  vision model only on the machine with the big GPU.
+- **Route per turn, not per call:** a ReAct turn sends its growing context
+  several times; on the same server Ollama reuses the part it has
+  processed and keeps the model loaded. A session prefers the server of
+  its last turn.
+- **Choice:** servers that have the model (`/api/tags`), then those where
+  it is loaded (`/api/ps`: no load time), then the fewest calls running
+  relative to capacity.
+- **Places:** the job places become the sum of the servers' capacities; a
+  turn waits for a place on a server that has its model.
+- **Embeddings must match exactly:** vectors of different builds of a
+  model cannot be compared. Embeddings run on servers with the identical
+  model digest (from `/api/tags`), else on one fixed server; the index
+  records the digest that built it.
+- **Failover:** the conversation lives in our messages, not on the
+  server: a server that does not answer is marked down, the call goes to
+  the next one, checked again later.
+- **Visible:** the dashboard lists the servers (up, models, calls running,
+  capacity); a turn's telemetry names its server.
+- **Security:** Ollama has no login: servers in your own network only,
+  documented.
+- **Not a proxy:** LiteLLM balances Ollama too, but as a service of its own
+  translating to the OpenAI format (`think`, `format`, `options` would
+  have to survive it); small Ollama proxies know nothing about loaded
+  models or our places. Built in, it is about 200 lines.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -406,6 +452,8 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 8 | ✅ A/M2 sub-flow, loop `on_error` | Real flows need them |
 | 9 | F Audit trail | Builds on runs, HITL and RAG provenance |
 | 10 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
+| 11 | Flow triggers ([plan](triggers_roadmap.md)), phase 0 ✅ | Flows that start themselves: schedule, folder, mail |
+| 12 | D4 Several Ollama servers | Unattended and parallel flows pay off with more than one model server |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).

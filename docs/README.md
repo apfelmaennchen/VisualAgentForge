@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-30**
+- Roadmap: several Ollama servers (D4): VAF spreads turns over the
+  servers of your network by model, loaded models and load; planned.
 - At most `VAF_MAX_PARALLEL_JOBS` (4) agent turns run at once; the next
   ones wait in order, say so in the chat (*Waiting for a free place*) and
   show as *queued* on the dashboard. Long turns get a thread pool of their
