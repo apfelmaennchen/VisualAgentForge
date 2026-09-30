@@ -263,13 +263,14 @@ Lists the folders of the project's knowledge base. Use it before searching to pa
 
 ### `knowledge_search`
 
-Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Search in the language of the documents, with words their text likely uses (a German document: German words, not an English translation of the question); if no hit fits, search again with other words or synonyms.
+Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, language, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Keywords are only found in the language they are written in: when the knowledge base has documents in several languages (the result says which), put the question in each of them into 'alternatives', e.g. query 'EVA duration', alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words.
 
-**Data in flows:** {hits: [{chunk_id, file, section, score, text}]}, text is the whole chunk
+**Data in flows:** {hits: [{chunk_id, file, language, section, score, text}]}, text is the whole chunk
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `query` | text | yes |  | Question or search terms, in the documents' language |
+| `query` | text | yes |  | Question or search terms |
+| `alternatives` | list of text |  |  | The same question in the other languages of the documents, or in other words; all are searched and the hits combined |
 | `sub_path` | text |  |  | Optional folder to search in, e.g. 'contracts/2026' |
 | `limit` | integer |  | `5` | Number of results (1-20) |
 

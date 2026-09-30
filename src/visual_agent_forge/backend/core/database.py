@@ -133,6 +133,7 @@ ADDED_COLUMNS: list[Tuple[str, str, str]] = [
     ("session_messages", "status", "VARCHAR NOT NULL DEFAULT 'completed'"),
     ("agent_jobs", "pid", "INTEGER"),
     ("flow_runs", "pid", "INTEGER"),
+    ("knowledge_files", "language", "VARCHAR"),
 ]
 
 

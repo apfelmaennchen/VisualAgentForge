@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge import embeddings, markdown_cleanup, odf_reader, vector_index
+from visual_agent_forge.backend.services.knowledge import embeddings, language, markdown_cleanup, odf_reader, vector_index
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
@@ -269,7 +269,7 @@ class KnowledgeIngestor:
                     {"chunk_id": new_chunk.id, "embedding": embedding_bytes, "file_path": rel_path},
                 )
             chunk_count = len(chunks)
-            self._record(rel_path, size, mtime, chunk_count, None)
+            self._record(rel_path, size, mtime, chunk_count, None, language.detect(markdown_content))
             self.db.commit()
             return None
 
@@ -284,9 +284,12 @@ class KnowledgeIngestor:
                 self.db.rollback()
             return str(e) or type(e).__name__
 
-    def _record(self, rel_path: str, size: int, mtime: float, chunks: int, error: str | None) -> None:
+    def _record(
+        self, rel_path: str, size: int, mtime: float, chunks: int, error: str | None, lang: str | None = None
+    ) -> None:
         record = self.db.get(KnowledgeFile, rel_path) or KnowledgeFile(file_path=rel_path)
         record.size, record.mtime, record.chunks, record.error = size, mtime, chunks, error
+        record.language = lang
         record.indexed_at = datetime.now(timezone.utc)
         self.db.add(record)
 

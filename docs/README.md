@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Multilingual knowledge: indexing notes each file's language (from its
+  frequent words, no model); hits name it, and with several languages
+  `knowledge_search` says so and takes the question in each of them
+  (`alternatives`), searched together and combined by rank.
 - Cleaner knowledge index: links become their text, footnote marks and
   markup go; in PDFs running headers and footers go and bold lines become
   headings (a Wikipedia PDF: 2 → 25 sections, no more header/footer

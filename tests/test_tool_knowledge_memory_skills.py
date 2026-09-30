@@ -378,11 +378,36 @@ def test_knowledge_search_gives_flows_the_hits(monkeypatch):
 
     rows = [{"chunk_id": 7, "file_path": "a.md", "header_path": "Intro", "rrf_score": 0.0321, "distance": 0.2,
              "content": "Full text of the chunk."}]
-    monkeypatch.setattr(module, "with_knowledge", lambda project, work: rows)
+    monkeypatch.setattr(module, "with_knowledge", lambda project, work: (rows, {"a.md": "en"}, {"en": 1}))
     executor = ToolExecutor([module.knowledge_search], context={"_project": None, "_json_output": True})
     data = executor.execute("knowledge_search", {"query": "intro"}).data
-    assert data == {"hits": [{"chunk_id": 7, "file": "a.md", "section": "Intro", "score": 0.0321,
+    assert data == {"hits": [{"chunk_id": 7, "file": "a.md", "language": "en", "section": "Intro", "score": 0.0321,
                               "text": "Full text of the chunk."}]}
+
+
+def test_languages_of_the_knowledge_base_and_several_phrasings(knowledge):
+    """Every hit names its document's language; with documents in several
+    languages the result says so, and 'alternatives' searches the question
+    in each (keywords only match their own language)."""
+    from visual_agent_forge.backend.forge.tools.library.knowledge_search import knowledge_list_structure
+    from visual_agent_forge.backend.models.knowledge import KnowledgeFile
+
+    one = run_tool(knowledge_search, knowledge, query="accounting")
+    assert "Languages of the knowledge base" not in one  # unknown languages: nothing to say
+    db = get_session_by_path(knowledge.db_path)
+    db.add_all([KnowledgeFile(file_path="docs/a.md", language="en"), KnowledgeFile(file_path="docs_x/b.md", language="de"),
+                KnowledgeFile(file_path="other/c.md", language="en")])
+    db.commit()
+    db.close()
+
+    single = run_tool(knowledge_search, knowledge, query="accounting", limit=2)
+    assert single.startswith("Languages of the knowledge base: English (2 files), German (1 file). Keywords only match")
+    assert "Language: en | " in single
+    both = run_tool(knowledge_search, knowledge, query="accounting", alternatives=["elsewhere"], limit=2)
+    assert "Keywords only match" not in both
+    # Each phrasing's keyword hit is among the fused results
+    assert "Contact the accounting team." in both and "Payment terms elsewhere." in both
+    assert "Languages of the documents: English (2 files), German (1 file)." in run_tool(knowledge_list_structure, knowledge)
 
 
 def test_chat_sources_follow_what_the_tools_return(knowledge):

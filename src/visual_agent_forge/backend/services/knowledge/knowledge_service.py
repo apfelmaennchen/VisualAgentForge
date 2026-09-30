@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from visual_agent_forge.backend.models.knowledge import ChunkModel
+from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
 from visual_agent_forge.backend.services.knowledge import embeddings, vector_index
 from visual_agent_forge.config import settings
 
@@ -160,6 +160,44 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
 
     results = db.connection().execute(sql, params).mappings().all()
     return [dict(row) for row in results]
+
+
+RRF_K = 60  # as in search_hybrid
+
+
+def search_queries(
+    db: Session, queries: List[str], sub_path: Optional[str] = None, limit: int = 5
+) -> List[Dict[str, Any]]:
+    """Several phrasings of one question (e.g. in each language of the
+    documents), each searched, fused by rank (RRF): a chunk found by more
+    phrasings, or found high, comes first. One query: search_hybrid."""
+    queries = [q for q in dict.fromkeys(q.strip() for q in queries) if q]
+    if len(queries) <= 1:
+        return search_hybrid(db, queries[0] if queries else "", sub_path, limit)
+    fused: Dict[int, Dict[str, Any]] = {}
+    for query in queries:
+        for rank, row in enumerate(search_hybrid(db, query, sub_path, max(limit * 3, 15)), start=1):
+            hit = fused.setdefault(row["chunk_id"], {**row, "rrf_score": 0.0})
+            hit["rrf_score"] += 1.0 / (RRF_K + rank)
+            if row["distance"] is not None and (hit["distance"] is None or row["distance"] < hit["distance"]):
+                hit["distance"] = row["distance"]
+    return sorted(fused.values(), key=lambda hit: -hit["rrf_score"])[:limit]
+
+
+def file_languages(db: Session, paths: Optional[List[str]] = None) -> Dict[str, str]:
+    """Language of indexed files (all, or these), as far as it was found."""
+    query = db.query(KnowledgeFile.file_path, KnowledgeFile.language).filter(KnowledgeFile.language.isnot(None))
+    if paths is not None:
+        query = query.filter(KnowledgeFile.file_path.in_(paths))
+    return dict(query.all())
+
+
+def language_counts(db: Session) -> Dict[str, int]:
+    """Files per language in the index."""
+    counts: Dict[str, int] = {}
+    for language in file_languages(db).values():
+        counts[language] = counts.get(language, 0) + 1
+    return counts
 
 
 def fetch_context_window(db: Session, chunk_id: int, before: int = 1, after: int = 1) -> Optional[Dict[str, Any]]:

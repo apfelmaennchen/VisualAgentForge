@@ -33,6 +33,7 @@ class KnowledgeFile(Base):
     mtime = Column(Float, nullable=False, default=0.0)
     chunks = Column(Integer, nullable=False, default=0)
     error = Column(Text, nullable=True)
+    language = Column(String, nullable=True)  # ISO code (services/knowledge/language.py), None if unclear
     indexed_at = Column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
     )

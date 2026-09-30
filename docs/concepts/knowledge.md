@@ -132,10 +132,17 @@ name them).
   index records which model built it, with its vector size: vectors of
   two models cannot be compared. After changing the model, **Rebuild**
   once; until then an update or a search says so instead of mixing them.
-- **Search in the documents' language:** the keyword side only finds
-  words that are in the text, so an English query finds little in German
-  documents. `knowledge_search` tells agents so; a question in another
-  language still works through the meaning side.
+- **Languages:** indexing notes each file's language (German, English,
+  French, Spanish, Italian, Dutch), found from its most frequent small
+  words: no model needed, milliseconds per file. The meaning side of the
+  search works across languages (the embeddings model is multilingual),
+  the keyword side only finds words that are in the text. So a hit names
+  its document's language, and with documents in several languages
+  `knowledge_search` and `knowledge_list_structure` say which; agents
+  then put the question in each of them into `alternatives` (e.g. query
+  "EVA duration", alternatives "Dauer Außeneinsatz"). All phrasings are
+  searched and their hits combined by rank (up to four per call). Files
+  indexed before get their language with the next **Rebuild**.
 - **Searching** combines two rankings with Reciprocal Rank Fusion: the
   nearest vectors to the question (meaning) and a full-text search for its
   significant words (keywords, BM25). A folder (`sub_path`) narrows both
