@@ -320,8 +320,9 @@ needed: a list of short records as a table, records with longer texts
 ## The result (`output`)
 
 When a run finishes, its result opens in the inspector column: Markdown as
-text, a list of records as a table, other data as JSON, with copy, download
-and *Open session in the Workbench* to continue in the chat; below it the
+text, a list of records as a table, other data as JSON, with copy, download,
+*Open session in the Workbench* to continue in the chat and *Files of this
+run* for the run's work folder in the file browser; below it the
 results of all steps. A failed run shows its error there and *Retry at this
 step*. The **Result** button in the status line brings it back; if the
 inspector holds a file you opened, it is not replaced and the button

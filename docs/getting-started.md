@@ -126,6 +126,17 @@ knowledge file part by part with tool steps (no model deciding what to
 read), summarizes each part and writes an overview. From a
 terminal: `vaf flow run weekend_trip -i home=Hamburg -i destinations="Lübeck, Bremen"`.
 
+## Files in the browser
+
+Agents and flows save their files in the project's work folder, one folder
+per session. The folder icon in the chat's top bar (**Files of this
+session**) and *Files of this run* in a flow's result open them in the
+inspector: walk through the folders (the breadcrumb leads back up), click a
+file to see it (PDF pages and images, Markdown, text and CSV as a table),
+download, upload, create folders, delete. The toggle switches to the
+knowledge folder. Handy when VAF runs on another machine and you only have
+the browser (e.g. through an SSH tunnel).
+
 ## Keeping track: the dashboard
 
 The *Dashboard* icon left of the project selector (its badge counts what

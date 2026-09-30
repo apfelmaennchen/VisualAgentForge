@@ -94,12 +94,14 @@ class FilePreview:
 
     def __init__(
         self, container: ui.column, api_client: Any, folder: str, path: str,
-        on_back: Callable[[], Awaitable[None]] | None = None,
+        on_back: Callable[[], Awaitable[None]] | None = None, back_label: str = "Back to the result",
     ) -> None:
-        """`on_back`: where the close button leads (e.g. the flow result the
-        document was opened from); without it, it closes the panel."""
+        """`on_back`: where the close button leads (e.g. the flow result or
+        the file browser the document was opened from); without it, it
+        closes the panel."""
         self.container = container
         self.on_back = on_back
+        self.back_label = back_label
         self.api_client = api_client
         self.folder = folder
         self.path = path
@@ -121,7 +123,7 @@ class FilePreview:
                         "flat round dense color=primary").tooltip("Download")
                     if self.on_back:
                         ui.button(icon="close", on_click=self.on_back).props(
-                            "flat round dense color=grey-7").tooltip("Back to the result")
+                            "flat round dense color=grey-7").tooltip(self.back_label)
                     else:
                         ui.button(icon="close", on_click=lambda: self.container.set_visibility(False)).props(
                             "flat round dense color=grey-7").tooltip("Close panel")

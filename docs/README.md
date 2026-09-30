@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- File browser in the inspector: work files (per session) and knowledge,
+  with preview (PDF, images, Markdown, text, CSV as a table), download,
+  upload, new folder, delete. Opened from the chat's folder icon and
+  *Files of this run* in a flow's result; `GET /api/v1/files/list/{area}`.
 - Experimental reranking in the Knowledge search: the *Rerank* switch lets
   the chat model (`VAF_RERANK_MODEL`) score the best 20 hits and reorder
   them, showing each hit's score, its place before and the time taken.

@@ -7,6 +7,7 @@ Shared by the backend endpoint and the frontend FilesClient (pydantic +
 stdlib only, see visual_agent_forge.schemas).
 """
 
+from datetime import datetime
 from enum import Enum
 
 from pydantic import BaseModel, Field
@@ -42,3 +43,20 @@ class FolderDeleteResponse(BaseModel):
     removed_from_index: int = Field(
         default=0, description="Knowledge: files whose index entries were removed with the folder"
     )
+
+
+class FileEntry(BaseModel):
+    """One file or folder in a listing of the work or knowledge folder."""
+
+    name: str
+    path: str = Field(..., description="Relative to the listed area (workbench/ or knowledge/)")
+    is_dir: bool
+    size: int = Field(default=0, description="Bytes; for folders the number of entries")
+    modified_at: datetime | None = None
+
+
+class FolderListing(BaseModel):
+    area: FileType
+    path: str = Field(default="", description="The listed folder, relative to the area; '' is its root")
+    entries: list[FileEntry] = Field(default_factory=list, description="Folders first, then files, by name")
+    exists: bool = Field(default=True, description="False: the folder does not exist (yet), e.g. a new session's")

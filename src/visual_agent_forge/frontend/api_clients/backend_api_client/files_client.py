@@ -4,7 +4,7 @@ from urllib.parse import quote
 import httpx
 
 from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
-from visual_agent_forge.schemas.files import FolderDeleteResponse, FolderRequest, FolderResponse
+from visual_agent_forge.schemas.files import FolderDeleteResponse, FolderListing, FolderRequest, FolderResponse
 
 
 def _quoted(filename: str) -> str:
@@ -30,6 +30,18 @@ class FilesClient:
             return None, self._parse_error_response(res)
         except httpx.HTTPError as e:
             return None, f"Error listing files: {e}"
+
+    async def list_folder(self, area: str, path: str = "") -> Tuple[Optional[FolderListing], Optional[str]]:
+        """One folder of the work folder or of knowledge/ (the file browser)."""
+        try:
+            res = await self._client.get(
+                f"{self._base_url}/api/v1/files/list/{area}", params={"path": path}, timeout=15.0
+            )
+            if res.status_code == 200:
+                return FolderListing.model_validate(res.json()), None
+            return None, error_text(res)
+        except httpx.HTTPError as e:
+            return None, f"Error listing the folder: {e}"
 
     async def upload_file(
         self,

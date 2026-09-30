@@ -7,6 +7,7 @@ only."""
 
 import asyncio
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -30,7 +31,9 @@ from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.knowledge import knowledge_status
 from visual_agent_forge.backend.services.knowledge.knowledge_status import IngestionBusy, KnowledgePathError
 from visual_agent_forge.schemas.files import (
+    FileEntry,
     FileType,
+    FolderListing,
     FolderDeleteResponse,
     FolderRequest,
     FolderResponse,
@@ -195,11 +198,12 @@ async def delete_folder(
 def _folder_base(file_type: FileType, project: ProjectContext, session_id: str | None) -> Path:
     """Folders are for knowledge/ and a session's work folder; definitions
     are single files in their folders."""
-    if file_type != FileType.WORKBENCH or not session_id:
+    if file_type != FileType.WORKBENCH:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            detail="Folders exist in knowledge/ and in a session's work folder (session_id).",
+            detail="Folders exist in knowledge/ and in the work folder.",
         )
+    # Without a session: the whole work folder (the file browser's paths)
     base = _base_dir(file_type, project, session_id)
     base.mkdir(parents=True, exist_ok=True)
     return base
@@ -212,6 +216,58 @@ def _inside(base: Path, path: str) -> Path:
     if target == base or not target.is_relative_to(base) or any(p.startswith(".") for p in relative.parts):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"'{path}' is not a valid folder.")
     return target
+
+
+# --- listing (before the file routes: '/list/…' is no file type) -----------------
+
+BROWSABLE = (FileType.WORKBENCH, FileType.KNOWLEDGE)
+HIDDEN = {"__pycache__", "node_modules"}
+
+
+def list_folder(base: Path, path: str) -> tuple[str, list[FileEntry], bool]:
+    """(clean path, entries, exists) of a folder below `base`; hidden names
+    (starting with '.') are left out and never listed into."""
+    relative = Path(str(path or "").replace("\\", "/").strip("/"))
+    if any(part in ("..", "") or part.startswith(".") for part in relative.parts):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"'{path}' is not a valid folder.")
+    target = (base / relative).resolve()
+    if not target.is_relative_to(base):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"'{path}' is not a valid folder.")
+    clean = relative.as_posix() if relative.parts else ""
+    if not target.is_dir():
+        return clean, [], False
+    entries = []
+    for child in target.iterdir():
+        if child.name.startswith(".") or child.name in HIDDEN or child.is_symlink():
+            continue
+        stat = child.stat()
+        is_dir = child.is_dir()
+        entries.append(FileEntry(
+            name=child.name,
+            path=(relative / child.name).as_posix(),
+            is_dir=is_dir,
+            size=sum(1 for c in child.iterdir() if not c.name.startswith(".")) if is_dir else stat.st_size,
+            modified_at=datetime.fromtimestamp(stat.st_mtime, timezone.utc),
+        ))
+    entries.sort(key=lambda e: (not e.is_dir, e.name.lower()))
+    return clean, entries, True
+
+
+@router.get("/list/{file_type}", response_model=FolderListing, summary="The files and folders of a folder")
+async def list_files(
+    file_type: FileType,
+    project: CurrentProject,
+    path: Annotated[str, Query()] = "",
+) -> FolderListing:
+    """For the file browser: one folder of the work folder (all sessions'
+    folders, '' is the workbench itself) or of knowledge/. Paths are
+    relative to that area, as the download, preview and delete routes take
+    them without session_id."""
+    if file_type not in BROWSABLE:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Browsing is for work and knowledge files.")
+    base = _base_dir(file_type, project, None)
+    clean, entries, exists = await asyncio.to_thread(list_folder, base, path)
+    return FolderListing(area=file_type, path=clean, entries=entries, exists=exists)
 
 
 # --- files ------------------------------------------------------------------------

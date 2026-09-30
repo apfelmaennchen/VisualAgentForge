@@ -16,6 +16,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.file_preview import find_documents, render_thumbnails
 from visual_agent_forge.frontend.components.flow_ui.step_card import render_value
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus
@@ -82,6 +83,11 @@ class FlowResultView:
                               on_click=lambda: on_open_session(run.session_id)).props(
                         "dense flat no-caps color=primary"
                     ).tooltip(f"Continue in chat: session {run.session_id}")
+                    ui.button("Files of this run", icon="folder_open",
+                              on_click=lambda: bus.emit("open_inspector", {
+                                  "mode": "file_browser", "area": "workbench", "path": run.session_id})).props(
+                        "dense flat no-caps color=primary"
+                    ).tooltip(f"The work folder of session {run.session_id}")
                 self._all_steps(run)
 
     async def show_documents(self, api_client: Any, run: FlowRunState) -> None:

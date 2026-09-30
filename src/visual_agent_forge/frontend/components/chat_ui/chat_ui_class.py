@@ -900,6 +900,15 @@ class ChatUI:
                     )
                     self.btn_stop.set_enabled(False)
 
+                # FILES of this session, in the inspector
+                ui.button(
+                    icon="folder_open",
+                    on_click=lambda: bus.emit("open_inspector", {
+                        "mode": "file_browser", "area": "workbench", "path": self.session_id}),
+                ).props("flat round dense color=grey-7").tooltip(
+                    "Files of this session"
+                ).classes("flex-none")
+
                 # REFRESH WORKSPACE
                 ui.button(
                     icon="refresh",
