@@ -20,7 +20,10 @@ knowledge/
 - Documents agents should **look things up in** without you pasting them
   into the chat: a hundred contracts, a manual, last year's proposals.
 - For a single file in one conversation, attach it in the chat instead
-  (📎); the agent reads it directly.
+  (📎); the agent reads it directly. To keep it, click the book icon on
+  the attached file: a copy goes into `knowledge/` and is indexed in the
+  background (the file browser does the same for any work file). Search
+  finds it once it is indexed; the chat that attached it does not wait.
 
 The knowledge folder is part of the project, so it is versioned with git
 like everything else (large binaries may belong into `.gitignore`).

@@ -9,6 +9,8 @@ import httpx
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from visual_agent_forge.schemas.knowledge import (
+    AddWorkFileRequest,
+    AddWorkFileResponse,
     FileChunks,
     IndexRequest,
     IngestionState,
@@ -44,6 +46,11 @@ class KnowledgeClient:
             return parse(res.json() if res.content else None), None
         except ValidationError as e:
             return None, f"Unexpected response: {e}"
+
+    async def add_work_file(self, path: str, folder: str = "") -> Result[AddWorkFileResponse]:
+        """Copies a work file into knowledge/ and starts indexing it."""
+        return await self._call("POST", "/add-work-file", AddWorkFileResponse.model_validate, timeout=60.0,
+                                json=AddWorkFileRequest(path=path, folder=folder))
 
     async def status(self, folder: str = "") -> Result[KnowledgeStatus]:
         return await self._call("GET", "/status", KnowledgeStatus.model_validate, params={"folder": folder})

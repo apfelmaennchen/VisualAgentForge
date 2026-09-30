@@ -89,3 +89,30 @@ def test_sizes_and_csv_tables():
     assert size_text(FileEntry(name="d", path="d", is_dir=True, size=1)) == "1 item"
     assert csv_rows("name;city\nPetra;Hamburg\n") == [["name", "city"], ["Petra", "Hamburg"]]
     assert csv_rows("a,b\n1,2\n") == [["a", "b"], ["1", "2"]]
+
+
+def test_a_work_file_goes_into_the_knowledge_base(project, tmp_path, monkeypatch):
+    """Copied into knowledge/ (the work file stays) and indexed in the
+    background; a running index update takes it next time instead."""
+    from visual_agent_forge.backend.services.knowledge import knowledge_status as ks
+
+    started = []
+    monkeypatch.setattr(ks.ingestion_tracker, "start", lambda project, folder, force: started.append(folder))
+    result, indexing = ks.add_work_file(project, "rufus/letters/a.md", "contracts")
+    assert result.saved == ["contracts/a.md"] and indexing and started == ["contracts"]
+    assert (tmp_path / "knowledge" / "contracts" / "a.md").read_text() == "# A"
+    assert (tmp_path / "workbench" / "rufus" / "letters" / "a.md").exists()
+
+    def busy(project, folder, force):
+        raise ks.IngestionBusy("running")
+
+    monkeypatch.setattr(ks.ingestion_tracker, "start", busy)
+    assert ks.add_work_file(project, "rufus/letters/a.md")[1] is False  # saved, indexed later
+
+    for path, problem in (("rufus/nothing.pdf", "No work file"), ("../.env", "No work file"),
+                          ("rufus/../../.env", "No work file")):
+        with pytest.raises(ks.KnowledgePathError, match=problem):
+            ks.add_work_file(project, path)
+    (tmp_path / "workbench" / "rufus" / "photo.png").write_bytes(b"png")
+    with pytest.raises(ks.KnowledgePathError, match="would not be searchable"):
+        ks.add_work_file(project, "rufus/photo.png")

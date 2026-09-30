@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-29**
+- Add to the knowledge base from the chat (book icon on an attached file)
+  and from the file browser: a copy in `knowledge/`, indexed in the
+  background; the chat reads the attached file directly meanwhile
+  (`POST /api/v1/knowledge/add-work-file`).
 - File browser in the inspector: work files (per session) and knowledge,
   with preview (PDF, images, Markdown, text, CSV as a table), download,
   upload, new folder, delete. Opened from the chat's folder icon and

@@ -21,11 +21,14 @@ from visual_agent_forge.backend.services.knowledge import knowledge_service, rer
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     IngestionBusy,
     KnowledgePathError,
+    add_work_file,
     file_chunks,
     ingestion_tracker,
     knowledge_status,
 )
 from visual_agent_forge.schemas.knowledge import (
+    AddWorkFileRequest,
+    AddWorkFileResponse,
     FileChunks,
     IndexRequest,
     IngestionState,
@@ -60,6 +63,20 @@ async def start_indexing(req: IndexRequest, project: CurrentProject) -> Ingestio
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except IngestionBusy as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post(
+    "/add-work-file",
+    response_model=AddWorkFileResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Copy a work file into knowledge/ and index it in the background",
+)
+async def add_work_file_endpoint(req: AddWorkFileRequest, project: CurrentProject) -> AddWorkFileResponse:
+    try:
+        result, indexing = await asyncio.to_thread(add_work_file, project, req.path, req.folder)
+    except KnowledgePathError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return AddWorkFileResponse(path=result.saved[0], replaced=bool(result.replaced), indexing=indexing)
 
 
 @router.get("/index", response_model=IngestionState | None, summary="State of the (last) indexing run")

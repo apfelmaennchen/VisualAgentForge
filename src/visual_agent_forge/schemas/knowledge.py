@@ -131,3 +131,17 @@ class SearchHit(BaseModel):
 class UploadResult(BaseModel):
     saved: list[str] = Field(default_factory=list, description="Paths relative to knowledge/")
     replaced: list[str] = Field(default_factory=list, description="Of those, files that existed before")
+
+
+class AddWorkFileRequest(BaseModel):
+    """A file of the work folder (e.g. one attached in the chat) copied
+    into knowledge/ and indexed in the background."""
+
+    path: str = Field(..., description="Relative to the work folder, e.g. 'rufus/offer.pdf'")
+    folder: str = Field(default="", description="Folder of knowledge/ to put it in, '' for the top")
+
+
+class AddWorkFileResponse(BaseModel):
+    path: str = Field(..., description="Relative to knowledge/")
+    replaced: bool = False
+    indexing: bool = Field(..., description="An index update started; False: one is running, update later")

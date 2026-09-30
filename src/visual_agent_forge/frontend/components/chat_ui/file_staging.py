@@ -4,6 +4,10 @@ Visual Agent Forge - Chat File Staging
 Files attached in the chat: uploaded to the session's work folder at once,
 shown as chips, and named in the message that is sent, so the agent knows
 they are there. Tools find them by file name in the session's folder.
+
+A chip's book icon also puts the file into the knowledge base (indexed in
+the background): this chat reads the attached file directly, later chats
+and flows find it by search.
 """
 
 from typing import Any
@@ -12,6 +16,7 @@ import httpx
 from nicegui import ui, events
 
 from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
+from visual_agent_forge.schemas.knowledge import SUPPORTED_SUFFIXES
 
 
 class FileStaging:
@@ -44,6 +49,15 @@ class FileStaging:
                 with ui.chip(file_info["name"], icon="attach_file").classes(
                     "bg-slate-200 text-slate-700"
                 ):
+                    if file_info["name"].lower().endswith(SUPPORTED_SUFFIXES):
+                        added = file_info.get("knowledge")
+                        ui.icon("menu_book" if added else "library_add").classes(
+                            ("text-teal-700" if added else "cursor-pointer text-slate-500 hover:text-slate-800") + " ml-1"
+                        ).tooltip(
+                            "In the knowledge base (indexed in the background)" if added else
+                            "Also add to the knowledge base: this chat reads the file directly, "
+                            "later chats and flows find it by search once it is indexed"
+                        ).on("click", lambda f=file_info: self.add_to_knowledge(f))
                     ui.icon("cancel").classes(
                         "cursor-pointer text-slate-500 hover:text-slate-800 ml-1"
                     ).on("click", lambda f=file_info: self.remove_file(f))
@@ -72,7 +86,7 @@ class FileStaging:
             # The name the server stored the file under (it keeps the base name only)
             stored = (result or {}).get("filename") or filename
             self.staged_files = [f for f in self.staged_files if f["name"] != stored]  # uploaded again: replaced
-            self.staged_files.append({"name": stored})
+            self.staged_files.append({"name": stored, "session": session_id})
             self.refresh_chips()
             ui.notify(f"File uploaded: {filename}", color="positive")
 
@@ -80,6 +94,20 @@ class FileStaging:
             ui.notify(f"⚠️ Network error during upload: {err}", color="negative")
         except Exception as err:
             ui.notify(f"⚠️ Unexpected upload error: {err}", color="negative")
+
+    async def add_to_knowledge(self, file_info: dict[str, Any]) -> None:
+        if file_info.get("knowledge"):
+            return
+        result, err = await self.api_client.knowledge.add_work_file(f"{file_info['session']}/{file_info['name']}")
+        if err or result is None:
+            ui.notify(f"⚠️ {err}", color="negative")
+            return
+        file_info["knowledge"] = True
+        later = "indexed in the background" if result.indexing else "indexed with the next index update"
+        # Before the chips are redrawn: the icon clicked is the notice's context
+        ui.notify(f"Added to knowledge/{result.path}, {later}. This chat reads the attached file directly.",
+                  color="positive")
+        self.refresh_chips()
 
     def prepare_user_payload(self, prompt_text: str, session_id: str) -> str:
         full_content = prompt_text.strip() if prompt_text else ""

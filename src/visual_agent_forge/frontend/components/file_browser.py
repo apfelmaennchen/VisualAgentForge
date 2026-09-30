@@ -22,6 +22,7 @@ from nicegui import ui
 
 from visual_agent_forge.frontend.components.file_preview import FilePreview
 from visual_agent_forge.schemas.files import FileEntry
+from visual_agent_forge.schemas.knowledge import SUPPORTED_SUFFIXES
 
 AREAS = {"workbench": "Work files", "knowledge": "Knowledge"}
 IMAGE_PREVIEW = {".pdf", ".png", ".jpg", ".jpeg", ".svg"}
@@ -163,6 +164,9 @@ class FileBrowser:
                     "text-[10px] text-slate-400")
             with ui.row().classes("gap-0 no-wrap flex-none").on("click.stop", lambda: None):
                 if not entry.is_dir:
+                    if self.area == "workbench" and suffix(entry.name) in SUPPORTED_SUFFIXES:
+                        ui.button(icon="library_add", on_click=lambda e=entry: self._to_knowledge_dialog(e)).props(
+                            "flat round dense size=sm color=teal").tooltip("Add to the knowledge base")
                     ui.button(icon="download", on_click=lambda e=entry: self._download(e)).props(
                         "flat round dense size=sm").tooltip("Download")
                 ui.button(icon="delete", on_click=lambda e=entry: self._delete_dialog(e)).props(
@@ -258,6 +262,29 @@ class FileBrowser:
         dialog.delete()
         if uploaded:
             await self.show_folder(self.path)
+
+    async def _to_knowledge_dialog(self, entry: FileEntry) -> None:
+        status, _ = await self.api_client.knowledge.status("")
+        folders = [""] + [f.path for f in (status.folder_infos if status else []) if f.path]
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 w-[420px] max-w-full"):
+            ui.label(f"Add {entry.name} to the knowledge base").classes("text-sm font-bold")
+            ui.label("A copy goes into knowledge/ and is indexed in the background; then agents find it "
+                     "by search. The work file stays where it is.").classes("text-xs text-slate-500")
+            folder = ui.select({f: f"knowledge/{f}" for f in folders}, value="", label="Folder").props(
+                "dense outlined options-dense").classes("w-full")
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
+                ui.button("Add", on_click=lambda: dialog.submit(folder.value or "")).props("color=primary")
+        target = await dialog
+        dialog.delete()
+        if target is None:
+            return
+        result, err = await self.api_client.knowledge.add_work_file(entry.path, target)
+        if err or result is None:
+            ui.notify(err, color="negative")
+            return
+        later = "indexed in the background" if result.indexing else "indexed with the next index update"
+        ui.notify(f"Added as knowledge/{result.path}, {later}.", color="positive")
 
     async def _new_folder_dialog(self) -> None:
         with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[320px]"):

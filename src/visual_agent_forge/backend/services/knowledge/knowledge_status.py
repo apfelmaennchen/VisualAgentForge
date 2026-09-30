@@ -259,6 +259,27 @@ def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, by
     return result
 
 
+def add_work_file(project: ProjectContext, path: str, folder: str = "") -> tuple[UploadResult, bool]:
+    """Copies a file of the work folder into `folder` of knowledge/ and
+    starts an index update of that folder in the background: the chat that
+    attached the file reads it directly meanwhile; later chats and flows
+    find it by search. (result, whether indexing started; False: a run is
+    going on, the next update takes the file.)"""
+    root = Path(project.workbench_dir).resolve()
+    source = (root / str(path or "").replace("\\", "/").strip("/")).resolve()
+    if not source.is_relative_to(root) or not source.is_file():
+        raise KnowledgePathError(f"No work file '{path}'.")
+    if source.suffix.lower() not in SUPPORTED_SUFFIXES:
+        raise KnowledgePathError(
+            f"'{source.name}' would not be searchable: the knowledge base indexes {', '.join(SUPPORTED_SUFFIXES)}.")
+    result = save_uploads(project, folder, [(source.name, source.read_bytes())])
+    try:
+        ingestion_tracker.start(project, folder, False)
+    except IngestionBusy:
+        return result, False
+    return result, True
+
+
 def delete_file(project: ProjectContext, path: str) -> None:
     """Deletes a file and takes it out of the index at once (also a file
     that is only left in the index)."""

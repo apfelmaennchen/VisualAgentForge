@@ -86,7 +86,10 @@ into *Session Context* (➕ starts one with a generated name). The chat
 opens the session and agent you had open last (per project and browser),
 unless you come from the dashboard or a flow result, which open their session. You
 see its thinking and tool calls live; attach files with the 📎 button, they
-land in the session's work folder where the agent can read them. A 👁 next
+land in the session's work folder where the agent can read them. The book
+icon on an attached file also puts it into the knowledge base: this chat
+reads the file directly, later chats and flows find it by search once it
+is indexed (in the background). A 👁 next
 to the agent opens its file in the inspector on the right: model, tools,
 skills, system prompt. 🗑 in *Session Context* deletes the session: its
 history, its sub-sessions and its work folder (facts in the project memory
@@ -133,7 +136,8 @@ per session. The folder icon in the chat's top bar (**Files of this
 session**) and *Files of this run* in a flow's result open them in the
 inspector: walk through the folders (the breadcrumb leads back up), click a
 file to see it (PDF pages and images, Markdown, text and CSV as a table),
-download, upload, create folders, delete. The toggle switches to the
+download, upload, create folders, delete, and add a work file to the
+knowledge base (a copy, indexed in the background). The toggle switches to the
 knowledge folder. Handy when VAF runs on another machine and you only have
 the browser (e.g. through an SSH tunnel).
 
