@@ -202,7 +202,9 @@ prompt (`"describe scan.png"`); both are found with the caller's file rules.
 If a name is wrong, the error lists the images of the session. When the
 sub-agent read in the knowledge base, the answer ends with *Knowledge the
 sub-agent used* (files, chunks, sections): the caller can cite it, and the
-chat shows it as sources under the caller's answer.
+chat shows it as sources under the caller's answer. *Stop* on the calling
+turn stops the sub-agent too (after its current model call or tool), and a
+sub-agent's steps stream live like any other turn's.
 
 ## Flows from the chat
 

@@ -1,9 +1,14 @@
 """run_sub_agent: sub-sessions, image paths, nesting limit, agent/task ids."""
 
+import asyncio
+import threading
+import time
+
 import pytest
 
 from tool_helpers import run_tool, workbench  # noqa: F401
 from visual_agent_forge.backend.core import agent_loader, task_loader
+from visual_agent_forge.backend.core.job_broadcaster import broadcaster
 from visual_agent_forge.backend.forge.tools import get_all_tools_map, resolve_tools
 from visual_agent_forge.backend.forge.tools.library import run_sub_agent as module
 from visual_agent_forge.backend.forge.tools.library.run_sub_agent import run_sub_agent
@@ -179,3 +184,92 @@ def test_the_answer_reports_the_knowledge_the_sub_agent_read(sub, monkeypatch):
                            "- knowledge/contracts/miller.pdf (chunk 42; Contract > Payment)")
     caller_step = {"type": "tool", "name": "run_sub_agent", "result": str(result), "is_error": False}
     assert find_sources([caller_step]) == [Source("contracts/miller.pdf", 42, ["Contract > Payment"])]
+
+
+# --- the sub-agent's job on the server loop ------------------------------------------------------
+
+def run_in_job_thread(workbench, loop, cancel_event, **args):
+    """The tool call as a job's worker thread makes it: with the job's
+    server loop and stop signal in the context."""
+    from visual_agent_forge.backend.forge.tools import ToolExecutor
+
+    executor = ToolExecutor([run_sub_agent], context={
+        "_project": workbench.project, "_session_id": "s1/child", "_approve": None,
+        "_event_loop": loop, "_cancel_event": cancel_event,
+    })
+    return executor.execute("run_sub_agent", args)
+
+
+def test_sub_agent_streams_on_the_server_loop(sub, monkeypatch):
+    """The sub-agent's job publishes its steps to the loop it runs on. On a
+    loop of its own the UI's queue (created on the server loop) was not woken:
+    its steps arrived only when something else woke the server loop."""
+    workbench, _ = sub
+
+    async def worker(job_ctx):
+        loop = asyncio.get_running_loop()  # as in run_agent_worker
+
+        def job_thread():
+            asyncio.run_coroutine_threadsafe(broadcaster.publish("sub-job", "step"), loop).result()
+            time.sleep(1.5)  # the sub-agent keeps working
+
+        await asyncio.to_thread(job_thread)
+        return "done"
+
+    monkeypatch.setattr(module, "run_agent_worker", worker)
+
+    async def server():
+        loop = asyncio.get_running_loop()
+        queue = broadcaster.subscribe("sub-job")
+        try:
+            start = time.monotonic()
+            call = asyncio.create_task(asyncio.to_thread(
+                run_in_job_thread, workbench, loop, threading.Event(), prompt="x", agent="default_agent"))
+            event = await asyncio.wait_for(queue.get(), 5)
+            waited = time.monotonic() - start
+            return event, waited, await call
+        finally:
+            broadcaster.unsubscribe("sub-job", queue)
+
+    event, waited, result = asyncio.run(server())
+    assert event == "step" and waited < 1.0
+    assert result == "done"
+
+
+def test_stopping_the_job_stops_its_sub_agent(sub, monkeypatch):
+    """The calling job's thread waits for the sub-agent; stopping the job
+    cancels the sub-agent's job instead of waiting for its end."""
+    workbench, _ = sub
+    cancelled = []
+
+    async def worker(job_ctx):
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            cancelled.append(job_ctx.agent_id)
+            raise
+        return "finished"
+
+    monkeypatch.setattr(module, "run_agent_worker", worker)
+
+    async def server():
+        stop = threading.Event()
+        call = asyncio.create_task(asyncio.to_thread(
+            run_in_job_thread, workbench, asyncio.get_running_loop(), stop, prompt="x", agent="default_agent"))
+        await asyncio.sleep(0.3)
+        stop.set()  # what run_agent_worker does when the job is cancelled
+        result = await asyncio.wait_for(call, 5)
+        await asyncio.sleep(0.05)  # the cancellation reaches the sub-agent's task
+        return result
+
+    start = time.monotonic()
+    result = asyncio.run(server())
+    assert time.monotonic() - start < 5
+    assert result.is_error and "Stopped together with the job" in result
+    assert cancelled == ["default_agent"]
+
+
+def test_without_a_server_loop_async_tools_still_run(sub):
+    """Tests and scripts call tools without a loop: a temporary one is used."""
+    workbench, jobs = sub
+    assert run_in_job_thread(workbench, None, None, prompt="x", agent="default_agent") == '{"answer": "a cat"}'

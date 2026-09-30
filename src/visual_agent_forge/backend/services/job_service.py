@@ -10,7 +10,9 @@ final answer (parsed JSON or text).
 Threads: the ReAct orchestrator is synchronous (Ollama calls, tools), so a
 job runs it in a worker thread via `asyncio.to_thread()`; the event loop
 stays free for the UI and other jobs. Stream events go back to the loop
-with `asyncio.run_coroutine_threadsafe()`.
+with `asyncio.run_coroutine_threadsafe()`. An async tool (`run_sub_agent`)
+runs on the same loop too, so a sub-agent's job streams and stops like any
+other job; the tool's thread waits for it and stops it with its parent.
 
 Cancellation is cooperative: cancelling the job's asyncio task sets a
 `threading.Event`; the thread checks it between two orchestrator steps
@@ -41,7 +43,12 @@ from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import 
 from visual_agent_forge.backend.forge.ollama_agent.stream_sequencer import StreamSequencer
 from visual_agent_forge.backend.core import agent_loader
 from visual_agent_forge.backend.forge.tools import resolve_tools
-from visual_agent_forge.backend.forge.tools.tool_executor import APPROVE_KEY, TOOL_LOG_KEY
+from visual_agent_forge.backend.forge.tools.tool_executor import (
+    APPROVE_KEY,
+    CANCEL_EVENT_KEY,
+    EVENT_LOOP_KEY,
+    TOOL_LOG_KEY,
+)
 from visual_agent_forge.backend.models import AgentJob
 from visual_agent_forge.backend.services.approval_service import ApprovalDecision, approval_registry
 from visual_agent_forge.backend.services.db_services import (
@@ -248,7 +255,9 @@ class AgentJobRun:
             "_job_id": self.job_id,
             "_flow_exec_id": ctx.flow_exec_id,
             # The loop the flow runs live on (tools run in this worker thread)
-            "_event_loop": self.loop,
+            EVENT_LOOP_KEY: self.loop,
+            # Stops an async tool's work on that loop, e.g. a sub-agent
+            CANCEL_EVENT_KEY: self.cancel_event,
             TOOL_LOG_KEY: make_tool_logger(ctx.project.db_path, {
                 "session_id": ctx.session_id,
                 "job_id": self.job_id,

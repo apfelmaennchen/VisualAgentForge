@@ -23,6 +23,10 @@ TOOL_LOG_KEY = "_tool_log"
 # return data (a dict) instead of the text a model reads; the model never
 # sees the parameter
 JSON_OUTPUT_KEY = "_json_output"
+# Context keys of the job worker: the server's event loop (async tools and
+# the flow tools run there) and the job's stop signal
+EVENT_LOOP_KEY = "_event_loop"
+CANCEL_EVENT_KEY = "_cancel_event"
 
 
 def needs_approval(func: Callable, tool_name: str, args: dict[str, Any], policy: dict[str, Any] | None) -> bool:
@@ -267,8 +271,9 @@ class ToolExecutor:
 
             record["executed"] = True
             if is_async:
-                # Bridge async sub-agent tools to sync execution
-                result = run_async_sync(func(**args))
+                # Async tools (run_sub_agent) run on the job's server loop
+                result = run_async_sync(func(**args), active_context.get(EVENT_LOOP_KEY),
+                                        active_context.get(CANCEL_EVENT_KEY))
             else:
                 result = func(**args)
 

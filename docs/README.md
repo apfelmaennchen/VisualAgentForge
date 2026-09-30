@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-30**
+- Sub-agents run on the server's event loop: *Stop* on the calling turn
+  stops them too (before, the caller waited for the sub-agent's end), and
+  their steps stream without delay.
 - Roadmap for flow triggers ([triggers roadmap](plans/triggers_roadmap.md)):
   schedule, folder, mail, a generic `watch` trigger (a read-only tool plus
   a condition), webhooks, flow events; planned, not built yet.
