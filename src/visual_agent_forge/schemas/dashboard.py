@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 # Flow runs and chat jobs use different words for the same states; the
 # dashboard shows one set: running, paused, awaiting_input, completed,
 # failed, cancelled.
-ActivityStatus = Literal["running", "paused", "awaiting_input", "completed", "failed", "cancelled"]
+ActivityStatus = Literal["queued", "running", "paused", "awaiting_input", "completed", "failed", "cancelled"]
 
 JOB_STATUS_MAP: dict[str, ActivityStatus] = {
     "started": "running",
@@ -74,6 +74,7 @@ class UsageRow(BaseModel):
 
 class DashboardCounts(BaseModel):
     running: int = 0
+    queued: int = Field(default=0, description="Chat jobs waiting for a free place (VAF_MAX_PARALLEL_JOBS)")
     waiting: int = 0
     failed: int = 0
     completed: int = 0

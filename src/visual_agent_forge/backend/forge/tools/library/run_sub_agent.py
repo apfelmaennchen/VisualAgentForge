@@ -201,6 +201,7 @@ async def run_sub_agent(
     )
     # Approvals of the sub-agent are asked in the calling job (visible to the user)
     job_ctx.approve = _approve
+    job_ctx.nested = True
     logger.info(f"Running sub-agent '{job_ctx.agent_id}' (job {job_ctx.job_id}, session {sub_session_id})")
 
     result = await run_agent_worker(job_ctx)

@@ -65,7 +65,7 @@ def ago(moment: datetime | None, now: datetime | None = None) -> str:
 def duration(item: ActivityItem, now: datetime | None = None) -> str:
     """Run time so far (running) or until the end: '45s', '3m 05s', '2h 10m'.
     Empty for runs that wait (paused, review step): they have no end yet."""
-    if item.status in ("paused", "awaiting_input"):
+    if item.status in ("paused", "awaiting_input", "queued"):
         return ""
     end = item.finished_at or now or datetime.now(timezone.utc)
     seconds = max(0, int((end - item.started_at).total_seconds()))
@@ -395,7 +395,7 @@ class DashboardUI:
         as_json = data.model_dump_json()
         # Rebuild only on changes: a rebuild every few seconds would flicker
         # and close open tooltips. Running rows still need their clock.
-        if not force and as_json == self._last_json and not data.counts.running:
+        if not force and as_json == self._last_json and not data.counts.running and not data.counts.queued:
             return
         self._last_json = as_json
         self.data = data
@@ -493,7 +493,8 @@ class DashboardUI:
         counts = self.data.counts
         self.tiles_box.clear()
         with self.tiles_box:
-            self._tile("running", counts.running, "play_circle", "primary", "running")
+            running_label = f"running · {counts.queued} queued" if counts.queued else "running"
+            self._tile(running_label, counts.running, "play_circle", "primary", "running")
             self._tile("waiting for you", counts.waiting, "front_hand", "warning", "awaiting_input")
             self._tile("failed", counts.failed,
                        "error", "negative", "failed")

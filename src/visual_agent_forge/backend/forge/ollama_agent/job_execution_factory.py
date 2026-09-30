@@ -48,6 +48,9 @@ class JobContext:
     # Approval function of a calling job (sub-agents ask where the user
     # watches, i.e. in the parent job); None = the job asks itself
     approve: Any = None
+    # A sub-agent: runs in its caller's job slot, since the caller only waits
+    # for it (see job_slots)
+    nested: bool = False
 
 
 def render_task_prompt(task_config: TaskConfig, inputs: dict[str, Any]) -> str:

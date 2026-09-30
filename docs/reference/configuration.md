@@ -46,6 +46,7 @@ Override any of them with `VAF_<NAME>`:
 | `VAF_HISTORY_TURNS` | `5` | Earlier turns of a session the model gets (older tool results shortened); older turns are found with `session_history_search` ([agents](../concepts/agents.md)) |
 | `VAF_DEFAULT_EMBEDDINGS_MODEL` | `qwen3-embedding:4b` | Embeddings for the knowledge base; after a change, *Rebuild* the index ([knowledge](../concepts/knowledge.md)). Much faster for large collections: `qwen3-embedding:0.6b` |
 | `VAF_APPROVAL_TIMEOUT_SECONDS` | `1800` | How long a tool call waits for approval in the UI before it is denied |
+| `VAF_MAX_PARALLEL_JOBS` | `4` | How many agent turns (chats, flow steps, Tasks-view runs) run at once. More wait in order: the chat says *Waiting for a free place … number N in line*, the dashboard shows them as *queued*. A sub-agent runs in its caller's place. Ollama serves the model calls anyway (`OLLAMA_NUM_PARALLEL`), so more rarely helps; with cloud models it can |
 | `VAF_API_URL` | `http://localhost:8000` | The REST API as seen by the UI; the server listens on its port |
 | `VAF_HOST` | `localhost` | Where the server listens. `localhost`: 127.0.0.1 and ::1, this computer only. For other computers: addresses separated by commas, e.g. `::` (all, IPv6 and IPv4), `0.0.0.0` (all IPv4) or `localhost, 192.168.1.20`. **The UI has no login:** whoever reaches it can use your projects, keys and mailboxes and run the flows' scripts; VAF warns at start |
 | `VAF_API_KEY` | – | A project key the UI imports on its very first start |
@@ -105,5 +106,7 @@ the project's git history.
   event loop; do not start it with several workers (`--workers`). The UI
   (NiceGUI) and the live parts (job streams, approvals, running flows) live
   in that process, and the model calls, not the web server, set the pace.
-  A job runs in a thread of its own; `vaf flow run` from cron is a second
-  process on the same project database, which is safe.
+  A job runs in a thread of a pool of its own (`VAF_MAX_PARALLEL_JOBS`
+  places, `backend/services/job_slots.py`), so long turns never take the
+  threads the short calls of the UI need; `vaf flow run` from cron is a
+  second process on the same project database, which is safe.

@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-30**
+- At most `VAF_MAX_PARALLEL_JOBS` (4) agent turns run at once; the next
+  ones wait in order, say so in the chat (*Waiting for a free place*) and
+  show as *queued* on the dashboard. Long turns get a thread pool of their
+  own, so they no longer slow the UI down.
 - Sub-agents run on the server's event loop: *Stop* on the calling turn
   stops them too (before, the caller waited for the sub-agent's end), and
   their steps stream without delay.

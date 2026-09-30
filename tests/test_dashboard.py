@@ -125,7 +125,23 @@ def test_activity_merges_runs_and_chat_jobs(tmp_path):
     assert by_id["j-err"].error == "model not found"
     assert by_id["j-live"].finished_at is None and by_id["j-chat"].finished_at is not None
     assert by_id["j-chat"].started_at.tzinfo is not None
-    assert dash.counts.model_dump() == {"running": 1, "waiting": 1, "failed": 2, "completed": 2}
+    assert dash.counts.model_dump() == {"running": 1, "queued": 0, "waiting": 1, "failed": 2, "completed": 2}
+
+
+def test_queued_jobs_of_the_project_are_listed(tmp_path):
+    """Jobs waiting for a slot are not recorded yet: the slot registry names them."""
+    from visual_agent_forge.backend.services.job_slots import QueuedJob
+
+    project = make_project(tmp_path)
+    queued = [
+        QueuedJob("j-wait", "chat-1", "rufus", str(project.db_path), since=NOW),
+        QueuedJob("j-sub", "chat-1/items_0", "rufus", str(project.db_path), since=NOW),  # part of a run
+        QueuedJob("j-other", "chat-9", "rufus", str(tmp_path / "other.db"), since=NOW),
+    ]
+    dash = build_dashboard(project.db_path, [], days=7, now=NOW, queued=queued)
+    assert [(a.id, a.status) for a in dash.activity] == [("j-wait", "queued")]
+    assert dash.counts.queued == 1 and dash.counts.running == 0
+    assert view.duration(dash.activity[0], NOW) == ""
 
 
 def test_limit_cuts_the_list_but_not_the_counts(tmp_path):

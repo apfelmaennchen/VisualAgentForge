@@ -230,15 +230,17 @@ Found in the review:
   sub-agent: the caller's thread waited for its end. Async tools now run
   on the job's server loop and are cancelled with their job (tests in
   `tests/test_tool_sub_agent.py`).
-- **One thread pool for everything.** `to_thread` uses the default
+- ✅ **One thread pool for everything.** `to_thread` uses the default
   executor, `min(32, CPUs + 4)` threads (8 on four cores). Jobs that last
   minutes (a sub-agent holds two threads: its caller's and its own),
   parallel loop passes and indexing take them; short calls (saving a flow
   run's state, a DB read of an endpoint) then queue behind them and the UI
-  stalls. Triggers add unattended runs. Plan: a separate, bounded executor
-  for job threads, and jobs beyond its size wait visibly (queued on the
-  dashboard) instead of all "running" against one Ollama
-  (`OLLAMA_NUM_PARALLEL`).
+  stalls. Triggers add unattended runs. Now: at most
+  `VAF_MAX_PARALLEL_JOBS` (4) agent turns run at once, in a thread pool of
+  their own; the next ones wait in order and say so in the chat and on the
+  dashboard (*queued*). A sub-agent runs in its caller's place, since a
+  place of its own could deadlock (every place held by a caller waiting
+  for its sub-agent). Tests in `tests/test_job_slots.py`.
 
 ---
 
@@ -246,7 +248,7 @@ Found in the review:
 
 | Phase | Content | State |
 |---|---|---|
-| 0 | Runtime review (§6): ✅ sub-agents on the server loop; ✅ *one process* in the docs; a bounded executor for job threads with a visible queue | in progress |
+| 0 | Runtime review (§6): ✅ sub-agents on the server loop; ✅ *one process* in the docs; ✅ job places (`VAF_MAX_PARALLEL_JOBS`) with their own thread pool and a visible queue | ✅ |
 | 1 | APScheduler 3, `triggers:` field + flow check, trigger service, state and log in the DB, enable/pause/fire in the Flows view, `schedule` with catch-up, approvals waiting on the dashboard | planned |
 | 2 | `folder`: new files in a project folder (settle time, one run per file, moved to `done/` or marked seen) — the Automator folder action | planned |
 | 3 | `mail`: IMAP search and "moved into a folder", attachments into the run's work folder | planned |

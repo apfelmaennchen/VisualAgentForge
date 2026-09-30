@@ -17,6 +17,7 @@ from visual_agent_forge.config import settings
 
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.services.approval_service import approval_registry
+from visual_agent_forge.backend.services.job_slots import job_slots
 from visual_agent_forge.backend.services.dashboard_service import build_dashboard, cleanup, project_stats
 from visual_agent_forge.backend.services.flows.flow_run_manager import flow_run_manager
 from visual_agent_forge.backend.services.log_service import read_log
@@ -62,7 +63,8 @@ async def get_dashboard(
     limit: int = Query(default=50, ge=1, le=500),
 ) -> DashboardResponse:
     return await asyncio.to_thread(
-        build_dashboard, project.db_path, approval_registry.pending(), days, limit
+        build_dashboard, project.db_path, approval_registry.pending(), days, limit,
+        None, job_slots.queued(),
     )
 
 

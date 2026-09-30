@@ -114,6 +114,11 @@ class Settings(BaseSettings):
     APPROVAL_TIMEOUT_SECONDS: int = Field(
         default=30 * 60, description="How long a tool call waits for approval before it is denied"
     )
+    MAX_PARALLEL_JOBS: int = Field(
+        default=4, ge=1,
+        description="Agent turns (chat, flow steps, tasks) running at once; more wait in order. "
+        "A sub-agent runs in its caller's place",
+    )
 
     # --- package files and project layout (not meant to be changed) ------------
     TEMPLATES_DIR: Path = PACKAGE_DIR / "templates" / "project_template"

@@ -30,6 +30,7 @@ from visual_agent_forge.backend.models.chat import SessionTurn
 from visual_agent_forge.backend.models.flows import FlowRun
 from visual_agent_forge.backend.models.jobs import AgentJob
 from visual_agent_forge.backend.services.approval_service import PendingApproval
+from visual_agent_forge.backend.services.job_slots import QueuedJob
 from visual_agent_forge.schemas.dashboard import (
     JOB_STATUS_MAP,
     ActivityItem,
@@ -125,9 +126,11 @@ def build_dashboard(
     days: int = 7,
     limit: int = 50,
     now: datetime | None = None,
+    queued: Iterable[QueuedJob] = (),
 ) -> DashboardResponse:
-    """`pending_approvals` are the process-wide waiting tool calls; only those
-    of this project's jobs are shown."""
+    """`pending_approvals` are the process-wide waiting tool calls, `queued`
+    the jobs waiting for a slot (not recorded yet); only those of this
+    project are shown."""
     since = (now or datetime.now(timezone.utc)) - timedelta(days=days)
     # Compared against naive SQLite values as well
     since_naive = since.replace(tzinfo=None)
@@ -172,6 +175,12 @@ def build_dashboard(
     activity += [
         _job_item(job) for job in job_rows if job.id not in job_run and "/" not in job.session_id
     ]
+    activity += [
+        ActivityItem(kind="chat_job", id=job.job_id, title=job.agent_id,
+                     session_id=job.session_id, status="queued", started_at=job.since)
+        for job in queued
+        if Path(job.db_path) == Path(db_path) and job.job_id not in job_run and "/" not in job.session_id
+    ]
     activity.sort(key=lambda item: item.started_at, reverse=True)
 
     waiting: list[WaitingItem] = []
@@ -210,6 +219,7 @@ def build_dashboard(
 
     counts = DashboardCounts(
         running=sum(1 for a in activity if a.status == "running"),
+        queued=sum(1 for a in activity if a.status == "queued"),
         waiting=len(waiting),
         failed=sum(1 for a in activity if a.status == "failed"),
         completed=sum(1 for a in activity if a.status == "completed"),

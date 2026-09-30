@@ -159,6 +159,10 @@ manager and the log.
   status, by flows/chats and by period; a click opens the run in *Flows* or
   the session in the *Workbench*; ↻ on a failed flow run continues it at
   the failed step.
+- **Queued:** when more agent turns want to run than
+  `VAF_MAX_PARALLEL_JOBS` allows (4), the next ones wait in order; the
+  *running* tile adds "· N queued", the chat says *Waiting for a free
+  place*. See [configuration](reference/configuration.md#app-settings).
 - **Clean up** (🧹 in the top bar) removes finished flow runs and chat jobs
   from the list, by age, and on request also runs waiting for a review
   (their review can then no longer be answered). Running work is never

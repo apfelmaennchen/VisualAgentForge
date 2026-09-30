@@ -10,7 +10,7 @@ final answer (parsed JSON or text).
 Threads: the ReAct orchestrator is synchronous (Ollama calls, tools), so a
 job runs it in a worker thread via `asyncio.to_thread()`; the event loop
 stays free for the UI and other jobs. Stream events go back to the loop
-with `asyncio.run_coroutine_threadsafe()`. An async tool (`run_sub_agent`)
+with `loop.call_soon_threadsafe()`. An async tool (`run_sub_agent`)
 runs on the same loop too, so a sub-agent's job streams and stops like any
 other job; the tool's thread waits for it and stops it with its parent.
 
@@ -51,6 +51,7 @@ from visual_agent_forge.backend.forge.tools.tool_executor import (
 )
 from visual_agent_forge.backend.models import AgentJob
 from visual_agent_forge.backend.services.approval_service import ApprovalDecision, approval_registry
+from visual_agent_forge.backend.services.job_slots import QueuedJob, job_slots, waiting_text
 from visual_agent_forge.backend.services.db_services import (
     close_partial_turn,
     complete_turn_history,
@@ -345,7 +346,12 @@ class AgentJobRun:
     # --- history and stream -------------------------------------------------
 
     def _publish(self, event: Any) -> None:
-        asyncio.run_coroutine_threadsafe(broadcaster.publish(self.job_id, event), self.loop)
+        # A stopped job's thread may finish its step after the loop is gone
+        # (a `vaf` run that ended): then nobody listens any more
+        try:
+            self.loop.call_soon_threadsafe(broadcaster.publish_nowait, self.job_id, event)
+        except RuntimeError:
+            pass
 
     def _publish_steps(self) -> None:
         self._publish(StreamUpdateEvent(steps=self.sequencer.get_active_steps()))
@@ -444,9 +450,16 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
     cancel_event = threading.Event()
     run = AgentJobRun(job_ctx, asyncio.get_running_loop(), cancel_event)
     try:
-        return await asyncio.to_thread(run.execute)
+        if job_ctx.nested:
+            # A sub-agent runs in its caller's slot (its caller only waits)
+            return await job_slots.run_in_thread(run.execute)
+        queued = QueuedJob(job_id=job_id, session_id=job_ctx.session_id, agent_id=job_ctx.agent_id,
+                           db_path=str(job_ctx.project.db_path))
+        async with job_slots.slot(queued, on_wait=lambda position, running: _publish_waiting(
+                job_id, position, running)):
+            return await job_slots.run_in_thread(run.execute)
     except asyncio.CancelledError:
-        # to_thread cannot stop the thread: it stops at its next step
+        # The thread cannot be stopped from outside: it stops at its next step
         cancel_event.set()
         logger.warning(f"Cancellation requested for job '{job_id}'.")
         _record_cancelled(job_ctx)
@@ -454,6 +467,13 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
         raise
     finally:
         RUNNING_TASKS.pop(job_id, None)
+
+
+def _publish_waiting(job_id: str, position: int, running: int) -> None:
+    """The waiting job's stream says why nothing happens yet; its first
+    step replaces the notice."""
+    notice = {"type": "notice", "status": "queued", "content": waiting_text(position, running)}
+    broadcaster.publish_nowait(job_id, StreamUpdateEvent(steps=[notice]))
 
 
 async def run_in_background(job_ctx: JobContext) -> None:
