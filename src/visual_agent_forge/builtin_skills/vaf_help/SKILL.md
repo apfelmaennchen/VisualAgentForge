@@ -44,3 +44,4 @@ the user is running.
 | Settings: `VAF_*`, `OLLAMA_HOST`, model aliases (`model: default`), the project `.env` (IMAP, SMTP, API keys, cloud models, local hosts) | `reference/configuration.md` |
 | What is planned, what is not built yet | `plans/roadmap.md` |
 | Plans and status of the flow engine | `plans/flows_roadmap.md` |
+| Plans for flow triggers (schedule, folder, mail, watch, webhook): what is planned, in which order | `plans/triggers_roadmap.md` |

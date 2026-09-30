@@ -24,7 +24,7 @@ developer's.
 | Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
 | **Guides** (task recipes, e.g. "process invoices from the inbox") | planned |
 | **Developer** (architecture, flow engine, writing tools) | planned |
-| [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md) | kept current |
+| [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md), [triggers roadmap](plans/triggers_roadmap.md) | kept current |
 
 Each page follows the same order: a one-sentence pitch with an example,
 when to use it, a walkthrough, the reference, and "under the hood" for
@@ -33,6 +33,11 @@ developers.
 ## Recent changes
 
 Newest first. Details are in the pages above and in the git log.
+
+**2026-09-30**
+- Roadmap for flow triggers ([triggers roadmap](plans/triggers_roadmap.md)):
+  schedule, folder, mail, a generic `watch` trigger (a read-only tool plus
+  a condition), webhooks, flow events; planned, not built yet.
 
 **2026-09-29**
 - Add to the knowledge base from the chat (book icon on an attached file)
