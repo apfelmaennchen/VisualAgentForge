@@ -1,5 +1,6 @@
 # visual_agent_forge/backend/core/database.py
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any, Dict, Generator, Tuple, Union
 
@@ -15,6 +16,8 @@ from visual_agent_forge.config import settings
 
 # Global cache for database engines and session factories: { db_path: (engine, session_factory) }
 _engine_cache: Dict[str, Tuple[Engine, sessionmaker]] = {}
+# Guards the first opening of a database (reentrant: the orphan cleanup opens sessions)
+_engine_lock = threading.RLock()
 
 
 @event.listens_for(Engine, "connect")
@@ -96,34 +99,42 @@ def _get_or_create_engine_and_factory(
 ) -> Tuple[Engine, sessionmaker]:
     """Retrieves or creates a cached Engine and sessionmaker for a project DB path."""
     db_str = str(db_path)
-
-    if db_str not in _engine_cache:
-        logger.info(f"Initializing database engine and schema for: {db_str}")
-        Path(db_str).parent.mkdir(parents=True, exist_ok=True)
-
-        module = sqlite_module()
-        engine = create_engine(
-            f"sqlite:///{db_str}",
-            connect_args={"check_same_thread": False, "timeout": 30},
-            **({"module": module} if module else {}),
-        )
-
-        # Create standard relational tables
-        Base.metadata.create_all(bind=engine)
-        _add_missing_columns(engine)
-
-        factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-        # Initialize FTS & vector tables once on startup
-        with factory() as session:
-            init_virtual_tables(session)
-            session.commit()
-
-        _engine_cache[db_str] = (engine, factory)
-        if _clean_up_on_open:
-            _clean_up_orphans(db_str, factory)
-
+    cached = _engine_cache.get(db_str)
+    if cached is not None:
+        return cached
+    # Two threads opening a new database at once would both create its
+    # tables ("table ... already exists"): the first one does, under the lock
+    with _engine_lock:
+        if db_str not in _engine_cache:
+            _create_engine_and_factory(db_str)
     return _engine_cache[db_str]
+
+
+def _create_engine_and_factory(db_str: str) -> None:
+    logger.info(f"Initializing database engine and schema for: {db_str}")
+    Path(db_str).parent.mkdir(parents=True, exist_ok=True)
+
+    module = sqlite_module()
+    engine = create_engine(
+        f"sqlite:///{db_str}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+        **({"module": module} if module else {}),
+    )
+
+    # Create standard relational tables
+    Base.metadata.create_all(bind=engine)
+    _add_missing_columns(engine)
+
+    factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+    # Initialize FTS & vector tables once on startup
+    with factory() as session:
+        init_virtual_tables(session)
+        session.commit()
+
+    _engine_cache[db_str] = (engine, factory)
+    if _clean_up_on_open:
+        _clean_up_orphans(db_str, factory)
 
 
 # Columns added to existing tables after their first release. create_all()
