@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-09-30**
+- Folder triggers: `folder: inbox/scans` in a flow's `triggers:` starts a
+  run for every new file dropped there, with the file (copied, or moved
+  with `move: true`) in the run's work folder as input `file`; one run
+  after the other, only files that stopped changing.
 - Flow triggers: `triggers:` in a flow file starts it on a schedule (cron)
   or every N minutes/hours/days while VAF runs. Each trigger is off until
   switched on in the new *Triggers* section of the run view (or with

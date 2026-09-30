@@ -16,6 +16,7 @@ from nicegui import ui
 
 from visual_agent_forge.schemas.triggers import TriggerFireInfo, TriggerInfo
 
+REFRESH_SECONDS = 5
 OUTCOME_COLOR = {"started": "positive", "skipped": "grey-6", "failed": "negative", "claimed": "grey-5"}
 
 
@@ -25,13 +26,29 @@ def when(value: datetime | None) -> str:
 
 
 def describe(info: TriggerInfo) -> str:
+    if info.kind == "folder":
+        names = f" ({', '.join(info.pattern)})" if info.pattern else ""
+        return f"folder {info.spec}{names}" + (" · moves files" if info.move else "")
     return f"every {info.spec}" if info.kind == "every" else f"schedule {info.spec}"
+
+
+def state_text(info: TriggerInfo) -> str:
+    """What it does now: 'next: …', 'watching …', 'off'."""
+    if not info.enabled:
+        return "off"
+    if info.kind == "folder":
+        waiting = f" · {info.waiting} file{'s' if info.waiting != 1 else ''} waiting" if info.waiting else ""
+        return f"watching {info.spec}/{waiting}"
+    return f"next: {when(info.next_fire)}" if info.next_fire else "on"
 
 
 def fire_text(fire: TriggerFireInfo, outcome: bool = True) -> str:
     """'started for Mon 05.10. 07:00', 'skipped by hand: <reason>'; without
     the outcome next to its badge."""
-    how = "by hand" if fire.manual else f"for {when(fire.planned_at)}"
+    if fire.subject:
+        how = f"{fire.subject}" + (" (by hand)" if fire.manual else "")
+    else:
+        how = "by hand" if fire.manual else f"for {when(fire.planned_at)}"
     text = f"{fire.outcome} {how}" if outcome else how
     return text + (f": {fire.reason}" if fire.reason else "")
 
@@ -43,6 +60,7 @@ class TriggerPanel:
         self.flow_id: str | None = None
         self.box: ui.expansion | None = None
         self.body: ui.column | None = None
+        self._shown = ""  # what is drawn, so a refresh without changes draws nothing
 
     def render(self) -> None:
         self.box = ui.expansion("TRIGGERS", icon="schedule", value=False).classes(
@@ -51,9 +69,16 @@ class TriggerPanel:
         with self.box:
             self.body = ui.column().classes("w-full gap-2 p-2 font-normal")
         self.box.set_visibility(False)
+        # Fires happen without a click (a file, a schedule): look again now and then
+        ui.timer(REFRESH_SECONDS, self._poll)
+
+    async def _poll(self) -> None:
+        if self.box and self.box.visible and self.box.value:
+            await self.refresh()
 
     async def load(self, flow_id: str | None, has_triggers: bool) -> None:
         self.flow_id = flow_id
+        self._shown = ""
         if not self.box:
             return
         self.box.set_visibility(bool(flow_id and has_triggers))
@@ -64,6 +89,10 @@ class TriggerPanel:
         if not self.flow_id or not self.body:
             return
         infos, err = await self.api_client.flows.triggers(self.flow_id)
+        shown = err or "|".join(info.model_dump_json() for info in infos or [])
+        if shown == self._shown:
+            return
+        self._shown = shown
         self.body.clear()
         with self.body:
             if err:
@@ -82,18 +111,19 @@ class TriggerPanel:
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
                 ui.switch(value=info.enabled, on_change=lambda e, i=info: self._toggle(i, e.value)).props(
                     "dense" + (" disable" if info.problem else "")
-                ).tooltip("Switch on: the trigger fires at its planned times while VAF runs")
+                ).tooltip("Switch on: while VAF runs, the trigger starts the flow "
+                          + ("for every new file" if info.kind == "folder" else "at its planned times"))
                 with ui.column().classes("gap-0 flex-1 min-w-0"):
                     ui.label(f"{info.id} · {describe(info)}").classes("text-xs font-mono text-slate-800 truncate")
                     if info.problem:
                         ui.label(info.problem).classes("text-xs text-rose-600")
-                    elif info.enabled and info.next_fire:
-                        ui.label(f"next: {when(info.next_fire)}").classes("text-xs text-slate-600")
                     else:
-                        ui.label("off").classes("text-xs text-slate-400")
+                        ui.label(state_text(info)).classes(
+                            "text-xs " + ("text-slate-600" if info.enabled else "text-slate-400"))
                 ui.button(icon="bolt", on_click=lambda i=info: self._fire(i)).props(
                     "flat round dense size=sm color=primary"
-                ).tooltip("Fire now: a test run with the trigger's inputs, on or off")
+                ).tooltip("Fire now: a test run with the trigger's inputs, on or off"
+                          + (" (the oldest new file in the folder)" if info.kind == "folder" else ""))
             details = []
             if info.inputs:
                 details.append("inputs " + ", ".join(f"{k}={v}" for k, v in info.inputs.items()))

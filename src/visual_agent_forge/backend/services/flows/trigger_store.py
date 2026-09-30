@@ -21,7 +21,7 @@ from pathlib import Path
 from sqlalchemy.exc import IntegrityError
 
 from visual_agent_forge.backend.core.database import get_session_by_path
-from visual_agent_forge.backend.models.triggers import TriggerFire, TriggerState
+from visual_agent_forge.backend.models.triggers import TriggerFire, TriggerSeen, TriggerState
 from visual_agent_forge.schemas.triggers import TriggerFireInfo
 
 # Fires kept per trigger; older ones are removed when a new one is recorded
@@ -79,13 +79,15 @@ def set_enabled(db_path: str | Path, flow_id: str, trigger_id: str, enabled: boo
         db.close()
 
 
-def claim(db_path: str | Path, flow_id: str, trigger_id: str, planned: datetime, manual: bool = False) -> int | None:
+def claim(db_path: str | Path, flow_id: str, trigger_id: str, planned: datetime, manual: bool = False,
+          subject: str | None = None) -> int | None:
     """Records the fire of a slot; None when another process already did
     (the unique fire key). Moves the trigger's last planned time on."""
     db = get_session_by_path(db_path)
     try:
         fire = TriggerFire(flow_id=flow_id, trigger_id=trigger_id, planned_at=_store(planned),
-                           fired_at=_store(datetime.now(timezone.utc)), manual=manual, pid=os.getpid())
+                           fired_at=_store(datetime.now(timezone.utc)), manual=manual, pid=os.getpid(),
+                           subject=subject)
         db.add(fire)
         try:
             db.flush()
@@ -169,5 +171,64 @@ def recent(db_path: str | Path, flow_id: str, limit: int = 5) -> dict[str, list[
             fires.append(TriggerFireInfo(
                 planned_at=_read(row.planned_at), fired_at=_read(row.fired_at), manual=row.manual,
                 outcome=row.outcome, reason=row.reason, execution_id=row.execution_id,
+                subject=row.subject,
             ))
     return result
+
+
+# --- folder triggers: files seen ---------------------------------------------------------------
+
+
+def unseen(db_path: str | Path, flow_id: str, trigger_id: str, keys: list[str]) -> set[str]:
+    """The keys (files) among `keys` the trigger has not handled yet."""
+    if not keys:
+        return set()
+    db = get_session_by_path(db_path)
+    try:
+        seen = {
+            row.key for row in db.query(TriggerSeen.key).filter(
+                TriggerSeen.flow_id == flow_id, TriggerSeen.trigger_id == trigger_id, TriggerSeen.key.in_(keys))
+        }
+        return set(keys) - seen
+    finally:
+        db.close()
+
+
+def claim_file(db_path: str | Path, flow_id: str, trigger_id: str, key: str) -> bool:
+    """Marks a file handled; False when another process already did."""
+    db = get_session_by_path(db_path)
+    try:
+        db.add(TriggerSeen(flow_id=flow_id, trigger_id=trigger_id, key=key,
+                           seen_at=_store(datetime.now(timezone.utc))))
+        try:
+            db.commit()
+            return True
+        except IntegrityError:
+            db.rollback()
+            return False
+    finally:
+        db.close()
+
+
+def mark_seen(db_path: str | Path, flow_id: str, trigger_id: str, keys: list[str]) -> None:
+    """The files already there when the trigger was switched on: not new."""
+    for key in unseen(db_path, flow_id, trigger_id, keys):
+        claim_file(db_path, flow_id, trigger_id, key)
+
+
+def forget_gone(db_path: str | Path, flow_id: str, trigger_id: str, present: list[str],
+                older_than: datetime) -> int:
+    """Removes seen files that are no longer in the folder (moved or
+    deleted), so the table does not grow forever; recent ones stay."""
+    db = get_session_by_path(db_path)
+    try:
+        query = db.query(TriggerSeen).filter(
+            TriggerSeen.flow_id == flow_id, TriggerSeen.trigger_id == trigger_id,
+            TriggerSeen.seen_at < _store(older_than))
+        if present:
+            query = query.filter(TriggerSeen.key.notin_(present))
+        count = query.delete(synchronize_session=False)
+        db.commit()
+        return count
+    finally:
+        db.close()

@@ -376,7 +376,8 @@ mail. The consistency check reports an `output` that names an unknown step.
 
 ## Triggers: flows that start themselves
 
-A flow can start on a schedule while VAF runs, with the inputs you give it:
+A flow can start on a schedule, or for every file dropped into a folder,
+while VAF runs, with the inputs you give it:
 
 ```yaml
 triggers:
@@ -386,7 +387,35 @@ triggers:
     session: weekly-miller    # optional: all its runs in one session
   - every: 15m                # or an interval: 15m, 2h, 1d (at least 1m)
     catch_up: none            # missed runs: last (default) or none
+  - folder: inbox/scans       # or a folder of the project: a run per new file
+    pattern: "*.pdf"          # optional: which files (a list works too)
+    move: true                # optional: move the file into the run (default: copy)
 ```
+
+**A folder** is the scanner inbox or the Automator folder action: drop a
+file in, a run starts with it.
+
+- The run gets the file in its work folder, a copy or (`move: true`) the
+  file itself, so the folder empties as files are done. Its name is the
+  flow input `file` (another one with `input: scan`); declare it in the
+  flow's `inputs`, the check says so otherwise. Tools then read it by that
+  name, like a file attached in the chat.
+- Only new files: those already in the folder when you switch the trigger
+  on are left alone; files that arrived while VAF was not running are
+  processed when it runs again. A file replaced by a new version counts as
+  new.
+- A file is taken once it stopped changing for a few seconds (a scan still
+  being written waits); hidden files, office lock files (`~$…`) and
+  unfinished downloads (`.part`, `.crdownload`) are ignored, sub-folders
+  too.
+- One run after the other: with ten files dropped at once, the next starts
+  when the previous run ended (or its review was answered); the Triggers
+  section shows how many wait. A run that cannot start (check errors)
+  puts a moved file back and logs why; that file is not retried until it
+  changes.
+- The folder is inside the project (e.g. `inbox/scans`, created when you
+  switch the trigger on); VAF's own `.forge` is not allowed. ⚡ *Fire now*
+  takes the oldest new file.
 
 - **Off until you switch it on.** The *Triggers* section of the run view
   (under *Inputs*, only for flows that have triggers) lists each trigger
@@ -419,7 +448,7 @@ triggers:
   planned time in the project database before it starts; a second VAF on
   the same project (or a `vaf` process) sees the record and skips it.
 
-More trigger kinds (a folder, mail, a watched value, webhooks) are planned
+More trigger kinds (mail, a watched value, webhooks) are planned
 in the [triggers roadmap](../plans/triggers_roadmap.md).
 
 ## Under the hood
@@ -433,7 +462,9 @@ in the [triggers roadmap](../plans/triggers_roadmap.md).
   APScheduler's triggers; weekdays counted like cron), `trigger_service.py`
   (a task per switched-on trigger, rescans the flow files every 30 s),
   `trigger_store.py` (tables `trigger_states` and `trigger_fires`; the
-  unique planned time is the fire key). API: `GET /api/v1/flows/{id}/triggers`,
+  unique planned time is the fire key; `trigger_seen` for the files of
+  folder triggers), `trigger_folder.py` (which files, when ready, into the
+  run). API: `GET /api/v1/flows/{id}/triggers`,
   `PUT …/triggers/{trigger}` (on/off), `POST …/triggers/{trigger}/fire`
   (`schemas/triggers.py`). Tests: `tests/test_triggers.py`.
 - UI: `frontend/components/flow_ui/` — run view (`flow_ui.py`, `step_card.py`,

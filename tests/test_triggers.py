@@ -255,7 +255,10 @@ def run_service(project, clock, until=0.3):
     async def main():
         service = TriggerService()
         await service.reload(project)
-        await asyncio.sleep(until)
+        for _ in range(int(until * 100) * 10):  # until the fake clock blocked its fourth sleep
+            if len(clock.sleeps) > 3:
+                break
+            await asyncio.sleep(0.01)
         infos = await service.list(project, "report")
         await service.stop()
         return infos
@@ -300,7 +303,7 @@ def test_catch_up_none_records_the_missed_slot_as_skipped(tmp_path, started, clo
 def test_triggers_are_off_until_switched_on(tmp_path, started, clock):
     project = make_project(tmp_path)
     write_flow(project, "report", "  - id: t\n    every: 1h\n")
-    infos = run_service(project, clock)
+    infos = run_service(project, clock, until=0.05)  # nothing to wait for
     assert started == [] and not infos[0].enabled and infos[0].next_fire is None
 
 
@@ -376,7 +379,10 @@ def test_next_fires_for_the_dashboard(tmp_path, started, monkeypatch):
     async def main():
         service = TriggerService()
         await service.reload(project)
-        await asyncio.sleep(0.05)
+        for _ in range(500):  # until its task computed the next time
+            if service.next_fires(project):
+                break
+            await asyncio.sleep(0.01)
         fires = service.next_fires(project)
         await service.stop()
         return fires

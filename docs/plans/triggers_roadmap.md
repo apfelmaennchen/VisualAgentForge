@@ -1,6 +1,6 @@
 # Flow Triggers Roadmap
 
-> Status: phase 1 done · Last update: 2026-09-30
+> Status: phases 1 and 2 done · Last update: 2026-09-30
 
 This document plans **triggers**: what starts a flow besides a person
 clicking *Run*. It collects the ideas from the brainstorming of 2026-09-29
@@ -214,10 +214,10 @@ How it is used (built in phase 1, with one change to the plan):
   left out: with one run at a time it would start one and skip the rest.
 - **One run at a time:** the trigger's previous run (running, paused,
   waiting for a review) makes the next time a logged skip.
-- **The other types reuse it:** `watch`, `mail` (IMAP polling) and the
-  polling fallback of `folder` are interval loops; `folder` uses
-  `watchfiles` (already installed with NiceGUI/uvicorn) where the file
-  system reports changes.
+- **The other types reuse it:** `watch` and `mail` (IMAP polling) are
+  interval loops like `folder`, which polls every 5 s (phase 2: simpler
+  than `watchfiles` and the same everywhere; `watchfiles` stays an option
+  if a folder ever needs to react faster).
 
 ### Threads and the event loop
 
@@ -258,7 +258,7 @@ Found in the review:
 |---|---|---|
 | 0 | Runtime review (§6): ✅ sub-agents on the server loop; ✅ *one process* in the docs; ✅ job places (`VAF_MAX_PARALLEL_JOBS`) with their own thread pool and a visible queue | ✅ |
 | 1 | APScheduler 3 triggers, `triggers:` field (`schedule`, `every`) + flow check, trigger service, state and log in the DB, switch / Fire now / last fires in the Flows view, next times on the dashboard, `vaf triggers`, catch-up, approvals waiting on the dashboard | ✅ |
-| 2 | `folder`: new files in a project folder (settle time, one run per file, moved to `done/` or marked seen) — the Automator folder action | planned |
+| 2 | `folder`: new files in a project folder (settle time, a run per file one after the other, copied or moved into the run's work folder, files seen in `trigger_seen`, baseline when switched on) — the Automator folder action. Polled every 5 s instead of `watchfiles`: the same on every system and on network drives, and it finds files that came while VAF was off | ✅ |
 | 3 | `mail`: IMAP search and "moved into a folder", attachments into the run's work folder | planned |
 | 4 | `watch`: read-only tool + `when` + `once_per` + `flow_inputs`, list results with watermark | planned |
 | 5 | `webhook`: URL per trigger with token, body → inputs mapping, docs for tunnels / reverse proxy | planned |
@@ -279,8 +279,10 @@ CLI reference and this table.
   running twice, but should the docs recommend one or the other?
 - **Mail "seen" state:** keep it in VAF's DB, or set an IMAP flag or
   keyword (visible in the mail client, survives a new project DB)?
-- **Folder trigger outside the project** (a Downloads folder): only through
-  `path_resolver`'s allowed roots, or not at all?
+- **Folder trigger outside the project** (a Downloads folder, a scanner's
+  network share): phase 2 allows folders of the project only. Allowed
+  roots named in the app `.env`, or a symbolic link into the project
+  (refused today: the folder must resolve inside the project)?
 - **Webhook security:** token in the URL or a header, HMAC for services
   that sign (GitHub, Stripe), and whether a webhook can ever be on without
   `VAF_HOST` opened deliberately.

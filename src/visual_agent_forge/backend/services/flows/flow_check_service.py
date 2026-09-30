@@ -160,9 +160,20 @@ class FlowChecker:
                     trigger_schedule.cron_trigger(trigger.schedule)
                 except ValueError as err:
                     self._add("error", f"Trigger '{trigger.id}': schedule {err}", field_name=f"{where}.schedule")
+            inputs = dict(trigger.inputs)
+            if trigger.folder:
+                if self.flow.inputs and trigger.input not in self.declared:
+                    self._add(
+                        "error",
+                        f"Trigger '{trigger.id}' passes the file name as input '{trigger.input}': "
+                        f"declare it in the flow's inputs (or set 'input:' to one that is).",
+                        field_name=f"{where}.input",
+                    )
+                    continue
+                inputs[trigger.input] = "example.pdf"
             if self.flow.inputs:
                 try:
-                    validate_form_values(self.flow.inputs, trigger.inputs, use_defaults=True)
+                    validate_form_values(self.flow.inputs, inputs, use_defaults=True)
                 except ValueError as err:
                     self._add("error", f"Trigger '{trigger.id}': inputs: {err}", field_name=f"{where}.inputs")
 

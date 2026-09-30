@@ -380,8 +380,12 @@ async def cmd_triggers_list(args) -> int:
             state = "on " if trigger.enabled else "off"
             spec = f"{trigger.kind} {trigger.spec}"
             nxt = f"next {trigger.next_fire.astimezone():%Y-%m-%d %H:%M}" if trigger.next_fire else ""
+            if trigger.kind == "folder" and trigger.enabled:
+                nxt = "watching"  # files, not times
             last = trigger.recent[0] if trigger.recent else None
             last_text = f"  last: {last.outcome} {last.fired_at.astimezone():%Y-%m-%d %H:%M}" if last else ""
+            if last and last.subject:
+                last_text += f" ({last.subject})"
             problem = f"  ! {trigger.problem}" if trigger.problem else ""
             print(f"{state}  {info.id:<25} {trigger.id:<15} {spec:<22} {nxt:<22}{last_text}{problem}")
     if not found:
@@ -401,6 +405,8 @@ async def cmd_triggers_switch(args) -> int:
         print(str(exc), file=sys.stderr)
         return EXIT_NOT_STARTED
     nxt = f", next {info.next_fire.astimezone():%Y-%m-%d %H:%M}" if info.next_fire else ""
+    if info.kind == "folder" and info.enabled:
+        nxt = f", watching {info.spec}/ (files already there are left alone)"
     print(f"Trigger '{info.id}' of flow '{args.flow}' is {'on' if info.enabled else 'off'}{nxt}. "
           "A running VAF picks this up within half a minute.")
     return EXIT_OK

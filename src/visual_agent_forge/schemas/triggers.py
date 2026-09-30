@@ -22,19 +22,23 @@ class TriggerFireInfo(BaseModel):
     outcome: FireOutcome
     reason: str | None = Field(default=None, description="Why it was skipped or failed")
     execution_id: str | None = Field(default=None, description="The run it started")
+    subject: str | None = Field(default=None, description="Folder triggers: the file it fired for")
 
 
 class TriggerInfo(BaseModel):
     flow_id: str
     id: str
-    kind: Literal["schedule", "every"]
-    spec: str = Field(..., description="The cron expression or the interval as written")
+    kind: Literal["schedule", "every", "folder"]
+    spec: str = Field(..., description="The cron expression, the interval or the folder as written")
+    pattern: list[str] = Field(default_factory=list, description="Folder: the file names it takes")
+    move: bool = Field(default=False, description="Folder: files are moved into the run, not copied")
     inputs: dict[str, Any] = Field(default_factory=dict)
     session: str | None = None
     catch_up: Literal["last", "none"] = "last"
     enabled: bool = False
     next_fire: datetime | None = Field(default=None, description="Next planned time while switched on")
     problem: str | None = Field(default=None, description="Why it cannot fire (e.g. an invalid schedule)")
+    waiting: int = Field(default=0, description="Folder: new files waiting for the previous run to end")
     recent: list[TriggerFireInfo] = Field(default_factory=list, description="Latest fires, newest first")
 
 

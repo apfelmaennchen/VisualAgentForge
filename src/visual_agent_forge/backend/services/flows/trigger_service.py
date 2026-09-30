@@ -15,6 +15,12 @@ Missed slots (VAF was not running, the computer slept): with `catch_up:
 last` the latest one fires when VAF runs again, with `none` it is recorded
 as skipped.
 
+A folder trigger looks into its folder every FOLDER_POLL_SECONDS instead
+(trigger_folder.py): each new file starts a run with the file in its work
+folder, one run after the other; the file itself is the fire key
+(trigger_store.claim_file). Files already there when it is switched on are
+not new; files that arrived while VAF was not running are.
+
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
@@ -22,6 +28,8 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 import asyncio
+import time
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -30,7 +38,8 @@ from visual_agent_forge.backend.core import project_loader
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.flows import flow_run_repository as repo
-from visual_agent_forge.backend.services.flows import trigger_schedule, trigger_store
+from visual_agent_forge.backend.forge.tools.path_resolver import session_dir
+from visual_agent_forge.backend.services.flows import trigger_folder, trigger_schedule, trigger_store
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.backend.services.flows.flow_run_manager import (
     FlowCheckFailed,
@@ -48,6 +57,11 @@ LATE = timedelta(minutes=2)
 # computer that slept or a changed clock does not shift the schedule
 MAX_SLEEP_SECONDS = 60
 BUSY = (FlowRunStatus.RUNNING, FlowRunStatus.PAUSED, FlowRunStatus.AWAITING_INPUT)
+# How often a folder trigger looks into its folder
+FOLDER_POLL_SECONDS = 5
+# Handled files that left the folder are forgotten after this long
+FORGET_AFTER = timedelta(days=1)
+FORGET_EVERY_SECONDS = 3600
 
 Key = tuple[str, str, str]  # project id, flow id, trigger id
 
@@ -107,6 +121,7 @@ class TriggerService:
         self._projects: dict[str, _ProjectTriggers] = {}
         self._tasks: dict[Key, asyncio.Task] = {}
         self._next: dict[Key, datetime] = {}
+        self._waiting: dict[Key, int] = {}  # folder triggers: files waiting for their turn
         self._supervisor: asyncio.Task | None = None
 
     # --- lifecycle --------------------------------------------------------------
@@ -122,6 +137,7 @@ class TriggerService:
         await asyncio.gather(*tasks, return_exceptions=True)
         self._tasks.clear()
         self._next.clear()
+        self._waiting.clear()
         self._projects.clear()
         self._supervisor = None
 
@@ -179,11 +195,15 @@ class TriggerService:
         for key in [k for k in self._tasks if k[0] == project_id]:
             self._tasks.pop(key).cancel()
             self._next.pop(key, None)
+            self._waiting.pop(key, None)
 
     # --- the schedule -------------------------------------------------------------
 
     async def _run(self, key: Key, project: ProjectContext, flow_id: str, trigger: FlowTrigger,
                    state: trigger_store.StateRecord) -> None:
+        if trigger.folder:
+            await self._watch(key, project, flow_id, trigger)
+            return
         start = now_utc()
         try:
             schedule = trigger_schedule.make(trigger, anchor=state.enabled_at or start)
@@ -212,7 +232,110 @@ class TriggerService:
             self._next[key] = upcoming
             await sleep_until(upcoming)
 
+    # --- the folder ---------------------------------------------------------------
+
+    async def _watch(self, key: Key, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        """Looks into the folder every FOLDER_POLL_SECONDS; new ready files
+        start runs one after another (the next when the previous ended)."""
+        previous: dict[str, tuple[int, int]] = {}
+        last_error = ""
+        forgotten_at = 0.0
+        while True:
+            try:
+                folder = trigger_folder.folder_dir(project, trigger)
+                files = await asyncio.to_thread(trigger_folder.list_files, folder, trigger.patterns)
+                ready = trigger_folder.ready(files, previous, time.time())
+                previous = {f.name: (f.size, f.mtime_ns) for f in files}
+                new = await asyncio.to_thread(trigger_store.unseen, project.db_path, flow_id, trigger.id,
+                                              [f.key for f in ready])
+                waiting = [f for f in ready if f.key in new]
+                self._waiting[key] = len(waiting)
+                for file in waiting:
+                    if await self._busy(project, flow_id, trigger):
+                        break  # its turn comes when the previous run ended
+                    await self.fire_file(project, flow_id, trigger, file)
+                    self._waiting[key] -= 1
+                if time.monotonic() - forgotten_at > FORGET_EVERY_SECONDS:
+                    await asyncio.to_thread(trigger_store.forget_gone, project.db_path, flow_id, trigger.id,
+                                            [f.key for f in files], now_utc() - FORGET_AFTER)
+                    forgotten_at = time.monotonic()
+                last_error = ""
+            except Exception as err:
+                if str(err) != last_error:  # once per problem, not every few seconds
+                    logger.error(f"Trigger '{trigger.id}' of flow '{flow_id}' ({project.slug}): {err}")
+                    last_error = str(err)
+            await asyncio.sleep(FOLDER_POLL_SECONDS)
+
+    async def fire_file(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger,
+                        file: trigger_folder.FolderFile, manual: bool = False) -> TriggerFireInfo | None:
+        """Starts a run with the file in its work folder; None if another
+        process took the file."""
+        if not await asyncio.to_thread(trigger_store.claim_file, project.db_path, flow_id, trigger.id, file.key):
+            return None
+        planned = now_utc()
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
+                                          planned, manual, file.name)
+        session = trigger.session or f"flow-{flow_id}-{uuid.uuid4().hex[:8]}"
+        outcome, reason, execution_id, placed = "started", None, None, None
+        try:
+            destination = await asyncio.to_thread(session_dir, project, session, True)
+            placed = await asyncio.to_thread(trigger_folder.place, file, destination, trigger.move)
+            inputs = {**trigger.inputs, trigger.input: placed.name}
+            outcome, reason, execution_id = await self._start(project, flow_id, session, inputs)
+        except Exception as err:
+            outcome, reason = "failed", str(err) or type(err).__name__
+        if outcome != "started" and placed is not None:
+            await asyncio.to_thread(trigger_folder.undo, file, placed, trigger.move)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+        if outcome == "started":
+            logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' for {file.name} "
+                        f"(run {execution_id}, {project.slug}).")
+        else:
+            logger.warning(f"Trigger '{trigger.id}' of flow '{flow_id}' for {file.name}: {outcome}: {reason}")
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=manual, outcome=outcome,
+                               reason=reason, execution_id=execution_id, subject=file.name)
+
+    async def _baseline(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        """Switched on: the folder exists, and the files already in it are
+        not new."""
+        folder = trigger_folder.folder_dir(project, trigger)
+        await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
+        files = await asyncio.to_thread(trigger_folder.list_files, folder, trigger.patterns)
+        await asyncio.to_thread(trigger_store.mark_seen, project.db_path, flow_id, trigger.id, [f.key for f in files])
+
+    async def _next_file(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> TriggerFireInfo:
+        """A test fire of a folder trigger: the oldest new file, now."""
+        busy = await self._busy(project, flow_id, trigger)
+        if not busy:
+            folder = trigger_folder.folder_dir(project, trigger)
+            files = trigger_folder.settled(
+                await asyncio.to_thread(trigger_folder.list_files, folder, trigger.patterns), time.time())
+            new = await asyncio.to_thread(trigger_store.unseen, project.db_path, flow_id, trigger.id,
+                                          [f.key for f in files])
+            for file in (f for f in files if f.key in new):
+                info = await self.fire_file(project, flow_id, trigger, file, manual=True)
+                if info is not None:
+                    return info
+        reason = busy or f"No new file in '{trigger.folder}'."
+        planned = now_utc()
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
+
     # --- firing -------------------------------------------------------------------
+
+    async def _start(self, project: ProjectContext, flow_id: str, session: str | None,
+                     inputs: dict) -> tuple[str, str | None, str | None]:
+        """(outcome, reason, execution id) of starting a run."""
+        try:
+            run = await flow_run_manager.start(project, flow_id, FlowRunRequest(session_id=session, inputs=inputs))
+            return "started", None, run.execution_id
+        except FlowCheckFailed as err:
+            return "failed", "Flow check: " + "; ".join(p.message for p in err.problems), None
+        except Exception as err:
+            return "failed", str(err) or type(err).__name__, None
 
     async def fire(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger,
                    planned: datetime, manual: bool = False) -> TriggerFireInfo | None:
@@ -228,14 +351,8 @@ class TriggerService:
         if busy:
             outcome, reason = "skipped", busy
         else:
-            try:
-                run = await flow_run_manager.start(project, flow_id, FlowRunRequest(
-                    session_id=trigger.session, inputs=dict(trigger.inputs)))
-                execution_id = run.execution_id
-            except FlowCheckFailed as err:
-                outcome, reason = "failed", "Flow check: " + "; ".join(p.message for p in err.problems)
-            except Exception as err:
-                outcome, reason = "failed", str(err) or type(err).__name__
+            outcome, reason, execution_id = await self._start(project, flow_id, trigger.session,
+                                                              dict(trigger.inputs))
         await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
         how = "by hand" if manual else f"for {planned.astimezone(trigger_schedule.local_zone()):%Y-%m-%d %H:%M}"
         if outcome == "started":
@@ -281,7 +398,17 @@ class TriggerService:
                 flow_id=flow_id, id=trigger.id, kind=trigger.kind, spec=trigger.spec,
                 inputs=trigger.inputs, session=trigger.session, catch_up=trigger.catch_up,
                 enabled=state.enabled, recent=fires.get(trigger.id, []),
+                pattern=trigger.patterns, move=trigger.move,
             )
+            if trigger.folder:
+                info.waiting = self._waiting.get((project.id, flow_id, trigger.id), 0)
+                try:
+                    if state.enabled and not trigger_folder.folder_dir(project, trigger).is_dir():
+                        info.problem = f"The folder '{trigger.folder}' does not exist (any more)."
+                except PermissionError as err:
+                    info.problem = str(err)
+                result.append(info)
+                continue
             try:
                 schedule = trigger_schedule.make(trigger, anchor=state.enabled_at or now)
                 if state.enabled:
@@ -294,7 +421,9 @@ class TriggerService:
 
     async def set_enabled(self, project: ProjectContext, flow_id: str, trigger_id: str,
                           enabled: bool) -> TriggerInfo:
-        await self._find(project, flow_id, trigger_id)
+        trigger = await self._find(project, flow_id, trigger_id)
+        if enabled and trigger.folder:
+            await self._baseline(project, flow_id, trigger)
         await asyncio.to_thread(trigger_store.set_enabled, project.db_path, flow_id, trigger_id, enabled, now_utc())
         logger.info(f"Trigger '{trigger_id}' of flow '{flow_id}' switched {'on' if enabled else 'off'} ({project.slug}).")
         await self.reload(project)
@@ -304,6 +433,8 @@ class TriggerService:
         """A test fire: the trigger's inputs and session, now, whether it is
         switched on or not; its schedule is not moved."""
         trigger = await self._find(project, flow_id, trigger_id)
+        if trigger.folder:
+            return await self._next_file(project, flow_id, trigger)
         planned = now_utc()
         # Its slot is the moment of the click; should the schedule have taken
         # exactly that one, the next microsecond is free

@@ -292,7 +292,9 @@ class FlowStep(BaseModel):
 EVERY_UNITS = {"m": 60, "min": 60, "h": 3600, "d": 86400}
 _EVERY = re.compile(r"^\s*(\d+)\s*(m|min|h|d)\s*$")
 _NAME = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
-TRIGGER_KINDS = ("schedule", "every")
+TRIGGER_KINDS = ("schedule", "every", "folder")
+# Folders of the project a folder trigger may not watch: VAF's own data
+_HIDDEN_FOLDERS = {".forge", ".git"}
 
 
 def every_seconds(text: str) -> int:
@@ -304,6 +306,18 @@ def every_seconds(text: str) -> int:
     if seconds < 60:
         raise ValueError("every: the shortest interval is one minute ('1m').")
     return seconds
+
+
+def folder_path(text: str) -> str:
+    """A folder inside the project, as 'inbox/scans'; ValueError for absolute
+    paths, '..' and VAF's own folders."""
+    raw = str(text or "").strip().replace("\\", "/").strip("/")
+    parts = [part for part in raw.split("/") if part not in ("", ".")]
+    if not parts or re.match(r"^[A-Za-z]:", raw) or str(text).strip().startswith(("/", "\\", "~")):
+        raise ValueError(f"folder: '{text}' must be a folder inside the project, e.g. 'inbox/scans'.")
+    if ".." in parts or parts[0] in _HIDDEN_FOLDERS:
+        raise ValueError(f"folder: '{text}' leaves the project or is one of VAF's own folders.")
+    return "/".join(parts)
 
 
 class FlowTrigger(BaseModel):
@@ -328,6 +342,22 @@ class FlowTrigger(BaseModel):
         description="Interval instead of a schedule: '15m', '2h', '1d' (at least one minute), "
         "counted from when the trigger was switched on",
     )
+    folder: str | None = Field(
+        default=None,
+        description="A folder of the project to watch, e.g. 'inbox/scans': every new file starts a run "
+        "with a copy of it in the run's work folder",
+    )
+    pattern: str | list[str] | None = Field(
+        default=None, description="Folder: only files matching these names, e.g. '*.pdf' or ['*.pdf', '*.jpg']"
+    )
+    input: str = Field(
+        default="file", description="Folder: the flow input that gets the file name (default 'file')"
+    )
+    move: bool = Field(
+        default=False,
+        description="Folder: move the file into the run's work folder instead of copying it "
+        "(the folder empties as files are processed)",
+    )
     inputs: dict[str, Any] = Field(
         default_factory=dict, description="Flow inputs of the runs it starts (checked like the start form)"
     )
@@ -347,8 +377,13 @@ class FlowTrigger(BaseModel):
         kinds = [kind for kind in TRIGGER_KINDS if getattr(self, kind)]
         if len(kinds) != 1:
             raise ValueError(
-                "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1') or every (e.g. '15m')."
+                "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1'), every (e.g. '15m') "
+                "or folder (e.g. 'inbox/scans')."
             )
+        if self.folder:
+            self.folder = folder_path(self.folder)
+        elif self.pattern is not None or self.move or self.input != "file":
+            raise ValueError("pattern, input and move belong to a folder trigger.")
         if self.every:
             every_seconds(self.every)
         if self.schedule and len(self.schedule.split()) != 5:
@@ -360,12 +395,18 @@ class FlowTrigger(BaseModel):
 
     @property
     def kind(self) -> str:
-        return "schedule" if self.schedule else "every"
+        return "schedule" if self.schedule else "every" if self.every else "folder"
 
     @property
     def spec(self) -> str:
-        """The schedule as written: the cron expression or the interval."""
-        return self.schedule or self.every or ""
+        """As written: the cron expression, the interval or the folder."""
+        return self.schedule or self.every or self.folder or ""
+
+    @property
+    def patterns(self) -> list[str]:
+        if self.pattern is None:
+            return []
+        return [self.pattern] if isinstance(self.pattern, str) else list(self.pattern)
 
 
 class FlowConfig(BaseModel):

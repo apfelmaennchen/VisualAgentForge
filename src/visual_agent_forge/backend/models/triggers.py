@@ -51,3 +51,21 @@ class TriggerFire(Base):
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     execution_id: Mapped[str | None] = mapped_column(String, nullable=True)
     pid: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # What it fired for besides a time, e.g. the file of a folder trigger
+    subject: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class TriggerSeen(Base):
+    """Files a folder trigger has handled (or found when it was switched
+    on), by name, size and time: a file replaced by a new one counts as new.
+    The unique key is the folder's fire key, as the planned time is for a
+    schedule."""
+
+    __tablename__ = "trigger_seen"
+    __table_args__ = (UniqueConstraint("flow_id", "trigger_id", "key", name="uq_trigger_seen"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    flow_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    trigger_id: Mapped[str] = mapped_column(String, nullable=False)
+    key: Mapped[str] = mapped_column(String, nullable=False)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
