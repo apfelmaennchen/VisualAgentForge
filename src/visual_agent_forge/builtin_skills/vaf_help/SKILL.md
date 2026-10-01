@@ -33,7 +33,7 @@ the user is running.
 |---|---|
 | Installing, first start, the sidebar (forge, temper, unleash), the log file and log view, first chat (tasks as prompt, multi-line input) and flow, the dashboard (what runs, what waits, model usage), choosing models, troubleshooting | `getting-started.md` |
 | Overview of all pages, what changed recently | `README.md` |
-| Flows: steps, templates, inputs and the start form, review steps, conditions, loops (errors: `on_error`), sub-flows (`flow` steps), the result (`output`), sessions, restarting runs, triggers (`triggers:` schedule, every, folder, mail, watch a read-only tool; switching on, Fire now, catch-up) | `concepts/flows.md` |
+| Flows: steps, templates, inputs and the start form, review steps, conditions, loops (errors: `on_error`), sub-flows (`flow` steps), the result (`output`), sessions, restarting runs, triggers (`triggers:` schedule, every, folder, mail, watch a read-only tool, webhook URL; switching on, Fire now, catch-up) | `concepts/flows.md` |
 | The knowledge base: which files, upload/delete, folders, indexing (update, rebuild), file status, chunks, how the search works, the Knowledge view | `concepts/knowledge.md` |
 | Agents: agent files (model, tools, skills, preload, approvals, prompt), the Agents view (try an agent, write one with the assistant, → Agent inspector) | `concepts/agents.md` |
 | Tasks: task files (inputs, answer format, output schema), the Tasks view (run a task like a flow step), writing a task with the assistant (→ Task inspector), a task as prompt in the Workbench | `concepts/tasks.md` |

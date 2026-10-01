@@ -31,6 +31,10 @@ what trigger_watch.evaluate finds: new items, a condition that became
 true, a changed result. Events are claimed like files; a changed result
 is claimed by swapping the cursor (its fingerprint).
 
+A webhook trigger has no loop: its URL (trigger_webhook.py) is in the
+token map while it is switched on, and each accepted request starts a run
+(in parallel: a sender's events are not refused because one is busy).
+
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
@@ -38,6 +42,7 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 import uuid
 from dataclasses import dataclass
@@ -55,6 +60,7 @@ from visual_agent_forge.backend.services.flows import (
     trigger_schedule,
     trigger_store,
     trigger_watch,
+    trigger_webhook,
 )
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.backend.services.flows.flow_run_manager import (
@@ -143,6 +149,9 @@ class TriggerService:
         self._next: dict[Key, datetime] = {}
         self._waiting: dict[Key, int] = {}  # folder, mail, watch: events waiting for their turn
         self._looks: dict[Key, tuple[datetime, str | None, str | None]] = {}  # watch: when, value, error
+        # Webhooks switched on: token hash -> (project, flow id, trigger)
+        self._hooks: dict[str, tuple[ProjectContext, str, FlowTrigger]] = {}
+        self._rate = trigger_webhook.RateLimit()
         self._supervisor: asyncio.Task | None = None
 
     # --- lifecycle --------------------------------------------------------------
@@ -160,6 +169,7 @@ class TriggerService:
         self._next.clear()
         self._waiting.clear()
         self._looks.clear()
+        self._hooks.clear()
         self._projects.clear()
         self._supervisor = None
 
@@ -204,6 +214,10 @@ class TriggerService:
                 state = states.get((flow_id, trigger.id))
                 if state is None or not state.enabled:
                     continue
+                if trigger.webhook:
+                    token = state.token or await self._new_token(project, flow_id, trigger.id)
+                    self._hooks[trigger_webhook.token_hash(token)] = (project, flow_id, trigger)
+                    continue  # no loop: requests come to it
                 key = (project.id, flow_id, trigger.id)
                 self._tasks[key] = asyncio.create_task(
                     self._run(key, project, flow_id, trigger, state), name=f"vaf-trigger-{flow_id}-{trigger.id}"
@@ -214,6 +228,9 @@ class TriggerService:
         return frozenset(key for key, state in states.items() if state.enabled)
 
     def _cancel(self, project_id: str) -> None:
+        for token, (project, _, _) in list(self._hooks.items()):
+            if project.id == project_id:
+                del self._hooks[token]
         for key in [k for k in self._tasks if k[0] == project_id]:
             self._tasks.pop(key).cancel()
             self._next.pop(key, None)
@@ -585,6 +602,77 @@ class TriggerService:
             await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
 
+    # --- webhook ------------------------------------------------------------------
+
+    async def _new_token(self, project: ProjectContext, flow_id: str, trigger_id: str) -> str:
+        token = trigger_webhook.new_token()
+        await asyncio.to_thread(trigger_store.set_token, project.db_path, flow_id, trigger_id, token)
+        return token
+
+    def knows(self, token: str) -> bool:
+        """A switched-on webhook has this token (checked before the body is read)."""
+        return trigger_webhook.token_hash(token) in self._hooks
+
+    async def receive(self, token: str, method: str, headers: dict[str, str], raw: bytes,
+                      query: dict[str, str]) -> tuple[int, dict]:
+        """A call of a hook URL: (HTTP status, answer). HookRefused for
+        requests that start nothing (unknown token, bad signature, …)."""
+        entry = self._hooks.get(trigger_webhook.token_hash(token))
+        if entry is None:
+            raise trigger_webhook.HookRefused(404, "Not found.")
+        project, flow_id, trigger = entry
+        assert trigger.webhook is not None
+        if method == "GET" and not trigger.webhook.get:
+            raise trigger_webhook.HookRefused(405, "This hook takes POST (the trigger has no 'get: true').")
+        if len(raw) > trigger_webhook.MAX_BODY_BYTES:
+            raise trigger_webhook.HookRefused(413, "The body is larger than 1 MB.")
+        if not self._rate.allow(f"{project.id}/{flow_id}/{trigger.id}"):
+            raise trigger_webhook.HookRefused(429, f"More than {trigger_webhook.RATE_PER_MINUTE} calls a minute.")
+        trigger_webhook.check_signature(project, trigger, headers, raw)
+        body, text = trigger_webhook.parse_body(raw, headers.get("content-type", ""))
+        scope = trigger_webhook.context(body, text, query, headers)
+        try:
+            key = trigger_webhook.event_key(trigger, scope)
+        except ValueError as err:
+            raise trigger_webhook.HookRefused(422, str(err)) from None
+        if key and not await asyncio.to_thread(trigger_store.claim_file, project.db_path, flow_id, trigger.id, key):
+            return 200, {"duplicate": True, "message": "This event started a run before (once_per)."}
+        info = await self.fire_hook(project, flow_id, trigger, scope)
+        answer = {"outcome": info.outcome, "execution_id": info.execution_id}
+        if info.reason:
+            answer["reason"] = info.reason
+        return (202 if info.outcome == "started" else 422), answer
+
+    async def fire_hook(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger,
+                        scope: dict, manual: bool = False) -> TriggerFireInfo:
+        planned = now_utc()
+        subject = trigger_webhook.label(scope)
+        try:
+            inputs = trigger_webhook.run_inputs(trigger, scope)
+            outcome, reason, execution_id = await self._start(project, flow_id, trigger.session, inputs)
+        except Exception as err:
+            outcome, reason, execution_id = "failed", str(err) or type(err).__name__, None
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
+                                          planned, manual, subject)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+        if outcome == "started":
+            logger.info(f"Webhook '{trigger.id}' started flow '{flow_id}' (run {execution_id}, {project.slug}).")
+        else:
+            logger.warning(f"Webhook '{trigger.id}' of flow '{flow_id}': {outcome}: {reason}")
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=manual, outcome=outcome,
+                               reason=reason, execution_id=execution_id, subject=subject)
+
+    async def rotate(self, project: ProjectContext, flow_id: str, trigger_id: str) -> TriggerInfo:
+        """A new URL; the old one stops working at once."""
+        trigger = await self._find(project, flow_id, trigger_id)
+        if not trigger.webhook:
+            raise TriggerSetupError(f"Trigger '{trigger_id}' is not a webhook.")
+        await self._new_token(project, flow_id, trigger_id)
+        logger.info(f"Webhook '{trigger_id}' of flow '{flow_id}' got a new URL ({project.slug}).")
+        await self.reload(project)
+        return next(info for info in await self.list(project, flow_id) if info.id == trigger_id)
+
     # --- firing -------------------------------------------------------------------
 
     async def _start(self, project: ProjectContext, flow_id: str, session: str | None,
@@ -662,6 +750,15 @@ class TriggerService:
                 pattern=trigger.patterns, move=trigger.move,
                 search=trigger.search, poll=trigger.poll if trigger.mail else None, move_to=trigger.move_to,
             )
+            if trigger.webhook:
+                info.poll = None
+                if state.token:
+                    info.url = trigger_webhook.url(state.token)
+                spec = trigger.webhook
+                if spec.signature_secret and not project.get_env(spec.signature_secret):
+                    info.problem = f"The signature secret {spec.signature_secret} is not set in the project's .env."
+                result.append(info)
+                continue
             if trigger.watch:
                 key = (project.id, flow_id, trigger.id)
                 info.poll, info.when, info.waiting = trigger.watch.every, trigger.watch.when, self._waiting.get(key, 0)
@@ -705,6 +802,13 @@ class TriggerService:
             await self._baseline(project, flow_id, trigger)
         if enabled and trigger.mail:
             await self._mail_baseline(project, flow_id, trigger)  # TriggerSetupError: stays off
+        if enabled and trigger.webhook:
+            spec = trigger.webhook
+            if spec.signature_secret and not project.get_env(spec.signature_secret):
+                raise TriggerSetupError(f"The signature secret {spec.signature_secret} is not set in the project's .env.")
+            states = await asyncio.to_thread(trigger_store.states, project.db_path, flow_id)
+            if not (states.get((flow_id, trigger_id)) or trigger_store.StateRecord()).token:
+                await self._new_token(project, flow_id, trigger_id)
         if enabled and trigger.watch:
             try:
                 trigger_watch.check_tool(trigger)
@@ -726,6 +830,12 @@ class TriggerService:
             return await self._newest_mail(project, flow_id, trigger)
         if trigger.watch:
             return await self._test_watch(project, flow_id, trigger)
+        if trigger.webhook:
+            # A test with the trigger's example as body (no signature, no once_per)
+            example = trigger.webhook.example
+            text = example if isinstance(example, str) else json.dumps(example if example is not None else {})
+            scope = trigger_webhook.context(example if example is not None else {}, text, {}, {})
+            return await self.fire_hook(project, flow_id, trigger, scope, manual=True)
         planned = now_utc()
         # Its slot is the moment of the click; should the schedule have taken
         # exactly that one, the next microsecond is free

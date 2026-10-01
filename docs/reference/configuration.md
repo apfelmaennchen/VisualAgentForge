@@ -48,10 +48,11 @@ Override any of them with `VAF_<NAME>`:
 | `VAF_APPROVAL_TIMEOUT_SECONDS` | `1800` | How long a tool call waits for approval in the UI before it is denied |
 | `VAF_MAX_PARALLEL_JOBS` | `4` | How many agent turns (chats, flow steps, Tasks-view runs) run at once. More wait in order: the chat says *Waiting for a free place … number N in line*, the dashboard shows them as *queued*. A sub-agent runs in its caller's place. Ollama serves the model calls anyway (`OLLAMA_NUM_PARALLEL`), so more rarely helps; with cloud models it can |
 | `VAF_API_URL` | `http://localhost:8000` | The REST API as seen by the UI; the server listens on its port |
+| `VAF_PUBLIC_URL` | `VAF_API_URL` | The address senders outside this computer reach VAF at, through a tunnel or reverse proxy (e.g. `https://vaf.example.com`): the Flows view shows webhook URLs with it. It opens nothing itself; see [webhooks](../concepts/flows.md#triggers-flows-that-start-themselves) |
 | `VAF_HOST` | `localhost` | Where the server listens. `localhost`: 127.0.0.1 and ::1, this computer only. For other computers: addresses separated by commas, e.g. `::` (all, IPv6 and IPv4), `0.0.0.0` (all IPv4) or `localhost, 192.168.1.20`. **The UI has no login:** whoever reaches it can use your projects, keys and mailboxes and run the flows' scripts; VAF warns at start |
 | `VAF_API_KEY` | – | A project key the UI imports on its very first start |
 | `VAF_ENV` | `production` | `development` starts uvicorn with `--reload` (on changes to VAF's own code only) |
-| `VAF_ACCESS_LOG` | `false` | `true`: one console line per HTTP request (uvicorn's access log), e.g. to follow other apps using the API. Requests with a wrong or missing API key are always logged as warnings |
+| `VAF_ACCESS_LOG` | `false` | `true`: one console line per HTTP request (uvicorn's access log), e.g. to follow other apps using the API. Requests with a wrong or missing API key are always logged as warnings; the secret part of webhook URLs is shown as `***` |
 
 Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS`, …; a change needs a
 *Rebuild* of the index) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
@@ -82,6 +83,7 @@ the project's git history.
 | `IMAP_SERVER`, `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_USE_SSL`, `IMAP_PORT` | `imap_*` tools | Mailbox access (SSL on port 993 by default) |
 | `SMTP_SERVER`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_USE_TLS`, `SMTP_USE_SSL`, `SMTP_SENDER_EMAIL` | `smtp_send_email` | Sending mail (STARTTLS on port 587 by default; sender defaults to `SMTP_USER`) |
 | `<NAME>` + `<NAME>_HOSTS` | `generic_api_request` | An API key and the hosts it may be sent to. Without `_HOSTS` the key is not used |
+| any name, e.g. `GITHUB_WEBHOOK_SECRET` | webhook triggers | The secret a webhook's `signature_secret` names: requests must carry an HMAC-SHA256 signature of their body made with it |
 
 ## Files in the data folder
 

@@ -26,6 +26,8 @@ def when(value: datetime | None) -> str:
 
 
 def describe(info: TriggerInfo) -> str:
+    if info.kind == "webhook":
+        return f"webhook · {info.spec}"
     if info.kind == "watch":
         return f"watch {info.spec}" + (f" · when {info.when}" if info.when else " · on a change")
     if info.kind == "mail":
@@ -41,6 +43,8 @@ def state_text(info: TriggerInfo) -> str:
     """What it does now: 'next: …', 'watching …', 'off'."""
     if not info.enabled:
         return "off"
+    if info.kind == "webhook":
+        return "waiting for calls of its URL"
     if info.kind == "watch":
         waiting = f" · {info.waiting} waiting" if info.waiting else ""
         last = f" · looked {info.last_look.astimezone():%H:%M}" if info.last_look else ""
@@ -125,7 +129,8 @@ class TriggerPanel:
                     "dense" + (" disable" if info.problem else "")
                 ).tooltip("Switch on: while VAF runs, the trigger starts the flow "
                           + {"folder": "for every new file", "mail": "for every new mail",
-                             "watch": "when its tool finds something"}.get(
+                             "watch": "when its tool finds something",
+                             "webhook": "when its secret URL is called"}.get(
                               info.kind, "at its planned times"))
                 with ui.column().classes("gap-0 flex-1 min-w-0"):
                     ui.label(f"{info.id} · {describe(info)}").classes("text-xs font-mono text-slate-800 truncate")
@@ -134,6 +139,8 @@ class TriggerPanel:
                     else:
                         ui.label(state_text(info)).classes(
                             "text-xs " + ("text-slate-600" if info.enabled else "text-slate-400"))
+                    if info.enabled and info.url:
+                        self._url_row(info)
                     if info.enabled and info.last_error:
                         ui.label(info.last_error).classes("w-full text-xs text-amber-700 truncate").tooltip(info.last_error)
                     elif info.enabled and info.last_value:
@@ -144,7 +151,8 @@ class TriggerPanel:
                 ).tooltip("Fire now: a test run with the trigger's inputs, on or off"
                           + {"folder": " (the oldest new file in the folder)",
                              "mail": " (the newest matching mail; it is not marked or moved)",
-                             "watch": " (calls the tool now; says what it returned if nothing fires)"}.get(
+                             "watch": " (calls the tool now; says what it returned if nothing fires)",
+                             "webhook": " (with the trigger's example as body)"}.get(
                                  info.kind, ""))
             details = []
             if info.inputs:
@@ -161,6 +169,30 @@ class TriggerPanel:
                     if last.execution_id:
                         label.classes("cursor-pointer hover:underline").on(
                             "click", lambda e, x=last.execution_id: self.on_run_started(x))
+
+    def _url_row(self, info: TriggerInfo) -> None:
+        """The hook URL: copy, a new one. It is a secret: shown here only."""
+        with ui.row().classes("w-full items-center gap-1 no-wrap"):
+            ui.label(info.url or "").classes("text-[10px] font-mono text-slate-600 truncate flex-1").tooltip(
+                "Its secret URL: whoever has it can start this flow. Senders outside this computer need "
+                "a tunnel or reverse proxy (VAF_PUBLIC_URL), see the Flows docs.")
+            ui.button(icon="content_copy", on_click=lambda u=info.url: self._copy(u)).props(
+                "flat round dense size=xs").tooltip("Copy the URL")
+            ui.button(icon="autorenew", on_click=lambda i=info: self._rotate(i)).props(
+                "flat round dense size=xs color=warning").tooltip("New URL: the old one stops working")
+
+    @staticmethod
+    def _copy(url: str | None) -> None:
+        ui.clipboard.write(url or "")
+        ui.notify("URL copied.", color="positive")
+
+    async def _rotate(self, info: TriggerInfo) -> None:
+        _, err = await self.api_client.flows.rotate_trigger(info.flow_id, info.id)
+        if err:
+            ui.notify(f"Trigger '{info.id}': {err}", color="negative")
+        else:
+            ui.notify("New URL; the old one no longer works.", color="warning")
+        await self.refresh()
 
     async def _toggle(self, info: TriggerInfo, enabled: bool) -> None:
         if enabled == info.enabled:

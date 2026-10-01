@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     API_URL: str = Field(
         default="http://localhost:8000", description="VAF REST API as seen by the UI"
     )
+    PUBLIC_URL: str = Field(
+        default="",
+        description="The address senders outside this computer reach VAF at (a tunnel or reverse proxy, "
+        "e.g. https://vaf.example.com); webhook URLs are shown with it. Empty: VAF_API_URL",
+    )
     HOST: str = Field(
         default="localhost",
         description="Where the server listens: 'localhost' (127.0.0.1 and ::1, this computer only), or "

@@ -21,6 +21,7 @@ from visual_agent_forge.backend.core.database import (
     close_all_engines,
 )
 from visual_agent_forge.backend.core.logger import logger, setup_logger
+from visual_agent_forge.backend.services.flows import trigger_webhook
 from visual_agent_forge.backend.services.flows.trigger_service import trigger_service
 from visual_agent_forge.frontend.components.file_browser import FileBrowser
 from visual_agent_forge.frontend.components.file_preview import FilePreview
@@ -90,6 +91,7 @@ async def lifespan(app: FastAPI):
     # opened, not all of them now (most may not be used in this session)
     enable_orphan_cleanup()
     # Flows with switched-on triggers start on their own while the server runs
+    trigger_webhook.mask_access_log()  # hook tokens never appear in the access log
     await trigger_service.start()
     yield
     await trigger_service.stop()

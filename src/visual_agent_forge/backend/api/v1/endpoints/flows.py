@@ -334,6 +334,15 @@ async def fire_trigger(flow_id: str, trigger_id: str, project: CurrentProject) -
         raise _trigger_error(exc) from exc
 
 
+@router.post("/{flow_id}/triggers/{trigger_id}/rotate", response_model=TriggerInfo,
+             summary="A new URL for a webhook trigger (the old one stops working)")
+async def rotate_trigger(flow_id: str, trigger_id: str, project: CurrentProject) -> TriggerInfo:
+    try:
+        return await trigger_service.rotate(project, flow_id, trigger_id)
+    except Exception as exc:
+        raise _trigger_error(exc) from exc
+
+
 def _trigger_error(exc: Exception) -> HTTPException:
     if isinstance(exc, TriggerNotFound):
         return HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc))

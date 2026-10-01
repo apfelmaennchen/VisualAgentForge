@@ -35,6 +35,9 @@ class TriggerState(Base):
     last_planned: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # How far a mail trigger has read: "<UIDVALIDITY>:<last UID>"
     cursor: Mapped[str | None] = mapped_column(String, nullable=True)
+    # A webhook trigger's secret: the last part of its URL. Kept when the
+    # trigger is switched off and on (senders keep working), new on request
+    token: Mapped[str | None] = mapped_column(String, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

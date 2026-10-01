@@ -377,8 +377,8 @@ mail. The consistency check reports an `output` that names an unknown step.
 ## Triggers: flows that start themselves
 
 A flow can start on a schedule, for every file dropped into a folder, for
-every new mail, or when a tool it watches finds something, while VAF runs,
-with the inputs you give it:
+every new mail, when a tool it watches finds something, or when its secret
+URL is called, while VAF runs, with the inputs you give it:
 
 ```yaml
 triggers:
@@ -401,7 +401,51 @@ triggers:
       when: "data.quantity < 10"
     inputs:
       article: "{{ data.id }}"
+  - webhook: true             # or a secret URL: a run per call
+    inputs:
+      order: "{{ body.id }}"
 ```
+
+**A webhook** is a URL that starts the flow: a shop that reports an order,
+GitHub that reports a push, Home Assistant, a script, a bookmarklet.
+
+- Switching it on makes its URL, `…/api/v1/hooks/<secret>`, shown in the
+  *Triggers* section with a copy button (and by `vaf triggers list`). The
+  secret is the only thing that protects it: whoever has the URL can
+  start the flow (with what the flow's inputs allow, nothing else). It
+  stays the same when you switch the trigger off and on; *New URL* makes a
+  new one and the old one stops working at once. Switched off, the URL
+  answers 404 like any unknown one.
+- The run's inputs are templates on the request: `body` (JSON as data,
+  form fields as a dict, anything else as text), `query` (URL
+  parameters), `headers` (without credentials like `Authorization` or
+  cookies) and `text` (the raw body). A missing field is an error the
+  sender sees (422) and the log shows; `{{ body.note | default('') }}`
+  makes a field optional, `{{ body.get('customer', {}).get('name', '') }}`
+  a nested one.
+- POST by default; `webhook: {get: true}` also takes GET (bookmarklets:
+  `…?url=…`, read as `{{ query.url }}`).
+- **Signed senders:** `signature_header: X-Hub-Signature-256` and
+  `signature_secret: GITHUB_WEBHOOK_SECRET` (a setting in the project's
+  `.env`) check an HMAC-SHA256 of the body (`sha256=<hex>` or plain hex);
+  a wrong signature is refused (401).
+- **Repeated deliveries:** senders retry; `once_per:
+  "headers['x-github-delivery']"` (or `body.id`) starts one run per event,
+  a repeat gets 200 with `duplicate`.
+- Each call starts its own run, in parallel (events are not refused while
+  one runs; the [job places](../reference/configuration.md#app-settings)
+  limit the model load), at most 30 a minute per trigger (429), bodies up
+  to 1 MB (413). The sender gets 202 with the run's id.
+- `example:` a sample body: the check fills the inputs with it, ⚡ *Fire
+  now* sends it.
+- **Reaching it:** VAF listens on this computer only. Senders on the same
+  computer (scripts, Home Assistant on the same machine, a bookmarklet in
+  your browser) call `http://localhost:8000/api/v1/hooks/…` directly.
+  Senders on the internet need a tunnel or a reverse proxy that forwards
+  **only `/api/v1/hooks/`** to VAF, e.g. Cloudflare Tunnel, Tailscale
+  Funnel, ngrok or Caddy with a path rule; set `VAF_PUBLIC_URL` to its
+  address so the shown URL is the public one. Never forward the whole
+  server: the UI has no login.
 
 **A watch** covers every "when X happens in Y" that can be read: a stock
 level (`generic_api_request`), a web page that changed (`scrape_website`),
@@ -515,7 +559,7 @@ file in, a run starts with it.
   planned time in the project database before it starts; a second VAF on
   the same project (or a `vaf` process) sees the record and skips it.
 
-More trigger kinds (webhooks, flow events) are planned
+More trigger kinds (flow events, an error flow) are planned
 in the [triggers roadmap](../plans/triggers_roadmap.md).
 
 ## Under the hood
@@ -536,7 +580,10 @@ in the [triggers roadmap](../plans/triggers_roadmap.md).
   attachments; the IMAP connection of `imap_tool.py`), `trigger_watch.py`
   (the probe through `ToolExecutor`, `when`/`items`/`once_per` with the
   flows' sandboxed Jinja; a changed result is claimed by swapping the
-  cursor, its fingerprint). API: `GET /api/v1/flows/{id}/triggers`,
+  cursor, its fingerprint), `trigger_webhook.py` (token, body, signature,
+  rate limit, the access log mask) and the endpoint
+  `backend/api/v1/endpoints/hooks.py`, the only route without the project
+  key (`tests/test_api_review.py` lists it). API: `GET /api/v1/flows/{id}/triggers`,
   `PUT …/triggers/{trigger}` (on/off), `POST …/triggers/{trigger}/fire`
   (`schemas/triggers.py`). Tests: `tests/test_triggers.py`.
 - UI: `frontend/components/flow_ui/` — run view (`flow_ui.py`, `step_card.py`,

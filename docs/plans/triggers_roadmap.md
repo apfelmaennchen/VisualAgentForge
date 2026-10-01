@@ -1,6 +1,6 @@
 # Flow Triggers Roadmap
 
-> Status: phases 1–4 done · Last update: 2026-09-30
+> Status: phases 1–5 done · Last update: 2026-09-30
 
 This document plans **triggers**: what starts a flow besides a person
 clicking *Run*. It collects the ideas from the brainstorming of 2026-09-29
@@ -263,7 +263,7 @@ Found in the review:
 | 2 | `folder`: new files in a project folder (settle time, a run per file one after the other, copied or moved into the run's work folder, files seen in `trigger_seen`, baseline when switched on) — the Automator folder action. Polled every 5 s instead of `watchfiles`: the same on every system and on network drives, and it finds files that came while VAF was off | ✅ |
 | 3 | `mail`: IMAP folder, optional search, a run per new mail (fields as inputs, attachments into the run's work folder), one after the other; new = UID above the cursor (`UIDVALIDITY:last UID`), a recreated folder starts over; `mark_read`, `move_to` once the run started. Polled (`poll`, default 2m); IMAP IDLE and "mail as a command" (parsing the subject) later | ✅ |
 | 4 | `watch`: a read-only tool (new `read_only` flag on tools; needing no approval is not enough) every `every`; `when` fires on the edge (false → true, once until false again), `items` + `once_per` a run per new item, without `when` on a changed result (cursor = fingerprint, swapped atomically); inputs as templates on `data`/`item`; Fire now says what the tool returned. Also: trigger problems no longer block the flow's runs | ✅ |
-| 5 | `webhook`: URL per trigger with token, body → inputs mapping, docs for tunnels / reverse proxy | planned |
+| 5 | `webhook`: secret URL per trigger (`/api/v1/hooks/<token>`, kept across off/on, New URL), inputs as templates on `body`/`query`/`headers`, optional HMAC signature (secret from the project `.env`), `once_per` against repeated deliveries, parallel runs, 30 calls/min, 1 MB; `VAF_PUBLIC_URL`, docs for tunnels and reverse proxies (forward only `/api/v1/hooks/`); the token never in the access log | ✅ |
 | 6 | `flow` events (chaining, error flow), `knowledge` indexed, `/flow` chat command | planned |
 | later | `mqtt`, `calendar`, `idle` / night | open |
 
@@ -285,8 +285,8 @@ CLI reference and this table.
   network share): phase 2 allows folders of the project only. Allowed
   roots named in the app `.env`, or a symbolic link into the project
   (refused today: the folder must resolve inside the project)?
-- **Webhook security:** token in the URL or a header, HMAC for services
-  that sign (GitHub, Stripe), and whether a webhook can ever be on without
-  `VAF_HOST` opened deliberately.
+- **Webhook security** (phase 5: token in the URL, generic HMAC-SHA256):
+  Stripe's signature scheme (`t=…,v1=…` over timestamp and body) and
+  replay windows; file uploads (multipart) as files in the run.
 - **Idle detection** across macOS, Linux and Windows without new
   dependencies.

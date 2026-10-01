@@ -18,7 +18,7 @@ import re
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class StepType(str, Enum):
@@ -292,7 +292,7 @@ class FlowStep(BaseModel):
 EVERY_UNITS = {"m": 60, "min": 60, "h": 3600, "d": 86400}
 _EVERY = re.compile(r"^\s*(\d+)\s*(m|min|h|d)\s*$")
 _NAME = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
-TRIGGER_KINDS = ("schedule", "every", "folder", "mail", "watch")
+TRIGGER_KINDS = ("schedule", "every", "folder", "mail", "watch", "webhook")
 # What a mail trigger hands its runs; a flow with declared inputs gets the
 # ones it declares
 MAIL_INPUTS = ("email_id", "mail_folder", "sender", "to", "subject", "date", "body", "attachments")
@@ -355,6 +355,38 @@ class WatchSpec(BaseModel):
         return self
 
 
+class WebhookSpec(BaseModel):
+    """How a webhook trigger receives: POST (and GET) on its secret URL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    get: bool = Field(
+        default=False, description="Also accept GET (bookmarklets, simple links): the values are in 'query'"
+    )
+    signature_header: str | None = Field(
+        default=None,
+        description="A header with an HMAC-SHA256 signature of the body to check, e.g. 'X-Hub-Signature-256'",
+    )
+    signature_secret: str | None = Field(
+        default=None, pattern=r"^[A-Z][A-Z0-9_]*$",
+        description="The project setting (.env) holding the signature's secret, e.g. 'GITHUB_WEBHOOK_SECRET'",
+    )
+    once_per: str | None = Field(
+        default=None,
+        description="What makes two deliveries the same event (senders retry), e.g. \"headers['x-github-delivery']\" "
+        "or 'body.id': a run once per value",
+    )
+    example: Any = Field(
+        default=None, description="A sample body: the check fills the inputs with it, Fire now sends it"
+    )
+
+    @model_validator(mode="after")
+    def signature_pair(self) -> WebhookSpec:
+        if bool(self.signature_header) != bool(self.signature_secret):
+            raise ValueError("webhook: signature_header and signature_secret go together.")
+        return self
+
+
 class FlowTrigger(BaseModel):
     """Something that starts the flow without a person clicking Run. Off
     until switched on in the Flows view; the switch is not in the file, so
@@ -409,11 +441,23 @@ class FlowTrigger(BaseModel):
     watch: WatchSpec | None = Field(
         default=None, description="Calls a read-only tool every so often and starts the flow on what it finds"
     )
+    webhook: WebhookSpec | None = Field(
+        default=None, description="Starts the flow when its secret URL is called (true, or the options)"
+    )
     inputs: dict[str, Any] = Field(
         default_factory=dict,
         description="Flow inputs of the runs it starts (checked like the start form); for a watch "
-        "trigger templates on its result, e.g. '{{ data.id }}' or '{{ item.title }}'",
+        "trigger templates on its result ('{{ data.id }}', '{{ item.title }}'), for a webhook on the "
+        "request ('{{ body.order.id }}', '{{ query.url }}')",
     )
+
+    @field_validator("webhook", mode="before")
+    @classmethod
+    def webhook_true(cls, value: Any) -> Any:
+        """`webhook: true` is a webhook with the defaults (false: none)."""
+        if value is True:
+            return {}
+        return None if value is False else value
     session: str | None = Field(
         default=None, pattern=_NAME,
         description="Session all its runs share (they see each other with session_history); "
@@ -431,7 +475,8 @@ class FlowTrigger(BaseModel):
         if len(kinds) != 1:
             raise ValueError(
                 "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1'), every (e.g. '15m'), "
-                "folder (e.g. 'inbox/scans'), mail (e.g. 'INBOX') or watch (a tool and a condition)."
+                "folder (e.g. 'inbox/scans'), mail (e.g. 'INBOX'), watch (a tool and a condition) "
+                "or webhook (true)."
             )
         if self.folder:
             self.folder = folder_path(self.folder)
@@ -461,6 +506,8 @@ class FlowTrigger(BaseModel):
             return "schedule"
         if self.watch:
             return "watch"
+        if self.webhook:
+            return "webhook"
         return "every" if self.every else "folder" if self.folder else "mail"
 
     @property
@@ -468,6 +515,8 @@ class FlowTrigger(BaseModel):
         """As written: the cron expression, the interval or the folder."""
         if self.watch:
             return self.watch.tool
+        if self.webhook:
+            return "GET/POST" if self.webhook.get else "POST"
         return self.schedule or self.every or self.folder or self.mail or ""
 
     @property

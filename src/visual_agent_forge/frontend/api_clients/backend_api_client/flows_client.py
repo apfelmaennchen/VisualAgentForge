@@ -85,6 +85,9 @@ class FlowsClient:
         return await self._call("PUT", f"/{flow_id}/triggers/{trigger_id}", TriggerInfo.model_validate,
                                 json=TriggerUpdateRequest(enabled=enabled))
 
+    async def rotate_trigger(self, flow_id: str, trigger_id: str) -> Result[TriggerInfo]:
+        return await self._call("POST", f"/{flow_id}/triggers/{trigger_id}/rotate", TriggerInfo.model_validate)
+
     async def fire_trigger(self, flow_id: str, trigger_id: str) -> Result[TriggerFireInfo]:
         return await self._call("POST", f"/{flow_id}/triggers/{trigger_id}/fire", TriggerFireInfo.model_validate)
 

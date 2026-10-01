@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-01**
+- Webhook triggers: `webhook: true` in a flow's `triggers:` gives it a
+  secret URL; each call starts a run with inputs from the request (body,
+  query, headers), optionally checked by an HMAC signature, repeats
+  dropped with `once_per`. `VAF_PUBLIC_URL` for tunnels and reverse
+  proxies.
 - Watch triggers: `watch:` in a flow's `triggers:` calls a read-only tool
   every so often and starts the flow when a condition becomes true, a new
   item appears or the result changed (stock levels, web pages, feeds,

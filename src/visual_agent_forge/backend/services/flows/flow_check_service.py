@@ -163,6 +163,9 @@ class FlowChecker:
             if trigger.watch:
                 self._check_watch(trigger, where)
                 continue
+            if trigger.webhook:
+                self._check_webhook(trigger, where)
+                continue
             inputs = dict(trigger.inputs)
             if trigger.folder:
                 if self.flow.inputs and trigger.input not in self.declared:
@@ -217,6 +220,35 @@ class FlowChecker:
                 _ENV.compile_expression(source)
             except TemplateSyntaxError as err:
                 self._add("error", f"Trigger '{trigger.id}': watch.{name}: {err}", field_name=f"{where}.watch.{name}")
+        self._check_input_names(trigger, where)
+
+    def _check_webhook(self, trigger: Any, where: str) -> None:
+        """Input names; with an example body the inputs are filled from it
+        and checked like the start form."""
+        from visual_agent_forge.backend.services.flows import trigger_webhook
+
+        spec = trigger.webhook
+        if spec.once_per:
+            try:
+                _ENV.compile_expression(spec.once_per.strip().removeprefix("{{").removesuffix("}}"))
+            except TemplateSyntaxError as err:
+                self._add("error", f"Trigger '{trigger.id}': webhook.once_per: {err}",
+                          field_name=f"{where}.webhook.once_per")
+        if spec.signature_secret and not self.project.get_env(spec.signature_secret):
+            self._add("warning", f"Trigger '{trigger.id}': the signature secret {spec.signature_secret} is not "
+                      "set in the project's .env.", field_name=f"{where}.webhook.signature_secret")
+        self._check_input_names(trigger, where)
+        if spec.example is None:
+            return
+        scope = trigger_webhook.context(spec.example, str(spec.example), {}, {})
+        try:
+            inputs = trigger_webhook.run_inputs(trigger, scope)
+            if self.flow.inputs:
+                validate_form_values(self.flow.inputs, inputs, use_defaults=True)
+        except ValueError as err:
+            self._add("error", f"Trigger '{trigger.id}' with its example: {err}", field_name=f"{where}.inputs")
+
+    def _check_input_names(self, trigger: Any, where: str) -> None:
         if not self.flow.inputs:
             return
         unknown = sorted(set(trigger.inputs) - self.declared)

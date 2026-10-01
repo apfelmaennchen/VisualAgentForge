@@ -34,6 +34,7 @@ class StateRecord:
     enabled_at: datetime | None = None
     last_planned: datetime | None = None
     cursor: str | None = None
+    token: str | None = None
 
 
 def _store(value: datetime) -> datetime:
@@ -55,7 +56,7 @@ def states(db_path: str | Path, flow_id: str | None = None) -> dict[tuple[str, s
             query = query.filter(TriggerState.flow_id == flow_id)
         return {
             (row.flow_id, row.trigger_id): StateRecord(row.enabled, _read(row.enabled_at), _read(row.last_planned),
-                                                       row.cursor)
+                                                       row.cursor, row.token)
             for row in query.all()
         }
     finally:
@@ -76,7 +77,7 @@ def set_enabled(db_path: str | Path, flow_id: str, trigger_id: str, enabled: boo
         row.enabled = enabled
         row.updated_at = _store(now)
         db.commit()
-        return StateRecord(row.enabled, _read(row.enabled_at), _read(row.last_planned), row.cursor)
+        return StateRecord(row.enabled, _read(row.enabled_at), _read(row.last_planned), row.cursor, row.token)
     finally:
         db.close()
 
@@ -290,6 +291,23 @@ def reset(db_path: str | Path, flow_id: str, trigger_id: str) -> None:
         row = db.get(TriggerState, (flow_id, trigger_id))
         if row is not None:
             row.cursor = None
+        db.commit()
+    finally:
+        db.close()
+
+
+# --- webhook triggers ----------------------------------------------------------------------------
+
+
+def set_token(db_path: str | Path, flow_id: str, trigger_id: str, token: str) -> None:
+    """A webhook trigger's secret (the state row is created if needed)."""
+    db = get_session_by_path(db_path)
+    try:
+        row = db.get(TriggerState, (flow_id, trigger_id))
+        if row is None:
+            row = TriggerState(flow_id=flow_id, trigger_id=trigger_id, enabled=False)
+            db.add(row)
+        row.token = token
         db.commit()
     finally:
         db.close()
