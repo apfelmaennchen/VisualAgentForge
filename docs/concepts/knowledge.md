@@ -77,6 +77,9 @@ like everything else (large binaries may belong into `.gitignore`).
    line above the hits how long it took. Compare the same question with
    and without it; the agents' `knowledge_search` does not rerank (yet).
 
+A flow can start for every document once it is indexed (summarize it,
+sort it into a register): a [knowledge trigger](flows.md#triggers-flows-that-start-themselves).
+
 From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
 [the CLI](../reference/cli.md).
 

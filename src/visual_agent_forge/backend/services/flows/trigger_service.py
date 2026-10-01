@@ -37,6 +37,10 @@ another server alike); each end is claimed once. A run remembers the chain
 of flows whose end started it: a flow never starts itself, and a chain
 stops after MAX_CHAIN flows (A after B after A, two error flows).
 
+A knowledge trigger looks every KNOWLEDGE_POLL_SECONDS for documents of
+its knowledge folder indexed since its cursor (trigger_knowledge.py); a
+document is claimed by path, size and time, so a rebuild starts nothing.
+
 A webhook trigger has no loop: its URL (trigger_webhook.py) is in the
 token map while it is switched on, and each accepted request starts a run
 (in parallel: a sender's events are not refused because one is busy).
@@ -63,6 +67,7 @@ from visual_agent_forge.backend.services.flows import flow_run_repository as rep
 from visual_agent_forge.backend.forge.tools.path_resolver import session_dir
 from visual_agent_forge.backend.services.flows import (
     trigger_folder,
+    trigger_knowledge,
     trigger_mail,
     trigger_schedule,
     trigger_store,
@@ -91,6 +96,8 @@ FOLDER_POLL_SECONDS = 5
 # How often an 'after' trigger looks for ended runs, and how long a chain may get
 AFTER_POLL_SECONDS = 5
 MAX_CHAIN = 5
+# How often a knowledge trigger looks for newly indexed documents
+KNOWLEDGE_POLL_SECONDS = 10
 # Handled files that left the folder are forgotten after this long
 FORGET_AFTER = timedelta(days=1)
 FORGET_EVERY_SECONDS = 3600
@@ -262,6 +269,9 @@ class TriggerService:
             return
         if trigger.after:
             await self._watch_runs(key, project, flow_id, trigger)
+            return
+        if trigger.knowledge:
+            await self._watch_knowledge(key, project, flow_id, trigger)
             return
         start = now_utc()
         try:
@@ -722,6 +732,96 @@ class TriggerService:
             await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
 
+    # --- knowledge ----------------------------------------------------------------
+
+    async def _watch_knowledge(self, key: Key, project: ProjectContext, flow_id: str,
+                               trigger: FlowTrigger) -> None:
+        last_error = ""
+        while True:
+            try:
+                await self._look_knowledge(key, project, flow_id, trigger)
+                last_error = ""
+            except Exception as err:
+                if str(err) != last_error:
+                    logger.error(f"Trigger '{trigger.id}' of flow '{flow_id}' ({project.slug}): {err}")
+                    last_error = str(err)
+            await asyncio.sleep(KNOWLEDGE_POLL_SECONDS)
+
+    async def _knowledge_baseline(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        """Switched on: the documents indexed now are not new."""
+        documents = await asyncio.to_thread(trigger_knowledge.indexed, project.db_path, trigger)
+        await asyncio.to_thread(trigger_store.mark_seen, project.db_path, flow_id, trigger.id,
+                                [d.key for d in documents])
+        await asyncio.to_thread(trigger_store.set_cursor, project.db_path, flow_id, trigger.id,
+                                now_utc().isoformat())
+
+    async def _look_knowledge(self, key: Key, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        states = await asyncio.to_thread(trigger_store.states, project.db_path, flow_id)
+        state = states.get((flow_id, trigger.id))
+        try:
+            since = datetime.fromisoformat(state.cursor) if state and state.cursor else None
+        except ValueError:
+            since = None
+        if since is None:
+            await self._knowledge_baseline(project, flow_id, trigger)
+            return
+        documents = await asyncio.to_thread(trigger_knowledge.indexed, project.db_path, trigger, since)
+        new = await asyncio.to_thread(trigger_store.unseen, project.db_path, flow_id, trigger.id,
+                                      [d.key for d in documents])
+        self._waiting[key] = sum(1 for d in documents if d.key in new)
+        cursor = since
+        for document in documents:
+            if document.key in new:
+                if await self._busy(project, flow_id, trigger):
+                    break  # its turn comes when the previous run ended
+                await self.fire_document(project, flow_id, trigger, document)
+                self._waiting[key] -= 1
+            cursor = document.indexed_at  # handled (here, elsewhere, or a rebuild): move past it
+        if cursor != since:
+            await asyncio.to_thread(trigger_store.set_cursor, project.db_path, flow_id, trigger.id,
+                                    cursor.isoformat())
+
+    async def fire_document(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger,
+                            document: Any, manual: bool = False) -> TriggerFireInfo | None:
+        """Starts a run for an indexed document; None if another process took it."""
+        if not manual and not await asyncio.to_thread(
+                trigger_store.claim_file, project.db_path, flow_id, trigger.id, document.key):
+            return None
+        planned = now_utc()
+        try:
+            inputs = trigger_watch.resolver.resolve_value(dict(trigger.inputs), {"file": document.values()}, "inputs")
+            outcome, reason, execution_id = await self._start(project, flow_id, trigger.session, inputs)
+        except Exception as err:
+            outcome, reason, execution_id = "failed", str(err) or type(err).__name__, None
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
+                                          planned, manual, document.path)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+        if outcome == "started":
+            logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' for {document.path} "
+                        f"(run {execution_id}, {project.slug}).")
+        else:
+            logger.warning(f"Trigger '{trigger.id}' of flow '{flow_id}' for {document.path}: {outcome}: {reason}")
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=manual, outcome=outcome,
+                               reason=reason, execution_id=execution_id, subject=document.path)
+
+    async def _test_knowledge(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> TriggerFireInfo:
+        """A test fire: the most recently indexed document of the folder."""
+        reason = await self._busy(project, flow_id, trigger)
+        if not reason:
+            documents = await asyncio.to_thread(trigger_knowledge.indexed, project.db_path, trigger)
+            if documents:
+                info = await self.fire_document(project, flow_id, trigger, documents[-1], manual=True)
+                assert info is not None  # a test fire claims nothing
+                return info
+            where = "the knowledge base" if trigger.knowledge == "." else f"'{trigger.knowledge}'"
+            reason = f"No indexed document in {where} yet."
+        planned = now_utc()
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
+
     # --- webhook ------------------------------------------------------------------
 
     async def _new_token(self, project: ProjectContext, flow_id: str, trigger_id: str) -> str:
@@ -871,6 +971,11 @@ class TriggerService:
                 pattern=trigger.patterns, move=trigger.move,
                 search=trigger.search, poll=trigger.poll if trigger.mail else None, move_to=trigger.move_to,
             )
+            if trigger.knowledge:
+                info.pattern = trigger.patterns
+                info.waiting = self._waiting.get((project.id, flow_id, trigger.id), 0)
+                result.append(info)
+                continue
             if trigger.after:
                 info.statuses = trigger.statuses
                 info.waiting = self._waiting.get((project.id, flow_id, trigger.id), 0)
@@ -935,6 +1040,9 @@ class TriggerService:
             states = await asyncio.to_thread(trigger_store.states, project.db_path, flow_id)
             if not (states.get((flow_id, trigger_id)) or trigger_store.StateRecord()).token:
                 await self._new_token(project, flow_id, trigger_id)
+        if enabled and trigger.knowledge:
+            await asyncio.to_thread(trigger_store.reset, project.db_path, flow_id, trigger_id)
+            await self._knowledge_baseline(project, flow_id, trigger)
         if enabled and trigger.after:
             # A new baseline: runs that end from now on
             await asyncio.to_thread(trigger_store.reset, project.db_path, flow_id, trigger_id)
@@ -961,6 +1069,8 @@ class TriggerService:
             return await self._test_watch(project, flow_id, trigger)
         if trigger.after:
             return await self._test_after(project, flow_id, trigger)
+        if trigger.knowledge:
+            return await self._test_knowledge(project, flow_id, trigger)
         if trigger.webhook:
             # A test with the trigger's example as body (no signature, no once_per)
             example = trigger.webhook.example

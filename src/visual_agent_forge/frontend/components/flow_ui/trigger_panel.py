@@ -26,6 +26,9 @@ def when(value: datetime | None) -> str:
 
 
 def describe(info: TriggerInfo) -> str:
+    if info.kind == "knowledge":
+        where = "the knowledge base" if info.spec == "." else f"knowledge/{info.spec}"
+        return f"documents in {where}" + (f" ({', '.join(info.pattern)})" if info.pattern else "")
     if info.kind == "after":
         other = "any other flow" if info.spec == "*" else info.spec
         return f"after {other} · {' or '.join(info.statuses)}"
@@ -46,6 +49,9 @@ def state_text(info: TriggerInfo) -> str:
     """What it does now: 'next: …', 'watching …', 'off'."""
     if not info.enabled:
         return "off"
+    if info.kind == "knowledge":
+        waiting = f" · {info.waiting} waiting" if info.waiting else ""
+        return f"waiting for documents to be indexed{waiting}"
     if info.kind == "after":
         waiting = f" · {info.waiting} waiting" if info.waiting else ""
         other = "other flows" if info.spec == "*" else info.spec
@@ -138,7 +144,8 @@ class TriggerPanel:
                           + {"folder": "for every new file", "mail": "for every new mail",
                              "watch": "when its tool finds something",
                              "webhook": "when its secret URL is called",
-                             "after": "when a run of the other flow ends"}.get(
+                             "after": "when a run of the other flow ends",
+                             "knowledge": "when a new or changed document is indexed"}.get(
                               info.kind, "at its planned times"))
                 with ui.column().classes("gap-0 flex-1 min-w-0"):
                     ui.label(f"{info.id} · {describe(info)}").classes("text-xs font-mono text-slate-800 truncate")
@@ -161,7 +168,8 @@ class TriggerPanel:
                              "mail": " (the newest matching mail; it is not marked or moved)",
                              "watch": " (calls the tool now; says what it returned if nothing fires)",
                              "webhook": " (with the trigger's example as body)",
-                             "after": " (as if the newest matching run had just ended)"}.get(
+                             "after": " (as if the newest matching run had just ended)",
+                             "knowledge": " (the most recently indexed document)"}.get(
                                  info.kind, ""))
             details = []
             if info.inputs:

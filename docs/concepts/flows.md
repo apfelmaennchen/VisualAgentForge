@@ -378,8 +378,8 @@ mail. The consistency check reports an `output` that names an unknown step.
 
 A flow can start on a schedule, for every file dropped into a folder, for
 every new mail, when a tool it watches finds something, when its secret
-URL is called, or when another flow's run ends, while VAF runs, with the
-inputs you give it:
+URL is called, when another flow's run ends, or when a document was
+indexed, while VAF runs, with the inputs you give it:
 
 ```yaml
 triggers:
@@ -408,7 +408,26 @@ triggers:
   - after: write_invoice      # or when a run of another flow ends
     inputs:
       invoice: "{{ run.output.file }}"
+  - knowledge: contracts      # or when a document of a knowledge folder is indexed
+    inputs:
+      document: "{{ file.path }}"
 ```
+
+**A knowledge folder** (`knowledge: contracts`, `"."` for the whole
+knowledge base, optionally `pattern: "*.pdf"`) starts a run per document
+once it has been **indexed**, so the flow can already search and read it
+with the knowledge tools: summarize it, classify it, note it in a
+register.
+
+- The inputs are templates on `file`: `file.path` (as the knowledge tools
+  take it), `file.name`, `file.folder`, `file.language`, `file.chunks`,
+  `file.size`.
+- New or changed documents count; a **Rebuild** of the index (which
+  indexes every file again) starts nothing, and neither do documents that
+  failed to index. Documents indexed when you switch the trigger on are
+  left alone. Indexing by `vaf knowledge reindex` counts too.
+- One run after the other; ⚡ *Fire now* takes the most recently indexed
+  document of the folder.
 
 **After another flow** chains flows and gives a project an error flow.
 
@@ -586,7 +605,8 @@ file in, a run starts with it.
   planned time in the project database before it starts; a second VAF on
   the same project (or a `vaf` process) sees the record and skips it.
 
-Still planned: a trigger when a document was indexed, and `/flow` in the chat
+Typing `/flow` in the chat to start a flow is planned as a chat command
+(roadmap D5); a model is not needed for that either
 in the [triggers roadmap](../plans/triggers_roadmap.md).
 
 ## Under the hood
@@ -612,7 +632,8 @@ in the [triggers roadmap](../plans/triggers_roadmap.md).
   `backend/api/v1/endpoints/hooks.py`, the only route without the project
   key (`tests/test_api_review.py` lists it). 'after' triggers read ended
   runs with `flow_run_repository.ended_since`; a run's `chain` (in
-  `FlowRunState` and `FlowRunRequest`) is the loop guard. API: `GET /api/v1/flows/{id}/triggers`,
+  `FlowRunState` and `FlowRunRequest`) is the loop guard. Knowledge
+  triggers read the index's `knowledge_files` (`trigger_knowledge.py`). API: `GET /api/v1/flows/{id}/triggers`,
   `PUT …/triggers/{trigger}` (on/off), `POST …/triggers/{trigger}/fire`
   (`schemas/triggers.py`). Tests: `tests/test_triggers.py`.
 - UI: `frontend/components/flow_ui/` — run view (`flow_ui.py`, `step_card.py`,

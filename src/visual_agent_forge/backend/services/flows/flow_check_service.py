@@ -169,6 +169,12 @@ class FlowChecker:
             if trigger.after:
                 self._check_after(trigger, where)
                 continue
+            if trigger.knowledge:
+                if trigger.knowledge != "." and not (Path(self.project.knowledge_dir) / trigger.knowledge).is_dir():
+                    self._add("warning", f"Trigger '{trigger.id}': there is no folder '{trigger.knowledge}' in the "
+                              "knowledge base (yet).", field_name=f"{where}.knowledge")
+                self._check_input_names(trigger, where)
+                continue
             inputs = dict(trigger.inputs)
             if trigger.folder:
                 if self.flow.inputs and trigger.input not in self.declared:

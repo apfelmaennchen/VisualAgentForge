@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-01**
+- Knowledge triggers: `knowledge: contracts` in a flow's `triggers:` starts
+  it for every new or changed document of that knowledge folder once it is
+  indexed (a rebuild of the index starts nothing). Chat commands (`/flow`
+  first) are now their own item in the roadmap.
 - Flow events: `after: write_invoice` in a flow's `triggers:` starts it
   when a run of that flow ends (`status: completed/failed/…`), with its
   output and error as inputs; `after: "*"` with `status: failed` is an

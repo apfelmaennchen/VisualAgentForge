@@ -1,6 +1,6 @@
 # Flow Triggers Roadmap
 
-> Status: phases 1–5 done · Last update: 2026-09-30
+> Status: phases 1–6 done · Last update: 2026-09-30
 
 This document plans **triggers**: what starts a flow besides a person
 clicking *Run*. It collects the ideas from the brainstorming of 2026-09-29
@@ -62,7 +62,7 @@ is missing is everything that happens **while nobody chats**.
 | `webhook` | the request body, mapped | One URL per flow and trigger, with a token; a mapping from the body to inputs; also for bookmarklets and "share to VAF" | 5 |
 | `flow` | the other run's status and result | A flow finished or failed → start this one (chaining); an **error flow** per project for failed runs | 6 |
 | `knowledge` | the file's path | A document was indexed (summarize it, classify it) | 6 |
-| Chat command `/flow name` | form values | Start from the chat input without asking Rufus | 6 |
+| Chat command `/flow name` | form values | Start from the chat input without asking Rufus; moved to the main [roadmap](roadmap.md) as D5 *Chat commands* (not a trigger, and more commands will come) | – |
 | `mqtt` | topic and payload | Home automation, sensors; the event bus of choice when a real one is needed | later |
 | `calendar` | the event | ICS / CalDAV: before a meeting, prepare a brief | later |
 | `idle` / night | – | Heavy runs when the machine is idle or at night (the GPU belongs to the user during the day) | later |
@@ -264,7 +264,7 @@ Found in the review:
 | 3 | `mail`: IMAP folder, optional search, a run per new mail (fields as inputs, attachments into the run's work folder), one after the other; new = UID above the cursor (`UIDVALIDITY:last UID`), a recreated folder starts over; `mark_read`, `move_to` once the run started. Polled (`poll`, default 2m); IMAP IDLE and "mail as a command" (parsing the subject) later | ✅ |
 | 4 | `watch`: a read-only tool (new `read_only` flag on tools; needing no approval is not enough) every `every`; `when` fires on the edge (false → true, once until false again), `items` + `once_per` a run per new item, without `when` on a changed result (cursor = fingerprint, swapped atomically); inputs as templates on `data`/`item`; Fire now says what the tool returned. Also: trigger problems no longer block the flow's runs | ✅ |
 | 5 | `webhook`: secret URL per trigger (`/api/v1/hooks/<token>`, kept across off/on, New URL), inputs as templates on `body`/`query`/`headers`, optional HMAC signature (secret from the project `.env`), `once_per` against repeated deliveries, parallel runs, 30 calls/min, 1 MB; `VAF_PUBLIC_URL`, docs for tunnels and reverse proxies (forward only `/api/v1/hooks/`); the token never in the access log | ✅ |
-| 6 | ✅ `after` (flow events): a run per end of another flow (`status`), `after: "*"` for an error flow, inputs from `run.output`/`run.error`, `share_session`; ends found in the project DB (server, `vaf`, other servers alike), the run's `chain` against loops (max. 5). Open: `knowledge` indexed, `/flow` chat command | partly |
+| 6 | `after` (flow events): a run per end of another flow (`status`), `after: "*"` for an error flow, inputs from `run.output`/`run.error`, `share_session`; ends found in the project DB (server, `vaf`, other servers alike), the run's `chain` against loops (max. 5). `knowledge`: a run per document of a knowledge folder once indexed, new or changed (path, size, time: a rebuild starts nothing). `/flow` moved to the roadmap (D5) | ✅ |
 | later | `mqtt`, `calendar`, `idle` / night | open |
 
 Each phase updates `docs/concepts/flows.md` (a *Triggers* section), the

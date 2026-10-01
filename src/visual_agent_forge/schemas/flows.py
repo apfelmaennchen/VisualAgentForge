@@ -292,7 +292,7 @@ class FlowStep(BaseModel):
 EVERY_UNITS = {"m": 60, "min": 60, "h": 3600, "d": 86400}
 _EVERY = re.compile(r"^\s*(\d+)\s*(m|min|h|d)\s*$")
 _NAME = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
-TRIGGER_KINDS = ("schedule", "every", "folder", "mail", "watch", "webhook", "after")
+TRIGGER_KINDS = ("schedule", "every", "folder", "mail", "watch", "webhook", "after", "knowledge")
 RUN_END_STATUSES = ("completed", "failed", "cancelled")
 # What a mail trigger hands its runs; a flow with declared inputs gets the
 # ones it declares
@@ -416,7 +416,8 @@ class FlowTrigger(BaseModel):
         "with a copy of it in the run's work folder",
     )
     pattern: str | list[str] | None = Field(
-        default=None, description="Folder: only files matching these names, e.g. '*.pdf' or ['*.pdf', '*.jpg']"
+        default=None,
+        description="Folder, knowledge: only files matching these names, e.g. '*.pdf' or ['*.pdf', '*.jpg']",
     )
     input: str = Field(
         default="file", description="Folder: the flow input that gets the file name (default 'file')"
@@ -441,6 +442,11 @@ class FlowTrigger(BaseModel):
     mark_read: bool = Field(default=False, description="Mail: mark the mail read once its run started")
     watch: WatchSpec | None = Field(
         default=None, description="Calls a read-only tool every so often and starts the flow on what it finds"
+    )
+    knowledge: str | None = Field(
+        default=None,
+        description="A folder of the knowledge base ('.' for all): a run per document once it is indexed "
+        "(new or changed; a rebuild of the index starts nothing)",
     )
     after: str | None = Field(
         default=None, pattern=r"^(\*|[A-Za-z0-9][A-Za-z0-9_.-]*)$",
@@ -487,13 +493,15 @@ class FlowTrigger(BaseModel):
         if len(kinds) != 1:
             raise ValueError(
                 "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1'), every (e.g. '15m'), "
-                "folder (e.g. 'inbox/scans'), mail (e.g. 'INBOX'), watch (a tool and a condition) "
-                "webhook (true) or after (another flow's id)."
+                "folder (e.g. 'inbox/scans'), mail (e.g. 'INBOX'), watch (a tool and a condition), "
+                "webhook (true), after (another flow's id) or knowledge (a folder of the knowledge base)."
             )
         if self.folder:
             self.folder = folder_path(self.folder)
-        elif self.pattern is not None or self.move or self.input != "file":
-            raise ValueError("pattern, input and move belong to a folder trigger.")
+        elif self.move or self.input != "file" or (self.pattern is not None and self.knowledge is None):
+            raise ValueError("pattern, input and move belong to a folder trigger (pattern also to knowledge).")
+        if self.knowledge is not None:
+            self.knowledge = "." if self.knowledge.strip() in (".", "/") else folder_path(self.knowledge)
         if self.after:
             wrong = [s for s in self.statuses if s not in RUN_END_STATUSES]
             if wrong:
@@ -528,6 +536,8 @@ class FlowTrigger(BaseModel):
             return "webhook"
         if self.after:
             return "after"
+        if self.knowledge:
+            return "knowledge"
         return "every" if self.every else "folder" if self.folder else "mail"
 
     @property
@@ -539,6 +549,8 @@ class FlowTrigger(BaseModel):
             return "GET/POST" if self.webhook.get else "POST"
         if self.after:
             return self.after
+        if self.knowledge:
+            return self.knowledge
         return self.schedule or self.every or self.folder or self.mail or ""
 
     @property

@@ -273,6 +273,24 @@ the dashboard. All get their server from one module.
   have to survive it); small Ollama proxies know nothing about loaded
   models or our places. Built in, it is about 200 lines.
 
+### D5. Chat commands
+
+Commands typed into the chat input that VAF carries out itself, without a
+model: no tokens, no wrong guesses, no approval card for something you
+started yourself. Their results go into the chat (and, as session notes,
+to the model's next turn), so the conversation knows what happened.
+
+- **`/flow`** (the first): `/flow` lists the project's flows to pick from;
+  `/flow write_invoice` opens its typed start form in the chat;
+  `/flow write_invoice client=miller amount=120` starts it right away if
+  the values pass the form. The run appears as a line with a link; its
+  result comes back as a session note when it ends (the mechanism of
+  Rufus's `start_flow`).
+- More to come, each its own small item when needed (candidates: running a
+  task, switching the agent, attaching knowledge, starting a new session).
+- Shared: a command palette in the input (typing `/` lists the commands),
+  the same validation as the API, the docs in the chat's help.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -452,8 +470,9 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 8 | ✅ A/M2 sub-flow, loop `on_error` | Real flows need them |
 | 9 | F Audit trail | Builds on runs, HITL and RAG provenance |
 | 10 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
-| 11 | Flow triggers ([plan](triggers_roadmap.md)), phases 0–5 ✅, 6 (flow events) ✅ | Flows that start themselves: schedule, folder, mail |
+| 11 | Flow triggers ([plan](triggers_roadmap.md)), phases 0–6 ✅ | Flows that start themselves: schedule, folder, mail |
 | 12 | D4 Several Ollama servers | Unattended and parallel flows pay off with more than one model server |
+| 13 | D5 Chat commands, `/flow` first | Known flows from the chat without a model turn |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).

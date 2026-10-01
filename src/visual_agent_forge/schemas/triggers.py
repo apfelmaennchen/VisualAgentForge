@@ -28,9 +28,9 @@ class TriggerFireInfo(BaseModel):
 class TriggerInfo(BaseModel):
     flow_id: str
     id: str
-    kind: Literal["schedule", "every", "folder", "mail", "watch", "webhook", "after"]
+    kind: Literal["schedule", "every", "folder", "mail", "watch", "webhook", "after", "knowledge"]
     spec: str = Field(..., description="The cron expression, the interval or the folder as written")
-    pattern: list[str] = Field(default_factory=list, description="Folder: the file names it takes")
+    pattern: list[str] = Field(default_factory=list, description="Folder, knowledge: the file names it takes")
     move: bool = Field(default=False, description="Folder: files are moved into the run, not copied")
     search: str | None = Field(default=None, description="Mail: the IMAP search that narrows the mails")
     poll: str | None = Field(default=None, description="Mail and watch: how often it looks, e.g. '2m'")

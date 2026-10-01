@@ -384,7 +384,7 @@ async def cmd_triggers_list(args) -> int:
                 nxt = "watching"  # files, mails, results: not times
             if trigger.kind == "webhook" and trigger.enabled:
                 nxt = trigger.url or ""
-            if trigger.kind == "after" and trigger.enabled:
+            if trigger.kind in ("after", "knowledge") and trigger.enabled:
                 nxt = "waiting"
             last = trigger.recent[0] if trigger.recent else None
             last_text = f"  last: {last.outcome} {last.fired_at.astimezone():%Y-%m-%d %H:%M}" if last else ""
@@ -415,6 +415,8 @@ async def cmd_triggers_switch(args) -> int:
     nxt = f", next {info.next_fire.astimezone():%Y-%m-%d %H:%M}" if info.next_fire else ""
     if info.kind == "folder" and info.enabled:
         nxt = f", watching {info.spec}/ (files already there are left alone)"
+    if info.kind == "knowledge" and info.enabled:
+        nxt = ", waiting for new or changed documents (those indexed now are left alone)"
     if info.kind == "after" and info.enabled:
         nxt = f", waiting for runs of {info.spec} that end {' or '.join(info.statuses)}"
     if info.kind == "webhook" and info.enabled:
