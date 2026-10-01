@@ -34,6 +34,13 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-01**
+- Mail triggers: `mail: VAF/Invoices` in a flow's `triggers:` starts a run
+  for every new mail in that folder (optionally narrowed by an IMAP
+  `search`): sender, subject, text and attachments as inputs, the
+  attachments in the run's work folder; `move_to`/`mark_read` once the
+  run started. Moving a mail into the folder is the command.
+
 **2026-09-30**
 - Folder triggers: `folder: inbox/scans` in a flow's `triggers:` starts a
   run for every new file dropped there, with the file (copied, or moved

@@ -376,8 +376,8 @@ mail. The consistency check reports an `output` that names an unknown step.
 
 ## Triggers: flows that start themselves
 
-A flow can start on a schedule, or for every file dropped into a folder,
-while VAF runs, with the inputs you give it:
+A flow can start on a schedule, for every file dropped into a folder or
+for every new mail, while VAF runs, with the inputs you give it:
 
 ```yaml
 triggers:
@@ -390,7 +390,35 @@ triggers:
   - folder: inbox/scans       # or a folder of the project: a run per new file
     pattern: "*.pdf"          # optional: which files (a list works too)
     move: true                # optional: move the file into the run (default: copy)
+  - mail: VAF/Invoices        # or a mail folder: a run per new mail
+    search: 'FROM "billing@acme.com"'   # optional IMAP search
+    move_to: VAF/Done         # optional: where the mail goes once its run started
 ```
+
+**A mail folder** turns a gesture into a command: move a mail into
+*VAF/Invoices* in your mail program, and a run starts with it.
+
+- The mailbox is the project's (`IMAP_SERVER`, `IMAP_USER`,
+  `IMAP_PASSWORD` in its `.env`, the same as for the mail tools). Switching
+  the trigger on checks the connection and the folder; it stays off with
+  the reason otherwise.
+- The run gets the mail as inputs: `email_id`, `mail_folder`, `sender`,
+  `to`, `subject`, `date`, `body` (the text, up to 20,000 characters) and
+  `attachments` (a list of file names); the attachments are in the run's
+  work folder. A flow that declares inputs gets the ones it declares (the
+  check wants at least one), a flow without declared inputs gets all.
+  With `email_id` and `mail_folder` its agents can use the mail tools
+  (reply, move, flag).
+- Only new mails: those in the folder when you switch the trigger on are
+  left alone; mails that came while VAF was not running are processed when
+  it runs again. Moving a mail into the folder counts as new. `search`
+  narrows them (IMAP search: `FROM "…"`, `SUBJECT "…"`, `UNSEEN`).
+- VAF looks every `poll` (default `2m`, at least `1m`) and reads without
+  marking the mail read. Once its run started, `mark_read: true` marks it
+  read and `move_to` moves it; that is written in the flow file, so it
+  needs no approval. A run that cannot start leaves the mail where it is.
+- One run after the other, as for folders; ⚡ *Fire now* runs the newest
+  matching mail as a test, without marking or moving it.
 
 **A folder** is the scanner inbox or the Automator folder action: drop a
 file in, a run starts with it.
@@ -448,7 +476,7 @@ file in, a run starts with it.
   planned time in the project database before it starts; a second VAF on
   the same project (or a `vaf` process) sees the record and skips it.
 
-More trigger kinds (mail, a watched value, webhooks) are planned
+More trigger kinds (a watched value, webhooks, flow events) are planned
 in the [triggers roadmap](../plans/triggers_roadmap.md).
 
 ## Under the hood
@@ -464,7 +492,9 @@ in the [triggers roadmap](../plans/triggers_roadmap.md).
   `trigger_store.py` (tables `trigger_states` and `trigger_fires`; the
   unique planned time is the fire key; `trigger_seen` for the files of
   folder triggers), `trigger_folder.py` (which files, when ready, into the
-  run). API: `GET /api/v1/flows/{id}/triggers`,
+  run), `trigger_mail.py` (new mails by UID, the cursor
+  `UIDVALIDITY:last UID` in `trigger_states.cursor`, fields and
+  attachments; the IMAP connection of `imap_tool.py`). API: `GET /api/v1/flows/{id}/triggers`,
   `PUT …/triggers/{trigger}` (on/off), `POST …/triggers/{trigger}/fire`
   (`schemas/triggers.py`). Tests: `tests/test_triggers.py`.
 - UI: `frontend/components/flow_ui/` — run view (`flow_ui.py`, `step_card.py`,

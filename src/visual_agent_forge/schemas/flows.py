@@ -292,19 +292,22 @@ class FlowStep(BaseModel):
 EVERY_UNITS = {"m": 60, "min": 60, "h": 3600, "d": 86400}
 _EVERY = re.compile(r"^\s*(\d+)\s*(m|min|h|d)\s*$")
 _NAME = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
-TRIGGER_KINDS = ("schedule", "every", "folder")
+TRIGGER_KINDS = ("schedule", "every", "folder", "mail")
+# What a mail trigger hands its runs; a flow with declared inputs gets the
+# ones it declares
+MAIL_INPUTS = ("email_id", "mail_folder", "sender", "to", "subject", "date", "body", "attachments")
 # Folders of the project a folder trigger may not watch: VAF's own data
 _HIDDEN_FOLDERS = {".forge", ".git"}
 
 
-def every_seconds(text: str) -> int:
+def every_seconds(text: str, field: str = "every") -> int:
     """'15m', '2h', '1d' in seconds; ValueError for anything else."""
     match = _EVERY.match(text or "")
     if not match:
-        raise ValueError(f"every: '{text}' is not an interval like '15m', '2h' or '1d'.")
+        raise ValueError(f"{field}: '{text}' is not an interval like '15m', '2h' or '1d'.")
     seconds = int(match.group(1)) * EVERY_UNITS[match.group(2)]
     if seconds < 60:
-        raise ValueError("every: the shortest interval is one minute ('1m').")
+        raise ValueError(f"{field}: the shortest interval is one minute ('1m').")
     return seconds
 
 
@@ -358,6 +361,19 @@ class FlowTrigger(BaseModel):
         description="Folder: move the file into the run's work folder instead of copying it "
         "(the folder empties as files are processed)",
     )
+    mail: str | None = Field(
+        default=None,
+        description="A mail folder (IMAP, the project's .env), e.g. 'INBOX' or 'VAF/Invoices': every new "
+        "mail starts a run with its sender, subject, text and attachments",
+    )
+    search: str | None = Field(
+        default=None, description="Mail: only mails matching this IMAP search, e.g. 'FROM \"billing@acme.com\"'"
+    )
+    poll: str = Field(default="2m", description="Mail: how often to look ('2m', at least '1m')")
+    move_to: str | None = Field(
+        default=None, description="Mail: move the mail into this folder once its run started, e.g. 'VAF/Done'"
+    )
+    mark_read: bool = Field(default=False, description="Mail: mark the mail read once its run started")
     inputs: dict[str, Any] = Field(
         default_factory=dict, description="Flow inputs of the runs it starts (checked like the start form)"
     )
@@ -377,13 +393,22 @@ class FlowTrigger(BaseModel):
         kinds = [kind for kind in TRIGGER_KINDS if getattr(self, kind)]
         if len(kinds) != 1:
             raise ValueError(
-                "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1'), every (e.g. '15m') "
-                "or folder (e.g. 'inbox/scans')."
+                "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1'), every (e.g. '15m'), "
+                "folder (e.g. 'inbox/scans') or mail (e.g. 'INBOX')."
             )
         if self.folder:
             self.folder = folder_path(self.folder)
         elif self.pattern is not None or self.move or self.input != "file":
             raise ValueError("pattern, input and move belong to a folder trigger.")
+        if self.mail is not None:
+            self.mail = self.mail.strip()
+            if not self.mail or any(ch in self.mail for ch in "\r\n"):
+                raise ValueError("mail: name a mail folder, e.g. 'INBOX'.")
+            every_seconds(self.poll, "poll")
+            if self.search and any(ch in self.search for ch in "\r\n"):
+                raise ValueError("search: one line of IMAP search criteria.")
+        elif self.search is not None or self.poll != "2m" or self.move_to or self.mark_read:
+            raise ValueError("search, poll, move_to and mark_read belong to a mail trigger.")
         if self.every:
             every_seconds(self.every)
         if self.schedule and len(self.schedule.split()) != 5:
@@ -395,12 +420,14 @@ class FlowTrigger(BaseModel):
 
     @property
     def kind(self) -> str:
-        return "schedule" if self.schedule else "every" if self.every else "folder"
+        if self.schedule:
+            return "schedule"
+        return "every" if self.every else "folder" if self.folder else "mail"
 
     @property
     def spec(self) -> str:
         """As written: the cron expression, the interval or the folder."""
-        return self.schedule or self.every or self.folder or ""
+        return self.schedule or self.every or self.folder or self.mail or ""
 
     @property
     def patterns(self) -> list[str]:

@@ -22,23 +22,26 @@ class TriggerFireInfo(BaseModel):
     outcome: FireOutcome
     reason: str | None = Field(default=None, description="Why it was skipped or failed")
     execution_id: str | None = Field(default=None, description="The run it started")
-    subject: str | None = Field(default=None, description="Folder triggers: the file it fired for")
+    subject: str | None = Field(default=None, description="Folder and mail triggers: the file or mail it fired for")
 
 
 class TriggerInfo(BaseModel):
     flow_id: str
     id: str
-    kind: Literal["schedule", "every", "folder"]
+    kind: Literal["schedule", "every", "folder", "mail"]
     spec: str = Field(..., description="The cron expression, the interval or the folder as written")
     pattern: list[str] = Field(default_factory=list, description="Folder: the file names it takes")
     move: bool = Field(default=False, description="Folder: files are moved into the run, not copied")
+    search: str | None = Field(default=None, description="Mail: the IMAP search that narrows the mails")
+    poll: str | None = Field(default=None, description="Mail: how often it looks, e.g. '2m'")
+    move_to: str | None = Field(default=None, description="Mail: where a mail goes once its run started")
     inputs: dict[str, Any] = Field(default_factory=dict)
     session: str | None = None
     catch_up: Literal["last", "none"] = "last"
     enabled: bool = False
     next_fire: datetime | None = Field(default=None, description="Next planned time while switched on")
     problem: str | None = Field(default=None, description="Why it cannot fire (e.g. an invalid schedule)")
-    waiting: int = Field(default=0, description="Folder: new files waiting for the previous run to end")
+    waiting: int = Field(default=0, description="Folder and mail: new files or mails waiting for the previous run to end")
     recent: list[TriggerFireInfo] = Field(default_factory=list, description="Latest fires, newest first")
 
 

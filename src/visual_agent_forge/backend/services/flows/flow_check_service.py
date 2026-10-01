@@ -44,7 +44,7 @@ from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLo
 from visual_agent_forge.backend.services.flows import trigger_schedule
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
-from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep, validate_form_values
+from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep, validate_form_values
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed, is_cloud_model
 
 _ENV = SandboxedEnvironment()
@@ -171,6 +171,23 @@ class FlowChecker:
                     )
                     continue
                 inputs[trigger.input] = "example.pdf"
+            if trigger.mail:
+                if self.flow.inputs and not self.declared & set(MAIL_INPUTS):
+                    self._add(
+                        "error",
+                        f"Trigger '{trigger.id}' hands its runs the mail, but the flow declares none of its "
+                        f"inputs: declare the ones it needs ({', '.join(MAIL_INPUTS)}).",
+                        field_name=f"{where}.mail",
+                    )
+                    continue
+                sample = {"email_id": "42", "mail_folder": trigger.mail, "sender": "anna@example.com",
+                          "to": "me@example.com", "subject": "Invoice", "date": "Mon, 21 Sep 2026",
+                          "body": "Hello", "attachments": ["invoice.pdf"]}
+                inputs.update({k: v for k, v in sample.items() if not self.declared or k in self.declared})
+                missing = [n for n in ("IMAP_SERVER", "IMAP_USER", "IMAP_PASSWORD") if not self.project.get_env(n)]
+                if missing:
+                    self._add("warning", f"Trigger '{trigger.id}': " + self.project.missing_env_message(
+                        "IMAP", missing, "IMAP_"), field_name=f"{where}.mail")
             if self.flow.inputs:
                 try:
                     validate_form_values(self.flow.inputs, inputs, use_defaults=True)

@@ -380,8 +380,8 @@ async def cmd_triggers_list(args) -> int:
             state = "on " if trigger.enabled else "off"
             spec = f"{trigger.kind} {trigger.spec}"
             nxt = f"next {trigger.next_fire.astimezone():%Y-%m-%d %H:%M}" if trigger.next_fire else ""
-            if trigger.kind == "folder" and trigger.enabled:
-                nxt = "watching"  # files, not times
+            if trigger.kind in ("folder", "mail") and trigger.enabled:
+                nxt = "watching"  # files and mails, not times
             last = trigger.recent[0] if trigger.recent else None
             last_text = f"  last: {last.outcome} {last.fired_at.astimezone():%Y-%m-%d %H:%M}" if last else ""
             if last and last.subject:
@@ -395,18 +395,24 @@ async def cmd_triggers_list(args) -> int:
 
 async def cmd_triggers_switch(args) -> int:
     from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderError
-    from visual_agent_forge.backend.services.flows.trigger_service import TriggerNotFound, TriggerService
+    from visual_agent_forge.backend.services.flows.trigger_service import (
+        TriggerNotFound,
+        TriggerService,
+        TriggerSetupError,
+    )
 
     project = resolve_project(args.project)
     try:
         trigger_id = await _trigger_id(project, args.flow, args.trigger)
         info = await TriggerService().set_enabled(project, args.flow, trigger_id, args.triggers_command == "on")
-    except (TriggerNotFound, FlowLoaderError) as exc:
+    except (TriggerNotFound, TriggerSetupError, FlowLoaderError) as exc:
         print(str(exc), file=sys.stderr)
         return EXIT_NOT_STARTED
     nxt = f", next {info.next_fire.astimezone():%Y-%m-%d %H:%M}" if info.next_fire else ""
     if info.kind == "folder" and info.enabled:
         nxt = f", watching {info.spec}/ (files already there are left alone)"
+    if info.kind == "mail" and info.enabled:
+        nxt = f", checking mail folder '{info.spec}' every {info.poll} (mails already there are left alone)"
     print(f"Trigger '{info.id}' of flow '{args.flow}' is {'on' if info.enabled else 'off'}{nxt}. "
           "A running VAF picks this up within half a minute.")
     return EXIT_OK
@@ -416,7 +422,11 @@ async def cmd_triggers_fire(args) -> int:
     """A test fire in this process: the trigger's inputs and session; waits for the run."""
     from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderError
     from visual_agent_forge.backend.services.flows.flow_run_manager import flow_run_manager
-    from visual_agent_forge.backend.services.flows.trigger_service import TriggerNotFound, TriggerService
+    from visual_agent_forge.backend.services.flows.trigger_service import (
+        TriggerNotFound,
+        TriggerService,
+        TriggerSetupError,
+    )
     from visual_agent_forge.schemas.flow_runs import FlowRunStatus
 
     project = resolve_project(args.project)
@@ -424,7 +434,7 @@ async def cmd_triggers_fire(args) -> int:
     try:
         trigger_id = await _trigger_id(project, args.flow, args.trigger)
         fire = await TriggerService().fire_now(project, args.flow, trigger_id)
-    except (TriggerNotFound, FlowLoaderError) as exc:
+    except (TriggerNotFound, TriggerSetupError, FlowLoaderError) as exc:
         print(str(exc), file=sys.stderr)
         return EXIT_NOT_STARTED
     if fire.outcome != "started" or not fire.execution_id:

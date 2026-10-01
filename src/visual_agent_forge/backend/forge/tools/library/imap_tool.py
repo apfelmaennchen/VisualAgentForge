@@ -31,6 +31,7 @@ from contextlib import contextmanager
 from email.header import decode_header, make_header
 from email.message import Message
 from typing import Annotated, Any, Literal
+from pathlib import Path
 
 from pydantic import Field
 
@@ -251,6 +252,49 @@ def _text_body(message: Message) -> str:
     return re.sub(r"[ \t]+", " ", re.sub(r"\n\s*\n+", "\n\n", without_tags)).strip()
 
 
+def fetch_message(imap: imaplib.IMAP4, uid: bytes, folder: str) -> Message:
+    """One email of the selected folder, without marking it read;
+    ValueError if it is gone or larger than MAX_MESSAGE_MB."""
+    email_id = uid.decode()
+    status, data = imap.uid("FETCH", uid, "(RFC822.SIZE)")
+    _ok(status, data, f"Email {email_id}")
+    size_match = re.search(rb"RFC822\.SIZE (\d+)", data[0] if data and isinstance(data[0], bytes) else b"")
+    if not size_match:
+        raise ValueError(f"Email {email_id} not found in '{folder}'.")
+    if int(size_match.group(1)) > MAX_MESSAGE_MB * 1024 * 1024:
+        raise ValueError(f"Email {email_id} is larger than {MAX_MESSAGE_MB} MB.")
+    status, data = imap.uid("FETCH", uid, "(BODY.PEEK[])")
+    _ok(status, data, f"Email {email_id}")
+    raw = next((part[1] for part in data or [] if isinstance(part, tuple)), None)
+    if raw is None:
+        raise ValueError(f"Email {email_id} not found in '{folder}'.")
+    return email.message_from_bytes(raw, policy=email.policy.compat32)
+
+
+def save_attachments(message: Message, target_dir: Path) -> tuple[list[Path], list[str]]:
+    """Writes the email's attachments into `target_dir` (names made safe,
+    existing files not overwritten); returns the files and what was skipped."""
+    target_dir.mkdir(parents=True, exist_ok=True)
+    saved, skipped = [], []
+    for part in message.walk():
+        if part.get_content_maintype() == "multipart":
+            continue
+        filename = part.get_filename()
+        if not filename and "attachment" not in str(part.get("Content-Disposition", "")).lower():
+            continue
+        name = safe_filename(decode_mime_header(filename), "attachment.bin")
+        payload = part.get_payload(decode=True)
+        if not payload:
+            continue
+        if len(payload) > MAX_ATTACHMENT_MB * 1024 * 1024:
+            skipped.append(f"{name} (larger than {MAX_ATTACHMENT_MB} MB)")
+            continue
+        target = unique_path(target_dir, name)
+        target.write_bytes(payload)
+        saved.append(target)
+    return saved, skipped
+
+
 # --- tools --------------------------------------------------------------------------
 
 
@@ -377,38 +421,10 @@ def imap_download_attachments(
     target_dir = session_dir(_project, _session_id, create=True)
     with imap_connection(_project) as imap:
         _select(imap, folder, readonly=True)
-        status, data = imap.uid("FETCH", uid, "(RFC822.SIZE)")
-        _ok(status, data, f"Email {email_id}")
-        size_match = re.search(rb"RFC822\.SIZE (\d+)", data[0] if data and isinstance(data[0], bytes) else b"")
-        if not size_match:
-            raise ValueError(f"Email {email_id} not found in '{folder}'.")
-        if int(size_match.group(1)) > MAX_MESSAGE_MB * 1024 * 1024:
-            raise ValueError(f"Email {email_id} is larger than {MAX_MESSAGE_MB} MB.")
-        status, data = imap.uid("FETCH", uid, "(BODY.PEEK[])")
-        _ok(status, data, f"Email {email_id}")
-        raw = next((part[1] for part in data or [] if isinstance(part, tuple)), None)
-    if raw is None:
-        raise ValueError(f"Email {email_id} not found in '{folder}'.")
-
-    message = email.message_from_bytes(raw, policy=email.policy.compat32)
-    saved, names, skipped = [], [], []
-    for part in message.walk():
-        if part.get_content_maintype() == "multipart":
-            continue
-        filename = part.get_filename()
-        if not filename and "attachment" not in str(part.get("Content-Disposition", "")).lower():
-            continue
-        name = safe_filename(decode_mime_header(filename), "attachment.bin")
-        payload = part.get_payload(decode=True)
-        if not payload:
-            continue
-        if len(payload) > MAX_ATTACHMENT_MB * 1024 * 1024:
-            skipped.append(f"{name} (larger than {MAX_ATTACHMENT_MB} MB)")
-            continue
-        target = unique_path(target_dir, name)
-        target.write_bytes(payload)
-        saved.append(display_path(_project, target))
-        names.append(target.name)
+        message = fetch_message(imap, uid, folder)
+    targets, skipped = save_attachments(message, target_dir)
+    saved = [display_path(_project, target) for target in targets]
+    names = [target.name for target in targets]
 
     if _json_output:
         return {"files": names, "paths": saved, "skipped": skipped}

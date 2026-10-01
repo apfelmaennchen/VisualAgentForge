@@ -50,7 +50,11 @@ from visual_agent_forge.schemas.flow_runs import (
     FlowSnapshotEvent,
     FlowStopEvent,
 )
-from visual_agent_forge.backend.services.flows.trigger_service import TriggerNotFound, trigger_service
+from visual_agent_forge.backend.services.flows.trigger_service import (
+    TriggerNotFound,
+    TriggerSetupError,
+    trigger_service,
+)
 from visual_agent_forge.schemas.triggers import TriggerFireInfo, TriggerInfo, TriggerUpdateRequest
 from visual_agent_forge.schemas.flows import (
     FlowCheckRequest,
@@ -333,4 +337,6 @@ async def fire_trigger(flow_id: str, trigger_id: str, project: CurrentProject) -
 def _trigger_error(exc: Exception) -> HTTPException:
     if isinstance(exc, TriggerNotFound):
         return HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc))
+    if isinstance(exc, TriggerSetupError):
+        return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
     return _http_error(exc)

@@ -1,6 +1,6 @@
 # Flow Triggers Roadmap
 
-> Status: phases 1 and 2 done · Last update: 2026-09-30
+> Status: phases 1–3 done · Last update: 2026-09-30
 
 This document plans **triggers**: what starts a flow besides a person
 clicking *Run*. It collects the ideas from the brainstorming of 2026-09-29
@@ -259,7 +259,7 @@ Found in the review:
 | 0 | Runtime review (§6): ✅ sub-agents on the server loop; ✅ *one process* in the docs; ✅ job places (`VAF_MAX_PARALLEL_JOBS`) with their own thread pool and a visible queue | ✅ |
 | 1 | APScheduler 3 triggers, `triggers:` field (`schedule`, `every`) + flow check, trigger service, state and log in the DB, switch / Fire now / last fires in the Flows view, next times on the dashboard, `vaf triggers`, catch-up, approvals waiting on the dashboard | ✅ |
 | 2 | `folder`: new files in a project folder (settle time, a run per file one after the other, copied or moved into the run's work folder, files seen in `trigger_seen`, baseline when switched on) — the Automator folder action. Polled every 5 s instead of `watchfiles`: the same on every system and on network drives, and it finds files that came while VAF was off | ✅ |
-| 3 | `mail`: IMAP search and "moved into a folder", attachments into the run's work folder | planned |
+| 3 | `mail`: IMAP folder, optional search, a run per new mail (fields as inputs, attachments into the run's work folder), one after the other; new = UID above the cursor (`UIDVALIDITY:last UID`), a recreated folder starts over; `mark_read`, `move_to` once the run started. Polled (`poll`, default 2m); IMAP IDLE and "mail as a command" (parsing the subject) later | ✅ |
 | 4 | `watch`: read-only tool + `when` + `once_per` + `flow_inputs`, list results with watermark | planned |
 | 5 | `webhook`: URL per trigger with token, body → inputs mapping, docs for tunnels / reverse proxy | planned |
 | 6 | `flow` events (chaining, error flow), `knowledge` indexed, `/flow` chat command | planned |
@@ -277,8 +277,8 @@ CLI reference and this table.
 - **The CLI and the server at once:** a schedule in the server and a cron
   job for the same flow; the fire key and the lock file keep them from
   running twice, but should the docs recommend one or the other?
-- **Mail "seen" state:** keep it in VAF's DB, or set an IMAP flag or
-  keyword (visible in the mail client, survives a new project DB)?
+- **Mail "seen" state** (phase 3: a UID cursor in VAF's DB): also set an
+  IMAP keyword (visible in the mail client, survives a new project DB)?
 - **Folder trigger outside the project** (a Downloads folder, a scanner's
   network share): phase 2 allows folders of the project only. Allowed
   roots named in the app `.env`, or a symbolic link into the project

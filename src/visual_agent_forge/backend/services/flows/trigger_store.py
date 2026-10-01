@@ -33,6 +33,7 @@ class StateRecord:
     enabled: bool = False
     enabled_at: datetime | None = None
     last_planned: datetime | None = None
+    cursor: str | None = None
 
 
 def _store(value: datetime) -> datetime:
@@ -53,7 +54,8 @@ def states(db_path: str | Path, flow_id: str | None = None) -> dict[tuple[str, s
         if flow_id is not None:
             query = query.filter(TriggerState.flow_id == flow_id)
         return {
-            (row.flow_id, row.trigger_id): StateRecord(row.enabled, _read(row.enabled_at), _read(row.last_planned))
+            (row.flow_id, row.trigger_id): StateRecord(row.enabled, _read(row.enabled_at), _read(row.last_planned),
+                                                       row.cursor)
             for row in query.all()
         }
     finally:
@@ -74,7 +76,21 @@ def set_enabled(db_path: str | Path, flow_id: str, trigger_id: str, enabled: boo
         row.enabled = enabled
         row.updated_at = _store(now)
         db.commit()
-        return StateRecord(row.enabled, _read(row.enabled_at), _read(row.last_planned))
+        return StateRecord(row.enabled, _read(row.enabled_at), _read(row.last_planned), row.cursor)
+    finally:
+        db.close()
+
+
+def set_cursor(db_path: str | Path, flow_id: str, trigger_id: str, cursor: str) -> None:
+    """How far a mail trigger has read (the state row is created if needed)."""
+    db = get_session_by_path(db_path)
+    try:
+        row = db.get(TriggerState, (flow_id, trigger_id))
+        if row is None:
+            row = TriggerState(flow_id=flow_id, trigger_id=trigger_id, enabled=False)
+            db.add(row)
+        row.cursor = cursor
+        db.commit()
     finally:
         db.close()
 

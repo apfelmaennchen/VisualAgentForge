@@ -33,6 +33,8 @@ class TriggerState(Base):
     enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # The latest planned time handled (fired, skipped or taken by another process)
     last_planned: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # How far a mail trigger has read: "<UIDVALIDITY>:<last UID>"
+    cursor: Mapped[str | None] = mapped_column(String, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

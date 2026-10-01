@@ -21,6 +21,11 @@ folder, one run after the other; the file itself is the fire key
 (trigger_store.claim_file). Files already there when it is switched on are
 not new; files that arrived while VAF was not running are.
 
+A mail trigger looks into an IMAP folder every `poll` (trigger_mail.py):
+each new mail starts a run with its fields and attachments, one after the
+other; the trigger remembers the folder's last UID (its cursor), each mail
+is claimed like a file.
+
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
@@ -39,14 +44,14 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.flows import flow_run_repository as repo
 from visual_agent_forge.backend.forge.tools.path_resolver import session_dir
-from visual_agent_forge.backend.services.flows import trigger_folder, trigger_schedule, trigger_store
+from visual_agent_forge.backend.services.flows import trigger_folder, trigger_mail, trigger_schedule, trigger_store
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.backend.services.flows.flow_run_manager import (
     FlowCheckFailed,
     flow_run_manager,
 )
 from visual_agent_forge.schemas.flow_runs import FlowRunRequest, FlowRunStatus
-from visual_agent_forge.schemas.flows import FlowTrigger
+from visual_agent_forge.schemas.flows import FlowTrigger, every_seconds
 from visual_agent_forge.schemas.triggers import ScheduledFire, TriggerFireInfo, TriggerInfo
 
 RESCAN_SECONDS = 30
@@ -72,6 +77,10 @@ def now_utc() -> datetime:
 
 class TriggerNotFound(Exception):
     pass
+
+
+class TriggerSetupError(Exception):
+    """A trigger cannot be switched on (e.g. the mail server is not set up)."""
 
 
 @dataclass
@@ -204,6 +213,9 @@ class TriggerService:
         if trigger.folder:
             await self._watch(key, project, flow_id, trigger)
             return
+        if trigger.mail:
+            await self._watch_mail(key, project, flow_id, trigger)
+            return
         start = now_utc()
         try:
             schedule = trigger_schedule.make(trigger, anchor=state.enabled_at or start)
@@ -324,6 +336,118 @@ class TriggerService:
             await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
 
+    # --- mail ---------------------------------------------------------------------
+
+    async def _watch_mail(self, key: Key, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        """Looks into the mail folder every `poll`; new mails start runs one
+        after another."""
+        poll = every_seconds(trigger.poll, "poll")
+        last_error = ""
+        while True:
+            try:
+                await self._look_mail(key, project, flow_id, trigger)
+                last_error = ""
+            except Exception as err:
+                if str(err) != last_error:  # once per problem, not every look
+                    logger.error(f"Trigger '{trigger.id}' of flow '{flow_id}' ({project.slug}): {err}")
+                    last_error = str(err)
+            await asyncio.sleep(poll)
+
+    async def _look_mail(self, key: Key, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        states = await asyncio.to_thread(trigger_store.states, project.db_path, flow_id)
+        state = states.get((flow_id, trigger.id))
+        cursor = trigger_mail.Cursor.parse(state.cursor if state else None)
+        if cursor is None:  # switched on by an older version or the cursor was lost
+            await self._mail_baseline(project, flow_id, trigger)
+            return
+        validity, uids = await asyncio.to_thread(trigger_mail.look, project, trigger, cursor)
+        if validity != cursor.validity:
+            logger.warning(f"Trigger '{trigger.id}' of flow '{flow_id}': the mail folder '{trigger.mail}' was "
+                           "recreated (new UIDVALIDITY); mails from now on count as new.")
+            await self._mail_baseline(project, flow_id, trigger)
+            return
+        self._waiting[key] = len(uids)
+        for uid in uids:
+            if await self._busy(project, flow_id, trigger):
+                break  # its turn comes when the previous run ended
+            await self.fire_mail(project, flow_id, trigger, validity, uid)
+            await asyncio.to_thread(trigger_store.set_cursor, project.db_path, flow_id, trigger.id,
+                                    str(trigger_mail.Cursor(validity, uid)))
+            self._waiting[key] -= 1
+
+    async def _mail_baseline(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        """The mails in the folder now are not new."""
+        missing = trigger_mail.missing_settings(project)
+        if missing:
+            raise TriggerSetupError(project.missing_env_message("IMAP", missing, "IMAP_"))
+        try:
+            cursor = await asyncio.to_thread(trigger_mail.baseline, project, trigger)
+        except Exception as err:
+            raise TriggerSetupError(f"Mail folder '{trigger.mail}': {err}") from err
+        await asyncio.to_thread(trigger_store.set_cursor, project.db_path, flow_id, trigger.id, str(cursor))
+
+    async def fire_mail(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger, validity: str,
+                        uid: int, manual: bool = False) -> TriggerFireInfo | None:
+        """Starts a run with the mail; None if another process took it. A
+        test fire neither claims the mail nor marks or moves it."""
+        if not manual and not await asyncio.to_thread(
+                trigger_store.claim_file, project.db_path, flow_id, trigger.id,
+                f"mail|{trigger.mail}|{validity}|{uid}"):
+            return None
+        planned = now_utc()
+        session = trigger.session or f"flow-{flow_id}-{uuid.uuid4().hex[:8]}"
+        outcome, reason, execution_id, mail = "failed", None, None, None
+        try:
+            destination = await asyncio.to_thread(session_dir, project, session, True)
+            mail = await asyncio.to_thread(trigger_mail.fetch, project, trigger, uid, destination)
+            declared = {f.name for f in (await self._flow(project, flow_id)).inputs}
+            values = mail.values(trigger.mail or "INBOX")
+            if declared:
+                values = {name: value for name, value in values.items() if name in declared}
+            outcome, reason, execution_id = await self._start(project, flow_id, session,
+                                                              {**trigger.inputs, **values})
+        except Exception as err:
+            reason = str(err) or type(err).__name__
+        subject = mail.label() if mail else f"mail {uid}"
+        if outcome == "started" and not manual:
+            try:
+                await asyncio.to_thread(trigger_mail.after_start, project, trigger, uid)
+            except Exception as err:  # the run is going; say why the mail stayed
+                reason = f"The run started, but the mail was not marked or moved: {err}"
+        elif outcome != "started" and mail:
+            for path in mail.attachments:  # no run to read them
+                await asyncio.to_thread(path.unlink, True)
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
+                                          planned, manual, subject)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+        if outcome == "started":
+            logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' for mail '{subject}' "
+                        f"(run {execution_id}, {project.slug}).")
+        else:
+            logger.warning(f"Trigger '{trigger.id}' of flow '{flow_id}' for mail '{subject}': {outcome}: {reason}")
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=manual, outcome=outcome,
+                               reason=reason, execution_id=execution_id, subject=subject)
+
+    async def _newest_mail(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> TriggerFireInfo:
+        """A test fire of a mail trigger: the newest matching mail, now."""
+        reason = await self._busy(project, flow_id, trigger)
+        if not reason:
+            missing = trigger_mail.missing_settings(project)
+            if missing:
+                raise TriggerSetupError(project.missing_env_message("IMAP", missing, "IMAP_"))
+            uid = await asyncio.to_thread(trigger_mail.newest, project, trigger)
+            if uid is not None:
+                info = await self.fire_mail(project, flow_id, trigger, "test", uid, manual=True)
+                assert info is not None  # a test fire claims nothing
+                return info
+            reason = f"No mail{' matching the search' if trigger.search else ''} in '{trigger.mail}'."
+        planned = now_utc()
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
+
     # --- firing -------------------------------------------------------------------
 
     async def _start(self, project: ProjectContext, flow_id: str, session: str | None,
@@ -399,7 +523,15 @@ class TriggerService:
                 inputs=trigger.inputs, session=trigger.session, catch_up=trigger.catch_up,
                 enabled=state.enabled, recent=fires.get(trigger.id, []),
                 pattern=trigger.patterns, move=trigger.move,
+                search=trigger.search, poll=trigger.poll if trigger.mail else None, move_to=trigger.move_to,
             )
+            if trigger.mail:
+                info.waiting = self._waiting.get((project.id, flow_id, trigger.id), 0)
+                missing = trigger_mail.missing_settings(project)
+                if missing:
+                    info.problem = project.missing_env_message("IMAP", missing, "IMAP_")
+                result.append(info)
+                continue
             if trigger.folder:
                 info.waiting = self._waiting.get((project.id, flow_id, trigger.id), 0)
                 try:
@@ -424,6 +556,8 @@ class TriggerService:
         trigger = await self._find(project, flow_id, trigger_id)
         if enabled and trigger.folder:
             await self._baseline(project, flow_id, trigger)
+        if enabled and trigger.mail:
+            await self._mail_baseline(project, flow_id, trigger)  # TriggerSetupError: stays off
         await asyncio.to_thread(trigger_store.set_enabled, project.db_path, flow_id, trigger_id, enabled, now_utc())
         logger.info(f"Trigger '{trigger_id}' of flow '{flow_id}' switched {'on' if enabled else 'off'} ({project.slug}).")
         await self.reload(project)
@@ -435,6 +569,8 @@ class TriggerService:
         trigger = await self._find(project, flow_id, trigger_id)
         if trigger.folder:
             return await self._next_file(project, flow_id, trigger)
+        if trigger.mail:
+            return await self._newest_mail(project, flow_id, trigger)
         planned = now_utc()
         # Its slot is the moment of the click; should the schedule have taken
         # exactly that one, the next microsecond is free
@@ -450,9 +586,12 @@ class TriggerService:
         )
 
     async def _triggers_of(self, project: ProjectContext, flow_id: str) -> list[FlowTrigger]:
+        return (await self._flow(project, flow_id)).triggers
+
+    async def _flow(self, project: ProjectContext, flow_id: str):
         loader = FlowLoaderService()
         info = await asyncio.to_thread(loader.get_flow_info, flow_id, Path(project.path))
-        return info.config.triggers
+        return info.config
 
     async def _find(self, project: ProjectContext, flow_id: str, trigger_id: str) -> FlowTrigger:
         for trigger in await self._triggers_of(project, flow_id):
