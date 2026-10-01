@@ -452,7 +452,7 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 8 | ✅ A/M2 sub-flow, loop `on_error` | Real flows need them |
 | 9 | F Audit trail | Builds on runs, HITL and RAG provenance |
 | 10 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
-| 11 | Flow triggers ([plan](triggers_roadmap.md)), phases 0–5 ✅ | Flows that start themselves: schedule, folder, mail |
+| 11 | Flow triggers ([plan](triggers_roadmap.md)), phases 0–5 ✅, 6 (flow events) ✅ | Flows that start themselves: schedule, folder, mail |
 | 12 | D4 Several Ollama servers | Unattended and parallel flows pay off with more than one model server |
 
 Running alongside: E (review + tests, one area at a time), G (docs and

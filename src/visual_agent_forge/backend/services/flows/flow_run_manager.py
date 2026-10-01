@@ -206,6 +206,7 @@ class FlowRunManager:
             inputs=inputs,
             auto_pause_after_step=request.auto_pause_after_step,
             notify_session_id=request.notify_session_id,
+            chain=list(request.chain),
             top_level_steps=[step.id for step in flow_config.steps],
         )
         await self._launch(project, run, flow_config)

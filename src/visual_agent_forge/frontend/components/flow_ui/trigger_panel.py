@@ -26,6 +26,9 @@ def when(value: datetime | None) -> str:
 
 
 def describe(info: TriggerInfo) -> str:
+    if info.kind == "after":
+        other = "any other flow" if info.spec == "*" else info.spec
+        return f"after {other} · {' or '.join(info.statuses)}"
     if info.kind == "webhook":
         return f"webhook · {info.spec}"
     if info.kind == "watch":
@@ -43,6 +46,10 @@ def state_text(info: TriggerInfo) -> str:
     """What it does now: 'next: …', 'watching …', 'off'."""
     if not info.enabled:
         return "off"
+    if info.kind == "after":
+        waiting = f" · {info.waiting} waiting" if info.waiting else ""
+        other = "other flows" if info.spec == "*" else info.spec
+        return f"waiting for runs of {other} to end{waiting}"
     if info.kind == "webhook":
         return "waiting for calls of its URL"
     if info.kind == "watch":
@@ -130,7 +137,8 @@ class TriggerPanel:
                 ).tooltip("Switch on: while VAF runs, the trigger starts the flow "
                           + {"folder": "for every new file", "mail": "for every new mail",
                              "watch": "when its tool finds something",
-                             "webhook": "when its secret URL is called"}.get(
+                             "webhook": "when its secret URL is called",
+                             "after": "when a run of the other flow ends"}.get(
                               info.kind, "at its planned times"))
                 with ui.column().classes("gap-0 flex-1 min-w-0"):
                     ui.label(f"{info.id} · {describe(info)}").classes("text-xs font-mono text-slate-800 truncate")
@@ -152,7 +160,8 @@ class TriggerPanel:
                           + {"folder": " (the oldest new file in the folder)",
                              "mail": " (the newest matching mail; it is not marked or moved)",
                              "watch": " (calls the tool now; says what it returned if nothing fires)",
-                             "webhook": " (with the trigger's example as body)"}.get(
+                             "webhook": " (with the trigger's example as body)",
+                             "after": " (as if the newest matching run had just ended)"}.get(
                                  info.kind, ""))
             details = []
             if info.inputs:

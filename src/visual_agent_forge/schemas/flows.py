@@ -292,7 +292,8 @@ class FlowStep(BaseModel):
 EVERY_UNITS = {"m": 60, "min": 60, "h": 3600, "d": 86400}
 _EVERY = re.compile(r"^\s*(\d+)\s*(m|min|h|d)\s*$")
 _NAME = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
-TRIGGER_KINDS = ("schedule", "every", "folder", "mail", "watch", "webhook")
+TRIGGER_KINDS = ("schedule", "every", "folder", "mail", "watch", "webhook", "after")
+RUN_END_STATUSES = ("completed", "failed", "cancelled")
 # What a mail trigger hands its runs; a flow with declared inputs gets the
 # ones it declares
 MAIL_INPUTS = ("email_id", "mail_folder", "sender", "to", "subject", "date", "body", "attachments")
@@ -441,6 +442,17 @@ class FlowTrigger(BaseModel):
     watch: WatchSpec | None = Field(
         default=None, description="Calls a read-only tool every so often and starts the flow on what it finds"
     )
+    after: str | None = Field(
+        default=None, pattern=r"^(\*|[A-Za-z0-9][A-Za-z0-9_.-]*)$",
+        description="Another flow of the project ('*': any other): starts this one when a run of it ends",
+    )
+    status: str | list[str] | None = Field(
+        default=None,
+        description="After: which ends count, 'completed' (default), 'failed', 'cancelled', 'any', or a list",
+    )
+    share_session: bool = Field(
+        default=False, description="After: run in the finished run's session (its files and history)"
+    )
     webhook: WebhookSpec | None = Field(
         default=None, description="Starts the flow when its secret URL is called (true, or the options)"
     )
@@ -476,12 +488,18 @@ class FlowTrigger(BaseModel):
             raise ValueError(
                 "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1'), every (e.g. '15m'), "
                 "folder (e.g. 'inbox/scans'), mail (e.g. 'INBOX'), watch (a tool and a condition) "
-                "or webhook (true)."
+                "webhook (true) or after (another flow's id)."
             )
         if self.folder:
             self.folder = folder_path(self.folder)
         elif self.pattern is not None or self.move or self.input != "file":
             raise ValueError("pattern, input and move belong to a folder trigger.")
+        if self.after:
+            wrong = [s for s in self.statuses if s not in RUN_END_STATUSES]
+            if wrong:
+                raise ValueError(f"status: {', '.join(wrong)}; use completed, failed, cancelled or any.")
+        elif self.status is not None or self.share_session:
+            raise ValueError("status and share_session belong to an 'after' trigger.")
         if self.mail is not None:
             self.mail = self.mail.strip()
             if not self.mail or any(ch in self.mail for ch in "\r\n"):
@@ -508,6 +526,8 @@ class FlowTrigger(BaseModel):
             return "watch"
         if self.webhook:
             return "webhook"
+        if self.after:
+            return "after"
         return "every" if self.every else "folder" if self.folder else "mail"
 
     @property
@@ -517,7 +537,15 @@ class FlowTrigger(BaseModel):
             return self.watch.tool
         if self.webhook:
             return "GET/POST" if self.webhook.get else "POST"
+        if self.after:
+            return self.after
         return self.schedule or self.every or self.folder or self.mail or ""
+
+    @property
+    def statuses(self) -> list[str]:
+        """After: the run ends that count."""
+        values = [self.status] if isinstance(self.status, str) else list(self.status or ["completed"])
+        return list(RUN_END_STATUSES) if "any" in values else values
 
     @property
     def patterns(self) -> list[str]:

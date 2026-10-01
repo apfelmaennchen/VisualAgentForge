@@ -73,7 +73,7 @@ $ echo $?
 | `vaf flow runs [<flow>]` | Recent runs: time, status, flow, session, run id, error |
 | `vaf triggers list [<flow>]` | The flows' [triggers](../concepts/flows.md#triggers-flows-that-start-themselves): on/off, schedule, next time, last fire |
 | `vaf triggers on\|off <flow> [<trigger>]` | Switches a trigger on or off (default: the flow's only trigger); a running VAF picks it up within half a minute |
-| `vaf triggers fire <flow> [<trigger>]` | A test fire in this process: the trigger's inputs and session, now (a folder trigger: its oldest new file; a mail trigger: the newest matching mail, left where it is; a watch trigger: one look, the first event, or what the tool returned; a webhook: its `example` as body); waits for the run like `flow run` (same exit codes; 4 when its previous run is still going or no new file is there) |
+| `vaf triggers fire <flow> [<trigger>]` | A test fire in this process: the trigger's inputs and session, now (a folder trigger: its oldest new file; a mail trigger: the newest matching mail, left where it is; a watch trigger: one look, the first event, or what the tool returned; a webhook: its `example` as body; after another flow: its newest matching run); waits for the run like `flow run` (same exit codes; 4 when its previous run is still going or no new file is there) |
 | `vaf knowledge reindex` | Indexes new and changed files of the project's `knowledge/` folder (or one sub-folder), removes deleted ones; see [knowledge](../concepts/knowledge.md) |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones; `--models` chooses them |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |

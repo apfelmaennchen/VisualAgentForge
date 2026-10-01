@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-01**
+- Flow events: `after: write_invoice` in a flow's `triggers:` starts it
+  when a run of that flow ends (`status: completed/failed/…`), with its
+  output and error as inputs; `after: "*"` with `status: failed` is an
+  error flow for the project. Runs from `vaf` count too; chains cannot
+  loop.
 - Webhook triggers: `webhook: true` in a flow's `triggers:` gives it a
   secret URL; each call starts a run with inputs from the request (body,
   query, headers), optionally checked by an HMAC signature, repeats

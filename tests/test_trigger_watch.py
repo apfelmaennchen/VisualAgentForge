@@ -229,7 +229,7 @@ def test_a_failing_look_is_shown(project, started):
     async def main():
         service = TriggerService()
         await service.set_enabled(project, "watched", "w", True)
-        for _ in range(200):  # the loop's first look
+        for _ in range(1000):  # the loop's first look (up to 10 s on a slow machine)
             if service._looks.get(KEY):
                 break
             await asyncio.sleep(0.01)

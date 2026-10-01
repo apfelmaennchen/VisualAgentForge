@@ -136,6 +136,9 @@ class FlowRunState(BaseModel):
     )
     error: str | None = None
     output: Any = Field(default=None, description="The flow's result, set when the run completes")
+    chain: list[str] = Field(
+        default_factory=list, description="Flows whose end started this run, oldest first ('after' triggers)"
+    )
     output_from: str | None = Field(
         default=None, description="Where the output comes from: a step id or the flow's output expression"
     )
@@ -210,6 +213,10 @@ class FlowRunRequest(BaseModel):
     skip_checks: bool = Field(
         default=False,
         description="Start even if the consistency check reports errors",
+    )
+    chain: list[str] = Field(
+        default_factory=list,
+        description="Flows whose end started this run, oldest first ('after' triggers; guards against loops)",
     )
 
 

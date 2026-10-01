@@ -166,6 +166,9 @@ class FlowChecker:
             if trigger.webhook:
                 self._check_webhook(trigger, where)
                 continue
+            if trigger.after:
+                self._check_after(trigger, where)
+                continue
             inputs = dict(trigger.inputs)
             if trigger.folder:
                 if self.flow.inputs and trigger.input not in self.declared:
@@ -247,6 +250,22 @@ class FlowChecker:
                 validate_form_values(self.flow.inputs, inputs, use_defaults=True)
         except ValueError as err:
             self._add("error", f"Trigger '{trigger.id}' with its example: {err}", field_name=f"{where}.inputs")
+
+    def _check_after(self, trigger: Any, where: str) -> None:
+        """The other flow exists and is another one; input names (their
+        values come from the run, checked when it fires)."""
+        if trigger.after != "*":
+            # The flow's id (a renamed file may differ; the run guard catches that case)
+            if trigger.after == self.flow.id:
+                self._add("error", f"Trigger '{trigger.id}': a flow cannot start after itself.",
+                          field_name=f"{where}.after")
+            else:
+                try:
+                    FlowLoaderService().find_flow_file(self.project_dir, trigger.after)
+                except Exception:
+                    self._add("error", f"Trigger '{trigger.id}': there is no flow '{trigger.after}' "
+                              "(its file name in flows/ without .md).", field_name=f"{where}.after")
+        self._check_input_names(trigger, where)
 
     def _check_input_names(self, trigger: Any, where: str) -> None:
         if not self.flow.inputs:

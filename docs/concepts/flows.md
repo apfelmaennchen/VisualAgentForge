@@ -377,8 +377,9 @@ mail. The consistency check reports an `output` that names an unknown step.
 ## Triggers: flows that start themselves
 
 A flow can start on a schedule, for every file dropped into a folder, for
-every new mail, when a tool it watches finds something, or when its secret
-URL is called, while VAF runs, with the inputs you give it:
+every new mail, when a tool it watches finds something, when its secret
+URL is called, or when another flow's run ends, while VAF runs, with the
+inputs you give it:
 
 ```yaml
 triggers:
@@ -404,7 +405,33 @@ triggers:
   - webhook: true             # or a secret URL: a run per call
     inputs:
       order: "{{ body.id }}"
+  - after: write_invoice      # or when a run of another flow ends
+    inputs:
+      invoice: "{{ run.output.file }}"
 ```
+
+**After another flow** chains flows and gives a project an error flow.
+
+- `after: write_invoice` starts this flow when a run of *write_invoice*
+  ends; `status:` which ends count: `completed` (default), `failed`,
+  `cancelled`, `any`, or a list. `after: "*"` means any other flow.
+- **An error flow** is `after: "*"` with `status: failed`: it gets every
+  failure of the project, e.g. to mail the error or note it for Rufus.
+- The inputs are templates on the run that ended: `run.flow_id`,
+  `run.status`, `run.output` (its result), `run.error`, `run.results` (every
+  step's result), `run.inputs`, `run.session_id`, `run.execution_id`.
+- `share_session: true` runs it in the ended run's session: it sees that
+  run's files (*Files of this run*) and, with `session_history`, its
+  history.
+- Ends are found in the project database every 5 seconds, so runs started
+  from a terminal or cron (`vaf flow run`) count as much as runs of the
+  UI; each end starts one run, one after the other. Ends before the
+  trigger was switched on do not count; ⚡ *Fire now* takes the newest
+  matching run, as if it had just ended.
+- **No loops:** a run remembers the flows whose ends started it. A flow is
+  not started again inside its own chain (A after B after A), a chain
+  stops after 5 flows, and `after: "*"` never means the flow itself. A
+  stopped chain is logged as skipped with the reason.
 
 **A webhook** is a URL that starts the flow: a shop that reports an order,
 GitHub that reports a push, Home Assistant, a script, a bookmarklet.
@@ -559,7 +586,7 @@ file in, a run starts with it.
   planned time in the project database before it starts; a second VAF on
   the same project (or a `vaf` process) sees the record and skips it.
 
-More trigger kinds (flow events, an error flow) are planned
+Still planned: a trigger when a document was indexed, and `/flow` in the chat
 in the [triggers roadmap](../plans/triggers_roadmap.md).
 
 ## Under the hood
@@ -583,7 +610,9 @@ in the [triggers roadmap](../plans/triggers_roadmap.md).
   cursor, its fingerprint), `trigger_webhook.py` (token, body, signature,
   rate limit, the access log mask) and the endpoint
   `backend/api/v1/endpoints/hooks.py`, the only route without the project
-  key (`tests/test_api_review.py` lists it). API: `GET /api/v1/flows/{id}/triggers`,
+  key (`tests/test_api_review.py` lists it). 'after' triggers read ended
+  runs with `flow_run_repository.ended_since`; a run's `chain` (in
+  `FlowRunState` and `FlowRunRequest`) is the loop guard. API: `GET /api/v1/flows/{id}/triggers`,
   `PUT …/triggers/{trigger}` (on/off), `POST …/triggers/{trigger}/fire`
   (`schemas/triggers.py`). Tests: `tests/test_triggers.py`.
 - UI: `frontend/components/flow_ui/` — run view (`flow_ui.py`, `step_card.py`,

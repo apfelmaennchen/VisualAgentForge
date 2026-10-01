@@ -8,6 +8,7 @@ Call from worker threads (asyncio.to_thread), never directly on the event loop.
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from visual_agent_forge.backend.core.database import get_session_by_path
@@ -97,5 +98,40 @@ def run_pid(db_path: str | Path, execution_id: str) -> int | None:
     try:
         row = db.get(FlowRun, execution_id)
         return row.pid if row else None
+    finally:
+        db.close()
+
+
+def ended_since(db_path: str | Path, since: datetime, flow_id: str | None, statuses: list[str],
+                exclude_flow: str | None = None, limit: int = 50) -> list[FlowRunState]:
+    """Runs that ended (one of `statuses`) at or after `since`, oldest
+    first; `flow_id` None: of every flow but `exclude_flow`. For 'after'
+    triggers: whichever process drove the run (server, `vaf`), it is here."""
+    db = get_session_by_path(db_path)
+    try:
+        query = db.query(FlowRun).filter(FlowRun.status.in_(statuses),
+                                         FlowRun.updated_at >= since.astimezone(timezone.utc).replace(tzinfo=None))
+        if flow_id is not None:
+            query = query.filter(FlowRun.flow_id == flow_id)
+        elif exclude_flow is not None:
+            query = query.filter(FlowRun.flow_id != exclude_flow)
+        rows = query.order_by(FlowRun.updated_at.asc(), FlowRun.id.asc()).limit(limit).all()
+        return [FlowRunState.model_validate_json(row.state_json) for row in rows]
+    finally:
+        db.close()
+
+
+def latest_ended(db_path: str | Path, flow_id: str | None, statuses: list[str],
+                 exclude_flow: str | None = None) -> FlowRunState | None:
+    """The newest run that ended so (for a test fire)."""
+    db = get_session_by_path(db_path)
+    try:
+        query = db.query(FlowRun).filter(FlowRun.status.in_(statuses))
+        if flow_id is not None:
+            query = query.filter(FlowRun.flow_id == flow_id)
+        elif exclude_flow is not None:
+            query = query.filter(FlowRun.flow_id != exclude_flow)
+        row = query.order_by(FlowRun.updated_at.desc()).first()
+        return FlowRunState.model_validate_json(row.state_json) if row else None
     finally:
         db.close()

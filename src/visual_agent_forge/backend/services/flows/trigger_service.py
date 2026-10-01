@@ -31,6 +31,12 @@ what trigger_watch.evaluate finds: new items, a condition that became
 true, a changed result. Events are claimed like files; a changed result
 is claimed by swapping the cursor (its fingerprint).
 
+An 'after' trigger looks every AFTER_POLL_SECONDS for runs of its source
+flow that ended (in the project DB: runs of this server, of `vaf`, of
+another server alike); each end is claimed once. A run remembers the chain
+of flows whose end started it: a flow never starts itself, and a chain
+stops after MAX_CHAIN flows (A after B after A, two error flows).
+
 A webhook trigger has no loop: its URL (trigger_webhook.py) is in the
 token map while it is switched on, and each accepted request starts a run
 (in parallel: a sender's events are not refused because one is busy).
@@ -48,6 +54,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 from visual_agent_forge.backend.core import project_loader
 from visual_agent_forge.backend.core.logger import logger
@@ -81,6 +88,9 @@ MAX_SLEEP_SECONDS = 60
 BUSY = (FlowRunStatus.RUNNING, FlowRunStatus.PAUSED, FlowRunStatus.AWAITING_INPUT)
 # How often a folder trigger looks into its folder
 FOLDER_POLL_SECONDS = 5
+# How often an 'after' trigger looks for ended runs, and how long a chain may get
+AFTER_POLL_SECONDS = 5
+MAX_CHAIN = 5
 # Handled files that left the folder are forgotten after this long
 FORGET_AFTER = timedelta(days=1)
 FORGET_EVERY_SECONDS = 3600
@@ -249,6 +259,9 @@ class TriggerService:
             return
         if trigger.watch:
             await self._watch_tool(key, project, flow_id, trigger)
+            return
+        if trigger.after:
+            await self._watch_runs(key, project, flow_id, trigger)
             return
         start = now_utc()
         try:
@@ -602,6 +615,113 @@ class TriggerService:
             await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
 
+    # --- after another flow -------------------------------------------------------
+
+    async def _watch_runs(self, key: Key, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        last_error = ""
+        while True:
+            try:
+                await self._look_runs(key, project, flow_id, trigger)
+                last_error = ""
+            except Exception as err:
+                if str(err) != last_error:
+                    logger.error(f"Trigger '{trigger.id}' of flow '{flow_id}' ({project.slug}): {err}")
+                    last_error = str(err)
+            await asyncio.sleep(AFTER_POLL_SECONDS)
+
+    def _source(self, flow_id: str, trigger: FlowTrigger) -> tuple[str | None, str]:
+        """(source flow or None for any, the flow excluded): never itself."""
+        return (None if trigger.after == "*" else trigger.after), flow_id
+
+    async def _look_runs(self, key: Key, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        states = await asyncio.to_thread(trigger_store.states, project.db_path, flow_id)
+        state = states.get((flow_id, trigger.id))
+        try:
+            since = datetime.fromisoformat(state.cursor) if state and state.cursor else None
+        except ValueError:
+            since = None
+        if since is None:  # switched on: runs that end from now on
+            await asyncio.to_thread(trigger_store.set_cursor, project.db_path, flow_id, trigger.id,
+                                    now_utc().isoformat())
+            return
+        source, exclude = self._source(flow_id, trigger)
+        runs = await asyncio.to_thread(repo.ended_since, project.db_path, since, source, trigger.statuses, exclude)
+        new = await asyncio.to_thread(trigger_store.unseen, project.db_path, flow_id, trigger.id,
+                                      [self._end_key(run) for run in runs])
+        self._waiting[key] = sum(1 for run in runs if self._end_key(run) in new)
+        cursor = since
+        for run in runs:
+            if self._end_key(run) in new:
+                if await self._busy(project, flow_id, trigger):
+                    break  # its turn comes when the previous run ended
+                await self.fire_after(project, flow_id, trigger, run)
+                self._waiting[key] -= 1
+            cursor = run.updated_at  # handled (here or by another process): move past it
+        if cursor != since:
+            await asyncio.to_thread(trigger_store.set_cursor, project.db_path, flow_id, trigger.id,
+                                    cursor.isoformat())
+
+    @staticmethod
+    def _end_key(run: Any) -> str:
+        return f"end|{run.execution_id}|{run.status.value}|{run.updated_at.isoformat()}"
+
+    async def fire_after(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger, source_run: Any,
+                         manual: bool = False) -> TriggerFireInfo | None:
+        """Starts the flow for the end of `source_run`; None if another
+        process took it."""
+        if not manual and not await asyncio.to_thread(
+                trigger_store.claim_file, project.db_path, flow_id, trigger.id, self._end_key(source_run)):
+            return None
+        planned = now_utc()
+        chain = [*source_run.chain, source_run.flow_id]
+        subject = f"{source_run.flow_id} {source_run.status.value} ({source_run.execution_id[:8]})"
+        if flow_id in chain or len(chain) > MAX_CHAIN:
+            outcome, reason, execution_id = "skipped", (
+                f"Loop: this flow is already in the chain {' → '.join(chain)}." if flow_id in chain
+                else f"The chain {' → '.join(chain)} is longer than {MAX_CHAIN} flows."), None
+        else:
+            scope = {"run": {
+                "execution_id": source_run.execution_id, "flow_id": source_run.flow_id,
+                "status": source_run.status.value, "session_id": source_run.session_id,
+                "inputs": source_run.inputs, "output": source_run.output, "error": source_run.error,
+                "results": source_run.results,
+            }}
+            session = source_run.session_id if trigger.share_session else trigger.session
+            try:
+                inputs = trigger_watch.resolver.resolve_value(dict(trigger.inputs), scope, "inputs")
+                outcome, reason, execution_id = await self._start(project, flow_id, session, inputs, chain)
+            except Exception as err:
+                outcome, reason, execution_id = "failed", str(err) or type(err).__name__, None
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
+                                          planned, manual, subject)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+        if outcome == "started":
+            logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' after {subject} "
+                        f"(run {execution_id}, {project.slug}).")
+        else:
+            logger.warning(f"Trigger '{trigger.id}' of flow '{flow_id}' after {subject}: {outcome}: {reason}")
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=manual, outcome=outcome,
+                               reason=reason, execution_id=execution_id, subject=subject)
+
+    async def _test_after(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> TriggerFireInfo:
+        """A test fire: as if the newest matching run had just ended."""
+        reason = await self._busy(project, flow_id, trigger)
+        if not reason:
+            source, exclude = self._source(flow_id, trigger)
+            run = await asyncio.to_thread(repo.latest_ended, project.db_path, source, trigger.statuses, exclude)
+            if run is not None:
+                info = await self.fire_after(project, flow_id, trigger, run, manual=True)
+                assert info is not None  # a test fire claims nothing
+                return info
+            reason = (f"No run of {'another flow' if source is None else repr(source)} has ended "
+                      f"{' or '.join(trigger.statuses)} yet.")
+        planned = now_utc()
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
+
     # --- webhook ------------------------------------------------------------------
 
     async def _new_token(self, project: ProjectContext, flow_id: str, trigger_id: str) -> str:
@@ -676,10 +796,11 @@ class TriggerService:
     # --- firing -------------------------------------------------------------------
 
     async def _start(self, project: ProjectContext, flow_id: str, session: str | None,
-                     inputs: dict) -> tuple[str, str | None, str | None]:
+                     inputs: dict, chain: list[str] | None = None) -> tuple[str, str | None, str | None]:
         """(outcome, reason, execution id) of starting a run."""
         try:
-            run = await flow_run_manager.start(project, flow_id, FlowRunRequest(session_id=session, inputs=inputs))
+            run = await flow_run_manager.start(project, flow_id, FlowRunRequest(
+                session_id=session, inputs=inputs, chain=chain or []))
             return "started", None, run.execution_id
         except FlowCheckFailed as err:
             return "failed", "Flow check: " + "; ".join(p.message for p in err.problems), None
@@ -750,6 +871,11 @@ class TriggerService:
                 pattern=trigger.patterns, move=trigger.move,
                 search=trigger.search, poll=trigger.poll if trigger.mail else None, move_to=trigger.move_to,
             )
+            if trigger.after:
+                info.statuses = trigger.statuses
+                info.waiting = self._waiting.get((project.id, flow_id, trigger.id), 0)
+                result.append(info)
+                continue
             if trigger.webhook:
                 info.poll = None
                 if state.token:
@@ -809,6 +935,9 @@ class TriggerService:
             states = await asyncio.to_thread(trigger_store.states, project.db_path, flow_id)
             if not (states.get((flow_id, trigger_id)) or trigger_store.StateRecord()).token:
                 await self._new_token(project, flow_id, trigger_id)
+        if enabled and trigger.after:
+            # A new baseline: runs that end from now on
+            await asyncio.to_thread(trigger_store.reset, project.db_path, flow_id, trigger_id)
         if enabled and trigger.watch:
             try:
                 trigger_watch.check_tool(trigger)
@@ -830,6 +959,8 @@ class TriggerService:
             return await self._newest_mail(project, flow_id, trigger)
         if trigger.watch:
             return await self._test_watch(project, flow_id, trigger)
+        if trigger.after:
+            return await self._test_after(project, flow_id, trigger)
         if trigger.webhook:
             # A test with the trigger's example as body (no signature, no once_per)
             example = trigger.webhook.example

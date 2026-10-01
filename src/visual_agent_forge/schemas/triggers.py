@@ -28,7 +28,7 @@ class TriggerFireInfo(BaseModel):
 class TriggerInfo(BaseModel):
     flow_id: str
     id: str
-    kind: Literal["schedule", "every", "folder", "mail", "watch", "webhook"]
+    kind: Literal["schedule", "every", "folder", "mail", "watch", "webhook", "after"]
     spec: str = Field(..., description="The cron expression, the interval or the folder as written")
     pattern: list[str] = Field(default_factory=list, description="Folder: the file names it takes")
     move: bool = Field(default=False, description="Folder: files are moved into the run, not copied")
@@ -40,6 +40,7 @@ class TriggerInfo(BaseModel):
     last_value: str | None = Field(default=None, description="Watch: the tool's last result, shortened")
     last_error: str | None = Field(default=None, description="Folder, mail, watch: the last look's error")
     url: str | None = Field(default=None, description="Webhook: its secret URL (made when first switched on)")
+    statuses: list[str] = Field(default_factory=list, description="After: which ends of the other flow count")
     inputs: dict[str, Any] = Field(default_factory=dict)
     session: str | None = None
     catch_up: Literal["last", "none"] = "last"
