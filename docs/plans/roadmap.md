@@ -279,17 +279,42 @@ Commands typed into the chat input that VAF carries out itself, without a
 model: no tokens, no wrong guesses, no approval card for something you
 started yourself. Their results go into the chat (and, as session notes,
 to the model's next turn), so the conversation knows what happened.
+Commands are for things where you know exactly what should happen;
+anything that needs judgment ("summarize", "answer the mail") stays with
+the model or a flow.
 
-- **`/flow`** (the first): `/flow` lists the project's flows to pick from;
-  `/flow write_invoice` opens its typed start form in the chat;
-  `/flow write_invoice client=miller amount=120` starts it right away if
-  the values pass the form. The run appears as a line with a link; its
-  result comes back as a session note when it ends (the mechanism of
-  Rufus's `start_flow`).
-- More to come, each its own small item when needed (candidates: running a
-  task, switching the agent, attaching knowledge, starting a new session).
-- Shared: a command palette in the input (typing `/` lists the commands),
-  the same validation as the API, the docs in the chat's help.
+**Shared, built with the first command:**
+
+- A command palette: typing `/` lists the commands with a short help;
+  names are completed (flows, agents, tasks, skills, triggers).
+- A command calls the same API as the UI's buttons: one logic, the same
+  validation and rules.
+- Results appear in the chat and go to the model as a session note
+  (Rufus knows that you just rebuilt the index or stored a fact).
+- Destructive commands (`/rebuild`, `/forget`) ask first.
+
+**The commands** (suggested order in bold; each a small item of its own):
+
+| Area | Command | What it does |
+|---|---|---|
+| Flows | **`/flow`** | `/flow` lists the flows; `/flow write_invoice` opens its typed start form in the chat; `/flow write_invoice client=miller amount=120` starts it right away if the values pass. The run appears as a line with a link; its result comes back as a session note when it ends (the mechanism of Rufus's `start_flow`) |
+| Session | **`/new`** | A new session with the same agent |
+| Knowledge | **`/search question`** | The Knowledge search without a model: hits with source chips; to see whether something is found at all before asking the model |
+| Knowledge | **`/reindex [folder]`**, **`/rebuild`** | Update the index (new and changed files) or rebuild it completely (asks first); progress as a line in the chat |
+| Memory | **`/remember key: value`**, **`/memory`**, `/forget key` | Store a fact, list all facts, forget one (asks first): the memory tools, exactly as typed |
+| Tools | **`/tool name args`** | Calls a tool without a model, e.g. `/tool websearch Ollama 0.12`, `/tool get_current_datetime`: to test tools and settings (IMAP, API keys); tools that need approval still show their approval card |
+| System | **`/help [question]`** | Lists the commands; with a question it answers from the docs (built-in skill `vaf_help`), the only command that uses a model |
+| Session | `/find text` | Searches earlier turns of this session (like `session_history_search`) |
+| Session | `/export` | Downloads the chat as Markdown, tool calls on request |
+| Session | `/rename name` | Renames the session (to find it in the session manager) |
+| Agents | `/agent name` | Switches the agent in the Workbench |
+| Tasks | `/task name [key=value …]` | Loads a task as prompt (today a picker), with values starts it at once |
+| Skills | `/skill name` | Loads a skill into the conversation for sure instead of hoping the model does (small local models) |
+| Agents | `/think off\|medium\|high` | Thinking for the next answer |
+| Flows | `/runs` | The latest runs of this session or project, with status and link |
+| Triggers | `/triggers [flow]`, `/fire flow trigger` | The triggers with on/off; a test fire like ⚡ in the Flows view |
+| System | `/status` | Ollama, models, turns running and queued (job places), triggers on: the dashboard in one line |
+| Files | `/files` | Opens the file browser |
 
 ### E. Code review and tests
 

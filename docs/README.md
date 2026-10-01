@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-01**
+- Roadmap D5 *Chat commands*: the planned commands with their order
+  (`/flow`, `/new`, `/search`, `/reindex`/`/rebuild`, `/remember`/`/memory`,
+  `/tool`, `/help` first).
 - Knowledge triggers: `knowledge: contracts` in a flow's `triggers:` starts
   it for every new or changed document of that knowledge folder once it is
   indexed (a rebuild of the index starts nothing). Chat commands (`/flow`
