@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-01**
+- Watch triggers: `watch:` in a flow's `triggers:` calls a read-only tool
+  every so often and starts the flow when a condition becomes true, a new
+  item appears or the result changed (stock levels, web pages, feeds,
+  table rows). Tools now say whether they are read-only (tool reference).
+  A faulty trigger no longer blocks the flow's other runs.
 - Mail triggers: `mail: VAF/Invoices` in a flow's `triggers:` starts a run
   for every new mail in that folder (optionally narrowed by an IMAP
   `search`): sender, subject, text and attachments as inputs, the

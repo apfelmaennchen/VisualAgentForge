@@ -18,7 +18,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 
 DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another folder), newest first: ID, date, sender, subject, attachment hint. With include_body=true it also returns the text of each email (shortened). Reading does not mark emails as seen.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}; body only with include_body
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}; body only with include_body · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ Deletes emails (a list of IDs, up to 50): moves them to the trash folder if the 
 
 Lists the mail folders on the IMAP server. Only needed for folders other than INBOX or when another tool reports that a folder does not exist.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {folders: [{name, special}]}, special e.g. 'Trash' or ''
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {folders: [{name, special}]}, special e.g. 'Trash' or '' · **Read-only:** usable in watch triggers
 
 No parameters.
 
@@ -113,7 +113,7 @@ Sends an email to one or more recipients, as plain text or HTML, optionally with
 
 Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call).
 
-**Data in flows:** {rows: [{'_row': n, column: value, ...}], total_rows, file, note}; up to 100 rows (or 'rows'), empty cells ""
+**Data in flows:** {rows: [{'_row': n, column: value, ...}], total_rows, file, note}; up to 100 rows (or 'rows'), empty cells "" · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -182,7 +182,7 @@ Changes one cell of a table file (row number from analyze_tabular_file, column n
 
 Returns the rows of a table file whose column matches a value: 'exact' (ignoring case), 'contains' or 'fuzzy' (similar spelling).
 
-**Data in flows:** {rows: [{'_row': n, column: value, ...}], matches}; up to 100 rows
+**Data in flows:** {rows: [{'_row': n, column: value, ...}], matches}; up to 100 rows · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -224,6 +224,8 @@ Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into th
 
 Reads a PDF file from the session's work folder or the knowledge folder. Without 'pages' it returns an overview (page count, title, author) and the first pages; with 'pages' it returns those pages (max. 10 per call). Pages come as Markdown: headings as #, tables as Markdown tables.
 
+**Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name (e.g. 'offer.pdf') or path relative to the work or knowledge folder. |
@@ -247,6 +249,8 @@ Renders a document with Typst into the session's work folder: PDF, SVG or PNG (t
 
 Extracts the text from an image file (.png, .jpg, .jpeg, .bmp, .webp) in the session's work folder or the knowledge folder, e.g. screenshots, scanned documents or receipts. Returns only the recognised text, not a description of the picture.
 
+**Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | Image file name (e.g. 'receipt.png') or path relative to the work or knowledge folder. |
@@ -257,6 +261,8 @@ Extracts the text from an image file (.png, .jpg, .jpeg, .bmp, .webp) in the ses
 
 Lists the folders of the project's knowledge base. Use it before searching to pass a precise 'sub_path' to knowledge_search.
 
+**Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `max_depth` | integer |  | `2` | Folder depth to show (1-5) |
@@ -265,7 +271,7 @@ Lists the folders of the project's knowledge base. Use it before searching to pa
 
 Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, language, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Keywords are only found in the language they are written in: when the knowledge base has documents in several languages (the result says which), put the question in each of them into 'alternatives', e.g. query 'EVA duration', alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words.
 
-**Data in flows:** {hits: [{chunk_id, file, language, section, score, text}]}, text is the whole chunk
+**Data in flows:** {hits: [{chunk_id, file, language, section, score, text}]}, text is the whole chunk · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -278,6 +284,8 @@ Searches the project's knowledge base (hybrid: meaning + keywords). Returns matc
 
 Reads the text around a search hit: the chunk (chunk_id from knowledge_search) with 'before' and 'after' chunks of the same document; 0 and 0 for the chunk alone. To read a whole section or a file part by part: knowledge_file_outline, then knowledge_fetch_chunks.
 
+**Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `chunk_id` | integer | yes |  | Chunk ID of the hit, from knowledge_search |
@@ -288,6 +296,8 @@ Reads the text around a search hit: the chunk (chunk_id from knowledge_search) w
 
 Returns the outline of an indexed knowledge file as JSON: total chunks and its sections (header, first_chunk, last_chunk, chunk_count). With max_chunks also 'windows': reading portions of at most that many chunks, each to read with one knowledge_fetch_chunks call.
 
+**Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | Relative path of the file in knowledge/, e.g. 'contracts/vendor.pdf' |
@@ -296,6 +306,8 @@ Returns the outline of an indexed knowledge file as JSON: total chunks and its s
 ### `knowledge_fetch_chunks`
 
 Reads a section or a reading window of a knowledge file: from first_chunk to last_chunk as knowledge_file_outline gives them, up to 50 chunks, in order, with their headings. For the text around a search hit use knowledge_fetch_context_window.
+
+**Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -308,7 +320,7 @@ Reads a section or a reading window of a knowledge file: from first_chunk to las
 
 Searches the public internet (DuckDuckGo) for current or external information: news, facts, companies, documentation. Returns links with title and snippet; read a page with scrape_website. For the project's own documents use knowledge_search.
 
-**Data in flows:** {results: [{title, url, snippet}]}
+**Data in flows:** {results: [{title, url, snippet}]} · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -319,7 +331,7 @@ Searches the public internet (DuckDuckGo) for current or external information: n
 
 Reads the main text of a web page (http/https) as Markdown, without menus and ads. Use it after websearch to read a result in full.
 
-**Settings:** `ALLOW_PRIVATE_HOSTS`
+**Settings:** `ALLOW_PRIVATE_HOSTS` · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -341,7 +353,7 @@ Finds public LinkedIn profiles by role, company or industry and location (X-ray 
 
 Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns the response (JSON pretty-printed). An API key from the project configuration can be attached by naming its variable; it is only sent to the hosts configured for it. Requests other than GET are approved by a person first.
 
-**Approval:** every method except GET · **Settings:** `<NAME> + <NAME>_HOSTS (API keys)`, `ALLOW_PRIVATE_HOSTS`
+**Approval:** every method except GET · **Settings:** `<NAME> + <NAME>_HOSTS (API keys)`, `ALLOW_PRIVATE_HOSTS` · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -361,7 +373,7 @@ Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns 
 
 Finds the coordinates (latitude/longitude) and address of a place name, address, landmark or POI via OpenStreetMap. Use it before route_planner.
 
-**Data in flows:** {places: [{name, lat, lon, coords, type}]}, coords as 'lat,lon' for route_planner
+**Data in flows:** {places: [{name, lat, lon, coords, type}]}, coords as 'lat,lon' for route_planner · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -373,7 +385,7 @@ Finds the coordinates (latitude/longitude) and address of a place name, address,
 
 Calculates distance, travel time and route segments between two coordinates ('lat,lon', e.g. '53.5511,9.9937') by car (default), bike or on foot. Use geocode_search first to turn place names into coordinates.
 
-**Data in flows:** {distance_km, duration_min, duration ('1 h 5 min'), mode}
+**Data in flows:** {distance_km, duration_min, duration ('1 h 5 min'), mode} · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -388,7 +400,7 @@ Calculates distance, travel time and route segments between two coordinates ('la
 
 Returns the current date, time, weekday, calendar week and time zone. Use it first whenever the answer depends on today's date, e.g. before searching for current or recent news, events or information.
 
-**Data in flows:** {date, time, weekday, weekday_number (1 = Monday), week, year, month, day, time_zone, tomorrow, saturday, sunday}; dates as YYYY-MM-DD, saturday/sunday the coming weekend
+**Data in flows:** {date, time, weekday, weekday_number (1 = Monday), week, year, month, day, time_zone, tomorrow, saturday, sunday}; dates as YYYY-MM-DD, saturday/sunday the coming weekend · **Read-only:** usable in watch triggers
 
 No parameters.
 
@@ -398,6 +410,8 @@ Evaluates a math expression exactly. Use it for every calculation instead of men
 Rules: one Python-style expression; '.' for decimals (16.5, not 16,5); operators + - * / // % and ** for powers; no units, text or assignments.
 Functions: round(x, digits), sqrt, abs, min, max, sum, log, log10, exp, sin, cos, tan, ceil, floor; constants pi, e.
 Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1, 2)'
+
+**Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -438,6 +452,8 @@ Remembers a fact under a short key, for all later conversations too (the user's 
 
 Reads remembered facts by their keys (your private value first, then the shared one): one key, or several at once, e.g. ["user_name", "user_interests"]. Pick the keys that matter from memory_list_keys.
 
+**Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `key` | list of text or text | yes |  | Key of the fact, or a list of up to 20 keys |
@@ -445,6 +461,8 @@ Reads remembered facts by their keys (your private value first, then the shared 
 ### `memory_list_keys`
 
 Lists the keys of all facts you can read (shared and your private ones).
+
+**Read-only:** usable in watch triggers
 
 No parameters.
 

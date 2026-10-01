@@ -34,6 +34,7 @@ MAX_WINDOW = 50
         "(header, first_chunk, last_chunk, chunk_count). With max_chunks also 'windows': reading "
         "portions of at most that many chunks, each to read with one knowledge_fetch_chunks call."
     ),
+    read_only=True,
 )
 def knowledge_file_outline(
     _project: ProjectContext,

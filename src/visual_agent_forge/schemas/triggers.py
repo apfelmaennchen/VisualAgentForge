@@ -28,13 +28,17 @@ class TriggerFireInfo(BaseModel):
 class TriggerInfo(BaseModel):
     flow_id: str
     id: str
-    kind: Literal["schedule", "every", "folder", "mail"]
+    kind: Literal["schedule", "every", "folder", "mail", "watch"]
     spec: str = Field(..., description="The cron expression, the interval or the folder as written")
     pattern: list[str] = Field(default_factory=list, description="Folder: the file names it takes")
     move: bool = Field(default=False, description="Folder: files are moved into the run, not copied")
     search: str | None = Field(default=None, description="Mail: the IMAP search that narrows the mails")
-    poll: str | None = Field(default=None, description="Mail: how often it looks, e.g. '2m'")
+    poll: str | None = Field(default=None, description="Mail and watch: how often it looks, e.g. '2m'")
     move_to: str | None = Field(default=None, description="Mail: where a mail goes once its run started")
+    when: str | None = Field(default=None, description="Watch: the condition on the tool's result")
+    last_look: datetime | None = Field(default=None, description="Watch: when the tool was last called")
+    last_value: str | None = Field(default=None, description="Watch: the tool's last result, shortened")
+    last_error: str | None = Field(default=None, description="Folder, mail, watch: the last look's error")
     inputs: dict[str, Any] = Field(default_factory=dict)
     session: str | None = None
     catch_up: Literal["last", "none"] = "last"

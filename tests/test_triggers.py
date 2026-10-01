@@ -389,3 +389,23 @@ def test_next_fires_for_the_dashboard(tmp_path, started, monkeypatch):
 
     fires = asyncio.run(main())
     assert [(f.flow_id, f.trigger_id, f.next_fire) for f in fires] == [("report", "t", T0 + timedelta(minutes=30))]
+
+
+def test_a_faulty_trigger_does_not_block_the_flow(tmp_path):
+    """Trigger problems are errors in the check, but a run by hand (or by
+    another trigger) still starts."""
+    from visual_agent_forge.backend.services.flows.flow_run_manager import FlowRunManager
+    from visual_agent_forge.schemas.flow_runs import FlowRunRequest
+
+    project = make_project(tmp_path)
+    write_flow(project, "report", "  - id: t\n    schedule: '0 25 * * *'\n")
+    config = FlowLoaderService().load_flow_by_id("report", tmp_path)
+    assert any(p.field == "triggers.t.schedule" and p.severity == "error" for p in check_flow(config, project))
+
+    async def start():
+        manager = FlowRunManager()
+        run = await manager.start(project, "report", FlowRunRequest())
+        await manager.wait(run.execution_id)
+        return await manager.get(project, run.execution_id)
+
+    assert asyncio.run(start()).status == FlowRunStatus.COMPLETED

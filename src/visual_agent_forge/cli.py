@@ -380,8 +380,8 @@ async def cmd_triggers_list(args) -> int:
             state = "on " if trigger.enabled else "off"
             spec = f"{trigger.kind} {trigger.spec}"
             nxt = f"next {trigger.next_fire.astimezone():%Y-%m-%d %H:%M}" if trigger.next_fire else ""
-            if trigger.kind in ("folder", "mail") and trigger.enabled:
-                nxt = "watching"  # files and mails, not times
+            if trigger.kind in ("folder", "mail", "watch") and trigger.enabled:
+                nxt = "watching"  # files, mails, results: not times
             last = trigger.recent[0] if trigger.recent else None
             last_text = f"  last: {last.outcome} {last.fired_at.astimezone():%Y-%m-%d %H:%M}" if last else ""
             if last and last.subject:
@@ -411,6 +411,8 @@ async def cmd_triggers_switch(args) -> int:
     nxt = f", next {info.next_fire.astimezone():%Y-%m-%d %H:%M}" if info.next_fire else ""
     if info.kind == "folder" and info.enabled:
         nxt = f", watching {info.spec}/ (files already there are left alone)"
+    if info.kind == "watch" and info.enabled:
+        nxt = f", calling {info.spec} every {info.poll}" + (f" (fires when {info.when})" if info.when else "")
     if info.kind == "mail" and info.enabled:
         nxt = f", checking mail folder '{info.spec}' every {info.poll} (mails already there are left alone)"
     print(f"Trigger '{info.id}' of flow '{args.flow}' is {'on' if info.enabled else 'off'}{nxt}. "

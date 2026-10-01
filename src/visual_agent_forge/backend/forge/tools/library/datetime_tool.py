@@ -26,6 +26,7 @@ from visual_agent_forge.schemas.tools import ToolCategory
         "current or recent news, events or information."
     ),
     data_note='{date, time, weekday, weekday_number (1 = Monday), week, year, month, day, time_zone, tomorrow, saturday, sunday}; dates as YYYY-MM-DD, saturday/sunday the coming weekend',
+    read_only=True,
 )
 def get_current_datetime(_json_output: bool = False) -> str | dict[str, Any]:
     now = datetime.datetime.now().astimezone()

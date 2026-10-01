@@ -60,6 +60,7 @@ def format_duration(seconds: float) -> str:
         "geocode_search first to turn place names into coordinates."
     ),
     data_note="{distance_km, duration_min, duration ('1 h 5 min'), mode}",
+    read_only=True,
 )
 def route_planner(
     origin_coords: Annotated[str, Field(description="Start as 'lat,lon', e.g. '47.7818,9.4797'")],

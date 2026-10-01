@@ -132,6 +132,7 @@ def format_number(value: int | float) -> str:
         "tan, ceil, floor; constants pi, e.\n"
         "Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1, 2)'"
     ),
+    read_only=True,
 )
 def calculator(
     expression: Annotated[str, Field(description="The expression, e.g. 'round(19.99 * 1.19, 2)'")],

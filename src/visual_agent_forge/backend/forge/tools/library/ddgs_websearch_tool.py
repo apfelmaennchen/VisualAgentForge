@@ -29,6 +29,7 @@ MAX_RESULTS = 10
         "a page with scrape_website. For the project's own documents use knowledge_search."
     ),
     data_note="{results: [{title, url, snippet}]}",
+    read_only=True,
 )
 def websearch(
     query: Annotated[str, Field(description="Search terms")],

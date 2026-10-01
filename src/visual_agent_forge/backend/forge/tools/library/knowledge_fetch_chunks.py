@@ -33,6 +33,7 @@ MAX_TOTAL_CHARS = 60_000
         f"as knowledge_file_outline gives them, up to {MAX_CHUNKS} chunks, in order, with their "
         "headings. For the text around a search hit use knowledge_fetch_context_window."
     ),
+    read_only=True,
 )
 def knowledge_fetch_chunks(
     _project: ProjectContext,

@@ -120,6 +120,7 @@ def tool_info(tool: Callable) -> ToolInfo:
         in_flows=in_flows(tool),
         flow_note=getattr(tool, "flow_note", None),
         data_note=getattr(tool, "data_note", None),
+        read_only=getattr(tool, "read_only", False),
         parameters=[ToolParameter(**row) for row in parameters(tool)],
     )
 
@@ -143,6 +144,8 @@ def render_tool(tool: Callable, heading: str = "###") -> str:
         facts.append(f"**Flows:** {flows}")
     if getattr(tool, "data_note", None):
         facts.append(f"**Data in flows:** {tool.data_note}")
+    if getattr(tool, "read_only", False):
+        facts.append("**Read-only:** usable in watch triggers")
     if facts:
         lines += [" · ".join(facts), ""]
     rows = parameters(tool)

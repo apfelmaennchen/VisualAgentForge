@@ -292,7 +292,7 @@ class FlowStep(BaseModel):
 EVERY_UNITS = {"m": 60, "min": 60, "h": 3600, "d": 86400}
 _EVERY = re.compile(r"^\s*(\d+)\s*(m|min|h|d)\s*$")
 _NAME = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
-TRIGGER_KINDS = ("schedule", "every", "folder", "mail")
+TRIGGER_KINDS = ("schedule", "every", "folder", "mail", "watch")
 # What a mail trigger hands its runs; a flow with declared inputs gets the
 # ones it declares
 MAIL_INPUTS = ("email_id", "mail_folder", "sender", "to", "subject", "date", "body", "attachments")
@@ -321,6 +321,38 @@ def folder_path(text: str) -> str:
     if ".." in parts or parts[0] in _HIDDEN_FOLDERS:
         raise ValueError(f"folder: '{text}' leaves the project or is one of VAF's own folders.")
     return "/".join(parts)
+
+
+class WatchSpec(BaseModel):
+    """What a watch trigger looks at: a read-only tool, called every
+    `every`, and when its result starts a run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool: str = Field(..., description="A read-only tool, e.g. generic_api_request, scrape_website, imap_read_emails")
+    args: dict[str, Any] = Field(default_factory=dict, description="The tool's arguments, as in a tool step")
+    every: str = Field(default="15m", description="How often to call it ('15m', at least '1m')")
+    when: str | None = Field(
+        default=None,
+        description="A condition on the result ('data', for lists also 'item'), e.g. 'data.quantity < 10'; "
+        "the flow starts when it becomes true. Without it: when the result changed (or a new item came)",
+    )
+    items: str | None = Field(
+        default=None, description="An expression giving a list, e.g. 'data.entries': a run per new item"
+    )
+    once_per: str | None = Field(
+        default=None,
+        description="What makes an event the same one, e.g. 'item.id' or 'data.version': a run once per "
+        "value (again only after 'when' was false for it)",
+    )
+
+    @model_validator(mode="after")
+    def valid(self) -> WatchSpec:
+        self.tool = self.tool.strip()
+        if not self.tool:
+            raise ValueError("watch.tool: name a read-only tool.")
+        every_seconds(self.every, "watch.every")
+        return self
 
 
 class FlowTrigger(BaseModel):
@@ -374,8 +406,13 @@ class FlowTrigger(BaseModel):
         default=None, description="Mail: move the mail into this folder once its run started, e.g. 'VAF/Done'"
     )
     mark_read: bool = Field(default=False, description="Mail: mark the mail read once its run started")
+    watch: WatchSpec | None = Field(
+        default=None, description="Calls a read-only tool every so often and starts the flow on what it finds"
+    )
     inputs: dict[str, Any] = Field(
-        default_factory=dict, description="Flow inputs of the runs it starts (checked like the start form)"
+        default_factory=dict,
+        description="Flow inputs of the runs it starts (checked like the start form); for a watch "
+        "trigger templates on its result, e.g. '{{ data.id }}' or '{{ item.title }}'",
     )
     session: str | None = Field(
         default=None, pattern=_NAME,
@@ -394,7 +431,7 @@ class FlowTrigger(BaseModel):
         if len(kinds) != 1:
             raise ValueError(
                 "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1'), every (e.g. '15m'), "
-                "folder (e.g. 'inbox/scans') or mail (e.g. 'INBOX')."
+                "folder (e.g. 'inbox/scans'), mail (e.g. 'INBOX') or watch (a tool and a condition)."
             )
         if self.folder:
             self.folder = folder_path(self.folder)
@@ -422,11 +459,15 @@ class FlowTrigger(BaseModel):
     def kind(self) -> str:
         if self.schedule:
             return "schedule"
+        if self.watch:
+            return "watch"
         return "every" if self.every else "folder" if self.folder else "mail"
 
     @property
     def spec(self) -> str:
         """As written: the cron expression, the interval or the folder."""
+        if self.watch:
+            return self.watch.tool
         return self.schedule or self.every or self.folder or self.mail or ""
 
     @property

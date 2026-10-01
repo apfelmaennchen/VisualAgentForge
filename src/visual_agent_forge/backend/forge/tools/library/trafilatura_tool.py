@@ -53,6 +53,7 @@ def fetch_page(url: str, project: ProjectContext | None) -> bytes | None:
         "Reads the main text of a web page (http/https) as Markdown, without menus and "
         "ads. Use it after websearch to read a result in full."
     ),
+    read_only=True,
 )
 def scrape_website(
     _project: ProjectContext,

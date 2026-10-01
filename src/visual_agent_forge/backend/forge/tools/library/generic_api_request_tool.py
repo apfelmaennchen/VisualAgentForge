@@ -75,6 +75,7 @@ def _mask(text: str, secret: str | None) -> str:
     ),
     requires_approval=lambda args: str(args.get("method") or "GET").upper() != "GET",
     approval_note="every method except GET",
+    read_only=True,
 )
 def generic_api_request(
     _project: ProjectContext,

@@ -376,8 +376,9 @@ mail. The consistency check reports an `output` that names an unknown step.
 
 ## Triggers: flows that start themselves
 
-A flow can start on a schedule, for every file dropped into a folder or
-for every new mail, while VAF runs, with the inputs you give it:
+A flow can start on a schedule, for every file dropped into a folder, for
+every new mail, or when a tool it watches finds something, while VAF runs,
+with the inputs you give it:
 
 ```yaml
 triggers:
@@ -393,7 +394,43 @@ triggers:
   - mail: VAF/Invoices        # or a mail folder: a run per new mail
     search: 'FROM "billing@acme.com"'   # optional IMAP search
     move_to: VAF/Done         # optional: where the mail goes once its run started
+  - watch:                    # or a read-only tool, called every so often
+      tool: generic_api_request
+      args: {url: "https://api.example.com/stock/4711"}
+      every: 15m
+      when: "data.quantity < 10"
+    inputs:
+      article: "{{ data.id }}"
 ```
+
+**A watch** covers every "when X happens in Y" that can be read: a stock
+level (`generic_api_request`), a web page that changed (`scrape_website`),
+new mails matching a search (`imap_read_emails`), rows of a table
+(`search_tabular_file_rows`), knowledge hits.
+
+- `tool` must be **read-only** (the [tool reference](../reference/tools.md)
+  marks them) and need no approval with its `args`; the check refuses
+  others. It is called every `every` (default `15m`, at least `1m`); its
+  result is `data` (the data a flow's tool step gets, or its text).
+- **`when`** (optional), a condition like in a flow's `condition` step:
+  the flow starts when it **becomes** true, once; again only after it was
+  false (stock below 10 starts one run, not one every 15 minutes). A
+  condition that already holds when you switch the trigger on starts a run
+  on the first look.
+- **`items`** (optional), an expression giving a list (`data.entries`):
+  a run per **new** item; `item` is the element, `when` can test it.
+- **`once_per`** (optional): what makes two events the same, e.g.
+  `item.id` (new entries) or `data.version` (a new release); default: the
+  item itself, or the condition.
+- **Without `when`**: the flow starts when the result **changed** (or a
+  new item came); the first look after switching on is the baseline.
+- `inputs` take templates on the result: `{{ data.id }}`, `{{ item.title }}`
+  (a single `{{ … }}` keeps its type, a number stays a number).
+- The *Triggers* section shows when it last looked and what the tool
+  returned (or its error). ⚡ *Fire now* calls the tool once and starts a
+  run for the first event, or says what the tool returned when nothing
+  would fire, which is how you find the right `when`.
+- One run after the other; an event waits while the previous run goes on.
 
 **A mail folder** turns a gesture into a command: move a mail into
 *VAF/Invoices* in your mail program, and a run starts with it.
@@ -468,7 +505,9 @@ file in, a run starts with it.
 - **Checked:** the consistency check reports an invalid schedule and
   inputs that do not fit the declared ones. A typo in a trigger's fields
   is an error, not ignored. Quote ids like `on`, `off`, `yes`: YAML reads
-  them as true/false.
+  them as true/false. A faulty trigger does not block the flow: it still
+  runs by hand and by its other triggers; the faulty one's fires fail
+  with the reason.
 - **Where it shows:** the dashboard lists the next times under
   *Scheduled*; every run a trigger started is in *Runs and chats* like
   any other. Changes to the file apply within half a minute.
@@ -476,7 +515,7 @@ file in, a run starts with it.
   planned time in the project database before it starts; a second VAF on
   the same project (or a `vaf` process) sees the record and skips it.
 
-More trigger kinds (a watched value, webhooks, flow events) are planned
+More trigger kinds (webhooks, flow events) are planned
 in the [triggers roadmap](../plans/triggers_roadmap.md).
 
 ## Under the hood
@@ -494,7 +533,10 @@ in the [triggers roadmap](../plans/triggers_roadmap.md).
   folder triggers), `trigger_folder.py` (which files, when ready, into the
   run), `trigger_mail.py` (new mails by UID, the cursor
   `UIDVALIDITY:last UID` in `trigger_states.cursor`, fields and
-  attachments; the IMAP connection of `imap_tool.py`). API: `GET /api/v1/flows/{id}/triggers`,
+  attachments; the IMAP connection of `imap_tool.py`), `trigger_watch.py`
+  (the probe through `ToolExecutor`, `when`/`items`/`once_per` with the
+  flows' sandboxed Jinja; a changed result is claimed by swapping the
+  cursor, its fingerprint). API: `GET /api/v1/flows/{id}/triggers`,
   `PUT …/triggers/{trigger}` (on/off), `POST …/triggers/{trigger}/fire`
   (`schemas/triggers.py`). Tests: `tests/test_triggers.py`.
 - UI: `frontend/components/flow_ui/` — run view (`flow_ui.py`, `step_card.py`,

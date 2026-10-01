@@ -306,6 +306,7 @@ def save_attachments(message: Message, target_dir: Path) -> tuple[list[Path], li
         "INBOX or when another tool reports that a folder does not exist."
     ),
     data_note="{folders: [{name, special}]}, special e.g. 'Trash' or ''",
+    read_only=True,
 )
 def imap_list_folders(_project: ProjectContext, _json_output: bool = False) -> str | dict[str, Any]:
     with imap_connection(_project) as imap:
@@ -331,6 +332,7 @@ def imap_list_folders(_project: ProjectContext, _json_output: bool = False) -> s
         "does not mark emails as seen."
     ),
     data_note="{emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}; body only with include_body",
+    read_only=True,
 )
 def imap_read_emails(
     _project: ProjectContext,

@@ -59,6 +59,13 @@ to). Deleting a session keeps them. What was said in a conversation is in
 its session history instead. (Facts stored per session by earlier
 versions are still read in that session.)
 
+**Read-only tools** only read (mail, tables, PDFs, the knowledge base, the
+web, places, the clock, remembered facts) and change nothing; the tool
+reference marks them. A flow's [watch trigger](flows.md#triggers-flows-that-start-themselves)
+may call only those, unattended. Needing no approval is not the same:
+moving a mail or writing a table needs none either, but changes something.
+`generic_api_request` reads with GET only (anything else needs approval).
+
 Credentials (IMAP, SMTP, API keys) come from the project's `.env`, see
 [configuration](../reference/configuration.md#project-settings). The model
 never sees them.

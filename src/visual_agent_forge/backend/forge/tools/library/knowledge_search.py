@@ -57,6 +57,7 @@ def clamp(value: int | None, low: int, high: int, default: int) -> int:
         "Lists the folders of the project's knowledge base. Use it before searching to "
         "pass a precise 'sub_path' to knowledge_search."
     ),
+    read_only=True,
 )
 def knowledge_list_structure(
     _project: ProjectContext,
@@ -98,6 +99,7 @@ def knowledge_list_structure(
         "alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words."
     ),
     data_note='{hits: [{chunk_id, file, language, section, score, text}]}, text is the whole chunk',
+    read_only=True,
 )
 def knowledge_search(
     _project: ProjectContext,

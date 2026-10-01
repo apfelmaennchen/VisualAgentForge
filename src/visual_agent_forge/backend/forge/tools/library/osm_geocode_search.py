@@ -59,6 +59,7 @@ def country_codes(value: str | None) -> str | None:
         "landmark or POI via OpenStreetMap. Use it before route_planner."
     ),
     data_note="{places: [{name, lat, lon, coords, type}]}, coords as 'lat,lon' for route_planner",
+    read_only=True,
 )
 def geocode_search(
     query: Annotated[str, Field(description="Place, e.g. 'Elbphilharmonie Hamburg' or 'Alexanderplatz Berlin'")],

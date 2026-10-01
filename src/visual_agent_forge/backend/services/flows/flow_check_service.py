@@ -160,6 +160,9 @@ class FlowChecker:
                     trigger_schedule.cron_trigger(trigger.schedule)
                 except ValueError as err:
                     self._add("error", f"Trigger '{trigger.id}': schedule {err}", field_name=f"{where}.schedule")
+            if trigger.watch:
+                self._check_watch(trigger, where)
+                continue
             inputs = dict(trigger.inputs)
             if trigger.folder:
                 if self.flow.inputs and trigger.input not in self.declared:
@@ -193,6 +196,38 @@ class FlowChecker:
                     validate_form_values(self.flow.inputs, inputs, use_defaults=True)
                 except ValueError as err:
                     self._add("error", f"Trigger '{trigger.id}': inputs: {err}", field_name=f"{where}.inputs")
+
+    def _check_watch(self, trigger: Any, where: str) -> None:
+        """The tool may be called unattended, the expressions parse, and the
+        inputs name declared fields (their values come from the look, so
+        their types are checked when it fires)."""
+        from visual_agent_forge.backend.services.flows import trigger_watch
+
+        spec = trigger.watch
+        try:
+            trigger_watch.check_tool(trigger)
+        except ValueError as err:
+            self._add("error", f"Trigger '{trigger.id}': {err}", field_name=f"{where}.watch.tool")
+        for name in ("when", "items", "once_per"):
+            expression = getattr(spec, name)
+            if not expression:
+                continue
+            source = expression.strip().removeprefix("{{").removesuffix("}}")
+            try:
+                _ENV.compile_expression(source)
+            except TemplateSyntaxError as err:
+                self._add("error", f"Trigger '{trigger.id}': watch.{name}: {err}", field_name=f"{where}.watch.{name}")
+        if not self.flow.inputs:
+            return
+        unknown = sorted(set(trigger.inputs) - self.declared)
+        if unknown:
+            self._add("error", f"Trigger '{trigger.id}': inputs: unknown field(s) {', '.join(unknown)}; "
+                      f"declared: {', '.join(sorted(self.declared))}.", field_name=f"{where}.inputs")
+        missing = [f.name for f in self.flow.inputs
+                   if f.required and f.default is None and f.name not in trigger.inputs]
+        if missing:
+            self._add("error", f"Trigger '{trigger.id}': inputs: '{missing[0]}' is required; give it a value "
+                      "or a template like '{{ data.x }}'.", field_name=f"{where}.inputs")
 
     def _add(self, severity: str, message: str, step: FlowStep | None = None,
              path: tuple[int | str, ...] = (), field_name: str | None = None) -> None:

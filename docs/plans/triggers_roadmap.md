@@ -1,6 +1,6 @@
 # Flow Triggers Roadmap
 
-> Status: phases 1–3 done · Last update: 2026-09-30
+> Status: phases 1–4 done · Last update: 2026-09-30
 
 This document plans **triggers**: what starts a flow besides a person
 clicking *Run*. It collects the ideas from the brainstorming of 2026-09-29
@@ -86,13 +86,15 @@ triggers:
   - watch:
       every: 15m
       tool: generic_api_request
-      inputs: {url: "https://api.example.com/stock/4711"}
+      args: {url: "https://api.example.com/stock/4711"}
       when: "data.quantity < 10"
-      once_per: "data.id"
-      flow_inputs:
-        article: "{{ data.id }}"
-        quantity: "{{ data.quantity }}"
+    inputs:
+      article: "{{ data.id }}"
+      quantity: "{{ data.quantity }}"
 ```
+
+(As built in phase 4: the tool's arguments are `args`, the flow's inputs
+the trigger's usual `inputs`, with templates on the result.)
 
 - `tool`: any tool marked read-only (no approval needed); its `_json_output`
   result is `data`. Tools that write are refused by the flow check.
@@ -260,7 +262,7 @@ Found in the review:
 | 1 | APScheduler 3 triggers, `triggers:` field (`schedule`, `every`) + flow check, trigger service, state and log in the DB, switch / Fire now / last fires in the Flows view, next times on the dashboard, `vaf triggers`, catch-up, approvals waiting on the dashboard | ✅ |
 | 2 | `folder`: new files in a project folder (settle time, a run per file one after the other, copied or moved into the run's work folder, files seen in `trigger_seen`, baseline when switched on) — the Automator folder action. Polled every 5 s instead of `watchfiles`: the same on every system and on network drives, and it finds files that came while VAF was off | ✅ |
 | 3 | `mail`: IMAP folder, optional search, a run per new mail (fields as inputs, attachments into the run's work folder), one after the other; new = UID above the cursor (`UIDVALIDITY:last UID`), a recreated folder starts over; `mark_read`, `move_to` once the run started. Polled (`poll`, default 2m); IMAP IDLE and "mail as a command" (parsing the subject) later | ✅ |
-| 4 | `watch`: read-only tool + `when` + `once_per` + `flow_inputs`, list results with watermark | planned |
+| 4 | `watch`: a read-only tool (new `read_only` flag on tools; needing no approval is not enough) every `every`; `when` fires on the edge (false → true, once until false again), `items` + `once_per` a run per new item, without `when` on a changed result (cursor = fingerprint, swapped atomically); inputs as templates on `data`/`item`; Fire now says what the tool returned. Also: trigger problems no longer block the flow's runs | ✅ |
 | 5 | `webhook`: URL per trigger with token, body → inputs mapping, docs for tunnels / reverse proxy | planned |
 | 6 | `flow` events (chaining, error flow), `knowledge` indexed, `/flow` chat command | planned |
 | later | `mqtt`, `calendar`, `idle` / night | open |

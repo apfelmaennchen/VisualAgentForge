@@ -46,6 +46,7 @@ def ollama_tool(
     in_flows: bool = True,
     flow_note: str | None = None,
     data_note: str | None = None,
+    read_only: bool = False,
 ):
     """
     Decorator that converts a Python function into an Ollama-compatible tool.
@@ -63,6 +64,10 @@ def ollama_tool(
     hint the flow check shows as a warning.
     data_note: for tools with a `_json_output` parameter, what their data
     holds in a flow (the reference and the flow editor show it).
+    read_only: the tool only reads (files, mail, the web, the knowledge
+    base) and changes nothing: a watch trigger may call it unattended.
+    Needing no approval is not enough: moving mail or writing a table
+    needs none either.
     """
     def decorator(func: Callable) -> Callable:
         tool_name = name or func.__name__
@@ -146,6 +151,7 @@ def ollama_tool(
         wrapper.in_flows = in_flows
         wrapper.flow_note = flow_note
         wrapper.data_note = data_note
+        wrapper.read_only = read_only
 
         return wrapper
 

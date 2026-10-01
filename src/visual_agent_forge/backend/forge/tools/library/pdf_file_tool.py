@@ -121,6 +121,7 @@ def _open(path: Path) -> pymupdf.Document:
         "first pages; with 'pages' it returns those pages (max. 10 per call). Pages come "
         "as Markdown: headings as #, tables as Markdown tables."
     ),
+    read_only=True,
 )
 def analyze_pdf_file(
     _project: ProjectContext,

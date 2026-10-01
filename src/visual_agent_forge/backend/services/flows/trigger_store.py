@@ -248,3 +248,48 @@ def forget_gone(db_path: str | Path, flow_id: str, trigger_id: str, present: lis
         return count
     finally:
         db.close()
+
+
+# --- watch triggers ------------------------------------------------------------------------------
+
+
+def swap_cursor(db_path: str | Path, flow_id: str, trigger_id: str, old: str | None, new: str) -> bool:
+    """Sets the cursor to `new` if it still is `old`: the process whose
+    update succeeds handles the change, every other one skips it."""
+    db = get_session_by_path(db_path)
+    try:
+        query = db.query(TriggerState).filter(TriggerState.flow_id == flow_id,
+                                              TriggerState.trigger_id == trigger_id)
+        query = query.filter(TriggerState.cursor.is_(None) if old is None else TriggerState.cursor == old)
+        changed = query.update({TriggerState.cursor: new}, synchronize_session=False)
+        db.commit()
+        return changed == 1
+    finally:
+        db.close()
+
+
+def forget_keys(db_path: str | Path, flow_id: str, trigger_id: str, keys: list[str]) -> None:
+    """Events whose condition is false again: they may fire again later."""
+    if not keys:
+        return
+    db = get_session_by_path(db_path)
+    try:
+        db.query(TriggerSeen).filter(TriggerSeen.flow_id == flow_id, TriggerSeen.trigger_id == trigger_id,
+                                     TriggerSeen.key.in_(keys)).delete(synchronize_session=False)
+        db.commit()
+    finally:
+        db.close()
+
+
+def reset(db_path: str | Path, flow_id: str, trigger_id: str) -> None:
+    """Switched on again: no cursor, nothing seen (a new baseline)."""
+    db = get_session_by_path(db_path)
+    try:
+        db.query(TriggerSeen).filter(TriggerSeen.flow_id == flow_id,
+                                     TriggerSeen.trigger_id == trigger_id).delete(synchronize_session=False)
+        row = db.get(TriggerState, (flow_id, trigger_id))
+        if row is not None:
+            row.cursor = None
+        db.commit()
+    finally:
+        db.close()

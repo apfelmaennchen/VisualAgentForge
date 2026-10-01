@@ -90,6 +90,7 @@ def memory_store_fact(
         "one key, or several at once, e.g. [\"user_name\", \"user_interests\"]. Pick the keys "
         "that matter from memory_list_keys."
     ),
+    read_only=True,
 )
 def memory_retrieve_fact(
     _project: ProjectContext,
@@ -138,6 +139,7 @@ def _keys(value: list[str] | str) -> list[str]:
     category=ToolCategory.AGENT,
     name="memory_list_keys",
     description="Lists the keys of all facts you can read (shared and your private ones).",
+    read_only=True,
 )
 def memory_list_keys(
     _project: ProjectContext,

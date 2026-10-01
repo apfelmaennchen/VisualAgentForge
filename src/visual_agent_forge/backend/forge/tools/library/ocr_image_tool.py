@@ -37,6 +37,7 @@ MAX_OUTPUT_CHARS = 20_000
         "documents or receipts. Returns only the recognised text, not a description "
         "of the picture."
     ),
+    read_only=True,
 )
 def ocr_image_file(
     _project: ProjectContext,

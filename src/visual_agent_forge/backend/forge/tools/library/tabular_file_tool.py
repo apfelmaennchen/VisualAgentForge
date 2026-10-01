@@ -305,6 +305,7 @@ def _records(view: pd.DataFrame) -> list[dict[str, Any]]:
         "With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call)."
     ),
     data_note="{rows: [{'_row': n, column: value, ...}], total_rows, file, note}; up to 100 rows (or 'rows'), empty cells \"\"",
+    read_only=True,
 )
 def analyze_tabular_file(
     _project: ProjectContext,
@@ -568,6 +569,7 @@ def batch_update_tabular_rows(
         "(ignoring case), 'contains' or 'fuzzy' (similar spelling)."
     ),
     data_note="{rows: [{'_row': n, column: value, ...}], matches}; up to 100 rows",
+    read_only=True,
 )
 def search_tabular_file_rows(
     _project: ProjectContext,

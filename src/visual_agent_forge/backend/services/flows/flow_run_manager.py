@@ -191,7 +191,10 @@ class FlowRunManager:
                 raise FlowInputInvalid(f"Flow inputs: {exc}") from exc
         if not request.skip_checks:
             problems = await asyncio.to_thread(check_flow, flow_config, project, inputs)
-            errors = [p for p in problems if p.severity == "error"]
+            # A faulty trigger does not block the flow (by hand, other
+            # triggers): its own fires fail on its inputs when they start
+            errors = [p for p in problems
+                      if p.severity == "error" and not (p.field or "").startswith("triggers.")]
             if errors:
                 # Nothing is started: better now than after the first steps
                 # already spent LLM time

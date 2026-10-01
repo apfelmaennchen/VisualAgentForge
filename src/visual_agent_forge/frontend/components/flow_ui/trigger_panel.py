@@ -26,6 +26,8 @@ def when(value: datetime | None) -> str:
 
 
 def describe(info: TriggerInfo) -> str:
+    if info.kind == "watch":
+        return f"watch {info.spec}" + (f" · when {info.when}" if info.when else " · on a change")
     if info.kind == "mail":
         return (f"mail {info.spec}" + (f" · {info.search}" if info.search else "")
                 + (f" → {info.move_to}" if info.move_to else ""))
@@ -39,6 +41,10 @@ def state_text(info: TriggerInfo) -> str:
     """What it does now: 'next: …', 'watching …', 'off'."""
     if not info.enabled:
         return "off"
+    if info.kind == "watch":
+        waiting = f" · {info.waiting} waiting" if info.waiting else ""
+        last = f" · looked {info.last_look.astimezone():%H:%M}" if info.last_look else ""
+        return f"checking every {info.poll}{last}{waiting}"
     if info.kind == "mail":
         waiting = f" · {info.waiting} mail{'s' if info.waiting != 1 else ''} waiting" if info.waiting else ""
         return f"checking '{info.spec}' every {info.poll}{waiting}"
@@ -118,7 +124,8 @@ class TriggerPanel:
                 ui.switch(value=info.enabled, on_change=lambda e, i=info: self._toggle(i, e.value)).props(
                     "dense" + (" disable" if info.problem else "")
                 ).tooltip("Switch on: while VAF runs, the trigger starts the flow "
-                          + {"folder": "for every new file", "mail": "for every new mail"}.get(
+                          + {"folder": "for every new file", "mail": "for every new mail",
+                             "watch": "when its tool finds something"}.get(
                               info.kind, "at its planned times"))
                 with ui.column().classes("gap-0 flex-1 min-w-0"):
                     ui.label(f"{info.id} · {describe(info)}").classes("text-xs font-mono text-slate-800 truncate")
@@ -127,11 +134,18 @@ class TriggerPanel:
                     else:
                         ui.label(state_text(info)).classes(
                             "text-xs " + ("text-slate-600" if info.enabled else "text-slate-400"))
+                    if info.enabled and info.last_error:
+                        ui.label(info.last_error).classes("w-full text-xs text-amber-700 truncate").tooltip(info.last_error)
+                    elif info.enabled and info.last_value:
+                        ui.label(f"last result: {info.last_value}").classes(
+                            "w-full text-[10px] font-mono text-slate-500 truncate").tooltip(info.last_value)
                 ui.button(icon="bolt", on_click=lambda i=info: self._fire(i)).props(
                     "flat round dense size=sm color=primary"
                 ).tooltip("Fire now: a test run with the trigger's inputs, on or off"
                           + {"folder": " (the oldest new file in the folder)",
-                             "mail": " (the newest matching mail; it is not marked or moved)"}.get(info.kind, ""))
+                             "mail": " (the newest matching mail; it is not marked or moved)",
+                             "watch": " (calls the tool now; says what it returned if nothing fires)"}.get(
+                                 info.kind, ""))
             details = []
             if info.inputs:
                 details.append("inputs " + ", ".join(f"{k}={v}" for k, v in info.inputs.items()))

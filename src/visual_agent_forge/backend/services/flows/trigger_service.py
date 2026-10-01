@@ -26,6 +26,11 @@ each new mail starts a run with its fields and attachments, one after the
 other; the trigger remembers the folder's last UID (its cursor), each mail
 is claimed like a file.
 
+A watch trigger calls a read-only tool every `watch.every` and fires on
+what trigger_watch.evaluate finds: new items, a condition that became
+true, a changed result. Events are claimed like files; a changed result
+is claimed by swapping the cursor (its fingerprint).
+
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
@@ -44,7 +49,13 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.flows import flow_run_repository as repo
 from visual_agent_forge.backend.forge.tools.path_resolver import session_dir
-from visual_agent_forge.backend.services.flows import trigger_folder, trigger_mail, trigger_schedule, trigger_store
+from visual_agent_forge.backend.services.flows import (
+    trigger_folder,
+    trigger_mail,
+    trigger_schedule,
+    trigger_store,
+    trigger_watch,
+)
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.backend.services.flows.flow_run_manager import (
     FlowCheckFailed,
@@ -130,7 +141,8 @@ class TriggerService:
         self._projects: dict[str, _ProjectTriggers] = {}
         self._tasks: dict[Key, asyncio.Task] = {}
         self._next: dict[Key, datetime] = {}
-        self._waiting: dict[Key, int] = {}  # folder triggers: files waiting for their turn
+        self._waiting: dict[Key, int] = {}  # folder, mail, watch: events waiting for their turn
+        self._looks: dict[Key, tuple[datetime, str | None, str | None]] = {}  # watch: when, value, error
         self._supervisor: asyncio.Task | None = None
 
     # --- lifecycle --------------------------------------------------------------
@@ -147,6 +159,7 @@ class TriggerService:
         self._tasks.clear()
         self._next.clear()
         self._waiting.clear()
+        self._looks.clear()
         self._projects.clear()
         self._supervisor = None
 
@@ -205,6 +218,7 @@ class TriggerService:
             self._tasks.pop(key).cancel()
             self._next.pop(key, None)
             self._waiting.pop(key, None)
+            self._looks.pop(key, None)
 
     # --- the schedule -------------------------------------------------------------
 
@@ -215,6 +229,9 @@ class TriggerService:
             return
         if trigger.mail:
             await self._watch_mail(key, project, flow_id, trigger)
+            return
+        if trigger.watch:
+            await self._watch_tool(key, project, flow_id, trigger)
             return
         start = now_utc()
         try:
@@ -448,6 +465,126 @@ class TriggerService:
             await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
 
+    # --- watch --------------------------------------------------------------------
+
+    async def _watch_tool(self, key: Key, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        """Calls the tool every `watch.every` and fires what it finds."""
+        assert trigger.watch is not None
+        every = every_seconds(trigger.watch.every, "watch.every")
+        last_error = ""
+        forgotten_at = 0.0
+        while True:
+            try:
+                present = await self._look_watch(key, project, flow_id, trigger)
+                last_error = ""
+                if present is not None and time.monotonic() - forgotten_at > FORGET_EVERY_SECONDS:
+                    # Items that left the list long ago may come back as new
+                    await asyncio.to_thread(trigger_store.forget_gone, project.db_path, flow_id, trigger.id,
+                                            present, now_utc() - timedelta(days=30))
+                    forgotten_at = time.monotonic()
+            except Exception as err:
+                self._looks[key] = (now_utc(), self._looks.get(key, (None, None, None))[1], str(err))
+                if str(err) != last_error:  # once per problem, not every look
+                    logger.error(f"Trigger '{trigger.id}' of flow '{flow_id}' ({project.slug}): {err}")
+                    last_error = str(err)
+            await asyncio.sleep(every)
+
+    async def _look_watch(self, key: Key, project: ProjectContext, flow_id: str,
+                          trigger: FlowTrigger) -> list[str] | None:
+        """One look; returns the keys of an item list (for forgetting gone
+        items), else None."""
+        spec = trigger.watch
+        assert spec is not None
+        data = await asyncio.to_thread(trigger_watch.probe, project, flow_id, trigger)
+        look = trigger_watch.evaluate(trigger, data)
+        self._looks[key] = (now_utc(), trigger_watch.preview(data), None)
+        states = await asyncio.to_thread(trigger_store.states, project.db_path, flow_id)
+        state = states.get((flow_id, trigger.id))
+        cursor = state.cursor if state else None
+
+        if not spec.items and not spec.when and not spec.once_per:
+            # A changed result: claimed by swapping the cursor (its fingerprint)
+            if cursor == look.digest:
+                self._waiting[key] = 0
+                return None
+            if cursor is not None and await self._busy(project, flow_id, trigger):
+                self._waiting[key] = 1  # fires on a later look, if it still differs
+                return None
+            if await asyncio.to_thread(trigger_store.swap_cursor, project.db_path, flow_id, trigger.id,
+                                       cursor, look.digest) and cursor is not None:
+                await self.fire_watch(project, flow_id, trigger, look.candidates[0], claim=False)
+            self._waiting[key] = 0
+            return None
+
+        rearm = [c.key for c in look.candidates if not c.fires]
+        await asyncio.to_thread(trigger_store.forget_keys, project.db_path, flow_id, trigger.id, rearm)
+        firing = list({c.key: c for c in look.candidates if c.fires}.values())
+        if cursor is None:
+            await asyncio.to_thread(trigger_store.set_cursor, project.db_path, flow_id, trigger.id, "looked")
+            if not spec.when:  # without a condition the first look is the baseline
+                await asyncio.to_thread(trigger_store.mark_seen, project.db_path, flow_id, trigger.id,
+                                        [c.key for c in firing])
+                return [c.key for c in look.candidates] if spec.items else None
+        new = await asyncio.to_thread(trigger_store.unseen, project.db_path, flow_id, trigger.id,
+                                      [c.key for c in firing])
+        pending = [c for c in firing if c.key in new]
+        self._waiting[key] = len(pending)
+        for candidate in pending:
+            if await self._busy(project, flow_id, trigger):
+                break  # its turn comes when the previous run ended
+            await self.fire_watch(project, flow_id, trigger, candidate)
+            self._waiting[key] -= 1
+        return [c.key for c in look.candidates] if spec.items else None
+
+    async def fire_watch(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger,
+                         candidate: trigger_watch.Candidate, manual: bool = False,
+                         claim: bool = True) -> TriggerFireInfo | None:
+        """Starts a run for an event; None if another process took it."""
+        if claim and not manual and not await asyncio.to_thread(
+                trigger_store.claim_file, project.db_path, flow_id, trigger.id, candidate.key):
+            return None
+        planned = now_utc()
+        try:
+            inputs = trigger_watch.run_inputs(trigger, candidate.context)
+            outcome, reason, execution_id = await self._start(project, flow_id, trigger.session, inputs)
+        except Exception as err:
+            outcome, reason, execution_id = "failed", str(err) or type(err).__name__, None
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
+                                          planned, manual, candidate.label)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+        if outcome == "started":
+            logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' for {candidate.label!r} "
+                        f"(run {execution_id}, {project.slug}).")
+        else:
+            logger.warning(f"Trigger '{trigger.id}' of flow '{flow_id}' for {candidate.label!r}: {outcome}: {reason}")
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=manual, outcome=outcome,
+                               reason=reason, execution_id=execution_id, subject=candidate.label)
+
+    async def _test_watch(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> TriggerFireInfo:
+        """A test fire: one look now; the first event that would fire
+        starts a run, seen or not. Says what the tool returned otherwise."""
+        reason = await self._busy(project, flow_id, trigger)
+        if not reason:
+            try:
+                data = await asyncio.to_thread(trigger_watch.probe, project, flow_id, trigger)
+                look = trigger_watch.evaluate(trigger, data)
+            except Exception as err:
+                look, reason = None, f"The look failed: {err}"
+            if look is not None:
+                candidate = next((c for c in look.candidates if c.fires), None)
+                if candidate is not None:
+                    info = await self.fire_watch(project, flow_id, trigger, candidate, manual=True)
+                    assert info is not None  # a test fire claims nothing
+                    return info
+                what = "no items" if trigger.watch and trigger.watch.items else "the condition does not hold"
+                reason = f"Nothing to fire: {what}. The tool returned: {trigger_watch.preview(data)}"
+        planned = now_utc()
+        fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
+        if fire_id is not None:
+            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+        return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
+
     # --- firing -------------------------------------------------------------------
 
     async def _start(self, project: ProjectContext, flow_id: str, session: str | None,
@@ -525,6 +662,16 @@ class TriggerService:
                 pattern=trigger.patterns, move=trigger.move,
                 search=trigger.search, poll=trigger.poll if trigger.mail else None, move_to=trigger.move_to,
             )
+            if trigger.watch:
+                key = (project.id, flow_id, trigger.id)
+                info.poll, info.when, info.waiting = trigger.watch.every, trigger.watch.when, self._waiting.get(key, 0)
+                info.last_look, info.last_value, info.last_error = self._looks.get(key, (None, None, None))
+                try:
+                    trigger_watch.check_tool(trigger)
+                except ValueError as err:
+                    info.problem = str(err)
+                result.append(info)
+                continue
             if trigger.mail:
                 info.waiting = self._waiting.get((project.id, flow_id, trigger.id), 0)
                 missing = trigger_mail.missing_settings(project)
@@ -558,6 +705,12 @@ class TriggerService:
             await self._baseline(project, flow_id, trigger)
         if enabled and trigger.mail:
             await self._mail_baseline(project, flow_id, trigger)  # TriggerSetupError: stays off
+        if enabled and trigger.watch:
+            try:
+                trigger_watch.check_tool(trigger)
+            except ValueError as err:
+                raise TriggerSetupError(str(err)) from err
+            await asyncio.to_thread(trigger_store.reset, project.db_path, flow_id, trigger_id)
         await asyncio.to_thread(trigger_store.set_enabled, project.db_path, flow_id, trigger_id, enabled, now_utc())
         logger.info(f"Trigger '{trigger_id}' of flow '{flow_id}' switched {'on' if enabled else 'off'} ({project.slug}).")
         await self.reload(project)
@@ -571,6 +724,8 @@ class TriggerService:
             return await self._next_file(project, flow_id, trigger)
         if trigger.mail:
             return await self._newest_mail(project, flow_id, trigger)
+        if trigger.watch:
+            return await self._test_watch(project, flow_id, trigger)
         planned = now_utc()
         # Its slot is the moment of the click; should the schedule have taken
         # exactly that one, the next microsecond is free

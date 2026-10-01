@@ -31,6 +31,7 @@ MAX_TOTAL_CHARS = 20000
         "'before' and 'after' chunks of the same document; 0 and 0 for the chunk alone. To read a "
         "whole section or a file part by part: knowledge_file_outline, then knowledge_fetch_chunks."
     ),
+    read_only=True,
 )
 def knowledge_fetch_context_window(
     _project: ProjectContext,
