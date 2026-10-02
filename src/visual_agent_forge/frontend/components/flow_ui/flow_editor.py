@@ -46,6 +46,8 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     validate_flow,
 )
 from visual_agent_forge.frontend.components.definition_files import add_button, create_definition
+from visual_agent_forge.frontend.components.flow_ui import trigger_cards
+from visual_agent_forge.frontend.components.flow_ui.trigger_editor_model import is_trigger_problem
 from visual_agent_forge.frontend.components.flow_ui.step_card import (
     TYPE_ICON,
     edit_pencil,
@@ -77,6 +79,10 @@ class FlowEditor:
         self.flows: dict[str, list[str]] = {}
         # tool name -> ToolInfo (summary, parameters, approval)
         self.tools: dict[str, Any] = {}
+        # Sub-folders of knowledge/ (for knowledge triggers)
+        self.knowledge_folders: list[str] = []
+        # trigger index -> (preview label, problems label, trigger id), see trigger_cards
+        self._trigger_headers: dict[int, tuple[Any, Any, str]] = {}
         # task_id -> (input_variables, output_schema fields)
         self._task_info: dict[str, tuple[list[str], list[str]]] = {}
         # Consistency check by the backend (debounced after every change)
@@ -136,6 +142,8 @@ class FlowEditor:
         self.flows = {
             f.id: [field.name for field in f.config.inputs] for f in flows or [] if f.id != self.flow.id
         }
+        status, _ = await self.api_client.knowledge.status()
+        self.knowledge_folders = list(status.folders) if status else []
 
     async def reload_options(self) -> None:
         """Agents or tasks were created/deleted: refresh the selectors."""
@@ -272,6 +280,7 @@ class FlowEditor:
             output.tooltip(FIELD_HINTS["flow_output"])
             with output.add_slot("prepend"):
                 ui.icon("task_alt").classes("text-lg text-slate-500")
+            trigger_cards.render(self)
             self._header_errors = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
 
     def _render_step_list(self, steps: list[Any], parent: StepPath) -> None:
@@ -1024,9 +1033,11 @@ class FlowEditor:
 
     def _problems_for(self, path: StepPath) -> list[tuple[str, str]]:
         """(severity, message) for a step path; () is the flow header."""
-        local = self._report.steps.get(path, []) if path else self._report.header
+        local = self._report.steps.get(path, []) if path else [
+            m for m in self._report.header if not is_trigger_problem(m)]
         items = [("error", m) for m in local]
-        items += [(p.severity, p.message) for p in self._server_problems if tuple(p.step_path) == path]
+        items += [(p.severity, p.message) for p in self._server_problems
+                  if tuple(p.step_path) == path and not (not path and is_trigger_problem(p.field or ""))]
         return items
 
     def _counts(self) -> tuple[int, int]:
@@ -1035,6 +1046,7 @@ class FlowEditor:
         return errors, warnings
 
     def _show_errors(self) -> None:
+        trigger_cards.refresh(self, self._report.header, self._server_problems)
         targets = list(self._error_labels.items())
         if self._header_errors:
             targets.append(((), self._header_errors))

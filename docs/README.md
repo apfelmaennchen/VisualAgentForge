@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-02**
+- Trigger editor: in *Edit* mode a **Triggers** section adds and edits a
+  flow's triggers as cards (fields per kind, cron presets, flow / tool /
+  knowledge-folder pickers, a preview like "Mon–Fri at 08:00", problems on
+  the card). After saving, the run view's Triggers panel shows the new
+  triggers right away.
 - Knowledge search: a chunk with a rare word of the question ("Bodenproben")
   is no longer pushed out by chunks that only share common words with it
   ("wurden", "Erde"); weak full-text hits no longer count in the ranking.

@@ -413,6 +413,25 @@ triggers:
       document: "{{ file.path }}"
 ```
 
+**In the editor** you don't have to write this by hand: *Edit* mode has a
+**Triggers** section below the flow's description. *Add trigger* offers
+the eight kinds; each card shows the fields of its kind, a preview in
+words ("Mon–Fri at 08:00", "every new *.pdf file in inbox/"), and the
+consistency check's messages for that trigger.
+
+- **Pickers** where VAF knows the answer: common schedules next to the
+  cron field, the project's flows for *after*, the read-only tools for a
+  watch, the knowledge folders, the declared flow inputs.
+- **Inputs of its runs:** *Add flow inputs* adds an entry for every
+  declared input the trigger does not set yet. The `{}` menu inserts what
+  the event offers: `data`/`item` for a watch, `body`/`query` for a webhook
+  (and the keys of its example body), `run.…` after another flow,
+  `file.…` for a knowledge document.
+- The card's **id** is optional (default: its kind). The on/off state is
+  kept under the id, so renaming a trigger switches it off.
+- Switching triggers on and off, *Fire now* and the last fires stay in
+  *Run* mode (Triggers panel), which shows a saved trigger right away.
+
 **A knowledge folder** (`knowledge: contracts`, `"."` for the whole
 knowledge base, optionally `pattern: "*.pdf"`) starts a run per document
 once it has been **indexed**, so the flow can already search and read it

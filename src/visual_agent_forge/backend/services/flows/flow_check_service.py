@@ -51,6 +51,9 @@ _ENV = SandboxedEnvironment()
 # steps.<id>[.<field>] and inputs.<name> (also steps['id'] is rare; not covered)
 _STEPS_REF = re.compile(r"\bsteps\.(\w+)(?:\.(\w+))?")
 _INPUTS_REF = re.compile(r"\b(?:inputs|initial_inputs)\.(\w+)")
+# What a trigger's input templates can refer to, for the hint of a missing input
+TEMPLATE_EXAMPLE = {"watch": "{{ data.x }}", "webhook": "{{ body.x }}", "after": "{{ run.output }}",
+                    "knowledge": "{{ file.path }}"}
 _BUILTIN_NAMES = {"steps", "inputs", "initial_inputs", "loop", "range", "dict", "lipsum", "cycler", "joiner", "namespace"}
 
 
@@ -283,8 +286,9 @@ class FlowChecker:
         missing = [f.name for f in self.flow.inputs
                    if f.required and f.default is None and f.name not in trigger.inputs]
         if missing:
+            example = TEMPLATE_EXAMPLE.get(trigger.kind, "{{ data.x }}")
             self._add("error", f"Trigger '{trigger.id}': inputs: '{missing[0]}' is required; give it a value "
-                      "or a template like '{{ data.x }}'.", field_name=f"{where}.inputs")
+                      f"or a template like '{example}'.", field_name=f"{where}.inputs")
 
     def _add(self, severity: str, message: str, step: FlowStep | None = None,
              path: tuple[int | str, ...] = (), field_name: str | None = None) -> None:

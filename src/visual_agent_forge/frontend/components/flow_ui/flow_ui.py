@@ -921,6 +921,9 @@ class FlowUI:
             if self.editor and self.flow_id in self.flows:
                 self.editor.flow = self.flows[self.flow_id]
             self._build_flow()
+            # Triggers may have been added, renamed or removed
+            info = self.flows.get(self.flow_id) if self.flow_id else None
+            await self.triggers.load(self.flow_id, bool(info and info.config.triggers))
             self._dirty = True
 
     async def _on_refresh(self) -> None:
