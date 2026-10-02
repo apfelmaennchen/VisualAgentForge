@@ -59,7 +59,7 @@ def knowledge(workbench, monkeypatch):
         chunk = ChunkModel(file_path=path, chunk_index=index, header_path="Intro", content=content)
         db.add(chunk)
         db.flush()
-        conn.execute(text("INSERT INTO chunks_fts (rowid, content, file_path, header_path) VALUES (:i, :c, :f, 'Intro')"),
+        conn.execute(text("INSERT INTO chunks_tri (rowid, content, file_path) VALUES (:i, :c, :f)"),
                      {"i": chunk.id, "c": content, "f": path})
         conn.execute(text("INSERT INTO vec_chunks (chunk_id, embedding, file_path) VALUES (:i, vec_int8(:e), :f)"),
                      {"i": chunk.id, "e": vector_index.encode(one_hot(position)), "f": path})
@@ -180,10 +180,12 @@ from visual_agent_forge.backend.services.knowledge.knowledge_service import buil
 @pytest.mark.parametrize(
     "query, expected",
     [
-        ("What are the payment terms?", '"payment"* OR "terms"*'),
-        ("Wie hoch ist die Gebühr für Mahnungen?", '"hoch"* OR "gebühr"* OR "mahnungen"*'),
-        ('fee "; DROP TABLE chunks; --', '"fee"* OR "drop"* OR "table"* OR "chunks"*'),
-        ("invoice 2026 invoice", '"invoice"* OR "2026"*'),
+        ("What are the payment terms?", '"payment" OR "terms"'),
+        ("Wie hoch ist die Gebühr für Mahnungen?", '"hoch" OR "gebühr" OR "mahnungen"'),
+        ('fee "; DROP TABLE chunks; --', '"fee" OR "drop" OR "table" OR "chunks"'),
+        ("invoice 2026 invoice", '"invoice" OR "2026"'),
+        ("Wie viele Kilo Proben brachte Apollo 11 mit?", '"viele" OR "kilo" OR "proben" OR "brachte" OR "apollo"'),
+        ("kg 11", None),
         ("the and of", None),
         ("   ", None),
     ],
@@ -224,7 +226,7 @@ def test_a_rare_word_beats_chunks_that_only_share_common_words(workbench, monkey
         chunk = ChunkModel(file_path=path, chunk_index=position, header_path="", content=content)
         db.add(chunk)
         db.flush()
-        conn.execute(text("INSERT INTO chunks_fts (rowid, content, file_path, header_path) VALUES (:i, :c, :f, '')"),
+        conn.execute(text("INSERT INTO chunks_tri (rowid, content, file_path) VALUES (:i, :c, :f)"),
                      {"i": chunk.id, "c": content, "f": path})
         conn.execute(text("INSERT INTO vec_chunks (chunk_id, embedding, file_path) VALUES (:i, vec_int8(:e), :f)"),
                      {"i": chunk.id, "e": vector_index.encode(one_hot(position)), "f": path})
@@ -237,6 +239,41 @@ def test_a_rare_word_beats_chunks_that_only_share_common_words(workbench, monkey
         db.close()
     assert answer in [hit["content"] for hit in hits[:2]], hits
     assert all(hit["rank_fts"] is None for hit in hits if hit["file_path"] == "momo.md")
+
+
+def test_a_word_finds_the_compounds_ending_in_it(workbench, monkeypatch):
+    """Word tokens only match word beginnings: "Proben" never found
+    "Bodenproben". The full-text table holds substrings (trigrams)."""
+    texts = [f"Momo sah zur Erde, Kapitel {i}." for i in range(8)] + [
+        "Außerdem wurden Bodenproben entnommen und 21,6 kg Gestein gesammelt."]
+    db = get_session_by_path(workbench.project.db_path)
+    vector_index.reset(db, settings.DEFAULT_EMBEDDINGS_MODEL, DIM)
+    conn = db.connection()
+    for position, content in enumerate(texts):
+        path = "apollo.pdf" if "Boden" in content else "momo.md"
+        chunk = ChunkModel(file_path=path, chunk_index=position, header_path="", content=content)
+        db.add(chunk)
+        db.flush()
+        conn.execute(text("INSERT INTO chunks_tri (rowid, content, file_path) VALUES (:i, :c, :f)"),
+                     {"i": chunk.id, "c": content, "f": path})
+        conn.execute(text("INSERT INTO vec_chunks (chunk_id, embedding, file_path) VALUES (:i, vec_int8(:e), :f)"),
+                     {"i": chunk.id, "e": vector_index.encode(one_hot(position)), "f": path})
+    db.commit()
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: one_hot(0))  # nearest: the novel
+    try:
+        hits = knowledge_service.search_hybrid(db, "Wie viele Kilo Proben brachte Apollo 11 mit?", limit=3)
+        in_folder = knowledge_service.search_hybrid(db, "Proben", sub_path="momo.md/", limit=3)
+    finally:
+        db.close()
+    assert hits[0]["content"] == texts[-1] and hits[0]["rank_fts"] == 1, hits
+    assert all(hit["rank_fts"] is None for hit in in_folder)  # the folder filter applies to it too
+
+
+def test_search_queries_get_the_models_instruction():
+    assert embeddings.query_text("Apollo?", "qwen3-embedding:4b").startswith("Instruct: ")
+    assert embeddings.query_text("Apollo?", "qwen3-embedding:4b").endswith("\nQuery: Apollo?")
+    assert embeddings.query_text("Apollo?", "mxbai-embed-large").endswith("passages: Apollo?")
+    assert embeddings.query_text("Apollo?", "bge-m3") == "Apollo?"
 
 
 def test_query_without_significant_words_uses_the_vector_side_only(knowledge):

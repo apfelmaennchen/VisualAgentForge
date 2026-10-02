@@ -41,7 +41,12 @@ def stream_events(tmp_path, *events, monkeypatch=None):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
             async def publish():
-                await asyncio.sleep(0.2)
+                # Publish once the stream listens: a fixed pause lost the
+                # event when opening the project database took longer
+                for _ in range(500):
+                    if broadcaster._subscribers.get("job-x"):
+                        break
+                    await asyncio.sleep(0.02)
                 for event in events:
                     await broadcaster.publish("job-x", event)
 

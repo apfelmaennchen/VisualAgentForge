@@ -52,19 +52,24 @@ def query_terms(query: str) -> list[str]:
     return terms
 
 
-def build_fts_query(query: str) -> str | None:
-    """FTS5 query for a natural-language question: the significant words,
-    each as a quoted prefix term, combined with OR (BM25 ranks chunks that
-    contain more and rarer words higher). None if nothing is left.
+MIN_TERM = 3  # trigrams: shorter words ("kg", "11") cannot be searched
 
-    The whole question as one phrase (the old behaviour) almost never
-    matched, so the full-text half of the hybrid search contributed nothing.
-    """
-    terms = query_terms(query)
-    if not terms:
-        return None
+
+def build_fts_query(query: str) -> str | None:
+    """Full-text query for a natural-language question: its significant
+    words of three or more letters, combined with OR (BM25 ranks chunks
+    that contain more and rarer words higher). The table holds substrings
+    (trigrams), so a word matches anywhere in a word: "Proben" finds
+    "Bodenproben", "Gestein" "Mondgestein", "probe" "Proben". None if
+    nothing is left.
+
+    The whole question as one phrase (the first version) almost never
+    matched. A word table (whole words and word beginnings) came before
+    the substrings: it missed compounds, and its prefixes ("apollo*")
+    matched every chunk of a document and crowded out the answer."""
+    terms = [t for t in query_terms(query) if len(t) >= MIN_TERM]
     # Words only contain \w characters, so quoting makes them plain terms
-    return " OR ".join(f'"{term}"*' for term in terms)
+    return " OR ".join(f'"{term}"' for term in terms) or None
 
 
 def normalize_sub_path(sub_path: str) -> str:
@@ -91,7 +96,7 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
     """Performs pre-filtered hybrid search (Vector + FTS5) using Reciprocal Rank Fusion (RRF)."""
     if vector_index.is_empty(db):
         return []
-    embedding = embeddings.embed_one(query)
+    embedding = embeddings.embed_query(query)
     problem = vector_index.mismatch(db, settings.DEFAULT_EMBEDDINGS_MODEL, len(embedding))
     if problem:
         raise ValueError(f"{problem}. {vector_index.REBUILD_HINT}")
@@ -110,15 +115,15 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
         # ORDER BY before LIMIT: keep the best matches, not arbitrary ones.
         # FTS5's rank is BM25 negated (lower is better): keep what scores at
         # least FTS_MIN_SHARE of the best (see there).
-        fts_select = f"""
+        fts_select = """
             SELECT chunk_id, ROW_NUMBER() OVER (ORDER BY score) as rank_fts
             FROM fts_raw
             WHERE score <= (SELECT MIN(score) FROM fts_raw) * :fts_min_share"""
         fts_raw = f"""
         fts_raw AS (
             SELECT rowid as chunk_id, rank as score
-            FROM chunks_fts
-            WHERE chunks_fts MATCH :query_fts
+            FROM chunks_tri
+            WHERE chunks_tri MATCH :query_fts
               {path_condition_fts}
             ORDER BY rank
             LIMIT :k_search

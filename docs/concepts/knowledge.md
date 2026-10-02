@@ -163,6 +163,17 @@ name them).
   a fifth of the best hit's BM25 score are left out: chunks of a novel that
   merely share "wurden" and "Erde" with the question would otherwise push
   out the one chunk that contains the rare word asked for ("Bodenproben").
+- **The keyword side** searches substrings (trigrams) of the question's
+  words of three or more letters, so a word also finds the **compounds**
+  ending in it: "Proben" finds "Bodenproben", "Gestein" "Mondgestein",
+  "probe" "Proben". Shorter words ("kg", "11") are left to the meaning
+  side. A word index (whole words and word beginnings) came before: it
+  missed compounds, and "apollo*" matched every chunk of the Apollo
+  document and crowded out the answer.
+- **The meaning side** embeds the question with the instruction the
+  embeddings model was trained with for search queries (Qwen3-Embedding:
+  "Instruct: … Query: …"; also mxbai-embed-large and
+  snowflake-arctic-embed); documents are embedded as they are.
 - Agents use five tools, each for one purpose: `knowledge_list_structure`
   (folders), `knowledge_search` (where is something), `knowledge_fetch_context_window`
   (the text around a hit; 0/0 for the chunk alone), `knowledge_file_outline`
@@ -190,7 +201,9 @@ Settings: [configuration](../reference/configuration.md#app-settings).
   nothing changes while an indexing run is on (409). View:
   `frontend/components/knowledge_ui.py`.
 - Storage, in the project database (`.forge/db/forge.db`): `chunks`, the
-  full-text table `chunks_fts`, the vector table `vec_chunks` (sqlite-vec,
+  full-text table `chunks_tri` (substrings, trigrams; created and filled
+  from `chunks` when an older database is opened, which also drops the
+  old word table `chunks_fts`), the vector table `vec_chunks` (sqlite-vec,
   int8) and `knowledge_files` (per file: size and modification time at
   indexing, number of chunks, error) to find changed files.
 - An indexing run belongs to the process that started it; the view shows

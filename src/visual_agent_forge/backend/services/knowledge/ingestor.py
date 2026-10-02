@@ -70,7 +70,7 @@ def delete_chunks(db: Session, rel_path: str) -> int:
     params = [{"id": cid} for cid in ids]
     conn = db.connection()
     conn.execute(text("DELETE FROM vec_chunks WHERE chunk_id = :id"), params)
-    conn.execute(text("DELETE FROM chunks_fts WHERE rowid = :id"), params)
+    conn.execute(text("DELETE FROM chunks_tri WHERE rowid = :id"), params)
     return len(ids)
 
 
@@ -252,11 +252,8 @@ class KnowledgeIngestor:
                 self.db.flush()  # assigns new_chunk.id
 
                 conn.execute(
-                    text(
-                        "INSERT INTO chunks_fts (rowid, content, file_path, header_path) "
-                        "VALUES (:id, :content, :file_path, :header_path)"
-                    ),
-                    {"id": new_chunk.id, "content": content, "file_path": rel_path, "header_path": header_path},
+                    text("INSERT INTO chunks_tri (rowid, content, file_path) VALUES (:id, :content, :file_path)"),
+                    {"id": new_chunk.id, "content": content, "file_path": rel_path},
                 )
 
                 # Vector index (file_path as auxiliary column for pre-filtering)

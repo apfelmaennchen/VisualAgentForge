@@ -71,14 +71,15 @@ def init_virtual_tables(db_session: Session) -> None:
     the embeddings model's vectors (knowledge/vector_index.py)."""
     conn = db_session.connection()
 
-    # Full-Text Search Table
-    conn.execute(
-        text("""
-        CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
-            content, file_path, header_path, content_rowid=id
-        )
-    """)
-    )
+    # Full text as substrings (trigrams): a word of the question also finds
+    # the compounds that end in it ("Proben" -> "Bodenproben"), which word
+    # tokens never do. Filled from the chunks when it is new, so an index
+    # from before needs no rebuild; the word table it replaces goes.
+    exists = conn.execute(text("SELECT 1 FROM sqlite_master WHERE name = 'chunks_tri'")).first()
+    if not exists:
+        conn.execute(text("CREATE VIRTUAL TABLE chunks_tri USING fts5(content, file_path UNINDEXED, tokenize='trigram')"))
+        conn.execute(text("INSERT INTO chunks_tri (rowid, content, file_path) SELECT id, content, file_path FROM chunks"))
+    conn.execute(text("DROP TABLE IF EXISTS chunks_fts"))
 
 
 def create_vector_table(conn: Any, dim: int) -> None:

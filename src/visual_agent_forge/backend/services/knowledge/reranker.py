@@ -55,8 +55,8 @@ INSTRUCTIONS = (
 
 def excerpt(text: str, terms: list[str], size: int = PASSAGE_CHARS) -> str:
     """`size` characters of a passage: its start, or for a longer one the
-    window with the most of the question's words (prefix match, as the
-    full-text search). A chunk can be twice as long, and the sentence that
+    window with the most of the question's words (anywhere in a word, as
+    the full-text search). A chunk can be twice as long, and the sentence that
     answers the question is often not at its start: the model must see it.
     The window with the most different words wins, then the most matches;
     a tie keeps the earliest."""
@@ -64,7 +64,7 @@ def excerpt(text: str, terms: list[str], size: int = PASSAGE_CHARS) -> str:
         return text
     lowered = text.lower()
     found = [(m.start(), term) for term in terms
-             for m in re.finditer(r"(?<!\w)" + re.escape(term), lowered)]
+             for m in re.finditer(re.escape(term), lowered)]
     best, best_score = 0, (0, 0)
     for start in range(0, len(text) - size + STEP_CHARS, STEP_CHARS):
         inside = [term for at, term in found if start <= at < start + size - len(term)]

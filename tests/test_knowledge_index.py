@@ -94,7 +94,7 @@ def index_rows(project, path):
         conn = db.connection()
         return (
             db.query(ChunkModel).filter(ChunkModel.file_path == path).count(),
-            conn.execute(text("SELECT count(*) FROM chunks_fts WHERE file_path = :p"), {"p": path}).scalar(),
+            conn.execute(text("SELECT count(*) FROM chunks_tri WHERE file_path = :p"), {"p": path}).scalar(),
             conn.execute(text("SELECT count(*) FROM vec_chunks WHERE file_path = :p"), {"p": path}).scalar(),
         )
     finally:
@@ -672,3 +672,28 @@ def test_opendocument_spreadsheets_and_presentations(project):
                       "\n\n# Slide 2\n\nQuestions?")
     result = ingest(project)
     assert result.errors == [] and result.indexed == 4
+
+
+def test_an_older_index_gets_its_substring_table_from_the_chunks(tmp_path):
+    """Databases from before the substring table: it is created and filled
+    when the database is opened (no rebuild needed), the word table goes."""
+    import sqlite3
+
+    from visual_agent_forge.backend.core import database
+
+    db_path = tmp_path / "old.db"
+    get_session_by_path(db_path).close()
+    database._engine_cache.pop(str(db_path))[0].dispose()
+    with sqlite3.connect(db_path) as con:
+        con.execute("DROP TABLE chunks_tri")
+        con.execute("CREATE VIRTUAL TABLE chunks_fts USING fts5(content, file_path, header_path)")
+        con.execute("INSERT INTO chunks (id, file_path, chunk_index, header_path, content) "
+                    "VALUES (7, 'apollo.pdf', 0, '', 'Bodenproben entnommen')")
+    db = get_session_by_path(db_path)
+    try:
+        rows = db.connection().execute(text(
+            "SELECT rowid, file_path FROM chunks_tri WHERE chunks_tri MATCH '\"proben\"'")).all()
+        tables = {r[0] for r in db.connection().execute(text("SELECT name FROM sqlite_master"))}
+    finally:
+        db.close()
+    assert [tuple(r) for r in rows] == [(7, "apollo.pdf")] and "chunks_fts" not in tables

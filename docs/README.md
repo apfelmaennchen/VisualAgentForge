@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-02**
+- Knowledge search: the full-text side searches substrings, so a word of
+  the question also finds the compounds ending in it ("Proben" →
+  "Bodenproben"); words under three letters ("kg") are no longer searched
+  as keywords. The new table is filled from the existing index when the
+  project is opened (no rebuild). Questions are embedded with the search
+  instruction of Qwen3-Embedding (and mxbai/snowflake models).
 - Trigger editor: in *Edit* mode a **Triggers** section adds and edits a
   flow's triggers as cards (fields per kind, cron presets, flow / tool /
   knowledge-folder pickers, a preview like "Mon–Fri at 08:00", problems on
