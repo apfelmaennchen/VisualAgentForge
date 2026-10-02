@@ -14,8 +14,8 @@ inputs:
   - name: portion
     type: number
     label: Chunks per part
-    description: About 400 tokens each; 12 suits a 12B model with a 32k context
-    default: 12
+    description: About 260 tokens each; 18 suits a 12B model with a 32k context
+    default: 18
 output: report
 steps:
   # 1. A tool step, no model: the document's sections, planned as reading

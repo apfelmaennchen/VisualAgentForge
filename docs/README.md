@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-02**
+- Knowledge chunks are smaller by default: about 260 tokens, at most 320
+  (was 400/500), so a fact is found by meaning too, not only by keywords.
+  Existing indexes keep their chunks until a **Rebuild**. The example flow
+  *Summarize a document* reads 18 chunks per part (was 12).
 - Knowledge search: the full-text side searches substrings, so a word of
   the question also finds the compounds ending in it ("Proben" →
   "Bodenproben"); words under three letters ("kg") are no longer searched

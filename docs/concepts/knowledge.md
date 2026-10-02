@@ -122,8 +122,9 @@ name them).
   their sections. Your own Markdown and text files stay as they are.
   After an update, **Rebuild** once to clean documents indexed before.
 - **Chunking:** a Markdown-aware chunker splits it at headings, tables and
-  paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (400,
-  never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 500) and keeps the
+  paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (260,
+  never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 320; smaller chunks keep
+  one topic per vector, so a fact is also found by meaning) and keeps the
   heading path of each piece ("Contract › Payment"). A table too large
   for one chunk is split into pieces that each repeat its header row.
   Sizes are estimated from the text length (about 4 characters per
