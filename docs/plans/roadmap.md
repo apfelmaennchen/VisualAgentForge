@@ -108,6 +108,11 @@ Follow-ups:
 2. ✅ Knowledge search quality: the full-text part searched the whole query
    as one phrase and kept arbitrary matches; now significant words (OR,
    BM25), best matches first, a larger candidate pool for RRF.
+   Later (2026-10-02): weak keyword hits cut, substring (trigram) full
+   text for compounds, the embeddings' query instruction, 260/320-token
+   chunks, and ✅ `vaf knowledge eval` to measure the search with known
+   questions (next: a set of questions over more documents, then decide
+   whether Rerank becomes the default and whether agents rerank too).
 3. Verify the OSM tools against the live services (Nominatim, FOSSGIS
    routing); the sandbox could not reach them.
 4. ✅ Approval gate for sensitive tools: `@ollama_tool(requires_approval=...)`,

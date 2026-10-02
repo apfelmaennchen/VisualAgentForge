@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-02**
+- `vaf knowledge eval` measures the knowledge search with questions whose
+  answer you know (`knowledge_eval.yaml`, `--init` writes an example):
+  where the right chunk lands in the search, on the meaning and keyword
+  side and after reranking (`--rerank`), with top 1 / top 5 / MRR, compared
+  with the previous run.
 - Knowledge chunks are smaller by default: about 260 tokens, at most 320
   (was 400/500), so a fact is found by meaning too, not only by keywords.
   Existing indexes keep their chunks until a **Rebuild**. The example flow

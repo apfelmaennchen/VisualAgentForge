@@ -187,6 +187,55 @@ name them).
 
 Settings: [configuration](../reference/configuration.md#app-settings).
 
+## Measuring the search
+
+Trying one question by hand tells little: a change that helps it can hurt
+ten others. `vaf knowledge eval` asks a list of questions whose answer you
+know and counts where the right chunk lands, so chunk size, embeddings
+model or reranking are compared on numbers.
+
+1. `vaf knowledge eval --init` creates `knowledge_eval.yaml` in the
+   project folder. Put your questions in it:
+
+   ```yaml
+   questions:
+     - question: Wie viele Kilo Proben brachte Apollo 11 mit?
+       expect: 21,6 kg Gestein      # a few words of the answer, as in the text
+       file: Apollo 11 - Wikipedia.pdf   # optional
+       alternatives: [Apollo 11 Gestein Menge]   # optional, as an agent adds them
+   ```
+
+   The right chunk is the one containing `expect` (case and line breaks
+   do not matter). Keep it to a few words, so that a rebuild with another
+   chunk size does not cut it in two. 20–30 real questions over several
+   documents tell more than many easy ones; the interesting ones use other
+   words than the text ("Kilo Proben" for "kg Gestein").
+2. `vaf knowledge eval` (with `--rerank` also the reranking, a model call
+   per question) prints per question:
+
+   ```
+        search  meaning keywords  question
+             2       14        6  Wie viele Kilo Proben brachte Apollo 11 mit?
+   ```
+
+   - **search:** the place in the hybrid search as the Knowledge view and
+     the agents run it (– = not among the first 20);
+   - **meaning / keywords:** the place on each side alone, so you see
+     which side finds it;
+   - **rerank:** the place after reranking.
+
+   Then top 1, top 5 and MRR (the mean of 1/place, 1.0 = always first) per
+   column. A question whose `expect` is in no chunk is flagged and not
+   counted: then the document was converted badly, or the text is written
+   differently.
+3. Each run is kept in `.forge/evals/knowledge/` with what it ran with
+   (embeddings model, number and size of chunks, chunk setting). The next
+   run is compared with it: the change of top 5, top 1 and MRR, what in
+   the setup changed, and every question that moved.
+
+So: run it, change one thing (e.g. `VAF_DEFAULT_CHUNK_TOKENS` and
+**Rebuild**), run it again.
+
 ## Under the hood
 
 - Code: `backend/services/knowledge/` — `ingestor.py` (convert, chunk,
@@ -210,4 +259,7 @@ Settings: [configuration](../reference/configuration.md#app-settings).
 - An indexing run belongs to the process that started it; the view shows
   runs of the UI process (a `vaf knowledge reindex` in a terminal prints its
   own progress).
-- Tests: `tests/test_knowledge_index.py`, `tests/test_tool_knowledge_memory_skills.py`.
+- Evaluation: `knowledge_eval.py` (questions file in
+  `backend/schemas/knowledge_eval.py`, command in `cli.py`).
+- Tests: `tests/test_knowledge_index.py`, `tests/test_tool_knowledge_memory_skills.py`,
+  `tests/test_knowledge_eval.py`.

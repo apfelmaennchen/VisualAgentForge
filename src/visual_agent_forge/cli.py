@@ -13,6 +13,7 @@ mode), so CLI runs show up in the UI's run history.
                               [--inputs-file f.json] [--skip-checks] [--json]
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
     vaf knowledge reindex [--project P] [--folder F] [--force]
+    vaf knowledge eval    [--project P] [--rerank] [--json] [--no-save] [--init]
     vaf setup          [--yes] [--with-vision] [--models]
     vaf tools          [<tool>] [--markdown]
 
@@ -669,7 +670,95 @@ def build_parser() -> argparse.ArgumentParser:
     reindex.add_argument("--force", action="store_true",
                          help="re-index unchanged files too (e.g. after changing the embeddings model)")
     reindex.set_defaults(func=cmd_knowledge_reindex)
+    evaluate = with_project(knowledge.add_parser(
+        "eval", help=f"measure the search with the questions of {settings.KNOWLEDGE_EVAL_FILE}"))
+    evaluate.add_argument("--rerank", action="store_true", help="also measure reranking (a model call per question)")
+    evaluate.add_argument("--json", action="store_true", help="the results as JSON")
+    evaluate.add_argument("--no-save", action="store_true", help="do not keep this run for comparison")
+    evaluate.add_argument("--init", action="store_true", help=f"create {settings.KNOWLEDGE_EVAL_FILE} with an example")
+    evaluate.set_defaults(func=cmd_knowledge_eval)
     return parser
+
+
+def _place(value: int | None) -> str:
+    return "–" if value is None else str(value)
+
+
+def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
+    from visual_agent_forge.backend.services.knowledge import knowledge_eval
+
+    setup = evaluation.setup
+    print(f"{settings.KNOWLEDGE_EVAL_FILE}: {len(evaluation.results)} questions · {setup['embeddings_model']} · "
+          f"{setup['files']} files, {setup['chunks']} chunks (Ø {setup['avg_chunk_chars']} characters) · "
+          f"chunk setting {setup['chunk_tokens_setting']}"
+          + (f" · rerank {setup['rerank_model']}" if setup.get("rerank_model") else ""))
+    keys = list(evaluation.summaries)
+    print("\n  " + "".join(f"{key:>9}" for key in keys) + "  question")
+    for result in evaluation.results:
+        if result.error:
+            print("  " + "".join(f"{'!':>9}" for _ in keys) + f"  {result.question}\n      error: {result.error}")
+            continue
+        print("  " + "".join(f"{_place(getattr(result, key)):>9}" for key in keys) + f"  {result.question}")
+        if not result.in_index:
+            print(f"      ✘ \"{result.expect}\" is in no chunk"
+                  + (f" of {result.file}" if result.file else "") + ": check the document's conversion or the text")
+    print(f"\n  {'':10}{'top 1':>8}{'top ' + str(knowledge_eval.TOP):>8}{'MRR':>7}{'not found':>11}")
+    for key, summary in evaluation.summaries.items():
+        n = summary.questions
+        print(f"  {key:10}{f'{summary.top1}/{n}':>8}{f'{summary.top5}/{n}':>8}{summary.mrr:>7.2f}{summary.missing:>11}")
+    print("  (places: search = hybrid search as in the Knowledge view; meaning / keywords = each side alone; "
+          "– = not among the first " f"{knowledge_eval.SEARCH_DEPTH} / {knowledge_eval.SIDE_DEPTH})")
+    skipped = sum(not r.in_index and not r.error for r in evaluation.results)
+    if skipped:
+        print(f"  {skipped} question(s) not counted: the expected text is in no chunk")
+    if before:
+        old = (before.get("summaries") or {}).get("search")
+        new = evaluation.summaries["search"]
+        if old:
+            print(f"\nCompared with the run of {before.get('started_at')}: search top {knowledge_eval.TOP} "
+                  f"{old['top5']} → {new.top5}, top 1 {old['top1']} → {new.top1}, MRR {old['mrr']:.2f} → {new.mrr:.2f}")
+            changed = (before.get("setup") or {}) != evaluation.setup
+            if changed:
+                diff = {k: (before["setup"].get(k), v) for k, v in evaluation.setup.items()
+                        if before["setup"].get(k) != v}
+                print("  setup changed: " + ", ".join(f"{k} {a} → {b}" for k, (a, b) in diff.items()))
+        for question, then, now in knowledge_eval.changes(evaluation, before):
+            print(f"  {_place(then):>3} → {_place(now):<3} {question}")
+
+
+async def cmd_knowledge_eval(args) -> int:
+    from visual_agent_forge.backend.forge.tools.library.knowledge_search import with_knowledge
+    from visual_agent_forge.backend.services.knowledge import knowledge_eval
+
+    project = resolve_project(args.project)
+    if args.init:
+        try:
+            path = knowledge_eval.write_example(project)
+        except knowledge_eval.EvalFileError as err:
+            print(f"✘ {err}", file=sys.stderr)
+            return EXIT_FAILED
+        print(f"Created {path}: replace the example with your questions, then run `vaf knowledge eval`.")
+        return EXIT_OK
+
+    def progress(done: int, total: int, question: str) -> None:
+        print(f"  [{done + 1}/{total}] {question}", file=sys.stderr, flush=True)
+
+    try:
+        evaluation = await asyncio.to_thread(
+            with_knowledge, project, lambda db: knowledge_eval.run(project, db, rerank=args.rerank, progress=progress))
+    except knowledge_eval.EvalFileError as err:
+        print(f"✘ {err}", file=sys.stderr)
+        return EXIT_FAILED
+    before = knowledge_eval.previous(project)
+    if not args.no_save:
+        knowledge_eval.save(project, evaluation)
+    if args.json:
+        print(json.dumps(evaluation.to_json(), ensure_ascii=False, indent=2))
+    else:
+        print_eval(evaluation, before)
+        if evaluation.path:
+            print(f"\nSaved: {evaluation.path}")
+    return EXIT_FAILED if any(r.error for r in evaluation.results) else EXIT_OK
 
 
 def _quiet_logging(verbose: bool) -> None:

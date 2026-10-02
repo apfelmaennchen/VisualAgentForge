@@ -92,11 +92,18 @@ def get_chunks_for_file(db: Session, file_path: str) -> List[ChunkModel]:
     )
 
 
-def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit: int = 5) -> List[Dict[str, Any]]:
-    """Performs pre-filtered hybrid search (Vector + FTS5) using Reciprocal Rank Fusion (RRF)."""
+def search_hybrid(
+    db: Session, query: str, sub_path: Optional[str] = None, limit: int = 5,
+    candidates: Optional[int] = None, embedding: Optional[List[float]] = None,
+) -> List[Dict[str, Any]]:
+    """Performs pre-filtered hybrid search (Vector + FTS5) using Reciprocal Rank Fusion (RRF).
+
+    `candidates`: how many hits each side brings into the fusion (default:
+    4 x limit, at least MIN_CANDIDATES); `embedding`: the query's vector if
+    it was made already (the evaluation searches one question several ways)."""
     if vector_index.is_empty(db):
         return []
-    embedding = embeddings.embed_query(query)
+    embedding = embedding if embedding is not None else embeddings.embed_query(query)
     problem = vector_index.mismatch(db, settings.DEFAULT_EMBEDDINGS_MODEL, len(embedding))
     if problem:
         raise ValueError(f"{problem}. {vector_index.REBUILD_HINT}")
@@ -164,7 +171,7 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
         LIMIT :limit
     """)
 
-    k_search = max(limit * 4, MIN_CANDIDATES)
+    k_search = candidates or max(limit * 4, MIN_CANDIDATES)
 
     params = {
         "embedding": embedding_bytes,

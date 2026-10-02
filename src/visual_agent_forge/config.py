@@ -141,6 +141,9 @@ class Settings(BaseSettings):
     TASKS_DIRNAME: str = "tasks"
     FLOWS_DIRNAME: str = "flows"
     SCRIPTS_DIRNAME: str = "scripts"
+    # Questions with known answers for `vaf knowledge eval`, in the project folder
+    KNOWLEDGE_EVAL_FILE: str = "knowledge_eval.yaml"
+    EVALS_DIRNAME: str = "evals"  # results, in .forge/
 
     @property
     def DEFAULT_VISION_MODEL(self) -> str:

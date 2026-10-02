@@ -1,0 +1,142 @@
+"""`vaf knowledge eval`: questions with known answers measure the knowledge
+search; runs are saved and compared. No Ollama: embeddings and the
+reranking model are replaced."""
+
+import json
+
+import pytest
+
+from visual_agent_forge import cli
+from visual_agent_forge.backend.schemas.knowledge_eval import EvalQuestion
+from visual_agent_forge.backend.services.knowledge import embeddings, knowledge_eval, reranker
+from visual_agent_forge.config import settings
+
+DIM = 64
+
+DOCS = {
+    "apollo.md": "# Apollo 11\n\nDie Landefähre setzte sanft auf.\n\n"
+                 "Außerdem wurden Bodenproben entnommen und 21,6 kg\nGestein gesammelt.\n\n"
+                 "Der Rückflug dauerte drei Tage.\n",
+    "momo.md": "# Momo\n\nMomo saß auf dem Boden und hörte zu.\n\nDie grauen Herren wurden immer mehr.\n",
+}
+
+QUESTIONS = """questions:
+  - question: Wie viele Kilo Proben brachte Apollo 11 mit?
+    expect: 21,6 KG gestein        # case and the line break do not matter
+    file: apollo.md
+  - question: Was taten die grauen Herren?
+    expect: grauen Herren wurden
+  - question: Wo steht das?
+    expect: steht nirgends
+"""
+
+
+def vector(text: str) -> list[float]:
+    """Words share dimensions: texts with the same words are near."""
+    values = [0.0] * DIM
+    for word in text.lower().split():
+        values[hash(word.strip(".,?")) % DIM] += 1.0
+    return values if any(values) else [1.0] + [0.0] * (DIM - 1)
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "DIR", tmp_path)
+    folder = tmp_path / "projects" / "demo"
+    (folder / "knowledge").mkdir(parents=True)
+    for name, text in DOCS.items():
+        (folder / "knowledge" / name).write_text(text, encoding="utf-8")
+    (tmp_path / "projects.json").write_text(json.dumps({"projects": {"p1": {
+        "id": "p1", "name": "Demo", "slug": "demo", "path": str(folder), "api_key_hash": "x",
+    }}}), encoding="utf-8")
+    monkeypatch.setattr(embeddings, "embed", lambda texts, model=None, stats=None: [vector(t) for t in texts])
+    assert cli.main(["knowledge", "reindex"]) == cli.EXIT_OK
+    return folder
+
+
+def test_the_question_file(project, capsys):
+    project_context = cli.resolve_project(None)
+    with pytest.raises(knowledge_eval.EvalFileError, match="--init"):
+        knowledge_eval.load_questions(project_context)
+    assert cli.main(["knowledge", "eval"]) == cli.EXIT_FAILED
+
+    assert cli.main(["knowledge", "eval", "--init"]) == cli.EXIT_OK
+    assert [q.expect for q in knowledge_eval.load_questions(project_context)] == ["21,6 kg Gestein"]
+    assert cli.main(["knowledge", "eval", "--init"]) == cli.EXIT_FAILED  # an existing file stays
+    assert "exists already" in capsys.readouterr().err
+
+    path = project / settings.KNOWLEDGE_EVAL_FILE
+    for text, message in [
+        ("questions: [\n", "not valid YAML"),
+        ("questions:\n  - question: Q\n    expected: x\n", "expect: Field required"),
+        ("questions:\n  - question: '  '\n    expect: x\n", "must not be empty"),
+        ("questions: []\n", "has no questions"),
+    ]:
+        path.write_text(text, encoding="utf-8")
+        with pytest.raises(knowledge_eval.EvalFileError, match=message):
+            knowledge_eval.load_questions(project_context)
+
+
+def test_what_counts_as_the_right_chunk():
+    question = EvalQuestion(question="q", expect="21,6 kg  Gestein", file="apollo.pdf")
+    assert knowledge_eval.is_answer({"file_path": "missions/apollo.pdf", "content": "… 21,6 KG\nGes\u00adtein …"},
+                                    question)  # a soft hyphen (PDF) counts as nothing
+    assert knowledge_eval.is_answer({"file_path": "missions/apollo.pdf", "content": "und 21,6 KG\nGestein."},
+                                    question)
+    assert not knowledge_eval.is_answer({"file_path": "other.pdf", "content": "21,6 kg Gestein"}, question)
+    assert knowledge_eval.same_file("a/b/c.pdf", "b/c.pdf") and knowledge_eval.same_file("a/c.pdf", "c.pdf")
+    assert not knowledge_eval.same_file("a/xc.pdf", "c.pdf") and knowledge_eval.same_file("x.pdf", None)
+
+
+def test_a_run_measures_each_side_saves_and_compares(project, capsys):
+    (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
+    assert cli.main(["knowledge", "eval"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "3 questions" in out and "chunk setting 260/320" in out
+    assert '✘ "steht nirgends" is in no chunk' in out
+    assert "1 question(s) not counted" in out and "Compared with" not in out
+
+    assert cli.main(["knowledge", "eval", "--json", "--no-save"]) == cli.EXIT_OK
+    run = json.loads(capsys.readouterr().out)
+    apollo, herren, nowhere = run["results"]
+    assert apollo["in_index"] and apollo["search"] is not None and apollo["keywords"] is not None
+    assert apollo["found_in"].startswith("apollo.md")
+    assert herren["search"] is not None and not nowhere["in_index"]
+    assert run["summaries"]["search"]["questions"] == 2  # the one in no chunk does not count
+    assert set(run["summaries"]) == {"search", "meaning", "keywords"}
+
+    assert cli.main(["knowledge", "eval"]) == cli.EXIT_OK
+    assert "Compared with the run of" in capsys.readouterr().out
+    assert len(list(knowledge_eval.runs_dir(cli.resolve_project(None)).glob("*.json"))) == 2  # --no-save kept none
+
+
+def test_rerank_is_measured_on_request(project, capsys, monkeypatch):
+    (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
+
+    def chat(**kwargs):
+        # The model puts the passage with "21,6" first
+        prompt = kwargs["messages"][1]["content"]
+        passages = prompt.split("\n\n[")[1:]
+        scores = [{"id": i, "score": 10 if "21,6" in p else 1} for i, p in enumerate(passages, start=1)]
+        return {"message": {"content": json.dumps({"scores": scores})}}
+
+    monkeypatch.setattr(reranker.ollama, "chat", chat)
+    assert cli.main(["knowledge", "eval", "--rerank", "--json", "--no-save"]) == cli.EXIT_OK
+    run = json.loads(capsys.readouterr().out)
+    assert run["results"][0]["rerank"] == 1 and run["setup"]["rerank_model"] == settings.rerank_model
+    assert run["summaries"]["rerank"]["top1"] >= 1
+
+
+def test_a_failing_question_does_not_stop_the_others(project, capsys, monkeypatch):
+    (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
+    real = embeddings.embed
+
+    def flaky(texts, model=None, stats=None):
+        if any("Herren" in t for t in texts):
+            raise RuntimeError("model not found")
+        return real(texts, model, stats)
+
+    monkeypatch.setattr(embeddings, "embed", flaky)
+    assert cli.main(["knowledge", "eval", "--no-save"]) == cli.EXIT_FAILED
+    out = capsys.readouterr().out
+    assert "error: model not found" in out and "Wie viele Kilo" in out
