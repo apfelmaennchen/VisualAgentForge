@@ -33,6 +33,23 @@ _STOPWORDS = frozenset(
 _WORD = re.compile(r"\w+", re.UNICODE)
 MAX_FTS_TERMS = 16
 MIN_CANDIDATES = 20  # per side (vector / full text) before Reciprocal Rank Fusion
+# Full-text hits below this share of the best hit's BM25 score are dropped.
+# Fusion only sees ranks: without the cut, a chunk that merely contains
+# "wurden" and "Erde" (BM25 ~0) still gets a rank, and with a vector rank
+# on top it beats the one chunk that contains the rare word asked for.
+FTS_MIN_SHARE = 0.2
+
+
+def query_terms(query: str) -> list[str]:
+    """The significant words of a question, lower case, in order."""
+    terms: list[str] = []
+    for word in _WORD.findall((query or "").lower()):
+        if word in _STOPWORDS or (len(word) < 2 and not word.isdigit()) or word in terms:
+            continue
+        terms.append(word)
+        if len(terms) == MAX_FTS_TERMS:
+            break
+    return terms
 
 
 def build_fts_query(query: str) -> str | None:
@@ -43,13 +60,7 @@ def build_fts_query(query: str) -> str | None:
     The whole question as one phrase (the old behaviour) almost never
     matched, so the full-text half of the hybrid search contributed nothing.
     """
-    terms: list[str] = []
-    for word in _WORD.findall((query or "").lower()):
-        if word in _STOPWORDS or (len(word) < 2 and not word.isdigit()) or word in terms:
-            continue
-        terms.append(word)
-        if len(terms) == MAX_FTS_TERMS:
-            break
+    terms = query_terms(query)
     if not terms:
         return None
     # Words only contain \w characters, so quoting makes them plain terms
@@ -96,18 +107,25 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
 
     fts_query = build_fts_query(query)
     if fts_query:
-        # ORDER BY before LIMIT: keep the best matches, not arbitrary ones
+        # ORDER BY before LIMIT: keep the best matches, not arbitrary ones.
+        # FTS5's rank is BM25 negated (lower is better): keep what scores at
+        # least FTS_MIN_SHARE of the best (see there).
         fts_select = f"""
-            SELECT
-                rowid as chunk_id,
-                ROW_NUMBER() OVER (ORDER BY rank) as rank_fts
+            SELECT chunk_id, ROW_NUMBER() OVER (ORDER BY score) as rank_fts
+            FROM fts_raw
+            WHERE score <= (SELECT MIN(score) FROM fts_raw) * :fts_min_share"""
+        fts_raw = f"""
+        fts_raw AS (
+            SELECT rowid as chunk_id, rank as score
             FROM chunks_fts
             WHERE chunks_fts MATCH :query_fts
               {path_condition_fts}
             ORDER BY rank
-            LIMIT :k_search"""
+            LIMIT :k_search
+        ),"""
     else:
         fts_select = "SELECT NULL AS chunk_id, NULL AS rank_fts WHERE 0"
+        fts_raw = ""
 
     sql = text(f"""
         WITH vec_matches AS (
@@ -119,7 +137,7 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
             WHERE embedding MATCH vec_int8(:embedding) 
               AND k = :k_search
               {path_condition_vec}
-        ),
+        ),{fts_raw}
         fts_matches AS (
             {fts_select}
         )
@@ -150,6 +168,7 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
     }
     if fts_query:
         params["query_fts"] = fts_query
+        params["fts_min_share"] = FTS_MIN_SHARE
     if sub_path:
         prefix = normalize_sub_path(sub_path)
         # '_' and '%' in folder names are literal characters, not wildcards

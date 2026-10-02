@@ -73,3 +73,20 @@ def test_the_search_endpoint_reranks_on_request(monkeypatch):
     reranked = endpoint.search_knowledge(SearchRequest(query="q", limit=3, rerank=True), db=None)
     assert asked == [3, reranker.CANDIDATES]  # reranking reads 20 candidates, shows 3
     assert reranked[0].chunk_id == 100 + reranker.CANDIDATES and reranked[0].rerank_score == 7.0
+
+
+def test_a_long_passage_shows_the_part_with_the_question_words(chat):
+    """The answer is often not at the start of a chunk: the model sees the
+    window with most of the question's words."""
+    filler = "Ein Laserreflektor wurde auf der Oberfläche aufgestellt. " * 20
+    content = filler + "Außerdem wurden Bodenproben entnommen und 21,6 kg Gestein gesammelt. " + filler
+    terms = ["viel", "kg", "mondgestein", "bodenproben", "erde"]
+    shown = reranker.excerpt(content, terms)
+    assert "Bodenproben entnommen und 21,6 kg" in shown and shown.startswith("… ") and shown.endswith(" …")
+    assert len(shown) <= reranker.PASSAGE_CHARS + 4
+    assert reranker.excerpt("Short passage.", terms) == "Short passage."
+    assert reranker.excerpt(filler, terms) == filler[:reranker.PASSAGE_CHARS] + " …"  # no match: the start
+
+    fake, calls = chat
+    reranker.rerank("Wie viel kg Mondgestein und Bodenproben?", [{"chunk_id": 1, "content": content}], limit=1)
+    assert "Bodenproben entnommen" in calls[0]["messages"][1]["content"]

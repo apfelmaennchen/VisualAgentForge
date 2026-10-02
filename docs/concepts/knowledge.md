@@ -72,7 +72,8 @@ like everything else (large binaries may belong into `.gitignore`).
    keywords, or only by meaning, tells you what to change — a better
    question, a narrower folder, or a document with clearer headings.
    **Rerank** (experimental) lets the chat model (`VAF_RERANK_MODEL`, else
-   the default model) score the best 20 candidates 0–10 and reorder them;
+   the default model) score the best 20 candidates 0–10 and reorder them
+   (of a long chunk it reads the part with most of the question's words);
    each hit then shows its score and its place before ("was #7"), and the
    line above the hits how long it took. Compare the same question with
    and without it; the agents' `knowledge_search` does not rerank (yet).
@@ -158,7 +159,10 @@ name them).
 - **Searching** combines two rankings with Reciprocal Rank Fusion: the
   nearest vectors to the question (meaning) and a full-text search for its
   significant words (keywords, BM25). A folder (`sub_path`) narrows both
-  before ranking.
+  before ranking. Fusion counts ranks, not scores, so full-text hits below
+  a fifth of the best hit's BM25 score are left out: chunks of a novel that
+  merely share "wurden" and "Erde" with the question would otherwise push
+  out the one chunk that contains the rare word asked for ("Bodenproben").
 - Agents use five tools, each for one purpose: `knowledge_list_structure`
   (folders), `knowledge_search` (where is something), `knowledge_fetch_context_window`
   (the text around a hit; 0/0 for the chunk alone), `knowledge_file_outline`

@@ -15,16 +15,19 @@ on real documents whether it is worth the seconds it costs.
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Any
 
 import ollama
 
 from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.services.knowledge.knowledge_service import query_terms
 from visual_agent_forge.config import settings
 
 CANDIDATES = 20  # what the hybrid search hands over
 PASSAGE_CHARS = 700  # per candidate: enough to judge, the prompt stays ~4k tokens
+STEP_CHARS = 50  # where an excerpt of a longer passage may start
 NUM_CTX = 8192
 
 SCHEMA = {
@@ -50,10 +53,36 @@ INSTRUCTIONS = (
 )
 
 
+def excerpt(text: str, terms: list[str], size: int = PASSAGE_CHARS) -> str:
+    """`size` characters of a passage: its start, or for a longer one the
+    window with the most of the question's words (prefix match, as the
+    full-text search). A chunk can be twice as long, and the sentence that
+    answers the question is often not at its start: the model must see it.
+    The window with the most different words wins, then the most matches;
+    a tie keeps the earliest."""
+    if len(text) <= size:
+        return text
+    lowered = text.lower()
+    found = [(m.start(), term) for term in terms
+             for m in re.finditer(r"(?<!\w)" + re.escape(term), lowered)]
+    best, best_score = 0, (0, 0)
+    for start in range(0, len(text) - size + STEP_CHARS, STEP_CHARS):
+        inside = [term for at, term in found if start <= at < start + size - len(term)]
+        score = (len(set(inside)), len(inside))
+        if score > best_score:
+            best, best_score = start, score
+    best = min(best, len(text) - size)
+    if best:  # start at a word
+        space = text.find(" ", best)
+        best = space + 1 if 0 <= space < best + 20 else best
+    return ("… " if best else "") + text[best:best + size] + (" …" if best + size < len(text) else "")
+
+
 def _prompt(query: str, candidates: list[dict[str, Any]]) -> str:
     passages = []
+    terms = query_terms(query)
     for number, hit in enumerate(candidates, start=1):
-        text = " ".join((hit.get("content") or "").split())[:PASSAGE_CHARS]
+        text = excerpt(" ".join((hit.get("content") or "").split()), terms)
         where = hit.get("file_path", "") + (f" › {hit['header_path']}" if hit.get("header_path") else "")
         passages.append(f"[{number}] ({where})\n{text}")
     return f"Question: {query}\n\nPassages:\n\n" + "\n\n".join(passages)

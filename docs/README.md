@@ -34,6 +34,13 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-02**
+- Knowledge search: a chunk with a rare word of the question ("Bodenproben")
+  is no longer pushed out by chunks that only share common words with it
+  ("wurden", "Erde"); weak full-text hits no longer count in the ranking.
+  Rerank reads the part of a long chunk with the question's words instead
+  of only its start. No rebuild needed.
+
 **2026-10-01**
 - Roadmap D5 *Chat commands*: the planned commands with their order
   (`/flow`, `/new`, `/search`, `/reindex`/`/rebuild`, `/remember`/`/memory`,

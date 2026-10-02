@@ -23,7 +23,7 @@ from visual_agent_forge.backend.forge.tools.library.skill_loader_tool import (
     load_skill_resource,
 )
 from visual_agent_forge.backend.models.knowledge import ChunkModel
-from visual_agent_forge.backend.services.knowledge import embeddings, vector_index
+from visual_agent_forge.backend.services.knowledge import embeddings, knowledge_service, vector_index
 from visual_agent_forge.backend.services.knowledge.knowledge_service import normalize_sub_path
 from visual_agent_forge.config import settings
 
@@ -208,6 +208,35 @@ def test_keyword_matches_rank_above_chunks_without_them(knowledge):
     assert "Payment terms elsewhere." in order[0]  # keywords + nearest vector
     # all other chunks are equally far from the query vector: the keywords decide
     assert position("Payment terms are 30 days.") < position("Contact the accounting team.")
+
+
+def test_a_rare_word_beats_chunks_that_only_share_common_words(workbench, monkeypatch):
+    """Fusion counts ranks, not scores: a novel's chunks that only contain
+    "wurden" and "Erde" (BM25 ~0) used to get full-text ranks too and, with
+    a vector rank on top, push out the one chunk with the rare word asked
+    for. Full-text hits far below the best one no longer count."""
+    novel = [f"Momo sah zur Erde, und es wurden viele Geschichten erzählt, Kapitel {i}." for i in range(12)]
+    answer = "Außerdem wurden Bodenproben entnommen und 21,6 kg Gestein gesammelt."
+    db = get_session_by_path(workbench.project.db_path)
+    vector_index.reset(db, settings.DEFAULT_EMBEDDINGS_MODEL, DIM)
+    conn = db.connection()
+    for position, (path, content) in enumerate([("momo.md", t) for t in novel] + [("apollo.pdf", answer)]):
+        chunk = ChunkModel(file_path=path, chunk_index=position, header_path="", content=content)
+        db.add(chunk)
+        db.flush()
+        conn.execute(text("INSERT INTO chunks_fts (rowid, content, file_path, header_path) VALUES (:i, :c, :f, '')"),
+                     {"i": chunk.id, "c": content, "f": path})
+        conn.execute(text("INSERT INTO vec_chunks (chunk_id, embedding, file_path) VALUES (:i, vec_int8(:e), :f)"),
+                     {"i": chunk.id, "e": vector_index.encode(one_hot(position)), "f": path})
+    db.commit()
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: one_hot(0))  # nearest: the novel
+    try:
+        hits = knowledge_service.search_hybrid(
+            db, "Wie viel kg Mondgestein und Bodenproben wurden zur Erde gebracht?", limit=3)
+    finally:
+        db.close()
+    assert answer in [hit["content"] for hit in hits[:2]], hits
+    assert all(hit["rank_fts"] is None for hit in hits if hit["file_path"] == "momo.md")
 
 
 def test_query_without_significant_words_uses_the_vector_side_only(knowledge):
