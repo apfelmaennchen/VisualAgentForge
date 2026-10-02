@@ -18,7 +18,11 @@ Per question:
   the document was converted or chunked badly, not searched badly).
 
 The right chunk is the one that contains `expect` (case, spaces and line
-breaks do not matter), in `file` if given. Each run is saved in
+breaks do not matter), in `file` if given. `expect` may be a list: answers
+an LLM puts together from several passages (three names, a figure and its
+unit in different sentences). Each piece is looked for on its own, and the
+question's place is how far down the hits one must read to have them all
+(the worst of their places). Each run is saved in
 .forge/evals/ with the settings it ran with, and compared with the run
 before.
 
@@ -58,6 +62,8 @@ EXAMPLE = """\
 #               chunk containing them is the right hit (case and line breaks
 #               do not matter). Keep it short: a rebuild with another chunk
 #               size must not cut it in two.
+#               An answer made of several passages is a list: each piece is
+#               looked for on its own (they may be in different chunks).
 # file:         optional: the document (its name or its path in knowledge/)
 # alternatives: optional: other phrasings, as an agent would add them
 #
@@ -68,6 +74,8 @@ questions:
     expect: 21,6 kg Gestein
     file: Apollo 11 - Wikipedia.pdf
     note: other words than the text (Kilo/kg, Proben/Bodenproben)
+  - question: Wie hießen die drei Besatzungsmitglieder?
+    expect: [Armstrong, Aldrin, Collins]
 """
 
 
@@ -78,15 +86,17 @@ class EvalFileError(ValueError):
 @dataclass
 class QuestionResult:
     question: str
-    expect: str
+    expect: str | list[str]
     file: str | None
-    in_index: bool  # the expected passage is in some chunk
+    in_index: bool  # every expected piece is in some chunk
     search: int | None = None  # place in the hybrid search (None: not within SEARCH_DEPTH)
     meaning: int | None = None
     keywords: int | None = None
     rerank: int | None = None
     found_in: str | None = None  # the right chunk's file and heading
     error: str | None = None
+    # Pieces of `expect` in no chunk, each with the chunk text closest to it
+    missing: dict[str, str | None] = field(default_factory=dict)
 
 
 @dataclass
@@ -162,25 +172,80 @@ def same_file(path: str, wanted: str | None) -> bool:
     return path == wanted or path.endswith("/" + wanted) or PurePosixPath(path).name == wanted
 
 
+def pieces(question: EvalQuestion) -> list[str]:
+    return [question.expect] if isinstance(question.expect, str) else list(question.expect)
+
+
+def contains(row: dict[str, Any], piece: str, file: str | None) -> bool:
+    return same_file(row.get("file_path", ""), file) and normalize(piece) in normalize(row.get("content", ""))
+
+
 def is_answer(row: dict[str, Any], question: EvalQuestion) -> bool:
-    return same_file(row.get("file_path", ""), question.file) and normalize(question.expect) in normalize(
-        row.get("content", ""))
+    """The chunk holds the whole expected answer (every piece)."""
+    return all(contains(row, piece, question.file) for piece in pieces(question))
 
 
-def _first(rows: list[dict[str, Any]], question: EvalQuestion) -> tuple[int | None, dict[str, Any] | None]:
-    for place, row in enumerate(rows, start=1):
-        if is_answer(row, question):
-            return place, row
-    return None, None
+def place(rows: list[dict[str, Any]], question: EvalQuestion) -> tuple[int | None, dict[str, Any] | None]:
+    """How far down `rows` one reads to have every piece (None: not all
+    there), and the first row with a piece."""
+    places = []
+    for piece in pieces(question):
+        found = next((n for n, row in enumerate(rows, start=1) if contains(row, piece, question.file)), None)
+        if found is None:
+            return None, None
+        places.append(found)
+    return max(places), rows[min(places) - 1]
 
 
-def in_index(db: Session, question: EvalQuestion) -> bool:
-    """The expected passage is in some chunk (of the file, if given)."""
-    words = [w for w in normalize(question.expect).split(" ") if w]
-    query = db.query(ChunkModel.file_path, ChunkModel.content)
-    if words:  # a cheap pre-filter on the longest word; the exact test below
-        query = query.filter(ChunkModel.content.ilike(f"%{max(words, key=len)}%"))
-    return any(is_answer({"file_path": path, "content": content}, question) for path, content in query)
+def side_place(rows: list[dict[str, Any]], question: EvalQuestion, key: str) -> int | None:
+    """The same for one side's ranks (`rank_vec`, `rank_fts`) of the rows."""
+    places = []
+    for piece in pieces(question):
+        ranks = [row[key] for row in rows if row.get(key) is not None and contains(row, piece, question.file)]
+        if not ranks:
+            return None
+        places.append(min(ranks))
+    return max(places)
+
+
+_WORD = re.compile(r"\w{3,}")
+
+
+def missing_pieces(db: Session, question: EvalQuestion) -> dict[str, str | None]:
+    """Pieces of `expect` that are in no chunk (of the file), each with an
+    excerpt of the chunk sharing most of its words, to copy the document's
+    own wording from ("2 Stunden und 31 Minuten", not "2 Stunden 31 Minuten")."""
+    missing: dict[str, str | None] = {}
+    for piece in pieces(question):
+        words = sorted(set(_WORD.findall(normalize(piece))), key=len, reverse=True)
+        query = db.query(ChunkModel.file_path, ChunkModel.content)
+        if words:  # a cheap pre-filter on the longest word; the exact test below
+            query = query.filter(ChunkModel.content.ilike(f"%{words[0]}%"))
+        rows = [{"file_path": path, "content": content} for path, content in query]
+        if any(contains(row, piece, question.file) for row in rows):
+            continue
+        missing[piece] = closest(db, piece, question.file)
+    return missing
+
+
+def closest(db: Session, piece: str, file: str | None) -> str | None:
+    words = set(_WORD.findall(normalize(piece)))
+    if not words:
+        return None
+    best, best_count = None, 0
+    for path, content in db.query(ChunkModel.file_path, ChunkModel.content):
+        if not same_file(path, file):
+            continue
+        text = normalize(content)
+        count = sum(word in text for word in words)
+        if count > best_count:
+            best, best_count = text, count
+    if best is None:
+        return None
+    # The stretch around the first of its words that the chunk has
+    starts = [best.find(word) for word in words if word in best]
+    start = max(min(starts) - 40, 0)
+    return ("…" if start else "") + best[start:start + 160] + ("…" if start + 160 < len(best) else "")
 
 
 def setup(db: Session, rerank_model: str | None) -> dict[str, Any]:
@@ -198,27 +263,27 @@ def setup(db: Session, rerank_model: str | None) -> dict[str, Any]:
 
 
 def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False) -> QuestionResult:
+    missing = missing_pieces(db, question)
     result = QuestionResult(question=question.question, expect=question.expect, file=question.file,
-                            in_index=in_index(db, question))
+                            in_index=not missing, missing=missing)
     vector = embeddings.embed_query(question.question)
     if question.alternatives:
         rows = knowledge_service.search_queries(db, [question.question, *question.alternatives], limit=SEARCH_DEPTH)
     else:
         rows = knowledge_service.search_hybrid(db, question.question, limit=SEARCH_DEPTH,
                                                candidates=knowledge_service.MIN_CANDIDATES, embedding=vector)
-    result.search, hit = _first(rows, question)
+    result.search, hit = place(rows, question)
     # Each side alone: its ranks of all chunks it brings (the fusion's order does not matter)
     sides = knowledge_service.search_hybrid(db, question.question, limit=2 * SIDE_DEPTH, candidates=SIDE_DEPTH,
                                             embedding=vector)
-    answers = [row for row in sides if is_answer(row, question)]
-    result.meaning = min((r["rank_vec"] for r in answers if r["rank_vec"] is not None), default=None)
-    result.keywords = min((r["rank_fts"] for r in answers if r["rank_fts"] is not None), default=None)
-    hit = hit or (answers[0] if answers else None)
+    result.meaning = side_place(sides, question, "rank_vec")
+    result.keywords = side_place(sides, question, "rank_fts")
+    hit = hit or next((row for row in sides if any(contains(row, p, question.file) for p in pieces(question))), None)
     if hit:
         result.found_in = hit["file_path"] + (f" › {hit['header_path']}" if hit.get("header_path") else "")
     if rerank:
         candidates = knowledge_service.search_hybrid(db, question.question, limit=reranker.CANDIDATES, embedding=vector)
-        result.rerank, _ = _first(reranker.rerank(question.question, candidates, len(candidates)), question)
+        result.rerank, _ = place(reranker.rerank(question.question, candidates, len(candidates)), question)
     return result
 
 

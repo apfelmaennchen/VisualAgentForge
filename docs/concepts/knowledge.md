@@ -203,10 +203,15 @@ model or reranking are compared on numbers.
        expect: 21,6 kg Gestein      # a few words of the answer, as in the text
        file: Apollo 11 - Wikipedia.pdf   # optional
        alternatives: [Apollo 11 Gestein Menge]   # optional, as an agent adds them
+     - question: Wie hießen die drei Besatzungsmitglieder?
+       expect: [Armstrong, Aldrin, Collins]   # several pieces, maybe in several chunks
    ```
 
    The right chunk is the one containing `expect` (case and line breaks
-   do not matter). Keep it to a few words, so that a rebuild with another
+   do not matter). Write it as the document does, not as an answer would:
+   "2 Stunden und 31 Minuten", not "2 Stunden 31 Minuten". An answer made
+   of several passages is a list; each piece is looked for on its own, and
+   the question's place is how far down one reads to have them all. Keep it to a few words, so that a rebuild with another
    chunk size does not cut it in two. 20–30 real questions over several
    documents tell more than many easy ones; the interesting ones use other
    words than the text ("Kilo Proben" for "kg Gestein").
@@ -226,8 +231,13 @@ model or reranking are compared on numbers.
 
    Then top 1, top 5 and MRR (the mean of 1/place, 1.0 = always first) per
    column. A question whose `expect` is in no chunk is flagged and not
-   counted: then the document was converted badly, or the text is written
-   differently.
+   counted, with the closest text of the documents, so you can copy their
+   wording (or the document was converted badly).
+
+   This measures **finding** the passages, what an agent can only build
+   on. Whether a model then answers right from them, especially from
+   several chunks, is a second question (an answer evaluation, not built
+   yet).
 3. Each run is kept in `.forge/evals/knowledge/` with what it ran with
    (embeddings model, number and size of chunks, chunk setting). The next
    run is compared with it: the change of top 5, top 1 and MRR, what in

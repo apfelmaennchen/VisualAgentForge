@@ -699,9 +699,9 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
             print("  " + "".join(f"{'!':>9}" for _ in keys) + f"  {result.question}\n      error: {result.error}")
             continue
         print("  " + "".join(f"{_place(getattr(result, key)):>9}" for key in keys) + f"  {result.question}")
-        if not result.in_index:
-            print(f"      ✘ \"{result.expect}\" is in no chunk"
-                  + (f" of {result.file}" if result.file else "") + ": check the document's conversion or the text")
+        for piece, near in (result.missing or {}).items():
+            print(f"      ✘ \"{piece}\" is in no chunk" + (f" of {result.file}" if result.file else "")
+                  + (f"; closest: \"{near}\"" if near else "; no chunk has its words"))
     print(f"\n  {'':10}{'top 1':>8}{'top ' + str(knowledge_eval.TOP):>8}{'MRR':>7}{'not found':>11}")
     for key, summary in evaluation.summaries.items():
         n = summary.questions
@@ -710,7 +710,8 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
           "– = not among the first " f"{knowledge_eval.SEARCH_DEPTH} / {knowledge_eval.SIDE_DEPTH})")
     skipped = sum(not r.in_index and not r.error for r in evaluation.results)
     if skipped:
-        print(f"  {skipped} question(s) not counted: the expected text is in no chunk")
+        print(f"  {skipped} question(s) not counted: expected text in no chunk (copy the document's wording, "
+              "or split the answer into a list of pieces)")
     if before:
         old = (before.get("summaries") or {}).get("search")
         new = evaluation.summaries["search"]

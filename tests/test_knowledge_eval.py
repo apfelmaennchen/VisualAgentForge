@@ -61,7 +61,8 @@ def test_the_question_file(project, capsys):
     assert cli.main(["knowledge", "eval"]) == cli.EXIT_FAILED
 
     assert cli.main(["knowledge", "eval", "--init"]) == cli.EXIT_OK
-    assert [q.expect for q in knowledge_eval.load_questions(project_context)] == ["21,6 kg Gestein"]
+    assert [q.expect for q in knowledge_eval.load_questions(project_context)] == [
+        "21,6 kg Gestein", ["Armstrong", "Aldrin", "Collins"]]
     assert cli.main(["knowledge", "eval", "--init"]) == cli.EXIT_FAILED  # an existing file stays
     assert "exists already" in capsys.readouterr().err
 
@@ -140,3 +141,40 @@ def test_a_failing_question_does_not_stop_the_others(project, capsys, monkeypatc
     assert cli.main(["knowledge", "eval", "--no-save"]) == cli.EXIT_FAILED
     out = capsys.readouterr().out
     assert "error: model not found" in out and "Wie viele Kilo" in out
+
+
+def test_an_answer_of_several_pieces_counts_where_the_last_one_is():
+    """Answers an LLM puts together (three names in different sentences):
+    the place is how far one reads to have every piece."""
+    question = EvalQuestion(question="Crew?", expect=["Armstrong", "Aldrin", "Collins"])
+    rows = [
+        {"file_path": "a.pdf", "content": "Neil Armstrong", "rank_vec": 3, "rank_fts": None},
+        {"file_path": "a.pdf", "content": "Momo", "rank_vec": 1, "rank_fts": 1},
+        {"file_path": "a.pdf", "content": "Buzz Aldrin und Michael Collins", "rank_vec": 7, "rank_fts": 2},
+    ]
+    found, first = knowledge_eval.place(rows, question)
+    assert found == 3 and first["content"] == "Neil Armstrong"
+    assert knowledge_eval.side_place(rows, question, "rank_vec") == 7
+    assert knowledge_eval.side_place(rows, question, "rank_fts") is None  # Armstrong not on the keyword side
+    assert knowledge_eval.place(rows[1:], question) == (None, None)
+    assert not knowledge_eval.is_answer(rows[2], question) and knowledge_eval.is_answer(
+        {"file_path": "a.pdf", "content": "Armstrong, Aldrin, Collins"}, question)
+
+    assert EvalQuestion(question="q", expect=1969).expect == "1969"
+    assert EvalQuestion(question="q", expect=[21.6, "kg"]).expect == ["21.6", "kg"]
+    with pytest.raises(ValueError):
+        EvalQuestion(question="q", expect=["Armstrong", " "])
+
+
+def test_a_missing_piece_shows_the_documents_own_wording(project, capsys):
+    (project / "knowledge" / "eva.md").write_text("# EVA\n\nDer Ausstieg endete nach 2 Stunden und 31 Minuten.\n",
+                                                   encoding="utf-8")
+    assert cli.main(["knowledge", "reindex"]) == cli.EXIT_OK
+    (project / settings.KNOWLEDGE_EVAL_FILE).write_text(
+        "questions:\n  - question: Wie lange dauerte der Ausstieg?\n    expect: [2 Stunden 31 Minuten, Ausstieg]\n",
+        encoding="utf-8")
+    capsys.readouterr()
+    assert cli.main(["knowledge", "eval", "--no-save"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert '✘ "2 Stunden 31 Minuten" is in no chunk; closest: "' in out
+    assert "2 stunden und 31 minuten" in out and '"Ausstieg" is in no chunk' not in out
