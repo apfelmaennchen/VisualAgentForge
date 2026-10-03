@@ -194,6 +194,19 @@ def test_an_answer_of_several_pieces_counts_where_the_last_one_is():
         EvalQuestion(question="q", expect=["Armstrong", " "])
 
 
+
+def test_an_answer_is_found_through_markdown_links_and_lost_spaces():
+    """Web pages saved as Markdown keep their links; the answer is written
+    as the page reads."""
+    row = {"file_path": "voyager.md", "content":
+           'mussten 5 kg [Hydrazin](https://de.wikipedia.org/wiki/Hydrazin "Hydrazin") für Kurs-\n'
+           'korrekturen, _Voyager 1_ is a 722-kilogram, a [catadioptric](https://x/C "C")[cassegrain](https://x/D) '
+           'telescope, 21,6kg Proben'}
+    for expect in ["5 kg Hydrazin", "Voyager 1 is a 722-kilogram", "catadioptric cassegrain telescope",
+                   "21,6 kg"]:
+        assert knowledge_eval.is_answer(row, EvalQuestion(question="q", expect=expect)), expect
+    assert not knowledge_eval.is_answer(row, EvalQuestion(question="q", expect="328 m langes Magnetband"))
+
 def test_a_missing_piece_shows_the_documents_own_wording(project, capsys):
     (project / "knowledge" / "eva.md").write_text("# EVA\n\nDer Ausstieg endete nach 2 Stunden und 31 Minuten.\n",
                                                    encoding="utf-8")

@@ -13,6 +13,16 @@ def test_links_become_their_text():
     assert clean("![Foto](bild.png)") == "![Foto](bild.png)"  # images are not links
 
 
+
+def test_links_with_a_title_become_their_text_and_neighbours_keep_a_space():
+    """HTML conversions and web clippings write the link's title; two links
+    back to back lost their space in the conversion."""
+    text = ('5 kg [Hydrazin](https://de.wikipedia.org/wiki/Hydrazin "Hydrazin") für den '
+            '[Titan](https://de.wikipedia.org/wiki/Titan_(Mond) "Titan (Mond)"), a '
+            '[catadioptric](https://en.wikipedia.org/wiki/Catadioptric "Catadioptric")'
+            '[cassegrain](https://en.wikipedia.org/wiki/Cassegrain_reflector "Cassegrain reflector") telescope')
+    assert clean(text) == "5 kg Hydrazin für den Titan, a catadioptric cassegrain telescope"
+
 def test_footnote_marks_go_other_superscripts_keep_their_text():
     assert clean("in Hanau <sup><u>[25][26]</u></sup> unter") == "in Hanau  unter"
     assert clean("erkennen.<sup>[16]</sup> Auf") == "erkennen. Auf"

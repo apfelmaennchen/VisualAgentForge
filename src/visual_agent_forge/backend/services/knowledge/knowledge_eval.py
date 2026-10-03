@@ -48,7 +48,13 @@ from sqlalchemy.orm import Session
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile, KnowledgeIndex
 from visual_agent_forge.backend.schemas.knowledge_eval import EvalFile, EvalQuestion
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.knowledge import embeddings, knowledge_service, reranker, vector_index
+from visual_agent_forge.backend.services.knowledge import (
+    embeddings,
+    knowledge_service,
+    markdown_cleanup,
+    reranker,
+    vector_index,
+)
 from visual_agent_forge.config import settings
 
 SEARCH_DEPTH = 20  # places of the hybrid search looked at (the view shows up to 20)
@@ -62,8 +68,8 @@ EXAMPLE = """\
 #
 # question:     asked as a person would ask it
 # expect:       a few words of the answer as they are in the document; the
-#               chunk containing them is the right hit (case and line breaks
-#               do not matter). Keep it short: a rebuild with another chunk
+#               chunk containing them is the right hit (case, spaces and
+#               Markdown links do not matter). Keep it short: a rebuild with another chunk
 #               size must not cut it in two.
 #               An answer made of several passages is a list: each piece is
 #               looked for on its own (they may be in different chunks).
@@ -172,12 +178,22 @@ def load_questions(project: ProjectContext, path: Path | None = None) -> list[Ev
 
 
 _SPACE = re.compile(r"\s+")
+_MARKS = re.compile(r"[*_\\]")
 
 
 def normalize(text: str) -> str:
     """Case and runs of spaces / line breaks do not matter; soft hyphens
-    (from PDFs) count as nothing."""
-    return _SPACE.sub(" ", (text or "").replace("\u00ad", "")).strip().lower()
+    (from PDFs) count as nothing. Markdown does not count either: a link is
+    its text, emphasis marks go, so an answer copied from the page as one
+    reads it is found in a Markdown file's chunk ([Hydrazin](https://…))."""
+    text = markdown_cleanup.unlink((text or "").replace("\u00ad", ""))
+    return _SPACE.sub(" ", _MARKS.sub("", text)).strip().lower()
+
+
+def compact(text: str) -> str:
+    """For finding a piece: without any spaces, so a space a conversion lost
+    or added (21,6kg, catadioptriccassegrain) does not hide the answer."""
+    return _SPACE.sub("", normalize(text))
 
 
 def same_file(path: str, wanted: str | None) -> bool:
@@ -192,7 +208,7 @@ def pieces(question: EvalQuestion) -> list[str]:
 
 
 def contains(row: dict[str, Any], piece: str, file: str | None) -> bool:
-    return same_file(row.get("file_path", ""), file) and normalize(piece) in normalize(row.get("content", ""))
+    return same_file(row.get("file_path", ""), file) and compact(piece) in compact(row.get("content", ""))
 
 
 def is_answer(row: dict[str, Any], question: EvalQuestion) -> bool:

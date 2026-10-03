@@ -127,8 +127,8 @@ name them).
   Large data tables (thousands of rows) are better read with the
   spreadsheet tools, which count and filter exactly.
 - **Cleaning:** what the search should not see goes before chunking. Links
-  become their text (a Wikipedia article printed to PDF was 29 % link
-  URLs), footnote marks like [25] and underline or strike markup go. In
+  become their text, with or without a title (a Wikipedia article printed
+  to PDF was 29 % link URLs), footnote marks like [25] and underline or strike markup go. In
   PDFs, running headers and footers (a line at the top or bottom of at
   least half the pages: date, URL, "page 3/10") go, and a line that is only
   bold text becomes a heading, so articles whose headings are bold keep
@@ -220,8 +220,9 @@ model or reranking are compared on numbers.
        expect: [Armstrong, Aldrin, Collins]   # several pieces, maybe in several chunks
    ```
 
-   The right chunk is the one containing `expect` (case and line breaks
-   do not matter). Write it as the document does, not as an answer would:
+   The right chunk is the one containing `expect` (case, spaces, line
+   breaks and Markdown markup do not matter: in a web page saved as
+   Markdown, `5 kg Hydrazin` finds `5 kg [Hydrazin](https://…)`). Write it as the document does, not as an answer would:
    "2 Stunden und 31 Minuten", not "2 Stunden 31 Minuten". An answer made
    of several passages is a list; each piece is looked for on its own, and
    the question's place is how far down one reads to have them all. Keep it to a few words, so that a rebuild with another

@@ -478,6 +478,14 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       and `--rerank-decision` (nimble) both are back on place 1: 8/8.)
 - [ ] `--json` prints the run as JSON; `--no-save` keeps it out of the next
       comparison.
+- [ ] (2026-10-03) The Wikipedia set (Apollo 11, Voyager 1, Pale Blue Dot
+      as Markdown): "Hydrazin", "äußerst heftige Gewitter", "Cassini-Huygens",
+      "catadioptric cassegrain telescope" and "slow-scan vidicon tubes" now
+      count (they stood in links). "328 m langes Magnetband", "insgesamt
+      470 Watt" and "spontane Kernzerfälle" are not in the documents: they
+      stay "in no chunk" until the questions are fixed.
+- [ ] (2026-10-03) An HTML or Word document with links: after **Rebuild**
+      its chunks in the chunk viewer show the link texts, no URLs.
 
 ## 12. Trigger editor (2026-10-02; not tested yet)
 

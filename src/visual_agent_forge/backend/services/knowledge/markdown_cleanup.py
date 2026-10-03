@@ -35,8 +35,10 @@ _FOOTNOTE_SUP = re.compile(r"<sup>\s*(?:\[\s*[\w,–-]{1,6}\s*\]\s*)+</sup>", re
 _SUP = re.compile(r"</?sup>", re.IGNORECASE)
 _UNDERLINE = re.compile(r"</?u>", re.IGNORECASE)
 _STRIKE = re.compile(r"~~")
-# [text](target), not images; the target may hold one level of parentheses (…_(Optik))
-_LINK = re.compile(r"(?<!!)\[([^\]]*)\]\((?:[^()\s]|\([^()]*\))*\)")
+# [text](target "title"), not images; the target may hold one level of
+# parentheses (…_(Optik)), the title is optional (HTML conversions and web
+# clippings write one: [Hydrazin](https://… "Hydrazin"))
+_LINK = re.compile(r'(?<!!)\[([^\]]*)\]\((?:[^()\s]|\([^()]*\))*(?:\s+"[^"]*")?\)')
 _BOLD_LINE = re.compile(r"\*\*([^*\n]{3,80})\*\*")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 _DIGITS = re.compile(r"\d+")
@@ -70,8 +72,20 @@ def _unlink(text: str) -> str:
     # Nested brackets in link texts are rare; a second pass catches links
     # that contained a link
     for _ in range(2):
-        text = _LINK.sub(lambda m: m.group(1), text)
+        text = _LINK.sub(_link_text, text)
     return text
+
+
+def unlink(text: str) -> str:
+    """Links as their text, nothing else changed (the eval compares with it)."""
+    return _unlink(text)
+
+
+def _link_text(match: re.Match[str]) -> str:
+    # Two links back to back lost the space between them in the conversion
+    # ([catadioptric](…)[cassegrain](…)): without it the words would merge
+    follows = match.string[match.end():match.end() + 1]
+    return match.group(1) + (" " if follows == "[" else "")
 
 
 def _key(line: str) -> str:

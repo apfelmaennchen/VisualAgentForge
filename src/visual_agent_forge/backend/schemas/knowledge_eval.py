@@ -22,7 +22,7 @@ class EvalQuestion(BaseModel):
     expect: str | list[str] = Field(
         ...,
         description="A short passage of the answer, as it is in the document: the chunk that contains it "
-        "is the right hit (case and line breaks do not matter). A few words, so that a chunk border "
+        "is the right hit (case, spaces and Markdown links do not matter). A few words, so that a chunk border "
         "after a rebuild does not cut it. A list for an answer made of several passages "
         "([Armstrong, Aldrin, Collins]): each is looked for on its own",
     )
