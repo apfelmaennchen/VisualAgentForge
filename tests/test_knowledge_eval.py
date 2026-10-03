@@ -247,6 +247,38 @@ def test_the_hybrid_search_test_set_stays_valid(tmp_path, monkeypatch, capsys):
         assert results[question]["keywords"] == 1, results[question]
 
 
+
+def test_the_space_test_set_stays_valid(tmp_path, monkeypatch, capsys):
+    """tests/data/raumfahrt (web pages saved as Markdown): every expected
+    passage is in the index, and the index holds the pages without their
+    link URLs (about half of their characters)."""
+    import shutil
+    from pathlib import Path
+
+    from visual_agent_forge.backend.services.knowledge import markdown_cleanup
+
+    data = Path(__file__).parent / "data" / "raumfahrt"
+    monkeypatch.setattr(settings, "DIR", tmp_path)
+    folder = tmp_path / "projects" / "demo"
+    shutil.copytree(data / "knowledge", folder / "knowledge")
+    (tmp_path / "projects.json").write_text(json.dumps({"projects": {"p1": {
+        "id": "p1", "name": "Demo", "slug": "demo", "path": str(folder), "api_key_hash": "x",
+    }}}), encoding="utf-8")
+    monkeypatch.setattr(embeddings, "embed", lambda texts, model=None, stats=None: [vector(t) for t in texts])
+    assert cli.main(["knowledge", "reindex"]) == cli.EXIT_OK
+    capsys.readouterr()
+    assert cli.main(["knowledge", "eval", "--json", "--no-save", "--file",
+                     str(data / "knowledge_eval.yaml")]) == cli.EXIT_OK
+    run = json.loads(capsys.readouterr().out)
+    missing = [r["question"] for r in run["results"] if not r["in_index"] or r["error"]]
+    assert len(run["results"]) == 28 and not missing, missing
+
+    page = (data / "knowledge" / "raumfahrt" / "Pale_Blue_Dot.md").read_text(encoding="utf-8")
+    cleaned = markdown_cleanup.clean(page)
+    assert len(cleaned) < len(page) * 0.6
+    assert cleaned.count("https://") == 1  # the clipping's "URL Source:" line, which the page shows as text
+    assert "on-board tape recorder" in cleaned and "Richard Truly, then the NASA Administrator" in cleaned
+
 def test_another_questions_file_is_compared_only_with_itself(project, capsys, tmp_path):
     """--file: a questions file from anywhere (a test set in VAF's source);
     its runs are compared with its own earlier runs, not the project's."""

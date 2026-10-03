@@ -40,6 +40,11 @@ Newest first. Details are in the pages above and in the git log.
   questions on web pages saved as Markdown count. Links with a title in
   converted documents (HTML, Office) now become their text too; **Rebuild**
   once to clean them.
+- Markdown files go into the knowledge index without link URLs and images
+  (their text and descriptions stay), like PDFs and Office files; the
+  files themselves stay as they are. **Rebuild** once. A second test set,
+  `tests/data/raumfahrt/` (three Wikipedia articles, 28 questions, German,
+  English and cross-lingual).
 - `vaf knowledge eval --file …` takes a questions file from anywhere (e.g.
   the test set `tests/data/hybride_suche/`); its runs are compared only
   with runs of the same file. Measured: reranking by System One was slower

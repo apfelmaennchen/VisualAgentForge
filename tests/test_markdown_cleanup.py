@@ -10,7 +10,7 @@ def test_links_become_their_text():
             "<u>[Apollo-Programms](https://de.wikipedia.org/wiki/Apollo-Programm)</u> und "
             "<u>[Prismen](https://de.wikipedia.org/wiki/Prisma_(Optik))</u> ~~<u>u</u>~~")
     assert clean(text) == "war die fünfte bemannte Raumfahrtmission des Apollo-Programms und Prismen u"
-    assert clean("![Foto](bild.png)") == "![Foto](bild.png)"  # images are not links
+    assert clean("![Foto](bild.png) und [![Crew](https://x/crew.jpg?a=1)](https://x/File:Crew.jpg)") == "Foto und Crew"
 
 
 
@@ -23,10 +23,13 @@ def test_links_with_a_title_become_their_text_and_neighbours_keep_a_space():
             '[cassegrain](https://en.wikipedia.org/wiki/Cassegrain_reflector "Cassegrain reflector") telescope')
     assert clean(text) == "5 kg Hydrazin für den Titan, a catadioptric cassegrain telescope"
 
+
 def test_footnote_marks_go_other_superscripts_keep_their_text():
     assert clean("in Hanau <sup><u>[25][26]</u></sup> unter") == "in Hanau  unter"
     assert clean("erkennen.<sup>[16]</sup> Auf") == "erkennen. Auf"
     assert clean("100 m<sup>2</sup> Fläche") == "100 m2 Fläche"
+    assert clean("the cosmos.[[1]](https://en.wikipedia.org/wiki/X#cite_note-planet-soc-1)[[2]](https://y#c-2) Next") \
+        == "the cosmos. Next"
 
 
 def test_running_headers_and_footers_go():

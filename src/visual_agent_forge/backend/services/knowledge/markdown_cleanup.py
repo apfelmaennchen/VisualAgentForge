@@ -8,10 +8,15 @@ to PDF: 29 % of the text were link URLs, the browser's header and footer
 lines became chunks that ranked above the answer, and all 67 chunks had
 the same section because the article's headings were bold text.
 
-For every converted format (PDF, Office, OpenDocument, HTML, e-books):
+For every format but plain text (PDF, Office, OpenDocument, HTML, e-books
+and Markdown files, whose web pages saved as Markdown were full of URLs):
 - links become their text: `[Mondlandung](https://…)` → `Mondlandung`;
-- footnote marks go (`<sup>[25]</sup>`), other superscripts keep their
-  text (m<sup>2</sup> → m2); underline and strike markup goes.
+  images their description: `![Crew of Apollo 11](https://…)` → `Crew of
+  Apollo 11`. A URL is no word anyone searches for, and it only blurs the
+  vector of the text around it;
+- footnote marks go (`<sup>[25]</sup>`, `[[25]](https://…#cite_note-25)`),
+  other superscripts keep their text (m<sup>2</sup> → m2); underline and
+  strike markup goes.
 
 For PDFs also (clean_pdf, page by page):
 - running headers and footers go: a line among the first or last lines of
@@ -21,7 +26,8 @@ For PDFs also (clean_pdf, page by page):
   font) becomes a heading one level below the last real one;
 - headings lose their bold markup, so section names read "Rückflug".
 
-Markdown and text files are the user's own and stay as they are.
+The file itself never changes: the index holds the cleaned text, and
+whoever needs a URL reads the file.
 """
 
 from __future__ import annotations
@@ -39,6 +45,10 @@ _STRIKE = re.compile(r"~~")
 # parentheses (…_(Optik)), the title is optional (HTML conversions and web
 # clippings write one: [Hydrazin](https://… "Hydrazin"))
 _LINK = re.compile(r'(?<!!)\[([^\]]*)\]\((?:[^()\s]|\([^()]*\))*(?:\s+"[^"]*")?\)')
+_TARGET = r'\((?:[^()\s]|\([^()]*\))*(?:\s+"[^"]*")?\)'
+_IMAGE = re.compile(r"!\[([^\]]*)\]" + _TARGET)
+# A footnote mark as a link (web pages saved as Markdown): [[25]](…#cite_note-25)
+_FOOTNOTE_LINK = re.compile(r"\[\[\s*[\w,–-]{1,6}\s*\]\]" + _TARGET)
 _BOLD_LINE = re.compile(r"\*\*([^*\n]{3,80})\*\*")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 _DIGITS = re.compile(r"\d+")
@@ -51,6 +61,9 @@ MAX_RUNNING_LENGTH = 150
 def clean(markdown: str) -> str:
     text = _UNDERLINE.sub("", markdown)
     text = _STRIKE.sub("", text)
+    text = _FOOTNOTE_LINK.sub("", text)
+    # Images first: a linked image ([![Foto](bild)](seite)) is a link then
+    text = _IMAGE.sub(lambda m: m.group(1), text)
     text = _unlink(text)
     text = _FOOTNOTE_SUP.sub("", text)
     text = _SUP.sub("", text)

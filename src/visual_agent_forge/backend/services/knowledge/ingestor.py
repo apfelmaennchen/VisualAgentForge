@@ -203,8 +203,10 @@ class KnowledgeIngestor:
             if not "".join(pages).strip():
                 return ocr_service.extract_text_from_pdf(file_path)
             return markdown_cleanup.clean_pdf(pages)
-        if suffix in (".md", ".txt"):
+        if suffix == ".txt":
             return file_path.read_text(encoding="utf-8", errors="replace")
+        if suffix == ".md":
+            return markdown_cleanup.clean(file_path.read_text(encoding="utf-8", errors="replace"))
         if suffix in (".odt", ".ods", ".odp"):
             return markdown_cleanup.clean(odf_reader.to_markdown(file_path))
         # Spreadsheets: one heading per sheet, each a Markdown table (the

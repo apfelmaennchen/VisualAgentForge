@@ -486,6 +486,14 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       stay "in no chunk" until the questions are fixed.
 - [ ] (2026-10-03) An HTML or Word document with links: after **Rebuild**
       its chunks in the chunk viewer show the link texts, no URLs.
+- [ ] (2026-10-03) The test set "Raumfahrt" (`tests/data/raumfahrt/`,
+      commands in its README): after **Rebuild** all 28 questions count (no
+      "in no chunk"); compare search, meaning and keywords with the run
+      before (the documents still had their URLs: 644 chunks, Ø 876
+      characters). Does the meaning side get better without the URLs?
+- [ ] (2026-10-03) A Markdown note of your own with a link: the chunk shows
+      the link text; Rufus still finds the note, and reads the file when
+      he needs the URL.
 
 ## 12. Trigger editor (2026-10-02; not tested yet)
 

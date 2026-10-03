@@ -1,0 +1,132 @@
+# Test set "Raumfahrt": 28 questions on three Wikipedia articles saved as
+# Markdown (see README.md). Questions with a known answer, to measure the
+# knowledge search:
+#   vaf knowledge eval            (add --rerank and/or --rerank-decision to
+#                                  measure reranking too)
+#
+# question:     asked as a person would ask it
+# expect:       a few words of the answer as they are in the document; the
+#               chunk containing them is the right hit (case, spaces and
+#               Markdown links do not matter). Keep it short: a rebuild with another chunk
+#               size must not cut it in two.
+#               An answer made of several passages is a list: each piece is
+#               looked for on its own (they may be in different chunks).
+# file:         optional: the document (its name or its path in knowledge/)
+# alternatives: optional: other phrasings, as an agent would add them
+#
+# 20-30 real questions over several documents tell more than many easy ones;
+# the hard ones (other words than the text uses) are the interesting ones.
+questions:
+
+  # ---------------------------------------------------------------------------
+  # Document: Apollo 11 (German Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: Wie viele Kilo Proben brachte Apollo 11 mit?
+    expect: "21,6 kg"
+
+  - question: Wer betrat als zweiter Mensch den Mond?
+    expect: "Buzz Aldrin"
+
+  - question: Wie hieß das Kommandomodul von Apollo 11?
+    expect: "Columbia"
+
+  - question: An welchem Datum landete die Mondfähre im Meer der Ruhe?
+    expect: "20. Juli 1969"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: Welche Menge an extraterrestrischem Gesteinsmaterial wurde von der Besatzung zur Erde zurückbefördert?
+    expect: "21,6 kg"
+    note: "Hard semantic test: Rephrases 'Proben' to 'extraterrestrisches Gesteinsmaterial'."
+
+  - question: What was the exact landing site coordinates of the lunar module on the moon's surface?
+    expect: "0°40′26,69″N"
+    note: "Cross-lingual test: English question targeting German text about Apollo 11."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: Voyager 1 (German Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: Welcher Treibstoff wird für Kurskorrekturen von Voyager 1 genutzt?
+    expect: "5 kg Hydrazin"
+
+  - question: Wann und von welcher Startrampe aus startete die Raumsonde Voyager 1?
+    expect: "Launch Complex 41"
+
+  - question: Welches Speichermedium befindet sich in den Voyager-Sonden zur Speicherung von Bildern?
+    expect: "on-board tape recorder"
+    note: "Cross-lingual test: German question, the answer is only in the English Pale Blue Dot text."
+
+  - question: Was für ein Mond war der primäre Anlass für die spätere Cassini-Huygens-Mission?
+    expect: "Ziel der 1997 gestarteten Sonde Cassini-Huygens"
+
+  - question: Wie hoch war die Plasmadichte außerhalb der äußeren Schichten der Heliosphäre?
+    expect: "Faktor 40 höher"
+
+  - question: Welche elektrische Leistung hatten die Radionuklidbatterien im Januar 2015 noch?
+    expect: "254,6 W"
+
+  - question: Wie viele aktive Vulkane wurden von der Sonde auf dem Jupitermond Io entdeckt?
+    expect: "neun aktive Vulkane"
+
+  - question: Um wie viel nimmt die Entfernung der Sonde zur Sonne jährlich zu?
+    expect: "rund 3,6 AE"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: Welcher Kernzerfall wird verwendet, um Elektrizität für weit entfernte Sonnensystem-Expeditionen bereitzustellen?
+    expect: "radioaktiven Kernzerfalls"
+    note: "Hard semantic test: Question uses phrases like 'Kernzerfall', 'Elektrizität', 'Sonnensystem-Expeditionen' instead of 'Radionuklidbatterien' and 'thermoelektrischen Generatoren'."
+
+  - question: Welche Entdeckung deutete auf extrem unwirtliche Wetterphänomene in der Atmosphäre des größten Planeten unseres Sonnensystems hin?
+    expect: "äußerst heftige Gewitter"
+    note: "Hard semantic test: Rephrases 'Jupiter' to 'größter Planet' and 'Gewitter/Blitze' to 'unwirtliche Wetterphänomene'."
+
+  - question: What type of storage media is used on board the space probe to record image data?
+    expect: "on-board tape recorder"
+    note: "The Pale Blue Dot text (the German Voyager text names no storage medium)."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: Pale Blue Dot (English Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: What is the weight of the Voyager 1 robotic spacecraft?
+    expect: "722-kilogram"
+
+  - question: Who interceded at NASA to ensure that the photograph of Earth was officially taken?
+    expect: "Richard Truly"
+
+  - question: Which optical design was used for the narrow-angle camera on Voyager 1?
+    expect: "catadioptric cassegrain telescope"
+
+  - question: What sensors/tubes were used inside the Imaging Science Subsystem cameras?
+    expect: "slow-scan vidicon tubes"
+
+  - question: Why did mission managers command Voyager 1 to turn off its cameras after the Family Portrait?
+    expect: "power its cameras down"
+
+  - question: Which planetary scientist from the University of Arizona independently advocated for photographing Earth as early as 1985?
+    expect: "Carolyn Porco"
+
+  - question: What speed is Voyager 1 traveling at through space?
+    expect: "64,000 km/h"
+
+  - question: When was the primary mission of Voyager 1 declared complete?
+    expect: "declared complete in November"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: What technical risk prevented engineers from taking a photo of our home world sooner?
+    expect: "damaging the spacecraft's imaging system"
+    note: "Hard semantic test: Rephrases 'damage to imaging system' to 'technical risk' and 'Earth' to 'home world'."
+
+  - question: What was Carl Sagan's philosophical reasoning for capturing a final photograph of Earth from deep space?
+    expect: "humanity's place in the universe"
+    note: "Hard semantic test: Question uses abstract terms like 'philosophical reasoning' which do not literally appear in the text."
+
+  - question: Welcher NASA-Administrator hat sich persönlich dafür eingesetzt, dass das Foto der Erde gemacht wurde?
+    expect: "Richard Truly"
+    note: "Cross-lingual test: German question targeting English text about Pale Blue Dot."

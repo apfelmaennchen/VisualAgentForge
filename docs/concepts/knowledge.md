@@ -123,16 +123,21 @@ name them).
   read the same way with odfpy: text with its headings, lists and tables,
   every spreadsheet sheet a heading with its table (empty rows and columns
   left out), every slide its title with the slide number, its text and
-  notes. Markdown and text files are used as they are.
+  notes. Markdown and text files are read as they are.
   Large data tables (thousands of rows) are better read with the
   spreadsheet tools, which count and filter exactly.
 - **Cleaning:** what the search should not see goes before chunking. Links
-  become their text, with or without a title (a Wikipedia article printed
-  to PDF was 29 % link URLs), footnote marks like [25] and underline or strike markup go. In
+  become their text, with or without a title, and images their
+  description (a Wikipedia article printed to PDF was 29 % link URLs, the
+  same article saved as Markdown about half), footnote marks like [25] and underline or strike markup go. In
   PDFs, running headers and footers (a line at the top or bottom of at
   least half the pages: date, URL, "page 3/10") go, and a line that is only
   bold text becomes a heading, so articles whose headings are bold keep
-  their sections. Your own Markdown and text files stay as they are.
+  their sections. Markdown files are cleaned like the converted
+  formats (links, images, footnote marks); text files stay as they are.
+  The files themselves never change: the index holds the cleaned text, so
+  a URL in your notes is not found by the knowledge search; an agent reads
+  the file for it.
   After an update, **Rebuild** once to clean documents indexed before.
 - **Chunking:** a Markdown-aware chunker splits it at headings, tables and
   paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (260,
@@ -253,7 +258,9 @@ model or reranking are compared on numbers.
    several chunks, is a second question (an answer evaluation, not built
    yet).
    A questions file elsewhere works too: `--file path/to/questions.yaml`,
-   e.g. the test set in VAF's source (see `tests/data/hybride_suche/README.md`):
+   e.g. the test sets in VAF's source (`tests/data/hybride_suche/`: four
+   short documents; `tests/data/raumfahrt/`: three Wikipedia articles,
+   German, English and cross-lingual questions; each with a README):
    copy its documents into the project's `knowledge/` and index them, then
    `vaf knowledge eval --file tests/data/hybride_suche/knowledge_eval.yaml`.
 3. Each run is kept in `.forge/evals/knowledge/` with what it ran with
