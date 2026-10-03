@@ -758,6 +758,9 @@ every file recording how it was cut.
       tests/data/raumfahrt/knowledge_eval.yaml --rerank --reranker`: places
       and s/question of both (gemma4:26b: 53/68, up to 8 s). Then
       `--rerank-candidates 10` and `15`: what does fewer cost?
+      (2026-10-03, qwen3-reranker-0.6b-fp16, 20 candidates: 45/68 on
+      place 1, 64/68 in the top 5, MRR 0.79, 2.5 s per question; search
+      alone 36/68, gemma4:26b 53/68 at up to 8 s.)
 - [ ] Knowledge view, *Rerank: reranker*: the hits show "rerank n/10";
       without `VAF_RERANKER_MODEL` the error names the setting.
 - [ ] A Markdown note of your own with a link: the chunk shows
