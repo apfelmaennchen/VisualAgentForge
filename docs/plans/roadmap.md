@@ -345,7 +345,8 @@ sure it is.
 4. ✅ (experiment) The knowledge reranker with System One: `rerank_decision`,
    one yes/no question per candidate, sorted by the probability of yes;
    a choice in the Knowledge search, `vaf knowledge eval --rerank-decision`
-   next to `--rerank`. Next: measure it on real questions.
+   next to `--rerank`. Measured (2026-10-03): slower than the chat model's
+   rerank, the same top hit; not worth it with `nimble` for now.
 5. Answer evaluation for `vaf knowledge eval --answers` (`yes_no`: does
    the answer match the expected one?).
 6. Natural-language conditions for watch triggers (`when:` as a

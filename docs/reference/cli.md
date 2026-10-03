@@ -96,6 +96,7 @@ $ echo $?
 | `--folder` | `knowledge reindex` | Only this sub-folder of `knowledge/` |
 | `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
 | `--init` | `knowledge eval` | Create `knowledge_eval.yaml` with an example question |
+| `--file` | `knowledge eval` | Another questions file instead of the project's `knowledge_eval.yaml`, e.g. the test set in VAF's source (`tests/data/hybride_suche/knowledge_eval.yaml`); its runs are compared only with runs of the same file |
 | `--rerank` | `knowledge eval` | Also measure reranking by the chat model (a call of `VAF_RERANK_MODEL` per question) |
 | `--rerank-decision` | `knowledge eval` | Also measure reranking by System One (`VAF_DECISION_MODEL`, a call per question); with `--rerank` both on the same candidates |
 | `--json`, `--no-save` | `knowledge eval` | The results as JSON; do not keep this run for the next comparison |

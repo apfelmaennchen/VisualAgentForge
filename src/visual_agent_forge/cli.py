@@ -13,7 +13,7 @@ mode), so CLI runs show up in the UI's run history.
                               [--inputs-file f.json] [--skip-checks] [--json]
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
     vaf knowledge reindex [--project P] [--folder F] [--force]
-    vaf knowledge eval    [--project P] [--rerank] [--rerank-decision] [--json] [--no-save] [--init]
+    vaf knowledge eval    [--project P] [--file F] [--rerank] [--rerank-decision] [--json] [--no-save] [--init]
     vaf setup          [--yes] [--with-vision] [--with-decisions] [--models]
     vaf tools          [<tool>] [--markdown]
 
@@ -683,6 +683,8 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--json", action="store_true", help="the results as JSON")
     evaluate.add_argument("--no-save", action="store_true", help="do not keep this run for comparison")
     evaluate.add_argument("--init", action="store_true", help=f"create {settings.KNOWLEDGE_EVAL_FILE} with an example")
+    evaluate.add_argument("--file", help=f"another questions file instead of the project's {settings.KNOWLEDGE_EVAL_FILE}, "
+                          "e.g. tests/data/hybride_suche/knowledge_eval.yaml")
     evaluate.set_defaults(func=cmd_knowledge_eval)
     return parser
 
@@ -695,7 +697,7 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
     from visual_agent_forge.backend.services.knowledge import knowledge_eval
 
     setup = evaluation.setup
-    print(f"{settings.KNOWLEDGE_EVAL_FILE}: {len(evaluation.results)} questions · {setup['embeddings_model']} · "
+    print(f"{Path(evaluation.questions_file or settings.KNOWLEDGE_EVAL_FILE).name}: {len(evaluation.results)} questions · {setup['embeddings_model']} · "
           f"{setup['files']} files, {setup['chunks']} chunks (Ø {setup['avg_chunk_chars']} characters) · "
           f"chunk setting {setup['chunk_tokens_setting']}"
           + (f" · rerank {setup['rerank_model']}" if setup.get("rerank_model") else "")
@@ -756,11 +758,12 @@ async def cmd_knowledge_eval(args) -> int:
     try:
         evaluation = await asyncio.to_thread(
             with_knowledge, project, lambda db: knowledge_eval.run(project, db, rerank=args.rerank, progress=progress,
-                                                          rerank_decision=args.rerank_decision))
+                                                          rerank_decision=args.rerank_decision,
+                                                          questions_file=Path(args.file) if args.file else None))
     except knowledge_eval.EvalFileError as err:
         print(f"✘ {err}", file=sys.stderr)
         return EXIT_FAILED
-    before = knowledge_eval.previous(project)
+    before = knowledge_eval.previous(project, evaluation.questions_file)
     if not args.no_save:
         knowledge_eval.save(project, evaluation)
     if args.json:

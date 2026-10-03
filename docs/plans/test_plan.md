@@ -467,9 +467,10 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       und 31 minuten…"*; after copying the document's wording it counts.
 - [x] `--rerank` adds the rerank column and the model in the setup line.
 - [ ] The test set "Hybride Suche" (in the repo: `tests/data/hybride_suche/`,
-      4 documents and 8 questions; how to use it: its README): which of
-      1.2, 2.1, 3.2 does the **meaning** side find? (Only a real
-      embeddings model measures that column.)
+      4 documents and 8 questions): copy its documents into the project and
+      index them, then `vaf knowledge eval --file
+      tests/data/hybride_suche/knowledge_eval.yaml` (commands in its
+      README). Which of 1.2, 2.1, 3.2 does the **meaning** side find?
 - [ ] `--json` prints the run as JSON; `--no-save` keeps it out of the next
       comparison.
 
@@ -569,9 +570,11 @@ System One model: this is its first real test.
       (optional, experimental)`. With another `VAF_DECISION_MODEL` that is
       not pulled: `·` and nothing is asked; `vaf setup --with-decisions`
       pulls it. The first start of a new installation does not ask for it.
-- [ ] Knowledge › Search, *Rerank: decision*: a search with nimble loaded
+- [x] Knowledge › Search, *Rerank: decision*: a search with nimble loaded
       reorders the hits, scores like "rerank 9.4/10" (the probability of
       yes); the line above says "(reranked: decision)" and how long it took.
+      (2026-10-03: clearly slower than *Rerank: model*, the same top hit;
+      no rerank had it at place 2-3 in almost no time.)
 - [ ] `vaf knowledge eval --rerank --rerank-decision`: both columns; which
       reranker brings the right chunk to the top more often (top 1, MRR),
       and how many seconds each costs?

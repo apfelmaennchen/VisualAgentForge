@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- `vaf knowledge eval --file …` takes a questions file from anywhere (e.g.
+  the test set `tests/data/hybride_suche/`); its runs are compared only
+  with runs of the same file. Measured: reranking by System One was slower
+  than by the chat model, with the same top hit.
 - Experiment: rerank with System One. The Knowledge search offers *Rerank:
   decision* next to *Rerank: model* (a yes/no question per candidate, sorted
   by the probability of yes); `vaf knowledge eval --rerank-decision`

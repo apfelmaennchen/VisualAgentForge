@@ -86,6 +86,11 @@ like everything else (large binaries may belong into `.gitignore`).
    --rerank --rerank-decision` measures both on your questions. The
    agents' `knowledge_search` does not rerank (yet).
 
+   Measured so far (2026-10-03, German Wikipedia articles, `nimble`):
+   *Rerank: decision* was clearly slower than *Rerank: model* and put the
+   same hits first; without reranking the right chunk was at place 2-3 in
+   almost no time. Reranking by System One stays an experiment.
+
 A flow can start for every document once it is indexed (summarize it,
 sort it into a register): a [knowledge trigger](flows.md#triggers-flows-that-start-themselves).
 
@@ -246,6 +251,10 @@ model or reranking are compared on numbers.
    on. Whether a model then answers right from them, especially from
    several chunks, is a second question (an answer evaluation, not built
    yet).
+   A questions file elsewhere works too: `--file path/to/questions.yaml`,
+   e.g. the test set in VAF's source (see `tests/data/hybride_suche/README.md`):
+   copy its documents into the project's `knowledge/` and index them, then
+   `vaf knowledge eval --file tests/data/hybride_suche/knowledge_eval.yaml`.
 3. Each run is kept in `.forge/evals/knowledge/` with what it ran with
    (embeddings model, number and size of chunks, chunk setting). The next
    run is compared with it: the change of top 5, top 1 and MRR, what in

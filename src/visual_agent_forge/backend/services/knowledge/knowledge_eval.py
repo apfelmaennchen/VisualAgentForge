@@ -116,6 +116,9 @@ class Summary:
 class EvalRun:
     started_at: str
     setup: dict[str, Any]
+    # The questions it asked: the project's file, or another one (--file);
+    # a run is compared only with runs of the same file
+    questions_file: str = ""
     results: list[QuestionResult] = field(default_factory=list)
     summaries: dict[str, Summary] = field(default_factory=dict)
     path: str | None = None
@@ -143,10 +146,18 @@ def write_example(project: ProjectContext) -> Path:
     return path
 
 
-def load_questions(project: ProjectContext) -> list[EvalQuestion]:
-    path = eval_file(project)
-    if not path.is_file():
-        raise EvalFileError(f"No {path.name} in the project; `vaf knowledge eval --init` creates one with an example.")
+def load_questions(project: ProjectContext, path: Path | None = None) -> list[EvalQuestion]:
+    """The project's knowledge_eval.yaml, or another questions file (e.g. a
+    test set in VAF's source: tests/data/hybride_suche/knowledge_eval.yaml)."""
+    if path is not None:
+        path = Path(path).expanduser()
+        if not path.is_file():
+            raise EvalFileError(f"There is no questions file {path}.")
+    else:
+        path = eval_file(project)
+        if not path.is_file():
+            raise EvalFileError(f"No {path.name} in the project; `vaf knowledge eval --init` creates one with an "
+                                "example (or pass another questions file with --file).")
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         questions = EvalFile.model_validate(data).questions
@@ -313,13 +324,15 @@ def summarize(results: list[QuestionResult], key: str) -> Summary:
 
 
 def run(project: ProjectContext, db: Session, rerank: bool = False,
-        progress: Callable[[int, int, str], None] | None = None, rerank_decision: bool = False) -> EvalRun:
-    questions = load_questions(project)
+        progress: Callable[[int, int, str], None] | None = None, rerank_decision: bool = False,
+        questions_file: Path | None = None) -> EvalRun:
+    questions = load_questions(project, questions_file)
     if vector_index.is_empty(db):
         raise EvalFileError("The knowledge index is empty: index the knowledge folder first.")
     evaluation = EvalRun(started_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                          setup=setup(db, settings.rerank_model if rerank else None,
-                                     settings.DECISION_MODEL if rerank_decision else None))
+                                     settings.DECISION_MODEL if rerank_decision else None),
+                         questions_file=file_label(questions_file))
     for number, question in enumerate(questions):
         if progress:
             progress(number, len(questions), question.question)
@@ -348,16 +361,27 @@ def save(project: ProjectContext, evaluation: EvalRun) -> Path:
     return path
 
 
-def previous(project: ProjectContext, before: str | None = None) -> dict[str, Any] | None:
-    """The newest saved run (older than the file `before`)."""
+def file_label(path: Path | None) -> str:
+    """How a run names its questions file: the project's by its name, any
+    other by its full path (runs of different files are not compared)."""
+    return str(Path(path).expanduser().resolve()) if path is not None else settings.KNOWLEDGE_EVAL_FILE
+
+
+def previous(project: ProjectContext, questions_file: str | None = None,
+             before: str | None = None) -> dict[str, Any] | None:
+    """The newest saved run of the same questions file (older than the
+    file `before`). Runs from before --file asked the project's file."""
+    wanted = questions_file or settings.KNOWLEDGE_EVAL_FILE
     folder = runs_dir(project)
     files = sorted(p for p in folder.glob("*.json") if not before or p.name < Path(before).name) if folder.is_dir() else []
-    if not files:
-        return None
-    try:
-        return json.loads(files[-1].read_text(encoding="utf-8")) | {"path": str(files[-1])}
-    except (OSError, json.JSONDecodeError):
-        return None
+    for path in reversed(files):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if (data.get("questions_file") or settings.KNOWLEDGE_EVAL_FILE) == wanted:
+            return data | {"path": str(path)}
+    return None
 
 
 def changes(evaluation: EvalRun, before: dict[str, Any]) -> list[tuple[str, int | None, int | None]]:

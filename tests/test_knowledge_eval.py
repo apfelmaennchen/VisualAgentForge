@@ -232,3 +232,25 @@ def test_the_hybrid_search_test_set_stays_valid(tmp_path, monkeypatch, capsys):
     for question in ("Wie lautet das Passwort für das Gäste-WLAN?",
                      "Welcher Fail-Safe Code wird bei Überhitzung ausgelöst?"):
         assert results[question]["keywords"] == 1, results[question]
+
+
+def test_another_questions_file_is_compared_only_with_itself(project, capsys, tmp_path):
+    """--file: a questions file from anywhere (a test set in VAF's source);
+    its runs are compared with its own earlier runs, not the project's."""
+    (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
+    other = tmp_path / "set" / "knowledge_eval.yaml"
+    other.parent.mkdir()
+    other.write_text("questions:\n  - question: Was taten die grauen Herren?\n    expect: grauen Herren wurden\n",
+                     encoding="utf-8")
+    assert cli.main(["knowledge", "eval"]) == cli.EXIT_OK  # the project's file
+    capsys.readouterr()
+    assert cli.main(["knowledge", "eval", "--file", str(other)]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "knowledge_eval.yaml: 1 questions" in out and "Compared with" not in out  # not with the project's run
+    assert cli.main(["knowledge", "eval", "--file", str(other)]) == cli.EXIT_OK
+    assert "Compared with" in capsys.readouterr().out
+    assert cli.main(["knowledge", "eval", "--file", str(tmp_path / "missing.yaml")]) == cli.EXIT_FAILED
+    assert "There is no questions file" in capsys.readouterr().err
+    context = cli.resolve_project(None)
+    assert knowledge_eval.previous(context)["questions_file"] == settings.KNOWLEDGE_EVAL_FILE
+    assert knowledge_eval.previous(context, str(other.resolve()))["questions_file"] == str(other.resolve())
