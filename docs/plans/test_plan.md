@@ -537,9 +537,9 @@ System One model: this is its first real test.
       nicht"): lower confidence, the `else` branch (review step) waits for
       you.
 - [x] How long does the decision step take (step duration in the run view)?
-      6.5 s with loading the model (2026-10-03). Still to compare: an
-      agent step that classifies the same text; a second run (model
-      loaded).
+      6.5 s with loading the model, 2.6 s with `nimble` loaded (8.9 GB
+      VRAM) (2026-10-03). Still to compare: an agent step that classifies
+      the same text.
 - [ ] Are the probabilities plausible for German text? Try 5-10 tickets;
       note where it is confidently wrong.
 - [ ] Add a `score` question in the editor (*Add score*): levels one per
