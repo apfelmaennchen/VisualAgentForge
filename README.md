@@ -12,7 +12,7 @@ Organize work into repeatable, traceable flows. **Nothing sensitive happens with
 
 You've pulled great local models. Chatting in Open WebUI is nice, but repetitive work stays the same: client reports, tender proposals, invoices, or sifting through a busy inbox.
 
-**Visual Agent Forge (VAF)** upgrades your local setup from simple chats to **agents, tasks and structured flows** running on [Ollama](https://ollama.com/). It comes with 44 built-in tools, a local knowledge base, PDF document generation from templates (invoices, letters, CVs, charts), and a UI to build, run and supervise your agents. VAF doesn't replace your chat UI: Open WebUI is fantastic for **chatting** with your models; VAF adds what comes next, **putting them to work**.
+**Visual Agent Forge (VAF)** upgrades your local setup from simple chats to **agents, tasks and structured flows** running on [Ollama](https://ollama.com/). It comes with 44 built-in tools, a local knowledge base with a measurable hybrid search, PDF document generation from templates (invoices, letters, CVs, charts), and a UI to build, run and supervise your agents. Flows **start themselves** (on a schedule, for new files or mails, from a webhook) and can **decide with probabilities** instead of generated text. VAF doesn't replace your chat UI: Open WebUI is fantastic for **chatting** with your models; VAF adds what comes next, **putting them to work**.
 
 ![An agent waits for approval before it sends an email](docs/img/chat-approval.png)
 *Human in the loop: an agent drafts an email and waits for your approval. You see recipient, subject, attachments and text before deciding.*
@@ -79,13 +79,17 @@ Fifteen minutes from nothing to your first PDF invoice. The first answer of each
 
 This is VAF in a nutshell: the model does the fuzzy part (reading your lines), a template does the exact part (sums, VAT, dates, layout), and you decide in between. Put your own name, address and bank details into the flow's input defaults once (*Edit › Flow inputs*). *Language* `de` writes the invoice in German.
 
-**4. Ask your documents.** Open **Knowledge**, upload a PDF or Word file and update the index (🔍). Then ask Rufus about it, or run the flow **Summarize a document**: it reads the file part by part and writes a summary of each part plus an overview.
+**4. Ask your documents.** Open **Knowledge**, upload a PDF or Word file and update the index (🔍), or add a web page with the globe icon (a Wikipedia article comes with its headings, tables and infobox). Then ask Rufus about it, or run the flow **Summarize a document**: it reads the file part by part and writes a summary of each part plus an overview.
 
 **5. Plan a weekend.** Run **Weekend trip planner** with two or three places near you: an agent checks route and weather for each (OpenStreetMap, Open-Meteo, no API keys), a script ranks them, you pick one, and the weather decides whether the day plan is for indoors or outdoors. Open the steps to see how loops, a script, a review and a condition work together.
 
-**6. Build your own agent.** Open **Agents**, switch to *Edit* and describe what you need ("an agent that reads a CSV of orders and answers questions about them"). The built-in assistant writes the agent file; **→ Agent inspector** takes it over, **Save** creates it. Tasks and skills work the same way.
+**6. Let a flow decide** (optional, experimental). With Ollama v0.35 or later and a System One model (`ollama pull nimble`, or `vaf setup --with-decisions`), run **Triage a message**: a decision step answers three questions about a customer message at once (which team, urgent or not, how upset) with the model's probabilities, no text generated. Sure answers are routed on their own, unsure ones come to you with the model's guess pre-selected. **Compare decision and agent** puts the same questions to a chat agent next to it.
 
-**7. Connect your mail** (optional). Put your IMAP and SMTP settings into the project's `.env` (see below). Then try **Sort the inbox** and **Answer an email**: suggestions come as a table, every mail that would be sent waits for your approval.
+**7. Let it run on its own.** Open a flow in *Edit* mode and add a trigger: a schedule (e.g. Mondays at 7:00), an interval, a folder (a run for every new file), a mailbox (a run for every new mail), a webhook URL, or the end of another flow. Switch it on in the Flows view; the dashboard shows what is scheduled and what ran.
+
+**8. Build your own agent.** Open **Agents**, switch to *Edit* and describe what you need ("an agent that reads a CSV of orders and answers questions about them"). The built-in assistant writes the agent file; **→ Agent inspector** takes it over, **Save** creates it. Tasks and skills work the same way.
+
+**9. Connect your mail** (optional). Put your IMAP and SMTP settings into the project's `.env` (see below). Then try **Sort the inbox** and **Answer an email**: suggestions come as a table, every mail that would be sent waits for your approval. A mail trigger runs a flow for every new mail in a folder.
 
 Everything you created is a Markdown file in the project folder: read it, diff it, roll it back with git.
 
@@ -100,10 +104,27 @@ Everything you created is a Markdown file in the project folder: read it, diff i
 - **44 tools.** Mail (IMAP/SMTP), CSV/Excel spreadsheets, PDFs, OCR, documents as PDF with Typst (invoices, CVs, letters, charts), web search and scraping, REST APIs, OpenStreetMap, local knowledge search, sub-agents, starting flows from the chat. You choose which tools each agent gets.
 - **Human-in-the-loop safety.** Sending or deleting mail and API calls that change something (anything but GET) wait for your approval, showing the exact arguments. Add any other tool per agent.
 - **Flows without code.** Combine agents with tool steps, loops, conditions, sub-flows and review steps in a visual editor. Tools hand flows their results as data, and review steps show them as tables. Pause, step through, or restart a run at any step.
+- **Flows that start themselves.** Triggers run a flow on a schedule or interval, for every new file in a folder, for every new mail, when a watched tool finds something (stock below 10), when its secret webhook URL is called, after another flow (or when it failed), or when a document was indexed. Missed runs are caught up after a restart, every run lands in the history, and `vaf flow run` works from cron too.
+- **Decisions with probabilities** (experimental). A decision step asks a System One model (Ollama v0.35+, e.g. `nimble`) one or more questions about a message or a result: pick one of several options, yes or no, or a score on a scale. The answer comes with its probability and a confidence, so a flow can act alone when the model is sure and ask you when it is not.
 - **Slim agents, skills on demand.** An agent loads the instructions it needs (a skill) when a job calls for it, which keeps small models focused. Delegation to other agents goes through skills too.
 - **Git-friendly plain text.** Agents, tasks, skills and flows are Markdown files with YAML frontmatter in a per-project git repository.
-- **Offline knowledge base.** PDFs (with local OCR), texts, presentations and spreadsheets (Microsoft Office and OpenDocument), web pages, e-books and Markdown in `knowledge/`, hybrid search (vectors + full text), all local.
+- **Offline knowledge base.** PDFs (with local OCR), texts, presentations and spreadsheets (Microsoft Office and OpenDocument), web pages, e-books and Markdown in `knowledge/`, hybrid search (vectors + full text), optional reranking, all local; see [how good the search is](#knowledge-search-measured).
 - **Complete audit trail.** Every run records prompts, thinking, tool calls, models, tokens and timing.
+
+---
+
+## Knowledge search, measured
+
+Agents find your documents with a **hybrid search**: the meaning of the question (vectors from `qwen3-embedding`, the question embedded with an instruction) and its words (a full-text index on word parts, so *Proben* also finds *Bodenproben*), fused by rank. Documents are cleaned before indexing: link URLs, footnote marks, running headers and footers of PDFs go, headings stay, so every chunk knows its section. A model can rerank the best candidates on request.
+
+How well it works is not a promise but a number: `vaf knowledge eval` asks questions with known answers and reports, per question, where the right passage lands, on each side of the search and after reranking, compared with the previous run. Two test sets come with the source (`tests/data/`):
+
+| Test set | Hybrid search, top 5 | Top 1 | With reranking, top 1 |
+|---|---|---|---|
+| *Hybride Suche*: 4 short German documents, 8 questions | 8 / 8 | 6 / 8 | 8 / 8 |
+| *Raumfahrt*: 3 Wikipedia articles (German, English), 28 questions, a third in other words or the other language | 26 / 28 | 18 / 28 | 23 / 28 |
+
+Measured with `qwen3-embedding:4b`, chunks of about 260 tokens and `gemma4:26b` for reranking. What we learned on the way, and kept: smaller chunks (one topic per vector) and indexes without URLs helped; overlapping chunks made it worse and are off. Measure your own documents with your own questions; the [knowledge guide](docs/concepts/knowledge.md#measuring-the-search) shows how.
 
 ---
 
@@ -114,6 +135,7 @@ Everything you created is a Markdown file in the project folder: read it, diff i
 - `gemma4:12b` (default): a good all-rounder for agents with tools and for images.
 - `gemma4:26b`: noticeably better writing and summaries; worth it for Rufus and for letters if your GPU has room.
 - Small models do best with slim agents and one skill at a time; let flows do the exact parts with tool steps.
+- `nimble` for decision steps (optional, Ollama v0.35+; `VAF_DECISION_MODEL`, `vaf setup --with-decisions` pulls it).
 - No GPU? Ollama cloud models (names ending in `-cloud`, after `ollama signin`) work too; a project allows them with `ALLOW_CLOUD_MODELS=true` in its `.env`, because prompts then leave your machine.
 
 Change the defaults with `vaf setup --models`, or `VAF_DEFAULT_MODEL` / `VAF_DEFAULT_VISION_MODEL` in `~/VisualAgentForge/.env`. A single agent gets its own model in its file or in the inspector.
@@ -141,9 +163,9 @@ The guides are in [`docs/`](docs/README.md), and VAF knows them too: its built-i
 
 - [Getting started](docs/getting-started.md)
 - [Agents](docs/concepts/agents.md), [tasks](docs/concepts/tasks.md) and [skills](docs/concepts/skills.md)
-- [Flows](docs/concepts/flows.md): steps, review, templates, running from cron
+- [Flows](docs/concepts/flows.md): steps, review, [decisions](docs/concepts/flows.md#decisions-decision), [triggers](docs/concepts/flows.md#triggers-flows-that-start-themselves), templates, running from cron
 - [Tools and approvals](docs/concepts/tools.md), [tool reference](docs/reference/tools.md)
-- [Knowledge base](docs/concepts/knowledge.md)
+- [Knowledge base](docs/concepts/knowledge.md): indexing, web pages, the hybrid search and [measuring it](docs/concepts/knowledge.md#measuring-the-search)
 - [CLI](docs/reference/cli.md) (`vaf flow run`, scheduled runs) and [configuration](docs/reference/configuration.md)
 
 ---
