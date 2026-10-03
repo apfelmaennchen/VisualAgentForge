@@ -752,7 +752,8 @@ every file recording how it was cut.
       how many seconds more per search? With a reranking model that is not
       pulled (`VAF_RERANK_MODEL=nope`): Rufus still gets hits, the log
       warns.
-- [ ] A reranker: pull a Qwen3-Reranker GGUF (0.6B and 4B), set
+- [ ] A reranker: `ollama pull B-A-M-N/Qwen3-Reranker-4B` and
+      `B-A-M-N/qwen3-reranker-0.6b-fp16` (user-provided on ollama.com), set
       `VAF_RERANKER_MODEL`, then `vaf knowledge eval --file
       tests/data/raumfahrt/knowledge_eval.yaml --rerank --reranker`: places
       and s/question of both (gemma4:26b: 53/68, up to 8 s). Then
