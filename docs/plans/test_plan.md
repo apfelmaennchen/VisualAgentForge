@@ -688,13 +688,19 @@ every file recording how it was cut.
       takes them all once, then they are *indexed*. `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS=0`
       and a restart: all *changed* again; the eval before updating warns
       "The index was not made with the current chunk setting".
-- [ ] Web page: Knowledge view, globe icon,
+- [x] Web page: Knowledge view, globe icon,
       `https://de.wikipedia.org/wiki/Apollo_11` → `web/Apollo 11.md`,
       indexed; in the chunk viewer the chunks carry section paths
       ("Apollo 11 > …") and the infobox is a table (landing site with
       coordinates). The same for Voyager 1 and the English Pale Blue Dot,
       then the Raumfahrt set against these files instead of the r.jina.ai
       copies (remove those first): do headings beat the overlap?
+      (2026-10-03, 553 chunks, without overlap: meaning 13 → 16 of 28 on
+      place 1 and MRR 0.66 → 0.72 against the copies without headings;
+      reranking 24/28 on place 1 and all 28 in its top 5 (MRR 0.92, the
+      best run so far); hybrid search 15/28 on place 1 (18 before) and
+      25/28 in the top 5: several answers moved 1 → 2. "Wie viele Kilo
+      Proben" – → 2, "extraterrestrisches Gesteinsmaterial" 10 → 2.)
 - [ ] A page that is not Wikipedia (a blog or news article):
       main text with headings, no menu or footer; a URL in the local
       network (`http://192.168.…`) is refused.
