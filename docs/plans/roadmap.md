@@ -335,8 +335,10 @@ sure it is.
    probabilities, conditions route on `.choice` / `.yes` / `.confidence`;
    flow check, editor card with a questions editor, references for the
    steps after it.
-2. Tested against the real endpoint (this was built from the package's
-   types and README, without a System One model at hand).
+2. ✅ Tested against the real endpoint with `nimble` (2026-10-03): the
+   answer format matched; `probability` for choice, score probabilities
+   by level and a `confidence` for yes_no (System One's measure: 1 minus
+   the normalised entropy) were added from what the real answers showed.
 3. `vaf setup` / the flow check: report a server older than v0.35 or a
    missing decision model before a run fails.
 4. The knowledge reranker as `score` questions instead of a chat call that
