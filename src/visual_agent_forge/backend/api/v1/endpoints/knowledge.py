@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import get_db
 from visual_agent_forge.backend.core.project_loader import CurrentProject
-from visual_agent_forge.backend.services.knowledge import knowledge_service, reranker
+from visual_agent_forge.backend.services.knowledge import knowledge_service, reranker, web_import
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     IngestionBusy,
     KnowledgePathError,
@@ -27,6 +27,8 @@ from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     knowledge_status,
 )
 from visual_agent_forge.schemas.knowledge import (
+    AddWebPageRequest,
+    AddWebPageResponse,
     AddWorkFileRequest,
     AddWorkFileResponse,
     FileChunks,
@@ -77,6 +79,23 @@ async def add_work_file_endpoint(req: AddWorkFileRequest, project: CurrentProjec
     except KnowledgePathError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return AddWorkFileResponse(path=result.saved[0], replaced=bool(result.replaced), indexing=indexing)
+
+
+@router.post(
+    "/web",
+    response_model=AddWebPageResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Load a web page into knowledge/ (with its headings) and index it in the background",
+)
+async def add_web_page(req: AddWebPageRequest, project: CurrentProject) -> AddWebPageResponse:
+    try:
+        page, result, indexing = await asyncio.to_thread(web_import.add, project, req.url, req.folder)
+    except (ValueError, PermissionError, KnowledgePathError) as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:  # network: unreachable, timeout, too large
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Could not load the page: {exc}") from exc
+    return AddWebPageResponse(path=result.saved[0], title=page.title, source=page.url, wikipedia=page.wikipedia,
+                              characters=len(page.markdown), replaced=bool(result.replaced), indexing=indexing)
 
 
 @router.get("/index", response_model=IngestionState | None, summary="State of the (last) indexing run")

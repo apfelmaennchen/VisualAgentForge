@@ -5,7 +5,8 @@ The project's knowledge base (files in knowledge/, indexed for the agents'
 knowledge_search tool):
 
 - Files: every file of a folder with its index status, upload and delete,
-  (re)indexing with progress. The folder selector in the top bar chooses
+  web pages added by URL (kept as Markdown with their headings; Wikipedia
+  with its tables), (re)indexing with progress. The folder selector in the top bar chooses
   the folder the list, indexing and search work on (with new and delete
   folder); the chunks of a file open in the inspector column.
 - Search: the same hybrid search the agents use, with the rank of both
@@ -24,6 +25,7 @@ from visual_agent_forge.frontend.components.dashboard import ago, plural, size
 from visual_agent_forge.frontend.components.definition_files import add_button, delete_button
 from visual_agent_forge.schemas.knowledge import (
     SUPPORTED_SUFFIXES,
+    WEB_FOLDER,
     FileChunks,
     FolderInfo,
     KnowledgeFileInfo,
@@ -154,6 +156,9 @@ class KnowledgeUI:
                     ui.button(icon="upload_file").props("flat round dense size=sm color=primary").tooltip(
                         "Upload files into this folder"
                     ).on("click.stop", self._upload_dialog)
+                    ui.button(icon="travel_explore").props("flat round dense size=sm color=primary").tooltip(
+                        "Add a web page: kept as Markdown with its headings, Wikipedia with tables and infobox"
+                    ).on("click.stop", self._web_page_dialog)
                     # Not an arrow icon: 'refresh' next to it only reloads the view
                     ui.button(icon="manage_search").props("flat round dense size=sm color=primary").tooltip(
                         "Update index: index new and changed files of the folder, remove deleted ones"
@@ -343,6 +348,47 @@ class KnowledgeUI:
             await self.refresh(force=True)
             if index_after.value:
                 await self.start_indexing(False)
+
+    async def _web_page_dialog(self) -> None:
+        # Into the selected folder; from the top level into web/, apart from the documents
+        folder = self.folder or WEB_FOLDER
+        added: list[str] = []
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 w-[520px] max-w-full"):
+            ui.label(f"Add a web page to {breadcrumb(folder)}").classes("text-sm font-bold")
+            ui.label(
+                "The page is kept as a Markdown file with its headings (every chunk knows its section), "
+                "without menus and link URLs, and indexed. Wikipedia articles come with their tables and "
+                "infobox. The same page again replaces its file."
+            ).classes("text-xs text-slate-500")
+            url = ui.input("URL", placeholder="https://de.wikipedia.org/wiki/Apollo_11").props(
+                "dense outlined autofocus clearable").classes("w-full")
+            done_box = ui.column().classes("w-full gap-0 max-h-40 overflow-y-auto")
+
+            async def add() -> None:
+                if not (url.value or "").strip():
+                    return
+                button.props("loading")
+                result, err = await self.api_client.knowledge.add_web_page(url.value.strip(), folder)
+                button.props(remove="loading")
+                if err or result is None:
+                    ui.notify(err, color="negative", multi_line=True)
+                    return
+                added.append(result.path)
+                note = " (replaced)" if result.replaced else ""
+                with done_box:
+                    ui.label(f"✔ {result.title} → {result.path}{note}, {result.characters:,} characters").classes(
+                        "text-xs text-slate-700")
+                url.value = ""
+
+            url.on("keydown.enter", add)
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Done", on_click=lambda: dialog.submit(True)).props("flat")
+                button = ui.button("Add", icon="travel_explore", on_click=add).props("color=primary")
+        await dialog
+        dialog.delete()
+        if added:
+            self._was_running = True
+            await self.refresh(force=True)
 
     async def _delete_file_dialog(self, info: KnowledgeFileInfo) -> None:
         gone = info.status == "missing"

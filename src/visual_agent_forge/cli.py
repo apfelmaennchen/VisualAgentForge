@@ -13,6 +13,7 @@ mode), so CLI runs show up in the UI's run history.
                               [--inputs-file f.json] [--skip-checks] [--json]
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
     vaf knowledge reindex [--project P] [--folder F] [--force]
+    vaf knowledge add     <url> [--project P] [--folder F]
     vaf knowledge eval    [--project P] [--file F] [--rerank] [--rerank-decision] [--json] [--no-save] [--init]
     vaf setup          [--yes] [--with-vision] [--with-decisions] [--models]
     vaf tools          [<tool>] [--markdown]
@@ -43,6 +44,7 @@ from typing import Any, Iterator
 
 from visual_agent_forge.backend.core.processes import pid_alive
 from visual_agent_forge.config import settings
+from visual_agent_forge.schemas.knowledge import WEB_FOLDER
 
 EXIT_OK, EXIT_FAILED, EXIT_NOT_STARTED, EXIT_WAITING, EXIT_LOCKED = 0, 1, 2, 3, 4
 
@@ -506,6 +508,22 @@ async def cmd_knowledge_reindex(args) -> int:
     return EXIT_FAILED if result.errors else EXIT_OK
 
 
+async def cmd_knowledge_add(args) -> int:
+    """Loads a web page into knowledge/ and indexes its folder."""
+    from visual_agent_forge.backend.services.knowledge import web_import
+
+    project = resolve_project(args.project)
+    try:
+        page, result, _ = await asyncio.to_thread(web_import.add, project, args.url, args.folder, False)
+    except Exception as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    replaced = " (replaced the earlier copy)" if result.replaced else ""
+    print(f"{page.title}: knowledge/{result.saved[0]}, {len(page.markdown)} characters{replaced}")
+    args.force = False
+    return await cmd_knowledge_reindex(args)
+
+
 async def cmd_setup(args) -> int:
     """Checks Ollama and the configured models; pulls missing ones."""
     from visual_agent_forge import setup_check
@@ -675,6 +693,11 @@ def build_parser() -> argparse.ArgumentParser:
     reindex.add_argument("--force", action="store_true",
                          help="re-index unchanged files too (e.g. after changing the embeddings model)")
     reindex.set_defaults(func=cmd_knowledge_reindex)
+    add = with_project(knowledge.add_parser(
+        "add", help="load a web page (Wikipedia: with tables and infobox) into the knowledge folder and index it"))
+    add.add_argument("url", help="e.g. https://de.wikipedia.org/wiki/Apollo_11")
+    add.add_argument("--folder", default=WEB_FOLDER, help=f"sub-folder of knowledge/ (default '{WEB_FOLDER}')")
+    add.set_defaults(func=cmd_knowledge_add)
     evaluate = with_project(knowledge.add_parser(
         "eval", help=f"measure the search with the questions of {settings.KNOWLEDGE_EVAL_FILE}"))
     evaluate.add_argument("--rerank", action="store_true", help="also measure reranking (a model call per question)")

@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- Web pages into the knowledge base: the globe icon in the Knowledge view
+  (or `vaf knowledge add <url>`) keeps a page as Markdown with its
+  headings in `knowledge/web/` and indexes it; Wikipedia articles come
+  from Wikipedia's API with tables and infobox, without footnotes and
+  link URLs. Fixed: adding a work file to the knowledge base (chat, file
+  browser) failed to start the indexing.
 - Knowledge chunks overlap: where a chunk ends only because it is full,
   the next one starts with its last sentences (up to 80 tokens), so a fact
   cut off from the paragraph before keeps its context, above all in

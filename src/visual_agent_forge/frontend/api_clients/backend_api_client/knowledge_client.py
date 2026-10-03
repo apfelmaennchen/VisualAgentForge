@@ -9,6 +9,9 @@ import httpx
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from visual_agent_forge.schemas.knowledge import (
+    WEB_FOLDER,
+    AddWebPageRequest,
+    AddWebPageResponse,
     AddWorkFileRequest,
     AddWorkFileResponse,
     FileChunks,
@@ -51,6 +54,11 @@ class KnowledgeClient:
         """Copies a work file into knowledge/ and starts indexing it."""
         return await self._call("POST", "/add-work-file", AddWorkFileResponse.model_validate, timeout=60.0,
                                 json=AddWorkFileRequest(path=path, folder=folder))
+
+    async def add_web_page(self, url: str, folder: str = WEB_FOLDER) -> Result[AddWebPageResponse]:
+        """Loads a web page into knowledge/ and starts indexing it."""
+        return await self._call("POST", "/web", AddWebPageResponse.model_validate, timeout=90.0,
+                                json=AddWebPageRequest(url=url, folder=folder))
 
     async def status(self, folder: str = "") -> Result[KnowledgeStatus]:
         return await self._call("GET", "/status", KnowledgeStatus.model_validate, params={"folder": folder})

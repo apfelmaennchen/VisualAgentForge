@@ -146,6 +146,29 @@ class AddWorkFileRequest(BaseModel):
     folder: str = Field(default="", description="Folder of knowledge/ to put it in, '' for the top")
 
 
+# Where web pages added to the knowledge base go by default
+WEB_FOLDER = "web"
+
+
+class AddWebPageRequest(BaseModel):
+    """A web page loaded, kept as Markdown with its headings in knowledge/
+    and indexed in the background. Wikipedia articles come from Wikipedia's
+    API with their tables and infobox."""
+
+    url: str = Field(..., description="http(s) URL, e.g. 'https://de.wikipedia.org/wiki/Apollo_11'")
+    folder: str = Field(default=WEB_FOLDER, description="Folder of knowledge/ to put it in")
+
+
+class AddWebPageResponse(BaseModel):
+    path: str = Field(..., description="Relative to knowledge/, e.g. 'web/Apollo 11.md'")
+    title: str
+    source: str = Field(..., description="The page's URL (for Wikipedia: the article)")
+    wikipedia: bool = False
+    characters: int = Field(default=0, description="Length of the text kept")
+    replaced: bool = Field(default=False, description="A page of the same title was there and is replaced")
+    indexing: bool = Field(..., description="An index update started; False: one is running, update later")
+
+
 class AddWorkFileResponse(BaseModel):
     path: str = Field(..., description="Relative to knowledge/")
     replaced: bool = False

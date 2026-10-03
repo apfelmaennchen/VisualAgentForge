@@ -11,7 +11,6 @@ Synchronous functions; call them from a worker thread.
 
 from __future__ import annotations
 
-import asyncio
 import shutil
 import threading
 from datetime import datetime, timezone
@@ -370,7 +369,11 @@ class IngestionTracker:
             state = IngestionState(folder=relative, force=force, running=True,
                                    started_at=datetime.now(timezone.utc))
             self._states[project.id] = state
-        asyncio.get_running_loop().run_in_executor(None, self._run, project, state)
+        # A thread of its own, not the event loop's executor: callers run in
+        # worker threads too (adding a work file or a web page), where there
+        # is no event loop. Not a daemon: a shutdown waits for the file
+        # being indexed, as the executor did
+        threading.Thread(target=self._run, args=(project, state), name=f"knowledge-index-{project.slug}").start()
         return state.model_copy()
 
     def _run(self, project: ProjectContext, state: IngestionState) -> None:

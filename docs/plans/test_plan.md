@@ -498,6 +498,21 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       The setup line now reads "260/320, overlap 80". In the chunk viewer a
       chunk in the middle of a long section starts with the last sentences
       of the one before it.
+- [ ] (2026-10-03) Web page: Knowledge view, globe icon,
+      `https://de.wikipedia.org/wiki/Apollo_11` → `web/Apollo 11.md`,
+      indexed; in the chunk viewer the chunks carry section paths
+      ("Apollo 11 > …") and the infobox is a table (landing site with
+      coordinates). The same for Voyager 1 and the English Pale Blue Dot,
+      then the Raumfahrt set against these files instead of the r.jina.ai
+      copies (remove those first): do headings beat the overlap?
+- [ ] (2026-10-03) A page that is not Wikipedia (a blog or news article):
+      main text with headings, no menu or footer; a URL in the local
+      network (`http://192.168.…`) is refused.
+- [ ] (2026-10-03) `vaf knowledge add https://de.wikipedia.org/wiki/Voyager_1`
+      prints title, file and size, then indexes `web/`.
+- [ ] (2026-10-03) Chat: attach a file and add it to the knowledge base (or
+      from the file browser): "Added to knowledge/…" and the indexing
+      starts (it failed before).
 - [ ] (2026-10-03) A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.

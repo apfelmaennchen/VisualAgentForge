@@ -75,6 +75,7 @@ $ echo $?
 | `vaf triggers on\|off <flow> [<trigger>]` | Switches a trigger on or off (default: the flow's only trigger); a running VAF picks it up within half a minute |
 | `vaf triggers fire <flow> [<trigger>]` | A test fire in this process: the trigger's inputs and session, now (a folder trigger: its oldest new file; a mail trigger: the newest matching mail, left where it is; a watch trigger: one look, the first event, or what the tool returned; a webhook: its `example` as body; after another flow: its newest matching run; knowledge: the most recently indexed document); waits for the run like `flow run` (same exit codes; 4 when its previous run is still going or no new file is there) |
 | `vaf knowledge reindex` | Indexes new and changed files of the project's `knowledge/` folder (or one sub-folder), removes deleted ones; see [knowledge](../concepts/knowledge.md) |
+| `vaf knowledge add <url>` | Loads a web page into `knowledge/web/` (another folder with `--folder`) as Markdown with its headings and indexes it; Wikipedia articles with their tables and infobox. The same page again replaces its file; see [knowledge](../concepts/knowledge.md) |
 | `vaf knowledge eval` | Measures the knowledge search with the questions of the project's `knowledge_eval.yaml`: per question the place of the right chunk in the search, on the meaning side, on the keyword side (and after reranking), then top 1 / top 5 / MRR, compared with the previous run; see [measuring the search](../concepts/knowledge.md#measuring-the-search). Exit code 1 when the file is missing or invalid or a question failed |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones; `--models` chooses them |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
@@ -93,7 +94,7 @@ $ echo $?
 | `--skip-checks` | `flow run` | Start even if the consistency check reports errors |
 | `--json` | `flow run`, `triggers fire` | Print only the final run state as JSON (for scripts) |
 | `--status`, `--limit` | `flow runs` | Filter by status; number of runs (default 20) |
-| `--folder` | `knowledge reindex` | Only this sub-folder of `knowledge/` |
+| `--folder` | `knowledge reindex`, `knowledge add` | Only this sub-folder of `knowledge/`; for `add` the folder the page goes into (default `web`, created if missing) |
 | `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
 | `--init` | `knowledge eval` | Create `knowledge_eval.yaml` with an example question |
 | `--file` | `knowledge eval` | Another questions file instead of the project's `knowledge_eval.yaml`, e.g. the test set in VAF's source (`tests/data/hybride_suche/knowledge_eval.yaml`); its runs are compared only with runs of the same file |

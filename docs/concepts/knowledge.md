@@ -35,6 +35,7 @@ like everything else (large binaries may belong into `.gitignore`).
    on; each folder shows its number of files and how many still need
    indexing. The icons in the selector: 🗑 deletes the selected folder with
    everything in it, ➕ creates a sub-folder, the upload icon adds files, the
+   globe icon adds a web page, the
    index icon (magnifier) updates the index of the folder. ↻ right of the
    selector only reloads the view.
 2. **Upload** (upload icon in the folder selector) adds files to the selected folder (a file with the same name
@@ -45,6 +46,21 @@ like everything else (large binaries may belong into `.gitignore`).
    Markdown and text (.md, .txt)**, Microsoft Office and OpenDocument alike; PDFs without a text layer (scans) are read with
    OCR. Old Word and PowerPoint files (.doc, .ppt) are not: save them as
    .docx or .pptx. Sub-folders help to search narrowly.
+   **A web page** (globe icon in the folder selector, or
+   `vaf knowledge add <url>`): VAF loads it and keeps it as a Markdown file
+   with its headings, so every chunk knows its section ("Apollo 11 ›
+   Erster Ausstieg"), then indexes it. From the top level it goes into
+   `knowledge/web/`, otherwise into the selected folder; the same page
+   again replaces its file. **Wikipedia** articles come from Wikipedia's
+   API with their tables and the infobox (where an article's key data
+   stand), without footnotes, the references list, navigation boxes,
+   images and link URLs; the file names the source and the license (CC
+   BY-SA 4.0). **Other pages**: their main text without menus and footers,
+   with headings and tables, as `scrape_website` reads pages. Only public
+   addresses are loaded (as for the web tools), and a page built only by
+   JavaScript has no text to keep. Better than pages saved with a reader
+   service, which may lose the headings: such a page is cut by length
+   alone.
 3. The *Files* list shows every file of the selected folder with its
    status; 🗑 on a row deletes the file and takes it out of the index at
    once:
@@ -284,7 +300,8 @@ So: run it, change one thing (e.g. `VAF_DEFAULT_CHUNK_TOKENS` and
   embed; skips unchanged files, removes deleted ones), `markdown_chunker.py`,
   `embeddings.py`, `knowledge_service.py` (hybrid search), `knowledge_status.py` (file status,
   indexing runs with progress, upload, delete, folders). API, JSON only:
-  `/api/v1/knowledge/status`, `/index`, `/chunks`, `/search`
+  `/api/v1/knowledge/status`, `/index`, `/chunks`, `/search`, `/web` (a web
+  page into knowledge/, `web_import.py`)
   (`schemas/knowledge.py`). Files and folders are in the file API with the
   rest of the file system (`schemas/files.py`): `POST /api/v1/files/knowledge`
   (upload, `sub_path` = folder), `GET`/`DELETE /api/v1/files/knowledge/<path>`,
