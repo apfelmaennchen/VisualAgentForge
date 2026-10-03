@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- New example flow *Compare decision and agent* (`compare_decision_agent`):
+  the same message sorted by a decision step and by an agent step, both
+  answers side by side, durations on the step cards.
 - Decision answers: `yes_no` has a `confidence` too, computed like System
   One's for the other kinds, so a threshold means the same for all three
   (59 % yes → 0.02).

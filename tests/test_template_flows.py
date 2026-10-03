@@ -441,3 +441,37 @@ def test_triage_message_routes_when_sure_and_asks_when_not(project, monkeypatch,
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
     assert run.output == "To support (urgency unclear, the customer seems annoyed); decided by you."
+
+
+def test_compare_decision_and_agent_puts_both_answers_side_by_side(project, monkeypatch):
+    import ollama
+
+    from visual_agent_forge.backend.services.flows.step_handlers import decision_handler
+
+    def systemone(model, state, questions, keep_alive=None):
+        return ollama.SystemOneResponse(model=model, answers={
+            "team": {"type": "choice", "choice": "support", "confidence": 0.3852,
+                     "probabilities": {"billing": 0.1831, "support": 0.7132, "sales": 0.07, "other": 0.0337}},
+            "urgent": {"type": "noul", "noul": 0.7045},
+            "mood": {"type": "score", "score": 0.949, "legend": {}, "confidence": 0.8439,
+                     "probabilities": {"0": 0.0528, "1": 0.9461, "2": 0.0008, "3": 0.0004}},
+        }, usage={"input_tokens": 60, "output_tokens": 1})
+
+    monkeypatch.setattr(decision_handler.ollama, "systemone", systemone)
+    flow = load(project, "compare_decision_agent")
+    executor = FlowExecutorService()
+    agent = Answers(classify_message={"team": "billing", "urgent": True, "mood": "annoyed",
+                                      "reason": "A booking problem is usually about a charge."})
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs={"message": flow.inputs[0].default})
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert agent.calls == [("classify_message", {"message": "Something is wrong with my booking! Really annoying!"})]
+    assert run.output.splitlines()[:5] == [
+        "| | Decision step | Agent step | Same |",
+        "|---|---|---|---|",
+        "| Team | support (71%, confidence 0.39) | billing | ✗ |",
+        "| Urgent | yes (70%, confidence 0.12) | yes | ✓ |",
+        "| Mood | annoyed (confidence 0.84) | annoyed | ✓ |",
+    ]
+    assert "The agent's reason: A booking problem" in run.output

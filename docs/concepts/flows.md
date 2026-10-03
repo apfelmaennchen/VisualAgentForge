@@ -380,6 +380,11 @@ message*; the decision step took 6.5 s including loading the model.)
   threshold, a review step with the model's guess pre-selected below it.
   Projects created before can copy it from VAF's project template
   (`templates/project_template/flows/triage_message.md`).
+- *Compare decision and agent* (`compare_decision_agent`, with the task
+  `classify_message`) sorts the same message twice, by a decision step and
+  by an agent step that writes JSON (`data_extractor`: no tools, no
+  thinking), and shows both answers side by side; the durations are on the
+  step cards. Run it on your own messages to see the difference.
 
 ## Review steps (`hitl`)
 

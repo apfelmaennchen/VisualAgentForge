@@ -542,8 +542,14 @@ System One model: this is its first real test.
       you.
 - [x] How long does the decision step take (step duration in the run view)?
       6.5 s with loading the model, 2.6 s with `nimble` loaded (8.9 GB
-      VRAM) (2026-10-03). Still to compare: an agent step that classifies
-      the same text.
+      VRAM) (2026-10-03).
+- [ ] The example flow **Compare decision and agent**
+      (`compare_decision_agent`, task `classify_message`; copy both from
+      the template into older projects): run it twice (the first run loads
+      the models), then compare the durations of the step cards `decision`
+      and `agent`, and the table in the result. A clear, a vague and a
+      German message: where do they differ, and what was the decision's
+      confidence there?
 - [ ] Are the probabilities plausible for German text? Try 5-10 tickets;
       note where it is confidently wrong.
 - [ ] Add a `score` question in the editor (*Add score*): levels one per
