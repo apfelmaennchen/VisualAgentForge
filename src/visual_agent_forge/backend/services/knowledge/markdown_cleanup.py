@@ -35,6 +35,11 @@ from __future__ import annotations
 import re
 from collections import Counter
 
+# Raised when the cleanup changes what goes into the index: files indexed
+# with an older one are indexed again by the next update (ingestor.chunking).
+# 2: Markdown files cleaned too, links with a title, images, footnote links
+VERSION = 2
+
 # Footnote marks in brackets: [25], [25][26], [a] (links inside are already
 # plain text); a bare number stays, it may be an exponent (m<sup>2</sup>)
 _FOOTNOTE_SUP = re.compile(r"<sup>\s*(?:\[\s*[\w,–-]{1,6}\s*\]\s*)+</sup>", re.IGNORECASE)

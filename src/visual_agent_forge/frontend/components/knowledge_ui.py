@@ -45,7 +45,8 @@ STATUS_STYLE: dict[str, tuple[str, str]] = {
 }
 STATUS_HELP = {
     "queued": "The rebuild running now has not reached this file yet.",
-    "changed": "The file changed after it was indexed; updating the index (🔍) indexes it again.",
+    "changed": "The file, or how VAF cuts files into chunks, changed after it was indexed; updating the index "
+               "(🔍) indexes it again.",
     "not_indexed": "Not in the index yet; updating the index (🔍) adds it.",
     "unsupported": f"Only {', '.join(SUPPORTED_SUFFIXES)} files are indexed (old .doc/.ppt files: save them as .docx/.pptx).",
     "missing": "Still in the index, but the file is gone; updating the index (🔍) removes it.",
@@ -299,8 +300,8 @@ class KnowledgeUI:
             ui.label("Rebuild the whole index?").classes("text-sm font-bold")
             ui.label(
                 "Every file of knowledge/ (all folders) is converted, chunked and embedded again, "
-                "also the unchanged ones. Needed after changing the embeddings model or the chunk "
-                "size; takes a while for many files."
+                "also the unchanged ones. Needed after changing the embeddings model (a changed chunk "
+                "setting only needs an update); takes a while for many files."
             ).classes("text-xs text-slate-600")
             with ui.row().classes("w-full justify-end gap-2"):
                 ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")

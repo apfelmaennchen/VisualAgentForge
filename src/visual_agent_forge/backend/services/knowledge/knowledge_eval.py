@@ -50,6 +50,7 @@ from visual_agent_forge.backend.schemas.knowledge_eval import EvalFile, EvalQues
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.knowledge import (
     embeddings,
+    ingestor,
     knowledge_service,
     markdown_cleanup,
     reranker,
@@ -288,11 +289,21 @@ def setup(db: Session, rerank_model: str | None, rerank_decision_model: str | No
         "files": db.query(func.count(KnowledgeFile.file_path)).scalar() or 0,
         "chunks": chunks or 0,
         "avg_chunk_chars": round(chars or 0),
-        "chunk_tokens_setting": f"{settings.DEFAULT_CHUNK_TOKENS}/{settings.DEFAULT_CHUNK_MAX_TOKENS}, "
-                                f"overlap {settings.DEFAULT_CHUNK_OVERLAP_TOKENS}",
+        "chunk_tokens_setting": index_chunking(db),
         "rerank_model": rerank_model,
         **({"rerank_decision_model": rerank_decision_model} if rerank_decision_model else {}),
     }
+
+
+def index_chunking(db: Session) -> str:
+    """How the indexed files were cut (not the current setting: the index
+    may be older): one value, or the values with their number of files."""
+    counts = dict(db.query(KnowledgeFile.chunking, func.count(KnowledgeFile.file_path))
+                  .filter(KnowledgeFile.error.is_(None)).group_by(KnowledgeFile.chunking).all())
+    names = {value or "unknown (indexed before VAF recorded it)": n for value, n in counts.items()}
+    if len(names) <= 1:
+        return next(iter(names), ingestor.current_chunking())
+    return "mixed: " + "; ".join(f"{name} ({n} files)" for name, n in sorted(names.items(), key=lambda x: -x[1]))
 
 
 def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False,

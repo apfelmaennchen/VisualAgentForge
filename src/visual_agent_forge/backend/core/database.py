@@ -146,6 +146,7 @@ ADDED_COLUMNS: list[Tuple[str, str, str]] = [
     ("agent_jobs", "pid", "INTEGER"),
     ("flow_runs", "pid", "INTEGER"),
     ("knowledge_files", "language", "VARCHAR"),
+    ("knowledge_files", "chunking", "VARCHAR"),
     ("trigger_fires", "subject", "VARCHAR"),
     ("trigger_states", "cursor", "VARCHAR"),
     ("trigger_states", "token", "VARCHAR"),

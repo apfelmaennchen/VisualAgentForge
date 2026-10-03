@@ -221,6 +221,30 @@ def test_a_missing_piece_shows_the_documents_own_wording(project, capsys):
     assert "2 stunden und 31 minuten" in out and '"Ausstieg" is in no chunk' not in out
 
 
+
+def test_a_changed_chunk_setting_is_seen_by_the_update_and_the_eval(project, capsys, monkeypatch):
+    """Each file records how it was cut: after a change of the setting the
+    files count as changed, a normal update indexes them again, and the
+    eval names the setting the index was made with, not the current one."""
+    from visual_agent_forge.backend.services.knowledge.knowledge_status import all_file_statuses
+
+    (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
+    context = cli.resolve_project(None)
+    assert {f.status for f in all_file_statuses(context)} == {"indexed"}
+    monkeypatch.setattr(settings, "DEFAULT_CHUNK_OVERLAP_TOKENS", 40)
+    assert {f.status for f in all_file_statuses(context)} == {"changed"}
+
+    assert cli.main(["knowledge", "eval", "--no-save"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "chunk setting 260/320, overlap 80, cleanup" in out and "⚠ The index was not made" in out
+
+    assert cli.main(["knowledge", "reindex"]) == cli.EXIT_OK  # no --force needed
+    assert "2 indexed, 0 unchanged" in capsys.readouterr().out
+    assert {f.status for f in all_file_statuses(context)} == {"indexed"}
+    assert cli.main(["knowledge", "eval", "--no-save"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "overlap 40" in out and "⚠" not in out
+
 def test_the_hybrid_search_test_set_stays_valid(tmp_path, monkeypatch, capsys):
     """tests/data/hybride_suche: every expected passage is in the index and
     the full text finds the questions meant for it (exact strings, codes).

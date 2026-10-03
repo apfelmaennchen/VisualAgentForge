@@ -52,6 +52,19 @@ def _slide_headings(markdown: str) -> str:
     return _SLIDE_MARK.sub(heading, markdown)
 
 
+def chunking(target_tokens: int, hard_max_tokens: int, overlap_tokens: int) -> str:
+    """How a file is cleaned and cut, as recorded per file: "260/320,
+    overlap 80, cleanup 2". A file indexed with another one counts as
+    changed, so changing the chunk size or a cleanup rule needs no rebuild:
+    the next index update takes these files again."""
+    return f"{target_tokens}/{hard_max_tokens}, overlap {overlap_tokens}, cleanup {markdown_cleanup.VERSION}"
+
+
+def current_chunking() -> str:
+    return chunking(settings.DEFAULT_CHUNK_TOKENS, settings.DEFAULT_CHUNK_MAX_TOKENS,
+                    settings.DEFAULT_CHUNK_OVERLAP_TOKENS)
+
+
 @dataclass
 class IngestResult:
     total: int = 0
@@ -85,10 +98,15 @@ class KnowledgeIngestor:
         self,
         db_session: Session,
         embedding_model: str = settings.DEFAULT_EMBEDDINGS_MODEL,
-        target_tokens: int = settings.DEFAULT_CHUNK_TOKENS,
-        hard_max_tokens: int = settings.DEFAULT_CHUNK_MAX_TOKENS,
-        overlap_tokens: int = settings.DEFAULT_CHUNK_OVERLAP_TOKENS,
+        target_tokens: int | None = None,
+        hard_max_tokens: int | None = None,
+        overlap_tokens: int | None = None,
     ):
+        # The settings as they are now (not when this module was imported):
+        # what is recorded per file must match current_chunking()
+        target_tokens = settings.DEFAULT_CHUNK_TOKENS if target_tokens is None else target_tokens
+        hard_max_tokens = settings.DEFAULT_CHUNK_MAX_TOKENS if hard_max_tokens is None else hard_max_tokens
+        overlap_tokens = settings.DEFAULT_CHUNK_OVERLAP_TOKENS if overlap_tokens is None else overlap_tokens
         self.db = db_session
         self.embedding_model = embedding_model
         self.markitdown = MarkItDown()
@@ -102,6 +120,7 @@ class KnowledgeIngestor:
             hard_max_tokens=hard_max_tokens,
             overlap_tokens=overlap_tokens,
         )
+        self.chunking = chunking(target_tokens, hard_max_tokens, overlap_tokens)
 
     # --- directory -----------------------------------------------------------
 
@@ -142,7 +161,7 @@ class KnowledgeIngestor:
                 progress(done, len(files), rel_path)
             stat = file_path.stat()
             record = records.get(rel_path)
-            if (not force and record is not None and record.error is None
+            if (not force and record is not None and record.error is None and record.chunking == self.chunking
                     and record.size == stat.st_size and record.mtime == stat.st_mtime):
                 result.skipped += 1
                 continue
@@ -291,6 +310,7 @@ class KnowledgeIngestor:
         record = self.db.get(KnowledgeFile, rel_path) or KnowledgeFile(file_path=rel_path)
         record.size, record.mtime, record.chunks, record.error = size, mtime, chunks, error
         record.language = lang
+        record.chunking = self.chunking
         record.indexed_at = datetime.now(timezone.utc)
         self.db.add(record)
 

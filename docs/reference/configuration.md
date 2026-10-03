@@ -58,7 +58,8 @@ Override any of them with `VAF_<NAME>`:
 Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS` 260,
 `VAF_DEFAULT_CHUNK_MAX_TOKENS` 320, `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS` 80:
 the end of a full chunk repeated at the start of the next, `0` switches it
-off; a change needs a *Rebuild* of the index) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
+off; after a change the next index update takes the files again, they
+show as *changed*) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
 
 ### Model aliases
 

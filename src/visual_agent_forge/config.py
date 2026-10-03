@@ -120,7 +120,8 @@ class Settings(BaseSettings):
     # Smaller chunks keep one topic per vector: a fact in a 400-token chunk
     # about something else was found by keywords only (tested on German
     # Wikipedia articles and a novel; 260/320 with reranking was the most
-    # reliable). Changing them needs a Rebuild.
+    # reliable). Each file records the setting it was cut with: after a
+    # change the next index update takes the files again.
     DEFAULT_CHUNK_TOKENS: int = 260
     DEFAULT_CHUNK_MAX_TOKENS: int = 320
     # Where a chunk ends only because it is full (not at a heading), the

@@ -21,7 +21,7 @@ from sqlalchemy import func
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor, forget_file
+from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor, current_chunking, forget_file
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file, normalize_sub_path
 from visual_agent_forge.config import settings
@@ -116,6 +116,7 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
         rebuild = None
     rebuild_prefix = f"{rebuild.folder}/" if rebuild and rebuild.folder else ""
     target = base
+    current = current_chunking()
 
     db = get_session_by_path(project.db_path)
     try:
@@ -141,7 +142,9 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
             elif record is not None and record.error:
                 status = "failed"
             elif record is not None:
-                changed = record.size != stat.st_size or record.mtime != stat.st_mtime
+                # The file, or how VAF cleans and cuts files, changed since
+                changed = (record.size != stat.st_size or record.mtime != stat.st_mtime
+                           or record.chunking != current)
                 status = "changed" if changed else "indexed"
             else:
                 # Indexed before VAF kept track: chunks, but no record

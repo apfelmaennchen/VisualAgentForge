@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- Every indexed file records how it was cut (chunk setting, cleanup): after
+  a change of the setting or an update of VAF's cleanup the files show as
+  *changed* and the next **Update index** takes them again, no rebuild
+  needed (the first update after this one takes all files once).
+  `vaf knowledge eval` names the setting the index was made with and warns
+  when it is not the current one.
 - Web pages into the knowledge base: the globe icon in the Knowledge view
   (or `vaf knowledge add <url>`) keeps a page as Markdown with its
   headings in `knowledge/web/` and indexes it; Wikipedia articles come

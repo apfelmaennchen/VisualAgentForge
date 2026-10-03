@@ -491,7 +491,13 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       "in no chunk"); compare search, meaning and keywords with the run
       before (the documents still had their URLs: 644 chunks, Ø 876
       characters). Does the meaning side get better without the URLs?
-- [ ] (2026-10-03) Chunk overlap: **Rebuild**, then the Raumfahrt set
+- [ ] (2026-10-03) After this update the Knowledge view shows every file as
+      *changed* (VAF did not know how they were cut); **Update index**
+      takes them all once, then they are *indexed*. `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS=0`
+      and a restart: all *changed* again; the eval before updating warns
+      "The index was not made with the current chunk setting".
+- [ ] (2026-10-03) Chunk overlap (first run 2026-10-03 measured nothing: the
+      index had not been rebuilt, still 553 chunks): update the index, then the Raumfahrt set
       again (`--rerank`). Before (no overlap, 553 chunks): search 18/28 on
       place 1, 26/28 in the top 5, meaning 13/28; "Wie viele Kilo Proben"
       search 5 / meaning 17, "Wer betrat als zweiter Mensch" search 4.

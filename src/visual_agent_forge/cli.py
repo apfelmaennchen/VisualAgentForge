@@ -712,6 +712,12 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _current_chunking() -> str:
+    from visual_agent_forge.backend.services.knowledge.ingestor import current_chunking
+
+    return current_chunking()
+
+
 def _place(value: int | None) -> str:
     return "–" if value is None else str(value)
 
@@ -725,6 +731,10 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
           f"chunk setting {setup['chunk_tokens_setting']}"
           + (f" · rerank {setup['rerank_model']}" if setup.get("rerank_model") else "")
           + (f" · rerank_decision {setup['rerank_decision_model']}" if setup.get("rerank_decision_model") else ""))
+    current = _current_chunking()
+    if setup["chunk_tokens_setting"] != current:
+        print(f"  ⚠ The index was not made with the current chunk setting ({current}): "
+              "`vaf knowledge reindex` first to measure it.")
     keys = list(evaluation.summaries)
     widths = {key: max(9, len(key) + 2) for key in keys}
     print("\n  " + "".join(f"{key:>{widths[key]}}" for key in keys) + "  question")

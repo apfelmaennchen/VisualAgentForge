@@ -69,7 +69,7 @@ like everything else (large binaries may belong into `.gitignore`).
    |---|---|
    | indexed | In the index, unchanged since |
    | queued | A rebuild is running and has not reached the file yet |
-   | changed | The file changed after it was indexed |
+   | changed | The file changed after it was indexed, or VAF now cuts files differently (another chunk setting, a new cleanup rule) |
    | not indexed | New, not in the index yet |
    | failed | Indexing failed (the error is shown); retried on the next update |
    | not supported | Another file type; ignored |
@@ -78,8 +78,9 @@ like everything else (large binaries may belong into `.gitignore`).
 4. **Update index** (magnifier icon in the folder selector) indexes new and changed files of the folder and removes
    deleted ones from the index; unchanged files are skipped. A bar shows
    the progress; you can leave the page meanwhile. **Rebuild** (construction icon left of the folder selector) indexes
-   every file of `knowledge/` again, whichever folder is selected — needed after changing the embeddings model or the
-   chunk size.
+   every file of `knowledge/` again, whichever folder is selected — needed after changing the embeddings model.
+   A changed chunk setting or cleanup needs no rebuild: every file records how it was cut, so files cut otherwise
+   show as *changed* and the next update indexes them again.
 5. Click a file: the inspector column shows its **chunks**, the pieces the
    search returns, with their heading path and approximate size.
 6. **Search** runs the same search the agents' tool runs, in the selected
@@ -154,7 +155,8 @@ name them).
   The files themselves never change: the index holds the cleaned text, so
   a URL in your notes is not found by the knowledge search; an agent reads
   the file for it.
-  After an update, **Rebuild** once to clean documents indexed before.
+  After an update of VAF that changes the cleanup, the next index update
+  takes the documents indexed before again.
 - **Chunking:** a Markdown-aware chunker splits it at headings, tables and
   paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (260,
   never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 320; smaller chunks keep
@@ -291,8 +293,10 @@ model or reranking are compared on numbers.
    run is compared with it: the change of top 5, top 1 and MRR, what in
    the setup changed, and every question that moved.
 
-So: run it, change one thing (e.g. `VAF_DEFAULT_CHUNK_TOKENS` and
-**Rebuild**), run it again.
+So: run it, change one thing (e.g. `VAF_DEFAULT_CHUNK_TOKENS`, then
+**Update index** or `vaf knowledge reindex`), run it again. The setup line
+names the setting the index was made with; if it is not the current one,
+the eval says so (the index was not updated yet).
 
 ## Under the hood
 

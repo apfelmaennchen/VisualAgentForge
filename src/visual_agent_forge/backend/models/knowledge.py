@@ -34,6 +34,9 @@ class KnowledgeFile(Base):
     chunks = Column(Integer, nullable=False, default=0)
     error = Column(Text, nullable=True)
     language = Column(String, nullable=True)  # ISO code (services/knowledge/language.py), None if unclear
+    # How it was cleaned and cut (ingestor.chunking); another one than VAF's
+    # current makes the file count as changed. None: indexed before VAF kept it
+    chunking = Column(String, nullable=True)
     indexed_at = Column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
     )
