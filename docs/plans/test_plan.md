@@ -466,11 +466,15 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
 - [ ] A wrong `expect` ("2 Stunden 31 Minuten") shows *closest: "…2 stunden
       und 31 minuten…"*; after copying the document's wording it counts.
 - [x] `--rerank` adds the rerank column and the model in the setup line.
-- [ ] The test set "Hybride Suche" (in the repo: `tests/data/hybride_suche/`,
+- [x] The test set "Hybride Suche" (in the repo: `tests/data/hybride_suche/`,
       4 documents and 8 questions): copy its documents into the project and
       index them, then `vaf knowledge eval --file
       tests/data/hybride_suche/knowledge_eval.yaml` (commands in its
-      README). Which of 1.2, 2.1, 3.2 does the **meaning** side find?
+      README). (2026-10-03, next to the Apollo PDFs and Momo, 499 chunks,
+      qwen3-embedding:4b: meaning 8/8 on place 1, keywords 5/8, the hybrid
+      search 6/8 on place 1 and 8/8 in the top 5. 1.2 and 2.1, which share
+      no words with the text, were meaning #1 but search #2: a chunk only
+      one side finds ties with the other side's #1.)
 - [ ] `--json` prints the run as JSON; `--no-save` keeps it out of the next
       comparison.
 
