@@ -338,7 +338,7 @@ def place_of(result: QuestionResult, key: str) -> int | None:
     return result.weighted.get(key) if key.startswith(("kw ", "k ")) else getattr(result, key)
 
 
-def reweighted(rows: list[dict[str, Any]], weight: float, k: int = 60) -> list[dict[str, Any]]:
+def reweighted(rows: list[dict[str, Any]], weight: float, k: int) -> list[dict[str, Any]]:
     """The search's rows fused again with another keyword weight and k."""
     return sorted(rows, key=lambda row: -knowledge_service.fused_score(row.get("rank_vec"), row.get("rank_fts"),
                                                                        weight, k))

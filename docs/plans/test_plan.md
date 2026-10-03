@@ -735,7 +735,12 @@ every file recording how it was cut.
       36/68 on place 1, 58 in the top 5, MRR 0.68, the even fusion 33 /
       55 / 0.63, meaning alone 38 / 60 / 0.69; Radionuklidbatterien 7.
       No variant beats meaning alone on this set. Next: the same flags on
-      the Hybride Suche set, whose questions are made for the keyword side.)
+      the Hybride Suche set, whose questions are made for the keyword side.
+      There k 5 kw 0.5 also best: 6/8, MRR 0.85 (k 60 kw 1: 5/8, 0.72),
+      WLAN password and fail-safe code still place 1. Now the default.)
+- [ ] After the update, without flags: the search column of both sets
+      equals the former `k 5 kw 0.5` column (Raumfahrt 36/68, Hybride
+      Suche 6/8); the Knowledge view's search finds the same.
 - [ ] A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.

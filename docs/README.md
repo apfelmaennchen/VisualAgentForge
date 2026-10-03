@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- The knowledge search fuses its two sides differently by default: k 5
+  and the keyword side counting half (before: k 60, even). More answers on
+  place 1 in both test sets (Raumfahrt 36/68 instead of 33/68, Hybride
+  Suche 6/8 instead of 5/8), keyword questions (codes, passwords) still
+  first. `VAF_KNOWLEDGE_RRF_K=60` and `VAF_KNOWLEDGE_KEYWORD_WEIGHT=1`
+  bring the old fusion back. No reindexing needed.
 - The k of the knowledge search's rank fusion is a setting
   (`VAF_KNOWLEDGE_RRF_K`, default 60); `vaf knowledge eval --rrf-k
   10,20,30` measures smaller ones, also combined with `--keyword-weights`.

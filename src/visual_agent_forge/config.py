@@ -117,15 +117,21 @@ class Settings(BaseSettings):
         description="Model of the flows' decision steps (Ollama System One, Ollama v0.35 or later); "
         "a step's 'model' overrides it",
     )
+    # Fusion measured on both test sets (tests/data): k 5 and the keyword side
+    # at 0.5 put the most answers on place 1 (Raumfahrt 36/68 instead of
+    # 33/68, MRR 0.68 instead of 0.63; Hybride Suche 6/8, MRR 0.85 instead
+    # of 0.72), and the questions made for the keyword side (codes,
+    # passwords) stayed first. With k 60 places count nearly alike, so a
+    # chunk both sides find lower beat one side's clear first
     KNOWLEDGE_KEYWORD_WEIGHT: float = Field(
-        default=1.0,
+        default=0.5,
         ge=0.0,
         validation_alias=AliasChoices("VAF_KNOWLEDGE_KEYWORD_WEIGHT"),
         description="Weight of the keyword side (full text) in the knowledge search's rank fusion; the "
         "meaning side (vectors) counts 1. `vaf knowledge eval --keyword-weights 0.75,0.5` measures others",
     )
     KNOWLEDGE_RRF_K: int = Field(
-        default=60,
+        default=5,
         ge=1,
         validation_alias=AliasChoices("VAF_KNOWLEDGE_RRF_K"),
         description="k of the knowledge search's rank fusion (a place counts 1/(k + place)): smaller lets a "

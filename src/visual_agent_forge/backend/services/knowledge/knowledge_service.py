@@ -206,8 +206,8 @@ RRF_K = 60  # fusing several phrasings of one question (search_queries)
 def fused_score(rank_vec: Optional[int], rank_fts: Optional[int], keyword_weight: float, k: int) -> float:
     """search_hybrid's fusion in Python, to reorder its rows with another
     keyword weight (the eval compares weights on one search per question).
-    The meaning side counts 1: on the Raumfahrt test set (68 questions) it
-    alone put more answers on place 1 than the even fusion."""
+    The meaning side counts 1; the defaults (k 5, keywords 0.5) are measured
+    in config.py."""
     return ((1.0 / (k + rank_vec) if rank_vec else 0.0)
             + keyword_weight * (1.0 / (k + rank_fts) if rank_fts else 0.0))
 

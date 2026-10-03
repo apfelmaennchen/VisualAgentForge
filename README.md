@@ -117,15 +117,14 @@ Everything you created is a Markdown file in the project folder: read it, diff i
 
 Agents find your documents with a **hybrid search**: the meaning of the question (vectors from `qwen3-embedding`, the question embedded with an instruction) and its words (a full-text index on word parts, so *Proben* also finds *Bodenproben*), fused by rank. Documents are cleaned before indexing: link URLs, footnote marks, running headers and footers of PDFs go, headings stay, so every chunk knows its section. A model can rerank the best candidates on request.
 
-How well it works is not a promise but a number: `vaf knowledge eval` asks questions with known answers and reports, per question, where the right passage lands, on each side of the search and after reranking, compared with the previous run. Two test sets come with the source (`tests/data/`; *Raumfahrt* has since grown to 7 articles and 68 questions):
+How well it works is not a promise but a number: `vaf knowledge eval` asks questions with known answers and reports, per question, where the right passage lands, on each side of the search and after reranking, compared with the previous run. Two test sets come with the source (`tests/data/`):
 
-| Test set | Hybrid search, top 5 | Top 1 | With reranking, top 1 |
-|---|---|---|---|
-| *Hybride Suche*: 4 short German documents, 8 questions | 8 / 8 | 6 / 8 | 8 / 8 |
-| *Raumfahrt*, first version: 3 Wikipedia articles (German, English), 28 questions, a third in other words or the other language; pages saved without headings | 26 / 28 | 18 / 28 | 23 / 28 |
-| *Raumfahrt*, the same articles loaded with their headings (Knowledge › globe icon) | 25 / 28 | 15 / 28 | 25 / 28, all 28 in the top 5 |
+| Test set | Hybrid search, top 5 | Top 1 | Meaning side alone, top 1 | With reranking, top 1 |
+|---|---|---|---|---|
+| *Hybride Suche*: 4 short German documents, 8 questions, half made for the keyword side (codes, passwords) | 8 / 8 | 6 / 8 | 7 / 8 | 8 / 8 |
+| *Raumfahrt*: 7 Wikipedia articles (German, English) loaded with their headings, 68 questions, many in other words or the other language | 58 / 68 | 36 / 68 | 38 / 68 | 48 / 68, 65 in the top 5 |
 
-Measured with `qwen3-embedding:4b`, chunks of about 260 tokens and `gemma4:26b` for reranking. What we learned on the way, and kept: smaller chunks (one topic per vector) and indexes without URLs helped; overlapping chunks made it worse and are off. Headings help the meaning side and the reranking most (with them the reranker had every answer in its top 5); the hybrid search's first place is the least stable number, as the right passage and a neighbour often tie on rank. Measure your own documents with your own questions; the [knowledge guide](docs/concepts/knowledge.md#measuring-the-search) shows how.
+Measured with `qwen3-embedding:4b`, chunks of about 260 tokens and `gemma4:26b` for reranking. What we learned on the way, and kept: smaller chunks (one topic per vector) and indexes without URLs helped; overlapping chunks made it worse and are off. Headings help the meaning side and the reranking most. The fusion counts a side's first place much more than a chunk both sides find lower down (k 5, keywords at half weight): with the textbook setting (k 60, even) it had 33/68 on place 1, now 36/68. The meaning side alone still has a little more on this set (38/68), but it misses the codes and numbers the keyword side finds (the Hybride Suche set). Reranking was measured with the earlier fusion. Measure your own documents with your own questions; the [knowledge guide](docs/concepts/knowledge.md#measuring-the-search) shows how.
 
 ---
 

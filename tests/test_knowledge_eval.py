@@ -250,20 +250,20 @@ def test_the_keyword_side_can_count_less_in_the_fusion(project, capsys, monkeypa
 
     only_meaning = {"rank_vec": 1, "rank_fts": None, "content": "a"}
     both = {"rank_vec": 5, "rank_fts": 1, "content": "b"}
-    assert [r["content"] for r in knowledge_eval.reweighted([only_meaning, both], 1.0)] == ["b", "a"]
-    assert [r["content"] for r in knowledge_eval.reweighted([only_meaning, both], 0.05)] == ["a", "b"]
+    assert [r["content"] for r in knowledge_eval.reweighted([only_meaning, both], 1.0, 60)] == ["b", "a"]
+    assert [r["content"] for r in knowledge_eval.reweighted([only_meaning, both], 0.05, 60)] == ["a", "b"]
 
     context = cli.resolve_project(None)
     rows = with_knowledge(context, lambda db: knowledge_service.search_hybrid(db, "Bodenproben Gestein", limit=5,
                                                                               keyword_weight=0.0))
-    assert rows and all(abs(r["rrf_score"] - (1 / (60 + r["rank_vec"]) if r["rank_vec"] else 0.0)) < 1e-9
+    assert rows and all(abs(r["rrf_score"] - (1 / (5 + r["rank_vec"]) if r["rank_vec"] else 0.0)) < 1e-9
                         for r in rows)
 
     (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
     monkeypatch.setattr(settings, "KNOWLEDGE_KEYWORD_WEIGHT", 0.75)
     assert cli.main(["knowledge", "eval", "--no-save", "--keyword-weights", "0.5,0"]) == cli.EXIT_OK
     out = capsys.readouterr().out
-    assert "kw 0.5" in out and "kw 0  " in out and "search uses kw 0.75, k 60" in out
+    assert "kw 0.5" in out and "kw 0  " in out and "search uses kw 0.75, k 5" in out
     assert cli.main(["knowledge", "eval", "--no-save", "--json", "--keyword-weights", "0.5"]) == cli.EXIT_OK
     data = json.loads(capsys.readouterr().out)
     assert data["setup"]["keyword_weight"] == 0.75 and "kw 0.5" in data["summaries"]

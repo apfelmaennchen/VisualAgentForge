@@ -208,9 +208,9 @@ name them).
   a fifth of the best hit's BM25 score are left out: chunks of a novel that
   merely share "wurden" and "Erde" with the question would otherwise push
   out the one chunk that contains the rare word asked for ("Bodenproben").
-  The keyword side counts `VAF_KNOWLEDGE_KEYWORD_WEIGHT` (1 by default,
-  like the meaning side), a place 1/(`VAF_KNOWLEDGE_RRF_K` + place), k 60
-  by default; see *Weighting the two sides* below.
+  A place counts 1/(5 + place) and the keyword side half
+  (`VAF_KNOWLEDGE_RRF_K`, `VAF_KNOWLEDGE_KEYWORD_WEIGHT`), measured on the
+  test sets; see *Weighting the two sides* below.
 - **The keyword side** searches substrings (trigrams) of the question's
   words of three or more letters, so a word also finds the **compounds**
   ending in it: "Proben" finds "Bodenproben", "Gestein" "Mondgestein",
@@ -303,21 +303,22 @@ So: run it, change one thing (e.g. `VAF_DEFAULT_CHUNK_TOKENS`, then
 names the setting the index was made with; if it is not the current one,
 the eval says so (the index was not updated yet).
 
-**Weighting the two sides.** The fusion counts both sides alike by
-default. When your eval shows the meaning column ahead of the search
-column, try `--keyword-weights 0.75,0.5,0.25`: the same search is fused
-again with the keyword side counting less, one column per weight (`kw
-0.5`), without reindexing. Set the best as `VAF_KNOWLEDGE_KEYWORD_WEIGHT`
-(it applies to the Knowledge view and the agents' `knowledge_search`).
+**Weighting the two sides.** A place counts 1/(k + place), k = 5
+(`VAF_KNOWLEDGE_RRF_K`), and the keyword side counts half
+(`VAF_KNOWLEDGE_KEYWORD_WEIGHT` = 0.5): a side's clear first wins over a
+chunk both sides find lower down, and keywords still decide where the
+meaning side is unsure (codes, names, numbers). Measured on both test
+sets: Raumfahrt 36/68 on place 1 instead of 33/68 with the classic k 60
+and even weights (MRR 0.68 instead of 0.63), Hybride Suche 6/8 instead of
+5/8 (MRR 0.85 instead of 0.72); the questions made for the keyword side
+stayed first. With k 60 places count nearly alike (place 1 gives 1/61,
+place 3 1/63), so even a weight of 0.25 changed little.
+
+Your documents may differ: `--rrf-k 5,10,60 --keyword-weights 1,0.5`
+fuses the same search again for every combination (one column each, `k 10
+kw 0.5`), without reindexing, and the setup line names what is in use.
 Keep some weight on the keyword side: it is what finds codes, names and
 numbers the meaning side misses.
-
-The weight alone changes little, because the fusion's k (60) makes places
-count nearly alike: place 1 gives 1/61, place 3 1/63, so a chunk both
-sides find somewhere beats one side's clear first even at weight 0.25.
-`--rrf-k 10,20,30` measures smaller k (a place counts 1/(k + place)),
-alone or with weights (`--rrf-k 10,20 --keyword-weights 1,0.5`: every
-combination); the one in use is `VAF_KNOWLEDGE_RRF_K`.
 
 ## Under the hood
 
