@@ -41,6 +41,7 @@ Override any of them with `VAF_<NAME>`:
 | `OLLAMA_HOST` | `http://localhost:11434` | The Ollama server, same variable as for the `ollama` command (`0.0.0.0:11434` or a bare host name work too) |
 | `VAF_DEFAULT_MODEL` | `gemma4:12b` | What `model: default` in an agent file means. Faster alternative: `bvassie/gemma4:12b-it-qat-mtp` (multi-token prediction) |
 | `VAF_DEFAULT_VISION_MODEL` | `VAF_DEFAULT_MODEL` | What `model: default-vision` means (image analyzer). Unset, it is the default model (one download serves both, and changing the default model changes it too); set it for a separate vision model |
+| `VAF_DECISION_MODEL` | `nimble` | The model of the flows' [decision steps](../concepts/flows.md#decisions-decision): a System One model of Ollama (v0.35 or later); a step's `model:` overrides it |
 | `VAF_RERANK_MODEL` | `VAF_DEFAULT_MODEL` | The model behind the experimental *Rerank* switch of the Knowledge search: it scores the best 20 hits 0–10 and reorders them |
 | `VAF_DEFAULT_MAX_TOOL_TURNS` | `10` | Tool turns of new agents |
 | `VAF_HISTORY_TURNS` | `5` | Earlier turns of a session the model gets (older tool results shortened); older turns are found with `session_history_search` ([agents](../concepts/agents.md)) |

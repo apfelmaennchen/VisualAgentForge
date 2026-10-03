@@ -20,7 +20,11 @@ from visual_agent_forge.frontend.components.frontmatter_document import (
 )
 from visual_agent_forge.schemas.flows import FlowConfig
 
-STEP_TYPES = ["agent", "tool", "script", "flow", "loop", "condition", "hitl"]
+STEP_TYPES = ["agent", "tool", "script", "flow", "loop", "condition", "decision", "hitl"]
+DECISION_TYPES = ["choice", "yes_no", "score"]
+# What a decision answer holds, per question type (see decision_handler)
+DECISION_FIELDS = {"choice": ["choice", "confidence"], "yes_no": ["yes", "probability"],
+                   "score": ["score", "level", "confidence"]}
 
 # Container steps and the keys of their nested step lists. Loop bodies are
 # addressed without marker ((2, 0) = steps[2].steps[0]), branches with one
@@ -59,6 +63,10 @@ STEP_FIELDS: dict[str, list[tuple[str, str, str, Any]]] = {
     ],
     "condition": [
         ("condition", "Condition", "text", None),
+    ],
+    "decision": [
+        ("state", "What is decided about", "text", None),
+        ("model", "Model (empty: VAF_DECISION_MODEL)", "text", None),
     ],
     "hitl": [
         ("message", "Message to the reviewer", "text", None),
@@ -126,6 +134,14 @@ FIELD_HINTS: dict[str, str] = {
     "message": "What the reviewer is asked; templates allowed, e.g. "
     "Please check the offer for {{ inputs.customer }}.",
     "show": "What the reviewer should look at, e.g. {{ steps.draft }}.",
+    "state": "What the questions are about: text or a result, e.g. {{ inputs.body }} or {{ steps.mail }}.",
+    "model": "A System One model of Ollama (v0.35 or later), e.g. nimble. Empty: VAF_DECISION_MODEL.",
+    "questions": "Questions answered with probabilities, in one fast call (no text is generated). "
+    "choice: one of 2-26 options · yes_no: the probability of yes · score: a place on a scale of 2-26 levels. "
+    "A condition after it routes on the answer and can ask how sure it is, e.g. "
+    "steps.triage.team.choice == 'billing' and steps.triage.team.confidence > 0.7.",
+    "criteria": "choice: one option per line, 'key: description' (or just the key) · score: one level per "
+    "line, lowest first · yes_no: optional 'yes: …' and 'no: …' lines.",
     "form": "Fields the reviewer fills in. The step result is a dict of their values, "
     "e.g. {{ steps.<id>.decision }}. Without fields the reviewer just continues.",
     "form_default": "Pre-filled value, e.g. {{ steps.draft }} to let the reviewer edit a draft.",
@@ -307,7 +323,7 @@ def new_step(
     where a new step typically refers to the previous result."""
     base = {
         "agent": "agent_step", "tool": "tool_step", "script": "script_step", "flow": "sub_flow", "loop": "loop",
-        "condition": "check", "hitl": "review",
+        "condition": "check", "hitl": "review", "decision": "decide",
     }[step_type]
     previous = previous_id or "previous_step"
     number = 1
@@ -330,6 +346,14 @@ def new_step(
             "condition": f"steps.{previous} == 'yes'",
             "then": [],
             "else": [],
+        }
+    if step_type == "decision":
+        return {
+            "id": step_id,
+            "type": "decision",
+            "state": f"{{{{ steps.{previous} }}}}",
+            "questions": {"answer": {"type": "choice", "instructions": "Which fits best?",
+                                     "criteria": {"first": "The first option", "second": "The second option"}}},
         }
     if step_type == "hitl":
         return {
@@ -402,11 +426,49 @@ def available_references(
 
 
 def _result_fields(step: dict[str, Any], output_fields: dict[str, list[str]]) -> list[str]:
-    """Known fields of a step's result: task output_schema or HITL form."""
+    """Known fields of a step's result: task output_schema, HITL form, or
+    the answers of a decision (team.choice, team.confidence)."""
+    if step.get("type") == "decision":
+        questions = step.get("questions") or {}
+        return [f"{name}.{field}" for name, question in questions.items() if isinstance(question, dict)
+                for field in DECISION_FIELDS.get(str(question.get("type")), [])]
     if step.get("type") == "hitl":
         form = step.get("form") or []
         return [str(f["name"]) for f in form if isinstance(f, dict) and f.get("name")]
     return output_fields.get(str(step.get("task_id") or ""), [])
+
+
+def criteria_text(question_type: str, criteria: Any) -> str:
+    """A decision question's criteria as the editor shows them: one per line."""
+    if isinstance(criteria, dict):
+        return "\n".join(f"{key}: {value}" if value else str(key) for key, value in criteria.items())
+    if isinstance(criteria, list):
+        return "\n".join(str(item) for item in criteria)
+    return ""
+
+
+def parse_criteria(question_type: str, text: str) -> Any:
+    """The editor's lines back into criteria: {key: description} for choice
+    and yes_no, a list for score; None when empty."""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    if not lines:
+        return None
+    if question_type == "score":
+        return lines
+    criteria: dict[str, str | None] = {}
+    for line in lines:
+        key, _, description = line.partition(":")
+        criteria[key.strip()] = description.strip() or None
+    return criteria
+
+
+def new_question(question_type: str) -> dict[str, Any]:
+    if question_type == "choice":
+        return {"type": "choice", "instructions": "Which fits best?",
+                "criteria": {"first": "The first option", "second": "The second option"}}
+    if question_type == "score":
+        return {"type": "score", "instructions": "How much?", "criteria": ["low", "medium", "high"]}
+    return {"type": "yes_no", "instructions": "Is it so?"}
 
 
 def dump_frontmatter_values(doc: FrontmatterDocument) -> str:

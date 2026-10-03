@@ -111,6 +111,12 @@ class Settings(BaseSettings):
         description="Model that reranks knowledge search hits (the Rerank switch in the Knowledge search); "
         "empty: VAF_DEFAULT_MODEL",
     )
+    DECISION_MODEL: str = Field(
+        default="nimble",
+        validation_alias=AliasChoices("VAF_DECISION_MODEL"),
+        description="Model of the flows' decision steps (Ollama System One, Ollama v0.35 or later); "
+        "a step's 'model' overrides it",
+    )
     # Smaller chunks keep one topic per vector: a fact in a 400-token chunk
     # about something else was found by keywords only (tested on German
     # Wikipedia articles and a novel; 260/320 with reranking was the most

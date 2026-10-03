@@ -34,6 +34,13 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-03**
+- Decision steps (experimental): `type: decision` answers questions about a
+  state with probabilities through Ollama's System One endpoint (Ollama
+  v0.35+, a System One model, `VAF_DECISION_MODEL`): `choice`, `yes_no`,
+  `score`; a condition routes on the answer and on how sure it is. Editor
+  card with a questions editor. The `ollama` package is now 0.6.3.
+
 **2026-10-02**
 - `vaf knowledge eval` measures the knowledge search with questions whose
   answer you know (`knowledge_eval.yaml`, `--init` writes an example):

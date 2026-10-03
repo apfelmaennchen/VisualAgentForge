@@ -29,6 +29,7 @@ class StepType(str, Enum):
     HITL = "hitl"
     FLOW = "flow"  # another flow as one step (sub-flow)
     TOOL = "tool"  # one tool call without a model, the inputs are its arguments
+    DECISION = "decision"  # questions answered with probabilities (Ollama System One)
 
 
 # Loop steps: what a failing iteration does (see FlowStep.on_error)
@@ -68,6 +69,47 @@ class FormField(BaseModel):
     def validate_choice(self) -> FormField:
         if self.type is FormFieldType.CHOICE and not self.options:
             raise ValueError(f"Choice field '{self.name}' requires 'options'.")
+        return self
+
+
+DECISION_TYPES = ("choice", "yes_no", "score")
+_QUESTION_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+class DecisionQuestion(BaseModel):
+    """One question of a decision step. Its answer comes with probabilities,
+    so a condition can also ask how sure it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["choice", "yes_no", "score"] = Field(
+        ..., description="choice: one of the options · yes_no: the probability of yes · score: a place on a scale"
+    )
+    instructions: Any = Field(
+        ..., description="The question (text, or JSON; templates allowed), e.g. 'Which team should handle it?'"
+    )
+    criteria: dict[str, str | None] | list[str] | None = Field(
+        default=None,
+        description="choice: the options, 2-26, as {key: description} (or a list of keys) · score: 2-26 "
+        "descriptions from lowest to highest · yes_no: optional {yes: ..., no: ...} descriptions",
+    )
+
+    @model_validator(mode="after")
+    def valid_criteria(self) -> DecisionQuestion:
+        if self.instructions is None or (isinstance(self.instructions, str) and not self.instructions.strip()):
+            raise ValueError("instructions: ask the question.")
+        if self.type == "choice":
+            options = self.criteria if isinstance(self.criteria, dict) else {
+                str(key): None for key in self.criteria or []}
+            if not 2 <= len(options) <= 26:
+                raise ValueError("choice: give 2-26 options in 'criteria'.")
+            self.criteria = options
+        elif self.type == "score":
+            if not isinstance(self.criteria, list) or not 2 <= len(self.criteria) <= 26:
+                raise ValueError("score: give 2-26 descriptions in 'criteria', from lowest to highest.")
+        elif self.criteria is not None:
+            if not isinstance(self.criteria, dict) or set(self.criteria) - {"yes", "no"}:
+                raise ValueError("yes_no: 'criteria' may only describe 'yes' and 'no'.")
         return self
 
 
@@ -117,6 +159,21 @@ class FlowStep(BaseModel):
         description="Tool steps: run a tool that needs a person's approval (sending or deleting "
         "mail, API calls other than GET). The call is written in the flow; put a review step "
         "before it so a person sees what will happen.",
+    )
+
+    # --- Decision Step ---
+    state: Any | None = Field(
+        default=None,
+        description="Decision steps: what is decided about (text or JSON; templates allowed), "
+        "e.g. '{{ inputs.body }}'",
+    )
+    questions: dict[str, DecisionQuestion] | None = Field(
+        default=None,
+        description="Decision steps: the questions by name; the result has one answer per name, "
+        "e.g. {{ steps.triage.team.choice }}",
+    )
+    model: str | None = Field(
+        default=None, description="Decision steps: the System One model (default: VAF_DECISION_MODEL)"
     )
 
     # --- Control Flow Requirements (Condition / Loop) ---
@@ -263,6 +320,16 @@ class FlowStep(BaseModel):
         elif self.type == StepType.TOOL:
             if not self.tool:
                 raise ValueError(f"Tool step '{self.id}' requires 'tool' (the name of the tool to call).")
+
+        elif self.type == StepType.DECISION:
+            if self.state is None or (isinstance(self.state, str) and not self.state.strip()):
+                raise ValueError(f"Decision step '{self.id}' requires 'state' (what is decided about).")
+            if not self.questions:
+                raise ValueError(f"Decision step '{self.id}' requires 'questions'.")
+            wrong = [name for name in self.questions if not _QUESTION_NAME.match(name)]
+            if wrong:
+                raise ValueError(f"Decision step '{self.id}': question names like 'team' or 'urgent' "
+                                 f"(letters, digits, _), not {', '.join(wrong)}.")
 
         elif self.type == StepType.FLOW:
             if not self.flow_ref:

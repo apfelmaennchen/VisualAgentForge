@@ -19,8 +19,13 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
+    DECISION_FIELDS,
+    DECISION_TYPES,
     FIELD_HINTS,
     FORM_FIELD_TYPES,
+    criteria_text,
+    new_question,
+    parse_criteria,
     child_path,
     nested_lists,
     step_number,
@@ -363,7 +368,7 @@ class FlowEditor:
                 with ui.row().classes("w-full gap-2 items-center"):
                     for key, label, widget, source in STEP_FIELDS.get(step_type, []):
                         field = self._step_field(step, base, key, label, widget, source)
-                        if key in ("__loop_target__", "message", "show") and field is not None:
+                        if key in ("__loop_target__", "message", "show", "state") and field is not None:
                             self._reference_picker(field, path)
                         elif key == "condition" and field is not None:
                             self._reference_picker(field, path, bare=True)
@@ -375,6 +380,9 @@ class FlowEditor:
 
                 if step_type == "hitl":
                     self._render_form(step, base, path)
+
+                if step_type == "decision":
+                    self._render_questions(step, base, path)
 
                 if step_type == "tool":
                     self._render_tool_info(step)
@@ -451,6 +459,86 @@ class FlowEditor:
                     "Add field", icon="add",
                     on_click=lambda p=form_path, f=form: self._add_form_field(p, f),
                 ).props("flat dense size=sm color=primary no-caps").tooltip(FIELD_HINTS["form"])
+
+    def _render_questions(self, step: dict[str, Any], base: list, path: StepPath) -> None:
+        """The questions of a decision step: name, kind, the question, and
+        its options / levels one per line."""
+        questions = step.get("questions")
+        questions = questions if isinstance(questions, dict) else {}
+        q_path = base + ["questions"]
+        with ui.expansion(f"Questions ({len(questions)})", icon="rule", value=True).classes(
+            "w-full bg-slate-50 border border-slate-200 rounded-md"
+        ).props("dense"):
+            with ui.column().classes("w-full gap-1 p-1"):
+                ui.label(FIELD_HINTS["questions"]).classes("text-[11px] text-slate-500")
+                for name, question in questions.items():
+                    if not isinstance(question, dict):
+                        continue
+                    kind = str(question.get("type") or "yes_no")
+                    with ui.column().classes("w-full gap-1 p-1 bg-white border border-slate-200 rounded"):
+                        with ui.row().classes("w-full items-center gap-1 no-wrap"):
+                            ui.input("Name", value=str(name)).props("dense outlined").classes(
+                                "w-32 font-mono text-xs"
+                            ).tooltip("The answer is {{ steps.<step>.<name> }}").on(
+                                "blur", lambda e, n=name: self._rename_input(q_path + [n], e))
+                            ui.select(
+                                DECISION_TYPES if kind in DECISION_TYPES else DECISION_TYPES + [kind],
+                                value=kind, label="Kind",
+                                on_change=lambda e, n=name: self._set_question_type(q_path + [n], e.value),
+                            ).props("dense outlined options-dense").classes("w-28 text-xs")
+                            instructions = self._text_field(q_path + [name, "instructions"], "Question",
+                                                            classes="flex-1 min-w-[160px]")
+                            self._reference_picker(instructions, path)
+                            ui.button(
+                                icon="delete", on_click=lambda n=name: self._set_structural(q_path + [n], None),
+                            ).props("flat round dense size=sm color=red").tooltip("Remove question")
+                        label = {"choice": "Options, one per line (key: description)",
+                                 "score": "Levels, one per line, lowest first",
+                                 "yes_no": "Optional: 'yes: …' and 'no: …'"}.get(kind, "Criteria")
+                        ui.textarea(label, value=criteria_text(kind, question.get("criteria"))).props(
+                            "dense outlined autogrow").classes("w-full text-xs font-mono").tooltip(
+                            FIELD_HINTS["criteria"]).on(
+                            "blur", lambda e, n=name, k=kind: self._set_criteria(q_path + [n], k, e.sender.value))
+                        fields = ", ".join(f"{{{{ steps.{step.get('id')}.{name}.{f} }}}}"
+                                           for f in DECISION_FIELDS.get(kind, []))
+                        if fields:
+                            ui.label(f"Answer: {fields}").classes("text-[10px] text-slate-500 font-mono")
+                with ui.row().classes("gap-1"):
+                    for kind in DECISION_TYPES:
+                        ui.button(
+                            f"Add {kind.replace('_', '/')}", icon="add",
+                            on_click=lambda k=kind, qs=questions: self._add_question(q_path, qs, k),
+                        ).props("flat dense size=sm color=primary no-caps")
+
+    def _add_question(self, q_path: list, questions: dict, kind: str) -> None:
+        if not self._can_edit():
+            return
+        number = 1
+        while f"question_{number}" in questions:
+            number += 1
+        self.doc.set(q_path + [f"question_{number}"], new_question(kind))
+        self._changed(structural=True)
+
+    def _set_question_type(self, path: list, kind: str) -> None:
+        """Another kind needs other criteria: keep them only where they fit."""
+        if not self._can_edit():
+            return
+        criteria = self.doc.get(path + ["criteria"])
+        self.doc.set(path + ["type"], kind)
+        fits = (kind == "score" and isinstance(criteria, list)) or (kind == "choice" and criteria) or (
+            kind == "yes_no" and isinstance(criteria, dict) and not set(criteria) - {"yes", "no"})
+        if not fits:
+            template = new_question(kind).get("criteria")
+            if template is None:
+                self.doc.delete(path + ["criteria"])
+            else:
+                self.doc.set(path + ["criteria"], template)
+        self._changed(structural=True)
+
+    def _set_criteria(self, path: list, kind: str, text: str) -> None:
+        value = parse_criteria(kind, text)
+        if value != self.doc.get(path + ["criteria"]):
+            self._set_structural(path + ["criteria"], value)
 
     def _render_flow_inputs(self) -> None:
         """The flow's declared inputs (start form), same field editor."""

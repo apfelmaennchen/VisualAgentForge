@@ -20,6 +20,8 @@ What is checked, mirroring the runtime behaviour:
     provided; bare names may also be loop variables
 - condition steps: the condition's references; both branches are checked
   like a nested block (branch results are not visible after the condition)
+- Decision steps: references in state and the questions; later
+  {{ steps.<decision>.<question> }} are compared with the question names
 - HITL steps: references in message, show and form defaults; later
   {{ steps.<hitl>.<field> }} are compared with the form fields
 - flow steps (and loops with flow_ref): the flow exists and is not the flow
@@ -338,6 +340,11 @@ class FlowChecker:
                     if branch:
                         inner = _Scope(earlier_steps=dict(visible), loop_vars=set(own.loop_vars))
                         self._check_steps(branch, path + (marker,), inner)
+            elif step.type.value == "decision":
+                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}))
+                self._check_value(step.state, step, path, "state", own)
+                for name, question in (step.questions or {}).items():
+                    self._check_value(question.instructions, step, path, f"questions.{name}.instructions", own)
             elif step.type.value == "hitl":
                 own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}))
                 self._check_value(step.message, step, path, "message", own)
@@ -521,7 +528,7 @@ class FlowChecker:
                 if fields is not None and attr not in fields and attr not in _DICT_METHODS:
                     self._add(
                         "warning",
-                        f"'{attr}' is not in the output_schema of step '{step_id}' "
+                        f"'{attr}' is not in the {_RESULT_OF.get(target.type.value, 'output_schema')} of step '{step_id}' "
                         f"(fields: {', '.join(sorted(fields)) or '-'}).",
                         step, path, field_name,
                     )
@@ -570,6 +577,8 @@ class FlowChecker:
         object output_schema, or a HITL form)."""
         if step.type.value == "hitl":
             return {f.name for f in step.form or []}
+        if step.type.value == "decision":
+            return set(step.questions or {})
         if step.type.value != "agent":
             return None
         task = self._task(step.task_id)
@@ -580,6 +589,8 @@ class FlowChecker:
 
 
 _DICT_METHODS = {"items", "keys", "values", "get"}
+# Where a step's result fields come from, for the warning about an unknown one
+_RESULT_OF = {"hitl": "form", "decision": "questions"}
 
 
 def _as_expression(value: str | None) -> str | None:

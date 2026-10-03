@@ -74,6 +74,7 @@ file in any editor — it's the same file.
 | `flow` | Runs another flow of the project (a sub-flow) as one step | The sub-flow's `output`, or its last result |
 | `loop` | Runs its `steps` (or a sub-flow) for every item of a list | A list of the iteration results (`output_mode: last_only`: only the last) |
 | `condition` | Runs `then` or `else` depending on an expression | The result of the branch that ran |
+| `decision` | Answers `questions` about a `state` with probabilities, in one fast call without generated text ([below](#decisions-decision)) | Per question its answer: `choice`/`confidence`, `yes`/`probability`, or `score`/`level` |
 | `hitl` | Waits for a person: shows `message` and `show`, asks the `form` | A dict of the answered fields |
 
 ### Fields
@@ -97,6 +98,7 @@ file in any editor — it's the same file.
 | `flow_ref` | flow, loop | Id of a flow in `flows/` (file name without `.md`). In a loop: runs once per item instead of nested `steps` |
 | `condition` | condition | Expression on earlier results, e.g. `steps.classify.category == 'invoice'` (`{{ }}` optional) |
 | `then`, `else` | condition | Steps of the two branches (one may be omitted) |
+| `state`, `questions`, `model` | decision | What is decided about (text or a result, templates), the questions by name, the System One model (default `VAF_DECISION_MODEL`) |
 | `message`, `show`, `form` | hitl | Text for the reviewer (Markdown, templates), what to review, the fields to fill in |
 
 ### Scripts (`script`)
@@ -304,6 +306,63 @@ Flows without `inputs:` still work: the run view offers the names the steps
 use in a free-form editor. In the editor, **Flow inputs › Declare from
 steps** writes the declaration for you (an input a loop iterates over
 becomes a `list`).
+
+## Decisions (`decision`)
+
+*Experimental:* a decision step needs **Ollama v0.35 or later** and a
+**System One model** (e.g. `nimble`, set as `VAF_DECISION_MODEL` or per
+step as `model:`). It does not write text: it answers questions about a
+state with the model's probabilities, all questions in one fast call. A
+condition after it routes on the answer, and can also ask how sure it is:
+
+```yaml
+- id: triage
+  type: decision
+  state: "{{ inputs.body }}"          # text or a result, e.g. {{ steps.mail }}
+  questions:
+    team:
+      type: choice                     # one of 2-26 options
+      instructions: Which team should handle this ticket?
+      criteria:
+        billing: Payments and refunds
+        technical: Software errors
+    urgent:
+      type: yes_no                     # the probability of yes
+      instructions: Are customers blocked right now?
+    impact:
+      type: score                      # a place on a scale of 2-26 levels
+      instructions: How many people are affected?
+      criteria: [one person, a team, everyone]
+- id: route
+  type: condition
+  condition: steps.triage.team.choice == 'technical' and steps.triage.team.confidence > 0.7
+  then: [...]                          # sure enough: go on automatically
+  else: [...]                          # not sure: e.g. a review step
+```
+
+The result has one answer per question:
+
+| Kind | Answer |
+|---|---|
+| `choice` | `{choice: technical, confidence: 0.91, probabilities: {technical: 0.95, billing: 0.05}}` |
+| `yes_no` | `{yes: true, probability: 0.83}` (the probability of yes) |
+| `score` | `{score: 1.6, level: everyone, confidence: 0.5, probabilities: {...}}` (zero-based, may be fractional; `level` is the nearest description) |
+
+- `confidence` says how concentrated the probabilities are, not whether
+  the answer is right: a confident wrong answer is possible. Try a new
+  decision on real cases before it acts on its own, and keep a review step
+  for the unsure ones.
+- Why not an agent step that writes a category? A decision is faster (no
+  text is generated), cannot answer outside the options, and its
+  probabilities make thresholds possible ("only when it is sure").
+- `instructions` and `state` take templates; the check reports unknown
+  references and answers that are not questions of the step
+  (`steps.triage.tem`).
+- In the editor, a decision card lists its questions: name, kind, the
+  question, and options or levels one per line (`key: description`); the
+  answer's references are offered to the steps after it.
+- Fails with a clear message when the server is too old or the model is
+  missing (`ollama pull nimble`).
 
 ## Review steps (`hitl`)
 

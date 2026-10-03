@@ -53,6 +53,7 @@ TYPE_ICON = {
     "loop": "repeat",
     "condition": "call_split",
     "hitl": "front_hand",
+    "decision": "rule",
 }
 
 
@@ -209,6 +210,8 @@ class StepCard:
             return text + (f" · on error: {d.on_error}" if d.on_error != "fail" else "")
         if d.type.value == "condition":
             return f"if {d.condition}"
+        if d.type.value == "decision":
+            return f"decision · {', '.join(d.questions or {})}" + (f" · {d.model}" if d.model else "")
         if d.type.value == "hitl":
             fields = ", ".join(f.name for f in d.form or [])
             return f"human input · {fields}" if fields else "human confirmation"

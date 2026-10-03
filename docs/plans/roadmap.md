@@ -321,6 +321,32 @@ the model or a flow.
 | System | `/status` | Ollama, models, turns running and queued (job places), triggers on: the dashboard in one line |
 | Files | `/files` | Opens the file browser |
 
+### D6. Decisions (Ollama System One) — first version ✅
+
+Ollama's `/v1/systemone` (server v0.35+, `ollama` Python package 0.6.3+,
+a System One model such as `nimble`) answers questions about a state with
+probabilities instead of generated text: `choice` (one of 2-26 options),
+`noul` (probability of true), `score` (a place on a scale). Flows are where
+this pays off: a chat UI shows an answer, a flow can route on it and on how
+sure it is.
+
+1. ✅ Step type `decision` (`state`, `questions` with `choice` / `yes_no` /
+   `score`, `model`; `VAF_DECISION_MODEL`), result per question with
+   probabilities, conditions route on `.choice` / `.yes` / `.confidence`;
+   flow check, editor card with a questions editor, references for the
+   steps after it.
+2. Tested against the real endpoint (this was built from the package's
+   types and README, without a System One model at hand).
+3. `vaf setup` / the flow check: report a server older than v0.35 or a
+   missing decision model before a run fails.
+4. The knowledge reranker as `score` questions instead of a chat call that
+   writes JSON; measured with `vaf knowledge eval --rerank`.
+5. Answer evaluation for `vaf knowledge eval --answers` (`yes_no`: does
+   the answer match the expected one?).
+6. Natural-language conditions for watch triggers (`when:` as a
+   `yes_no` question on the tool's result).
+7. Templates: an example flow (mail → triage → route, unsure → review).
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -503,6 +529,7 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 11 | Flow triggers ([plan](triggers_roadmap.md)), phases 0–6 ✅ | Flows that start themselves: schedule, folder, mail |
 | 12 | D4 Several Ollama servers | Unattended and parallel flows pay off with more than one model server |
 | 13 | D5 Chat commands, `/flow` first | Known flows from the chat without a model turn |
+| 14 | D6 Decisions, ✅ step type; real-endpoint test, setup check, reranker next | Routing with probabilities: what a flow can do and a chat cannot |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).
