@@ -761,7 +761,8 @@ every file recording how it was cut.
       (2026-10-03, qwen3-reranker-0.6b-fp16, 20 candidates: 45/68 on
       place 1, 64/68 in the top 5, MRR 0.79, 2.5 s per question; search
       alone 36/68, gemma4:26b 53/68 at up to 8 s. With 10 candidates:
-      44/68, 65/68 in the top 5, MRR 0.78, 1.2 s: now the default.)
+      44/68, 65/68 in the top 5, MRR 0.78, 1.2 s: now the default.
+      Qwen3-Reranker-4B, 10 candidates: 48/68, 65/68, MRR 0.82, 3.0 s.)
 - [ ] Knowledge view, *Rerank: reranker*: the hits show "rerank n/10";
       without `VAF_RERANKER_MODEL` the error names the setting.
 - [ ] A Markdown note of your own with a link: the chunk shows

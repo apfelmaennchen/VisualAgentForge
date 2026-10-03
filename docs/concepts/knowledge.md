@@ -104,7 +104,11 @@ like everything else (large binaries may belong into `.gitignore`).
      log-probabilities). It writes one token per candidate instead of a
      JSON with all scores, and the calls run side by side, so it should be
      far faster than *Rerank: model*; `vaf knowledge eval --reranker`
-     shows quality and seconds side by side. `VAF_RERANK_CANDIDATES` (10)
+     shows quality and seconds side by side. Measured on the Raumfahrt set
+     (10 candidates): Qwen3-Reranker 0.6B 44/68 on place 1 in 1.2 s, 4B
+     48/68 in 3.0 s, both 65/68 in the top 5 (search alone 36/68 and
+     58/68; gemma4:26b with *Rerank: model* 53/68 at up to 8 s).
+     `VAF_RERANK_CANDIDATES` (10)
      sets how many hits any reranking reads.
 
    Compare the same question both ways and without; `vaf knowledge eval
