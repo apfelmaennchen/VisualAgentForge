@@ -87,6 +87,7 @@ class KnowledgeIngestor:
         embedding_model: str = settings.DEFAULT_EMBEDDINGS_MODEL,
         target_tokens: int = settings.DEFAULT_CHUNK_TOKENS,
         hard_max_tokens: int = settings.DEFAULT_CHUNK_MAX_TOKENS,
+        overlap_tokens: int = settings.DEFAULT_CHUNK_OVERLAP_TOKENS,
     ):
         self.db = db_session
         self.embedding_model = embedding_model
@@ -99,6 +100,7 @@ class KnowledgeIngestor:
         self.chunker = MarkdownChunker(
             target_tokens=target_tokens,
             hard_max_tokens=hard_max_tokens,
+            overlap_tokens=overlap_tokens,
         )
 
     # --- directory -----------------------------------------------------------

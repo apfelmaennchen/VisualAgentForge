@@ -46,6 +46,43 @@ def test_large_tables_repeat_their_header(chunker):
     assert contents(chunks).count("customer number 39 ") == 1
 
 
+def paragraph(n):
+    """About 40 tokens in three sentences, the last one naming the paragraph."""
+    return f"Paragraph {n} starts here with some words. It goes on for a while longer. Its end is sentence {n}."
+
+
+def test_a_full_chunk_hands_its_last_sentences_to_the_next():
+    """Without headings (a web page saved without them) the chunks are cut
+    by length: each starts with the end of the one before."""
+    chunker = markdown_chunker.MarkdownChunker(target_tokens=100, hard_max_tokens=120, overlap_tokens=30)
+    chunks = chunker.chunk_markdown("\n\n".join(paragraph(n) for n in range(1, 9)))
+    assert len(chunks) > 2
+    for before, chunk in zip(chunks, chunks[1:]):
+        carried = chunk["content"].split("\n\n")[0]
+        assert before["content"].endswith(carried) and carried != chunk["content"], (before, chunk)
+        assert chunker._count_tokens(chunk["content"]) <= 120
+    assert "Paragraph 8" in chunks[-1]["content"]
+    # A long last paragraph hands on only its last sentences, as many as fit
+    chunker.overlap_tokens = 20
+    long_end = "\n\n".join([paragraph(1), paragraph(2), " ".join(paragraph(n) for n in (4, 5)), paragraph(6)])
+    second = chunker.chunk_markdown(long_end)[1]["content"]
+    assert second.startswith("It goes on for a while longer. Its end is sentence 5.\n\nParagraph 6"), second
+
+
+def test_no_overlap_across_a_heading_or_when_switched_off():
+    chunker = markdown_chunker.MarkdownChunker(target_tokens=100, hard_max_tokens=120, overlap_tokens=30)
+    md = f"# One\n\n{paragraph(1)}\n\n{paragraph(2)}\n\n{paragraph(3)}\n\n# Two\n\n{paragraph(4)}"
+    chunks = chunker.chunk_markdown(md)
+    second = [c for c in chunks if c["header_path"] == "Two"]
+    assert [c["content"] for c in second] == [f"# Two\n\n{paragraph(4)}"]  # a new section starts clean
+    # An overlap alone before the heading is no chunk of its own
+    assert all(c["content"].count("Paragraph") >= 1 and "Paragraph" in c["content"].split("\n\n")[-1]
+               for c in chunks)
+    plain = markdown_chunker.MarkdownChunker(target_tokens=100, hard_max_tokens=120, overlap_tokens=0)
+    text = contents(plain.chunk_markdown("\n\n".join(paragraph(n) for n in range(1, 9))))
+    assert text.count("sentence 3.") == 1
+
+
 def test_sizes_are_estimated_without_a_tokenizer():
     chunker = markdown_chunker.MarkdownChunker()
     assert chunker._count_tokens("x" * 40) == 10

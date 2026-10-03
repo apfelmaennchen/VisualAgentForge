@@ -55,8 +55,10 @@ Override any of them with `VAF_<NAME>`:
 | `VAF_ENV` | `production` | `development` starts uvicorn with `--reload` (on changes to VAF's own code only) |
 | `VAF_ACCESS_LOG` | `false` | `true`: one console line per HTTP request (uvicorn's access log), e.g. to follow other apps using the API. Requests with a wrong or missing API key are always logged as warnings; the secret part of webhook URLs is shown as `***` |
 
-Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS`, …; a change needs a
-*Rebuild* of the index) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
+Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS` 260,
+`VAF_DEFAULT_CHUNK_MAX_TOKENS` 320, `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS` 80:
+the end of a full chunk repeated at the start of the next, `0` switches it
+off; a change needs a *Rebuild* of the index) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
 
 ### Model aliases
 

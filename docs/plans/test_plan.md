@@ -491,6 +491,13 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       "in no chunk"); compare search, meaning and keywords with the run
       before (the documents still had their URLs: 644 chunks, Ø 876
       characters). Does the meaning side get better without the URLs?
+- [ ] (2026-10-03) Chunk overlap: **Rebuild**, then the Raumfahrt set
+      again (`--rerank`). Before (no overlap, 553 chunks): search 18/28 on
+      place 1, 26/28 in the top 5, meaning 13/28; "Wie viele Kilo Proben"
+      search 5 / meaning 17, "Wer betrat als zweiter Mensch" search 4.
+      The setup line now reads "260/320, overlap 80". In the chunk viewer a
+      chunk in the middle of a long section starts with the last sentences
+      of the one before it.
 - [ ] (2026-10-03) A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.

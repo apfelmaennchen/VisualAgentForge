@@ -288,7 +288,8 @@ def setup(db: Session, rerank_model: str | None, rerank_decision_model: str | No
         "files": db.query(func.count(KnowledgeFile.file_path)).scalar() or 0,
         "chunks": chunks or 0,
         "avg_chunk_chars": round(chars or 0),
-        "chunk_tokens_setting": f"{settings.DEFAULT_CHUNK_TOKENS}/{settings.DEFAULT_CHUNK_MAX_TOKENS}",
+        "chunk_tokens_setting": f"{settings.DEFAULT_CHUNK_TOKENS}/{settings.DEFAULT_CHUNK_MAX_TOKENS}, "
+                                f"overlap {settings.DEFAULT_CHUNK_OVERLAP_TOKENS}",
         "rerank_model": rerank_model,
         **({"rerank_decision_model": rerank_decision_model} if rerank_decision_model else {}),
     }

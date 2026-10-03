@@ -123,6 +123,12 @@ class Settings(BaseSettings):
     # reliable). Changing them needs a Rebuild.
     DEFAULT_CHUNK_TOKENS: int = 260
     DEFAULT_CHUNK_MAX_TOKENS: int = 320
+    # Where a chunk ends only because it is full (not at a heading), the
+    # next one starts with the last sentences of it: a fact at the start of
+    # a chunk keeps what it is about. Web pages saved without their headings
+    # are cut by length only, and "21,6 kg Gestein" opened a chunk about
+    # something else
+    DEFAULT_CHUNK_OVERLAP_TOKENS: int = 80
     DEFAULT_SNIPPET_LENGTH: int = 300
 
     # --- behaviour -------------------------------------------------------------
