@@ -98,6 +98,14 @@ like everything else (large binaries may belong into `.gitignore`).
      [decision steps](flows.md#decisions-decision) (`VAF_DECISION_MODEL`),
      answers "does this passage answer the question?" per candidate in one
      call; the score is the probability of yes (9.4 = 94 %).
+   - *Rerank: reranker*: a dedicated reranking model (`VAF_RERANKER_MODEL`,
+     e.g. a Qwen3-Reranker GGUF pulled into Ollama) answers yes or no per
+     candidate; the score is the probability of its "yes" (Ollama's token
+     log-probabilities). It writes one token per candidate instead of a
+     JSON with all scores, and the calls run side by side, so it should be
+     far faster than *Rerank: model*; `vaf knowledge eval --reranker`
+     shows quality and seconds side by side. `VAF_RERANK_CANDIDATES` (20)
+     sets how many hits any reranking reads.
 
    Compare the same question both ways and without; `vaf knowledge eval
    --rerank --rerank-decision` measures both on your questions.

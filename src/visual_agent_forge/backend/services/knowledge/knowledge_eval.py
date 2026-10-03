@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -104,6 +105,9 @@ class QuestionResult:
     keywords: int | None = None
     rerank: int | None = None
     rerank_decision: int | None = None
+    reranker: int | None = None  # a dedicated reranking model (VAF_RERANKER_MODEL)
+    # Seconds a reranking took for this question ("rerank" -> 7.9)
+    seconds: dict[str, float] = field(default_factory=dict)
     # The hybrid search's place fused otherwise ("kw 0.5", "k 10", "k 10 kw 0.5" -> place)
     weighted: dict[str, int | None] = field(default_factory=dict)
     found_in: str | None = None  # the right chunk's file and heading
@@ -120,6 +124,7 @@ class Summary:
     top5: int
     mrr: float  # mean of 1/place (0 when not found): 1.0 = always first
     missing: int  # rank is None
+    seconds: float | None = None  # mean per question (rerankings only)
 
 
 @dataclass
@@ -293,7 +298,8 @@ def closest(db: Session, piece: str, file: str | None, question: str = "") -> di
     return {"file": path, "text": excerpt}
 
 
-def setup(db: Session, rerank_model: str | None, rerank_decision_model: str | None = None) -> dict[str, Any]:
+def setup(db: Session, rerank_model: str | None, rerank_decision_model: str | None = None,
+          reranker_model: str | None = None, rerank_candidates: int | None = None) -> dict[str, Any]:
     """What the run measured: the index and the settings that shape it."""
     record = db.get(KnowledgeIndex, 1)
     chunks, chars = db.query(func.count(ChunkModel.id), func.avg(func.length(ChunkModel.content))).one()
@@ -307,6 +313,8 @@ def setup(db: Session, rerank_model: str | None, rerank_decision_model: str | No
         "rrf_k": settings.KNOWLEDGE_RRF_K,
         "rerank_model": rerank_model,
         **({"rerank_decision_model": rerank_decision_model} if rerank_decision_model else {}),
+        **({"reranker_model": reranker_model} if reranker_model else {}),
+        **({"rerank_candidates": rerank_candidates} if rerank_candidates else {}),
     }
 
 
@@ -345,8 +353,8 @@ def reweighted(rows: list[dict[str, Any]], weight: float, k: int) -> list[dict[s
 
 
 def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False,
-                      rerank_decision: bool = False, variants: list[tuple[str, float, int]] | None = None
-                      ) -> QuestionResult:
+                      rerank_decision: bool = False, variants: list[tuple[str, float, int]] | None = None,
+                      reranker_model: bool = False, rerank_candidates: int | None = None) -> QuestionResult:
     missing = missing_pieces(db, question)
     result = QuestionResult(question=question.question, expect=question.expect, file=question.file,
                             in_index=not missing, missing=missing)
@@ -372,14 +380,18 @@ def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False,
     hit = hit or next((row for row in sides if any(contains(row, p, question.file) for p in pieces(question))), None)
     if hit:
         result.found_in = hit["file_path"] + (f" › {hit['header_path']}" if hit.get("header_path") else "")
-    if rerank or rerank_decision:
-        # The same candidates for both, as the Knowledge view hands them over
-        candidates = knowledge_service.search_hybrid(db, question.question, limit=reranker.CANDIDATES, embedding=vector)
-        if rerank:
-            result.rerank, _ = place(reranker.rerank(question.question, candidates, len(candidates)), question)
-        if rerank_decision:
-            result.rerank_decision, _ = place(
-                reranker.rerank_decision(question.question, candidates, len(candidates)), question)
+    modes = [(key, mode) for key, mode, wanted in (("rerank", "model", rerank), ("rerank_decision", "decision",
+                                                                                   rerank_decision),
+                                                   ("reranker", "reranker", reranker_model)) if wanted]
+    if modes:
+        # The same candidates for all, as the Knowledge view hands them over
+        candidates = knowledge_service.search_hybrid(
+            db, question.question, limit=rerank_candidates or settings.RERANK_CANDIDATES, embedding=vector)
+        for key, mode in modes:
+            started = time.monotonic()
+            ranked = reranker.by_mode(mode)(question.question, candidates, len(candidates))
+            result.seconds[key] = round(time.monotonic() - started, 2)
+            setattr(result, key, place(ranked, question)[0])
     return result
 
 
@@ -394,32 +406,39 @@ def summarize(results: list[QuestionResult], key: str) -> Summary:
         top5=sum(p is not None and p <= TOP for p in places),
         mrr=round(sum(1 / p for p in places if p) / len(places), 3) if places else 0.0,
         missing=sum(p is None for p in places),
+        seconds=(round(sum(times) / len(times), 1)
+                 if (times := [r.seconds[key] for r in results if key in r.seconds]) else None),
     )
 
 
 def run(project: ProjectContext, db: Session, rerank: bool = False,
         progress: Callable[[int, int, str], None] | None = None, rerank_decision: bool = False,
         questions_file: Path | None = None, keyword_weights: tuple[float, ...] = (),
-        rrf_ks: tuple[int, ...] = ()) -> EvalRun:
+        rrf_ks: tuple[int, ...] = (), reranker_model: bool = False,
+        rerank_candidates: int | None = None) -> EvalRun:
     questions = load_questions(project, questions_file)
     if vector_index.is_empty(db):
         raise EvalFileError("The knowledge index is empty: index the knowledge folder first.")
     evaluation = EvalRun(started_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                          setup=setup(db, settings.rerank_model if rerank else None,
-                                     settings.DECISION_MODEL if rerank_decision else None),
+                                     settings.DECISION_MODEL if rerank_decision else None,
+                                     settings.RERANKER_MODEL if reranker_model else None,
+                                     (rerank_candidates or settings.RERANK_CANDIDATES)
+                                     if rerank or rerank_decision or reranker_model else None),
                          questions_file=file_label(questions_file))
     variants = fusion_variants(keyword_weights, rrf_ks)
     for number, question in enumerate(questions):
         if progress:
             progress(number, len(questions), question.question)
         try:
-            evaluation.results.append(evaluate_question(db, question, rerank, rerank_decision, variants))
+            evaluation.results.append(evaluate_question(db, question, rerank, rerank_decision, variants,
+                                                        reranker_model, rerank_candidates))
         except Exception as err:  # e.g. the model is not running: the other questions still count
             evaluation.results.append(QuestionResult(question.question, question.expect, question.file,
                                                      in_index=False, error=str(err)))
     keys = (["search"] + [key for key, _, _ in variants] + ["meaning", "keywords"]
             + (["rerank"] if rerank else [])
-            + (["rerank_decision"] if rerank_decision else []))
+            + (["rerank_decision"] if rerank_decision else []) + (["reranker"] if reranker_model else []))
     evaluation.summaries = {key: summarize(evaluation.results, key) for key in keys}
     return evaluation
 

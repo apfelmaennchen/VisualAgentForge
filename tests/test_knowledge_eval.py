@@ -300,6 +300,29 @@ def test_the_rank_fusion_k_can_be_smaller(project, capsys, monkeypatch):
     with pytest.raises(SystemExit):
         cli.main(["knowledge", "eval", "--rrf-k", "0"])
 
+
+def test_the_eval_measures_a_dedicated_reranker_with_its_time(project, capsys, monkeypatch):
+    """--reranker adds a column for VAF_RERANKER_MODEL, --rerank-candidates
+    how many hits the rerankings read; each reranking reports its seconds."""
+    handed = []
+
+    def reversed_order(query, candidates, limit, model=None):
+        handed.append(len(candidates))
+        return list(reversed(candidates))[:limit]
+
+    monkeypatch.setattr(reranker, "rerank_yes_no", reversed_order)
+    monkeypatch.setattr(settings, "RERANKER_MODEL", "qwen3-reranker:4b")
+    (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
+    assert cli.main(["knowledge", "eval", "--no-save", "--reranker", "--rerank-candidates", "1"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "reranker qwen3-reranker:4b · 1 candidates" in out and "s/question" in out
+    assert handed and set(handed) == {1}
+    assert cli.main(["knowledge", "eval", "--no-save", "--json", "--reranker"]) == cli.EXIT_OK
+    data = json.loads(capsys.readouterr().out)
+    assert data["summaries"]["reranker"]["seconds"] is not None
+    assert data["setup"]["rerank_candidates"] == settings.RERANK_CANDIDATES
+    assert all("reranker" in r["seconds"] for r in data["results"] if not r["error"])
+
 def test_a_changed_chunk_setting_is_seen_by_the_update_and_the_eval(project, capsys, monkeypatch):
     """Each file records how it was cut: after a change of the setting the
     files count as changed, a normal update indexes them again, and the

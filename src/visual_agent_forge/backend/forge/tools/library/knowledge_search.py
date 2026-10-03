@@ -93,9 +93,7 @@ def rerank(query: str, candidates: list[dict[str, Any]], count: int, mode: str) 
     there or fails must not cost the agent its search: then the search's
     order stands, and the log says why."""
     try:
-        if mode == "decision":
-            return reranker.rerank_decision(query, candidates, count)
-        return reranker.rerank(query, candidates, count)
+        return reranker.by_mode(mode)(query, candidates, count)
     except Exception as err:
         logger.warning(f"Knowledge: reranking ({mode}) failed, the search's order stands: {err}")
         return candidates[:count]
@@ -142,7 +140,7 @@ def knowledge_search(
             rows = knowledge_service.search_queries(db, queries, sub_path=sub_path, limit=count)
         else:
             rows = rerank(query, knowledge_service.search_queries(
-                db, queries, sub_path=sub_path, limit=max(count, reranker.CANDIDATES)), count, mode)
+                db, queries, sub_path=sub_path, limit=max(count, settings.RERANK_CANDIDATES)), count, mode)
         languages = knowledge_service.file_languages(db, sorted({r["file_path"] for r in rows}))
         return rows, languages, knowledge_service.language_counts(db)
 

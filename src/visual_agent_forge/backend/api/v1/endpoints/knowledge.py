@@ -26,6 +26,7 @@ from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     ingestion_tracker,
     knowledge_status,
 )
+from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.knowledge import (
     AddWebPageRequest,
     AddWebPageResponse,
@@ -116,10 +117,9 @@ def search_knowledge(req: SearchRequest, db: Session = Depends(get_db)) -> list[
     try:
         if req.rerank:
             candidates = knowledge_service.search_hybrid(
-                db, query=req.query, sub_path=req.sub_path, limit=max(req.limit, reranker.CANDIDATES)
+                db, query=req.query, sub_path=req.sub_path, limit=max(req.limit, settings.RERANK_CANDIDATES)
             )
-            rerank = reranker.rerank_decision if req.rerank_with == "decision" else reranker.rerank
-            rows = rerank(req.query, candidates, req.limit)
+            rows = reranker.by_mode(req.rerank_with)(req.query, candidates, req.limit)
         else:
             rows = knowledge_service.search_hybrid(db, query=req.query, sub_path=req.sub_path, limit=req.limit)
     except Exception as exc:  # typically: the embeddings model is not available

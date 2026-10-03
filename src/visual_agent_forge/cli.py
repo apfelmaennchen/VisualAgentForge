@@ -15,6 +15,7 @@ mode), so CLI runs show up in the UI's run history.
     vaf knowledge reindex [--project P] [--folder F] [--force]
     vaf knowledge add     <url> [--project P] [--folder F]
     vaf knowledge eval    [--project P] [--file F] [--rerank] [--rerank-decision] [--keyword-weights W,W] [--rrf-k K,K]
+                          [--reranker] [--rerank-candidates N]
                           [--json] [--no-save] [--init]
     vaf setup          [--yes] [--with-vision] [--with-decisions] [--models]
     vaf tools          [<tool>] [--markdown]
@@ -706,6 +707,11 @@ def build_parser() -> argparse.ArgumentParser:
                           help="also measure reranking with System One (VAF_DECISION_MODEL; a call per question)")
     evaluate.add_argument("--keyword-weights", type=_weights, default=(), metavar="W,W",
                           help="also measure the search with these keyword weights (meaning = 1), e.g. 0.75,0.5,0.25")
+    evaluate.add_argument("--reranker", action="store_true",
+                          help="also measure reranking by a dedicated reranking model (VAF_RERANKER_MODEL)")
+    evaluate.add_argument("--rerank-candidates", type=int, default=None, metavar="N",
+                          help=f"how many hits the rerankings read (default VAF_RERANK_CANDIDATES, "
+                          f"{settings.RERANK_CANDIDATES})")
     evaluate.add_argument("--rrf-k", type=_ks, default=(), metavar="K,K",
                           help="also measure the search with these k of the rank fusion, e.g. 10,20,30 "
                           "(with --keyword-weights: every combination)")
@@ -756,7 +762,9 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
           f"{setup['files']} files, {setup['chunks']} chunks (Ø {setup['avg_chunk_chars']} characters) · "
           f"chunk setting {setup['chunk_tokens_setting']}"
           + (f" · rerank {setup['rerank_model']}" if setup.get("rerank_model") else "")
-          + (f" · rerank_decision {setup['rerank_decision_model']}" if setup.get("rerank_decision_model") else ""))
+          + (f" · rerank_decision {setup['rerank_decision_model']}" if setup.get("rerank_decision_model") else "")
+          + (f" · reranker {setup['reranker_model']}" if setup.get("reranker_model") else "")
+          + (f" · {setup['rerank_candidates']} candidates" if setup.get("rerank_candidates") else ""))
     current = _current_chunking()
     if setup["chunk_tokens_setting"] != current:
         print(f"  ⚠ The index was not made with the current chunk setting ({current}): "
@@ -774,10 +782,13 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
             print(f"      ✘ \"{piece}\" is in no chunk" + (f" of {result.file}" if result.file else "")
                   + (f"; closest, in {near['file']}: \"{near['text']}\"" if near else "; no chunk has its words"))
     label = max(10, *(len(key) + 1 for key in keys))
-    print(f"\n  {'':{label}}{'top 1':>8}{'top ' + str(knowledge_eval.TOP):>8}{'MRR':>7}{'not found':>11}")
+    print(f"\n  {'':{label}}{'top 1':>8}{'top ' + str(knowledge_eval.TOP):>8}{'MRR':>7}{'not found':>11}"
+          f"{'s/question':>12}")
     for key, summary in evaluation.summaries.items():
         n = summary.questions
-        print(f"  {key:{label}}{f'{summary.top1}/{n}':>8}{f'{summary.top5}/{n}':>8}{summary.mrr:>7.2f}{summary.missing:>11}")
+        seconds = f"{summary.seconds:.1f}" if summary.seconds is not None else ""
+        print(f"  {key:{label}}{f'{summary.top1}/{n}':>8}{f'{summary.top5}/{n}':>8}{summary.mrr:>7.2f}{summary.missing:>11}"
+              f"{seconds:>12}")
     print("  (places: search = hybrid search as in the Knowledge view; meaning / keywords = each side alone; "
           "– = not among the first " f"{knowledge_eval.SEARCH_DEPTH} / {knowledge_eval.SIDE_DEPTH})")
     if any(key.startswith(("kw ", "k ")) for key in keys):
@@ -823,6 +834,8 @@ async def cmd_knowledge_eval(args) -> int:
         evaluation = await asyncio.to_thread(
             with_knowledge, project, lambda db: knowledge_eval.run(project, db, rerank=args.rerank, progress=progress,
                                                           rerank_decision=args.rerank_decision,
+                                                          reranker_model=args.reranker,
+                                                          rerank_candidates=args.rerank_candidates,
                                                           questions_file=Path(args.file) if args.file else None,
                                                           keyword_weights=args.keyword_weights,
                                                           rrf_ks=args.rrf_k))

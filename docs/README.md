@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- A third way to rerank: a dedicated reranking model (`VAF_RERANKER_MODEL`,
+  e.g. Qwen3-Reranker in Ollama), scored by the probability of its "yes";
+  *Rerank: reranker* in the Knowledge view, `VAF_KNOWLEDGE_RERANK=reranker`
+  for the agents, `vaf knowledge eval --reranker`. The eval now reports
+  seconds per question for every reranking, and `--rerank-candidates`
+  (`VAF_RERANK_CANDIDATES`) how many hits they read.
 - The agents' `knowledge_search` can rerank its hits:
   `VAF_KNOWLEDGE_RERANK=model` (or `decision`; default `off`), also the
   Knowledge view's preset. A failing reranking model leaves the search's

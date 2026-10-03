@@ -752,6 +752,13 @@ every file recording how it was cut.
       how many seconds more per search? With a reranking model that is not
       pulled (`VAF_RERANK_MODEL=nope`): Rufus still gets hits, the log
       warns.
+- [ ] A reranker: pull a Qwen3-Reranker GGUF (0.6B and 4B), set
+      `VAF_RERANKER_MODEL`, then `vaf knowledge eval --file
+      tests/data/raumfahrt/knowledge_eval.yaml --rerank --reranker`: places
+      and s/question of both (gemma4:26b: 53/68, up to 8 s). Then
+      `--rerank-candidates 10` and `15`: what does fewer cost?
+- [ ] Knowledge view, *Rerank: reranker*: the hits show "rerank n/10";
+      without `VAF_RERANKER_MODEL` the error names the setting.
 - [ ] A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.

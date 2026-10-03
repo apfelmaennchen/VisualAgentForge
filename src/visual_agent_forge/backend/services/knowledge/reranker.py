@@ -15,7 +15,13 @@ probability of yes. No text is generated and the scores are the model's
 probabilities; `vaf knowledge eval --rerank --rerank-decision` compares
 both on the same questions.
 
-The Knowledge view offers both as a choice; the agents' knowledge_search
+A third way, for a dedicated reranking model (Qwen3-Reranker and the like,
+VAF_RERANKER_MODEL): rerank_yes_no asks it per passage "does it fit? yes or
+no" and takes the probability of its one answer token "yes" (Ollama returns
+token log-probabilities). Nothing is generated beyond that token, so a
+small reranker is fast; the calls run side by side.
+
+The Knowledge view offers all of them as a choice; the agents' knowledge_search
 uses one when VAF_KNOWLEDGE_RERANK says so (default off: seconds per
 search).
 """
@@ -23,9 +29,11 @@ search).
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
-from typing import Any
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Callable
 
 import ollama
 
@@ -33,7 +41,17 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.services.knowledge.knowledge_service import query_terms
 from visual_agent_forge.config import settings
 
-CANDIDATES = 20  # what the hybrid search hands over
+CANDIDATES = 20  # default of what the hybrid search hands over (VAF_RERANK_CANDIDATES)
+PARALLEL = 8  # yes/no calls at once (Ollama queues what it cannot run in parallel)
+YES_NO_INSTRUCTION = "Given a question, judge whether the passage answers it (passages may be in another language)"
+# Qwen3-Reranker's own prompt format (raw: Ollama's template is bypassed);
+# its answer is the next token, "yes" or "no"
+QWEN3_RERANKER = (
+    "<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct "
+    "provided. Note that the answer can only be \"yes\" or \"no\".<|im_end|>\n<|im_start|>user\n"
+    "<Instruct>: {instruction}\n<Query>: {query}\n<Document>: {document}<|im_end|>\n"
+    "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+)
 PASSAGE_CHARS = 700  # per candidate: enough to judge, the prompt stays ~4k tokens
 STEP_CHARS = 50  # where an excerpt of a longer passage may start
 NUM_CTX = 8192
@@ -181,3 +199,70 @@ def rerank_decision(query: str, candidates: list[dict[str, Any]], limit: int,
     ranked.sort(key=lambda hit: (-(hit["rerank_score"] if hit["rerank_score"] is not None else -1), hit["rank_before"]))
     return ranked[:limit]
 
+
+
+def rerank_yes_no(query: str, candidates: list[dict[str, Any]], limit: int,
+                  model: str | None = None) -> list[dict[str, Any]]:
+    """Like rerank, with a dedicated reranking model: per candidate the
+    probability that its answer to "does the passage answer the question?"
+    is yes, on the same 0-10 scale (9.4 = 94 %)."""
+    if not candidates:
+        return []
+    model = (model or settings.RERANKER_MODEL).strip()
+    if not model:
+        raise ValueError("No reranking model: set VAF_RERANKER_MODEL to a reranker pulled into Ollama "
+                         "(e.g. a Qwen3-Reranker GGUF).")
+    terms = query_terms(query)
+    raw = "reranker" in model.lower()  # its own format; any other model goes through its template
+
+    def score(hit: dict[str, Any]) -> float | None:
+        where, text = _passage(hit, terms)
+        document = f"({where}) {text}"
+        if raw:
+            prompt = QWEN3_RERANKER.format(instruction=YES_NO_INSTRUCTION, query=query, document=document)
+        else:
+            prompt = (f"{YES_NO_INSTRUCTION}. Answer only yes or no.\n\nQuestion: {query}\n\n"
+                      f"Passage: {document}\n\nDoes the passage answer the question?")
+        response = ollama.generate(model=model, prompt=prompt, raw=raw, think=None if raw else False,
+                                   logprobs=True, top_logprobs=10,
+                                   options={"num_predict": 1, "temperature": 0, "num_ctx": 2048})
+        return yes_probability(response)
+
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=min(PARALLEL, len(candidates))) as pool:
+        probabilities = list(pool.map(score, candidates))
+    logger.info(f"Knowledge: reranked {len(candidates)} hits with {model} (yes/no) "
+                f"in {time.monotonic() - started:.1f} s.")
+    ranked = [{**hit, "rerank_score": round(p * 10, 1) if p is not None else None, "rank_before": rank}
+              for rank, (hit, p) in enumerate(zip(candidates, probabilities), start=1)]
+    ranked.sort(key=lambda hit: (-(hit["rerank_score"] if hit["rerank_score"] is not None else -1), hit["rank_before"]))
+    return ranked[:limit]
+
+
+def yes_probability(response: Any) -> float | None:
+    """P(yes) of the first answer token, from its top log-probabilities:
+    "Yes", " yes" and "YES" count together, as do the noes; yes / (yes + no).
+    None: neither is among them (the model answered something else)."""
+    def get(item: Any, key: str) -> Any:
+        return item.get(key) if isinstance(item, dict) else getattr(item, key, None)
+
+    tokens = get(response, "logprobs") or []
+    if not tokens:
+        return None
+    first = tokens[0]
+    candidates = get(first, "top_logprobs") or [first]
+    yes = no = 0.0
+    for item in candidates:
+        word = (get(item, "token") or "").strip().lower()
+        probability = math.exp(float(get(item, "logprob") or -1e9))
+        if word == "yes":
+            yes += probability
+        elif word == "no":
+            no += probability
+    return yes / (yes + no) if yes + no > 0 else None
+
+
+def by_mode(mode: str) -> Callable[..., list[dict[str, Any]]]:
+    """The reranking of a mode (model, decision, reranker), looked up when
+    called: tests replace the functions."""
+    return {"decision": rerank_decision, "reranker": rerank_yes_no}.get(mode, rerank)

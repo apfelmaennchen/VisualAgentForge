@@ -125,3 +125,45 @@ def test_rerank_decision_asks_system_one_once_per_search(monkeypatch):
     assert question["type"] == "noul" and "Bodenproben entnommen" in question["instructions"]
     assert question["instructions"].startswith("Does this passage answer the question? Passage from apollo.pdf › Part 2")
     assert reranker.rerank_decision("q", [], limit=3) == []
+
+
+def logprobs(yes: float, no: float) -> dict:
+    """An Ollama generate answer whose one token is yes or no."""
+    import math
+
+    first = "yes" if yes >= no else "no"
+    return {"response": first, "logprobs": [{"token": first, "logprob": math.log(max(yes, no)), "top_logprobs": [
+        {"token": "Yes", "logprob": math.log(yes)}, {"token": " no", "logprob": math.log(no)},
+        {"token": "Maybe", "logprob": math.log(0.001)}]}]}
+
+
+def test_a_dedicated_reranker_scores_by_the_probability_of_yes(monkeypatch):
+    """rerank_yes_no: one short call per candidate (side by side), the
+    probability of "yes" among yes/no as the score; Qwen3-Reranker gets its
+    own raw prompt format, other models go through their template."""
+    calls = []
+
+    def generate(model, prompt, raw=None, think=None, logprobs=None, top_logprobs=None, options=None):
+        calls.append({"model": model, "raw": raw, "prompt": prompt, "num_predict": options["num_predict"]})
+        return logprobs_for(prompt)
+
+    def logprobs_for(prompt):
+        return logprobs(0.9, 0.1) if "21,6 kg" in prompt else logprobs(0.2, 0.8)
+
+    monkeypatch.setattr(reranker.ollama, "generate", generate)
+    hits = [{"content": "Der Start war am 16. Juli.", "file_path": "a.md"},
+            {"content": "Außerdem wurden 21,6 kg Gestein gesammelt.", "file_path": "a.md", "header_path": "Mond"}]
+    ranked = reranker.rerank_yes_no("Wie viele Kilo Proben?", hits, 2, model="dengcao/Qwen3-Reranker-4B")
+    assert [h["rerank_score"] for h in ranked] == [9.0, 2.0] and ranked[0]["rank_before"] == 2
+    assert len(calls) == 2 and all(c["raw"] and c["num_predict"] == 1 for c in calls)
+    assert "<Query>: Wie viele Kilo Proben?" in calls[0]["prompt"] and "a.md › Mond" in calls[1]["prompt"]
+
+    calls.clear()
+    reranker.rerank_yes_no("Wie viele Kilo Proben?", hits, 2, model="gemma4:26b")
+    assert not any(c["raw"] for c in calls) and "Answer only yes or no" in calls[0]["prompt"]
+
+    monkeypatch.setattr(settings, "RERANKER_MODEL", "")
+    with pytest.raises(ValueError, match="VAF_RERANKER_MODEL"):
+        reranker.rerank_yes_no("q", hits, 2)
+    assert reranker.yes_probability({"logprobs": [{"token": "Paris", "logprob": 0.0, "top_logprobs": []}]}) is None
+    assert reranker.by_mode("reranker") is reranker.rerank_yes_no and reranker.by_mode("model") is reranker.rerank

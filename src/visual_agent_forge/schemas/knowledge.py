@@ -82,7 +82,7 @@ class KnowledgeStatus(BaseModel):
     counts: KnowledgeCounts = Field(default_factory=KnowledgeCounts)
     ingestion: IngestionState | None = None
     embeddings_model: str = ""
-    rerank: str = Field(default="off", description="VAF_KNOWLEDGE_RERANK: off, model or decision")
+    rerank: str = Field(default="off", description="VAF_KNOWLEDGE_RERANK: off, model, decision or reranker")
 
 
 class IndexRequest(BaseModel):
@@ -109,10 +109,11 @@ class SearchRequest(BaseModel):
     rerank: bool = Field(
         default=False, description="Let a model reorder the best candidates (experimental, costs seconds)"
     )
-    rerank_with: Literal["model", "decision"] = Field(
+    rerank_with: Literal["model", "decision", "reranker"] = Field(
         default="model",
         description="model: the chat model scores each passage 0-10 (VAF_RERANK_MODEL) · decision: System One "
-        "answers 'does it answer the question?' per passage (VAF_DECISION_MODEL)",
+        "answers 'does it answer the question?' per passage (VAF_DECISION_MODEL) · reranker: a dedicated "
+        "reranking model scores each passage by P(yes) (VAF_RERANKER_MODEL)",
     )
 
 

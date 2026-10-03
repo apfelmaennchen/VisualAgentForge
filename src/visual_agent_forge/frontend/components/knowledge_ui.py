@@ -52,7 +52,8 @@ STATUS_HELP = {
     "missing": "Still in the index, but the file is gone; updating the index (🔍) removes it.",
 }
 LIMITS = {5: "5 hits", 10: "10 hits", 20: "20 hits"}
-RERANK_CHOICES = {"off": "No rerank", "model": "Rerank: model", "decision": "Rerank: decision"}
+RERANK_CHOICES = {"off": "No rerank", "model": "Rerank: model", "decision": "Rerank: decision",
+                  "reranker": "Rerank: reranker"}
 POLL_RUNNING = 1.0
 POLL_IDLE = 10.0
 SNIPPET = 320
@@ -196,7 +197,8 @@ class KnowledgeUI:
                                 "Experimental, costs seconds. Rerank: model - the chat model (VAF_RERANK_MODEL, "
                                 "else the default model) scores the best 20 candidates 0-10. Rerank: decision - "
                                 "System One (VAF_DECISION_MODEL) answers 'does it answer the question?' per "
-                                "candidate; the score is the probability of yes (9.4 = 94 %)."
+                                "candidate; the score is the probability of yes (9.4 = 94 %). Rerank: reranker - a "
+                                "dedicated reranking model (VAF_RERANKER_MODEL), the probability of yes per candidate."
                             )
                             ui.button(icon="search", on_click=self.search).props("color=primary dense")
                         ui.label(
