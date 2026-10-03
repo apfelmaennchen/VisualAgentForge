@@ -738,9 +738,11 @@ every file recording how it was cut.
       the Hybride Suche set, whose questions are made for the keyword side.
       There k 5 kw 0.5 also best: 6/8, MRR 0.85 (k 60 kw 1: 5/8, 0.72),
       WLAN password and fail-safe code still place 1. Now the default.)
-- [ ] After the update, without flags: the search column of both sets
+- [x] After the update, without flags: the search column of both sets
       equals the former `k 5 kw 0.5` column (Raumfahrt 36/68, Hybride
-      Suche 6/8); the Knowledge view's search finds the same.
+      Suche 6/8); the Knowledge view's search finds the same. (2026-10-03:
+      Raumfahrt 36/68 on place 1, 58/68 in the top 5, MRR 0.68, as
+      predicted; setup line keyword_weight 0.5, rrf_k 5.)
 - [ ] A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.
