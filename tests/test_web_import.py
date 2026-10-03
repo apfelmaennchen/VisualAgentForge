@@ -79,6 +79,19 @@ def test_an_article_keeps_headings_and_tables_without_footnotes_images_or_urls()
         assert gone not in markdown, gone
 
 
+
+def test_formulas_become_their_tex_and_videos_go():
+    """MathML came out one symbol per line plus the TeX once more; a video
+    left a thumbnail link."""
+    html = ('<p>ein <span class="mwe-math-element"><math alttext="{\\displaystyle \\Delta v}"><mi>Δ</mi>'
+            '<mi>v</mi></math><img alt="{\\displaystyle \\Delta v}" src="x.svg"></span> von 20 m/s, '
+            '<math alttext="{\\displaystyle q_{tid}}"><mi>q</mi></math>.</p>'
+            '<figure><a href="./Datei:x.webm"><video poster="//thumb/x.jpg"></video></a>'
+            '<figcaption>Animation der Entfaltung</figcaption></figure>')
+    markdown = web_import.wikipedia_markdown(html)
+    assert "ein `\\Delta v` von 20 m/s, `q_{tid}`." in markdown
+    assert "Animation der Entfaltung" in markdown and "thumb" not in markdown and "](" not in markdown
+
 def test_an_article_is_loaded_from_the_api_and_saved_with_title_and_source(pages):
     pages[API + "Apollo_11"] = ARTICLE
     page = web_import.fetch("https://de.wikipedia.org/wiki/Apollo_11", None)

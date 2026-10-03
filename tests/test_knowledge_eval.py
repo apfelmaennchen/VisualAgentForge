@@ -292,13 +292,13 @@ def test_the_hybrid_search_test_set_stays_valid(tmp_path, monkeypatch, capsys):
 
 
 def test_the_space_test_set_stays_valid(tmp_path, monkeypatch, capsys):
-    """tests/data/raumfahrt (web pages saved as Markdown): every expected
-    passage is in the index, and the index holds the pages without their
-    link URLs (about half of their characters)."""
+    """tests/data/raumfahrt (Wikipedia articles loaded with the globe icon):
+    every expected passage is in the index, and the chunks carry the
+    articles' sections."""
     import shutil
     from pathlib import Path
 
-    from visual_agent_forge.backend.services.knowledge import markdown_cleanup
+    from visual_agent_forge.backend.forge.tools.library.knowledge_search import with_knowledge
 
     data = Path(__file__).parent / "data" / "raumfahrt"
     monkeypatch.setattr(settings, "DIR", tmp_path)
@@ -314,13 +314,15 @@ def test_the_space_test_set_stays_valid(tmp_path, monkeypatch, capsys):
                      str(data / "knowledge_eval.yaml")]) == cli.EXIT_OK
     run = json.loads(capsys.readouterr().out)
     missing = [r["question"] for r in run["results"] if not r["in_index"] or r["error"]]
-    assert len(run["results"]) == 28 and not missing, missing
+    assert len(run["results"]) == 68 and not missing, missing
 
-    page = (data / "knowledge" / "raumfahrt" / "Pale_Blue_Dot.md").read_text(encoding="utf-8")
-    cleaned = markdown_cleanup.clean(page)
-    assert len(cleaned) < len(page) * 0.6
-    assert cleaned.count("https://") == 1  # the clipping's "URL Source:" line, which the page shows as text
-    assert "on-board tape recorder" in cleaned and "Richard Truly, then the NASA Administrator" in cleaned
+    from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file
+
+    context = cli.resolve_project(None)
+    chunks = with_knowledge(context, lambda db: get_chunks_for_file(db, "raumfahrt/Apollo 11.md"))
+    paths = {c["header_path"] if isinstance(c, dict) else c.header_path for c in chunks}
+    assert "Apollo 11 > Flugverlauf > Auf dem Mond" in paths
+
 
 def test_another_questions_file_is_compared_only_with_itself(project, capsys, tmp_path):
     """--file: a questions file from anywhere (a test set in VAF's source);

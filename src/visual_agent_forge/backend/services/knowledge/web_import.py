@@ -54,7 +54,7 @@ _WIKIPEDIA_HOST = re.compile(r"^(?P<lang>[a-z][a-z0-9-]*)\.(?:m\.)?wikipedia\.or
 # What a Wikipedia article holds besides its text: footnote marks and the
 # references list, navigation boxes, maintenance notes, images
 _WIKIPEDIA_NOISE = (
-    "style", "script", "link", "meta", "img",
+    "style", "script", "link", "meta", "img", "video", "audio",
     "sup.reference", "sup.mw-ref", ".mw-references-wrap", ".reflist", "ol.references",
     ".navbox", ".navigation-not-searchable", ".noprint", ".metadata", ".mw-editsection",
     ".sistersitebox", ".ambox",
@@ -92,6 +92,7 @@ def wikipedia_markdown(html: str) -> str:
     tables; without footnotes, references, navigation boxes and images,
     links as their text."""
     soup = BeautifulSoup(html, "html.parser")
+    _formulas_as_tex(soup)
     for selector in _WIKIPEDIA_NOISE:
         for element in soup.select(selector):
             element.decompose()
@@ -99,6 +100,21 @@ def wikipedia_markdown(html: str) -> str:
         link.unwrap()
     markdown = HtmlConverter().convert_string(str(soup)).markdown
     return without_empty_sections(re.sub(r"\n{3,}", "\n\n", markdown).strip())
+
+
+def _formulas_as_tex(soup: BeautifulSoup) -> None:
+    """A formula as its TeX (`\\Delta v`): its MathML came out as one
+    symbol per line, followed by the TeX once more."""
+    for element in soup.select(".mwe-math-element") + soup.find_all("math"):
+        if element.decomposed:  # a <math> inside a wrapper already replaced
+            continue
+        math = element if element.name == "math" else element.find("math")
+        fallback = element.find("img")
+        tex = (math.get("alttext") if math else None) or (fallback.get("alt") if fallback else None) or ""
+        tex = re.sub(r"^\{\\displaystyle\s*(.*)\}$", r"\1", tex.strip(), flags=re.S).strip()
+        code = soup.new_tag("code")  # as code: Markdown would escape its underscores
+        code.string = tex
+        element.replace_with(code if tex else "")
 
 
 def without_empty_sections(markdown: str) -> str:

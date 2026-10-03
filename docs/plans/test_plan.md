@@ -714,6 +714,10 @@ every file recording how it was cut.
       quote's last piece ends with it. (2026-10-03: 553 → 551 chunks; the
       Raumfahrt set unchanged for the search, reranking 25/28 on place 1,
       MRR 0.94.)
+- [ ] The Raumfahrt set with 7 articles and 68 questions (its README):
+      no question "in no chunk"; note top 1 / top 5 / MRR of each column.
+- [ ] A Wikipedia article with formulas (e.g. Enceladus, James Webb) added
+      again: formulas read as TeX in backticks, no lines of single symbols.
 - [ ] A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.

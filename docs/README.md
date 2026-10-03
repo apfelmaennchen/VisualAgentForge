@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- The test set `tests/data/raumfahrt/` now has seven Wikipedia articles
+  loaded with the globe icon and 68 questions. Web pages: formulas are
+  kept as their TeX (`\Delta v`) instead of one symbol per line, video
+  thumbnails go.
 - `vaf knowledge eval`: for an answer in no chunk, the closest passage now
   names its file, matches words at their start only ("eca" no longer in
   "became") and also uses the question's words, so it points to the

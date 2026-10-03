@@ -286,7 +286,7 @@ model or reranking are compared on numbers.
    yet).
    A questions file elsewhere works too: `--file path/to/questions.yaml`,
    e.g. the test sets in VAF's source (`tests/data/hybride_suche/`: four
-   short documents; `tests/data/raumfahrt/`: three Wikipedia articles,
+   short documents; `tests/data/raumfahrt/`: seven Wikipedia articles, 68 questions,
    German, English and cross-lingual questions; each with a README):
    copy its documents into the project's `knowledge/` and index them, then
    `vaf knowledge eval --file tests/data/hybride_suche/knowledge_eval.yaml`.

@@ -1,6 +1,7 @@
-# Test set "Raumfahrt": 28 questions on three Wikipedia articles saved as
-# Markdown (see README.md). Questions with a known answer, to measure the
-# knowledge search:
+# Test set "Raumfahrt": 68 questions on seven Wikipedia articles (German
+# and English), loaded with Knowledge > globe icon; see README.md.
+#
+# Questions with a known answer, to measure the knowledge search:
 #   vaf knowledge eval            (add --rerank and/or --rerank-decision to
 #                                  measure reranking too)
 #
@@ -130,3 +131,163 @@ questions:
   - question: Welcher NASA-Administrator hat sich persönlich dafür eingesetzt, dass das Foto der Erde gemacht wurde?
     expect: "Richard Truly"
     note: "Cross-lingual test: German question targeting English text about Pale Blue Dot."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: James-Webb-Weltraumteleskop (German Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: Welchem Durchmesser hat der Hauptspiegel des James-Webb-Weltraumteleskops?
+    expect: "Durchmesser von 6,5 Meter"
+
+  - question: Aus welchem Material bestehen die Segmente des Primärspiegels?
+    expect: "Beryllium"
+
+  - question: Um welchen Lagrangepunkt kreist das Teleskop?
+    expect: "L2"
+
+  - question: Welches Instrument deckt den mittleren Infrarotbereich von 4,9 bis 28,8 µm ab?
+    expect: "MIRI"
+
+  - question: Mit welcher Trägerrakete wurde das Teleskop ins Weltall befördert?
+    expect: "Ariane-5-Trägerrakete"
+
+  - question: Wie viele Beschichtungslagen besitzt der Sonnenschild des Teleskops?
+    expect: "fünf Lagen"
+
+  - question: Wie hoch war die Betriebstemperatur des MIRI-Instruments durch den Kryokühler?
+    expect: "Temperatur unter 7 Kelvin"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: Welcher thermodynamische Schutzschild wird eingesetzt, um das Observatorium vor Wärmestrahlung der Sonne zu schirmen?
+    expect: "fünf Lagen Kapton"
+    note: "Hard semantic test: Rephrases 'Sonnenschild' to 'thermodynamischer Schutzschild'."
+
+  - question: Welche optische Reflektionsschicht sorgt für die maximale Ausbeute im infraroten Lichtspektrum der Spiegel?
+    expect: "Schicht Gold"
+    note: "Hard semantic test: Rephrases 'Goldschicht' to 'optische Reflektionsschicht'."
+
+  - question: What primary mirror element count makes up the main reflector of the JWST space observatory?
+    expect: "18 sechseckigen Segmenten"
+    note: "Cross-lingual test: English question targeting German text about JWST."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: Hubble-Weltraumteleskop (German Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: In welcher Höhe bewegt sich die Umlaufbahn des Hubble-Teleskops?
+    expect: "490 bis 492 Kilometern"
+
+  - question: Welcher Herstellungsfehler führte zu den anfänglich unscharfen Bildern von Hubble?
+    expect: "sphärische Aberration"
+
+  - question: Welches Korrektursystem wurde während der ersten Servicing Mission eingebaut?
+    expect: "COSTAR"
+
+  - question: Welches Space Shuttle beförderte das Hubble-Teleskop im Jahr 1990 in den Orbit?
+    expect: "Discovery"
+
+  - question: Wie groß ist der Durchmesser des Hauptspiegels des Hubble-Teleskops?
+    expect: "2,4 Meter"
+
+  - question: Welches Nachfolgeinstrument wurde 2009 während der Shuttle-Mission STS-125 installiert?
+    expect: "Wide Field Camera 3"
+
+  - question: Wie stark ist die Bahn des Hubble-Teleskops gegen den Äquator geneigt?
+    expect: "Bahnneigung | 28,5°"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: Welche optische Fehlkonstruktion der Schliffkrümmung beeinträchtigte das Hauptspiegelsystem direkt nach der Inbetriebnahme?
+    expect: "sphärische Aberration"
+    note: "Hard semantic test: Rephrases 'Fehler' to 'optische Fehlkonstruktion der Schliffkrümmung'."
+
+  - question: Welcher unbemannte oder bemannte Raumtransporter lieferte die korrigierende Optikeinheit im Jahr 1993 nach?
+    expect: "STS-61 Endeavour"
+    note: "Hard semantic test: Asks for Space Shuttle mission platform Endeavour via descriptive terminology."
+
+  - question: Which corrective optics contact/system component restored the spatial resolution for Hubble's scientific instruments?
+    expect: "COSTAR"
+    note: "Cross-lingual test: English question targeting German text about Hubble."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: Enceladus (English Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: Which spacecraft discovered the cryovolcanically active plumes on Enceladus in 2005?
+    expect: "Cassini"
+
+  - question: What is the mean diameter of Saturn's moon Enceladus?
+    expect: "500 kilometres (310 miles) in diameter"
+
+  - question: What compound makes up more than 90 percent of the plumes ejected from Enceladus?
+    expect: "91% water vapour"
+
+  - question: Which feature name is given to the four parallel tectonic depressions near the south pole?
+    expect: "tiger stripes"
+
+  - question: What source provides the internal heat sustaining the subsurface liquid ocean on Enceladus?
+    expect: "tidal heating"
+
+  - question: Which English astronomer discovered Enceladus in 1789?
+    expect: "William Herschel"
+
+  - question: What Ring of Saturn is continuously replenished by ice particles emitted from Enceladus?
+    expect: "E Ring"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: What hydrothermal process mechanism at the ocean floor is hypothesized to generate molecular hydrogen?
+    expect: "serpentinization"
+    note: "Hard semantic test: Asks about deep-sea chemical interaction terms."
+
+  - question: What physical property explains Enceladus having the highest visual albedo of any body in the Solar System?
+    expect: "clean, freshly deposited snow"
+    note: "Hard semantic test: Connects high reflectivity/albedo to surface ice composition."
+
+  - question: Welche raumfahrtgeschichtliche Sonde entdeckte die Geysire aus Wasserdampf am Südpol des Eismondes?
+    expect: "Cassini"
+    note: "Cross-lingual test: German question targeting English text about Enceladus."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: International Space Station (English Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: What is the orbital inclination of the International Space Station?
+    expect: "51.64°"
+
+  - question: Which module was the first component of the ISS launched into space in 1998?
+    expect: "Zarya"
+
+  - question: What approximate speed does the ISS travel at in low Earth orbit?
+    expect: "7.67 km/s"
+
+  - question: Which space station observatory window module allows 360-degree views of Earth?
+    expect: "Cupola"
+
+  - question: What type of primary power generation system powers the station equipment?
+    expect: "solar arrays provide electrical power"
+
+  - question: What is the altitude range at which the ISS maintains its orbit above Earth?
+    expect: ["370 km", "460 km"]
+
+  - question: Which robotic arm contributed by the Canadian Space Agency is used for assembly and maintenance?
+    expect: "Canadarm2"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: What natural drag influence causes the orbital decay requiring periodic reboosts by visiting cargo craft?
+    expect: "atmospheric drag"
+    note: "Hard semantic test: Asks for orbital decay causes via atmospheric interaction terms."
+
+  - question: What environmental closed-loop system recycles air and water onboard the habitat modules?
+    expect: "Environmental Control and Life-Support System"
+    note: "Hard semantic test: Rephrases system acronym ECLSS into descriptive terms."
+
+  - question: Wie heißt das erste amerikanische Verbindungsmodul, das 1998 an den russischen Zarya-Knoten angekoppelt wurde?
+    expect: "Unity"
+    note: "Cross-lingual test: German question targeting English text about ISS."
