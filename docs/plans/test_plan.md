@@ -723,7 +723,10 @@ every file recording how it was cut.
       has the most on place 1 and the best MRR? (2026-10-03, even fusion:
       search 33/68 on place 1, MRR 0.63; meaning alone 37/68, MRR 0.68.)
       Then set the best as `VAF_KNOWLEDGE_KEYWORD_WEIGHT` and check that
-      the setup line and the search column follow it.
+      the setup line and the search column follow it. (2026-10-03: hardly
+      any effect: place 1 33 / 33 / 32 / 34 for 1 / 0.75 / 0.5 / 0.25, MRR
+      0.63-0.65; meaning alone 38/68, 0.69. With RRF's k = 60 a chunk both
+      sides find beats the meaning side's #1 even at 0.25. Default stays 1.)
 - [ ] A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.
