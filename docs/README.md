@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- Chunking: a block too large for one chunk (a long quote) no longer
+  leaves the line after it ("— Carl Sagan") or before it as a chunk of a
+  few tokens; its pieces fill chunks with their neighbours. The next
+  **Update index** takes the files again.
 - A [release test plan](plans/release_test_plan.md): the whole product
   along the ways a user takes (install, the README walkthrough, template
   flows, safety, failures, long runs), written for testers new to VAF.

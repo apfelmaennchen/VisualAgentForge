@@ -35,10 +35,12 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-# Raised when the cleanup changes what goes into the index: files indexed
-# with an older one are indexed again by the next update (ingestor.chunking).
-# 2: Markdown files cleaned too, links with a title, images, footnote links
-VERSION = 2
+# Raised when the cleanup or the chunker changes what goes into the index:
+# files indexed with an older one are indexed again by the next update
+# (ingestor.chunking). 2: Markdown files cleaned too, links with a title,
+# images, footnote links. 3: pieces of a block too large for one chunk fill
+# chunks with the blocks around them
+VERSION = 3
 
 # Footnote marks in brackets: [25], [25][26], [a] (links inside are already
 # plain text); a bare number stays, it may be an exponent (m<sup>2</sup>)

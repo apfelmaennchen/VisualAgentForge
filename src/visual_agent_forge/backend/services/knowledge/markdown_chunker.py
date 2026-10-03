@@ -139,12 +139,26 @@ class MarkdownChunker:
             pieces.append(Block("table", 0, "\n".join(header + current)))
         return pieces
 
+    def _fitting_blocks(self, md_text: str) -> list[Block]:
+        """The blocks, a block too large for a chunk as its pieces: they then
+        fill chunks like any other block, so the text before and after it
+        joins them (a long quote and its "— Carl Sagan" stayed apart when
+        the pieces were chunks of their own)."""
+        blocks: list[Block] = []
+        for block in self._parse_to_blocks(md_text):
+            if block.kind != "heading" and self._count_tokens(block.text) > self.hard_max_tokens:
+                blocks.extend(Block(block.kind, 0, piece) for piece in self._split_oversized_block(block))
+            else:
+                blocks.append(block)
+        return blocks
+
     def _split_oversized_block(self, block: Block) -> list[str]:
         """Line by line; a single line longer than the limit stays one piece."""
         pieces: list[str] = []
         current: list[str] = []
         current_tokens = 0
-        for line in (line for line in block.text.splitlines() if line.strip()):
+        # Blank lines and the empty '>' lines between a quote's paragraphs separate, they carry nothing
+        for line in (line for line in block.text.splitlines() if line.strip() not in ("", ">")):
             line_tokens = self._count_tokens(line)
             if current and current_tokens + line_tokens > self.hard_max_tokens:
                 pieces.append("\n".join(current))
@@ -192,7 +206,7 @@ class MarkdownChunker:
             buffer = [overlap] if overlap else []
             buffer_tokens = self._count_tokens(overlap.text) if overlap else 0
 
-        for block in self._parse_to_blocks(md_text):
+        for block in self._fitting_blocks(md_text):
             if block.kind == "heading":
                 flush()
                 headings = {lvl: txt for lvl, txt in headings.items() if lvl < block.level}
@@ -200,12 +214,6 @@ class MarkdownChunker:
                 path = " > ".join(headings[lvl] for lvl in sorted(headings)) or "Root"
 
             block_tokens = self._count_tokens(block.text)
-            if block_tokens > self.hard_max_tokens:
-                if not (len(buffer) == 1 and buffer[0].kind == "heading"):
-                    flush()
-                buffer, buffer_tokens = [], 0
-                chunks.extend({"content": piece, "header_path": path} for piece in self._split_oversized_block(block))
-                continue
             if buffer and buffer_tokens + block_tokens > self.target_tokens:
                 if len(buffer) == 1 and buffer[0].kind in ("heading", "overlap"):
                     # Not a chunk of its own: a heading is in the header_path

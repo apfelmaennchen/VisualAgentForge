@@ -83,6 +83,20 @@ def test_no_overlap_across_a_heading_or_when_switched_off():
     assert text.count("sentence 3.") == 1
 
 
+def test_a_block_too_large_is_cut_and_its_neighbours_join_the_pieces():
+    """A long quote is cut into pieces that fill chunks like other blocks:
+    the line before it and its "— Carl Sagan" do not end up alone."""
+    quote = "\n>\n".join("> " + ("Sentence of the quote with some words. " * 18).strip() for _ in range(4))
+    md = f"# Pale Blue Dot\n\n## Reflections\n\nIn his book, Carl Sagan writes:\n\n{quote}\n\n— Carl Sagan\n\n## Legacy\n\nText."
+    chunker = markdown_chunker.MarkdownChunker(target_tokens=260, hard_max_tokens=320)
+    chunks = [c for c in chunker.chunk_markdown(md) if c["header_path"] == "Pale Blue Dot > Reflections"]
+    assert len(chunks) == 4
+    assert chunks[0]["content"].startswith("## Reflections\n\nIn his book") and "> Sentence" in chunks[0]["content"]
+    assert chunks[-1]["content"].endswith("words.\n\n— Carl Sagan")
+    assert all(chunker._count_tokens(c["content"]) <= 320 for c in chunks)
+    assert not any(line.strip() == ">" for c in chunks for line in c["content"].splitlines())
+
+
 def test_sizes_are_estimated_without_a_tokenizer():
     chunker = markdown_chunker.MarkdownChunker()
     assert chunker._count_tokens("x" * 40) == 10

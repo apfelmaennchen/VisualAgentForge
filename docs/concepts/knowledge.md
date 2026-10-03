@@ -162,7 +162,9 @@ name them).
   never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 320; smaller chunks keep
   one topic per vector, so a fact is also found by meaning) and keeps the
   heading path of each piece ("Contract › Payment"). A table too large
-  for one chunk is split into pieces that each repeat its header row.
+  for one chunk is split into pieces that each repeat its header row;
+  another block too large for one chunk (a long quote, a long list) is cut
+  into pieces that fill chunks with the text before and after it.
   Chunks do not overlap: `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS` (default 0)
   lets a chunk that ends only because it is full hand its last sentences
   to the next, but on the Wikipedia test set (no headings) 80 tokens made
