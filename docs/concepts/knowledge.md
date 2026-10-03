@@ -105,7 +105,7 @@ like everything else (large binaries may belong into `.gitignore`).
    says so (`model` or `decision`; default `off`), which also presets the
    view's choice. It costs a model call per search (seconds; an agent may
    search several times per answer) and put the most answers on place 1 in
-   the test sets (Raumfahrt 48/68 instead of 36/68). If the reranking
+   the test sets (Raumfahrt 53/68 instead of 36/68, 66/68 in the top 5). If the reranking
    model fails, the agent still gets the search's order.
 
    Measured so far (2026-10-03, German Wikipedia articles, `nimble`):

@@ -743,6 +743,9 @@ every file recording how it was cut.
       Suche 6/8); the Knowledge view's search finds the same. (2026-10-03:
       Raumfahrt 36/68 on place 1, 58/68 in the top 5, MRR 0.68, as
       predicted; setup line keyword_weight 0.5, rrf_k 5.)
+- [x] `vaf knowledge eval --rerank` on the Raumfahrt set with the new
+      fusion (2026-10-03): rerank 53/68 on place 1 (48 with the old
+      fusion), 66/68 in the top 5, MRR 0.87.
 - [ ] `VAF_KNOWLEDGE_RERANK=model` and a restart: the Knowledge view's
       search starts on *Rerank: model*; ask Rufus something from the
       Raumfahrt articles: the tool result shows "Rerank: n/10" per hit;

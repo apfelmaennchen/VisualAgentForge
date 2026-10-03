@@ -132,7 +132,7 @@ class Settings(BaseSettings):
         "meaning side (vectors) counts 1. `vaf knowledge eval --keyword-weights 0.75,0.5` measures others",
     )
     # Reranking costs a model call per search (seconds); it put the most
-    # answers on place 1 in the test sets (Raumfahrt 48/68, 65 in the top 5)
+    # answers on place 1 in the test sets (Raumfahrt 53/68, 66 in the top 5)
     KNOWLEDGE_RERANK: Literal["off", "model", "decision"] = Field(
         default="off",
         validation_alias=AliasChoices("VAF_KNOWLEDGE_RERANK"),
