@@ -1,0 +1,609 @@
+# Test plan: manual tests with a real Ollama
+
+Manual tests for what was built since 2026-09-30. The automated tests
+(`uv run pytest -q tests`, about 1000, no Ollama) cannot show how real
+models, real files and real time behave; this list does. Tick the boxes as
+you go (`[x]`); every user-visible change adds its checks here, in a new
+section with its date.
+
+Sections 0-9 are from 2026-09-30/10-01, 10-13 from 2026-10-02/03.
+Tested on 2026-10-02: most of the knowledge search fixes (10) and
+`vaf knowledge eval` (11). **Not tested yet: the trigger editor (12) and
+decision steps (13).**
+
+Estimated time: about 2 hours for 0-9, about 1 hour for 10-13; sections are
+independent.
+
+---
+
+## 0. Preparation
+
+- [ ] `git pull` on `claude/laughing-goldberg-htexd9`, then `uv sync`
+      (new: `apscheduler`, `py3langid`; `ollama` 0.6.3 for decisions).
+- [ ] For section 13: Ollama **v0.35 or later** (`ollama -v`) and a System
+      One model: `ollama pull nimble`.
+- [ ] Start VAF. The log shows no errors at startup; `vaf -h` lists
+      `triggers`.
+- [ ] Knowledge › **Rebuild** once (the cleanup, the languages and the new
+      chunk size 260/320 apply only to files indexed again). Watch the
+      progress bar finish.
+- [ ] Have ready: an English and a German PDF (e.g. the Apollo PDF and a
+      German Wikipedia article printed to PDF), a small CSV, an image, a
+      Word or ODT file.
+
+---
+
+## 1. Knowledge: cleaner index, languages, several phrasings
+
+- [ ] Click a PDF that was printed from a website (Wikipedia): its chunks
+      in the inspector contain **no link URLs**, no `[25]` footnote marks,
+      and **no header/footer lines** (date, URL, "page 3/10") at the top of
+      each chunk. Bold section titles appear as headings in the heading
+      path.
+- [ ] A text with `m²` or similar keeps the superscript (`m2`), only
+      bracketed footnotes are gone.
+- [ ] Ask Rufus in **German** about something that is only in the
+      **English** PDF. Open the `knowledge_search` tool call:
+  - [ ] the result starts with "Languages of the knowledge base: German
+        (…), English (…)";
+  - [ ] hits show "Language: en" / "Language: de";
+  - [ ] ideally the model passes `alternatives` with the English phrasing
+        (if not: note which model; that is prompt work, not a bug).
+- [ ] A file with almost no text (a table of numbers) gets **no** language
+      (no "Language:" on its hits), instead of a wrong guess.
+- [ ] `knowledge_list_structure` names the languages at the end.
+
+## 2. Knowledge search: experimental reranking
+
+- [ ] Knowledge › Search a question **without** *Rerank*, note the top 5.
+- [ ] Same question **with** *Rerank*: each hit shows its score (0–10)
+      and "was #N"; the line above the hits says how long it took.
+- [ ] Try 3–5 questions you know the answer to. Note per question: did
+      the right chunk move up? How many seconds did it cost? (This decides
+      "option or default" for the agents.)
+- [ ] With `VAF_RERANK_MODEL` set to a small model in
+      `~/VisualAgentForge/.env` (restart): faster, still useful?
+- [ ] Ollama stopped: *Rerank* fails with a readable message, the search
+      without it still works.
+
+## 3. File browser in the inspector
+
+- [ ] In a chat with a few work files: the **folder icon** in the chat
+      header opens the file browser for the session's work folder.
+- [ ] Previews: PDF (pages, back to the list with ✕), image, Markdown
+      rendered, CSV as a table, code/text with highlighting.
+- [ ] Download a file; upload one; create a folder; delete a file and a
+      folder (with confirmation).
+- [ ] Switch to the **Knowledge** area in the browser: folders and files
+      of `knowledge/`.
+- [ ] A finished flow run with files: *Files of this run* in the result
+      opens the browser on that run's folder.
+- [ ] Paths with spaces and umlauts (`Übersicht 2026.pdf`) preview and
+      download fine.
+
+## 4. Add work files to the knowledge base
+
+- [ ] Attach a PDF in the chat (📎); click the **book icon** on its chip:
+      a folder dialog, then a notice; the chat does not wait.
+- [ ] Knowledge view: the file appears in the chosen folder, first
+      *queued/not indexed*, then *indexed*.
+- [ ] A search finds it; the chat that attached it still reads it
+      directly meanwhile.
+- [ ] File browser: *Add to knowledge* (library icon) on a work file does
+      the same; adding the same name again says it was **replaced**.
+- [ ] While a Rebuild runs: adding is refused with a clear message, or
+      waits (note which).
+
+## 5. Sub-agents: Stop and live steps
+
+- [ ] Ask Rufus for something that makes him delegate to
+      `knowledge_analyzer` (e.g. "Summarize the Apollo document chapter by
+      chapter"). While the `run_sub_agent` call runs, press **Stop**:
+  - [ ] the turn ends within the current model call (seconds, not the
+        whole sub-agent run);
+  - [ ] the dashboard shows no sub-agent still running afterwards; the
+        log shows the sub-agent's job cancelled.
+- [ ] Let a delegation finish: the answer ends with *Knowledge the
+      sub-agent used*, and the source chips under Rufus's answer name
+      those files.
+- [ ] Optional: open the sub-agent's session while it runs (Dashboard ›
+      Sessions, `…/sub_…`): its steps appear without delay (before today
+      they only showed up when something else woke the page).
+
+## 6. Job places (`VAF_MAX_PARALLEL_JOBS`)
+
+Set `VAF_MAX_PARALLEL_JOBS=1` in `~/VisualAgentForge/.env`, restart.
+
+- [ ] Start a long chat in *Rufus*, then quickly one in the *Workbench*:
+      the second shows **"Waiting for a free place: 1 agent turn running
+      … number 1 in line"**; when the first ends, the notice disappears
+      and the second runs.
+- [ ] Dashboard meanwhile: the running tile says "running · 1 queued",
+      the waiting chat is listed as *queued*.
+- [ ] Stop a waiting chat: it never starts.
+- [ ] **No deadlock with one place:** Rufus delegates to
+      `knowledge_analyzer` (a sub-agent runs in its caller's place): the
+      delegation works with `VAF_MAX_PARALLEL_JOBS=1`.
+- [ ] A flow with a loop and `concurrency: 3`: the passes run one after
+      another; the UI stays responsive (switch views, open the dashboard
+      while it runs).
+- [ ] Set it back (remove the line or `4`), restart.
+
+## 7. Triggers: schedule and every
+
+Create `flows/trigger_test.md` in a test project, e.g.:
+
+```yaml
+---
+name: Trigger test
+inputs:
+  - name: who
+steps:
+  - id: greet
+    type: agent
+    agent_id: default_agent
+    task_id: <a small task of yours using {{ who }}>
+triggers:
+  - id: often
+    every: 2m
+    inputs: {who: Anna}
+  - id: monday
+    schedule: "0 7 * * 1"
+    session: monday-test
+    inputs: {who: Team}
+---
+```
+
+- [ ] Flows › *Trigger test*: a **TRIGGERS · 0 of 2 on** section under
+      Inputs; both show "off".
+- [ ] Flow check (editor): no problems. Then try `schedule: "0 25 * * *"`
+      → error on the trigger; `inputs: {whoo: x}` → "Unknown field(s)";
+      a typo like `sesion:` → error. Undo.
+- [ ] Switch **monday** on: "next: Mon … 07:00" (a **Monday**, not
+      Tuesday).
+- [ ] ⚡ *Fire now* on **monday**: a notice, the run appears and is
+      selected, it runs in session `monday-test`; the trigger's last fire
+      says "by hand".
+- [ ] Switch **often** on: about 2 minutes later a run starts **by
+      itself**; the panel (open) shows the fire within 5 s; the dashboard
+      shows it under *Scheduled* before and in *Runs and chats* after.
+- [ ] **One at a time:** make the flow wait (add a review step), switch
+      **often** on: the next time is logged as *skipped: … still waiting
+      for a review*.
+- [ ] **Catch-up:** with **often** on, stop VAF for ~5 minutes, start it
+      again: **one** run starts right away (the latest missed time), not
+      two. With `catch_up: none`: none starts, the log says *skipped …
+      catch_up: none*.
+- [ ] **Approvals:** a triggered run that sends a mail (without
+      `auto_approve`) waits under *Waiting for you* on the dashboard.
+- [ ] **Edit while on:** change `every: 2m` to `every: 3m` and save: the
+      new interval applies within about 30 s.
+- [ ] Switch both off: no further runs.
+- [ ] Quote check: a trigger with `id: off` (unquoted) makes the flow file
+      invalid (YAML reads it as false); with `id: "off"` it works.
+
+### From a terminal (VAF running)
+
+- [ ] `vaf triggers list`: both triggers, on/off, next time, last fire.
+- [ ] `vaf triggers on trigger_test often`: "is on, next …"; the UI panel
+      shows it on after a refresh, and the running VAF fires it (within
+      ~30 s it picks the switch up).
+- [ ] `vaf triggers fire trigger_test monday`: runs in the terminal,
+      prints the report, exit code 0 (`echo $?`).
+- [ ] `vaf triggers fire trigger_test` (two triggers, none named): a
+      message asks to name one, exit code 2.
+
+## 8. Triggers: folder
+
+Add to a flow that reads a PDF (e.g. with an agent using the PDF tool):
+
+```yaml
+inputs:
+  - name: file
+triggers:
+  - folder: inbox/scans
+    pattern: "*.pdf"
+```
+
+- [ ] Put one PDF into `inbox/scans` **before** switching on. Switch on:
+      "watching inbox/scans/" (the folder is created if missing); the PDF
+      that was already there is **not** processed.
+- [ ] Drop a new PDF: within ~10–15 s a run starts; the panel's last fire
+      names the file; the run's *Files of this run* contain it; the agent
+      read it by its name.
+- [ ] Drop a `.jpg`: ignored (pattern). Drop a PDF into a sub-folder:
+      ignored.
+- [ ] Copy a **large** PDF slowly (or over the network): it is taken only
+      after the copy finished, not half-written.
+- [ ] Drop **three** PDFs at once: three runs, **one after the other**;
+      the panel shows "2 files waiting", then 1, then none.
+- [ ] Replace a processed PDF with a new version of the same name: it
+      runs again (a new version counts as new).
+- [ ] With `move: true`: the folder empties as files are done; the file
+      is in the run's work folder.
+- [ ] A run that cannot start (e.g. rename the agent in the flow to one
+      that does not exist): the fire is *failed* with the reason; with
+      `move: true` the file is **back** in the folder; it is not retried
+      every 5 s.
+- [ ] Without `file` in the flow's `inputs` (but other inputs declared):
+      the flow check says "passes the file name as input 'file': declare
+      it".
+- [ ] ⚡ *Fire now* with no new file: "skipped: No new file in
+      'inbox/scans'."
+- [ ] VAF off, drop a PDF, start VAF: it is processed.
+- [ ] Delete the watched folder while on: the panel says it does not
+      exist (any more).
+- [ ] `vaf triggers list` shows the folder trigger as "watching" and the
+      last file.
+
+## 8b. Triggers: mail (added 2026-10-01)
+
+Needs the project's `IMAP_*` settings (as for the mail tools). Create a
+mail folder `VAF/Invoices` (and `VAF/Done`) in your mail program. Flow:
+
+```yaml
+inputs:
+  - name: subject
+  - name: sender
+  - name: body
+  - name: attachments
+    type: list
+    required: false
+triggers:
+  - mail: VAF/Invoices
+    poll: 1m
+    move_to: VAF/Done
+```
+
+- [ ] Without IMAP settings: switching on fails with a message naming the
+      missing settings; the panel shows the problem; the flow check warns.
+- [ ] A misspelled folder (`mail: VAF/Invoice`): switching on fails with
+      "could not be opened".
+- [ ] Put a mail into `VAF/Invoices`, then switch on: "checking
+      'VAF/Invoices' every 1m"; that mail is **not** processed.
+- [ ] **Move** a mail with a PDF into `VAF/Invoices` in your mail program:
+      within about a minute a run starts; the panel names the subject and
+      sender; the PDF is in *Files of this run*; the agent got subject,
+      sender and text; the mail is now in `VAF/Done` (and still unread
+      unless `mark_read: true`).
+- [ ] Two mails at once: two runs, one after the other.
+- [ ] `search: 'FROM "someone@example.com"'`: mails from others stay in the
+      folder and start nothing.
+- [ ] ⚡ *Fire now*: a run with the newest matching mail; the mail stays
+      where it is.
+- [ ] A run that cannot start (agent renamed): fire *failed* with the
+      reason; the mail stays in `VAF/Invoices`; it is not retried every
+      minute.
+- [ ] VAF off, move a mail in, start VAF: processed within the first look.
+- [ ] Umlauts in subject and attachment names (`Rechnung Müller.pdf`) come
+      through readable.
+- [ ] Different servers if you have them (Gmail with an app password,
+      a provider without MOVE support): the mail still ends up in
+      `VAF/Done`.
+
+## 8c. Triggers: watch (added 2026-10-01)
+
+- [ ] Tool reference (`docs/reference/tools.md` or `vaf tools
+      scrape_website`): read-only tools say "Read-only: usable in watch
+      triggers"; `imap_move_email`, `compare_tabular_files` do not.
+- [ ] A flow with a watch on a page you can change (or a public one that
+      changes, e.g. a news page):
+
+      ```yaml
+      inputs:
+        - name: page
+      triggers:
+        - watch:
+            tool: scrape_website
+            args: {url: "https://…"}
+            every: 5m
+          inputs:
+            page: "{{ data }}"
+      ```
+
+  - [ ] Switch on: "checking every 5m · looked hh:mm", a *last result*
+        line with the page text (tooltip: more of it).
+  - [ ] Nothing fires on the first look (baseline). When the page changed,
+        a run starts at the next look.
+- [ ] A condition on JSON, e.g. `generic_api_request` to an API you know
+      (or `get_current_datetime` with `when: "data.time >= '17:00'"`):
+  - [ ] ⚡ *Fire now* while the condition is false: "skipped: Nothing to
+        fire: the condition does not hold. The tool returned: {…}" — use
+        it to write the right `when`.
+  - [ ] When it becomes true: **one** run, not one per look; when it is
+        false again and true again: another run.
+- [ ] A list with `items:` and `once_per: item.id` (e.g. an RSS/JSON
+      feed via `generic_api_request`): entries present when switched on
+      start nothing; each new entry starts one run with `{{ item.… }}`
+      inputs, one after the other.
+- [ ] The check refuses: `tool: imap_move_email` ("not a read-only
+      tool"), `generic_api_request` with `method: POST` ("needs
+      approval"), `when: "data.x <"` (syntax); switching such a trigger on
+      fails with the reason.
+- [ ] A URL that does not answer: the panel shows the error in amber; the
+      log has it once, not every look; when the URL answers again, the
+      error disappears.
+- [ ] A faulty trigger (e.g. a required input missing) in a flow with
+      another trigger: the flow still runs by hand and by the other
+      trigger; the check still shows the error.
+
+## 8d. Triggers: webhook (added 2026-10-01)
+
+```yaml
+inputs:
+  - name: order
+  - name: customer
+    required: false
+triggers:
+  - id: shop
+    webhook:
+      example: {id: 1, customer: {name: Example}}
+    inputs:
+      order: "{{ body.id }}"
+      customer: "{{ body.get('customer', {}).get('name', '') }}"
+```
+
+- [ ] Switch on: a URL `http://localhost:8000/api/v1/hooks/…` with copy
+      and *New URL* buttons; `vaf triggers list` shows it too.
+- [ ] From a terminal:
+      `curl -X POST -H 'Content-Type: application/json' -d '{"id": 4711, "customer": {"name": "Anna"}}' <URL>`
+      → `{"outcome":"started","execution_id":…}` (202); the run has order
+      4711 and customer Anna; the panel's last fire shows the body.
+- [ ] Without `customer` in the body: still starts (customer empty).
+      Without `id`: 422 with the reason, visible in the panel's log.
+- [ ] `curl <URL>` (GET): 405; with `get: true` in the trigger it starts
+      (`{{ query.id }}` for `?id=…`).
+- [ ] A wrong token: 404. Switch the trigger off: the URL answers 404 too;
+      on again: the **same** URL works. *New URL*: the old one gives 404.
+- [ ] ⚡ *Fire now*: a run with the `example`.
+- [ ] Signature (e.g. a GitHub repository webhook, or by hand):
+      `signature_header: X-Hub-Signature-256`, `signature_secret:
+      GITHUB_WEBHOOK_SECRET` in the project's `.env`; a correct delivery
+      starts, a wrong secret gives 401. Without the setting: switching on
+      fails with the reason.
+- [ ] `once_per: "headers['x-github-delivery']"`: GitHub's *Redeliver*
+      gives `duplicate`, no second run.
+- [ ] 31 calls within a minute: the last one gets 429.
+- [ ] With `VAF_ACCESS_LOG=true`: the console shows
+      `/api/v1/hooks/***`, never the token.
+- [ ] Optional, from outside: a tunnel (Cloudflare Tunnel, Tailscale
+      Funnel, ngrok) forwarding only `/api/v1/hooks/`; with
+      `VAF_PUBLIC_URL` set, the panel shows the public URL.
+
+## 8e. Triggers: after another flow, error flow (added 2026-10-01)
+
+Two small flows: *report* (any flow with a result) and *followup*:
+
+```yaml
+inputs:
+  - name: what
+triggers:
+  - id: chained
+    after: report
+    share_session: true
+    inputs:
+      what: "next step for {{ run.output }}"
+  - id: on_error
+    after: "*"
+    status: failed
+    inputs:
+      what: "{{ run.flow_id }} failed: {{ run.error }}"
+```
+
+- [ ] Switch both on. Run *report* in the UI: within ~5 s *followup*
+      starts with "next step for …", in the **same session** (its files
+      visible under *Files of this run*).
+- [ ] Run *report* from a terminal (`vaf flow run report`): *followup*
+      starts in the UI's server too.
+- [ ] Make another flow fail (e.g. a script that raises, or an agent that
+      does not exist): *on_error* starts with the flow's id and the error.
+      Its own failure does not start it again.
+- [ ] A loop: give *report* an `after: followup` trigger too; run *report*:
+      *followup* runs once, then the panel logs *skipped: Loop …*.
+- [ ] ⚡ *Fire now* on *chained*: as if the newest *report* run had just
+      ended.
+- [ ] Runs that ended before switching on start nothing.
+- [ ] Flow check: `after: nope` ("there is no flow"), `after: followup`
+      inside *followup* ("cannot start after itself").
+
+## 8f. Triggers: document indexed (added 2026-10-01)
+
+```yaml
+inputs:
+  - name: document
+triggers:
+  - knowledge: contracts
+    pattern: "*.pdf"
+    inputs:
+      document: "{{ file.path }}"
+```
+
+Best with a flow whose agent summarizes `{{ inputs.document }}` with the
+knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
+
+- [ ] Switch on with PDFs already indexed in `knowledge/contracts`:
+      "waiting for documents to be indexed"; nothing starts.
+- [ ] Upload a PDF into *contracts* (Knowledge view): once it shows
+      *indexed*, within ~10 s a run starts with its path; the agent can
+      read it.
+- [ ] A `.docx` into *contracts* (pattern) or a PDF into another folder:
+      nothing starts.
+- [ ] Knowledge › **Rebuild**: no run for the documents indexed again.
+- [ ] Replace a PDF with a changed version and update the index: one run.
+- [ ] A file that fails to index (e.g. a broken PDF): no run.
+- [ ] Upload three PDFs at once: three runs, one after the other.
+- [ ] `vaf knowledge reindex` in a terminal for a new file: the server
+      starts the run too.
+- [ ] ⚡ *Fire now*: a run with the most recently indexed document.
+
+## 10. Knowledge search (2026-10-02; mostly tested by you already)
+
+- [ ] Opening the project after the update: the log shows no error; the
+      new substring table is filled from the existing chunks (no Rebuild
+      needed for it), the old word table is gone.
+- [x] "Wie viel kg Mondgestein und Bodenproben wurden zur Erde gebracht?"
+      finds the Apollo chunk "Auf dem Mond" in the top hits, not Momo.
+- [ ] "Wie viele Kilo **Proben** brachte Apollo 11 mit?": the hit line shows
+      *keywords #…* for the Apollo chunk (a word now finds the compound
+      "Bodenproben"; before: keywords #27).
+- [ ] Same question, did *meaning #* get better than #14? (Questions are
+      now embedded with Qwen3-Embedding's search instruction.)
+- [ ] Rerank on a long chunk: the reranked hit was scored on the part with
+      the question's words (the Apollo chunk gets 9-10/10).
+- [x] Chunk size 260/320 after the Rebuild: more chunks, the facts found
+      more reliably than with 400/500.
+- [ ] *Summarize a document* (example flow) still reads a long PDF part by
+      part (now 18 chunks per part).
+
+## 11. `vaf knowledge eval` (2026-10-02; mostly tested by you already)
+
+- [x] `vaf knowledge eval --init` writes `knowledge_eval.yaml`; a second
+      `--init` refuses to overwrite it.
+- [x] A run prints search / meaning / keywords per question, top 1 / top 5
+      / MRR, and compares with the previous run.
+- [ ] `expect` as a list (`[Armstrong, Aldrin, Collins]`): counted where
+      the last piece is found.
+- [ ] A wrong `expect` ("2 Stunden 31 Minuten") shows *closest: "…2 stunden
+      und 31 minuten…"*; after copying the document's wording it counts.
+- [x] `--rerank` adds the rerank column and the model in the setup line.
+- [ ] The test set "Hybride Suche" (4 documents in
+      `knowledge/hybride_suche/`, 8 questions): which of 1.2, 2.1, 3.2 does
+      the **meaning** side find? (Only a real embeddings model measures
+      that column.)
+- [ ] `--json` prints the run as JSON; `--no-save` keeps it out of the next
+      comparison.
+
+## 12. Trigger editor (2026-10-02; not tested yet)
+
+In *Edit* mode of a flow with declared inputs:
+
+- [ ] The **Triggers** section below *Result (output)* says "None: …" and
+      that triggers are switched on in Run mode.
+- [ ] *Add trigger* lists 8 kinds; add a **Schedule**: the card's header
+      reads "Mon–Fri at 08:00"; the clock button next to the cron field
+      offers presets, picking "Every day at 07:00" changes the header.
+- [ ] Type a broken cron (`0 7 * *`): the message appears **on that card**,
+      not at the top of the flow.
+- [ ] Add **After another flow**: the flow picker lists the project's
+      flows and `*`; *When it* takes several statuses.
+- [ ] Add a **Webhook**, tick *Also GET*: the source shows `webhook:` with
+      `get: true` (no longer `webhook: true`). Put a JSON example body in;
+      under *Inputs of its runs* the `{}` menu offers `{{ body.<key> }}`
+      for its keys.
+- [ ] *Add flow inputs (…)* adds an entry per declared input; a required
+      input left empty is reported on the card.
+- [ ] Add a **Watch a tool**: it starts with a read-only tool (e.g.
+      `generic_api_request`), the tool list offers only read-only tools.
+- [ ] Add **Folder** and **Knowledge document**: the knowledge picker lists
+      your knowledge folders; the folder card says which input gets the
+      file name.
+- [ ] Delete a trigger: the right card goes, the others stay open/closed
+      as they were.
+- [ ] A comment you wrote by hand in `triggers:` survives editing a card.
+- [ ] **Save**, switch to *Run*: the Triggers panel shows the new triggers
+      at once (before: only after picking the flow again). Switch one on.
+- [ ] Rename a trigger's id and save: it shows as **off** (the on/off state
+      belongs to the id).
+
+## 13. Decision steps (2026-10-03; not tested yet, experimental)
+
+Needs Ollama v0.35+ and `ollama pull nimble` (or set `VAF_DECISION_MODEL`).
+The step was built from the `ollama` package's types and README, without a
+System One model: this is its first real test.
+
+- [ ] Put the demo flow below into `flows/triage_demo.md`. Run it with
+      the default ticket text: step *triage* completes, the result (right
+      panel) has `team` with `choice`, `confidence`, `probabilities` and
+      `urgent` with `yes`, `probability`; *route* takes `then` when the
+      confidence is above 0.7.
+- [ ] Run it with a vague ticket ("Irgendwas stimmt mit meinem Konto
+      nicht"): lower confidence, the `else` branch (review step) waits for
+      you.
+- [ ] How long does the decision step take (step duration in the run view)?
+      Compare with an agent step that classifies the same text.
+- [ ] Are the probabilities plausible for German text? Try 5-10 tickets;
+      note where it is confidently wrong.
+- [ ] Add a `score` question in the editor (*Add score*): levels one per
+      line; the result has `score` and `level`.
+- [ ] Editor: the decision card shows the questions with name, kind,
+      question, options; the "Answer:" line lists the references; a step
+      after it offers `{{ steps.triage.team.choice }}` in the `{}` menu.
+- [ ] A typo in a condition (`steps.triage.tem.choice`): the check warns
+      "'tem' is not in the questions of step 'triage'".
+- [ ] Wrong model (`model: nimbel`): the run fails with
+      "`ollama pull nimbel`" in the message. With an older Ollama server:
+      the message says v0.35 or later is needed.
+
+The demo flow (`flows/triage_demo.md`):
+
+````markdown
+---
+name: Ticket triage (decision demo)
+inputs:
+  - name: ticket
+    type: textarea
+    default: Our checkout has returned 500 errors since 9am.
+steps:
+  - id: triage
+    type: decision
+    state: "{{ inputs.ticket }}"
+    questions:
+      team:
+        type: choice
+        instructions: Which team should handle this ticket?
+        criteria:
+          billing: Payments and refunds
+          technical: Software errors
+      urgent:
+        type: yes_no
+        instructions: Are customers blocked right now?
+      question_1:
+        type: score
+        instructions: How much?
+        criteria:
+          - low
+          - medium
+          - high
+  - id: route
+    type: condition
+    condition: steps.triage.team.choice == 'technical' and steps.triage.team.confidence > 0.7
+    then:
+      - id: page
+        type: tool
+        tool: calculator
+        inputs:
+          expression: "1 + 1"
+    else:
+      - id: review
+        type: hitl
+        message: "Not sure which team: {{ steps.triage.team.probabilities }}"
+output: triage
+---
+````
+
+## 9. Regression (things that must still work)
+
+- [ ] A normal chat with tools, Stop in the middle, reload the page.
+- [ ] A flow run from the UI and `vaf flow run … -i …` from a terminal.
+- [ ] Two chats at the same time with the default of 4 places: both run.
+- [ ] Opening a project for the first time after the update (the new
+      tables `trigger_states`, `trigger_fires`, `trigger_seen` and the new
+      column appear without errors in the log).
+- [ ] Dashboard: counts, *Waiting for you*, *Runs and chats* as before;
+      *Scheduled* only when a trigger is on.
+- [ ] A flow without decision steps and the step editor for the other step
+      types work as before (add, move, delete a step).
+- [ ] Knowledge search in the Knowledge view and Rufus's `knowledge_search`
+      answer as fast as before (the substring table is larger).
+
+---
+
+## Worth writing down while testing
+
+- Reranking: helps or not, seconds per search, with which model.
+- Which model passes `alternatives` on its own, which not.
+- How long the folder trigger takes from drop to run start (expected
+  10–15 s; too slow for you?).
+- Anything in the UI that jumps, flickers or needs a reload.
+- Decisions: seconds per step, where the confidence misleads, which
+  threshold you would set.

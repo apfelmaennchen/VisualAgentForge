@@ -45,3 +45,4 @@ the user is running.
 | What is planned, what is not built yet | `plans/roadmap.md` |
 | Plans and status of the flow engine | `plans/flows_roadmap.md` |
 | Plans for flow triggers (schedule, folder, mail, watch, webhook): what is planned, in which order | `plans/triggers_roadmap.md` |
+| Manual tests with a real Ollama: what to check by hand for the latest changes | `plans/test_plan.md` |

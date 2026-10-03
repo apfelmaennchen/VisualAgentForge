@@ -24,7 +24,7 @@ developer's.
 | Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
 | **Guides** (task recipes, e.g. "process invoices from the inbox") | planned |
 | **Developer** (architecture, flow engine, writing tools) | planned |
-| [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md), [triggers roadmap](plans/triggers_roadmap.md) | kept current |
+| [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md), [triggers roadmap](plans/triggers_roadmap.md), [manual test plan](plans/test_plan.md) | kept current |
 
 Each page follows the same order: a one-sentence pitch with an example,
 when to use it, a walkthrough, the reference, and "under the hood" for
@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- The manual test plan (checks with a real Ollama for the latest changes)
+  is now in the docs: [test plan](plans/test_plan.md).
 - Decision steps (experimental): `type: decision` answers questions about a
   state with probabilities through Ollama's System One endpoint (Ollama
   v0.35+, a System One model, `VAF_DECISION_MODEL`): `choice`, `yes_no`,
