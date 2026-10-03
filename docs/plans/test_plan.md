@@ -709,9 +709,11 @@ every file recording how it was cut.
 - [ ] Chat: attach a file and add it to the knowledge base (or
       from the file browser): "Added to knowledge/…" and the indexing
       starts (it failed before).
-- [ ] Pale Blue Dot (web page) after **Update index**: the chunks of
+- [x] Pale Blue Dot (web page) after **Update index**: the chunks of
       *Reflections* no longer end with one of only "— Carl Sagan"; the
-      quote's last piece ends with it.
+      quote's last piece ends with it. (2026-10-03: 553 → 551 chunks; the
+      Raumfahrt set unchanged for the search, reranking 25/28 on place 1,
+      MRR 0.94.)
 - [ ] A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.

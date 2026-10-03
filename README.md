@@ -123,7 +123,7 @@ How well it works is not a promise but a number: `vaf knowledge eval` asks quest
 |---|---|---|---|
 | *Hybride Suche*: 4 short German documents, 8 questions | 8 / 8 | 6 / 8 | 8 / 8 |
 | *Raumfahrt*: 3 Wikipedia articles (German, English), 28 questions, a third in other words or the other language; pages saved without headings | 26 / 28 | 18 / 28 | 23 / 28 |
-| *Raumfahrt*, the same articles loaded with their headings (Knowledge › globe icon) | 25 / 28 | 15 / 28 | 24 / 28, all 28 in the top 5 |
+| *Raumfahrt*, the same articles loaded with their headings (Knowledge › globe icon) | 25 / 28 | 15 / 28 | 25 / 28, all 28 in the top 5 |
 
 Measured with `qwen3-embedding:4b`, chunks of about 260 tokens and `gemma4:26b` for reranking. What we learned on the way, and kept: smaller chunks (one topic per vector) and indexes without URLs helped; overlapping chunks made it worse and are off. Headings help the meaning side and the reranking most (with them the reranker had every answer in its top 5); the hybrid search's first place is the least stable number, as the right passage and a neighbour often tie on rank. Measure your own documents with your own questions; the [knowledge guide](docs/concepts/knowledge.md#measuring-the-search) shows how.
 
