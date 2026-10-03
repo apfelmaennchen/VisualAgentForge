@@ -195,7 +195,7 @@ class KnowledgeUI:
                                 RERANK_CHOICES, value="off"
                             ).props("dense options-dense outlined").classes("w-44 text-xs").tooltip(
                                 "Experimental, costs seconds. Rerank: model - the chat model (VAF_RERANK_MODEL, "
-                                "else the default model) scores the best 20 candidates 0-10. Rerank: decision - "
+                                "else the default model) scores the best candidates (VAF_RERANK_CANDIDATES, 10) 0-10. Rerank: decision - "
                                 "System One (VAF_DECISION_MODEL) answers 'does it answer the question?' per "
                                 "candidate; the score is the probability of yes (9.4 = 94 %). Rerank: reranker - a "
                                 "dedicated reranking model (VAF_RERANKER_MODEL), the probability of yes per candidate."

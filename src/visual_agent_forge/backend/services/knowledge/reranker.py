@@ -41,7 +41,7 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.services.knowledge.knowledge_service import query_terms
 from visual_agent_forge.config import settings
 
-CANDIDATES = 20  # default of what the hybrid search hands over (VAF_RERANK_CANDIDATES)
+CANDIDATES = 10  # default of what the hybrid search hands over (VAF_RERANK_CANDIDATES)
 PARALLEL = 8  # yes/no calls at once (Ollama queues what it cannot run in parallel)
 YES_NO_INSTRUCTION = "Given a question, judge whether the passage answers it (passages may be in another language)"
 # Qwen3-Reranker's own prompt format (raw: Ollama's template is bypassed);

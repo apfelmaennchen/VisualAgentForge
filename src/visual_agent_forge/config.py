@@ -118,8 +118,12 @@ class Settings(BaseSettings):
         description="A dedicated reranking model for the 'reranker' way of reranking (e.g. a Qwen3-Reranker "
         "GGUF pulled into Ollama): scores each passage by the probability of 'yes'",
     )
+    # 10: on the Raumfahrt set the reranker read 10 instead of 20 hits at half
+    # the time (1.2 s instead of 2.5 s per search with Qwen3-Reranker 0.6B)
+    # and placed nearly the same (44 instead of 45 of 68 on place 1; 65
+    # instead of 64 in the top 5): the search has most answers in its top 10
     RERANK_CANDIDATES: int = Field(
-        default=20,
+        default=10,
         ge=2,
         le=50,
         validation_alias=AliasChoices("VAF_RERANK_CANDIDATES"),
@@ -150,7 +154,7 @@ class Settings(BaseSettings):
         default="off",
         validation_alias=AliasChoices("VAF_KNOWLEDGE_RERANK"),
         description="Whether the agents' knowledge_search reranks its hits: off, model (the chat model scores "
-        "the best 20, VAF_RERANK_MODEL), decision (System One, VAF_DECISION_MODEL) or reranker (a dedicated "
+        "the best VAF_RERANK_CANDIDATES hits, VAF_RERANK_MODEL), decision (System One, VAF_DECISION_MODEL) or reranker (a dedicated "
         "reranking model, VAF_RERANKER_MODEL); also the Knowledge view's preset",
     )
     KNOWLEDGE_RRF_K: int = Field(

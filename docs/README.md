@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- Rerankings read the search's best 10 hits instead of 20
+  (`VAF_RERANK_CANDIDATES`): half the time, nearly the same places
+  (Qwen3-Reranker 0.6B on the Raumfahrt set: 44/68 on place 1 in 1.2 s
+  instead of 45/68 in 2.5 s).
 - A third way to rerank: a dedicated reranking model (`VAF_RERANKER_MODEL`,
   e.g. Qwen3-Reranker in Ollama), scored by the probability of its "yes";
   *Rerank: reranker* in the Knowledge view, `VAF_KNOWLEDGE_RERANK=reranker`

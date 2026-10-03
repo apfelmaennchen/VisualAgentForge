@@ -71,7 +71,7 @@ def test_the_search_endpoint_reranks_on_request(monkeypatch):
     plain = endpoint.search_knowledge(SearchRequest(query="q", limit=3), db=None)
     assert [h.chunk_id for h in plain] == [101, 102, 103] and plain[0].rank_before is None
     reranked = endpoint.search_knowledge(SearchRequest(query="q", limit=3, rerank=True), db=None)
-    assert asked == [3, reranker.CANDIDATES]  # reranking reads 20 candidates, shows 3
+    assert asked == [3, settings.RERANK_CANDIDATES]  # reranking reads the candidates (10), shows 3
     assert reranked[0].chunk_id == 100 + reranker.CANDIDATES and reranked[0].rerank_score == 7.0
     monkeypatch.setattr(endpoint.reranker, "rerank_decision",
                         lambda query, candidates, limit: [{**h, "rerank_score": 9.4, "rank_before": 2}

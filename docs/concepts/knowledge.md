@@ -88,7 +88,7 @@ like everything else (large binaries may belong into `.gitignore`).
    *meaning* (embeddings) and by *keywords* (full text). A hit found only by
    keywords, or only by meaning, tells you what to change — a better
    question, a narrower folder, or a document with clearer headings.
-   **Rerank** (experimental) reorders the best 20 candidates; each hit
+   **Rerank** (experimental) reorders the best 10 candidates (`VAF_RERANK_CANDIDATES`); each hit
    then shows its score and its place before ("was #7"), and the line
    above the hits how long it took. Two ways to choose from:
    - *Rerank: model*: the chat model (`VAF_RERANK_MODEL`, else the default
@@ -104,7 +104,7 @@ like everything else (large binaries may belong into `.gitignore`).
      log-probabilities). It writes one token per candidate instead of a
      JSON with all scores, and the calls run side by side, so it should be
      far faster than *Rerank: model*; `vaf knowledge eval --reranker`
-     shows quality and seconds side by side. `VAF_RERANK_CANDIDATES` (20)
+     shows quality and seconds side by side. `VAF_RERANK_CANDIDATES` (10)
      sets how many hits any reranking reads.
 
    Compare the same question both ways and without; `vaf knowledge eval

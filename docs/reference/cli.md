@@ -102,7 +102,7 @@ $ echo $?
 | `--rerank-decision` | `knowledge eval` | Also measure reranking by System One (`VAF_DECISION_MODEL`, a call per question); with `--rerank` both on the same candidates |
 | `--keyword-weights` | `knowledge eval` | Also measure the hybrid search with other keyword weights (the meaning side counts 1), e.g. `0.75,0.5,0.25`: one column `kw 0.5` per weight, on the same search, no reindexing; the weight in use is `VAF_KNOWLEDGE_KEYWORD_WEIGHT` |
 | `--reranker` | `knowledge eval` | Also measure reranking by a dedicated reranking model (`VAF_RERANKER_MODEL`); every reranking column also reports its seconds per question |
-| `--rerank-candidates` | `knowledge eval` | How many hits the rerankings read (default `VAF_RERANK_CANDIDATES`, 20) |
+| `--rerank-candidates` | `knowledge eval` | How many hits the rerankings read (default `VAF_RERANK_CANDIDATES`, 10) |
 | `--rrf-k` | `knowledge eval` | Also measure the hybrid search with other k of the rank fusion, e.g. `10,20,30` (a column `k 10` each; with `--keyword-weights` every combination, `k 10 kw 0.5`); in use: `VAF_KNOWLEDGE_RRF_K` |
 | `--json`, `--no-save` | `knowledge eval` | The results as JSON; do not keep this run for the next comparison |
 | `--session`, `-s`, `--job` | `tool-calls` | Only the calls of this session (with its sub-sessions) or job |
