@@ -731,7 +731,11 @@ every file recording how it was cut.
       --rrf-k 5,10,20,30 --keyword-weights 1,0.5`: which combination has
       the most on place 1 and the best MRR, compared with meaning alone
       (38/68, 0.69)? Does the Radionuklidbatterien question (keywords 1,
-      meaning 23) stay in the top 20?
+      meaning 23) stay in the top 20? (2026-10-03: best k 5 kw 0.5 with
+      36/68 on place 1, 58 in the top 5, MRR 0.68, the even fusion 33 /
+      55 / 0.63, meaning alone 38 / 60 / 0.69; Radionuklidbatterien 7.
+      No variant beats meaning alone on this set. Next: the same flags on
+      the Hybride Suche set, whose questions are made for the keyword side.)
 - [ ] A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.
