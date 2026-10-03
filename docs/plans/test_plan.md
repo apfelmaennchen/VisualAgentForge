@@ -6,13 +6,18 @@ models, real files and real time behave; this list does. Tick the boxes as
 you go (`[x]`); every user-visible change adds its checks here, in a new
 section with its date.
 
-Sections 0-9 are from 2026-09-30/10-01, 10-13 from 2026-10-02/03.
-Tested on 2026-10-02: most of the knowledge search fixes (10) and
-`vaf knowledge eval` (11). **Not tested yet: the trigger editor (12) and
-decision steps (13).**
+Sections 0-9 are from 2026-09-30/10-01, 10-14 from 2026-10-02/03.
+Tested by you: most of the knowledge search (10), `vaf knowledge eval` and
+the test sets (11), first decision steps (13). **Not tested yet: the
+trigger editor (12), web pages and the chunk setting (14), and most
+triggers (7-8f).**
 
-Estimated time: about 2 hours for 0-9, about 1 hour for 10-13; sections are
-independent.
+This plan follows the changes. For a release, and for testers who do not
+know VAF, there is the [release test plan](release_test_plan.md): the
+whole product along the ways a user takes.
+
+Estimated time: about 2 hours for 0-9, about 1.5 hours for 10-14; sections
+are independent.
 
 ---
 
@@ -436,6 +441,21 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       starts the run too.
 - [ ] ⚡ *Fire now*: a run with the most recently indexed document.
 
+## 9. Regression (things that must still work)
+
+- [ ] A normal chat with tools, Stop in the middle, reload the page.
+- [ ] A flow run from the UI and `vaf flow run … -i …` from a terminal.
+- [ ] Two chats at the same time with the default of 4 places: both run.
+- [ ] Opening a project for the first time after the update (the new
+      tables `trigger_states`, `trigger_fires`, `trigger_seen` and the new
+      column appear without errors in the log).
+- [ ] Dashboard: counts, *Waiting for you*, *Runs and chats* as before;
+      *Scheduled* only when a trigger is on.
+- [ ] A flow without decision steps and the step editor for the other step
+      types work as before (add, move, delete a step).
+- [ ] Knowledge search in the Knowledge view and Rufus's `knowledge_search`
+      answer as fast as before (the substring table is larger).
+
 ## 10. Knowledge search (2026-10-02; mostly tested by you already)
 
 - [ ] Opening the project after the update: the log shows no error; the
@@ -484,18 +504,11 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       count (they stood in links). "328 m langes Magnetband", "insgesamt
       470 Watt" and "spontane Kernzerfälle" are not in the documents: they
       stay "in no chunk" until the questions are fixed.
-- [ ] (2026-10-03) An HTML or Word document with links: after **Rebuild**
-      its chunks in the chunk viewer show the link texts, no URLs.
 - [ ] (2026-10-03) The test set "Raumfahrt" (`tests/data/raumfahrt/`,
       commands in its README): after **Rebuild** all 28 questions count (no
       "in no chunk"); compare search, meaning and keywords with the run
       before (the documents still had their URLs: 644 chunks, Ø 876
       characters). Does the meaning side get better without the URLs?
-- [ ] (2026-10-03) After this update the Knowledge view shows every file as
-      *changed* (VAF did not know how they were cut); **Update index**
-      takes them all once, then they are *indexed*. `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS=0`
-      and a restart: all *changed* again; the eval before updating warns
-      "The index was not made with the current chunk setting".
 - [x] (2026-10-03) Chunk overlap 80 on the Raumfahrt set: 553 → 681
       chunks, search top 5 26 → 23 and MRR 0.74 → 0.71, "Wie viele Kilo
       Proben" out of the top 20, rerank unchanged (23/28 on place 1).
@@ -507,24 +520,6 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       The setup line now reads "260/320, overlap 80". In the chunk viewer a
       chunk in the middle of a long section starts with the last sentences
       of the one before it.
-- [ ] (2026-10-03) Web page: Knowledge view, globe icon,
-      `https://de.wikipedia.org/wiki/Apollo_11` → `web/Apollo 11.md`,
-      indexed; in the chunk viewer the chunks carry section paths
-      ("Apollo 11 > …") and the infobox is a table (landing site with
-      coordinates). The same for Voyager 1 and the English Pale Blue Dot,
-      then the Raumfahrt set against these files instead of the r.jina.ai
-      copies (remove those first): do headings beat the overlap?
-- [ ] (2026-10-03) A page that is not Wikipedia (a blog or news article):
-      main text with headings, no menu or footer; a URL in the local
-      network (`http://192.168.…`) is refused.
-- [ ] (2026-10-03) `vaf knowledge add https://de.wikipedia.org/wiki/Voyager_1`
-      prints title, file and size, then indexes `web/`.
-- [ ] (2026-10-03) Chat: attach a file and add it to the knowledge base (or
-      from the file browser): "Added to knowledge/…" and the indexing
-      starts (it failed before).
-- [ ] (2026-10-03) A Markdown note of your own with a link: the chunk shows
-      the link text; Rufus still finds the note, and reads the file when
-      he needs the URL.
 
 ## 12. Trigger editor (2026-10-02; not tested yet)
 
@@ -558,7 +553,7 @@ In *Edit* mode of a flow with declared inputs:
 - [ ] Rename a trigger's id and save: it shows as **off** (the on/off state
       belongs to the id).
 
-## 13. Decision steps (2026-10-03; not tested yet, experimental)
+## 13. Decision steps (2026-10-03; partly tested by you, experimental)
 
 Needs Ollama v0.35+ and `ollama pull nimble` (or set `VAF_DECISION_MODEL`).
 The step was built from the `ollama` package's types and README, without a
@@ -681,20 +676,36 @@ output: triage
 ---
 ````
 
-## 9. Regression (things that must still work)
+## 14. Knowledge: web pages, cleanup, chunk setting (2026-10-03; not tested yet)
 
-- [ ] A normal chat with tools, Stop in the middle, reload the page.
-- [ ] A flow run from the UI and `vaf flow run … -i …` from a terminal.
-- [ ] Two chats at the same time with the default of 4 places: both run.
-- [ ] Opening a project for the first time after the update (the new
-      tables `trigger_states`, `trigger_fires`, `trigger_seen` and the new
-      column appear without errors in the log).
-- [ ] Dashboard: counts, *Waiting for you*, *Runs and chats* as before;
-      *Scheduled* only when a trigger is on.
-- [ ] A flow without decision steps and the step editor for the other step
-      types work as before (add, move, delete a step).
-- [ ] Knowledge search in the Knowledge view and Rufus's `knowledge_search`
-      answer as fast as before (the substring table is larger).
+Web pages added by URL, Markdown files indexed without link URLs, and
+every file recording how it was cut.
+
+- [ ] An HTML or Word document with links: after **Rebuild**
+      its chunks in the chunk viewer show the link texts, no URLs.
+- [ ] After this update the Knowledge view shows every file as
+      *changed* (VAF did not know how they were cut); **Update index**
+      takes them all once, then they are *indexed*. `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS=0`
+      and a restart: all *changed* again; the eval before updating warns
+      "The index was not made with the current chunk setting".
+- [ ] Web page: Knowledge view, globe icon,
+      `https://de.wikipedia.org/wiki/Apollo_11` → `web/Apollo 11.md`,
+      indexed; in the chunk viewer the chunks carry section paths
+      ("Apollo 11 > …") and the infobox is a table (landing site with
+      coordinates). The same for Voyager 1 and the English Pale Blue Dot,
+      then the Raumfahrt set against these files instead of the r.jina.ai
+      copies (remove those first): do headings beat the overlap?
+- [ ] A page that is not Wikipedia (a blog or news article):
+      main text with headings, no menu or footer; a URL in the local
+      network (`http://192.168.…`) is refused.
+- [ ] `vaf knowledge add https://de.wikipedia.org/wiki/Voyager_1`
+      prints title, file and size, then indexes `web/`.
+- [ ] Chat: attach a file and add it to the knowledge base (or
+      from the file browser): "Added to knowledge/…" and the indexing
+      starts (it failed before).
+- [ ] A Markdown note of your own with a link: the chunk shows
+      the link text; Rufus still finds the note, and reads the file when
+      he needs the URL.
 
 ---
 

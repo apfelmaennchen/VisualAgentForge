@@ -24,7 +24,7 @@ developer's.
 | Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
 | **Guides** (task recipes, e.g. "process invoices from the inbox") | planned |
 | **Developer** (architecture, flow engine, writing tools) | planned |
-| [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md), [triggers roadmap](plans/triggers_roadmap.md), [manual test plan](plans/test_plan.md) | kept current |
+| [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md), [triggers roadmap](plans/triggers_roadmap.md), [manual test plan](plans/test_plan.md), [release test plan](plans/release_test_plan.md) | kept current |
 
 Each page follows the same order: a one-sentence pitch with an example,
 when to use it, a walkthrough, the reference, and "under the hood" for
@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- A [release test plan](plans/release_test_plan.md): the whole product
+  along the ways a user takes (install, the README walkthrough, template
+  flows, safety, failures, long runs), written for testers new to VAF.
 - Chunk overlap is off again (`VAF_DEFAULT_CHUNK_OVERLAP_TOKENS=0`):
   measured on the Raumfahrt set it made 23 % more chunks and the search
   worse (top 5: 26 → 23 of 28). The next **Update index** takes the files

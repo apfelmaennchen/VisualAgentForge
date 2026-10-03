@@ -18,7 +18,8 @@
     `uv run vaf tools --markdown > docs/reference/tools.md` (a test checks it)
   - a dated line under "Recent changes" in `docs/README.md`
   - its manual checks (what needs a real Ollama, real files or real time) in a dated section of
-    `docs/plans/test_plan.md`
+    `docs/plans/test_plan.md`; a change to a way users take (install, first run, a template flow,
+    safety) also updates `docs/plans/release_test_plan.md`
 - The docs pages are also the agents' help (built-in skill `vaf_help`): a new page needs a row in the
   page map of `src/visual_agent_forge/builtin_skills/vaf_help/SKILL.md`, a new top-level docs folder a
   `force-include` entry in `pyproject.toml` (`tests/test_vaf_help_skill.py` checks both).
