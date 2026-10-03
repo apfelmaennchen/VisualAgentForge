@@ -466,10 +466,10 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
 - [ ] A wrong `expect` ("2 Stunden 31 Minuten") shows *closest: "…2 stunden
       und 31 minuten…"*; after copying the document's wording it counts.
 - [x] `--rerank` adds the rerank column and the model in the setup line.
-- [ ] The test set "Hybride Suche" (4 documents in
-      `knowledge/hybride_suche/`, 8 questions): which of 1.2, 2.1, 3.2 does
-      the **meaning** side find? (Only a real embeddings model measures
-      that column.)
+- [ ] The test set "Hybride Suche" (in the repo: `tests/data/hybride_suche/`,
+      4 documents and 8 questions; how to use it: its README): which of
+      1.2, 2.1, 3.2 does the **meaning** side find? (Only a real
+      embeddings model measures that column.)
 - [ ] `--json` prints the run as JSON; `--no-save` keeps it out of the next
       comparison.
 

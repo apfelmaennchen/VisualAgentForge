@@ -178,3 +178,29 @@ def test_a_missing_piece_shows_the_documents_own_wording(project, capsys):
     out = capsys.readouterr().out
     assert '✘ "2 Stunden 31 Minuten" is in no chunk; closest: "' in out
     assert "2 stunden und 31 minuten" in out and '"Ausstieg" is in no chunk' not in out
+
+
+def test_the_hybrid_search_test_set_stays_valid(tmp_path, monkeypatch, capsys):
+    """tests/data/hybride_suche: every expected passage is in the index and
+    the full text finds the questions meant for it (exact strings, codes).
+    The meaning side needs a real embeddings model; here it is a stand-in."""
+    import shutil
+    from pathlib import Path
+
+    data = Path(__file__).parent / "data" / "hybride_suche"
+    monkeypatch.setattr(settings, "DIR", tmp_path)
+    folder = tmp_path / "projects" / "demo"
+    shutil.copytree(data / "knowledge", folder / "knowledge")
+    shutil.copy(data / "knowledge_eval.yaml", folder / settings.KNOWLEDGE_EVAL_FILE)
+    (tmp_path / "projects.json").write_text(json.dumps({"projects": {"p1": {
+        "id": "p1", "name": "Demo", "slug": "demo", "path": str(folder), "api_key_hash": "x",
+    }}}), encoding="utf-8")
+    monkeypatch.setattr(embeddings, "embed", lambda texts, model=None, stats=None: [vector(t) for t in texts])
+    assert cli.main(["knowledge", "reindex"]) == cli.EXIT_OK
+    capsys.readouterr()
+    assert cli.main(["knowledge", "eval", "--json", "--no-save"]) == cli.EXIT_OK
+    results = {r["question"]: r for r in json.loads(capsys.readouterr().out)["results"]}
+    assert len(results) == 8 and all(r["in_index"] and not r["error"] for r in results.values()), results
+    for question in ("Wie lautet das Passwort für das Gäste-WLAN?",
+                     "Welcher Fail-Safe Code wird bei Überhitzung ausgelöst?"):
+        assert results[question]["keywords"] == 1, results[question]
