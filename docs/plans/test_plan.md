@@ -511,6 +511,14 @@ Needs Ollama v0.35+ and `ollama pull nimble` (or set `VAF_DECISION_MODEL`).
 The step was built from the `ollama` package's types and README, without a
 System One model: this is its first real test.
 
+- [ ] The example flow **Triage a message** (`triage_message`; new projects
+      have it, older ones copy it from
+      `src/visual_agent_forge/templates/project_template/flows/`): run it
+      with its default message (a double charge): it routes to *billing*
+      without asking if the confidence is above 0.75; the result line
+      names team, urgency and mood. Then a vague message ("Something is
+      wrong with my account"): the review asks you, the model's guess
+      pre-selected. Try German messages too.
 - [ ] Put the demo flow below into `flows/triage_demo.md`. Run it with
       the default ticket text: step *triage* completes, the result (right
       panel) has `team` with `choice`, `confidence`, `probabilities` and

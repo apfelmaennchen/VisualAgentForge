@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- New example flow *Triage a message* (`triage_message`): a decision step
+  sorts a message (team, urgent, mood) and routes it when sure, asks you
+  when not. Decision criteria `yes:` / `no:` work as written in YAML.
 - The manual test plan (checks with a real Ollama for the latest changes)
   is now in the docs: [test plan](plans/test_plan.md).
 - Decision steps (experimental): `type: decision` answers questions about a

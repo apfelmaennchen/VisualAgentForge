@@ -94,6 +94,15 @@ class DecisionQuestion(BaseModel):
         "descriptions from lowest to highest · yes_no: optional {yes: ..., no: ...} descriptions",
     )
 
+    @field_validator("criteria", mode="before")
+    @classmethod
+    def yaml_yes_no(cls, value: Any) -> Any:
+        """YAML reads the keys `yes:` and `no:` as true and false: they are
+        meant as the words (yes_no descriptions, or options so named)."""
+        if isinstance(value, dict):
+            return {("yes" if key is True else "no" if key is False else key): item for key, item in value.items()}
+        return value
+
     @model_validator(mode="after")
     def valid_criteria(self) -> DecisionQuestion:
         if self.instructions is None or (isinstance(self.instructions, str) and not self.instructions.strip()):

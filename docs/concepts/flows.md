@@ -363,6 +363,13 @@ The result has one answer per question:
   answer's references are offered to the steps after it.
 - Fails with a clear message when the server is too old or the model is
   missing (`ollama pull nimble`).
+- YAML reads the keys `yes:` and `no:` as true and false; in `criteria`
+  VAF reads them back as the words, so `yes: …` / `no: …` work as written.
+- The example flow *Triage a message* (`triage_message`, in new projects)
+  shows the whole pattern: three questions, routing above a confidence
+  threshold, a review step with the model's guess pre-selected below it.
+  Projects created before can copy it from VAF's project template
+  (`templates/project_template/flows/triage_message.md`).
 
 ## Review steps (`hitl`)
 

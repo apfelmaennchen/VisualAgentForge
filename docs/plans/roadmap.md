@@ -345,7 +345,8 @@ sure it is.
    the answer match the expected one?).
 6. Natural-language conditions for watch triggers (`when:` as a
    `yes_no` question on the tool's result).
-7. Templates: an example flow (mail → triage → route, unsure → review).
+7. ✅ Template: the example flow *Triage a message* (decision → route
+   when sure, review when not); a mail-trigger variant later.
 
 ### E. Code review and tests
 

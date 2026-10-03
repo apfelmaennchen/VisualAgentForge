@@ -174,3 +174,15 @@ def test_the_editor_writes_valid_questions():
     assert "{{ steps.triage.team.choice }}" in refs and "{{ steps.triage.urgent.probability }}" in refs
     assert "{{ steps.triage.impact.level }}" in refs
     assert not editor.validate_flow(doc, "x").count
+
+
+def test_yaml_yes_and_no_keys_stay_words():
+    """`yes:` / `no:` are booleans in YAML; as criteria they are the words."""
+    import yaml
+
+    question = DecisionQuestion.model_validate(yaml.safe_load(
+        "type: yes_no\ninstructions: Urgent?\ncriteria:\n  yes: Today\n  no: Later\n"))
+    assert question.criteria == {"yes": "Today", "no": "Later"}
+    choice = DecisionQuestion.model_validate(yaml.safe_load(
+        "type: choice\ninstructions: Agree?\ncriteria: {yes: Agrees, no: Does not, maybe: Unsure}\n"))
+    assert list(choice.criteria) == ["yes", "no", "maybe"]

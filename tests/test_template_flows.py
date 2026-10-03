@@ -403,3 +403,41 @@ def test_serial_letters_write_check_render_send(project, mail):
     assert "Schulz Gardening" in text and "22301 Hamburg" in text and "irrigation system" in text
     # Mail only where the list has an address (Weber has none); the PDF found as attachment
     assert [(m[1], m[4]) for m in mail if m[0] == "send"] == [(["petra.schulz@example.com"], ["letter-1.pdf"])]
+
+
+@pytest.mark.parametrize("confidence, chosen", [(0.92, None), (0.41, "support")])
+def test_triage_message_routes_when_sure_and_asks_when_not(project, monkeypatch, confidence, chosen):
+    """A decision step (stand-in for System One) and a condition on its
+    confidence: sure → routed at once; unsure → the person chooses, with
+    the model's guess pre-selected."""
+    import ollama
+
+    from visual_agent_forge.backend.services.flows.step_handlers import decision_handler
+
+    def systemone(model, state, questions, keep_alive=None):
+        assert state.startswith("Hello, I was charged twice") and set(questions) == {"team", "urgent", "mood"}
+        return ollama.SystemOneResponse(model=model, answers={
+            "team": {"type": "choice", "choice": "billing", "confidence": confidence,
+                     "probabilities": {"billing": 0.9, "support": 0.05, "sales": 0.03, "other": 0.02}},
+            "urgent": {"type": "noul", "noul": 0.88},
+            "mood": {"type": "score", "score": 0.8, "legend": {}, "probabilities": {}, "confidence": 0.6},
+        }, usage={"input_tokens": 90, "output_tokens": 0})
+
+    monkeypatch.setattr(decision_handler.ollama, "systemone", systemone)
+    flow = load(project, "triage_message")
+    executor = FlowExecutorService()
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs={"message": flow.inputs[0].default, "threshold": 0.75})
+    asyncio.run(executor.execute(run, flow, project))
+    if chosen is None:
+        assert run.status is FlowRunStatus.COMPLETED, run.error
+        assert run.output == "To billing (urgent, the customer seems annoyed); decided by the model (92% sure)."
+        return
+
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    review = next(s for path, s in run.steps.items() if path.endswith("review"))
+    assert review.request["form"][0]["default"] == "billing" and "0.41" in review.request["message"]
+    review.result, review.status = {"team": chosen}, StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert run.output == "To support (urgent, the customer seems annoyed); decided by you."
