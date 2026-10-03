@@ -13,7 +13,7 @@ inputs:
     default: 0.75
 output: result
 steps:
-  # 1. A decision: three questions about the message in one fast call, each
+  # 1. A decision: three questions about the message in one call, each
   #    answered with probabilities (Ollama v0.35+, a System One model such
   #    as nimble; VAF_DECISION_MODEL)
   - id: triage

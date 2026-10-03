@@ -3,9 +3,9 @@ Visual Agent Forge - Decision Step Handler
 ==========================================
 Answers questions about a state with probabilities: Ollama's System One
 endpoint (/v1/systemone, Ollama v0.35 or later, a System One model such as
-`nimble`). One call scores every question; nothing is generated, so it is
-fast and its answers are the model's own probabilities, not text a model
-wrote about them.
+`nimble`). One call scores every question; nothing is generated, and its
+answers are the model's own probabilities, not text a model wrote about
+them.
 
 Three kinds of question (the flow file's names; System One calls yes_no
 'noul'), and the result per question:

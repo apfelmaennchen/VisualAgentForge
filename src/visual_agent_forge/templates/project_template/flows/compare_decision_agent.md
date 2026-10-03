@@ -63,18 +63,20 @@ difference on your own messages and your own computer.
 | How | the model scores the options | the model writes JSON |
 | Answers | the choice **and how sure** (probabilities, confidence) | the choice, and a reason in words |
 | Outside the options | impossible | possible (the schema catches most) |
-| Speed | one short call, no text generated | generates every token of the JSON |
-| Needs | Ollama v0.35+, a System One model | any chat model (`VAF_DEFAULT_MODEL`) |
+| Speed | one call, no text generated | generates every token of the JSON; a fast chat model is as quick |
+| Needs | Ollama v0.35+, a System One model and its memory | the chat model that is loaded anyway |
 
 After a run, the **result** shows both answers in one table; the
 **durations** are on the step cards (`decision`, `agent`). The first run
 includes loading the models; run it twice to compare. Try a clear message,
 a vague one (the default), and German ones.
 
-What to look for: where both agree, the decision step's answer came
-faster and says how sure it is. Where they differ, the decision step's
-confidence is usually low: a message a person should look at
-(*Triage a message* routes exactly on that).
+What to look for: where both agree, only the decision step says how sure
+it is ("urgent: yes" from the agent can be a coin flip: 68 %, confidence
+0.09). Where they differ, the decision step's confidence is usually low: a
+message a person should look at (*Triage a message* routes exactly on
+that). Speed depends on your models: with a fast chat model both take
+about the same time.
 
 ```python
 def compare(decision, agent):

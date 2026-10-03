@@ -136,7 +136,7 @@ FIELD_HINTS: dict[str, str] = {
     "show": "What the reviewer should look at, e.g. {{ steps.draft }}.",
     "state": "What the questions are about: text or a result, e.g. {{ inputs.body }} or {{ steps.mail }}.",
     "model": "A System One model of Ollama (v0.35 or later), e.g. nimble. Empty: VAF_DECISION_MODEL.",
-    "questions": "Questions answered with probabilities, in one fast call (no text is generated). "
+    "questions": "Questions answered with probabilities, in one call (no text is generated). "
     "choice: one of 2-26 options · yes_no: the probability of yes · score: a place on a scale of 2-26 levels. "
     "A condition after it routes on the answer and can ask how sure it is, e.g. "
     "steps.triage.team.choice == 'billing' and steps.triage.team.confidence > 0.7.",

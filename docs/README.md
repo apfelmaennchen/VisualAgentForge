@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- Decision docs: no promise of speed any more. Measured: with a fast chat
+  model an agent step that writes the same answer as JSON is about as
+  quick; what a decision adds is how sure it is.
 - New example flow *Compare decision and agent* (`compare_decision_agent`):
   the same message sorted by a decision step and by an agent step, both
   answers side by side, durations on the step cards.

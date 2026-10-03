@@ -74,7 +74,7 @@ file in any editor — it's the same file.
 | `flow` | Runs another flow of the project (a sub-flow) as one step | The sub-flow's `output`, or its last result |
 | `loop` | Runs its `steps` (or a sub-flow) for every item of a list | A list of the iteration results (`output_mode: last_only`: only the last) |
 | `condition` | Runs `then` or `else` depending on an expression | The result of the branch that ran |
-| `decision` | Answers `questions` about a `state` with probabilities, in one fast call without generated text ([below](#decisions-decision)) | Per question its answer: `choice`/`probability`/`confidence`, `yes`/`probability`, or `score`/`level` |
+| `decision` | Answers `questions` about a `state` with probabilities, in one call without generated text ([below](#decisions-decision)) | Per question its answer: `choice`/`probability`/`confidence`, `yes`/`probability`, or `score`/`level` |
 | `hitl` | Waits for a person: shows `message` and `show`, asks the `form` | A dict of the answered fields |
 
 ### Fields
@@ -312,7 +312,7 @@ becomes a `list`).
 *Experimental:* a decision step needs **Ollama v0.35 or later** and a
 **System One model** (e.g. `nimble`, set as `VAF_DECISION_MODEL` or per
 step as `model:`). It does not write text: it answers questions about a
-state with the model's probabilities, all questions in one fast call. A
+state with the model's probabilities, all questions in one call. A
 condition after it routes on the answer, and can also ask how sure it is:
 
 ```yaml
@@ -362,9 +362,15 @@ message*; the decision step took 6.5 s including loading the model.)
   wrong answer is possible. Try a new
   decision on real cases before it acts on its own, and keep a review step
   for the unsure ones.
-- Why not an agent step that writes a category? A decision is faster (no
-  text is generated), cannot answer outside the options, and its
-  probabilities make thresholds possible ("only when it is sure").
+- Why not an agent step that writes a category? A decision cannot answer
+  outside the options, and its probabilities make thresholds possible
+  ("only when it is sure"): an agent says "urgent: yes" where the decision
+  says 68 %, confidence 0.09, a coin flip. Speed depends on the setup: 2.6 s
+  for three questions with `nimble` loaded, but a fast chat model (a
+  mixture-of-experts model with multi-token prediction) wrote the same
+  answer as JSON in about the same time (2026-10-03). The price: the
+  decision model needs its own memory (`nimble`: 8.9 GB VRAM) next to the
+  chat model; with little VRAM the two push each other out.
 - `instructions` and `state` take templates; the check reports unknown
   references and answers that are not questions of the step
   (`steps.triage.tem`).
