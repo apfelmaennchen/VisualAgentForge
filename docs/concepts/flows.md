@@ -378,7 +378,8 @@ message*; the decision step took 6.5 s including loading the model.)
   question, and options or levels one per line (`key: description`); the
   answer's references are offered to the steps after it.
 - Fails with a clear message when the server is too old or the model is
-  missing (`ollama pull nimble`).
+  missing (`ollama pull nimble`). `vaf setup` shows both before a run:
+  the Ollama version, and the decision model (`--with-decisions` pulls it).
 - YAML reads the keys `yes:` and `no:` as true and false; in `criteria`
   VAF reads them back as the words, so `yes: …` / `no: …` work as written.
 - The example flow *Triage a message* (`triage_message`, in new projects)

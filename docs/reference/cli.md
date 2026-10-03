@@ -102,6 +102,7 @@ $ echo $?
 | `--limit`, `--results`, `--json` | `tool-calls` | Newest N calls (default 50); also show results of successful calls; as JSON |
 | `--yes`, `-y` | `setup` | Pull without asking (scripts, provisioning) |
 | `--with-vision` | `setup` | Also pull `VAF_DEFAULT_VISION_MODEL` when it differs from the default model (then it is optional) |
+| `--with-decisions` | `setup` | Also pull `VAF_DECISION_MODEL`, the model of [decision steps](../concepts/flows.md#decisions-decision) (optional, several GB) |
 | `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |
 
 ### Setting up models
@@ -129,6 +130,12 @@ By default chat and vision use the same model (`gemma4:12b`), listed and
 pulled once; a different vision model is optional (`--with-vision`). Cloud models (`…-cloud`)
 are never pulled. Without a terminal, `vaf setup` only reports unless you
 pass `--yes`. Exit code 0 when all required models are there.
+
+`vaf setup` also shows the Ollama version and what decision steps need:
+their model (`VAF_DECISION_MODEL`, optional: marked `·` until it is pulled
+with `--with-decisions`) and a warning when the server is older than
+v0.35. Only `vaf setup` mentions them; the first start and the UI's banner
+do not ask for an optional model of many gigabytes.
 
 The same check runs when `visual-agent-forge` starts (it asks in the
 terminal, or prints a hint), and the UI shows a banner with *Pull* buttons.

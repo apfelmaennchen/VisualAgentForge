@@ -14,7 +14,7 @@ mode), so CLI runs show up in the UI's run history.
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
     vaf knowledge reindex [--project P] [--folder F] [--force]
     vaf knowledge eval    [--project P] [--rerank] [--json] [--no-save] [--init]
-    vaf setup          [--yes] [--with-vision] [--models]
+    vaf setup          [--yes] [--with-vision] [--with-decisions] [--models]
     vaf tools          [<tool>] [--markdown]
 
 Exit codes of `flow run` (for cron): 0 completed, 1 failed or cancelled,
@@ -518,11 +518,14 @@ async def cmd_setup(args) -> int:
         setup_check.save_app_settings(setup_check.choose_models(status))
         print(f"Saved in {setup_check.settings.VAF_DIR / '.env'}; restart Visual Agent Forge to use them.\n")
         status = await asyncio.to_thread(setup_check.check)
-    print(f"Ollama: {status.ollama_url}")
+    print(f"Ollama: {status.ollama_url}" + (f" (v{status.server_version})" if status.server_version else ""))
     setup_check.describe(status)
     if not status.reachable:
         return EXIT_FAILED
     wanted = [m for m in status.missing if m.required or args.with_vision]
+    decisions = status.decisions
+    if args.with_decisions and not decisions.installed:
+        wanted.append(setup_check.RequiredModel("decisions", decisions.model, False, "decision steps"))
     if not wanted:
         print("✔ All required models are installed.")
         return EXIT_OK
@@ -648,6 +651,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="choose the chat, vision and embeddings models (asks; suggests the defaults)")
     setup.add_argument("--with-vision", action="store_true",
                        help="also pull the optional vision model (VAF_DEFAULT_VISION_MODEL)")
+    setup.add_argument("--with-decisions", action="store_true",
+                       help="also pull the model of decision steps (VAF_DECISION_MODEL, several GB)")
     setup.set_defaults(func=cmd_setup)
 
     tools = sub.add_parser("tools", help="list tools, or show one with its parameters")

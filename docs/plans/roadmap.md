@@ -339,8 +339,9 @@ sure it is.
    answer format matched; `probability` for choice, score probabilities
    by level and a `confidence` for yes_no (System One's measure: 1 minus
    the normalised entropy) were added from what the real answers showed.
-3. `vaf setup` / the flow check: report a server older than v0.35 or a
-   missing decision model before a run fails.
+3. ✅ `vaf setup` reports a server older than v0.35 and the decision model
+   (optional, `--with-decisions`); the first start and the UI do not ask
+   for it.
 4. The knowledge reranker as `score` questions instead of a chat call that
    writes JSON; measured with `vaf knowledge eval --rerank`.
 5. Answer evaluation for `vaf knowledge eval --answers` (`yes_no`: does

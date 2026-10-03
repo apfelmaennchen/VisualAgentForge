@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- `vaf setup` shows the Ollama version and what decision steps need: a
+  warning for a server older than v0.35, the decision model as optional
+  (`--with-decisions` pulls it).
 - Decision docs: no promise of speed any more. Measured: with a fast chat
   model an agent step that writes the same answer as JSON is about as
   quick; what a decision adds is how sure it is.

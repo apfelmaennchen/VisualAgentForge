@@ -564,6 +564,11 @@ System One model: this is its first real test.
       after it offers `{{ steps.triage.team.choice }}` in the `{}` menu.
 - [ ] A typo in a condition (`steps.triage.tem.choice`): the check warns
       "'tem' is not in the questions of step 'triage'".
+- [ ] `vaf setup`: the first line shows the Ollama version (`(v0.35.x)`),
+      the list a line `✔ nimble … decisions – decision steps in flows
+      (optional, experimental)`. With another `VAF_DECISION_MODEL` that is
+      not pulled: `·` and nothing is asked; `vaf setup --with-decisions`
+      pulls it. The first start of a new installation does not ask for it.
 - [ ] Wrong model (`model: nimbel`): the run fails with
       "`ollama pull nimbel`" in the message. With an older Ollama server:
       the message says v0.35 or later is needed.
