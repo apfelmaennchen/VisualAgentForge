@@ -208,6 +208,8 @@ name them).
   a fifth of the best hit's BM25 score are left out: chunks of a novel that
   merely share "wurden" and "Erde" with the question would otherwise push
   out the one chunk that contains the rare word asked for ("Bodenproben").
+  The keyword side counts `VAF_KNOWLEDGE_KEYWORD_WEIGHT` (1 by default,
+  like the meaning side; see *Weighting the two sides* below).
 - **The keyword side** searches substrings (trigrams) of the question's
   words of three or more letters, so a word also finds the **compounds**
   ending in it: "Proben" finds "Bodenproben", "Gestein" "Mondgestein",
@@ -299,6 +301,15 @@ So: run it, change one thing (e.g. `VAF_DEFAULT_CHUNK_TOKENS`, then
 **Update index** or `vaf knowledge reindex`), run it again. The setup line
 names the setting the index was made with; if it is not the current one,
 the eval says so (the index was not updated yet).
+
+**Weighting the two sides.** The fusion counts both sides alike by
+default. When your eval shows the meaning column ahead of the search
+column, try `--keyword-weights 0.75,0.5,0.25`: the same search is fused
+again with the keyword side counting less, one column per weight (`kw
+0.5`), without reindexing. Set the best as `VAF_KNOWLEDGE_KEYWORD_WEIGHT`
+(it applies to the Knowledge view and the agents' `knowledge_search`).
+Keep some weight on the keyword side: it is what finds codes, names and
+numbers the meaning side misses.
 
 ## Under the hood
 

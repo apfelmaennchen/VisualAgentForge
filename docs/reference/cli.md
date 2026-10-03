@@ -100,6 +100,7 @@ $ echo $?
 | `--file` | `knowledge eval` | Another questions file instead of the project's `knowledge_eval.yaml`, e.g. the test set in VAF's source (`tests/data/hybride_suche/knowledge_eval.yaml`); its runs are compared only with runs of the same file |
 | `--rerank` | `knowledge eval` | Also measure reranking by the chat model (a call of `VAF_RERANK_MODEL` per question) |
 | `--rerank-decision` | `knowledge eval` | Also measure reranking by System One (`VAF_DECISION_MODEL`, a call per question); with `--rerank` both on the same candidates |
+| `--keyword-weights` | `knowledge eval` | Also measure the hybrid search with other keyword weights (the meaning side counts 1), e.g. `0.75,0.5,0.25`: one column `kw 0.5` per weight, on the same search, no reindexing; the weight in use is `VAF_KNOWLEDGE_KEYWORD_WEIGHT` |
 | `--json`, `--no-save` | `knowledge eval` | The results as JSON; do not keep this run for the next comparison |
 | `--session`, `-s`, `--job` | `tool-calls` | Only the calls of this session (with its sub-sessions) or job |
 | `--limit`, `--results`, `--json` | `tool-calls` | Newest N calls (default 50); also show results of successful calls; as JSON |

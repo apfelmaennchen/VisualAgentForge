@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- The keyword side of the knowledge search can count less than the
+  meaning side (`VAF_KNOWLEDGE_KEYWORD_WEIGHT`, default 1);
+  `vaf knowledge eval --keyword-weights 0.75,0.5,0.25` measures other
+  weights on your questions in one run. On the Raumfahrt set the meaning
+  side alone put more answers on place 1 (37/68) than the even fusion
+  (33/68).
 - The test set `tests/data/raumfahrt/` now has seven Wikipedia articles
   loaded with the globe icon and 68 questions. Web pages: formulas are
   kept as their TeX (`\Delta v`) instead of one symbol per line, video

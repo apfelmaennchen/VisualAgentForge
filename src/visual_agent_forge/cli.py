@@ -14,7 +14,8 @@ mode), so CLI runs show up in the UI's run history.
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
     vaf knowledge reindex [--project P] [--folder F] [--force]
     vaf knowledge add     <url> [--project P] [--folder F]
-    vaf knowledge eval    [--project P] [--file F] [--rerank] [--rerank-decision] [--json] [--no-save] [--init]
+    vaf knowledge eval    [--project P] [--file F] [--rerank] [--rerank-decision] [--keyword-weights W,W]
+                          [--json] [--no-save] [--init]
     vaf setup          [--yes] [--with-vision] [--with-decisions] [--models]
     vaf tools          [<tool>] [--markdown]
 
@@ -703,6 +704,8 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--rerank", action="store_true", help="also measure reranking (a model call per question)")
     evaluate.add_argument("--rerank-decision", action="store_true",
                           help="also measure reranking with System One (VAF_DECISION_MODEL; a call per question)")
+    evaluate.add_argument("--keyword-weights", type=_weights, default=(), metavar="W,W",
+                          help="also measure the search with these keyword weights (meaning = 1), e.g. 0.75,0.5,0.25")
     evaluate.add_argument("--json", action="store_true", help="the results as JSON")
     evaluate.add_argument("--no-save", action="store_true", help="do not keep this run for comparison")
     evaluate.add_argument("--init", action="store_true", help=f"create {settings.KNOWLEDGE_EVAL_FILE} with an example")
@@ -716,6 +719,16 @@ def _current_chunking() -> str:
     from visual_agent_forge.backend.services.knowledge.ingestor import current_chunking
 
     return current_chunking()
+
+
+def _weights(value: str) -> tuple[float, ...]:
+    try:
+        weights = tuple(float(part) for part in value.replace(";", ",").split(",") if part.strip())
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{value}' is not a list of numbers like 0.75,0.5") from None
+    if any(w < 0 for w in weights):
+        raise argparse.ArgumentTypeError("keyword weights are 0 or more")
+    return weights
 
 
 def _place(value: int | None) -> str:
@@ -742,7 +755,8 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
         if result.error:
             print("  " + "".join(f"{'!':>{widths[key]}}" for key in keys) + f"  {result.question}\n      error: {result.error}")
             continue
-        print("  " + "".join(f"{_place(getattr(result, key)):>{widths[key]}}" for key in keys) + f"  {result.question}")
+        print("  " + "".join(f"{_place(knowledge_eval.place_of(result, key)):>{widths[key]}}" for key in keys)
+              + f"  {result.question}")
         for piece, near in (result.missing or {}).items():
             print(f"      ✘ \"{piece}\" is in no chunk" + (f" of {result.file}" if result.file else "")
                   + (f"; closest, in {near['file']}: \"{near['text']}\"" if near else "; no chunk has its words"))
@@ -753,6 +767,9 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
         print(f"  {key:{label}}{f'{summary.top1}/{n}':>8}{f'{summary.top5}/{n}':>8}{summary.mrr:>7.2f}{summary.missing:>11}")
     print("  (places: search = hybrid search as in the Knowledge view; meaning / keywords = each side alone; "
           "– = not among the first " f"{knowledge_eval.SEARCH_DEPTH} / {knowledge_eval.SIDE_DEPTH})")
+    if any(key.startswith("kw ") for key in keys):
+        print(f"  (kw 0.5 = the hybrid search with the keyword side counting 0.5, the meaning side 1; search uses "
+              f"{settings.KNOWLEDGE_KEYWORD_WEIGHT:g}, VAF_KNOWLEDGE_KEYWORD_WEIGHT)")
     skipped = sum(not r.in_index and not r.error for r in evaluation.results)
     if skipped:
         print(f"  {skipped} question(s) not counted: expected text in no chunk (copy the document's wording, "
@@ -792,7 +809,8 @@ async def cmd_knowledge_eval(args) -> int:
         evaluation = await asyncio.to_thread(
             with_knowledge, project, lambda db: knowledge_eval.run(project, db, rerank=args.rerank, progress=progress,
                                                           rerank_decision=args.rerank_decision,
-                                                          questions_file=Path(args.file) if args.file else None))
+                                                          questions_file=Path(args.file) if args.file else None,
+                                                          keyword_weights=args.keyword_weights))
     except knowledge_eval.EvalFileError as err:
         print(f"✘ {err}", file=sys.stderr)
         return EXIT_FAILED

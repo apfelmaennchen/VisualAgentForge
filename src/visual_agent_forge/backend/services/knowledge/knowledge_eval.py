@@ -104,6 +104,8 @@ class QuestionResult:
     keywords: int | None = None
     rerank: int | None = None
     rerank_decision: int | None = None
+    # The hybrid search's place with other keyword weights ("kw 0.5" -> place)
+    weighted: dict[str, int | None] = field(default_factory=dict)
     found_in: str | None = None  # the right chunk's file and heading
     error: str | None = None
     # Pieces of `expect` in no chunk, each with the chunk text closest to it
@@ -301,6 +303,7 @@ def setup(db: Session, rerank_model: str | None, rerank_decision_model: str | No
         "chunks": chunks or 0,
         "avg_chunk_chars": round(chars or 0),
         "chunk_tokens_setting": index_chunking(db),
+        "keyword_weight": settings.KNOWLEDGE_KEYWORD_WEIGHT,
         "rerank_model": rerank_model,
         **({"rerank_decision_model": rerank_decision_model} if rerank_decision_model else {}),
     }
@@ -317,8 +320,23 @@ def index_chunking(db: Session) -> str:
     return "mixed: " + "; ".join(f"{name} ({n} files)" for name, n in sorted(names.items(), key=lambda x: -x[1]))
 
 
+def weight_key(weight: float) -> str:
+    return f"kw {weight:g}"
+
+
+def place_of(result: QuestionResult, key: str) -> int | None:
+    """A column of the table: a field, or a weighted search ("kw 0.5")."""
+    return result.weighted.get(key) if key.startswith("kw ") else getattr(result, key)
+
+
+def reweighted(rows: list[dict[str, Any]], weight: float) -> list[dict[str, Any]]:
+    """The search's rows fused again with another keyword weight."""
+    return sorted(rows, key=lambda row: -knowledge_service.fused_score(row.get("rank_vec"), row.get("rank_fts"),
+                                                                       weight))
+
+
 def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False,
-                      rerank_decision: bool = False) -> QuestionResult:
+                      rerank_decision: bool = False, keyword_weights: tuple[float, ...] = ()) -> QuestionResult:
     missing = missing_pieces(db, question)
     result = QuestionResult(question=question.question, expect=question.expect, file=question.file,
                             in_index=not missing, missing=missing)
@@ -332,6 +350,13 @@ def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False,
     # Each side alone: its ranks of all chunks it brings (the fusion's order does not matter)
     sides = knowledge_service.search_hybrid(db, question.question, limit=2 * SIDE_DEPTH, candidates=SIDE_DEPTH,
                                             embedding=vector)
+    if keyword_weights:
+        # Every candidate of both sides, as the search fuses them; then each
+        # weight orders them (the question alone, without its alternatives)
+        pool = knowledge_service.search_hybrid(db, question.question, limit=2 * knowledge_service.MIN_CANDIDATES,
+                                               candidates=knowledge_service.MIN_CANDIDATES, embedding=vector)
+        for weight in keyword_weights:
+            result.weighted[weight_key(weight)], _ = place(reweighted(pool, weight)[:SEARCH_DEPTH], question)
     result.meaning = side_place(sides, question, "rank_vec")
     result.keywords = side_place(sides, question, "rank_fts")
     hit = hit or next((row for row in sides if any(contains(row, p, question.file) for p in pieces(question))), None)
@@ -352,7 +377,7 @@ def summarize(results: list[QuestionResult], key: str) -> Summary:
     """Over the questions whose answer is in the index: one that is in no
     chunk says something about the conversion (or the question), not about
     the search."""
-    places = [getattr(r, key) for r in results if r.error is None and r.in_index]
+    places = [place_of(r, key) for r in results if r.error is None and r.in_index]
     return Summary(
         questions=len(places),
         top1=sum(p == 1 for p in places),
@@ -364,7 +389,7 @@ def summarize(results: list[QuestionResult], key: str) -> Summary:
 
 def run(project: ProjectContext, db: Session, rerank: bool = False,
         progress: Callable[[int, int, str], None] | None = None, rerank_decision: bool = False,
-        questions_file: Path | None = None) -> EvalRun:
+        questions_file: Path | None = None, keyword_weights: tuple[float, ...] = ()) -> EvalRun:
     questions = load_questions(project, questions_file)
     if vector_index.is_empty(db):
         raise EvalFileError("The knowledge index is empty: index the knowledge folder first.")
@@ -376,11 +401,12 @@ def run(project: ProjectContext, db: Session, rerank: bool = False,
         if progress:
             progress(number, len(questions), question.question)
         try:
-            evaluation.results.append(evaluate_question(db, question, rerank, rerank_decision))
+            evaluation.results.append(evaluate_question(db, question, rerank, rerank_decision, keyword_weights))
         except Exception as err:  # e.g. the model is not running: the other questions still count
             evaluation.results.append(QuestionResult(question.question, question.expect, question.file,
                                                      in_index=False, error=str(err)))
-    keys = (["search", "meaning", "keywords"] + (["rerank"] if rerank else [])
+    keys = (["search"] + [weight_key(w) for w in keyword_weights] + ["meaning", "keywords"]
+            + (["rerank"] if rerank else [])
             + (["rerank_decision"] if rerank_decision else []))
     evaluation.summaries = {key: summarize(evaluation.results, key) for key in keys}
     return evaluation

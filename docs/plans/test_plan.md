@@ -718,6 +718,12 @@ every file recording how it was cut.
       no question "in no chunk"; note top 1 / top 5 / MRR of each column.
 - [ ] A Wikipedia article with formulas (e.g. Enceladus, James Webb) added
       again: formulas read as TeX in backticks, no lines of single symbols.
+- [ ] `vaf knowledge eval --file tests/data/raumfahrt/knowledge_eval.yaml
+      --keyword-weights 0.75,0.5,0.25`: one column per weight; which one
+      has the most on place 1 and the best MRR? (2026-10-03, even fusion:
+      search 33/68 on place 1, MRR 0.63; meaning alone 37/68, MRR 0.68.)
+      Then set the best as `VAF_KNOWLEDGE_KEYWORD_WEIGHT` and check that
+      the setup line and the search column follow it.
 - [ ] A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.

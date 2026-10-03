@@ -241,6 +241,36 @@ def test_the_closest_passage_matches_words_at_their_start_and_uses_the_question(
     assert near["file"] == "jwst.md" and "ariane-5-rakete" in near["text"]
     assert with_knowledge(context, lambda db: knowledge_eval.closest(db, "water vapor", None)) is None
 
+
+def test_the_keyword_side_can_count_less_in_the_fusion(project, capsys, monkeypatch):
+    """VAF_KNOWLEDGE_KEYWORD_WEIGHT weights the full-text side; the eval
+    measures other weights on the same search (--keyword-weights)."""
+    from visual_agent_forge.backend.forge.tools.library.knowledge_search import with_knowledge
+    from visual_agent_forge.backend.services.knowledge import knowledge_service
+
+    only_meaning = {"rank_vec": 1, "rank_fts": None, "content": "a"}
+    both = {"rank_vec": 5, "rank_fts": 1, "content": "b"}
+    assert [r["content"] for r in knowledge_eval.reweighted([only_meaning, both], 1.0)] == ["b", "a"]
+    assert [r["content"] for r in knowledge_eval.reweighted([only_meaning, both], 0.05)] == ["a", "b"]
+
+    context = cli.resolve_project(None)
+    rows = with_knowledge(context, lambda db: knowledge_service.search_hybrid(db, "Bodenproben Gestein", limit=5,
+                                                                              keyword_weight=0.0))
+    assert rows and all(abs(r["rrf_score"] - (1 / (60 + r["rank_vec"]) if r["rank_vec"] else 0.0)) < 1e-9
+                        for r in rows)
+
+    (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
+    monkeypatch.setattr(settings, "KNOWLEDGE_KEYWORD_WEIGHT", 0.75)
+    assert cli.main(["knowledge", "eval", "--no-save", "--keyword-weights", "0.5,0"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "kw 0.5" in out and "kw 0  " in out and "search uses 0.75" in out
+    assert cli.main(["knowledge", "eval", "--no-save", "--json", "--keyword-weights", "0.5"]) == cli.EXIT_OK
+    data = json.loads(capsys.readouterr().out)
+    assert data["setup"]["keyword_weight"] == 0.75 and "kw 0.5" in data["summaries"]
+    assert all("kw 0.5" in r["weighted"] for r in data["results"] if not r["error"])
+    with pytest.raises(SystemExit):
+        cli.main(["knowledge", "eval", "--keyword-weights", "half"])
+
 def test_a_changed_chunk_setting_is_seen_by_the_update_and_the_eval(project, capsys, monkeypatch):
     """Each file records how it was cut: after a change of the setting the
     files count as changed, a normal update indexes them again, and the
