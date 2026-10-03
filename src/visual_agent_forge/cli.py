@@ -14,7 +14,7 @@ mode), so CLI runs show up in the UI's run history.
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
     vaf knowledge reindex [--project P] [--folder F] [--force]
     vaf knowledge add     <url> [--project P] [--folder F]
-    vaf knowledge eval    [--project P] [--file F] [--rerank] [--rerank-decision] [--keyword-weights W,W]
+    vaf knowledge eval    [--project P] [--file F] [--rerank] [--rerank-decision] [--keyword-weights W,W] [--rrf-k K,K]
                           [--json] [--no-save] [--init]
     vaf setup          [--yes] [--with-vision] [--with-decisions] [--models]
     vaf tools          [<tool>] [--markdown]
@@ -706,6 +706,9 @@ def build_parser() -> argparse.ArgumentParser:
                           help="also measure reranking with System One (VAF_DECISION_MODEL; a call per question)")
     evaluate.add_argument("--keyword-weights", type=_weights, default=(), metavar="W,W",
                           help="also measure the search with these keyword weights (meaning = 1), e.g. 0.75,0.5,0.25")
+    evaluate.add_argument("--rrf-k", type=_ks, default=(), metavar="K,K",
+                          help="also measure the search with these k of the rank fusion, e.g. 10,20,30 "
+                          "(with --keyword-weights: every combination)")
     evaluate.add_argument("--json", action="store_true", help="the results as JSON")
     evaluate.add_argument("--no-save", action="store_true", help="do not keep this run for comparison")
     evaluate.add_argument("--init", action="store_true", help=f"create {settings.KNOWLEDGE_EVAL_FILE} with an example")
@@ -729,6 +732,16 @@ def _weights(value: str) -> tuple[float, ...]:
     if any(w < 0 for w in weights):
         raise argparse.ArgumentTypeError("keyword weights are 0 or more")
     return weights
+
+
+def _ks(value: str) -> tuple[int, ...]:
+    try:
+        ks = tuple(int(part) for part in value.replace(";", ",").split(",") if part.strip())
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{value}' is not a list of whole numbers like 10,20") from None
+    if any(k < 1 for k in ks):
+        raise argparse.ArgumentTypeError("k is 1 or more")
+    return ks
 
 
 def _place(value: int | None) -> str:
@@ -767,9 +780,10 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
         print(f"  {key:{label}}{f'{summary.top1}/{n}':>8}{f'{summary.top5}/{n}':>8}{summary.mrr:>7.2f}{summary.missing:>11}")
     print("  (places: search = hybrid search as in the Knowledge view; meaning / keywords = each side alone; "
           "– = not among the first " f"{knowledge_eval.SEARCH_DEPTH} / {knowledge_eval.SIDE_DEPTH})")
-    if any(key.startswith("kw ") for key in keys):
-        print(f"  (kw 0.5 = the hybrid search with the keyword side counting 0.5, the meaning side 1; search uses "
-              f"{settings.KNOWLEDGE_KEYWORD_WEIGHT:g}, VAF_KNOWLEDGE_KEYWORD_WEIGHT)")
+    if any(key.startswith(("kw ", "k ")) for key in keys):
+        print(f"  (the hybrid search fused otherwise: kw 0.5 = the keyword side counts 0.5, the meaning side 1; "
+              f"k 10 = a place counts 1/(10 + place); search uses kw {settings.KNOWLEDGE_KEYWORD_WEIGHT:g}, "
+              f"k {settings.KNOWLEDGE_RRF_K} (VAF_KNOWLEDGE_KEYWORD_WEIGHT, VAF_KNOWLEDGE_RRF_K))")
     skipped = sum(not r.in_index and not r.error for r in evaluation.results)
     if skipped:
         print(f"  {skipped} question(s) not counted: expected text in no chunk (copy the document's wording, "
@@ -810,7 +824,8 @@ async def cmd_knowledge_eval(args) -> int:
             with_knowledge, project, lambda db: knowledge_eval.run(project, db, rerank=args.rerank, progress=progress,
                                                           rerank_decision=args.rerank_decision,
                                                           questions_file=Path(args.file) if args.file else None,
-                                                          keyword_weights=args.keyword_weights))
+                                                          keyword_weights=args.keyword_weights,
+                                                          rrf_ks=args.rrf_k))
     except knowledge_eval.EvalFileError as err:
         print(f"✘ {err}", file=sys.stderr)
         return EXIT_FAILED

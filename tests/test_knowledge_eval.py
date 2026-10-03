@@ -263,13 +263,42 @@ def test_the_keyword_side_can_count_less_in_the_fusion(project, capsys, monkeypa
     monkeypatch.setattr(settings, "KNOWLEDGE_KEYWORD_WEIGHT", 0.75)
     assert cli.main(["knowledge", "eval", "--no-save", "--keyword-weights", "0.5,0"]) == cli.EXIT_OK
     out = capsys.readouterr().out
-    assert "kw 0.5" in out and "kw 0  " in out and "search uses 0.75" in out
+    assert "kw 0.5" in out and "kw 0  " in out and "search uses kw 0.75, k 60" in out
     assert cli.main(["knowledge", "eval", "--no-save", "--json", "--keyword-weights", "0.5"]) == cli.EXIT_OK
     data = json.loads(capsys.readouterr().out)
     assert data["setup"]["keyword_weight"] == 0.75 and "kw 0.5" in data["summaries"]
     assert all("kw 0.5" in r["weighted"] for r in data["results"] if not r["error"])
     with pytest.raises(SystemExit):
         cli.main(["knowledge", "eval", "--keyword-weights", "half"])
+
+
+def test_the_rank_fusion_k_can_be_smaller(project, capsys, monkeypatch):
+    """A smaller k lets a side's first place count more than a chunk both
+    sides find lower (VAF_KNOWLEDGE_RRF_K; the eval measures --rrf-k)."""
+    from visual_agent_forge.backend.forge.tools.library.knowledge_search import with_knowledge
+    from visual_agent_forge.backend.services.knowledge import knowledge_service
+
+    first_of_meaning = {"rank_vec": 1, "rank_fts": None, "content": "a"}
+    both_lower = {"rank_vec": 3, "rank_fts": 2, "content": "b"}
+    assert [r["content"] for r in knowledge_eval.reweighted([first_of_meaning, both_lower], 0.25, 60)] == ["b", "a"]
+    assert [r["content"] for r in knowledge_eval.reweighted([first_of_meaning, both_lower], 0.25, 2)] == ["a", "b"]
+
+    rows = with_knowledge(cli.resolve_project(None), lambda db: knowledge_service.search_hybrid(
+        db, "Bodenproben Gestein", limit=5, keyword_weight=0.0, rrf_k=10))
+    assert rows and all(abs(r["rrf_score"] - (1 / (10 + r["rank_vec"]) if r["rank_vec"] else 0.0)) < 1e-9
+                        for r in rows)
+
+    assert knowledge_eval.fusion_variants() == []
+    assert [key for key, _, _ in knowledge_eval.fusion_variants(rrf_ks=(10, 20))] == ["k 10", "k 20"]
+    assert [key for key, _, _ in knowledge_eval.fusion_variants((0.5,), (10, 20))] == ["k 10 kw 0.5", "k 20 kw 0.5"]
+
+    (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
+    monkeypatch.setattr(settings, "KNOWLEDGE_RRF_K", 30)
+    assert cli.main(["knowledge", "eval", "--no-save", "--json", "--rrf-k", "10"]) == cli.EXIT_OK
+    data = json.loads(capsys.readouterr().out)
+    assert data["setup"]["rrf_k"] == 30 and "k 10" in data["summaries"]
+    with pytest.raises(SystemExit):
+        cli.main(["knowledge", "eval", "--rrf-k", "0"])
 
 def test_a_changed_chunk_setting_is_seen_by_the_update_and_the_eval(project, capsys, monkeypatch):
     """Each file records how it was cut: after a change of the setting the

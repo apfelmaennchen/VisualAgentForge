@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- The k of the knowledge search's rank fusion is a setting
+  (`VAF_KNOWLEDGE_RRF_K`, default 60); `vaf knowledge eval --rrf-k
+  10,20,30` measures smaller ones, also combined with `--keyword-weights`.
 - The keyword side of the knowledge search can count less than the
   meaning side (`VAF_KNOWLEDGE_KEYWORD_WEIGHT`, default 1);
   `vaf knowledge eval --keyword-weights 0.75,0.5,0.25` measures other

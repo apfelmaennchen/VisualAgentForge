@@ -727,6 +727,11 @@ every file recording how it was cut.
       any effect: place 1 33 / 33 / 32 / 34 for 1 / 0.75 / 0.5 / 0.25, MRR
       0.63-0.65; meaning alone 38/68, 0.69. With RRF's k = 60 a chunk both
       sides find beats the meaning side's #1 even at 0.25. Default stays 1.)
+- [ ] `vaf knowledge eval --file tests/data/raumfahrt/knowledge_eval.yaml
+      --rrf-k 5,10,20,30 --keyword-weights 1,0.5`: which combination has
+      the most on place 1 and the best MRR, compared with meaning alone
+      (38/68, 0.69)? Does the Radionuklidbatterien question (keywords 1,
+      meaning 23) stay in the top 20?
 - [ ] A Markdown note of your own with a link: the chunk shows
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.

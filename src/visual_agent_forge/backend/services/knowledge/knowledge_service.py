@@ -95,11 +95,12 @@ def get_chunks_for_file(db: Session, file_path: str) -> List[ChunkModel]:
 def search_hybrid(
     db: Session, query: str, sub_path: Optional[str] = None, limit: int = 5,
     candidates: Optional[int] = None, embedding: Optional[List[float]] = None,
-    keyword_weight: Optional[float] = None,
+    keyword_weight: Optional[float] = None, rrf_k: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     """Performs pre-filtered hybrid search (Vector + FTS5) using Reciprocal Rank Fusion (RRF).
     The keyword side counts `keyword_weight` (VAF_KNOWLEDGE_KEYWORD_WEIGHT),
-    the meaning side 1 (see fused_score).
+    the meaning side 1, a place 1/(rrf_k + place) (VAF_KNOWLEDGE_RRF_K;
+    see fused_score).
 
     `candidates`: how many hits each side brings into the fusion (default:
     4 x limit, at least MIN_CANDIDATES); `embedding`: the query's vector if
@@ -165,7 +166,8 @@ def search_hybrid(
             COALESCE(v.distance, 1.0) as distance,
             v.rank_vec,
             f.rank_fts,
-            (COALESCE(1.0 / (60 + v.rank_vec), 0.0) + :w_fts * COALESCE(1.0 / (60 + f.rank_fts), 0.0)) as rrf_score
+            (COALESCE(1.0 / (:rrf_k + v.rank_vec), 0.0)
+             + :w_fts * COALESCE(1.0 / (:rrf_k + f.rank_fts), 0.0)) as rrf_score
         FROM chunks c
         LEFT JOIN vec_matches v ON c.id = v.chunk_id
         LEFT JOIN fts_matches f ON c.id = f.chunk_id
@@ -181,6 +183,7 @@ def search_hybrid(
         "k_search": k_search,
         "limit": limit,
         "w_fts": settings.KNOWLEDGE_KEYWORD_WEIGHT if keyword_weight is None else keyword_weight,
+        "rrf_k": settings.KNOWLEDGE_RRF_K if rrf_k is None else rrf_k,
     }
     if fts_query:
         params["query_fts"] = fts_query
@@ -197,16 +200,16 @@ def search_hybrid(
     return [dict(row) for row in results]
 
 
-RRF_K = 60  # as in search_hybrid
+RRF_K = 60  # fusing several phrasings of one question (search_queries)
 
 
-def fused_score(rank_vec: Optional[int], rank_fts: Optional[int], keyword_weight: float) -> float:
+def fused_score(rank_vec: Optional[int], rank_fts: Optional[int], keyword_weight: float, k: int) -> float:
     """search_hybrid's fusion in Python, to reorder its rows with another
     keyword weight (the eval compares weights on one search per question).
     The meaning side counts 1: on the Raumfahrt test set (68 questions) it
     alone put more answers on place 1 than the even fusion."""
-    return ((1.0 / (RRF_K + rank_vec) if rank_vec else 0.0)
-            + keyword_weight * (1.0 / (RRF_K + rank_fts) if rank_fts else 0.0))
+    return ((1.0 / (k + rank_vec) if rank_vec else 0.0)
+            + keyword_weight * (1.0 / (k + rank_fts) if rank_fts else 0.0))
 
 
 def search_queries(

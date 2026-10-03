@@ -104,7 +104,7 @@ class QuestionResult:
     keywords: int | None = None
     rerank: int | None = None
     rerank_decision: int | None = None
-    # The hybrid search's place with other keyword weights ("kw 0.5" -> place)
+    # The hybrid search's place fused otherwise ("kw 0.5", "k 10", "k 10 kw 0.5" -> place)
     weighted: dict[str, int | None] = field(default_factory=dict)
     found_in: str | None = None  # the right chunk's file and heading
     error: str | None = None
@@ -304,6 +304,7 @@ def setup(db: Session, rerank_model: str | None, rerank_decision_model: str | No
         "avg_chunk_chars": round(chars or 0),
         "chunk_tokens_setting": index_chunking(db),
         "keyword_weight": settings.KNOWLEDGE_KEYWORD_WEIGHT,
+        "rrf_k": settings.KNOWLEDGE_RRF_K,
         "rerank_model": rerank_model,
         **({"rerank_decision_model": rerank_decision_model} if rerank_decision_model else {}),
     }
@@ -320,23 +321,32 @@ def index_chunking(db: Session) -> str:
     return "mixed: " + "; ".join(f"{name} ({n} files)" for name, n in sorted(names.items(), key=lambda x: -x[1]))
 
 
-def weight_key(weight: float) -> str:
-    return f"kw {weight:g}"
+def fusion_variants(keyword_weights: tuple[float, ...] = (), rrf_ks: tuple[int, ...] = ()
+                    ) -> list[tuple[str, float, int]]:
+    """(column, keyword weight, k) for every combination asked for; what is
+    not asked for stays as set (VAF_KNOWLEDGE_KEYWORD_WEIGHT / _RRF_K)."""
+    weights = keyword_weights or (settings.KNOWLEDGE_KEYWORD_WEIGHT,)
+    ks = rrf_ks or (settings.KNOWLEDGE_RRF_K,)
+    if not keyword_weights and not rrf_ks:
+        return []
+    return [(" ".join(([f"k {k}"] if rrf_ks else []) + ([f"kw {w:g}"] if keyword_weights else [])), w, k)
+            for k in ks for w in weights]
 
 
 def place_of(result: QuestionResult, key: str) -> int | None:
-    """A column of the table: a field, or a weighted search ("kw 0.5")."""
-    return result.weighted.get(key) if key.startswith("kw ") else getattr(result, key)
+    """A column of the table: a field, or the search fused otherwise ("kw 0.5", "k 10")."""
+    return result.weighted.get(key) if key.startswith(("kw ", "k ")) else getattr(result, key)
 
 
-def reweighted(rows: list[dict[str, Any]], weight: float) -> list[dict[str, Any]]:
-    """The search's rows fused again with another keyword weight."""
+def reweighted(rows: list[dict[str, Any]], weight: float, k: int = 60) -> list[dict[str, Any]]:
+    """The search's rows fused again with another keyword weight and k."""
     return sorted(rows, key=lambda row: -knowledge_service.fused_score(row.get("rank_vec"), row.get("rank_fts"),
-                                                                       weight))
+                                                                       weight, k))
 
 
 def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False,
-                      rerank_decision: bool = False, keyword_weights: tuple[float, ...] = ()) -> QuestionResult:
+                      rerank_decision: bool = False, variants: list[tuple[str, float, int]] | None = None
+                      ) -> QuestionResult:
     missing = missing_pieces(db, question)
     result = QuestionResult(question=question.question, expect=question.expect, file=question.file,
                             in_index=not missing, missing=missing)
@@ -350,13 +360,13 @@ def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False,
     # Each side alone: its ranks of all chunks it brings (the fusion's order does not matter)
     sides = knowledge_service.search_hybrid(db, question.question, limit=2 * SIDE_DEPTH, candidates=SIDE_DEPTH,
                                             embedding=vector)
-    if keyword_weights:
+    if variants:
         # Every candidate of both sides, as the search fuses them; then each
-        # weight orders them (the question alone, without its alternatives)
+        # variant orders them (the question alone, without its alternatives)
         pool = knowledge_service.search_hybrid(db, question.question, limit=2 * knowledge_service.MIN_CANDIDATES,
                                                candidates=knowledge_service.MIN_CANDIDATES, embedding=vector)
-        for weight in keyword_weights:
-            result.weighted[weight_key(weight)], _ = place(reweighted(pool, weight)[:SEARCH_DEPTH], question)
+        for key, weight, k in variants:
+            result.weighted[key], _ = place(reweighted(pool, weight, k)[:SEARCH_DEPTH], question)
     result.meaning = side_place(sides, question, "rank_vec")
     result.keywords = side_place(sides, question, "rank_fts")
     hit = hit or next((row for row in sides if any(contains(row, p, question.file) for p in pieces(question))), None)
@@ -389,7 +399,8 @@ def summarize(results: list[QuestionResult], key: str) -> Summary:
 
 def run(project: ProjectContext, db: Session, rerank: bool = False,
         progress: Callable[[int, int, str], None] | None = None, rerank_decision: bool = False,
-        questions_file: Path | None = None, keyword_weights: tuple[float, ...] = ()) -> EvalRun:
+        questions_file: Path | None = None, keyword_weights: tuple[float, ...] = (),
+        rrf_ks: tuple[int, ...] = ()) -> EvalRun:
     questions = load_questions(project, questions_file)
     if vector_index.is_empty(db):
         raise EvalFileError("The knowledge index is empty: index the knowledge folder first.")
@@ -397,15 +408,16 @@ def run(project: ProjectContext, db: Session, rerank: bool = False,
                          setup=setup(db, settings.rerank_model if rerank else None,
                                      settings.DECISION_MODEL if rerank_decision else None),
                          questions_file=file_label(questions_file))
+    variants = fusion_variants(keyword_weights, rrf_ks)
     for number, question in enumerate(questions):
         if progress:
             progress(number, len(questions), question.question)
         try:
-            evaluation.results.append(evaluate_question(db, question, rerank, rerank_decision, keyword_weights))
+            evaluation.results.append(evaluate_question(db, question, rerank, rerank_decision, variants))
         except Exception as err:  # e.g. the model is not running: the other questions still count
             evaluation.results.append(QuestionResult(question.question, question.expect, question.file,
                                                      in_index=False, error=str(err)))
-    keys = (["search"] + [weight_key(w) for w in keyword_weights] + ["meaning", "keywords"]
+    keys = (["search"] + [key for key, _, _ in variants] + ["meaning", "keywords"]
             + (["rerank"] if rerank else [])
             + (["rerank_decision"] if rerank_decision else []))
     evaluation.summaries = {key: summarize(evaluation.results, key) for key in keys}
