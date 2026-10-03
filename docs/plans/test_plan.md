@@ -518,16 +518,20 @@ System One model: this is its first real test.
       without asking if the confidence is above 0.75; the result line
       names team, urgency and mood. (2026-10-03 with `nimble`: billing
       94 %, confidence 0.83, urgent 96 %, mood *annoyed* 93 %.)
-- [ ] The same run after the update of 2026-10-03: `team` also has
+- [x] The same run after the update of 2026-10-03: `team` also has
       `probability` (0.94), `mood.probabilities` are named by level
       (`annoyed: 0.93`), not numbered.
 - [x] A vague message ("Something is wrong with my account"): the review
       asks you, the model's guess pre-selected. (2026-10-03: support 84 %
       but confidence 0.57, urgent 59 %, mood spread: confidence 0.35.)
-- [ ] After the update: `urgent` has a `confidence` too (vague message:
-      about 0.02); the result line says "urgency unclear" instead of
-      "urgent".
-- [ ] German messages: are team and mood as plausible as in English?
+- [x] After the update: `urgent` has a `confidence` too, `team` a
+      `probability`, `mood.probabilities` are named by level.
+- [x] German messages: "Irgendetwas stimmt mit meiner Buchung nicht! Echt
+      ärgerlich!" (2026-10-03): support 71 % / billing 18 %, confidence
+      0.39 → review; urgent 70 %, confidence 0.12 → unclear; mood annoyed
+      95 %, confidence 0.84. Plausible: "Buchung" can be a booking or a
+      payment entry.
+- [ ] More German messages (5-10): where is it confidently wrong?
 - [ ] Put the demo flow below into `flows/triage_demo.md`. Run it with
       the default ticket text: step *triage* completes, the result (right
       panel) has `team` with `choice`, `confidence`, `probabilities` and
