@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- Experiment: rerank with System One. The Knowledge search offers *Rerank:
+  decision* next to *Rerank: model* (a yes/no question per candidate, sorted
+  by the probability of yes); `vaf knowledge eval --rerank-decision`
+  measures it.
 - `vaf setup` shows the Ollama version and what decision steps need: a
   warning for a server older than v0.35, the decision model as optional
   (`--with-decisions` pulls it).

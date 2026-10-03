@@ -8,8 +8,15 @@ all candidates in one prompt, a score of 0-10 each (JSON schema enforced),
 then sorted by it. Pointwise scores in one call instead of "sort these":
 a small model scores reliably, it does not keep long orders straight.
 
-For now only the search in the Knowledge view uses it (a switch), to see
-on real documents whether it is worth the seconds it costs.
+A second way, also an experiment: rerank_decision asks Ollama's System One
+(the model of decision steps, VAF_DECISION_MODEL) one yes/no question per
+passage, "does it answer the question?", all in one call, and sorts by the
+probability of yes. No text is generated and the scores are the model's
+probabilities; `vaf knowledge eval --rerank --rerank-decision` compares
+both on the same questions.
+
+For now only the search in the Knowledge view uses them (a choice), to see
+on real documents whether they are worth the seconds they cost.
 """
 
 from __future__ import annotations
@@ -78,12 +85,19 @@ def excerpt(text: str, terms: list[str], size: int = PASSAGE_CHARS) -> str:
     return ("… " if best else "") + text[best:best + size] + (" …" if best + size < len(text) else "")
 
 
+def _passage(hit: dict[str, Any], terms: list[str]) -> tuple[str, str]:
+    """(where, text) of a candidate: its file and heading, and the part of it
+    with the question's words."""
+    text = excerpt(" ".join((hit.get("content") or "").split()), terms)
+    where = hit.get("file_path", "") + (f" › {hit['header_path']}" if hit.get("header_path") else "")
+    return where, text
+
+
 def _prompt(query: str, candidates: list[dict[str, Any]]) -> str:
     passages = []
     terms = query_terms(query)
     for number, hit in enumerate(candidates, start=1):
-        text = excerpt(" ".join((hit.get("content") or "").split()), terms)
-        where = hit.get("file_path", "") + (f" › {hit['header_path']}" if hit.get("header_path") else "")
+        where, text = _passage(hit, terms)
         passages.append(f"[{number}] ({where})\n{text}")
     return f"Question: {query}\n\nPassages:\n\n" + "\n\n".join(passages)
 
@@ -129,3 +143,40 @@ def parse_scores(content: str, count: int) -> dict[int, float]:
         if 1 <= number <= count and number not in scores:
             scores[number] = max(0.0, min(10.0, score))
     return scores
+
+
+def rerank_decision(query: str, candidates: list[dict[str, Any]], limit: int,
+                    model: str | None = None) -> list[dict[str, Any]]:
+    """Like rerank, with System One: one yes/no question per candidate ("does
+    this passage answer the question?") in one call, sorted by the
+    probability of yes. `rerank_score` is that probability on the same 0-10
+    scale (9.4 = 94 %), so the view shows both kinds alike."""
+    if not candidates:
+        return []
+    model = model or settings.DECISION_MODEL
+    terms = query_terms(query)
+    questions = {}
+    for number, hit in enumerate(candidates, start=1):
+        where, text = _passage(hit, terms)
+        questions[f"p{number}"] = {
+            "type": "noul",
+            "instructions": f"Does this passage answer the question? Passage from {where}:\n{text}",
+            "criteria": {"true": "It answers the question, or the answer is in it",
+                         "false": "It is about something else, or only mentions the words"},
+        }
+    started = time.monotonic()
+    response = ollama.systemone(model=model, state=f"Question: {query}", questions=questions)
+    answers = response.answers if hasattr(response, "answers") else response["answers"]
+    logger.info(f"Knowledge: reranked {len(candidates)} hits with {model} (System One) "
+                f"in {time.monotonic() - started:.1f} s.")
+    ranked = []
+    for rank, hit in enumerate(candidates, start=1):
+        answer = answers.get(f"p{rank}")
+        probability = getattr(answer, "noul", None) if answer is not None else None
+        if probability is None and isinstance(answer, dict):
+            probability = answer.get("noul")
+        score = round(float(probability) * 10, 1) if probability is not None else None
+        ranked.append({**hit, "rerank_score": score, "rank_before": rank})
+    ranked.sort(key=lambda hit: (-(hit["rerank_score"] if hit["rerank_score"] is not None else -1), hit["rank_before"]))
+    return ranked[:limit]
+

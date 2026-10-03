@@ -342,8 +342,10 @@ sure it is.
 3. ✅ `vaf setup` reports a server older than v0.35 and the decision model
    (optional, `--with-decisions`); the first start and the UI do not ask
    for it.
-4. The knowledge reranker as `score` questions instead of a chat call that
-   writes JSON; measured with `vaf knowledge eval --rerank`.
+4. ✅ (experiment) The knowledge reranker with System One: `rerank_decision`,
+   one yes/no question per candidate, sorted by the probability of yes;
+   a choice in the Knowledge search, `vaf knowledge eval --rerank-decision`
+   next to `--rerank`. Next: measure it on real questions.
 5. Answer evaluation for `vaf knowledge eval --answers` (`yes_no`: does
    the answer match the expected one?).
 6. Natural-language conditions for watch triggers (`when:` as a

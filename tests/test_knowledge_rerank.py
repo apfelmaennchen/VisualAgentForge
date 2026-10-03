@@ -73,6 +73,11 @@ def test_the_search_endpoint_reranks_on_request(monkeypatch):
     reranked = endpoint.search_knowledge(SearchRequest(query="q", limit=3, rerank=True), db=None)
     assert asked == [3, reranker.CANDIDATES]  # reranking reads 20 candidates, shows 3
     assert reranked[0].chunk_id == 100 + reranker.CANDIDATES and reranked[0].rerank_score == 7.0
+    monkeypatch.setattr(endpoint.reranker, "rerank_decision",
+                        lambda query, candidates, limit: [{**h, "rerank_score": 9.4, "rank_before": 2}
+                                                          for h in candidates[1:2]])
+    decided = endpoint.search_knowledge(SearchRequest(query="q", limit=3, rerank=True, rerank_with="decision"), db=None)
+    assert [(h.chunk_id, h.rerank_score) for h in decided] == [(102, 9.4)]
 
 
 def test_a_long_passage_shows_the_part_with_the_question_words(chat):
@@ -90,3 +95,33 @@ def test_a_long_passage_shows_the_part_with_the_question_words(chat):
     fake, calls = chat
     reranker.rerank("Wie viel kg Mondgestein und Bodenproben?", [{"chunk_id": 1, "content": content}], limit=1)
     assert "Bodenproben entnommen" in calls[0]["messages"][1]["content"]
+
+
+def test_rerank_decision_asks_system_one_once_per_search(monkeypatch):
+    """One System One call: the search question as state, a yes/no question
+    per passage (with the part that has the question's words), sorted by
+    the probability of yes on the 0-10 scale; a passage without an answer
+    keeps its place after the others."""
+    import ollama
+
+    calls = []
+
+    def systemone(model, state, questions, keep_alive=None):
+        calls.append({"model": model, "state": state, "questions": questions})
+        noul = {"p1": 0.12, "p2": 0.94, "p3": 0.55}
+        return ollama.SystemOneResponse(model=model, answers={
+            key: {"type": "noul", "noul": value} for key, value in noul.items()}, usage={"input_tokens": 1, "output_tokens": 0})
+
+    monkeypatch.setattr(reranker.ollama, "systemone", systemone)
+    candidates = hits(4)
+    candidates[1]["content"] = "x" * 1500 + " Außerdem wurden Bodenproben entnommen und 21,6 kg Gestein gesammelt."
+    ranked = reranker.rerank_decision("Wie viele Kilo Proben?", candidates, limit=4)
+    assert [(h["chunk_id"], h["rerank_score"], h["rank_before"]) for h in ranked] == [
+        (102, 9.4, 2), (103, 5.5, 3), (101, 1.2, 1), (104, None, 4)]
+    [call] = calls
+    assert call["model"] == settings.DECISION_MODEL and call["state"] == "Question: Wie viele Kilo Proben?"
+    assert set(call["questions"]) == {"p1", "p2", "p3", "p4"}
+    question = call["questions"]["p2"]
+    assert question["type"] == "noul" and "Bodenproben entnommen" in question["instructions"]
+    assert question["instructions"].startswith("Does this passage answer the question? Passage from apollo.pdf › Part 2")
+    assert reranker.rerank_decision("q", [], limit=3) == []

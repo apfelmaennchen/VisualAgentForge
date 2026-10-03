@@ -49,6 +49,7 @@ STATUS_HELP = {
     "missing": "Still in the index, but the file is gone; updating the index (🔍) removes it.",
 }
 LIMITS = {5: "5 hits", 10: "10 hits", 20: "20 hits"}
+RERANK_CHOICES = {"off": "No rerank", "model": "Rerank: model", "decision": "Rerank: decision"}
 POLL_RUNNING = 1.0
 POLL_IDLE = 10.0
 SNIPPET = 320
@@ -124,7 +125,7 @@ class KnowledgeUI:
         self.chunks_box: ui.column | None = None
         self.query_input: ui.input | None = None
         self.limit_select: ui.select | None = None
-        self.rerank_switch: ui.switch | None = None
+        self.rerank_select: ui.select | None = None
         self.search_info: ui.label | None = None
         self.timer: ui.timer | None = None
 
@@ -183,9 +184,13 @@ class KnowledgeUI:
                             self.limit_select = ui.select(LIMITS, value=5).props(
                                 "dense options-dense outlined"
                             ).classes("w-28")
-                            self.rerank_switch = ui.switch("Rerank").props("dense").classes("text-xs").tooltip(
-                                "Experimental: the chat model (VAF_RERANK_MODEL, else the default model) "
-                                "scores the best 20 candidates 0-10 and reorders them; costs seconds"
+                            self.rerank_select = ui.select(
+                                RERANK_CHOICES, value="off"
+                            ).props("dense options-dense outlined").classes("w-44 text-xs").tooltip(
+                                "Experimental, costs seconds. Rerank: model - the chat model (VAF_RERANK_MODEL, "
+                                "else the default model) scores the best 20 candidates 0-10. Rerank: decision - "
+                                "System One (VAF_DECISION_MODEL) answers 'does it answer the question?' per "
+                                "candidate; the score is the probability of yes (9.4 = 94 %)."
                             )
                             ui.button(icon="search", on_click=self.search).props("color=primary dense")
                         ui.label(
@@ -421,16 +426,19 @@ class KnowledgeUI:
         query = (self.query_input.value or "").strip() if self.query_input else ""
         if not query:
             return
-        rerank = bool(self.rerank_switch and self.rerank_switch.value)
+        mode = (self.rerank_select.value if self.rerank_select else None) or "off"
+        rerank = mode != "off"
         if self.search_info:
             self.search_info.set_text("Searching and reranking…" if rerank else "Searching…")
         started = time.monotonic()
         hits, err = await self.api_client.knowledge.search(
-            query, sub_path=self.folder or None, limit=int(self.limit_select.value or 5), rerank=rerank
+            query, sub_path=self.folder or None, limit=int(self.limit_select.value or 5), rerank=rerank,
+            rerank_with=mode if rerank else "model",
         )
         if self.search_info:
             took = f"{time.monotonic() - started:.1f} s"
-            self.search_info.set_text(f"{len(hits or [])} hits in {took}" + (" (reranked)" if rerank and not err else ""))
+            done = f" (reranked: {mode})" if rerank and not err else ""
+            self.search_info.set_text(f"{len(hits or [])} hits in {took}{done}")
         self.results_box.clear()
         with self.results_box:
             if err:

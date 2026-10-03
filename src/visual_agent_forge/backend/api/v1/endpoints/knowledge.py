@@ -99,7 +99,8 @@ def search_knowledge(req: SearchRequest, db: Session = Depends(get_db)) -> list[
             candidates = knowledge_service.search_hybrid(
                 db, query=req.query, sub_path=req.sub_path, limit=max(req.limit, reranker.CANDIDATES)
             )
-            rows = reranker.rerank(req.query, candidates, req.limit)
+            rerank = reranker.rerank_decision if req.rerank_with == "decision" else reranker.rerank
+            rows = rerank(req.query, candidates, req.limit)
         else:
             rows = knowledge_service.search_hybrid(db, query=req.query, sub_path=req.sub_path, limit=req.limit)
     except Exception as exc:  # typically: the embeddings model is not available

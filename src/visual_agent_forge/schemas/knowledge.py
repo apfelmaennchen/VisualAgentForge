@@ -106,7 +106,12 @@ class SearchRequest(BaseModel):
     sub_path: str | None = None
     limit: int = Field(default=5, ge=1, le=50)
     rerank: bool = Field(
-        default=False, description="Let the chat model reorder the best candidates (experimental, costs seconds)"
+        default=False, description="Let a model reorder the best candidates (experimental, costs seconds)"
+    )
+    rerank_with: Literal["model", "decision"] = Field(
+        default="model",
+        description="model: the chat model scores each passage 0-10 (VAF_RERANK_MODEL) · decision: System One "
+        "answers 'does it answer the question?' per passage (VAF_DECISION_MODEL)",
     )
 
 

@@ -128,6 +128,34 @@ def test_rerank_is_measured_on_request(project, capsys, monkeypatch):
     assert run["summaries"]["rerank"]["top1"] >= 1
 
 
+def test_both_rerankers_on_the_same_questions(project, capsys, monkeypatch):
+    """--rerank and --rerank-decision: two columns, the same candidates."""
+    import ollama
+
+    (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
+
+    def chat(**kwargs):
+        passages = kwargs["messages"][1]["content"].split("\n\n[")[1:]
+        scores = [{"id": i, "score": 5} for i in range(1, len(passages) + 1)]
+        return {"message": {"content": json.dumps({"scores": scores})}}
+
+    def systemone(model, state, questions, keep_alive=None):
+        return ollama.SystemOneResponse(model=model, answers={
+            key: {"type": "noul", "noul": 0.9 if "21,6" in q["instructions"] else 0.1}
+            for key, q in questions.items()}, usage={"input_tokens": 1, "output_tokens": 0})
+
+    monkeypatch.setattr(reranker.ollama, "chat", chat)
+    monkeypatch.setattr(reranker.ollama, "systemone", systemone)
+    capsys.readouterr()
+    assert cli.main(["knowledge", "eval", "--rerank", "--rerank-decision", "--no-save"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "rerank_decision" in out and f"rerank_decision {settings.DECISION_MODEL}" in out
+    assert cli.main(["knowledge", "eval", "--rerank-decision", "--json", "--no-save"]) == cli.EXIT_OK
+    run = json.loads(capsys.readouterr().out)
+    assert run["results"][0]["rerank_decision"] == 1 and "rerank" not in run["summaries"]
+    assert run["setup"]["rerank_decision_model"] == settings.DECISION_MODEL
+
+
 def test_a_failing_question_does_not_stop_the_others(project, capsys, monkeypatch):
     (project / settings.KNOWLEDGE_EVAL_FILE).write_text(QUESTIONS, encoding="utf-8")
     real = embeddings.embed

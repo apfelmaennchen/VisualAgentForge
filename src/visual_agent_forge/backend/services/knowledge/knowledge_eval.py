@@ -13,7 +13,9 @@ Per question:
   side), with the question's alternatives if it has some;
 - meaning / keywords: its place on each side alone (does the vector find
   it, does the full text?);
-- rerank (optional, a model call per question): its place after reranking;
+- rerank (optional, a model call per question): its place after reranking
+  by the chat model; rerank_decision (optional): after reranking by System
+  One (the decision model, one yes/no question per candidate);
 - in index: whether the expected passage is in any chunk at all (if not,
   the document was converted or chunked badly, not searched badly).
 
@@ -55,7 +57,8 @@ TOP = 5  # "found": among the first TOP hits, what an agent usually reads
 
 EXAMPLE = """\
 # Questions with a known answer, to measure the knowledge search:
-#   vaf knowledge eval            (add --rerank to measure reranking too)
+#   vaf knowledge eval            (add --rerank and/or --rerank-decision to
+#                                  measure reranking too)
 #
 # question:     asked as a person would ask it
 # expect:       a few words of the answer as they are in the document; the
@@ -93,6 +96,7 @@ class QuestionResult:
     meaning: int | None = None
     keywords: int | None = None
     rerank: int | None = None
+    rerank_decision: int | None = None
     found_in: str | None = None  # the right chunk's file and heading
     error: str | None = None
     # Pieces of `expect` in no chunk, each with the chunk text closest to it
@@ -248,7 +252,7 @@ def closest(db: Session, piece: str, file: str | None) -> str | None:
     return ("…" if start else "") + best[start:start + 160] + ("…" if start + 160 < len(best) else "")
 
 
-def setup(db: Session, rerank_model: str | None) -> dict[str, Any]:
+def setup(db: Session, rerank_model: str | None, rerank_decision_model: str | None = None) -> dict[str, Any]:
     """What the run measured: the index and the settings that shape it."""
     record = db.get(KnowledgeIndex, 1)
     chunks, chars = db.query(func.count(ChunkModel.id), func.avg(func.length(ChunkModel.content))).one()
@@ -259,10 +263,12 @@ def setup(db: Session, rerank_model: str | None) -> dict[str, Any]:
         "avg_chunk_chars": round(chars or 0),
         "chunk_tokens_setting": f"{settings.DEFAULT_CHUNK_TOKENS}/{settings.DEFAULT_CHUNK_MAX_TOKENS}",
         "rerank_model": rerank_model,
+        **({"rerank_decision_model": rerank_decision_model} if rerank_decision_model else {}),
     }
 
 
-def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False) -> QuestionResult:
+def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False,
+                      rerank_decision: bool = False) -> QuestionResult:
     missing = missing_pieces(db, question)
     result = QuestionResult(question=question.question, expect=question.expect, file=question.file,
                             in_index=not missing, missing=missing)
@@ -281,9 +287,14 @@ def evaluate_question(db: Session, question: EvalQuestion, rerank: bool = False)
     hit = hit or next((row for row in sides if any(contains(row, p, question.file) for p in pieces(question))), None)
     if hit:
         result.found_in = hit["file_path"] + (f" › {hit['header_path']}" if hit.get("header_path") else "")
-    if rerank:
+    if rerank or rerank_decision:
+        # The same candidates for both, as the Knowledge view hands them over
         candidates = knowledge_service.search_hybrid(db, question.question, limit=reranker.CANDIDATES, embedding=vector)
-        result.rerank, _ = place(reranker.rerank(question.question, candidates, len(candidates)), question)
+        if rerank:
+            result.rerank, _ = place(reranker.rerank(question.question, candidates, len(candidates)), question)
+        if rerank_decision:
+            result.rerank_decision, _ = place(
+                reranker.rerank_decision(question.question, candidates, len(candidates)), question)
     return result
 
 
@@ -302,21 +313,23 @@ def summarize(results: list[QuestionResult], key: str) -> Summary:
 
 
 def run(project: ProjectContext, db: Session, rerank: bool = False,
-        progress: Callable[[int, int, str], None] | None = None) -> EvalRun:
+        progress: Callable[[int, int, str], None] | None = None, rerank_decision: bool = False) -> EvalRun:
     questions = load_questions(project)
     if vector_index.is_empty(db):
         raise EvalFileError("The knowledge index is empty: index the knowledge folder first.")
     evaluation = EvalRun(started_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                         setup=setup(db, settings.rerank_model if rerank else None))
+                         setup=setup(db, settings.rerank_model if rerank else None,
+                                     settings.DECISION_MODEL if rerank_decision else None))
     for number, question in enumerate(questions):
         if progress:
             progress(number, len(questions), question.question)
         try:
-            evaluation.results.append(evaluate_question(db, question, rerank))
+            evaluation.results.append(evaluate_question(db, question, rerank, rerank_decision))
         except Exception as err:  # e.g. the model is not running: the other questions still count
             evaluation.results.append(QuestionResult(question.question, question.expect, question.file,
                                                      in_index=False, error=str(err)))
-    keys = ["search", "meaning", "keywords"] + (["rerank"] if rerank else [])
+    keys = (["search", "meaning", "keywords"] + (["rerank"] if rerank else [])
+            + (["rerank_decision"] if rerank_decision else []))
     evaluation.summaries = {key: summarize(evaluation.results, key) for key in keys}
     return evaluation
 

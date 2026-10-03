@@ -569,6 +569,12 @@ System One model: this is its first real test.
       (optional, experimental)`. With another `VAF_DECISION_MODEL` that is
       not pulled: `·` and nothing is asked; `vaf setup --with-decisions`
       pulls it. The first start of a new installation does not ask for it.
+- [ ] Knowledge › Search, *Rerank: decision*: a search with nimble loaded
+      reorders the hits, scores like "rerank 9.4/10" (the probability of
+      yes); the line above says "(reranked: decision)" and how long it took.
+- [ ] `vaf knowledge eval --rerank --rerank-decision`: both columns; which
+      reranker brings the right chunk to the top more often (top 1, MRR),
+      and how many seconds each costs?
 - [ ] Wrong model (`model: nimbel`): the run fails with
       "`ollama pull nimbel`" in the message. With an older Ollama server:
       the message says v0.35 or later is needed.

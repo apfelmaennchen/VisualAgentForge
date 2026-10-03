@@ -71,12 +71,20 @@ like everything else (large binaries may belong into `.gitignore`).
    *meaning* (embeddings) and by *keywords* (full text). A hit found only by
    keywords, or only by meaning, tells you what to change — a better
    question, a narrower folder, or a document with clearer headings.
-   **Rerank** (experimental) lets the chat model (`VAF_RERANK_MODEL`, else
-   the default model) score the best 20 candidates 0–10 and reorder them
-   (of a long chunk it reads the part with most of the question's words);
-   each hit then shows its score and its place before ("was #7"), and the
-   line above the hits how long it took. Compare the same question with
-   and without it; the agents' `knowledge_search` does not rerank (yet).
+   **Rerank** (experimental) reorders the best 20 candidates; each hit
+   then shows its score and its place before ("was #7"), and the line
+   above the hits how long it took. Two ways to choose from:
+   - *Rerank: model*: the chat model (`VAF_RERANK_MODEL`, else the default
+     model) scores each candidate 0–10 (of a long chunk it reads the part
+     with most of the question's words).
+   - *Rerank: decision*: System One, the model of
+     [decision steps](flows.md#decisions-decision) (`VAF_DECISION_MODEL`),
+     answers "does this passage answer the question?" per candidate in one
+     call; the score is the probability of yes (9.4 = 94 %).
+
+   Compare the same question both ways and without; `vaf knowledge eval
+   --rerank --rerank-decision` measures both on your questions. The
+   agents' `knowledge_search` does not rerank (yet).
 
 A flow can start for every document once it is indexed (summarize it,
 sort it into a register): a [knowledge trigger](flows.md#triggers-flows-that-start-themselves).
@@ -215,8 +223,8 @@ model or reranking are compared on numbers.
    chunk size does not cut it in two. 20–30 real questions over several
    documents tell more than many easy ones; the interesting ones use other
    words than the text ("Kilo Proben" for "kg Gestein").
-2. `vaf knowledge eval` (with `--rerank` also the reranking, a model call
-   per question) prints per question:
+2. `vaf knowledge eval` (with `--rerank` / `--rerank-decision` also the
+   reranking by the chat model / by System One, a model call per question) prints per question:
 
    ```
         search  meaning keywords  question

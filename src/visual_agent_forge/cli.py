@@ -13,7 +13,7 @@ mode), so CLI runs show up in the UI's run history.
                               [--inputs-file f.json] [--skip-checks] [--json]
     vaf flow runs      [<flow>] [--project P] [--status failed] [--limit 20]
     vaf knowledge reindex [--project P] [--folder F] [--force]
-    vaf knowledge eval    [--project P] [--rerank] [--json] [--no-save] [--init]
+    vaf knowledge eval    [--project P] [--rerank] [--rerank-decision] [--json] [--no-save] [--init]
     vaf setup          [--yes] [--with-vision] [--with-decisions] [--models]
     vaf tools          [<tool>] [--markdown]
 
@@ -678,6 +678,8 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate = with_project(knowledge.add_parser(
         "eval", help=f"measure the search with the questions of {settings.KNOWLEDGE_EVAL_FILE}"))
     evaluate.add_argument("--rerank", action="store_true", help="also measure reranking (a model call per question)")
+    evaluate.add_argument("--rerank-decision", action="store_true",
+                          help="also measure reranking with System One (VAF_DECISION_MODEL; a call per question)")
     evaluate.add_argument("--json", action="store_true", help="the results as JSON")
     evaluate.add_argument("--no-save", action="store_true", help="do not keep this run for comparison")
     evaluate.add_argument("--init", action="store_true", help=f"create {settings.KNOWLEDGE_EVAL_FILE} with an example")
@@ -696,21 +698,24 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
     print(f"{settings.KNOWLEDGE_EVAL_FILE}: {len(evaluation.results)} questions · {setup['embeddings_model']} · "
           f"{setup['files']} files, {setup['chunks']} chunks (Ø {setup['avg_chunk_chars']} characters) · "
           f"chunk setting {setup['chunk_tokens_setting']}"
-          + (f" · rerank {setup['rerank_model']}" if setup.get("rerank_model") else ""))
+          + (f" · rerank {setup['rerank_model']}" if setup.get("rerank_model") else "")
+          + (f" · rerank_decision {setup['rerank_decision_model']}" if setup.get("rerank_decision_model") else ""))
     keys = list(evaluation.summaries)
-    print("\n  " + "".join(f"{key:>9}" for key in keys) + "  question")
+    widths = {key: max(9, len(key) + 2) for key in keys}
+    print("\n  " + "".join(f"{key:>{widths[key]}}" for key in keys) + "  question")
     for result in evaluation.results:
         if result.error:
-            print("  " + "".join(f"{'!':>9}" for _ in keys) + f"  {result.question}\n      error: {result.error}")
+            print("  " + "".join(f"{'!':>{widths[key]}}" for key in keys) + f"  {result.question}\n      error: {result.error}")
             continue
-        print("  " + "".join(f"{_place(getattr(result, key)):>9}" for key in keys) + f"  {result.question}")
+        print("  " + "".join(f"{_place(getattr(result, key)):>{widths[key]}}" for key in keys) + f"  {result.question}")
         for piece, near in (result.missing or {}).items():
             print(f"      ✘ \"{piece}\" is in no chunk" + (f" of {result.file}" if result.file else "")
                   + (f"; closest: \"{near}\"" if near else "; no chunk has its words"))
-    print(f"\n  {'':10}{'top 1':>8}{'top ' + str(knowledge_eval.TOP):>8}{'MRR':>7}{'not found':>11}")
+    label = max(10, *(len(key) + 1 for key in keys))
+    print(f"\n  {'':{label}}{'top 1':>8}{'top ' + str(knowledge_eval.TOP):>8}{'MRR':>7}{'not found':>11}")
     for key, summary in evaluation.summaries.items():
         n = summary.questions
-        print(f"  {key:10}{f'{summary.top1}/{n}':>8}{f'{summary.top5}/{n}':>8}{summary.mrr:>7.2f}{summary.missing:>11}")
+        print(f"  {key:{label}}{f'{summary.top1}/{n}':>8}{f'{summary.top5}/{n}':>8}{summary.mrr:>7.2f}{summary.missing:>11}")
     print("  (places: search = hybrid search as in the Knowledge view; meaning / keywords = each side alone; "
           "– = not among the first " f"{knowledge_eval.SEARCH_DEPTH} / {knowledge_eval.SIDE_DEPTH})")
     skipped = sum(not r.in_index and not r.error for r in evaluation.results)
@@ -723,10 +728,9 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
         if old:
             print(f"\nCompared with the run of {before.get('started_at')}: search top {knowledge_eval.TOP} "
                   f"{old['top5']} → {new.top5}, top 1 {old['top1']} → {new.top1}, MRR {old['mrr']:.2f} → {new.mrr:.2f}")
-            changed = (before.get("setup") or {}) != evaluation.setup
-            if changed:
-                diff = {k: (before["setup"].get(k), v) for k, v in evaluation.setup.items()
-                        if before["setup"].get(k) != v}
+            old_setup = before.get("setup") or {}
+            diff = {k: (old_setup.get(k), v) for k, v in evaluation.setup.items() if old_setup.get(k) != v}
+            if diff:
                 print("  setup changed: " + ", ".join(f"{k} {a} → {b}" for k, (a, b) in diff.items()))
         for question, then, now in knowledge_eval.changes(evaluation, before):
             print(f"  {_place(then):>3} → {_place(now):<3} {question}")
@@ -751,7 +755,8 @@ async def cmd_knowledge_eval(args) -> int:
 
     try:
         evaluation = await asyncio.to_thread(
-            with_knowledge, project, lambda db: knowledge_eval.run(project, db, rerank=args.rerank, progress=progress))
+            with_knowledge, project, lambda db: knowledge_eval.run(project, db, rerank=args.rerank, progress=progress,
+                                                          rerank_decision=args.rerank_decision))
     except knowledge_eval.EvalFileError as err:
         print(f"✘ {err}", file=sys.stderr)
         return EXIT_FAILED

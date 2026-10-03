@@ -96,7 +96,8 @@ $ echo $?
 | `--folder` | `knowledge reindex` | Only this sub-folder of `knowledge/` |
 | `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
 | `--init` | `knowledge eval` | Create `knowledge_eval.yaml` with an example question |
-| `--rerank` | `knowledge eval` | Also measure reranking (a call of the reranking model per question) |
+| `--rerank` | `knowledge eval` | Also measure reranking by the chat model (a call of `VAF_RERANK_MODEL` per question) |
+| `--rerank-decision` | `knowledge eval` | Also measure reranking by System One (`VAF_DECISION_MODEL`, a call per question); with `--rerank` both on the same candidates |
 | `--json`, `--no-save` | `knowledge eval` | The results as JSON; do not keep this run for the next comparison |
 | `--session`, `-s`, `--job` | `tool-calls` | Only the calls of this session (with its sub-sessions) or job |
 | `--limit`, `--results`, `--json` | `tool-calls` | Newest N calls (default 50); also show results of successful calls; as JSON |
