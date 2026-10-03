@@ -23,7 +23,7 @@ from visual_agent_forge.schemas.flows import FlowConfig
 STEP_TYPES = ["agent", "tool", "script", "flow", "loop", "condition", "decision", "hitl"]
 DECISION_TYPES = ["choice", "yes_no", "score"]
 # What a decision answer holds, per question type (see decision_handler)
-DECISION_FIELDS = {"choice": ["choice", "confidence"], "yes_no": ["yes", "probability"],
+DECISION_FIELDS = {"choice": ["choice", "probability", "confidence"], "yes_no": ["yes", "probability"],
                    "score": ["score", "level", "confidence"]}
 
 # Container steps and the keys of their nested step lists. Loop bodies are

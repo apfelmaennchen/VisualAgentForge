@@ -10,15 +10,19 @@ wrote about them.
 Three kinds of question (the flow file's names; System One calls yes_no
 'noul'), and the result per question:
 
-- choice: {"choice": "billing", "confidence": 0.93, "probabilities": {...}}
+- choice: {"choice": "billing", "probability": 0.94, "confidence": 0.83,
+           "probabilities": {"billing": 0.94, "support": 0.06, ...}}
 - yes_no: {"yes": true, "probability": 0.87}  (probability of yes)
-- score:  {"score": 2.4, "level": "<the description it is closest to>",
-           "confidence": 0.71, "probabilities": {...}}
+- score:  {"score": 0.93, "level": "annoyed", "confidence": 0.82,
+           "probabilities": {"angry": 0.07, "annoyed": 0.93, ...}}
+  (the level nearest to the score; probabilities by level, not by number)
 
 A condition step then routes on it, and can ask how sure it is:
 `steps.triage.team.choice == 'billing' and steps.triage.team.confidence > 0.7`.
-Confidence measures how concentrated the probabilities are, not whether
-the answer is right.
+`probability` is the chosen option's own probability; `confidence` is
+stricter, it measures how concentrated all probabilities are (0.94 for
+billing gave a confidence of 0.83). Neither says whether the answer is
+right.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -71,11 +75,27 @@ def result_of(question: DecisionQuestion, answer: Any) -> dict[str, Any]:
     probabilities = {str(k): round(float(v), 4) for k, v in (get("probabilities") or {}).items()}
     confidence = round(float(get("confidence", 0.0)), 4)
     if question.type == "choice":
-        return {"choice": get("choice"), "confidence": confidence, "probabilities": probabilities}
+        choice = get("choice")
+        return {"choice": choice, "probability": probabilities.get(str(choice), 0.0), "confidence": confidence,
+                "probabilities": probabilities}
     score = float(get("score", 0.0))
     levels = list(question.criteria or [])
     level = levels[min(max(round(score), 0), len(levels) - 1)] if levels else None
-    return {"score": round(score, 3), "level": level, "confidence": confidence, "probabilities": probabilities}
+    return {"score": round(score, 3), "level": level, "confidence": confidence,
+            "probabilities": by_level(probabilities, levels)}
+
+
+def by_level(probabilities: dict[str, float], levels: list[str]) -> dict[str, float]:
+    """System One numbers a score's levels ('0', '1', ...): named by their
+    descriptions, as the flow file wrote them. Numbers stay where a name
+    would be ambiguous (two levels described alike) or is unknown."""
+    if len(set(levels)) != len(levels):
+        return probabilities
+    named = {}
+    for key, value in probabilities.items():
+        index = int(key) if key.isdigit() else -1
+        named[levels[index] if 0 <= index < len(levels) else key] = value
+    return named
 
 
 def explain(error: Exception, model: str) -> str:

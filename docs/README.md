@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- Decision answers: `choice` also has `probability` (the chosen option's
+  own probability, next to the stricter `confidence`); a `score`'s
+  probabilities are named by level (`annoyed: 0.93`), not numbered.
 - New example flow *Triage a message* (`triage_message`): a decision step
   sorts a message (team, urgent, mood) and routes it when sure, asks you
   when not. Decision criteria `yes:` / `no:` work as written in YAML.

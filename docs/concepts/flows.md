@@ -74,7 +74,7 @@ file in any editor — it's the same file.
 | `flow` | Runs another flow of the project (a sub-flow) as one step | The sub-flow's `output`, or its last result |
 | `loop` | Runs its `steps` (or a sub-flow) for every item of a list | A list of the iteration results (`output_mode: last_only`: only the last) |
 | `condition` | Runs `then` or `else` depending on an expression | The result of the branch that ran |
-| `decision` | Answers `questions` about a `state` with probabilities, in one fast call without generated text ([below](#decisions-decision)) | Per question its answer: `choice`/`confidence`, `yes`/`probability`, or `score`/`level` |
+| `decision` | Answers `questions` about a `state` with probabilities, in one fast call without generated text ([below](#decisions-decision)) | Per question its answer: `choice`/`probability`/`confidence`, `yes`/`probability`, or `score`/`level` |
 | `hitl` | Waits for a person: shows `message` and `show`, asks the `form` | A dict of the answered fields |
 
 ### Fields
@@ -344,12 +344,17 @@ The result has one answer per question:
 
 | Kind | Answer |
 |---|---|
-| `choice` | `{choice: technical, confidence: 0.91, probabilities: {technical: 0.95, billing: 0.05}}` |
-| `yes_no` | `{yes: true, probability: 0.83}` (the probability of yes) |
-| `score` | `{score: 1.6, level: everyone, confidence: 0.5, probabilities: {...}}` (zero-based, may be fractional; `level` is the nearest description) |
+| `choice` | `{choice: billing, probability: 0.94, confidence: 0.83, probabilities: {billing: 0.94, support: 0.06, …}}` |
+| `yes_no` | `{yes: true, probability: 0.96}` (the probability of yes) |
+| `score` | `{score: 0.93, level: annoyed, confidence: 0.82, probabilities: {angry: 0.07, annoyed: 0.93, …}}` (zero-based, may be fractional; `level` is the nearest level; probabilities by level) |
 
-- `confidence` says how concentrated the probabilities are, not whether
-  the answer is right: a confident wrong answer is possible. Try a new
+(Real answers of `nimble` for the double-charge message of *Triage a
+message*; the decision step took 6.5 s including loading the model.)
+
+- Two thresholds to route on: `probability` is the chosen option's own
+  probability, `confidence` is stricter, it measures how concentrated all
+  probabilities are (0.94 for billing gave a confidence of 0.83). Neither
+  says whether the answer is right: a confident wrong answer is possible. Try a new
   decision on real cases before it acts on its own, and keep a review step
   for the unsure ones.
 - Why not an agent step that writes a category? A decision is faster (no

@@ -511,14 +511,18 @@ Needs Ollama v0.35+ and `ollama pull nimble` (or set `VAF_DECISION_MODEL`).
 The step was built from the `ollama` package's types and README, without a
 System One model: this is its first real test.
 
-- [ ] The example flow **Triage a message** (`triage_message`; new projects
+- [x] The example flow **Triage a message** (`triage_message`; new projects
       have it, older ones copy it from
       `src/visual_agent_forge/templates/project_template/flows/`): run it
       with its default message (a double charge): it routes to *billing*
       without asking if the confidence is above 0.75; the result line
-      names team, urgency and mood. Then a vague message ("Something is
-      wrong with my account"): the review asks you, the model's guess
-      pre-selected. Try German messages too.
+      names team, urgency and mood. (2026-10-03 with `nimble`: billing
+      94 %, confidence 0.83, urgent 96 %, mood *annoyed* 93 %.)
+- [ ] The same run after the update of 2026-10-03: `team` also has
+      `probability` (0.94), `mood.probabilities` are named by level
+      (`annoyed: 0.93`), not numbered.
+- [ ] A vague message ("Something is wrong with my account"): the review
+      asks you, the model's guess pre-selected. Try German messages too.
 - [ ] Put the demo flow below into `flows/triage_demo.md`. Run it with
       the default ticket text: step *triage* completes, the result (right
       panel) has `team` with `choice`, `confidence`, `probabilities` and
@@ -527,8 +531,10 @@ System One model: this is its first real test.
 - [ ] Run it with a vague ticket ("Irgendwas stimmt mit meinem Konto
       nicht"): lower confidence, the `else` branch (review step) waits for
       you.
-- [ ] How long does the decision step take (step duration in the run view)?
-      Compare with an agent step that classifies the same text.
+- [x] How long does the decision step take (step duration in the run view)?
+      6.5 s with loading the model (2026-10-03). Still to compare: an
+      agent step that classifies the same text; a second run (model
+      loaded).
 - [ ] Are the probabilities plausible for German text? Try 5-10 tickets;
       note where it is confidently wrong.
 - [ ] Add a `score` question in the editor (*Add score*): levels one per

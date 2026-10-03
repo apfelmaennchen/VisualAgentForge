@@ -75,10 +75,11 @@ def test_answers_with_probabilities_and_a_condition_routes_on_them(project, monk
     state = run(project, TRIAGE, ROUTE, inputs={"ticket": "Checkout returns 500 since 9am"})
     assert state.status is FlowRunStatus.COMPLETED, state.error
     assert state.results["triage"] == {
-        "team": {"choice": "technical", "confidence": 0.9, "probabilities": {"technical": 0.95, "billing": 0.05}},
+        "team": {"choice": "technical", "probability": 0.95, "confidence": 0.9,
+                 "probabilities": {"technical": 0.95, "billing": 0.05}},
         "urgent": {"yes": True, "probability": 0.81},
         "impact": {"score": 1.6, "level": "everyone", "confidence": 0.5,
-                   "probabilities": {"0": 0.1, "1": 0.2, "2": 0.7}},
+                   "probabilities": {"one person": 0.1, "a team": 0.2, "everyone": 0.7}},
     }
     assert state.results["route"] == "Result: 2"  # sure enough: the 'then' branch (1 + 1)
 
@@ -172,6 +173,7 @@ def test_the_editor_writes_valid_questions():
     doc.append(["steps"], {"id": "next", "type": "script", "script": "s"})
     refs = [expr for _, expr in editor.available_references(doc, (2,))]
     assert "{{ steps.triage.team.choice }}" in refs and "{{ steps.triage.urgent.probability }}" in refs
+    assert "{{ steps.triage.team.probability }}" in refs
     assert "{{ steps.triage.impact.level }}" in refs
     assert not editor.validate_flow(doc, "x").count
 
@@ -186,3 +188,29 @@ def test_yaml_yes_and_no_keys_stay_words():
     choice = DecisionQuestion.model_validate(yaml.safe_load(
         "type: choice\ninstructions: Agree?\ncriteria: {yes: Agrees, no: Does not, maybe: Unsure}\n"))
     assert list(choice.criteria) == ["yes", "no", "maybe"]
+
+
+def test_a_real_answer_of_nimble():
+    """The answers System One gave for the double-charge message of
+    'Triage a message' (2026-10-03), as the step result shows them."""
+    team = DecisionQuestion(type="choice", instructions="Which team?",
+                            criteria={"billing": "Payments", "support": "Problems", "sales": "Offers", "other": "Else"})
+    mood = DecisionQuestion(type="score", instructions="Mood?", criteria=["angry", "annoyed", "neutral", "pleased"])
+    answers = ollama.SystemOneResponse(model="nimble", answers={
+        "team": {"type": "choice", "choice": "billing", "confidence": 0.8346,
+                 "probabilities": {"billing": 0.9407, "support": 0.0586, "sales": 0.0002, "other": 0.0004}},
+        "mood": {"type": "score", "score": 0.934, "confidence": 0.8181,
+                 "legend": {"0": "angry", "1": "annoyed", "2": "neutral", "3": "pleased"},
+                 "probabilities": {"0": 0.0672, "1": 0.9322, "2": 0.0004, "3": 0.0002}},
+    }, usage={"input_tokens": 120, "output_tokens": 1}).answers
+    assert decision_handler.result_of(team, answers["team"]) == {
+        "choice": "billing", "probability": 0.9407, "confidence": 0.8346,
+        "probabilities": {"billing": 0.9407, "support": 0.0586, "sales": 0.0002, "other": 0.0004}}
+    assert decision_handler.result_of(mood, answers["mood"]) == {
+        "score": 0.934, "level": "annoyed", "confidence": 0.8181,
+        "probabilities": {"angry": 0.0672, "annoyed": 0.9322, "neutral": 0.0004, "pleased": 0.0002}}
+
+
+def test_score_probabilities_keep_numbers_where_names_would_be_ambiguous():
+    assert decision_handler.by_level({"0": 0.4, "1": 0.6}, ["ok", "ok"]) == {"0": 0.4, "1": 0.6}
+    assert decision_handler.by_level({"0": 0.4, "7": 0.6}, ["low", "high"]) == {"low": 0.4, "7": 0.6}
