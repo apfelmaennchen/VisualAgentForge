@@ -236,7 +236,7 @@ def test_a_changed_chunk_setting_is_seen_by_the_update_and_the_eval(project, cap
 
     assert cli.main(["knowledge", "eval", "--no-save"]) == cli.EXIT_OK
     out = capsys.readouterr().out
-    assert "chunk setting 260/320, overlap 80, cleanup" in out and "⚠ The index was not made" in out
+    assert "chunk setting 260/320, overlap 0, cleanup" in out and "⚠ The index was not made" in out
 
     assert cli.main(["knowledge", "reindex"]) == cli.EXIT_OK  # no --force needed
     assert "2 indexed, 0 unchanged" in capsys.readouterr().out

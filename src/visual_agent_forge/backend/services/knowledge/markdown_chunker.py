@@ -5,11 +5,10 @@ Splits the Markdown of a knowledge file into chunks of about
 `target_tokens` (never more than `hard_max_tokens`) along its structure:
 headings start a new chunk and give the following chunks their path
 ("Contract > Payment"), tables, code blocks and lists stay whole when they
-fit. Where a chunk ends only because it is full, the next one starts
-with the last sentences of it (up to `overlap_tokens`): a passage cut off
-from the paragraph before it keeps its context, which matters most in
-documents without headings, cut by length alone. At a heading there is no
-overlap: a new section is a new topic.
+fit. With `overlap_tokens` (off by default: it made the search worse,
+see config.py), a chunk that ends only because it is full hands its last
+sentences to the next; at a heading there is no overlap, a new section is
+a new topic.
 
 Sizes are estimated from the length (CHARS_PER_TOKEN), not counted with
 the embeddings model's tokenizer: that would be a download from Hugging

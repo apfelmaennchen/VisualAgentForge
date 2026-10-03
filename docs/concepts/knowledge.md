@@ -163,13 +163,12 @@ name them).
   one topic per vector, so a fact is also found by meaning) and keeps the
   heading path of each piece ("Contract › Payment"). A table too large
   for one chunk is split into pieces that each repeat its header row.
-  Where a chunk ends only because it is full (not at a heading), the next
-  one starts with the last sentences of it (up to
-  `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS`, 80, at most a third of a chunk): a
-  fact at the start of a chunk keeps the sentences before it. This matters
-  most in documents without headings (web pages saved as Markdown often
-  lose them), which are cut by length alone. It costs a few more chunks
-  (the Wikipedia test set: 120 → 132).
+  Chunks do not overlap: `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS` (default 0)
+  lets a chunk that ends only because it is full hand its last sentences
+  to the next, but on the Wikipedia test set (no headings) 80 tokens made
+  23 % more chunks and the search worse (26 → 23 of 28 in the top 5): the
+  repeated sentences crowd out the answer. Headings help more: add web
+  pages with the globe icon, which keeps them.
   Sizes are estimated from the text length (about 4 characters per
   token), not counted with a tokenizer: that would be a download from
   Hugging Face, and indexing needs no network, only Ollama. The chunks

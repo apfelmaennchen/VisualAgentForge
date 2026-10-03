@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- Chunk overlap is off again (`VAF_DEFAULT_CHUNK_OVERLAP_TOKENS=0`):
+  measured on the Raumfahrt set it made 23 % more chunks and the search
+  worse (top 5: 26 → 23 of 28). The next **Update index** takes the files
+  cut with overlap again.
 - Every indexed file records how it was cut (chunk setting, cleanup): after
   a change of the setting or an update of VAF's cleanup the files show as
   *changed* and the next **Update index** takes them again, no rebuild

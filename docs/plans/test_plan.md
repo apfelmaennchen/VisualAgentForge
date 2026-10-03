@@ -496,8 +496,11 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       takes them all once, then they are *indexed*. `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS=0`
       and a restart: all *changed* again; the eval before updating warns
       "The index was not made with the current chunk setting".
-- [ ] (2026-10-03) Chunk overlap (first run 2026-10-03 measured nothing: the
-      index had not been rebuilt, still 553 chunks): update the index, then the Raumfahrt set
+- [x] (2026-10-03) Chunk overlap 80 on the Raumfahrt set: 553 → 681
+      chunks, search top 5 26 → 23 and MRR 0.74 → 0.71, "Wie viele Kilo
+      Proben" out of the top 20, rerank unchanged (23/28 on place 1).
+      Switched off again (default 0). (The first run measured nothing: the
+      index had not been rebuilt.) Earlier plan: update the index, then the Raumfahrt set
       again (`--rerank`). Before (no overlap, 553 chunks): search 18/28 on
       place 1, 26/28 in the top 5, meaning 13/28; "Wie viele Kilo Proben"
       search 5 / meaning 17, "Wer betrat als zweiter Mensch" search 4.

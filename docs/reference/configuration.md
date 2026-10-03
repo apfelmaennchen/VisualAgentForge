@@ -56,9 +56,9 @@ Override any of them with `VAF_<NAME>`:
 | `VAF_ACCESS_LOG` | `false` | `true`: one console line per HTTP request (uvicorn's access log), e.g. to follow other apps using the API. Requests with a wrong or missing API key are always logged as warnings; the secret part of webhook URLs is shown as `***` |
 
 Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS` 260,
-`VAF_DEFAULT_CHUNK_MAX_TOKENS` 320, `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS` 80:
-the end of a full chunk repeated at the start of the next, `0` switches it
-off; after a change the next index update takes the files again, they
+`VAF_DEFAULT_CHUNK_MAX_TOKENS` 320, `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS` 0:
+tokens of a full chunk repeated at the start of the next, off since it made
+the search worse in our measurement; after a change the next index update takes the files again, they
 show as *changed*) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
 
 ### Model aliases
