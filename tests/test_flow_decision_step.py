@@ -77,7 +77,7 @@ def test_answers_with_probabilities_and_a_condition_routes_on_them(project, monk
     assert state.results["triage"] == {
         "team": {"choice": "technical", "probability": 0.95, "confidence": 0.9,
                  "probabilities": {"technical": 0.95, "billing": 0.05}},
-        "urgent": {"yes": True, "probability": 0.81},
+        "urgent": {"yes": True, "probability": 0.81, "confidence": 0.2985},
         "impact": {"score": 1.6, "level": "everyone", "confidence": 0.5,
                    "probabilities": {"one person": 0.1, "a team": 0.2, "everyone": 0.7}},
     }
@@ -173,7 +173,7 @@ def test_the_editor_writes_valid_questions():
     doc.append(["steps"], {"id": "next", "type": "script", "script": "s"})
     refs = [expr for _, expr in editor.available_references(doc, (2,))]
     assert "{{ steps.triage.team.choice }}" in refs and "{{ steps.triage.urgent.probability }}" in refs
-    assert "{{ steps.triage.team.probability }}" in refs
+    assert "{{ steps.triage.team.probability }}" in refs and "{{ steps.triage.urgent.confidence }}" in refs
     assert "{{ steps.triage.impact.level }}" in refs
     assert not editor.validate_flow(doc, "x").count
 
@@ -214,3 +214,16 @@ def test_a_real_answer_of_nimble():
 def test_score_probabilities_keep_numbers_where_names_would_be_ambiguous():
     assert decision_handler.by_level({"0": 0.4, "1": 0.6}, ["ok", "ok"]) == {"0": 0.4, "1": 0.6}
     assert decision_handler.by_level({"0": 0.4, "7": 0.6}, ["low", "high"]) == {"low": 0.4, "7": 0.6}
+
+
+def test_confidence_is_what_system_one_reports_and_yes_no_gets_it_too():
+    """System One's confidence is 1 - normalised entropy (its answers for a
+    clear and a vague message); yes_no answers get the same measure."""
+    assert decision_handler.confidence_of([0.9407, 0.0586, 0.0002, 0.0004]) == pytest.approx(0.8346, abs=0.001)
+    assert decision_handler.confidence_of([0.0709, 0.8427, 0.023, 0.0633]) == pytest.approx(0.5719, abs=0.001)
+    assert decision_handler.confidence_of([0.114, 0.6498, 0.2304, 0.0058]) == pytest.approx(0.3538, abs=0.001)
+    assert decision_handler.confidence_of([1.0, 0.0]) == 1.0 and decision_handler.confidence_of([0.5, 0.5]) == 0.0
+    urgent = DecisionQuestion(type="yes_no", instructions="Urgent?")
+    assert decision_handler.result_of(urgent, {"type": "noul", "noul": 0.96}) == {
+        "yes": True, "probability": 0.96, "confidence": 0.7577}
+    assert decision_handler.result_of(urgent, {"type": "noul", "noul": 0.5895})["confidence"] == 0.0232

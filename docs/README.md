@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- Decision answers: `yes_no` has a `confidence` too, computed like System
+  One's for the other kinds, so a threshold means the same for all three
+  (59 % yes → 0.02).
 - Decision answers: `choice` also has `probability` (the chosen option's
   own probability, next to the stricter `confidence`); a `score`'s
   probabilities are named by level (`annoyed: 0.93`), not numbered.

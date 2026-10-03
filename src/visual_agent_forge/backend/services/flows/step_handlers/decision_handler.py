@@ -12,7 +12,9 @@ Three kinds of question (the flow file's names; System One calls yes_no
 
 - choice: {"choice": "billing", "probability": 0.94, "confidence": 0.83,
            "probabilities": {"billing": 0.94, "support": 0.06, ...}}
-- yes_no: {"yes": true, "probability": 0.87}  (probability of yes)
+- yes_no: {"yes": true, "probability": 0.96, "confidence": 0.76}
+  (probability of yes; System One gives no confidence here: VAF computes
+  it the way System One does for the others, see confidence_of)
 - score:  {"score": 0.93, "level": "annoyed", "confidence": 0.82,
            "probabilities": {"angry": 0.07, "annoyed": 0.93, ...}}
   (the level nearest to the score; probabilities by level, not by number)
@@ -31,6 +33,7 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from typing import Any
 
@@ -71,7 +74,8 @@ def result_of(question: DecisionQuestion, answer: Any) -> dict[str, Any]:
     get = answer.get if isinstance(answer, dict) else lambda key, default=None: getattr(answer, key, default)
     if question.type == "yes_no":
         probability = float(get("noul", 0.0))
-        return {"yes": probability >= 0.5, "probability": round(probability, 4)}
+        return {"yes": probability >= 0.5, "probability": round(probability, 4),
+                "confidence": round(confidence_of([probability, 1.0 - probability]), 4)}
     probabilities = {str(k): round(float(v), 4) for k, v in (get("probabilities") or {}).items()}
     confidence = round(float(get("confidence", 0.0)), 4)
     if question.type == "choice":
@@ -83,6 +87,19 @@ def result_of(question: DecisionQuestion, answer: Any) -> dict[str, Any]:
     level = levels[min(max(round(score), 0), len(levels) - 1)] if levels else None
     return {"score": round(score, 3), "level": level, "confidence": confidence,
             "probabilities": by_level(probabilities, levels)}
+
+
+def confidence_of(probabilities: list[float]) -> float:
+    """1 - the entropy of the probabilities, divided by its maximum: 1 when
+    one answer has everything, 0 when all are equally likely. This is what
+    System One reports as confidence for choice and score (checked against
+    its answers: 0.8346 for 0.94/0.06/0.0002/0.0004); for yes_no it reports
+    none, so the same measure is computed here (0.96 -> 0.76, 0.59 -> 0.02)."""
+    values = [p for p in probabilities if p > 0]
+    if len(probabilities) < 2:
+        return 1.0
+    entropy = -sum(p * math.log(p) for p in values)
+    return max(0.0, 1.0 - entropy / math.log(len(probabilities)))
 
 
 def by_level(probabilities: dict[str, float], levels: list[str]) -> dict[str, float]:

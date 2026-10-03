@@ -419,7 +419,7 @@ def test_triage_message_routes_when_sure_and_asks_when_not(project, monkeypatch,
         return ollama.SystemOneResponse(model=model, answers={
             "team": {"type": "choice", "choice": "billing", "confidence": confidence,
                      "probabilities": {"billing": 0.9, "support": 0.05, "sales": 0.03, "other": 0.02}},
-            "urgent": {"type": "noul", "noul": 0.88},
+            "urgent": {"type": "noul", "noul": 0.88 if confidence > 0.5 else 0.59},
             "mood": {"type": "score", "score": 0.8, "legend": {}, "probabilities": {}, "confidence": 0.6},
         }, usage={"input_tokens": 90, "output_tokens": 0})
 
@@ -440,4 +440,4 @@ def test_triage_message_routes_when_sure_and_asks_when_not(project, monkeypatch,
     review.result, review.status = {"team": chosen}, StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
-    assert run.output == "To support (urgent, the customer seems annoyed); decided by you."
+    assert run.output == "To support (urgency unclear, the customer seems annoyed); decided by you."

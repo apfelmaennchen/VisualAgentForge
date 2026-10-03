@@ -105,7 +105,12 @@ def routed(triage):
 def result(triage, route):
     team = route.get("team") if isinstance(route, dict) else None
     by = route.get("by", "you") if isinstance(route, dict) else "you"
-    urgent = "urgent" if triage["urgent"]["yes"] else "not urgent"
+    urgent = triage["urgent"]
+    # 59 % yes is no answer: below this confidence the urgency is unclear
+    if urgent["confidence"] < 0.3:
+        urgent = "urgency unclear"
+    else:
+        urgent = "urgent" if urgent["yes"] else "not urgent"
     mood = triage["mood"]["level"]
     return f"To {team} ({urgent}, the customer seems {mood}); decided by {by}."
 ```

@@ -521,8 +521,13 @@ System One model: this is its first real test.
 - [ ] The same run after the update of 2026-10-03: `team` also has
       `probability` (0.94), `mood.probabilities` are named by level
       (`annoyed: 0.93`), not numbered.
-- [ ] A vague message ("Something is wrong with my account"): the review
-      asks you, the model's guess pre-selected. Try German messages too.
+- [x] A vague message ("Something is wrong with my account"): the review
+      asks you, the model's guess pre-selected. (2026-10-03: support 84 %
+      but confidence 0.57, urgent 59 %, mood spread: confidence 0.35.)
+- [ ] After the update: `urgent` has a `confidence` too (vague message:
+      about 0.02); the result line says "urgency unclear" instead of
+      "urgent".
+- [ ] German messages: are team and mood as plausible as in English?
 - [ ] Put the demo flow below into `flows/triage_demo.md`. Run it with
       the default ticket text: step *triage* completes, the result (right
       panel) has `team` with `choice`, `confidence`, `probabilities` and

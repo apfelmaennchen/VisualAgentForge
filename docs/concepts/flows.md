@@ -345,7 +345,7 @@ The result has one answer per question:
 | Kind | Answer |
 |---|---|
 | `choice` | `{choice: billing, probability: 0.94, confidence: 0.83, probabilities: {billing: 0.94, support: 0.06, …}}` |
-| `yes_no` | `{yes: true, probability: 0.96}` (the probability of yes) |
+| `yes_no` | `{yes: true, probability: 0.96, confidence: 0.76}` (the probability of yes; a vague message gave 0.59 with confidence 0.02) |
 | `score` | `{score: 0.93, level: annoyed, confidence: 0.82, probabilities: {angry: 0.07, annoyed: 0.93, …}}` (zero-based, may be fractional; `level` is the nearest level; probabilities by level) |
 
 (Real answers of `nimble` for the double-charge message of *Triage a
@@ -353,8 +353,13 @@ message*; the decision step took 6.5 s including loading the model.)
 
 - Two thresholds to route on: `probability` is the chosen option's own
   probability, `confidence` is stricter, it measures how concentrated all
-  probabilities are (0.94 for billing gave a confidence of 0.83). Neither
-  says whether the answer is right: a confident wrong answer is possible. Try a new
+  probabilities are (1 minus their normalised entropy: 0.94 for billing
+  gave 0.83; a vague message with 0.84 for support only 0.57, and went to
+  review). Every kind has a `confidence`, so "sure enough" means the same
+  for all three; for `yes_no` VAF computes it the same way (System One
+  reports none there): 59 % yes is a confidence of 0.02, so do not route
+  on `.yes` alone. Neither says whether the answer is right: a confident
+  wrong answer is possible. Try a new
   decision on real cases before it acts on its own, and keep a review step
   for the unsure ones.
 - Why not an agent step that writes a category? A decision is faster (no
