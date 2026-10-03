@@ -107,7 +107,8 @@ class QuestionResult:
     found_in: str | None = None  # the right chunk's file and heading
     error: str | None = None
     # Pieces of `expect` in no chunk, each with the chunk text closest to it
-    missing: dict[str, str | None] = field(default_factory=dict)
+    # piece -> the closest passage {file, text}, None if no chunk shares its words
+    missing: dict[str, dict[str, str] | None] = field(default_factory=dict)
 
 
 @dataclass
@@ -243,11 +244,11 @@ def side_place(rows: list[dict[str, Any]], question: EvalQuestion, key: str) -> 
 _WORD = re.compile(r"\w{3,}")
 
 
-def missing_pieces(db: Session, question: EvalQuestion) -> dict[str, str | None]:
+def missing_pieces(db: Session, question: EvalQuestion) -> dict[str, dict[str, str] | None]:
     """Pieces of `expect` that are in no chunk (of the file), each with an
     excerpt of the chunk sharing most of its words, to copy the document's
     own wording from ("2 Stunden und 31 Minuten", not "2 Stunden 31 Minuten")."""
-    missing: dict[str, str | None] = {}
+    missing: dict[str, dict[str, str] | None] = {}
     for piece in pieces(question):
         words = sorted(set(_WORD.findall(normalize(piece))), key=len, reverse=True)
         query = db.query(ChunkModel.file_path, ChunkModel.content)
@@ -256,28 +257,38 @@ def missing_pieces(db: Session, question: EvalQuestion) -> dict[str, str | None]
         rows = [{"file_path": path, "content": content} for path, content in query]
         if any(contains(row, piece, question.file) for row in rows):
             continue
-        missing[piece] = closest(db, piece, question.file)
+        missing[piece] = closest(db, piece, question.file, question.question)
     return missing
 
 
-def closest(db: Session, piece: str, file: str | None) -> str | None:
-    words = set(_WORD.findall(normalize(piece)))
-    if not words:
+def closest(db: Session, piece: str, file: str | None, question: str = "") -> dict[str, str] | None:
+    """The passage most like the missing piece, to copy the document's own
+    wording from: {file, text}. Its words count twice, the question's own
+    (4+ letters) once, so a piece the document words differently still
+    leads to the right passage. Words match at a word start only: "eca"
+    is not in "became", "water" not in "rainwater"."""
+    answer = set(_WORD.findall(normalize(piece)))
+    context = {w for w in _WORD.findall(normalize(question)) if len(w) >= 4} - answer
+    if not answer and not context:
         return None
-    best, best_count = None, 0
+    patterns = {word: re.compile(rf"\b{re.escape(word)}") for word in answer | context}
+    best: tuple[int, str, str, set[str]] | None = None
     for path, content in db.query(ChunkModel.file_path, ChunkModel.content):
         if not same_file(path, file):
             continue
         text = normalize(content)
-        count = sum(word in text for word in words)
-        if count > best_count:
-            best, best_count = text, count
+        found = {word for word, pattern in patterns.items() if pattern.search(text)}
+        score = 2 * len(found & answer) + len(found & context)
+        if score and (best is None or score > best[0]):
+            best = (score, path, text, found)
     if best is None:
         return None
-    # The stretch around the first of its words that the chunk has
-    starts = [best.find(word) for word in words if word in best]
-    start = max(min(starts) - 40, 0)
-    return ("…" if start else "") + best[start:start + 160] + ("…" if start + 160 < len(best) else "")
+    _, path, text, found = best
+    # The stretch around the first of the piece's words it has (else the question's)
+    anchors = [patterns[w].search(text).start() for w in (found & answer or found)]
+    start = max(min(anchors) - 40, 0)
+    excerpt = ("…" if start else "") + text[start:start + 160] + ("…" if start + 160 < len(text) else "")
+    return {"file": path, "text": excerpt}
 
 
 def setup(db: Session, rerank_model: str | None, rerank_decision_model: str | None = None) -> dict[str, Any]:

@@ -745,7 +745,7 @@ def print_eval(evaluation: Any, before: dict[str, Any] | None) -> None:
         print("  " + "".join(f"{_place(getattr(result, key)):>{widths[key]}}" for key in keys) + f"  {result.question}")
         for piece, near in (result.missing or {}).items():
             print(f"      ✘ \"{piece}\" is in no chunk" + (f" of {result.file}" if result.file else "")
-                  + (f"; closest: \"{near}\"" if near else "; no chunk has its words"))
+                  + (f"; closest, in {near['file']}: \"{near['text']}\"" if near else "; no chunk has its words"))
     label = max(10, *(len(key) + 1 for key in keys))
     print(f"\n  {'':{label}}{'top 1':>8}{'top ' + str(knowledge_eval.TOP):>8}{'MRR':>7}{'not found':>11}")
     for key, summary in evaluation.summaries.items():

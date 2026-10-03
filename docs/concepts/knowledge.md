@@ -276,7 +276,8 @@ model or reranking are compared on numbers.
 
    Then top 1, top 5 and MRR (the mean of 1/place, 1.0 = always first) per
    column. A question whose `expect` is in no chunk is flagged and not
-   counted, with the closest text of the documents, so you can copy their
+   counted, with the closest passage of the documents and its file (found
+   by the answer's words and the question's), so you can copy their
    wording (or the document was converted badly).
 
    This measures **finding** the passages, what an agent can only build

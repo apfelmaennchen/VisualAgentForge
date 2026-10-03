@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- `vaf knowledge eval`: for an answer in no chunk, the closest passage now
+  names its file, matches words at their start only ("eca" no longer in
+  "became") and also uses the question's words, so it points to the
+  right passage even when the document words the answer differently.
 - Chunking: a block too large for one chunk (a long quote) no longer
   leaves the line after it ("— Carl Sagan") or before it as a chunk of a
   few tokens; its pieces fill chunks with their neighbours. The next

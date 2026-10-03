@@ -217,10 +217,29 @@ def test_a_missing_piece_shows_the_documents_own_wording(project, capsys):
     capsys.readouterr()
     assert cli.main(["knowledge", "eval", "--no-save"]) == cli.EXIT_OK
     out = capsys.readouterr().out
-    assert '✘ "2 Stunden 31 Minuten" is in no chunk; closest: "' in out
+    assert '✘ "2 Stunden 31 Minuten" is in no chunk; closest, in eva.md: "' in out
     assert "2 stunden und 31 minuten" in out and '"Ausstieg" is in no chunk' not in out
 
 
+
+
+def test_the_closest_passage_matches_words_at_their_start_and_uses_the_question(project, capsys):
+    """"eca" is not in "became", "water" not in "rainwater"; when the
+    answer's words are not in the document, the question's lead to the
+    right passage."""
+    from visual_agent_forge.backend.forge.tools.library.knowledge_search import with_knowledge
+
+    (project / "knowledge" / "jwst.md").write_text(
+        "# James Webb\n\nDas Teleskop startete mit einer Ariane-5-Rakete in Kourou.\n", encoding="utf-8")
+    (project / "knowledge" / "noise.md").write_text(
+        "# Town\n\nThe houses became shabbier; a rainwater tank stood 5 m away.\n", encoding="utf-8")
+    assert cli.main(["knowledge", "reindex"]) == cli.EXIT_OK
+    capsys.readouterr()
+    context = cli.resolve_project(None)
+    near = with_knowledge(context, lambda db: knowledge_eval.closest(
+        db, "Ariane 5 ECA", None, "Mit welcher Trägerrakete wurde das Teleskop ins Weltall befördert?"))
+    assert near["file"] == "jwst.md" and "ariane-5-rakete" in near["text"]
+    assert with_knowledge(context, lambda db: knowledge_eval.closest(db, "water vapor", None)) is None
 
 def test_a_changed_chunk_setting_is_seen_by_the_update_and_the_eval(project, capsys, monkeypatch):
     """Each file records how it was cut: after a change of the setting the
