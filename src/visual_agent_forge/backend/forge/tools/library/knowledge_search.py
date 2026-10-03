@@ -21,7 +21,8 @@ from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.knowledge import knowledge_service, language
+from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.services.knowledge import knowledge_service, language, reranker
 from visual_agent_forge.config import settings
 
 SNIPPET_LENGTH = settings.DEFAULT_SNIPPET_LENGTH
@@ -87,6 +88,19 @@ def knowledge_list_structure(
     return "Folders in the knowledge base:\n" + "\n".join(f"- {f}/" for f in folders[:MAX_FOLDERS]) + more + languages
 
 
+def rerank(query: str, candidates: list[dict[str, Any]], count: int, mode: str) -> list[dict[str, Any]]:
+    """The candidates reranked (VAF_KNOWLEDGE_RERANK). A model that is not
+    there or fails must not cost the agent its search: then the search's
+    order stands, and the log says why."""
+    try:
+        if mode == "decision":
+            return reranker.rerank_decision(query, candidates, count)
+        return reranker.rerank(query, candidates, count)
+    except Exception as err:
+        logger.warning(f"Knowledge: reranking ({mode}) failed, the search's order stands: {err}")
+        return candidates[:count]
+
+
 @ollama_tool(
     category=ToolCategory.KNOWLEDGE,
     name="knowledge_search",
@@ -121,8 +135,14 @@ def knowledge_search(
     count = clamp(limit, 1, MAX_RESULTS, 5)
     queries = [query, *(alternatives or [])][:MAX_QUERIES]
 
+    mode = settings.KNOWLEDGE_RERANK
+
     def search(db: Any) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, int]]:
-        rows = knowledge_service.search_queries(db, queries, sub_path=sub_path, limit=count)
+        if mode == "off":
+            rows = knowledge_service.search_queries(db, queries, sub_path=sub_path, limit=count)
+        else:
+            rows = rerank(query, knowledge_service.search_queries(
+                db, queries, sub_path=sub_path, limit=max(count, reranker.CANDIDATES)), count, mode)
         languages = knowledge_service.file_languages(db, sorted({r["file_path"] for r in rows}))
         return rows, languages, knowledge_service.language_counts(db)
 
@@ -130,7 +150,8 @@ def knowledge_search(
     if _json_output:
         return {"hits": [
             {"chunk_id": r["chunk_id"], "file": r["file_path"], "language": languages.get(r["file_path"]),
-             "section": r["header_path"], "score": round(float(r["rrf_score"]), 4), "text": r["content"] or ""}
+             "section": r["header_path"], "score": round(float(r["rrf_score"]), 4),
+             **({"rerank": r["rerank_score"]} if "rerank_score" in r else {}), "text": r["content"] or ""}
             for r in rows
         ]}
     head = ""
@@ -150,6 +171,8 @@ def knowledge_search(
         lang = languages.get(row["file_path"])
         details = f"Language: {lang} | " if lang else ""
         details += f"Distance: {row['distance']:.4f} | " if row["distance"] is not None else ""
+        if row.get("rerank_score") is not None:
+            details += f"Rerank: {row['rerank_score']:g}/10 | "
         results.append(
             f"[{index}] Chunk ID: {row['chunk_id']}\n"
             f"File: {row['file_path']} (Section: {row['header_path']})\n"

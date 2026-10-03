@@ -15,8 +15,9 @@ probability of yes. No text is generated and the scores are the model's
 probabilities; `vaf knowledge eval --rerank --rerank-decision` compares
 both on the same questions.
 
-For now only the search in the Knowledge view uses them (a choice), to see
-on real documents whether they are worth the seconds they cost.
+The Knowledge view offers both as a choice; the agents' knowledge_search
+uses one when VAF_KNOWLEDGE_RERANK says so (default off: seconds per
+search).
 """
 
 from __future__ import annotations

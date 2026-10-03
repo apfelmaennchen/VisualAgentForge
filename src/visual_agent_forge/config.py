@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Literal
 
 from dotenv import load_dotenv
 from pydantic import AliasChoices, Field
@@ -129,6 +130,15 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("VAF_KNOWLEDGE_KEYWORD_WEIGHT"),
         description="Weight of the keyword side (full text) in the knowledge search's rank fusion; the "
         "meaning side (vectors) counts 1. `vaf knowledge eval --keyword-weights 0.75,0.5` measures others",
+    )
+    # Reranking costs a model call per search (seconds); it put the most
+    # answers on place 1 in the test sets (Raumfahrt 48/68, 65 in the top 5)
+    KNOWLEDGE_RERANK: Literal["off", "model", "decision"] = Field(
+        default="off",
+        validation_alias=AliasChoices("VAF_KNOWLEDGE_RERANK"),
+        description="Whether the agents' knowledge_search reranks its hits: off, model (the chat model scores "
+        "the best 20, VAF_RERANK_MODEL) or decision (System One, VAF_DECISION_MODEL); also the Knowledge "
+        "view's preset",
     )
     KNOWLEDGE_RRF_K: int = Field(
         default=5,

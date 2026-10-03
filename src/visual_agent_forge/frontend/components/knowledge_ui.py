@@ -256,6 +256,9 @@ class KnowledgeUI:
         if not force and as_json == self._last_json:
             return
         self._last_json = as_json
+        if self.status is None and self.rerank_select is not None and status.rerank in RERANK_CHOICES:
+            # The agents' setting as the preset, once; the choice is free afterwards
+            self.rerank_select.value = status.rerank
         self.status = status
         self._render_folders()
         self._render_progress()

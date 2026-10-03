@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-03**
+- The agents' `knowledge_search` can rerank its hits:
+  `VAF_KNOWLEDGE_RERANK=model` (or `decision`; default `off`), also the
+  Knowledge view's preset. A failing reranking model leaves the search's
+  order.
 - The knowledge search fuses its two sides differently by default: k 5
   and the keyword side counting half (before: k 60, even). More answers on
   place 1 in both test sets (Raumfahrt 36/68 instead of 33/68, Hybride

@@ -190,6 +190,7 @@ def knowledge_status(project: ProjectContext, folder: str = "") -> KnowledgeStat
         counts=count_files(files),
         ingestion=ingestion_tracker.get(project.id),
         embeddings_model=settings.DEFAULT_EMBEDDINGS_MODEL,
+        rerank=settings.KNOWLEDGE_RERANK,
     )
 
 

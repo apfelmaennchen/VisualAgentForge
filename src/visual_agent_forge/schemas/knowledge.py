@@ -82,6 +82,7 @@ class KnowledgeStatus(BaseModel):
     counts: KnowledgeCounts = Field(default_factory=KnowledgeCounts)
     ingestion: IngestionState | None = None
     embeddings_model: str = ""
+    rerank: str = Field(default="off", description="VAF_KNOWLEDGE_RERANK: off, model or decision")
 
 
 class IndexRequest(BaseModel):

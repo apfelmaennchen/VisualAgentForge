@@ -100,8 +100,13 @@ like everything else (large binaries may belong into `.gitignore`).
      call; the score is the probability of yes (9.4 = 94 %).
 
    Compare the same question both ways and without; `vaf knowledge eval
-   --rerank --rerank-decision` measures both on your questions. The
-   agents' `knowledge_search` does not rerank (yet).
+   --rerank --rerank-decision` measures both on your questions.
+   The agents' `knowledge_search` reranks too when `VAF_KNOWLEDGE_RERANK`
+   says so (`model` or `decision`; default `off`), which also presets the
+   view's choice. It costs a model call per search (seconds; an agent may
+   search several times per answer) and put the most answers on place 1 in
+   the test sets (Raumfahrt 48/68 instead of 36/68). If the reranking
+   model fails, the agent still gets the search's order.
 
    Measured so far (2026-10-03, German Wikipedia articles, `nimble`):
    *Rerank: decision* was clearly slower than *Rerank: model* and put the

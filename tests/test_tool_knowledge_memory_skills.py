@@ -86,6 +86,38 @@ def test_search_all_and_by_folder(knowledge):
     assert same == in_docs
 
 
+
+def test_search_reranks_when_set_and_keeps_its_order_when_the_model_fails(knowledge, monkeypatch):
+    """VAF_KNOWLEDGE_RERANK: the agents' search hands its candidates to the
+    reranker; a model that fails must not cost the agent its search."""
+    from visual_agent_forge.backend.services.knowledge import reranker
+
+    handed = []
+
+    def scored(query, candidates, limit, model=None):
+        handed.append(len(candidates))
+        ranked = [{**hit, "rerank_score": 9.0 if "Late" in hit["content"] else 1.0, "rank_before": n}
+                  for n, hit in enumerate(candidates, 1)]
+        return sorted(ranked, key=lambda hit: -hit["rerank_score"])[:limit]
+
+    monkeypatch.setattr(reranker, "rerank", scored)
+    monkeypatch.setattr(settings, "KNOWLEDGE_RERANK", "model")
+    out = run_tool(knowledge_search, knowledge, query="payment", limit=2)
+    assert "Late payment" in out.split("\n\n")[0] and "Rerank: 9/10" in out and out.count("Chunk ID:") == 2
+    assert handed == [len(CHUNKS)]  # every candidate, not only the two asked for
+
+    def broken(*args, **kwargs):
+        raise ConnectionError("model not found")
+
+    monkeypatch.setattr(reranker, "rerank", broken)
+    out = run_tool(knowledge_search, knowledge, query="payment", limit=2)
+    assert not out.is_error and "docs_x/b.md" in out.split("\n\n")[0] and "Rerank" not in out
+
+    monkeypatch.setattr(settings, "KNOWLEDGE_RERANK", "off")
+    monkeypatch.setattr(reranker, "rerank", scored)
+    run_tool(knowledge_search, knowledge, query="payment")
+    assert handed == [len(CHUNKS)]  # off: not called
+
 def test_search_limits_and_empty_query(knowledge):
     one = run_tool(knowledge_search, knowledge, query="payment", limit=1)
     assert one.count("Chunk ID:") == 1
