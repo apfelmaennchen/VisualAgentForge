@@ -474,7 +474,8 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       qwen3-embedding:4b: meaning 8/8 on place 1, keywords 5/8, the hybrid
       search 6/8 on place 1 and 8/8 in the top 5. 1.2 and 2.1, which share
       no words with the text, were meaning #1 but search #2: a chunk only
-      one side finds ties with the other side's #1.)
+      one side finds ties with the other side's #1. With `--rerank` (gemma4:26b)
+      and `--rerank-decision` (nimble) both are back on place 1: 8/8.)
 - [ ] `--json` prints the run as JSON; `--no-save` keeps it out of the next
       comparison.
 
