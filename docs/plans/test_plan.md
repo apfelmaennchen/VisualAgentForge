@@ -762,7 +762,12 @@ every file recording how it was cut.
       place 1, 64/68 in the top 5, MRR 0.79, 2.5 s per question; search
       alone 36/68, gemma4:26b 53/68 at up to 8 s. With 10 candidates:
       44/68, 65/68 in the top 5, MRR 0.78, 1.2 s: now the default.
-      Qwen3-Reranker-4B, 10 candidates: 48/68, 65/68, MRR 0.82, 3.0 s.)
+      Qwen3-Reranker-4B, 10 candidates: 48/68, 65/68, MRR 0.82, 3.0 s.
+      With qwen3-embedding:0.6b instead of 4b (2026-10-04): search 37/68
+      on place 1, 54/68 in the top 5 (4b: 36 / 58), meaning 35 / 54 (4b:
+      38 / 60); reranker 0.6B 42/68, 61/68, 7 answers not among the 10
+      candidates (4b: 2); reranker 4B 47/68, 60/68. The weaker embedder
+      costs the top 5, which no reranker gets back.)
 - [ ] Knowledge view, *Rerank: reranker*: the hits show "rerank n/10";
       without `VAF_RERANKER_MODEL` the error names the setting.
 - [ ] A Markdown note of your own with a link: the chunk shows
