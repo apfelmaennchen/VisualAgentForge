@@ -34,6 +34,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-04**
+- `~/VisualAgentForge/.env.example`: every app setting with its default,
+  grouped by topic (models, knowledge indexing, search, reranking, agents,
+  server), with measured alternatives below; VAF writes it at each start.
+  Copy a line into `.env` and remove the `#`.
+
 **2026-10-03**
 - Rerankings read the search's best 10 hits instead of 20
   (`VAF_RERANK_CANDIDATES`): half the time, nearly the same places

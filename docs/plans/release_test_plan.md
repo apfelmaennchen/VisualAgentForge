@@ -75,6 +75,10 @@ On a computer (or a fresh user account) without VAF; Ollama may be there.
       v0.35; `--with-decisions` pulls `nimble`.
 - [ ] `vaf setup --models` → asks for the models again; the choice lands
       in `~/VisualAgentForge/.env`.
+- [ ] After the first start `~/VisualAgentForge/.env.example` lists the
+      settings by topic; copy one line (e.g. `# VAF_HISTORY_TURNS=5` as
+      `VAF_HISTORY_TURNS=3`) into `.env`, restart → it applies, the
+      example is rewritten, `.env` is unchanged.
 
 ## C. The README walkthrough
 

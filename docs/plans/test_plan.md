@@ -777,6 +777,17 @@ every file recording how it was cut.
       the link text; Rufus still finds the note, and reads the file when
       he needs the URL.
 
+## 15. App settings example (2026-10-04; not tested yet)
+
+- [ ] Start VAF → `~/VisualAgentForge/.env.example` exists, grouped by
+      topic, every line commented out.
+- [ ] Copy `# VAF_KNOWLEDGE_RERANK=off` into `.env` as
+      `VAF_KNOWLEDGE_RERANK=reranker` (with `VAF_RERANKER_MODEL`), restart
+      → the Knowledge view presets *Rerank: reranker*; `.env` unchanged,
+      the example rewritten.
+- [ ] Anything you looked for and did not find there, or a description
+      that did not help?
+
 ---
 
 ## Worth writing down while testing

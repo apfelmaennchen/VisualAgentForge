@@ -268,3 +268,16 @@ class Settings(BaseSettings):
 
 # Global singleton
 settings = Settings()
+
+
+APP_ENV_EXAMPLE = PACKAGE_DIR / "templates" / "app.env.example"
+
+
+def write_env_example() -> Path:
+    """Writes every app setting with its default, by topic, to
+    <data folder>/.env.example, next to the .env a user edits: rewritten at
+    each start, so it shows the installed version's settings and defaults."""
+    target = settings.DIR / ".env.example"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(APP_ENV_EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+    return target

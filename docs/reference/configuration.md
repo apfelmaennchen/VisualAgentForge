@@ -33,7 +33,14 @@ read at start (restart VAF after changing them).
 
 All app settings, their defaults and descriptions live in
 [`src/visual_agent_forge/config.py`](../../src/visual_agent_forge/config.py).
-Override any of them with `VAF_<NAME>`:
+Override any of them with `VAF_<NAME>`.
+
+At each start VAF writes `~/VisualAgentForge/.env.example`: every app
+setting commented out with its default, grouped by topic, with alternatives
+(and what we measured with them) below. Copy a line into
+`~/VisualAgentForge/.env` and remove the `#`; the example is rewritten with
+the installed version's defaults, your `.env` stays as it is.
+
 
 | Variable | Default | Meaning |
 |---|---|---|

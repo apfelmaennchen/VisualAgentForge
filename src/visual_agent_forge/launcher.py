@@ -7,7 +7,7 @@ import sys
 from urllib.parse import urlsplit
 
 from visual_agent_forge import server, setup_check
-from visual_agent_forge.config import settings
+from visual_agent_forge.config import settings, write_env_example
 
 DEFAULT_PORT = 8000
 
@@ -41,6 +41,10 @@ def exposure_warning() -> str | None:
 
 def main() -> None:
     print("🚀 Starting Visual Agent Forge...")
+    try:
+        write_env_example()  # all app settings with their defaults, next to the .env
+    except OSError as error:
+        print(f"   Could not write {settings.DIR / '.env.example'}: {error}", file=sys.stderr)
 
     # Ollama and the configured models; in a terminal missing models can be
     # pulled right away. VAF also starts without them (the UI shows a banner).
