@@ -767,7 +767,10 @@ every file recording how it was cut.
       on place 1, 54/68 in the top 5 (4b: 36 / 58), meaning 35 / 54 (4b:
       38 / 60); reranker 0.6B 42/68, 61/68, 7 answers not among the 10
       candidates (4b: 2); reranker 4B 47/68, 60/68. The weaker embedder
-      costs the top 5, which no reranker gets back.)
+      costs the top 5, which no reranker gets back. Fusion with the 0.6b:
+      k 5 kw 1 38/68 / 56/68, k 5 kw 0.5 37 / 54, k 60 kw 1 33 / 53, k 60
+      kw 0.5 34 / 53: k 5 wins with both embedders, the keyword weight
+      differs by 1-2 questions. No fusion per embedder needed.)
 - [ ] Knowledge view, *Rerank: reranker*: the hits show "rerank n/10";
       without `VAF_RERANKER_MODEL` the error names the setting.
 - [ ] A Markdown note of your own with a link: the chunk shows
