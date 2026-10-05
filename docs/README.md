@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- Rufus keeps one knowledge tool, `knowledge_search`, for a quick fact;
+  reading documents, comparing and summarizing go to `knowledge_analyzer`
+  (`delegate_knowledge`). Three tool descriptions less in each of his calls.
 - One context size for all agents: `num_ctx: default` is the new setting
   `VAF_DEFAULT_CONTEXT` (32768); every agent VAF ships and new agent files
   use it, reranking with the chat model too. Ollama reloads a model whose

@@ -816,6 +816,15 @@ Model in the telemetry (2026-10-05; not tested yet):
 - [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
       default_agent (model, num_ctx …)*.
 
+Rufus and the knowledge base (2026-10-05; not tested yet):
+
+- [ ] "What does my lease say about the notice period?" → one
+      `knowledge_search`, answer with the file named.
+- [ ] "Compare the two offers in my knowledge base" → he loads
+      `delegate_knowledge` and hands it to knowledge_analyzer; the answer
+      names the sources. The inspector's estimate for Rufus is lower
+      than before (three tools less).
+
 One context size (2026-10-05; not tested yet):
 
 - [ ] default_slim delegates to email_manager: the sub-session's

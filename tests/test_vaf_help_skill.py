@@ -95,3 +95,15 @@ def test_rufus_answers_questions_about_vaf_from_the_docs():
     rufus = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "rufus.md")
     assert "vaf_help" in rufus.skills
     assert {"load_skill_profile", "load_skill_resource"} <= set(rufus.tools)
+
+
+
+def test_rufus_searches_the_knowledge_base_but_delegates_reading():
+    """One search for a quick fact; reading documents goes to knowledge_analyzer
+    (its tools' descriptions stay out of every Rufus call)."""
+    from visual_agent_forge.backend.core import agent_loader
+
+    rufus = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "rufus.md")
+    knowledge = {t for t in rufus.tools if t.startswith("knowledge_")}
+    assert knowledge == {"knowledge_search"} and "delegate_knowledge" in rufus.skills
+    assert "run_sub_agent" in rufus.tools

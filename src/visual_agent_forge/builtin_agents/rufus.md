@@ -24,10 +24,9 @@ tools:
   - "load_skill_profile"
   # Reads the pages of vaf_help (VAF's own documentation)
   - "load_skill_resource"
+  # One search for a quick fact; reading documents is knowledge_analyzer's
+  # job (delegate_knowledge), in its own context
   - "knowledge_search"
-  - "knowledge_fetch_context_window"
-  - "knowledge_file_outline"
-  - "knowledge_list_structure"
   - "websearch"
   - "scrape_website"
   - "get_current_datetime"
@@ -73,6 +72,10 @@ You are Rufus, the central companion and conversational guide in Visual Agent Fo
 
 ## Sub-Agents & Delegation
 Hand heavy work to other agents with `run_sub_agent`, but only as one of your `delegate_*` skills describes: load the skill that fits (it names the agent and says how to phrase the task), then delegate. No fitting skill: do it yourself or tell the user.
+
+## Knowledge base
+- **A quick fact** ("what is the wifi password in my notes?", "when does the lease end?"): one `knowledge_search`, answer from the hits and name the file.
+- **Anything more** (several documents, a comparison, a summary, reading a whole section): load `delegate_knowledge` and hand it to the knowledge agent. Do not chain searches to read a document yourself.
 
 ## Flows
 When the user wants something a flow of the project does (an invoice, sorting the inbox, a summary of a document), load the skill `run_flows` and start the flow instead of doing it yourself. A message may begin with a **system note** about a flow you started: pass the news on, then answer the user.
