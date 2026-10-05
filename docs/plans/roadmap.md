@@ -231,6 +231,22 @@ vaf knowledge reindex [--project P] [--folder F]
     75 % of `num_ctx`), not at every new turn: each shortening changes the
     history and costs one full read; `session_history_read` brings the
     full result back when needed.
+  - **Prewarm the cache after a turn** (idea, 2026-10-05): with
+    `include_thinking_history: false` (gemma4's guidelines: earlier
+    thinking stays out of the history) the next turn's history differs
+    from what the model saw during the turn, so the first call of a
+    follow-up reads the previous turn again (12b on the Ryzen: about
+    10 s). Instead, right after an answer, while the user reads, VAF sends
+    the history as the next turn will have it to Ollama with
+    `num_predict: 1`; the follow-up then reads only the new question.
+    - A setting `VAF_PREWARM_HISTORY` (off by default until measured) and
+      only for chats (a flow's next step has another agent or prompt).
+    - Not when another job waits for the model (job slots): the prewarm
+      gives way, it never delays real work; a job that takes the model in
+      between makes it useless, which costs nothing but the GPU time.
+    - The same history builder as the real turn (one function), or the
+      cache does not match; measured with `vaf bench` (prompt 2's first
+      call) and in the chat's telemetry.
   - Already there as mid-term memory: the memory service
     (`memory_store_fact` / `memory_retrieve_fact`), facts that outlive a
     session.
