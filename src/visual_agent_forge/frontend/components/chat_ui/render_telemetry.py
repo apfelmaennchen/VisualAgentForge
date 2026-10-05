@@ -80,13 +80,22 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
     elif ctx_pct > 0.65:
         bar_color = "warning"
 
+    model = _get_val(turn_telemetry, "model")
+    options = _get_val(turn_telemetry, "options") or {}
     with ui.expansion(
-        text="Telemetry & Performance",
+        # The model in the header: which one answered stays visible after the agent file changed
+        text=f"Telemetry & Performance · {model}" if model else "Telemetry & Performance",
         icon="speed"
     ).props('header-class="w-full text-slate-800 font-semibold"').classes(
         "w-full bg-slate-100 border border-slate-300 rounded-xl my-1"
     ):
         with ui.column().classes("w-full p-3 gap-2 text-sm text-slate-700"):
+            if model:
+                with ui.row().classes("w-full items-baseline gap-2 text-sm"):
+                    ui.label(f"🤖 Model: {model}").classes("font-bold")
+                    if options:
+                        ui.label(options_text(options)).classes("text-slate-500 text-xs")
+                ui.separator()
             with ui.column().classes("w-full gap-1"):
                 with ui.row().classes("w-full justify-between items-center text-sm"):
                     ui.label("🧠 Context Window").classes("font-bold")
@@ -117,6 +126,12 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
                     "The model reported no load/prefill/generation timings (cloud model); "
                     "'Model' is the wall-clock time of its calls, including the network."
                 ).classes("text-xs text-slate-500")
+
+
+def options_text(options: Dict[str, Any]) -> str:
+    """The turn's Ollama options in one line: num_ctx 16000 · think false."""
+    return " · ".join(f"{key} {str(value).lower() if isinstance(value, bool) else value}"
+                      for key, value in options.items())
 
 
 def _get_val(obj: Any, key: str, default: Any = None) -> Any:

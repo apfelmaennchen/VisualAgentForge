@@ -101,6 +101,11 @@ class AgentTurnTelemetry(BaseModel):
     model: str | None = Field(
         default=None, description="Name of the LLM model used"
     )
+    options: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Ollama options the turn ran with (num_ctx, think, ...): an agent file edited "
+        "later no longer tells which model and options an older turn used",
+    )
 
     # Runtime Execution Details
     turn_index: int

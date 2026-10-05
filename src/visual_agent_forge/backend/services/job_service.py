@@ -141,6 +141,7 @@ class AgentJobRun:
         self.message_id: int | None = None
         self._saved_count = -1
         self._started = time.monotonic()
+        self.options: dict[str, Any] = {}  # the turn's Ollama options, kept in its telemetry
 
     # --- the thread's body --------------------------------------------------
 
@@ -151,11 +152,14 @@ class AgentJobRun:
             self._record_start()
             self._started = time.monotonic()
             ctx = self.ctx
-            origin = ", ".join(f"{k} {v}" for k, v in (("task", ctx.task_id), ("flow", ctx.flow_id)) if v)
-            logger.info(f"Job '{self.job_id}' started: agent {ctx.agent_id}, session {ctx.session_id}"
-                        + (f", {origin}" if origin else ""))
             turn_index, messages = self._start_turn()
             orchestrator = self._create_orchestrator()
+            self.options = dict(getattr(orchestrator, "options", None) or {})
+            origin = ", ".join(f"{k} {v}" for k, v in (("task", ctx.task_id), ("flow", ctx.flow_id)) if v)
+            # The model by name: the agent file may say another one tomorrow
+            logger.info(f"Job '{self.job_id}' started: agent {ctx.agent_id} ({getattr(orchestrator, 'model', '?')}"
+                        + (f", num_ctx {self.options['num_ctx']}" if "num_ctx" in self.options else "")
+                        + f"), session {ctx.session_id}" + (f", {origin}" if origin else ""))
             stream = orchestrator.run_turn_stream(
                 turn_index=turn_index, messages=messages, return_mode="history_only"
             )
@@ -303,6 +307,8 @@ class AgentJobRun:
                 # Set here rather than in the orchestrator: the flow run id is
                 # pure tracing metadata the orchestrator does not need to know.
                 telemetry.flow_exec_id = self.ctx.flow_exec_id
+            if hasattr(telemetry, "options"):
+                telemetry.options = self.options
             self.sequencer.set_telemetry(telemetry)
         complete_turn_history(
             db=self.db, turn_id=self.turn_id, final_steps=final_steps, telemetry=telemetry,

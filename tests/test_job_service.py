@@ -89,8 +89,32 @@ def test_jobs_and_tool_calls_are_logged(project, caplog):
     job = make_job(project)
     asyncio.run(job_service.run_agent_worker(job))
     lines = "\n".join(r.getMessage() for r in caplog.records if r.name == "vaf")
-    assert f"Job '{job.job_id}' started: agent cleaner, session s1" in lines
+    # The model by name (the agent file may name another one later)
+    assert f"Job '{job.job_id}' started: agent cleaner (m, num_ctx 16000), session s1" in lines
     assert f"Tool delete_mail ({job.job_id}): ok" in lines
     assert f"Job '{job.job_id}' completed in" in lines and "(3 tool calls)" in lines
     # Arguments stay out of the log (they can be private); the tool_calls table has them
     assert "email_id" not in lines
+
+
+def test_the_turn_keeps_its_model_and_options(project, monkeypatch):
+    """Which model and options answered stays in the turn's telemetry: the
+    agent file may say something else by the time someone looks."""
+    import json
+
+    from test_turn_history import DeletingOrchestrator
+    from visual_agent_forge.backend.forge.ollama_agent.phase_telemetry import AgentTurnTelemetry
+    from visual_agent_forge.backend.models.chat import SessionTurn
+
+    class Reporting(DeletingOrchestrator):
+        def run_turn_stream(self, turn_index, messages, return_mode):
+            payload, _ = yield from super().run_turn_stream(turn_index, messages, return_mode)
+            return payload, AgentTurnTelemetry(turn_index=turn_index, model=self.model)
+
+    from visual_agent_forge.backend.forge.ollama_agent import agent_factory
+    monkeypatch.setattr(agent_factory.AgentFactory, "create_from_file",
+                        lambda self, agent_file_path, tool_context=None, **kw: Reporting(tool_context))
+    asyncio.run(job_service.run_agent_worker(make_job(project)))
+    with get_session_by_path(project.db_path) as db:
+        telemetry = json.loads(db.query(SessionTurn).one().telemetry_json)
+    assert telemetry["model"] == "m" and telemetry["options"] == {"num_ctx": 16000, "think": False}

@@ -66,6 +66,8 @@ class DeletingOrchestrator:
 
     gate: threading.Event | None = None
     fail_after: int | None = None
+    model = "m"
+    options = {"num_ctx": 16000, "think": False}
     seen_messages: list = []
 
     def __init__(self, tool_context):

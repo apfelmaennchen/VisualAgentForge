@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- Every answer's telemetry names the model in its header and the Ollama
+  options the turn ran with (`num_ctx`, `think`, …); the log line *Job …
+  started* names model and context size. Which model a session used stays
+  visible after the agent file changed (older turns: the model).
 - `vaf bench [<model> …]`: measures models as agents on this computer
   (the template's default agent, two chat prompts with tool calls, a
   stand-in weather tool without network): load, prefill, generation,

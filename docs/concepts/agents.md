@@ -39,6 +39,13 @@ agent is told so, and with the tools `session_history_search` and
 itself: "what did we decide about the Miller offer?" works after 50 turns
 as well.
 
+**Which model answered:** the telemetry under an answer names the model in
+its header and lists the Ollama options the turn ran with (`num_ctx`,
+`think`, …); the log's line *Job … started* names model and context size
+too. An agent file changed later (another model for a test) does not
+change what an older turn shows. Turns from before 2026-10-05 show the
+model, not yet the options.
+
 **Rufus**, built into VAF (see below), is made for conversation. He
 gets to know you: asks for your name early and, over time, about your
 work, interests and how you like answers, and keeps that in memory, one

@@ -806,6 +806,16 @@ noticeably better on this task.
 - [ ] `qwen3.5:9b` (6.3 GB, fits into 8 GB with room for context): the
       same agent; faster than gemma4:12b there? Tool calls still correct?
 
+Model in the telemetry (2026-10-05; not tested yet):
+
+- [ ] Chat with default_agent, change its model in the inspector, chat
+      again: each answer's telemetry header names the model it ran with,
+      the options line below the model (`num_ctx …`).
+- [ ] An older session from your model test: the header names the
+      model of each turn (no options line yet).
+- [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
+      default_agent (model, num_ctx …)*.
+
 `vaf bench` (2026-10-05; not tested yet):
 
 - [ ] `vaf bench bvassie/gemma4:12b-it-qat-mtp gemma4:12b --note "…"`
