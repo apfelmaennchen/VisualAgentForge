@@ -29,6 +29,15 @@ from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
 from visual_agent_forge.frontend.components.chat_ui.session_job_store import SessionJobStore, JobState
 from visual_agent_forge.schemas.sessions import SESSION_NAME
 
+# Alt+Enter: a line break at the cursor, as Shift+Enter gives one; the input
+# event tells Vue (and so the server) about the new value
+NEW_LINE_JS = """(e) => {
+    e.preventDefault();
+    const t = e.target;
+    t.setRangeText("\\n", t.selectionStart, t.selectionEnd, "end");
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+}"""
+
 # The messages' height: the rest of the column is the top bar and the input bar
 FEED_HEIGHT = "h-[calc(100vh-200px)]"
 # Seconds between two draws of a streaming job (a chunk arrives far more often)
@@ -965,13 +974,16 @@ class ChatUI:
                     ).tooltip("Task as prompt: choose a task and fill in its inputs")
 
                 # Multi-line (task prompts, pasted text): Enter sends,
-                # Shift+Enter starts a new line
+                # Shift+Enter starts a new line (the browser's own), and so
+                # does Alt+Enter (the browser does nothing with it)
                 self.input_field = (
                     ui.textarea(placeholder="Type message or attach files...")
                     .props("borderless dense autogrow rows=1")
                     .classes("flex-grow px-2 max-h-60 overflow-y-auto")
+                    .tooltip("Enter sends · Shift+Enter or Alt+Enter: new line")
                 )
                 self.input_field.on("keydown.enter.exact.prevent", self.submit_prompt)
+                self.input_field.on("keydown.enter.alt", js_handler=NEW_LINE_JS)
                 if self.input_addon:
                     self.input_addon()
 

@@ -321,6 +321,18 @@ the model or a flow.
 | System | `/status` | Ollama, models, turns running and queued (job places), triggers on: the dashboard in one line |
 | Files | `/files` | Opens the file browser |
 
+**The start form when an agent starts a flow** (with `/flow`, same form):
+today Rufus asks for each input in the chat and then shows the approval
+card for `start_flow` with the inputs as JSON. Instead, the approval card
+for `start_flow` becomes the flow's typed start form (the one of the Run
+view: one field per declared input, multi-line where the input is text,
+required ones marked), filled with what the agent took from the
+conversation. You correct or add, then *Start* approves. The agent asks
+less (only what it cannot guess), long inputs (a letter, an address) are
+typed in a text field instead of the chat line, and what starts is what
+you saw. The changed values go back to the agent with the approval, so
+its next turn knows what was started.
+
 ### D6. Decisions (Ollama System One) — first version ✅
 
 Ollama's `/v1/systemone` (server v0.35+, `ollama` Python package 0.6.3+,

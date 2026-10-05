@@ -96,8 +96,8 @@ history, its sub-sessions and its work folder (facts in the project memory
 stay). A file open in another program cannot be deleted on Windows: the
 rest goes, VAF names the file, and it stays in `.forge/workbench/`.
 
-The input field takes several lines: Enter sends, Shift+Enter starts a new
-line. 📋 loads a **task as prompt**: choose a task from `tasks/`, fill in
+The input field takes several lines: Enter sends, Shift+Enter (or Alt+Enter)
+starts a new line. 📋 loads a **task as prompt**: choose a task from `tasks/`, fill in
 its inputs, and its prompt lands in the input field — the same prompt a
 flow step would send, plus a line asking for the task's answer format
 (JSON with its schema, CSV …; unlike in a flow it is asked for, not

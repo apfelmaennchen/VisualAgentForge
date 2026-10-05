@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- Chat input: Alt+Enter starts a new line too (like Shift+Enter; Enter
+  sends); the input's tooltip says so.
 - Document chips under an answer come only from what tools made or read
   and from the answer: a path in a skill's instructions (run_flows shows
   `invoice-2026-018.pdf` as an example) or in the model's thinking no
