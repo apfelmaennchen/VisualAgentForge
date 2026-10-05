@@ -23,6 +23,10 @@ from nicegui import ui
 
 from visual_agent_forge.frontend.components.event_bus import bus
 
+# Steps that name files without having made or read them: a skill's
+# instructions (run_flows shows an example path) and the model's thinking
+INSTRUCTION_TOOLS = frozenset({"load_skill_profile", "load_skill_resource"})
+NOT_DOCUMENTS = frozenset({"thinking", "thinking_live"})
 DOCUMENT = re.compile(r"\b(workbench|knowledge)/([^\s'\"`<>()\[\]|]+?\.(?:pdf|png|jpe?g|svg))\b", re.IGNORECASE)
 MAX_DOCUMENTS = 8
 
@@ -39,6 +43,9 @@ def find_documents(values: Iterable[Any]) -> list[tuple[str, str]]:
                 if item not in found:
                     found.append(item)
         elif isinstance(value, dict):
+            if value.get("type") in NOT_DOCUMENTS or (
+                    value.get("type") == "tool" and value.get("name") in INSTRUCTION_TOOLS):
+                return
             for item in value.values():
                 walk(item)
         elif isinstance(value, (list, tuple)):

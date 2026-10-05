@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- Document chips under an answer come only from what tools made or read
+  and from the answer: a path in a skill's instructions (run_flows shows
+  `invoice-2026-018.pdf` as an example) or in the model's thinking no
+  longer gets a chip for a file that does not exist.
 - The agent inspector shows what an agent fills before the first
   question (system prompt, skills, tools; tokens and share of `num_ctx`):
   an estimate while you edit, *Measure* counts with the agent's model.

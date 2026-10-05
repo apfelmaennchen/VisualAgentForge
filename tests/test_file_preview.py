@@ -91,3 +91,17 @@ def test_documents_are_found_in_tool_results():
         ("knowledge", "contracts/terms.pdf"),
     ]
     assert find_documents(["nothing here", {"a": [1, None]}]) == []
+
+
+def test_example_paths_in_skills_and_thinking_are_no_documents():
+    """Rufus loaded run_flows, whose instructions show an example path: the
+    answer got a chip for a file that does not exist."""
+    steps = [
+        {"type": "tool", "name": "load_skill_profile", "args": {"skill_name": "run_flows"},
+         "result": "Pass the news on (the documents by their path, e.g. `workbench/flow-.../invoice-2026-018.pdf`)."},
+        {"type": "thinking", "content": "The skill mentions workbench/flow-x/invoice-2026-018.pdf as an example."},
+        {"type": "tool", "name": "start_flow", "result": "Started compare_decision_agent (run 1a2b)."},
+    ]
+    assert find_documents([steps, "It runs in the background."]) == []
+    rendered = [*steps, {"type": "tool", "name": "render_typst", "result": "Rendered workbench/s1/letter.pdf."}]
+    assert find_documents([rendered]) == [("workbench", "s1/letter.pdf")]

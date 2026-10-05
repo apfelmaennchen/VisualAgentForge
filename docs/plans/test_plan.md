@@ -816,6 +816,12 @@ Model in the telemetry (2026-10-05; not tested yet):
 - [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
       default_agent (model, num_ctx …)*.
 
+Document chips (2026-10-05; not tested yet):
+
+- [ ] Ask Rufus to start a flow: no chip `invoice-2026-018.pdf` under
+      his answer; when the run's documents come back in a later turn,
+      their chips open the real files.
+
 Context cost in the agent inspector (2026-10-05; not tested yet):
 
 - [ ] default_slim, default_agent, default_max in the inspector: the
