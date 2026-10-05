@@ -41,7 +41,9 @@ Newest first. Details are in the pages above and in the git log.
   The tool picker shows each tool's estimated tokens. Text-processing
   agents of the template (`email_manager`, `data_extractor`,
   `document_designer`, `letter_writer`, `trip_planner`) and `vaf_builder`
-  get `num_ctx: 32768` (16k was too tight for mails and documents). A sub-session opened
+  get `num_ctx: 32768` (16k was too tight for mails and documents).
+  `image_analyzer` gets 16k (was 8k): enough for a PDF page as image, and
+  below where gemma4:12b gets noticeably slower. A sub-session opened
   from the dashboard is no longer remembered as the Workbench's session.
 - Dashboard › *Sessions* lists each session's sub-sessions under it (the
   sub-agent, its task, turns, last use; loop iterations of flows too), and

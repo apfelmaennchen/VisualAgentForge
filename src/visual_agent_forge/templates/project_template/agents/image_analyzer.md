@@ -7,7 +7,7 @@ tools: []
 skills: []
 options:
   num_gpu: 99
-  num_ctx: 8192
+  num_ctx: 16384
   draft_num_predict: 4
   temperature: 0.6
 ---
