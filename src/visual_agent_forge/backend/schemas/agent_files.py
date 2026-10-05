@@ -13,10 +13,10 @@ class OllamaOptionsSchema(BaseModel):
     """
     Flexible Ollama options configuration.
     Validates common options while allowing any future/custom Ollama parameters seamlessly.
+    No defaults: what an agent runs with stands in its file (an option it
+    leaves out is Ollama's own default), nothing is added here unseen.
     """
-    # Common defaults (can be overridden via AGENT.md)
-    num_ctx: Optional[int] = 16384
-    num_thread: Optional[int] = 1
+    num_ctx: Optional[int] = None
     # think: Optional[str] = "medium"
     # num_gpu: Optional[int] = 99
     # temperature: Optional[float] = 0.6

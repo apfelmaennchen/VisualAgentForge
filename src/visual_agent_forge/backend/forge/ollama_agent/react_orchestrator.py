@@ -284,7 +284,7 @@ class ReActOrchestrator:
         """
         turn_telemetry = AgentTurnTelemetry(
             turn_index=turn_index,
-            context_limit=self.options.get("num_ctx", 2048),
+            context_limit=self.options.get("num_ctx", 0),  # 0: Ollama's default (VAF does not know it)
             job_id=self.job_id,
             agent_id=self.agent_id,
             task_id=self.task_id,

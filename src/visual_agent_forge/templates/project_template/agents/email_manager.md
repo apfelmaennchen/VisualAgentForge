@@ -21,6 +21,8 @@ skills:
   - "email_triage"
   - "email_replies"
   - "email_attachments"
+options:
+  num_ctx: 16384
 ---
 You are `email_manager`: you look after the user's mailbox with the IMAP and SMTP tools: find and read emails, sort them, answer them.
 

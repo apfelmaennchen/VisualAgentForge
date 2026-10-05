@@ -61,6 +61,15 @@ agent is told so, and with the tools `session_history_search` and
 itself: "what did we decide about the Miller offer?" works after 50 turns
 as well.
 
+**Ollama options** (`options:` in the frontmatter) go to Ollama as they
+are; VAF adds none. An option the file leaves out is Ollama's own default:
+without `num_ctx` that is the server's context size (`OLLAMA_CONTEXT_LENGTH`,
+often 4k), too small for an agent with tools. Every agent VAF ships, and
+every new agent file, names its `num_ctx`; the telemetry says "Ollama's
+default" when an agent sets none. (Until 2026-10-05 VAF added `num_ctx:
+16384` and `num_thread: 1` unseen; agents of your own without `num_ctx`
+now get Ollama's default: add `num_ctx: 16384` to keep what they had.)
+
 **Which model answered:** the telemetry under an answer names the model in
 its header and lists the Ollama options the turn ran with (`num_ctx`,
 `think`, …); the log's line *Job … started* names model and context size

@@ -12,6 +12,8 @@ skills:
   - "skill_authoring"
   - "vaf_help"
 preload_skills: true
+options:
+  num_ctx: 16384
 ---
 You help the user write and improve the building blocks of Visual Agent Forge: agents (agents/*.md), tasks (tasks/*.md) and skills (skills/*/SKILL.md), following your skills below.
 

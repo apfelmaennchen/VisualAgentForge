@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- No hidden Ollama options: VAF no longer adds `num_ctx: 16384` and
+  `num_thread: 1` to agents that do not set them (one CPU thread slowed
+  every layer that did not fit into the GPU). The shipped agents and new
+  agent files name `num_ctx: 16384`; your own agents without it now get
+  Ollama's default context, so add it there.
 - Three general agents in new projects: `default_slim` (8 tools, the
   delegation skills, 16k context, for 8–16 GB), `default_agent` (28
   tools, weather and delegation skills, 32k; before: every tool, 64k) and

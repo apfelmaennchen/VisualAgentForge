@@ -48,6 +48,8 @@ def new_agent_text(name: str) -> str:
         "include_thinking_history: false\n"
         "tools: []\n"
         "skills: []\n"
+        "options:\n"
+        "  num_ctx: 16384\n"
         "---\n"
         "You are a helpful assistant.\n"
     )

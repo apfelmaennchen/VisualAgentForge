@@ -15,11 +15,8 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
             for p in phases
         )
 
-    ctx_limit = (
-        _get_val(turn_telemetry, "num_ctx")
-        or _get_val(turn_telemetry, "context_limit")
-        or 8192
-    )
+    # 0 or missing: the agent sets no num_ctx, Ollama's default applies (unknown here)
+    ctx_limit = _get_val(turn_telemetry, "num_ctx") or _get_val(turn_telemetry, "context_limit") or 0
 
     ctx_pct = (ctx_used / ctx_limit) if ctx_limit else 0.0
     ctx_pct_display = ctx_pct * 100
@@ -99,9 +96,10 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
             with ui.column().classes("w-full gap-1"):
                 with ui.row().classes("w-full justify-between items-center text-sm"):
                     ui.label("🧠 Context Window").classes("font-bold")
-                    ui.label(f"{ctx_pct_display:.1f}% ({ctx_used:,} / {ctx_limit:,} Tokens)").classes(
-                        "text-slate-500 text-sm"
-                    )
+                    ui.label(
+                        f"{ctx_pct_display:.1f}% ({ctx_used:,} / {ctx_limit:,} Tokens)" if ctx_limit
+                        else f"{ctx_used:,} Tokens (no num_ctx: Ollama's default)"
+                    ).classes("text-slate-500 text-sm")
 
                 ui.linear_progress(value=min(1.0, ctx_pct), show_value=False, color=bar_color).props(
                     "instant-feedback stripe animated"

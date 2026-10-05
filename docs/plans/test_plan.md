@@ -816,6 +816,14 @@ Model in the telemetry (2026-10-05; not tested yet):
 - [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
       default_agent (model, num_ctx …)*.
 
+No hidden options (2026-10-05; not tested yet):
+
+- [ ] The telemetry's options line shows no `num_thread` any more.
+- [ ] An agent of your own without `num_ctx`: the context line says
+      "Ollama's default"; add `num_ctx: 16384` and it shows x / 16,384.
+- [ ] A model that does not fit into the GPU (default_slim on the RTX
+      5060): faster than before, now that Ollama uses all CPU cores?
+
 Three default agents (2026-10-05; not tested yet):
 
 - [ ] A new project lists `default_slim`, `default_agent`, `default_max`;
