@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- Three general agents in new projects: `default_slim` (8 tools, the
+  delegation skills, 16k context, for 8–16 GB), `default_agent` (28
+  tools, weather and delegation skills, 32k; before: every tool, 64k) and
+  `default_max` (every tool and skill, 64k). `vaf bench --agent
+  default_slim,default_agent,default_max` runs each model as each of them.
 - Every answer's telemetry names the model in its header and the Ollama
   options the turn ran with (`num_ctx`, `think`, …); the log line *Job …
   started* names model and context size. Which model a session used stays

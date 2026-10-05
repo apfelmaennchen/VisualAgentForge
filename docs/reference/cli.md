@@ -111,8 +111,9 @@ $ echo $?
 | `--yes`, `-y` | `setup` | Pull without asking (scripts, provisioning) |
 | `--with-vision` | `setup` | Also pull `VAF_DEFAULT_VISION_MODEL` when it differs from the default model (then it is optional) |
 | `--with-decisions` | `setup` | Also pull `VAF_DECISION_MODEL`, the model of [decision steps](../concepts/flows.md#decisions-decision) (optional, several GB) |
+| `--agent A,A` | `bench` | The project template's agents to run each model as, e.g. `default_slim,default_agent,default_max` (default `default_agent`) |
 | `--warm` | `bench` | Do not unload a model before its first prompt (no cold start) |
-| `--num-ctx N`, `--option KEY=VALUE` | `bench` | Ollama options for all models, over the default agent's (`num_ctx`, e.g. `think=false`, `draft_num_predict=4`; repeatable) |
+| `--num-ctx N`, `--option KEY=VALUE` | `bench` | Ollama options for all models and agents, over the agent's own (`num_ctx`, e.g. `think=false`, `draft_num_predict=4`; repeatable) |
 | `--note TEXT` | `bench` | Written into the report, e.g. your hardware: `"Ryzen AI Max 385, 64 GB, Vulkan"` |
 | `--json`, `--no-save` | `bench` | The results as JSON; do not keep the report in `~/VisualAgentForge/bench/` |
 | `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |
@@ -159,15 +160,18 @@ rather than ours:
 
 ```console
 $ vaf bench gemma4:12b bvassie/gemma4:12b-it-qat-mtp --note "Ryzen AI Max 385, 64 GB, Vulkan"
+$ vaf bench gemma4:12b --agent default_slim,default_agent,default_max
 ```
 
-Each model runs the same two prompts as a chat would: the project
-template's `default_agent` (all tools and skills, its options) in a
-temporary copy of the template, through the job worker and the agent loop.
-Nothing of your projects is touched. Weather data comes from a stand-in
-tool (`bench_weather_forecast`: made-up hourly forecasts, the same on
-every computer, no network), so the model is measured and not a weather
-service.
+Each model runs the same two prompts as a chat would, as the project
+template's `default_agent` (or the [default agents](../concepts/agents.md#three-default-agents)
+named with `--agent`: every model as every agent), with its tools, skills
+and options, in a temporary copy of the template, through the job worker
+and the agent loop. Nothing of your projects is touched. Weather data
+comes from a stand-in tool (`bench_weather_forecast`: made-up hourly
+forecasts, the same on every computer, no network), which the agent gets
+instead of the `open_meteo_weather` skill, so the model is measured and
+not a weather service.
 
 1. The model is unloaded, then asked for the forecast of Hamburg and
    Munich: a cold start, as after a reboot or switching models.
@@ -192,12 +196,12 @@ less memory than it uses; check with your system's tools
 The report is saved as Markdown and JSON in `~/VisualAgentForge/bench/`;
 the Markdown is ready to paste into an issue. Cloud models (`…-cloud`) run
 too (only their total time is known). Measure with the options you will
-use, e.g. `--option think=false` for a thinking model in a chat. Keep the
-context at 32k or more (the template's 64k): the default agent carries
-every tool's description, and four cities' forecasts fill the rest; with
-less, Ollama shortens the prompt and the numbers mean little. A dedicated
-agent with a few tools and one skill gets by with 16k (measured: a
-weather agent with four tools and one skill, two cities: 13.7k of 16k).
+use, e.g. `--option think=false` for a thinking model in a chat. Each
+agent runs with its own context size (16k, 32k, 64k); `--num-ctx` sets one
+for all, but below what the agent needs Ollama shortens the prompt and the
+numbers mean little: the report's *Context* column shows how full it got.
+(Measured: a weather agent with four tools and one skill, two cities: 13.7k
+of 16k; `default_max` with every tool: about 33k.)
 
 ### Inputs
 

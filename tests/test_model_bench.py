@@ -113,15 +113,17 @@ def test_the_stand_in_is_not_in_the_library_but_an_agent_gets_it_by_name():
 
 def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ollama_server, capsys):
     script = Script()
-    code = run_cli(monkeypatch, script, ["gemma4:12b", "--option", "draft_num_predict=4", "--num-ctx", "16384",
+    code = run_cli(monkeypatch, script, ["gemma4:12b", "--option", "draft_num_predict=3", "--num-ctx", "16384",
                                          "--note", "Ryzen AI Max 385"])
     out = capsys.readouterr().out
     assert code == cli.EXIT_OK, out
     # The template's default agent: every tool plus the stand-in, its prompt, the options given
     first = script.calls[0]
-    assert NAME in first["tools"] and "websearch" in first["tools"] and len(first["tools"]) > 30
+    # default_agent's 28 tools plus the stand-in; its weather skill left out (it would go online)
+    assert first["tools"][-1] == NAME and "websearch" in first["tools"] and len(first["tools"]) == 29
+    assert "open_meteo_weather" not in first["system"] and "delegate_email" in first["system"]
     assert "general purpose default agent" in first["system"] and "bench_weather_forecast" in first["system"]
-    assert first["options"]["num_ctx"] == 16384 and first["options"]["draft_num_predict"] == 4
+    assert first["options"]["num_ctx"] == 16384 and first["options"]["draft_num_predict"] == 3
     assert first["model"] == "gemma4:12b"
     # Unloaded before the first prompt (cold start)
     # Unloaded before the first prompt (cold start)
@@ -135,7 +137,8 @@ def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ol
     assert "✔ 2/2" in rows[0] and rows[0].endswith("| – |")
     assert "/ 16,384" in rows[0]
     assert "✔ 2/2" in rows[1] and re.search(r"\| ✔ (Hamburg|Munich|Berlin|Cologne) \|$", rows[1])
-    assert "Ryzen AI Max 385" in out and "Ollama 0.35.1" in out and "draft_num_predict: 4" in out
+    assert "Ryzen AI Max 385" in out and "Ollama 0.35.1" in out
+    assert "- default_agent: num_gpu 99, num_ctx 16384, draft_num_predict 3" in out
     assert "gemma4:12b: gemma4; 12.2B; Q4_K_M; completion, tools, vision; context up to 131,072; " \
            "loaded 11.2 GB, 100% on the GPU" in out
 
@@ -177,5 +180,37 @@ def test_a_failing_model_is_reported_and_the_next_one_still_runs(monkeypatch, ol
     code = run_cli(monkeypatch, chat, ["missing:1b", "gemma4:12b", "--no-save"])
     out = capsys.readouterr().out
     assert code == cli.EXIT_FAILED
-    assert re.search(r"\| missing:1b \| 1 \| ✘ .*not found", out)
+    assert re.search(r"\| missing:1b \| default_agent \| 1 \| ✘ .*not found", out)
     assert len([line for line in out.splitlines() if line.startswith("| gemma4:12b |")]) == 2
+
+
+def test_each_model_runs_as_each_agent_asked_for(monkeypatch, ollama_server, capsys):
+    script = Script()
+    code = run_cli(monkeypatch, script, ["gemma4:12b", "--agent", "default_slim,default_max", "--no-save", "--warm"])
+    out = capsys.readouterr().out
+    assert code == cli.EXIT_OK, out
+    rows = [line for line in out.splitlines() if line.startswith("| gemma4:12b |")]
+    assert [row.split(" | ")[1] for row in rows] == ["default_slim"] * 2 + ["default_max"] * 2
+    slim, wide = script.calls[0], script.calls[-1]
+    assert len(slim["tools"]) == 9 and slim["options"]["num_ctx"] == 16384 and "num_gpu" not in slim["options"]
+    assert len(wide["tools"]) == len(resolve_tools(["*"])) + 1 and wide["options"]["num_ctx"] == 65536
+    assert "open_meteo_weather" not in wide["system"]  # not in the bench's copy of the template
+    assert "- gemma4:12b as default_slim:" in out
+
+    assert run_cli(monkeypatch, script, ["gemma4:12b", "--agent", "nobody"]) == cli.EXIT_NOT_STARTED
+    assert "no agent 'nobody'" in capsys.readouterr().err
+
+
+def test_the_three_default_agents_grow_from_slim_to_max():
+    from visual_agent_forge.backend.core import agent_loader
+
+    folder = settings.TEMPLATES_DIR / settings.AGENTS_DIRNAME
+    agents = [agent_loader.load_from_file(folder / f"{name}.md") for name in model_bench.AGENTS]
+    tools = [resolve_tools(agent.tools) for agent in agents]
+    assert [len(t) for t in tools] == [len(a.tools) for a in agents[:2]] + [len(get_all_tools_map())]  # no typos
+    assert len(tools[0]) < len(tools[1]) < len(tools[2])
+    assert set(tools[0]) <= set(tools[1]) <= set(tools[2])
+    assert [a.options.num_ctx for a in agents] == [16384, 32768, 65536]
+    skills = settings.TEMPLATES_DIR / settings.SKILLS_DIRNAME
+    for agent in agents[:2]:
+        assert all((skills / name / "SKILL.md").is_file() for name in agent.skills), agent.name

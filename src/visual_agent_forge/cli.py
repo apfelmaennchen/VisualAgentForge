@@ -19,7 +19,7 @@ mode), so CLI runs show up in the UI's run history.
                           [--json] [--no-save] [--init]
     vaf setup          [--yes] [--with-vision] [--with-decisions] [--models]
     vaf tools          [<tool>] [--markdown]
-    vaf bench          [<model> ...] [--warm] [--num-ctx N] [--option k=v ...] [--note TEXT]
+    vaf bench          [<model> ...] [--agent A,A] [--warm] [--num-ctx N] [--option k=v ...] [--note TEXT]
                        [--json] [--no-save]
 
 Exit codes of `flow run` (for cron): 0 completed, 1 failed or cancelled,
@@ -728,10 +728,13 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument("models", nargs="*", metavar="model",
                        help=f"Ollama models to measure one after the other (default VAF_DEFAULT_MODEL, "
                        f"{settings.DEFAULT_MODEL})")
+    bench.add_argument("--agent", type=_names, metavar="AGENT,AGENT",
+                       help="the project template's agents to run each model as, e.g. "
+                       "default_slim,default_agent,default_max (default default_agent)")
     bench.add_argument("--warm", action="store_true",
                        help="do not unload a model first (its first prompt then is no cold start)")
     bench.add_argument("--num-ctx", type=int, metavar="N",
-                       help="context size (default: the template's default_agent's)")
+                       help="context size for all agents (default: each agent's own)")
     bench.add_argument("--option", action="append", type=_option, metavar="KEY=VALUE",
                        help="an Ollama option for all models, e.g. think=false or draft_num_predict=4 (repeatable)")
     bench.add_argument("--note", help="written into the report, e.g. 'Ryzen AI Max 385, 64 GB, Vulkan'")
@@ -872,6 +875,13 @@ async def cmd_knowledge_eval(args) -> int:
     return EXIT_FAILED if any(r.error for r in evaluation.results) else EXIT_OK
 
 
+def _names(value: str) -> list[str]:
+    names = [name.strip() for name in value.split(",") if name.strip()]
+    if not names:
+        raise argparse.ArgumentTypeError("no name given")
+    return names
+
+
 def _option(value: str) -> tuple[str, Any]:
     """KEY=VALUE of an Ollama option; the value as YAML reads it (4 -> 4, false -> False)."""
     import yaml
@@ -904,7 +914,9 @@ async def cmd_bench(args) -> int:
     with tempfile.TemporaryDirectory(prefix="vaf-bench-", ignore_cleanup_errors=True) as folder:
         try:
             bench = await model_bench.run(models, Path(folder), options, cold=not args.warm,
-                                          note=args.note or "", progress=progress)
+                                          note=args.note or "", progress=progress, agents=args.agent)
+        except ValueError as err:
+            raise CliError(str(err)) from None
         finally:
             close_all_engines()  # the database file is deleted with the folder (Windows: not while open)
     if not args.no_save:

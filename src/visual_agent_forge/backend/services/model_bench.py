@@ -53,7 +53,10 @@ from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
 
 AGENT_ID = "bench_agent"
-SOURCE_AGENT = "default_agent.md"
+AGENTS = ("default_slim", "default_agent", "default_max")  # the template's three, smallest first
+DEFAULT_AGENT = "default_agent"
+# The template's real weather skill would call Open-Meteo over the network
+WEATHER_SKILL = "open_meteo_weather"
 OLLAMA_TIMEOUT = 30.0
 # The default agent sends weather questions to the web search; here the
 # stand-in is the only source (no network: the model is measured)
@@ -139,6 +142,8 @@ class PromptResult:
 @dataclass
 class ModelResult:
     model: str
+    agent: str = DEFAULT_AGENT
+    options: dict[str, Any] = field(default_factory=dict)  # the agent's, with the ones given
     info: ModelInfo = field(default_factory=ModelInfo)
     prompts: list[PromptResult] = field(default_factory=list)
     error: str | None = None
@@ -149,7 +154,6 @@ class Bench:
     started: str
     ollama_version: str
     system: str
-    options: dict[str, Any]
     note: str
     results: list[ModelResult] = field(default_factory=list)
     path: Path | None = None
@@ -168,19 +172,30 @@ def make_project(folder: Path) -> ProjectContext:
     model named for the bench is the user's choice)."""
     target = folder / "bench"
     shutil.copytree(settings.TEMPLATES_DIR, target)
+    shutil.rmtree(target / settings.SKILLS_DIRNAME / WEATHER_SKILL, ignore_errors=True)
     (target / ".env").write_text(f"{CLOUD_SETTING}=true\n", encoding="utf-8")
     project = build_project_context("bench", "Bench", "bench", str(target))
     project.ensure_directories()
     return project
 
 
-def write_agent(project: ProjectContext, model: str, options: dict[str, Any]) -> Path:
-    """The template's default_agent with the model, the options given and
-    the weather stand-in."""
-    frontmatter, body = read_frontmatter(settings.TEMPLATES_DIR / settings.AGENTS_DIRNAME / SOURCE_AGENT)
+def template_agent(agent: str) -> Path:
+    """The template's agent file; ValueError names the ones there are."""
+    path = settings.TEMPLATES_DIR / settings.AGENTS_DIRNAME / f"{agent}.md"
+    if not path.is_file():
+        names = sorted(p.stem for p in path.parent.glob("*.md"))
+        raise ValueError(f"The project template has no agent '{agent}'. Agents: {', '.join(names)}")
+    return path
+
+
+def write_agent(project: ProjectContext, agent: str, model: str, options: dict[str, Any]) -> Path:
+    """The template's agent with the model, the options given and the
+    weather stand-in instead of the weather skill."""
+    frontmatter, body = read_frontmatter(template_agent(agent))
     frontmatter["name"] = AGENT_ID
     frontmatter["model"] = model
     frontmatter["tools"] = [*(frontmatter.get("tools") or []), bench_weather_tool.NAME]
+    frontmatter["skills"] = [s for s in frontmatter.get("skills") or [] if s != WEATHER_SKILL]
     frontmatter["options"] = {**(frontmatter.get("options") or {}), **options}
     path = Path(project.agents_dir) / f"{AGENT_ID}.md"
     text = yaml.safe_dump(frontmatter, sort_keys=False, allow_unicode=True)
@@ -329,17 +344,18 @@ def _calls(project: ProjectContext, job_id: str) -> list[dict[str, Any]]:
 # --- the run ---------------------------------------------------------------------
 
 
-async def bench_model(project: ProjectContext, model: str, index: int, options: dict[str, Any],
+async def bench_model(project: ProjectContext, agent: str, model: str, index: int, options: dict[str, Any],
                       cold: bool, client: httpx.Client,
                       progress: Callable[[str], None] | None = None) -> ModelResult:
-    result = ModelResult(model=model, info=show(client, model))
-    write_agent(project, model, options)
+    result = ModelResult(model=model, agent=agent, info=show(client, model))
+    write_agent(project, agent, model, options)
+    result.options = agent_options(project)
     if cold and not is_cloud_model(model):
         unload(client, model)
     session_id = f"bench-{index}"
     for number, prompt in enumerate(PROMPTS, start=1):
         if progress:
-            progress(f"{model}: prompt {number}/{len(PROMPTS)}")
+            progress(f"{model} as {agent}: prompt {number}/{len(PROMPTS)}")
         outcome = PromptResult(prompt=number)
         result.prompts.append(outcome)
         job = resolve_job(project, session_id, AGENT_ID, prompt=prompt.text)
@@ -375,15 +391,21 @@ def system_line() -> str:
 
 
 async def run(models: list[str], folder: Path, options: dict[str, Any] | None = None, cold: bool = True,
-              note: str = "", progress: Callable[[str], None] | None = None) -> Bench:
+              note: str = "", progress: Callable[[str], None] | None = None,
+              agents: list[str] | None = None) -> Bench:
+    """Every model as every agent (default: default_agent), one session each.
+    ValueError for an agent the template does not have."""
+    agents = agents or [DEFAULT_AGENT]
+    for agent in agents:
+        template_agent(agent)
     project = make_project(folder)
     with ollama_client() as client:
         bench = Bench(started=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-                      ollama_version=ollama_version(client), system=system_line(),
-                      options={}, note=note)
-        for index, model in enumerate(models, start=1):
-            bench.results.append(await bench_model(project, model, index, options or {}, cold, client, progress))
-        bench.options = agent_options(project) if models else {}
+                      ollama_version=ollama_version(client), system=system_line(), note=note)
+        runs = [(agent, model) for model in models for agent in agents]
+        for index, (agent, model) in enumerate(runs, start=1):
+            bench.results.append(await bench_model(project, agent, model, index, options or {}, cold, client,
+                                                   progress))
     return bench
 
 
@@ -421,17 +443,20 @@ def markdown(bench: Bench) -> str:
     lines = [f"# vaf bench, {bench.started}", "",
              f"{bench.system}; Ollama {bench.ollama_version}"
              + (f"; {bench.note}" if bench.note else ""),
-             "Options: " + (", ".join(f"{k}: {v}" for k, v in bench.options.items()) or "the models' defaults"),
              "",
              "Prompt 1 after unloading the model (cold start), prompt 2 in the same session "
              "(model loaded, the context's start cached).",
              "",
-             "| Model | Prompt | Load | Prefill | Generation | Tools | Total | Context | Cities | Warmest |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
+             "| Model | Agent | Prompt | Load | Prefill | Generation | Tools | Total | Context | Cities | Warmest |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
     for result in bench.results:
         for prompt in result.prompts:
             cells = _cell(prompt)
-            lines.append(f"| {result.model} | {prompt.prompt} | " + " | ".join(cells) + " |")
+            lines.append(f"| {result.model} | {result.agent} | {prompt.prompt} | " + " | ".join(cells) + " |")
+    agents = {result.agent: result.options for result in bench.results}
+    lines += ["", "Agents (the project template's, with the options given):", ""]
+    lines += [f"- {agent}: " + (", ".join(f"{k} {v}" for k, v in options.items()) or "no options")
+              for agent, options in agents.items()]
     lines += ["", "Models (Ollama's show and ps; with a draft head (MTP) the memory may be more than shown):", ""]
     for result in bench.results:
         info = result.info
@@ -444,7 +469,8 @@ def markdown(bench: Bench) -> str:
             share = info.gpu_share
             parts.append(f"loaded {_gb(info.loaded_bytes)}"
                          + (f", {share:.0%} on the GPU" if share is not None else ""))
-        lines.append(f"- {result.model}: " + ("; ".join(parts) or "no details from Ollama"))
+        who = f"{result.model} as {result.agent}" if len(agents) > 1 else result.model
+        lines.append(f"- {who}: " + ("; ".join(parts) or "no details from Ollama"))
     return "\n".join(lines) + "\n"
 
 

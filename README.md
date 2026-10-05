@@ -135,7 +135,7 @@ Measured with `qwen3-embedding:4b`, chunks of about 260 tokens and `gemma4:26b` 
 - `gemma4:12b` (default): a good all-rounder for agents with tools and for images; with a slim agent (one or two tools, or one skill) and a smaller context (`num_ctx` 16k) the first choice for small GPUs.
 - `gemma4:26b`: noticeably better writing and summaries; worth it for Rufus and for letters if your GPU has room.
 - The MTP variants (multi-token prediction, same answers): `bvassie/gemma4:12b-it-qat-mtp` and `bvassie/gemma4:26b-a4b-it-qat-mtp`. They write 1.5–3× faster for about 2 GB more memory. Measured on a Ryzen AI Max 385 (64 GB shared, Vulkan), an agent with all tools, a follow-up question with two weather lookups: 12b 36 s → 12 s with MTP, 26b 18 s → 14 s; a 31b took 47–79 s.
-- Small models do best with slim agents and one skill at a time; let flows do the exact parts with tool steps.
+- Small models do best with slim agents and one skill at a time; let flows do the exact parts with tool steps. New projects bring three general agents: `default_slim` (8 tools, 16k context, for 8–16 GB), `default_agent` (28 tools, 32k) and `default_max` (all tools, 64k).
 - `nimble` for decision steps (optional, Ollama v0.35+; `VAF_DECISION_MODEL`, `vaf setup --with-decisions` pulls it).
 - No GPU? Ollama cloud models (names ending in `-cloud`, after `ollama signin`) work too; a project allows them with `ALLOW_CLOUD_MODELS=true` in its `.env`, because prompts then leave your machine.
 

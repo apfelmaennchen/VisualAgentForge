@@ -816,6 +816,19 @@ Model in the telemetry (2026-10-05; not tested yet):
 - [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
       default_agent (model, num_ctx …)*.
 
+Three default agents (2026-10-05; not tested yet):
+
+- [ ] A new project lists `default_slim`, `default_agent`, `default_max`;
+      the inspector shows their tools (8, 28, all) and `num_ctx`.
+- [ ] `vaf bench <model> --agent default_slim,default_agent,default_max`:
+      *Context* grows from slim to max; how much faster is slim's first
+      prompt? Do all three find the cities?
+- [ ] `default_slim`: "summarize my last mails" → it loads
+      `delegate_email` and hands the job to `email_manager`; the answer
+      comes back. Does a small model manage the delegation?
+- [ ] `default_agent`: the weather of a city (open_meteo_weather skill);
+      a question to the knowledge base.
+
 `vaf bench` (2026-10-05; not tested yet):
 
 - [ ] `vaf bench bvassie/gemma4:12b-it-qat-mtp gemma4:12b --note "…"`

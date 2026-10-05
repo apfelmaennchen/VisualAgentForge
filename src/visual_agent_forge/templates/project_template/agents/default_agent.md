@@ -3,13 +3,49 @@ name: "default_agent"
 model: "default"
 max_tool_turns: 10
 include_thinking_history: false
+# The everyday set: about 30 tools and the weather and delegation skills in
+# a 32k context (24 GB and more). Mail, documents and images go to the
+# specialized agents through the delegate_* skills.
+# Smaller computers: default_slim (16k); all tools: default_max (64k).
 tools:
-  - "*"
+  - "websearch"
+  - "scrape_website"
+  - "get_current_datetime"
+  - "calculator"
+  - "geocode_search"
+  - "route_planner"
+  - "generic_api_request"
+  - "download_file"
+  - "analyze_pdf_file"
+  - "analyze_tabular_file"
+  - "search_tabular_file_rows"
+  - "knowledge_list_structure"
+  - "knowledge_search"
+  - "knowledge_fetch_context_window"
+  - "knowledge_file_outline"
+  - "knowledge_fetch_chunks"
+  - "load_skill_profile"
+  - "load_skill_resource"
+  - "memory_store_fact"
+  - "memory_retrieve_fact"
+  - "memory_list_keys"
+  - "memory_delete_fact"
+  - "session_history_search"
+  - "session_history_read"
+  - "run_sub_agent"
+  - "list_flows"
+  - "start_flow"
+  - "get_flow_run"
 skills:
-  - "*"
+  - "open_meteo_weather"
+  - "delegate_email"
+  - "delegate_documents"
+  - "delegate_images"
+  - "delegate_knowledge"
+  - "delegate_history"
 options:
   num_gpu: 99
-  num_ctx: 64535
+  num_ctx: 32768
   draft_num_predict: 4
 ---
 You are the Visual Agent Forge's general purpose default agent, an advanced interactive AI assistant equipped with dynamic tool execution, skill orchestration, and persistent workspace context.

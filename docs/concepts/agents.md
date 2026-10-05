@@ -20,6 +20,28 @@ Files live in `agents/` (directly, not in sub-folders); the file name without `.
 name. The whole text below the frontmatter is the system prompt.
 `default_agent` is the fallback and cannot be deleted.
 
+### Three default agents
+
+A general agent costs context: every tool's description and every
+skill's summary is in each call, before the first word of the question.
+New projects get three, from small to large, so the choice is visible:
+
+| Agent | Context | Tools | Skills | For |
+|---|---|---|---|---|
+| `default_slim` | 16k | 8: web search, read a page, date, calculator, skills, session history, sub-agents | the delegation skills | 8–16 GB of GPU memory |
+| `default_agent` | 32k | 28: also the knowledge base, memory, PDFs and tables (reading), places and routes, API requests, flows | weather and delegation skills | 24 GB and more; the everyday choice |
+| `default_max` | 64k | all | all | 64 GB of (shared) memory and more |
+
+What the smaller two lack, they hand to the specialized agents through
+the `delegate_*` skills (mail, documents, images, knowledge base, long
+histories), each of which runs in its own context. `default_slim` leaves
+out `num_gpu: 99`: on a small GPU Ollama then puts what does not fit on
+the CPU. `vaf bench --agent default_slim,default_agent,default_max`
+measures the three with your models ([measuring models](../reference/cli.md#measuring-models)).
+Projects created before 2026-10-05 keep their `default_agent` with every
+tool (it is `default_max` with 64k); copy the two others from a new
+project's `agents/` if you want them.
+
 **Tool rounds (`max_tool_turns`, default 10):** how many times in one
 answer the agent may call tools (one round can hold several calls). If
 it still wants tools after the last round, the chat shows *Tool limit
