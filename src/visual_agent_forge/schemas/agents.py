@@ -45,3 +45,42 @@ class AgentInfo(BaseModel):
     include_thinking_history: bool = False
     preload_skills: bool = False
     session: str | None = Field(default=None, description="The agent's own conversation, if it has one")
+
+
+# --- what an agent costs before the first question (POST /agents/context) ----------
+
+# Tokens are estimated from text length until measured: about 4 characters
+# each in English prose; tool descriptions as the model gets them can cost
+# far more (chat templates render them verbosely), hence the measurement
+CHARS_PER_TOKEN = 4
+
+
+def estimate_tokens(text: str) -> int:
+    return (len(text) + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN
+
+
+class AgentContextRequest(BaseModel):
+    content: str = Field(..., description="The agent file as the inspector has it (saved or not)")
+
+
+class ContextPart(BaseModel):
+    name: str
+    tokens: int
+
+
+class AgentContextCost(BaseModel):
+    """Tokens an agent fills before the user's first word: its system
+    prompt, its skills' summaries and its tools' descriptions, counted by
+    Ollama with the agent's model and num_ctx."""
+
+    model: str
+    num_ctx: int | None = Field(default=None, description="The agent's; None: Ollama's default")
+    total: int = Field(..., description="Everything, with a one-character question")
+    prompt: int = Field(..., description="The system prompt without the skills")
+    skills: int = 0
+    tools: int = 0
+    tool_count: int = 0
+    per_tool: list[ContextPart] = Field(
+        default_factory=list,
+        description="Each tool's share of `tools`, split by the length of its description, largest first")
+    note: str | None = Field(default=None, description="A doubt about the numbers, e.g. a cached prompt")

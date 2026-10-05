@@ -9,6 +9,7 @@ from visual_agent_forge.frontend.components.definition_files import (
     notify_changed,
 )
 from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument, FrontmatterError
+from visual_agent_forge.frontend.components.agent_context_panel import ContextCostPanel
 from visual_agent_forge.frontend.components.skill_picker import SkillPicker
 from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
 from visual_agent_forge.config import settings
@@ -104,6 +105,8 @@ class AgentInspectorEditor:
         if getattr(self, "_preload_hint", None) is None:  # before the label exists
             return
         self._preload_hint.set_text(preload_hint(text))
+        if getattr(self, "_context_panel", None) is not None:
+            self._context_panel.update(text)
 
     async def _fetch_skill_infos(self) -> list:
         """The project's and the built-in skills with description and tags."""
@@ -226,7 +229,8 @@ class AgentInspectorEditor:
 
         # 2. Fetch local Ollama models
         local_models, _ = await self._fetch_ollama_models()
-        skill_picker = SkillPicker(await self._fetch_skill_infos())
+        skill_infos = await self._fetch_skill_infos()
+        skill_picker = SkillPicker(skill_infos)
         available_skills = [ALL] + skill_picker.names
         tool_infos = await self._fetch_tool_infos()
         if not self._page_alive():
@@ -317,6 +321,11 @@ class AgentInspectorEditor:
                     ).classes("text-xs text-sky-900")
 
             self._preload_hint = None  # a label of an earlier render is gone
+            # What the agent costs before the first question, above the form so it
+            # stays in sight; kept current while editing
+            self._context_panel = ContextCostPanel(self.api_client, tool_infos, skill_infos,
+                                                   text_of=lambda: self.card.get_full_content())
+            self._context_panel.render(md_content)
             self.card = self.card_cls(
                 fields=agent_fields,
                 initial_content=md_content,

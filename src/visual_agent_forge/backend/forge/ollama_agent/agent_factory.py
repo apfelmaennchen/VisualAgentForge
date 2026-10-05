@@ -54,6 +54,27 @@ class AgentFactory:
                 logger.warning(f"Agent '{agent.name}': cannot preload skill '{name}': {err}")
         return profiles
 
+    def system_prompt(self, agent: AgentConfig, tool_executor: ToolExecutor | None, with_skills: bool = True) -> str:
+        """The agent's system prompt as the model gets it: its text with the
+        summaries of its skills (or their instructions, if preloaded).
+        Without skills for measuring what they cost (agent_context)."""
+        skills_summary = []
+        if with_skills and self.project_dir and agent.skills:
+            skills_dir = self.project_dir / settings.SKILLS_DIRNAME
+            skills_list = agent.skills
+            if skills_list and skills_list[0] == "*":
+                skills_list = skill_loader.get_available_skills(skills_dir)
+            skills_summary = skill_loader.get_skills_summary(
+                skills_list, skills_dir
+            )
+        return SystemPromptBuilder.build_prompt(
+            base_prompt=agent.system_prompt,
+            skills_list=skills_summary,
+            max_tool_turns=agent.max_tool_turns,
+            preloaded=self._preloaded_skills(agent) if with_skills else [],
+            can_load_skills="load_skill_profile" in (tool_executor.registry if tool_executor else {}),
+        )
+
     def create_from_file(
         self,
         agent_file_path: Path,
@@ -81,26 +102,7 @@ class AgentFactory:
         # Resolve requested tool names into executable Callables and instantiate ToolExecutor
         callables = resolve_tools(agent.tools)
         tool_executor = ToolExecutor(tools=callables) if callables else None
-
-        # Get the summary of the selected skills for the system prompt
-        skills_summary = []
-        if self.project_dir and agent.skills:
-            skills_dir = self.project_dir / settings.SKILLS_DIRNAME
-            skills_list = agent.skills
-            if skills_list and skills_list[0] == "*":
-                skills_list = skill_loader.get_available_skills(skills_dir)
-            skills_summary = skill_loader.get_skills_summary(
-                skills_list, skills_dir
-            )
-
-        # Build pure static system instructions (Agent identity + injected skills)
-        system_instructions = SystemPromptBuilder.build_prompt(
-            base_prompt=agent.system_prompt,
-            skills_list=skills_summary,
-            max_tool_turns=agent.max_tool_turns,
-            preloaded=self._preloaded_skills(agent),
-            can_load_skills="load_skill_profile" in (tool_executor.registry if tool_executor else {}),
-        )
+        system_instructions = self.system_prompt(agent, tool_executor)
 
         # Fallback for agent_id if not explicitly provided in call
         resolved_agent_id = agent_id or agent.name

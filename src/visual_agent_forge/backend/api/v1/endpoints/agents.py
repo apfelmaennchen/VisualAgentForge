@@ -7,7 +7,13 @@ from fastapi import APIRouter, HTTPException, status
 
 from visual_agent_forge.backend.core import agent_loader
 from visual_agent_forge.backend.core.project_loader import CurrentProject
-from visual_agent_forge.schemas.agents import AgentFile, AgentInfo, AgentNameResponse
+from visual_agent_forge.schemas.agents import (
+    AgentContextCost,
+    AgentContextRequest,
+    AgentFile,
+    AgentInfo,
+    AgentNameResponse,
+)
 
 router = APIRouter()
 
@@ -16,6 +22,32 @@ router = APIRouter()
 def get_agent_names_endpoint(project: CurrentProject) -> AgentNameResponse:
     names = agent_loader.agent_ids(project.agents_dir)
     return AgentNameResponse(agents=names, count=len(names), builtin=agent_loader.builtin_agent_ids())
+
+
+@router.post("/context", response_model=AgentContextCost,
+             summary="What an agent fills before the first question, counted by its model")
+def measure_agent_context(request: AgentContextRequest, project: CurrentProject) -> AgentContextCost:
+    """Three short calls of the agent's model (a few seconds, the model is
+    loaded): system prompt, skills and tools as the model counts them."""
+    from pydantic import ValidationError
+
+    from visual_agent_forge.backend.services import agent_context, job_service
+
+    try:
+        agent = agent_context.parse(request.content)
+    except (ValueError, ValidationError) as err:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(err)) from err
+    from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed, is_cloud_model
+
+    if is_cloud_model(agent.model) and not cloud_allowed(project.get_env(CLOUD_SETTING)):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail=f"{agent.model} is a cloud model and this project does not allow them "
+                            f"({CLOUD_SETTING}=true in its .env); measuring would send the prompt there.")
+    try:
+        return agent_context.measure(project, agent)
+    except Exception as err:  # Ollama unreachable, model missing, ...
+        detail = job_service.explain_error(err) or f"{agent.model} could not count: {err}"
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=detail) from err
 
 
 @router.get("/{agent_id}/file", response_model=AgentFile, summary="One agent's file as text")

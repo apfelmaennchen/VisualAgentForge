@@ -11,11 +11,13 @@ the docs cannot drift from the code.
 from __future__ import annotations
 
 import inspect
+import json
 import re
 from collections.abc import Callable
 from typing import Any
 
 from visual_agent_forge.backend.forge.tools import get_all_tools_map, get_tool_name
+from visual_agent_forge.schemas.agents import estimate_tokens
 from visual_agent_forge.schemas.tools import ToolCategory, ToolInfo, ToolParameter
 
 # Tools without a category (e.g. added by a test); the library's all have one
@@ -122,6 +124,7 @@ def tool_info(tool: Callable) -> ToolInfo:
         data_note=getattr(tool, "data_note", None),
         read_only=getattr(tool, "read_only", False),
         parameters=[ToolParameter(**row) for row in parameters(tool)],
+        prompt_tokens=estimate_tokens(json.dumps(tool.ollama_schema)),
     )
 
 

@@ -200,11 +200,13 @@ async def main_dashboard():
                 # dashboard or a flow result opens a session)
                 for key, view_key in (("session_id", "workbench"), ("agent_id", "workbench_agent")):
                     remembered = recall(view_key, project_id)
-                    if key not in chat_target and isinstance(remembered, str) and remembered:
+                    if key not in chat_target and isinstance(remembered, str) and remembered and "/" not in remembered:
                         chat_target[key] = remembered
                 chat = ChatUI(
                     api_client=api_client, job_store=bundle.job_store,
-                    on_session_change=lambda sid, pid=project_id: remember("workbench", pid, sid),
+                    # A sub-session opened from the dashboard (for audit) is not the session
+                    # to come back to: the selectors list none
+                    on_session_change=lambda sid, pid=project_id: "/" in sid or remember("workbench", pid, sid),
                     on_agent_change=lambda aid, pid=project_id: remember("workbench_agent", pid, aid),
                     **chat_target,
                 )

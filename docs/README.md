@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- The agent inspector shows what an agent fills before the first
+  question (system prompt, skills, tools; tokens and share of `num_ctx`):
+  an estimate while you edit, *Measure* counts with the agent's model.
+  The tool picker shows each tool's estimated tokens. A sub-session opened
+  from the dashboard is no longer remembered as the Workbench's session.
 - Dashboard › *Sessions* lists each session's sub-sessions under it (the
   sub-agent, its task, turns, last use; loop iterations of flows too), and
   opens them in the Workbench: what a sub-agent did is open to audit again.

@@ -63,6 +63,8 @@ class ToolInfo(BaseModel):
     data_note: str | None = Field(default=None, description="What the tool's result holds in a flow (data)")
     read_only: bool = Field(default=False, description="Only reads: a watch trigger may call it")
     parameters: list[ToolParameter] = Field(default_factory=list)
+    prompt_tokens: int = Field(default=0, description="Estimated tokens its description fills in every call "
+                               "of an agent that has it (from text length; the agent inspector measures)")
 
 
 class ToolInfoListResponse(BaseModel):

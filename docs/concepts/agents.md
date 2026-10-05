@@ -32,6 +32,17 @@ New projects get three, from small to large, so the choice is visible:
 | `default_agent` | 32k | 28: also the knowledge base, memory, PDFs and tables (reading), places and routes, API requests, flows | weather and delegation skills | 24 GB and more; the everyday choice |
 | `default_max` | 64k | all | all | 64 GB of (shared) memory and more |
 
+**What an agent costs before the first question:** the inspector shows
+it above the form: system prompt, skills' summaries and tools'
+descriptions, in tokens and as a share of `num_ctx`. While you edit, an
+estimate from text length; *Measure* lets the agent's model count it
+(three short calls with one output token; it loads the model). Count, not
+estimate, decides: chat templates render tools very differently (on the
+Ryzen test, gemma4 made 20 extra tools cost about 16k tokens where their
+text suggests 5k). The tool picker shows each tool's estimate (≈ tok). All
+of it is prefilled again in every new chat and fills the context before
+any tool result: fewer tools, faster first answers.
+
 What the smaller two lack, they hand to the specialized agents through
 the `delegate_*` skills (mail, documents, images, knowledge base, long
 histories), each of which runs in its own context. `default_slim` leaves

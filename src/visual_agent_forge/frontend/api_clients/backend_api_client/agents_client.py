@@ -2,7 +2,7 @@ from typing import List, Optional, Tuple
 
 import httpx
 
-from visual_agent_forge.schemas.agents import AgentFile, AgentInfo, AgentNameResponse
+from visual_agent_forge.schemas.agents import AgentContextCost, AgentFile, AgentInfo, AgentNameResponse
 
 
 class AgentsClient:
@@ -45,5 +45,21 @@ class AgentsClient:
             if res.status_code == 404:
                 return None, None
             return None, f"Failed to read agent '{agent_id}' ({res.status_code})"
+        except httpx.HTTPError as e:
+            return None, f"Error connecting to backend: {e}"
+
+    async def measure_context(self, content: str) -> Tuple[Optional[AgentContextCost], Optional[str]]:
+        """What the agent (its file's text, saved or not) fills before the first
+        question, counted by its model: a few seconds, it loads the model."""
+        try:
+            res = await self._client.post(f"{self._base_url}/api/v1/agents/context",
+                                          json={"content": content}, timeout=180.0)
+            if res.status_code == 200:
+                return AgentContextCost.model_validate(res.json()), None
+            try:
+                detail = res.json().get("detail")
+            except ValueError:
+                detail = None
+            return None, str(detail or f"Measuring failed ({res.status_code})")
         except httpx.HTTPError as e:
             return None, f"Error connecting to backend: {e}"
