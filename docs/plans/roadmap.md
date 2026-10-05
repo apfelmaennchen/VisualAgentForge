@@ -1,6 +1,6 @@
 # Visual Agent Forge Roadmap
 
-> Status: draft · Last update: 2026-09-30
+> Status: draft · Last update: 2026-10-05
 
 This is the project-level plan. It groups the open work into workstreams and
 suggests an order. Detailed plans live in their own files:
@@ -356,6 +356,47 @@ sure it is.
    message by both kinds of step, side by side); a mail-trigger variant
    later.
 
+### D7. Skill packages and a skill library (idea, decide after the release tests)
+
+Why: what an agent carries costs time in every new chat. Measured
+2026-10-05 (gemma4:12b MTP, Ryzen AI Max 385): "Why is the sky blue?" took
+22 s with an empty agent and 39 s with `default_agent` (5,655 tokens of
+prompt, skills and 28 tools prefilled, generation 12 % slower); a
+one-tool agent called its tool and answered in 5 s. Delegating to a
+sub-agent keeps tools out of the caller's context, and `default_slim` with
+the `delegate_*` skills showed that gemma4:12b delegates reliably.
+
+Not tools that change during a turn: the chat template puts the tools at
+the start of the prompt, so changing them throws Ollama's cache away, and
+the history would hold calls of tools the next turn no longer has.
+
+1. **Skill packages:** a skill folder may bring its own sub-agent
+   (`agent.md`: model, tools, `num_ctx`, prompt) next to `SKILL.md` and
+   `references/`. `run_sub_agent(agent="<skill>")` runs it, in the
+   caller's sub-session as now, allowed only for the caller's skills. The
+   caller needs `run_sub_agent` and one line of description per skill;
+   loading the skill first is only needed when the description is not
+   enough to decide. The skill inspector shows the agent with the agent
+   form. First case: weather (`geocode_search`, `generic_api_request` and
+   the Open-Meteo instructions), which takes the two most expensive tools
+   out of `default_agent`; measured before/after with the inspector and
+   `vaf bench`.
+   - Compatibility rule: `SKILL.md` stays complete on its own (an agent
+     with the tools can follow it without the sub-agent); engines that do
+     not know `agent.md` ignore it, as they ignore what they do not use
+     in `references/`. Tool names are VAF's anyway.
+   - Skills naming agents in `agents/` (the `delegate_*` skills) stay:
+     `email_manager` is also used directly in the Workbench.
+2. **Skill library for all projects:** `~/VisualAgentForge/skills/` as a
+   level between the project's skills and the built-in ones (lookup:
+   project → library → built-in, the pattern built-in agents and skills
+   already follow). The library can be a git repository: sharing is
+   cloning, no marketplace, no server.
+   - A package brings prompts and tool rights: importing someone else's
+     is like running their code. Importing stays a deliberate step
+     (copy or clone, visible in the skill inspector as *library*), and
+     approvals apply as for every tool.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -539,6 +580,7 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 12 | D4 Several Ollama servers | Unattended and parallel flows pay off with more than one model server |
 | 13 | D5 Chat commands, `/flow` first | Known flows from the chat without a model turn |
 | 14 | D6 Decisions, ✅ step type; real-endpoint test, setup check, reranker next | Routing with probabilities: what a flow can do and a chat cannot |
+| 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).
