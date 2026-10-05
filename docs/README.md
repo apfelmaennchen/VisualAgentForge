@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- Dashboard › *Sessions* lists each session's sub-sessions under it (the
+  sub-agent, its task, turns, last use; loop iterations of flows too), and
+  opens them in the Workbench: what a sub-agent did is open to audit again.
+  The search finds sessions by their sub-agents' names and tasks.
 - No hidden Ollama options: VAF no longer adds `num_ctx: 16384` and
   `num_thread: 1` to agents that do not set them (one CPU thread slowed
   every layer that did not fit into the GPU). The shipped agents and new

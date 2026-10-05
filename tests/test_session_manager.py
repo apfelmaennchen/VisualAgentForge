@@ -1,5 +1,5 @@
 """Session manager (Dashboard › Sessions): the overview counts sub-sessions
-into their session; archived sessions leave the selectors but stay whole."""
+into their session and lists them under it; archived sessions leave the selectors but stay whole."""
 
 import pytest
 from fastapi import FastAPI
@@ -43,6 +43,10 @@ def test_overview(project):
     rufus = sessions["rufus"]
     assert (rufus["kind"], rufus["turns"], rufus["sub_sessions"], rufus["files"], rufus["bytes"]) == ("chat", 3, 1, 1, 5)
     assert rufus["first_prompt"] == "Hi, I am Stefan" and rufus["running"]  # a sub-agent runs in it
+    # Listed under its session for audit: which agent, what it was asked
+    assert [(s["session_id"], s["agent_id"], s["turns"], s["first_prompt"]) for s in rufus["subs"]] == [
+        ("rufus/sub_0123abcd", "x", 1, "Summarize")]
+    assert sessions["flow-review-1a2b3c4d"]["subs"] == []
     assert sessions["flow-review-1a2b3c4d"]["kind"] == "flow" and sessions["agent-default_agent"]["kind"] == "test"
     assert sessions["only-files"]["turns"] == 0 and sessions["only-files"]["last_at"]  # files only: still listed
 
@@ -79,3 +83,12 @@ def test_filters():
     assert matches(old, "", "all", 30, False, now) and not matches(new, "", "all", 30, True, now)  # unused for 30 days
     assert not matches(new, "", "all", 0, False, now) and matches(new, "", "test", 0, True, now)  # archived: only when shown
     assert not matches(old, "", "test", 0, False, now)
+
+
+def test_a_search_for_a_sub_agent_finds_the_sessions_that_used_it(project):
+    from visual_agent_forge.frontend.components.session_manager import matches
+    from visual_agent_forge.schemas.sessions import SessionSummary
+
+    sessions = [SessionSummary.model_validate(s) for s in client(project).get("/sessions/overview").json()["sessions"]]
+    found = [s.session_id for s in sessions if matches(s, "summarize", "all", 0, False)]
+    assert found == ["rufus"]

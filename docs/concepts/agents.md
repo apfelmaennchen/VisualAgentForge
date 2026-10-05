@@ -115,7 +115,12 @@ An agent hands work to another one with `run_sub_agent`, but only to agents
 one of its skills names (`agents: [email_manager]` in the skill's
 frontmatter). The skill says when to delegate, what to put into the task
 and what comes back; the system prompt stays short (only the skill's name
-and description are in it until it is loaded). Asked for another agent,
+and description are in it until it is loaded). The sub-agent works in a sub-session of
+the caller's (`<session>/sub_…`): in the dashboard's *Sessions* it is
+listed under its session with the agent and the task it got, and opens in
+the Workbench, so what it did (its tool calls, its answer, its telemetry)
+can be checked later. Searching there for an agent's name
+(`email_manager`) finds the sessions that delegated to it. Asked for another agent,
 `run_sub_agent` refuses and names the agents the caller's skills cover, so
 invented agent names go nowhere.
 

@@ -22,15 +22,28 @@ class SessionListResponse(BaseModel):
     count: int
 
 
+class SubSession(BaseModel):
+    """A sub-agent's or a loop iteration's session inside a session: listed
+    under it, so what a sub-agent did can be read (audit)."""
+
+    session_id: str
+    agent_id: str = ""
+    turns: int = 0
+    last_at: datetime | None = None
+    first_prompt: str = ""
+
+
 class SessionSummary(BaseModel):
     """A session in the session manager (Dashboard › Sessions): its
-    sub-sessions (sub-agents, loop iterations) are counted in."""
+    sub-sessions (sub-agents, loop iterations) are counted in and listed
+    in `subs`, oldest first."""
 
     session_id: str
     # chat · flow (a flow run's session) · test (Agents/Tasks/Skills views)
     kind: str = "chat"
     turns: int = 0
     sub_sessions: int = 0
+    subs: list[SubSession] = Field(default_factory=list)
     first_at: datetime | None = None
     last_at: datetime | None = None
     first_prompt: str = ""

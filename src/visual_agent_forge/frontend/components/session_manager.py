@@ -37,7 +37,9 @@ def matches(item: SessionSummary, text: str, kind: str, days: int, archived: boo
         if item.last_at and item.last_at > now - timedelta(days=days):
             return False
     words = str(text or "").lower().split()
-    haystack = f"{item.session_id} {item.first_prompt}".lower()
+    # Sub-sessions count: "email_manager" finds the chats that delegated to it
+    subs = " ".join(f"{s.agent_id} {s.first_prompt}" for s in item.subs)
+    haystack = f"{item.session_id} {item.first_prompt} {subs}".lower()
     return all(w in haystack for w in words)
 
 
@@ -134,10 +136,32 @@ class SessionManagerUI:
 
     def _row(self, item: SessionSummary, now: datetime) -> None:
         icon, hint = KIND_ICONS.get(item.kind, KIND_ICONS["chat"])
-        with ui.row().classes(
-            "w-full items-center gap-2 py-1.5 border-b border-slate-100 no-wrap "
-            + ("opacity-60" if item.archived else "")
-        ):
+        with ui.column().classes("w-full gap-0 border-b border-slate-100 " + ("opacity-60" if item.archived else "")):
+            self._session_line(item, now, icon, hint)
+            if item.subs:
+                self._sub_sessions(item, now)
+
+    def _sub_sessions(self, item: SessionSummary, now: datetime) -> None:
+        """What the session's sub-agents (and loop iterations) were asked and
+        did, each openable in the Workbench: for audit, not to chat in."""
+        count = len(item.subs)
+        with ui.expansion(f"{count} sub-session{'' if count == 1 else 's'}", icon="subdirectory_arrow_right").props(
+            "dense header-class='text-[11px] text-slate-500 py-0 min-h-0 pl-9'"
+        ).classes("w-full"):
+            for sub in item.subs:
+                with ui.column().classes("w-full gap-0 pl-12 pr-2 py-1 cursor-pointer hover:bg-slate-50").on(
+                    "click", lambda _, sid=sub.session_id: self.on_open({"view": "workbench", "session_id": sid})
+                ).tooltip("Open in the Workbench"):
+                    with ui.row().classes("items-baseline gap-2 no-wrap"):
+                        ui.label(sub.agent_id or "sub-session").classes("text-xs font-medium text-slate-700")
+                        ui.label(f"{sub.turns} turn{'' if sub.turns == 1 else 's'} · {ago(sub.last_at, now)}").classes(
+                            "text-[11px] text-slate-500")
+                        ui.label(sub.session_id.split("/", 1)[-1]).classes("text-[11px] text-slate-400 font-mono")
+                    if sub.first_prompt:
+                        ui.label(sub.first_prompt).classes("w-full text-[11px] text-slate-400 truncate")
+
+    def _session_line(self, item: SessionSummary, now: datetime, icon: str, hint: str) -> None:
+        with ui.row().classes("w-full items-center gap-2 py-1.5 no-wrap"):
             ui.checkbox(value=item.session_id in self.selected,
                         on_change=lambda e, sid=item.session_id: self._toggle(sid, e.value)).props("dense")
             ui.icon(icon, color="grey-6").classes("text-lg flex-none").tooltip(hint)

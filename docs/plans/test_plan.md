@@ -816,6 +816,14 @@ Model in the telemetry (2026-10-05; not tested yet):
 - [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
       default_agent (model, num_ctx …)*.
 
+Sub-sessions in the session manager (2026-10-05; not tested yet):
+
+- [ ] After default_slim delegated to email_manager: Dashboard ›
+      *Sessions*, the chat's row shows "1 sub-session"; expanded:
+      email_manager, its task, turns; a click opens it in the Workbench
+      with the mail tool calls and the telemetry (model of the sub-agent).
+- [ ] Search "email_manager" → the chats that delegated to it.
+
 No hidden options (2026-10-05; not tested yet):
 
 - [ ] The telemetry's options line shows no `num_thread` any more.

@@ -7,7 +7,8 @@ whole but takes it out of the session selectors. Deleting is
 db_services.clear_session_history.
 
 A session's sub-sessions ('<session>/sub_…' of sub-agents, '<session>/items_0'
-of loop iterations) belong to it: they are counted in, not listed.
+of loop iterations) belong to it: counted in, and listed under it (which
+agent, what it was asked), so what a sub-agent did stays open to audit.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.models import AgentJob, SessionArchive, SessionMessage, SessionTurn
 from visual_agent_forge.schemas.jobs import JOB_STARTED
-from visual_agent_forge.schemas.sessions import SessionSummary
+from visual_agent_forge.schemas.sessions import SessionSummary, SubSession
 
 PROMPT_CHARS = 160
 # Sessions the Agents, Tasks and Skills views test in
@@ -62,6 +63,7 @@ def selectable_ids(db: Session) -> list[str]:
 def overview(db: Session, workbench_root: Path | None = None) -> list[SessionSummary]:
     """Every session with turns or a work folder, most recently used first."""
     summaries: dict[str, SessionSummary] = {}
+    subs: dict[str, SubSession] = {}
 
     def summary(session_id: str) -> SessionSummary:
         if session_id not in summaries:
@@ -81,22 +83,33 @@ def overview(db: Session, workbench_root: Path | None = None) -> list[SessionSum
         item.turns += count
         if session_id != item.session_id:
             item.sub_sessions += 1
+            subs[session_id] = SubSession(session_id=session_id, turns=count, last_at=_utc(last))
+            item.subs.append(subs[session_id])
         item.first_at = _earliest(item.first_at, _utc(first))
         item.last_at = _latest(item.last_at, _utc(last))
 
     # What each started with: the user message of its first turn
-    first_turns = (
-        select(func.min(SessionTurn.id))
-        .where(SessionTurn.session_id.not_like("%/%"))
-        .group_by(SessionTurn.session_id)
-    )
+    # (a sub-session's: the task its caller gave)
+    first_turns = select(func.min(SessionTurn.id)).group_by(SessionTurn.session_id)
     for session_id, content in db.execute(
         select(SessionTurn.session_id, SessionMessage.content)
         .join(SessionMessage, SessionMessage.turn_id == SessionTurn.id)
         .where(SessionTurn.id.in_(first_turns), SessionMessage.role == "user")
     ).all():
         text = " ".join(str(content or "").split())
-        summary(session_id).first_prompt = text if len(text) <= PROMPT_CHARS else text[: PROMPT_CHARS - 1] + "…"
+        text = text if len(text) <= PROMPT_CHARS else text[: PROMPT_CHARS - 1] + "…"
+        if session_id in subs:
+            subs[session_id].first_prompt = text
+        else:
+            summary(session_id).first_prompt = text
+
+    # Which agent each sub-session ran (its first job)
+    for session_id, agent_id in db.execute(
+        select(AgentJob.session_id, AgentJob.agent_id).where(AgentJob.session_id.like("%/%"))
+        .order_by(AgentJob.created_at.desc())
+    ).all():
+        if session_id in subs and agent_id:
+            subs[session_id].agent_id = agent_id
 
     running = db.scalars(select(AgentJob.session_id).where(AgentJob.status == JOB_STARTED)).all()
     for session_id in running:
@@ -115,6 +128,8 @@ def overview(db: Session, workbench_root: Path | None = None) -> list[SessionSum
                 if item.last_at is None and files:
                     item.last_at = datetime.fromtimestamp(max(p.stat().st_mtime for p in files), timezone.utc)
 
+    for item in summaries.values():
+        item.subs.sort(key=lambda s: (s.last_at or datetime.min.replace(tzinfo=timezone.utc), s.session_id))
     return sorted(
         summaries.values(),
         key=lambda s: s.last_at or datetime.min.replace(tzinfo=timezone.utc),
