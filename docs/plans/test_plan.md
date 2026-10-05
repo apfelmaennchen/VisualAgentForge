@@ -892,6 +892,13 @@ Three default agents (2026-10-05; not tested yet):
 
 `vaf bench` (2026-10-05; not tested yet):
 
+- [ ] The model calls per prompt: in prompt 2, does the first call (the
+      whole history plus the new question) take well under a second, as
+      it should with the history cached? Which call takes long? (Prefill
+      tokens add up to more than the context: Strix Halo, 2026-10-05,
+      12b prompt 2: 43.7k tokens for 18k context in 26 s, with
+      `OLLAMA_NUM_PARALLEL` 2 and 1 alike.)
+
 - [ ] `vaf bench bvassie/gemma4:12b-it-qat-mtp gemma4:12b --note "…"`
       on the Ryzen: prompt 1 has a load time (cold), prompt 2 none; the
       numbers are close to the chat's telemetry for the same prompts;

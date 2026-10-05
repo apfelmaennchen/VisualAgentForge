@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- `vaf bench` lists every model call of a prompt (prompt tokens, prefill
+  seconds, generated tokens), to see where Ollama's cache served a call;
+  a memory number below what the model's weights take is marked (MTP
+  models: Ollama reports the draft head).
 - Rufus keeps one knowledge tool, `knowledge_search`, for a quick fact;
   reading documents, comparing and summarizing go to `knowledge_analyzer`
   (`delegate_knowledge`). Three tool descriptions less in each of his calls.

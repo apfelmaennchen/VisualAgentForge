@@ -127,6 +127,10 @@ class PromptResult:
     tool_errors: int = 0
     warmest: list[str] = field(default_factory=list)  # the right answer (ties: several)
     warmest_named: bool | None = None
+    # Per model call of the turn: (prompt tokens Ollama reported, prefill
+    # seconds, generated tokens). Ollama may report a call's whole prompt
+    # even when most of it came from its cache: the seconds tell
+    rounds: list[tuple[int, float, int]] = field(default_factory=list)
     answer: str = ""
     error: str | None = None
 
@@ -276,6 +280,9 @@ def timings(telemetry: dict[str, Any], result: PromptResult) -> None:
     result.generation = sum(p.get("gpu_eval_sec") or 0.0 for p in phases)
     result.prefill_tokens = sum(p.get("prompt_tokens") or 0 for p in phases)
     result.generated_tokens = sum(p.get("eval_tokens") or 0 for p in phases)
+    result.rounds = [(int(p.get("prompt_tokens") or 0), float(p.get("gpu_prefill_sec") or 0.0),
+                      int(p.get("eval_tokens") or 0))
+                     for p in phases if "tool_execution" not in str(p.get("phase_type", ""))]
     for phase in phases:
         wall = phase.get("wall_duration") or 0.0
         if "tool_execution" in str(phase.get("phase_type", "")):
@@ -471,10 +478,34 @@ def markdown(bench: Bench) -> str:
         if info.loaded_bytes:
             share = info.gpu_share
             parts.append(f"loaded {_gb(info.loaded_bytes)}"
+                         + (" (less than its weights: probably only part of it, e.g. a draft head)"
+                            if _too_small(info) else "")
                          + (f", {share:.0%} on the GPU" if share is not None else ""))
         who = f"{result.model} as {result.agent}" if len(agents) > 1 else result.model
         lines.append(f"- {who}: " + ("; ".join(parts) or "no details from Ollama"))
+    lines += rounds_section(bench)
     return "\n".join(lines) + "\n"
+
+
+def _too_small(info: ModelInfo) -> bool:
+    """Less memory than its weights could take at 4 bits: Ollama reported a
+    part (MTP models: the draft head)."""
+    match = re.match(r"([\d.]+)\s*B", info.parameters or "")
+    return bool(match and info.loaded_bytes and info.loaded_bytes < float(match.group(1)) * 1e9 * 0.4)
+
+
+def rounds_section(bench: Bench) -> list[str]:
+    """Each model call of a turn: whether Ollama took the prompt's start
+    from its cache shows in the seconds, not in the tokens it reports."""
+    lines = ["", "Model calls per prompt (tokens of the prompt as Ollama reported them · prefill seconds · "
+             "generated tokens): a call whose prompt grew only by the last tool result but took long was not "
+             "served from the cache.", ""]
+    for result in bench.results:
+        for prompt in result.prompts:
+            if prompt.rounds:
+                calls = "; ".join(f"{tokens:,} · {seconds:.1f} s · {out:,}" for tokens, seconds, out in prompt.rounds)
+                lines.append(f"- {result.model} ({result.agent}), prompt {prompt.prompt}: {calls}")
+    return lines if len(lines) > 4 else []
 
 
 def save(bench: Bench) -> Path:

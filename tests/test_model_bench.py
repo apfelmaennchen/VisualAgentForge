@@ -142,6 +142,10 @@ def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ol
     assert "gemma4:12b: gemma4; 12.2B; Q4_K_M; completion, tools, vision; context up to 131,072; " \
            "loaded 11.2 GB, 100% on the GPU" in out
 
+    # Each model call: whether the cache served the prompt shows in its seconds
+    assert "- gemma4:12b (default_agent), prompt 1: 1,000 · 1.0 s · 40; 3,000 · 1.0 s · 200" in out
+    assert "probably only part of it" not in out  # 11.2 GB for 12.2B parameters: plausible
+
     saved = sorted((settings.DIR / settings.BENCH_DIRNAME).iterdir())
     assert [p.suffix for p in saved] == [".json", ".md"]
     data = json.loads(saved[0].read_text(encoding="utf-8"))
@@ -216,3 +220,11 @@ def test_the_three_default_agents_grow_from_slim_to_max():
     skills = settings.TEMPLATES_DIR / settings.SKILLS_DIRNAME
     for agent in agents[:2]:
         assert all((skills / name / "SKILL.md").is_file() for name in agent.skills), agent.name
+
+
+def test_a_memory_smaller_than_the_weights_is_marked():
+    """MTP models: ollama ps reported 0.9-1.8 GB for 12B parameters (the draft head)."""
+    small = model_bench.ModelInfo(parameters="11.9B", loaded_bytes=900_000_000)
+    whole = model_bench.ModelInfo(parameters="11.9B", loaded_bytes=9_300_000_000)
+    assert model_bench._too_small(small) and not model_bench._too_small(whole)
+    assert not model_bench._too_small(model_bench.ModelInfo(loaded_bytes=900_000_000))  # size unknown

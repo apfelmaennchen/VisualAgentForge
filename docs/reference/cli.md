@@ -190,8 +190,16 @@ whether the last line of its answer names the right city (known from the
 stand-in's numbers). Below the table, what Ollama says about each model
 (`ollama show`: size, quantization, capabilities) and its memory while
 loaded (`ollama ps`). For a model with a draft head (MTP) Ollama may report
-less memory than it uses; check with your system's tools
-(`nvidia-smi`, `amdgpu_top`, Activity Monitor) if it matters.
+less memory than it uses (the report says so when the number is below
+what the weights take); check with your system's tools (`nvidia-smi`,
+`amdgpu_top`, Activity Monitor) if it matters.
+
+Last, every model call of each prompt: the prompt's tokens as Ollama
+reported them, the prefill seconds, the tokens generated. Ollama may
+report a call's whole prompt even when it took most of it from its cache,
+so the *Prefill* column's tokens can add up to more than the context; the
+seconds tell whether the cache served the call (a call that only added a
+tool result to the last one should take a fraction of a second).
 
 The report is saved as Markdown and JSON in `~/VisualAgentForge/bench/`;
 the Markdown is ready to paste into an issue. Cloud models (`…-cloud`) run
