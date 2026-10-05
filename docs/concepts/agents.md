@@ -88,6 +88,13 @@ agent is told so, and with the tools `session_history_search` and
 itself: "what did we decide about the Miller offer?" works after 50 turns
 as well.
 
+**Thinking in the history:** `include_thinking_history: false` (the
+default; gemma4 answers better without seeing its earlier thinking) leaves
+the thinking of earlier turns out of what the model gets; within a turn
+the model keeps it between its tool rounds. The history gives each turn
+back as the model saw it (a round's tool calls in one message), so Ollama
+can take it from its cache.
+
 **Ollama options** (`options:` in the frontmatter) go to Ollama as they
 are; VAF adds none. An option the file leaves out is Ollama's own default:
 without `num_ctx` that is the server's context size (`OLLAMA_CONTEXT_LENGTH`,

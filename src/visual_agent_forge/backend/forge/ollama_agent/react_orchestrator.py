@@ -293,7 +293,7 @@ class ReActOrchestrator:
         )
 
         # 1. Convert incoming UI step history into native Ollama chat messages
-        converted_messages = history_to_ollama_messages(messages)
+        converted_messages = history_to_ollama_messages(messages, include_thinking=self.include_thinking_history)
 
         # 2. Filter out previous/legacy system prompts from input message history
         working_messages = [m for m in converted_messages if m.get("role") != "system"]

@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- The session history goes back to the model as it saw it: the tool calls
+  of one round in one assistant message (they were split, one per
+  message), so Ollama can take the previous turn from its cache instead of
+  reading it again. `include_thinking_history: false` now leaves earlier
+  thinking out of the history (the history from the database kept it).
 - `vaf bench` lists every model call of a prompt (prompt tokens, prefill
   seconds, generated tokens), to see where Ollama's cache served a call;
   a memory number below what the model's weights take is marked (MTP

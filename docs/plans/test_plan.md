@@ -892,6 +892,11 @@ Three default agents (2026-10-05; not tested yet):
 
 `vaf bench` (2026-10-05; not tested yet):
 
+- [ ] After the history fix: prompt 2's first model call (before: 12b
+      11,635 tokens in 12.0 s, 26b 6.1 s) faster? If not, the chat
+      template drops earlier thinking itself and the turn boundary stays a
+      full read (then: the roadmap's later shortening helps only later turns).
+
 - [ ] The model calls per prompt: in prompt 2, does the first call (the
       whole history plus the new question) take well under a second, as
       it should with the history cached? Which call takes long? (Prefill

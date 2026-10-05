@@ -220,6 +220,17 @@ vaf knowledge reindex [--project P] [--folder F]
     `VAF_HISTORY_TURNS` (5, was 10) turns, older tool results shortened,
     and a note when older turns exist. Open: summaries by the model
     (the compression is shortening, nothing is summarized away).
+  - **Ollama's cache across turns** (measured 2026-10-05, Strix Halo,
+    `vaf bench` model calls): within a turn each call reads only what is
+    new; the first call of the next turn read the whole previous turn
+    again (12b: 12 s instead of well under 1). ✅ The history gives a
+    round's tool calls back as one assistant message, as the model saw
+    them, and leaves earlier thinking out when the agent says
+    `include_thinking_history: false` (it was sent anyway). Open:
+    shorten older tool results only when the context gets full (e.g. above
+    75 % of `num_ctx`), not at every new turn: each shortening changes the
+    history and costs one full read; `session_history_read` brings the
+    full result back when needed.
   - Already there as mid-term memory: the memory service
     (`memory_store_fact` / `memory_retrieve_fact`), facts that outlive a
     session.
