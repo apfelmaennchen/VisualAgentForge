@@ -242,7 +242,9 @@ multi-token prediction) — pull it and set `VAF_DEFAULT_MODEL` to it (and
 19 GB to spare, `bvassie/gemma4:26b-a4b-it-qat-mtp` writes better at nearly
 the same speed (a mixture of experts with 4B active parameters, also with
 multi-token prediction). Multi-token prediction does not change the answers;
-it costs about 2 GB more memory.
+it costs about 2 GB more memory. Which one suits your computer:
+`vaf bench gemma4:12b bvassie/gemma4:12b-it-qat-mtp` measures both as
+agents, with tool calls ([measuring models](reference/cli.md#measuring-models)).
 
 Agents need a model with **tool calling**. Tool results (a spreadsheet, a
 PDF) fill the context quickly: raise `num_ctx` in the agent's `options` if

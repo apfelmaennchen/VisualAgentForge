@@ -247,6 +247,10 @@ The details of each trigger kind are in the [test plan](test_plan.md)
 - [ ] `vaf knowledge reindex`, `vaf knowledge add <url>`,
       `vaf knowledge eval` → as in the [CLI reference](../reference/cli.md).
 - [ ] `vaf tools` → every tool with its approval rule.
+- [ ] `vaf bench` with the models you use (and `--note` with your
+      hardware) → a row per prompt, *Cities* and *Warmest* filled; attach
+      the report from `~/VisualAgentForge/bench/` to your notes: it tells
+      us how VAF runs on hardware we do not have.
 
 ## K. Updating
 
@@ -314,6 +318,7 @@ Copy this to the top of your notes:
 Date, VAF version (git commit or `uv tool list`):
 System, CPU/GPU, memory:
 Ollama version:                 models used:
+vaf bench report (J):
 Sections done:
 Time from opening the browser to the first invoice (C):
 Findings (section and check, what happened, log lines):

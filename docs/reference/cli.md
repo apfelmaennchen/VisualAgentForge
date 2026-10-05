@@ -78,6 +78,7 @@ $ echo $?
 | `vaf knowledge add <url>` | Loads a web page into `knowledge/web/` (another folder with `--folder`) as Markdown with its headings and indexes it; Wikipedia articles with their tables and infobox. The same page again replaces its file; see [knowledge](../concepts/knowledge.md) |
 | `vaf knowledge eval` | Measures the knowledge search with the questions of the project's `knowledge_eval.yaml`: per question the place of the right chunk in the search, on the meaning side, on the keyword side (and after reranking), then top 1 / top 5 / MRR, compared with the previous run; see [measuring the search](../concepts/knowledge.md#measuring-the-search). Exit code 1 when the file is missing or invalid or a question failed |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones; `--models` chooses them |
+| `vaf bench [<model> …]` | Measures models as agents on this computer: the same two chat prompts with tool calls for each model, a report like the chat's telemetry; see [measuring models](#measuring-models). Exit code 1 when a model failed |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
 | `vaf tool-calls` | The log of tool calls agents made, oldest of the newest N first: time, ✔ ran / ✘ failed or refused / – not run, tool, approval, arguments, agent, session; results of failed calls below. See [tools](../concepts/tools.md#what-happened-history-and-tool-call-log) |
 
@@ -110,6 +111,10 @@ $ echo $?
 | `--yes`, `-y` | `setup` | Pull without asking (scripts, provisioning) |
 | `--with-vision` | `setup` | Also pull `VAF_DEFAULT_VISION_MODEL` when it differs from the default model (then it is optional) |
 | `--with-decisions` | `setup` | Also pull `VAF_DECISION_MODEL`, the model of [decision steps](../concepts/flows.md#decisions-decision) (optional, several GB) |
+| `--warm` | `bench` | Do not unload a model before its first prompt (no cold start) |
+| `--num-ctx N`, `--option KEY=VALUE` | `bench` | Ollama options for all models, over the default agent's (`num_ctx`, e.g. `think=false`, `draft_num_predict=4`; repeatable) |
+| `--note TEXT` | `bench` | Written into the report, e.g. your hardware: `"Ryzen AI Max 385, 64 GB, Vulkan"` |
+| `--json`, `--no-save` | `bench` | The results as JSON; do not keep the report in `~/VisualAgentForge/bench/` |
 | `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |
 
 ### Setting up models
@@ -146,6 +151,49 @@ do not ask for an optional model of many gigabytes.
 
 The same check runs when `visual-agent-forge` starts (it asks in the
 terminal, or prints a hint), and the UI shows a banner with *Pull* buttons.
+
+### Measuring models
+
+Which model, which options? `vaf bench` answers it for your computer
+rather than ours:
+
+```console
+$ vaf bench gemma4:12b bvassie/gemma4:12b-it-qat-mtp --note "Ryzen AI Max 385, 64 GB, Vulkan"
+```
+
+Each model runs the same two prompts as a chat would: the project
+template's `default_agent` (all tools and skills, its options) in a
+temporary copy of the template, through the job worker and the agent loop.
+Nothing of your projects is touched. Weather data comes from a stand-in
+tool (`bench_weather_forecast`: made-up hourly forecasts, the same on
+every computer, no network), so the model is measured and not a weather
+service.
+
+1. The model is unloaded, then asked for the forecast of Hamburg and
+   Munich: a cold start, as after a reboot or switching models.
+2. In the same session: Berlin and Cologne, and which of the four cities
+   is warmest tomorrow. The model is loaded and Ollama has the start of
+   the context cached, as for a follow-up question in a chat.
+
+Then the model is unloaded again, so the next one starts with free memory
+(`--warm` skips both).
+
+The report has a row per prompt, with the numbers of the telemetry under a
+chat answer: load, prefill and generation (seconds, tokens, tokens per
+second), tools, total, context used. *Cities* says whether the model looked
+up the prompt's cities (and which other tools it called); *Warmest*
+whether the last line of its answer names the right city (known from the
+stand-in's numbers). Below the table, what Ollama says about each model
+(`ollama show`: size, quantization, capabilities) and its memory while
+loaded (`ollama ps`). For a model with a draft head (MTP) Ollama may report
+less memory than it uses; check with your system's tools
+(`nvidia-smi`, `amdgpu_top`, Activity Monitor) if it matters.
+
+The report is saved as Markdown and JSON in `~/VisualAgentForge/bench/`;
+the Markdown is ready to paste into an issue. Cloud models (`…-cloud`) run
+too (only their total time is known). Measure with the options you will
+use: `--num-ctx 16384` for a small GPU, `--option think=false` for a
+thinking model in a chat.
 
 ### Inputs
 

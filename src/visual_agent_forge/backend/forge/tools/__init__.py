@@ -214,6 +214,16 @@ def get_all_tools_map() -> dict[str, Callable]:
     return _load_tool_registry()[2]
 
 
+def _unlisted_tools() -> dict[str, Callable]:
+    """Tools an agent gets only by their name, outside the library (not in
+    "*", the reference, the UI or flows): the weather stand-in of `vaf bench`."""
+    from visual_agent_forge.backend.forge.tools.library.bench_weather_tool import (
+        bench_weather_forecast,
+    )
+
+    return {get_tool_name(bench_weather_forecast): bench_weather_forecast}
+
+
 def resolve_tools(
     requested_tools: list[str] | None = None,
 ) -> list[Callable] | None:
@@ -222,19 +232,22 @@ def resolve_tools(
         return None
 
     default_tools, all_tools, tools_map = _load_tool_registry()
+    unlisted = _unlisted_tools()
+    named_unlisted = [unlisted[n.strip()] for n in requested_tools if n.strip() in unlisted]
 
     cleaned_names = [name.strip().lower() for name in requested_tools]
     if "*" in cleaned_names or "all" in cleaned_names:
-        return all_tools
+        return all_tools + named_unlisted
     if "default-tools" in cleaned_names:
-        return default_tools
+        return default_tools + named_unlisted
 
     resolved: list[Callable] = []
     for tool_name in requested_tools:
         # ".py" suffix: older agent files used the module name "run_sub_agent.py"
         clean_name = tool_name.strip().removesuffix(".py")
-        if clean_name in tools_map and tools_map[clean_name] not in resolved:
-            resolved.append(tools_map[clean_name])
+        tool = tools_map.get(clean_name) or unlisted.get(clean_name)
+        if tool is not None and tool not in resolved:
+            resolved.append(tool)
 
     return resolved if resolved else None
 

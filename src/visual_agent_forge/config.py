@@ -205,6 +205,7 @@ class Settings(BaseSettings):
     # Questions with known answers for `vaf knowledge eval`, in the project folder
     KNOWLEDGE_EVAL_FILE: str = "knowledge_eval.yaml"
     EVALS_DIRNAME: str = "evals"  # results, in .forge/
+    BENCH_DIRNAME: str = "bench"  # results of vaf bench, in the data folder
 
     @property
     def DEFAULT_VISION_MODEL(self) -> str:

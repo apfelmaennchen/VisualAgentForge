@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- `vaf bench [<model> …]`: measures models as agents on this computer
+  (the template's default agent, two chat prompts with tool calls, a
+  stand-in weather tool without network): load, prefill, generation,
+  tools, total and context per prompt, whether the right cities were
+  looked up and the answer is right, and what Ollama says about the
+  model and its memory. Saved in `~/VisualAgentForge/bench/`.
 - Model advice: the MTP variants `bvassie/gemma4:12b-it-qat-mtp` and
   `bvassie/gemma4:26b-a4b-it-qat-mtp` as alternatives (README, getting
   started, configuration, `.env.example`), with measured times.

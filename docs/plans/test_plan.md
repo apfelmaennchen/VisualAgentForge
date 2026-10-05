@@ -806,6 +806,23 @@ noticeably better on this task.
 - [ ] `qwen3.5:9b` (6.3 GB, fits into 8 GB with room for context): the
       same agent; faster than gemma4:12b there? Tool calls still correct?
 
+`vaf bench` (2026-10-05; not tested yet):
+
+- [ ] `vaf bench bvassie/gemma4:12b-it-qat-mtp gemma4:12b --note "…"`
+      on the Ryzen: prompt 1 has a load time (cold), prompt 2 none; the
+      numbers are close to the chat's telemetry for the same prompts;
+      *Cities* ✔ 2/2 and *Warmest* ✔ for both.
+- [ ] The models line: size, quantization, capabilities, memory and GPU
+      share as `ollama ps` shows them; for the MTP model compare with
+      what the system shows (`amdgpu_top` or similar).
+- [ ] `--num-ctx 16384` and `--option think=false` with `qwen3.5:9b`:
+      fewer generated tokens? Faster?
+- [ ] A cloud model (`gemma4:31b-cloud`): the ☁ columns, no unload.
+- [ ] A model that is not pulled: its row says why, the next model
+      still runs, exit code 1.
+- [ ] The report in `~/VisualAgentForge/bench/` pasted into a GitHub
+      issue: the table renders.
+
 ---
 
 ## Worth writing down while testing

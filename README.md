@@ -139,6 +139,8 @@ Measured with `qwen3-embedding:4b`, chunks of about 260 tokens and `gemma4:26b` 
 - `nimble` for decision steps (optional, Ollama v0.35+; `VAF_DECISION_MODEL`, `vaf setup --with-decisions` pulls it).
 - No GPU? Ollama cloud models (names ending in `-cloud`, after `ollama signin`) work too; a project allows them with `ALLOW_CLOUD_MODELS=true` in its `.env`, because prompts then leave your machine.
 
+Which model is fastest on your computer, and still calls its tools right? `vaf bench gemma4:12b bvassie/gemma4:12b-it-qat-mtp` measures them with the same two chat prompts and prints a table like the one above ([measuring models](docs/reference/cli.md#measuring-models)).
+
 Change the defaults with `vaf setup --models`, or `VAF_DEFAULT_MODEL` / `VAF_DEFAULT_VISION_MODEL` in `~/VisualAgentForge/.env`. A single agent gets its own model in its file or in the inspector.
 
 **Secrets belong in `.env`, never in agent files.** Each project has a `.env.example` listing every setting; copy what you need into `.env` next to it:
