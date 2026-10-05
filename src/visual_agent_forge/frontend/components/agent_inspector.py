@@ -63,7 +63,7 @@ class AgentInspectorEditor:
             f"tools: []\n"
             f"skills: []\n"
             f"options:\n"
-            f"  num_ctx: 16384\n"
+            f"  num_ctx: default\n"
             f"---\n\n"
             f"# System Prompt\n"
             f"You are a helpful AI assistant."

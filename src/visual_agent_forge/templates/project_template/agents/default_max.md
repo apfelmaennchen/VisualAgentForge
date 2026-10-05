@@ -3,16 +3,16 @@ name: "default_max"
 model: "default"
 max_tool_turns: 10
 include_thinking_history: false
-# Every tool and every skill in a 64k context: for 64 GB of (shared) memory
-# and more. The everyday set: default_agent (32k); small computers:
-# default_slim (16k).
+# Every tool and every skill: about 9k tokens before the first question,
+# for 64 GB of (shared) memory and more. The everyday set: default_agent;
+# small computers: default_slim.
 tools:
   - "*"
 skills:
   - "*"
 options:
   num_gpu: 99
-  num_ctx: 65536
+  num_ctx: default
   draft_num_predict: 4
 ---
 You are the Visual Agent Forge's general purpose default agent with every tool, an advanced interactive AI assistant equipped with dynamic tool execution, skill orchestration, and persistent workspace context.

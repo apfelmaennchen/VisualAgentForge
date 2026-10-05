@@ -49,7 +49,7 @@ def new_agent_text(name: str) -> str:
         "tools: []\n"
         "skills: []\n"
         "options:\n"
-        "  num_ctx: 16384\n"
+        "  num_ctx: default\n"
         "---\n"
         "You are a helpful assistant.\n"
     )

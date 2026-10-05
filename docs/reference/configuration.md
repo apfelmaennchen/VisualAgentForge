@@ -56,6 +56,7 @@ the installed version's defaults, your `.env` stays as it is.
 | `VAF_KNOWLEDGE_KEYWORD_WEIGHT` | `0.5` | Weight of the keyword side (full text) in the knowledge search's rank fusion; the meaning side (vectors) counts 1. Lower it when your documents are found better by meaning (`vaf knowledge eval --keyword-weights 0.75,0.5,0.25` shows the effect on your questions first, without reindexing) |
 | `VAF_KNOWLEDGE_RRF_K` | `5` | k of the knowledge search's rank fusion: a place counts 1/(k + place). Smaller lets a side's first places count more against chunks both sides find lower (`vaf knowledge eval --rrf-k 10,20,30` measures it first) |
 | `VAF_DEFAULT_MAX_TOOL_TURNS` | `10` | Tool turns of new agents |
+| `VAF_DEFAULT_CONTEXT` | `32768` | Context size (`num_ctx`) of agents with `num_ctx: default` (all agents VAF ships, new agent files) and of reranking with the chat model. One size for all: Ollama reloads a model whose `num_ctx` changes, seconds on every hand-over between agents. `16384` for 8–16 GB of GPU memory |
 | `VAF_HISTORY_TURNS` | `5` | Earlier turns of a session the model gets (older tool results shortened); older turns are found with `session_history_search` ([agents](../concepts/agents.md)) |
 | `VAF_DEFAULT_EMBEDDINGS_MODEL` | `qwen3-embedding:4b` | Embeddings for the knowledge base; after a change, *Rebuild* the index ([knowledge](../concepts/knowledge.md)). Much faster for large collections: `qwen3-embedding:0.6b` |
 | `VAF_APPROVAL_TIMEOUT_SECONDS` | `1800` | How long a tool call waits for approval in the UI before it is denied |

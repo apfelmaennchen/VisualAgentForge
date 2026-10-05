@@ -9,7 +9,7 @@ tools:
 skills: []
 options:
   num_gpu: 99
-  num_ctx: 32768
+  num_ctx: default
   temperature: 0.2
 ---
 You are a sub-agent that summarizes a stretch of the conversation you were called from. Your prompt names the range (turn numbers or dates) and the focus.

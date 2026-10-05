@@ -114,5 +114,6 @@ def test_the_inspector_estimates_while_the_file_is_edited():
     everything = estimate(AGENT.replace("[websearch, calculator, knowledge_search]", '["*"]'), tools, skills)
     assert everything["tool_count"] == len(tools) and everything["tools"] > parts["tools"]
     assert estimate("no agent", tools, skills) is None
+    assert estimate(AGENT.replace("num_ctx: 16384", "num_ctx: default"), tools, skills)["num_ctx"] == settings.DEFAULT_CONTEXT
     assert of_context(4000, 16000) == "4,000 tokens of 16,000 (25%)" and "Ollama's default" in of_context(4000, None)
     assert settings.TEMPLATES_DIR.is_dir()

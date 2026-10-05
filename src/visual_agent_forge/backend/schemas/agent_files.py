@@ -15,8 +15,16 @@ class OllamaOptionsSchema(BaseModel):
     Validates common options while allowing any future/custom Ollama parameters seamlessly.
     No defaults: what an agent runs with stands in its file (an option it
     leaves out is Ollama's own default), nothing is added here unseen.
+    `num_ctx: default` is VAF_DEFAULT_CONTEXT, as `model: default` is
+    VAF_DEFAULT_MODEL: one size for all agents, since Ollama reloads a
+    model whose num_ctx changes.
     """
     num_ctx: Optional[int] = None
+
+    @field_validator("num_ctx", mode="before")
+    @classmethod
+    def _resolve_context_alias(cls, value: Any) -> Any:
+        return settings.DEFAULT_CONTEXT if isinstance(value, str) and value.strip() == "default" else value
     # think: Optional[str] = "medium"
     # num_gpu: Optional[int] = 99
     # temperature: Optional[float] = 0.6

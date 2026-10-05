@@ -27,4 +27,20 @@ def test_every_shipped_agent_names_its_context_size():
 def test_a_new_agent_file_shows_its_context_size(tmp_path):
     path = tmp_path / "helper.md"
     path.write_text(new_agent_text("helper"), encoding="utf-8")
-    assert agent_loader.load_from_file(path).options.model_dump(exclude_none=True) == {"num_ctx": 16384}
+    assert "num_ctx: default" in path.read_text(encoding="utf-8")
+    assert agent_loader.load_from_file(path).options.model_dump(exclude_none=True) == {"num_ctx": settings.DEFAULT_CONTEXT}
+
+
+def test_every_shipped_agent_uses_the_one_context_size(monkeypatch):
+    """Ollama reloads a model whose num_ctx changes: delegating from Rufus
+    (32k) to an agent with 64k cost a reload each way. VAF_DEFAULT_CONTEXT
+    sets the size for all of them."""
+    import re
+
+    folders = [settings.TEMPLATES_DIR / settings.AGENTS_DIRNAME, agent_loader.BUILTIN_AGENTS_DIR]
+    for path in (p for folder in folders for p in folder.glob("*.md")):
+        assert re.search(r"^\s+num_ctx: default\s*$", path.read_text(encoding="utf-8"), re.M), path.name
+    monkeypatch.setattr(settings, "DEFAULT_CONTEXT", 16384)
+    agent = AgentConfig(name="a", system_prompt="x", options={"num_ctx": "default"})
+    assert agent.options.num_ctx == 16384
+    assert AgentConfig(name="a", system_prompt="x", options={"num_ctx": 8192}).options.num_ctx == 8192

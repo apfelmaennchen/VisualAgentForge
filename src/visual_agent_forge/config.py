@@ -103,6 +103,11 @@ class Settings(BaseSettings):
         description="Model for `model: default-vision` (the image analyzer); empty: VAF_DEFAULT_MODEL",
     )
     DEFAULT_MAX_TOOL_TURNS: int = 10
+    DEFAULT_CONTEXT: int = Field(
+        default=32768, ge=2048,
+        description="Context size (num_ctx) of agents with `num_ctx: default` and of reranking with the chat "
+        "model: one size for all, because Ollama reloads a model whose num_ctx changes (seconds per switch)",
+    )
     # Earlier turns of a session the model gets (older ones: session_history tools)
     HISTORY_TURNS: int = 5
     DEFAULT_EMBEDDINGS_MODEL: str = "qwen3-embedding:4b"

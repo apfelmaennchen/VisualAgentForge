@@ -54,7 +54,6 @@ QWEN3_RERANKER = (
 )
 PASSAGE_CHARS = 700  # per candidate: enough to judge, the prompt stays ~4k tokens
 STEP_CHARS = 50  # where an excerpt of a longer passage may start
-NUM_CTX = 8192
 
 SCHEMA = {
     "type": "object",
@@ -133,7 +132,9 @@ def rerank(query: str, candidates: list[dict[str, Any]], limit: int, model: str 
         model=model,
         messages=[{"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": _prompt(query, candidates)}],
         format=SCHEMA,
-        options={"temperature": 0, "num_ctx": NUM_CTX},
+        # The agents' context size: another one would make Ollama reload the
+        # chat model for every search (the prompt needs about 4k)
+        options={"temperature": 0, "num_ctx": settings.DEFAULT_CONTEXT},
         think=False,
     )
     scores = parse_scores(response["message"]["content"], len(candidates))

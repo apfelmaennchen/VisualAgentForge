@@ -138,7 +138,7 @@ def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ol
     assert "/ 16,384" in rows[0]
     assert "✔ 2/2" in rows[1] and re.search(r"\| ✔ (Hamburg|Munich|Berlin|Cologne) \|$", rows[1])
     assert "Ryzen AI Max 385" in out and "Ollama 0.35.1" in out
-    assert "- default_agent: num_gpu 99, num_ctx 16384, draft_num_predict 3" in out
+    assert "- default_agent: num_ctx 16384, num_gpu 99, draft_num_predict 3" in out
     assert "gemma4:12b: gemma4; 12.2B; Q4_K_M; completion, tools, vision; context up to 131,072; " \
            "loaded 11.2 GB, 100% on the GPU" in out
 
@@ -192,8 +192,10 @@ def test_each_model_runs_as_each_agent_asked_for(monkeypatch, ollama_server, cap
     rows = [line for line in out.splitlines() if line.startswith("| gemma4:12b |")]
     assert [row.split(" | ")[1] for row in rows] == ["default_slim"] * 2 + ["default_max"] * 2
     slim, wide = script.calls[0], script.calls[-1]
-    assert len(slim["tools"]) == 9 and slim["options"]["num_ctx"] == 16384 and "num_gpu" not in slim["options"]
-    assert len(wide["tools"]) == len(resolve_tools(["*"])) + 1 and wide["options"]["num_ctx"] == 65536
+    # One context size for all (num_ctx: default): no model reload between them
+    assert slim["options"]["num_ctx"] == wide["options"]["num_ctx"] == settings.DEFAULT_CONTEXT
+    assert len(slim["tools"]) == 9 and "num_gpu" not in slim["options"]
+    assert len(wide["tools"]) == len(resolve_tools(["*"])) + 1
     assert "open_meteo_weather" not in wide["system"]  # not in the bench's copy of the template
     assert "- gemma4:12b as default_slim:" in out
 
@@ -210,7 +212,7 @@ def test_the_three_default_agents_grow_from_slim_to_max():
     assert [len(t) for t in tools] == [len(a.tools) for a in agents[:2]] + [len(get_all_tools_map())]  # no typos
     assert len(tools[0]) < len(tools[1]) < len(tools[2])
     assert set(tools[0]) <= set(tools[1]) <= set(tools[2])
-    assert [a.options.num_ctx for a in agents] == [16384, 32768, 65536]
+    assert [a.options.num_ctx for a in agents] == [settings.DEFAULT_CONTEXT] * 3
     skills = settings.TEMPLATES_DIR / settings.SKILLS_DIRNAME
     for agent in agents[:2]:
         assert all((skills / name / "SKILL.md").is_file() for name in agent.skills), agent.name

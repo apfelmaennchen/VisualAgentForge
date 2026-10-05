@@ -26,11 +26,20 @@ A general agent costs context: every tool's description and every
 skill's summary is in each call, before the first word of the question.
 New projects get three, from small to large, so the choice is visible:
 
-| Agent | Context | Tools | Skills | For |
+| Agent | Tools | Skills | Before the first question | For |
 |---|---|---|---|---|
-| `default_slim` | 16k | 8: web search, read a page, date, calculator, skills, session history, sub-agents | the delegation skills | 8–16 GB of GPU memory |
-| `default_agent` | 32k | 28: also the knowledge base, memory, PDFs and tables (reading), places and routes, API requests, flows | weather and delegation skills | 24 GB and more; the everyday choice |
-| `default_max` | 64k | all | all | 64 GB of (shared) memory and more |
+| `default_slim` | 8: web search, read a page, date, calculator, skills, session history, sub-agents | the delegation skills | ≈ 2k tokens | 8–16 GB of GPU memory; the fastest first answer |
+| `default_agent` | 28: also the knowledge base, memory, PDFs and tables (reading), places and routes, API requests, flows | weather and delegation skills | ≈ 6k tokens | the everyday choice |
+| `default_max` | all | all | ≈ 11k tokens | 64 GB of (shared) memory and more |
+
+**One context size for all agents:** every agent VAF ships has `num_ctx:
+default`, which is `VAF_DEFAULT_CONTEXT` (32768), as `model: default` is
+`VAF_DEFAULT_MODEL`. Ollama reloads a model whose `num_ctx` changes: with
+different sizes, every hand-over between agents of the same model (Rufus
+to `email_manager` and back) cost a reload, seconds each way. On a small
+GPU set `VAF_DEFAULT_CONTEXT=16384` for all of them. A number in an agent
+file is still possible, for an agent that really needs another size and
+whose reload you accept.
 
 **What an agent costs before the first question:** the inspector shows
 it above the form: system prompt, skills' summaries and tools'
@@ -51,8 +60,9 @@ out `num_gpu: 99`: on a small GPU Ollama then puts what does not fit on
 the CPU. `vaf bench --agent default_slim,default_agent,default_max`
 measures the three with your models ([measuring models](../reference/cli.md#measuring-models)).
 Projects created before 2026-10-05 keep their `default_agent` with every
-tool (it is `default_max` with 64k); copy the two others from a new
-project's `agents/` if you want them.
+tool (it is `default_max`); copy the two others from a new project's
+`agents/` if you want them, and set `num_ctx: default` in your agents to
+spare the reloads.
 
 **Tool rounds (`max_tool_turns`, default 10):** how many times in one
 answer the agent may call tools (one round can hold several calls). If

@@ -49,7 +49,7 @@ skills:
   - "vaf_help"
 options:
   num_gpu: 99
-  num_ctx: 32768
+  num_ctx: default
   temperature: 1.0
   # A little thinking, no long deliberation (with more, models planned
   # simple tool calls in circles). "low" is for gemma4; with a model that

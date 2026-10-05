@@ -204,8 +204,11 @@ def write_agent(project: ProjectContext, agent: str, model: str, options: dict[s
 
 
 def agent_options(project: ProjectContext) -> dict[str, Any]:
-    frontmatter, _ = read_frontmatter(Path(project.agents_dir) / f"{AGENT_ID}.md")
-    return dict(frontmatter.get("options") or {})
+    """As the agent runs with them (num_ctx: default as its number)."""
+    from visual_agent_forge.backend.core import agent_loader
+
+    agent = agent_loader.load_from_file(Path(project.agents_dir) / f"{AGENT_ID}.md")
+    return agent.options.model_dump(exclude_none=True)
 
 
 # --- Ollama ------------------------------------------------------------------------

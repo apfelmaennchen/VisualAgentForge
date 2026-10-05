@@ -196,9 +196,9 @@ less memory than it uses; check with your system's tools
 The report is saved as Markdown and JSON in `~/VisualAgentForge/bench/`;
 the Markdown is ready to paste into an issue. Cloud models (`…-cloud`) run
 too (only their total time is known). Measure with the options you will
-use, e.g. `--option think=false` for a thinking model in a chat. Each
-agent runs with its own context size (16k, 32k, 64k); `--num-ctx` sets one
-for all, but below what the agent needs Ollama shortens the prompt and the
+use, e.g. `--option think=false` for a thinking model in a chat. The
+agents run with `VAF_DEFAULT_CONTEXT`; `--num-ctx` sets another size for
+all, but below what the agent needs Ollama shortens the prompt and the
 numbers mean little: the report's *Context* column shows how full it got.
 (Measured: a weather agent with four tools and one skill, two cities: 13.7k
 of 16k; `default_max` with every tool: about 33k.)

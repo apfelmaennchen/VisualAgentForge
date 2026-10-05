@@ -16,7 +16,7 @@ skills:
   - "delegate_general"
 options:
   num_gpu: 99
-  num_ctx: 64535
+  num_ctx: default
   draft_num_predict: 4
   think: medium
   temperature: 0.8

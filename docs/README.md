@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- One context size for all agents: `num_ctx: default` is the new setting
+  `VAF_DEFAULT_CONTEXT` (32768); every agent VAF ships and new agent files
+  use it, reranking with the chat model too. Ollama reloads a model whose
+  `num_ctx` changes, which cost seconds on every hand-over between agents
+  (Rufus 32k → knowledge_analyzer 64k and back; a rerank at 8k on every
+  search). Your own agents: set `num_ctx: default` to spare the reloads.
 - Rufus's view has the same columns as the others: the chat beside the
   inspector, which shows his file. Before, his chat took the full width
   and a document he showed in the inspector pushed the page sideways.

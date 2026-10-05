@@ -15,6 +15,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.config import settings
 from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument, FrontmatterError
 from visual_agent_forge.schemas.agents import AgentContextCost, estimate_tokens
 from visual_agent_forge.schemas.skills import SkillSummary
@@ -35,6 +36,8 @@ def estimate(agent_text: str, tools: list[ToolInfo], skills: list[SkillSummary])
     skill_names = [str(n) for n in doc.get(["skills"]) or []]
     chosen_skills = skills if "*" in skill_names else [s for s in skills if s.name in skill_names]
     num_ctx = (doc.get(["options"]) or {}).get("num_ctx") if isinstance(doc.get(["options"]), dict) else None
+    if num_ctx == "default":
+        num_ctx = settings.DEFAULT_CONTEXT
     return {
         "prompt": estimate_tokens(doc.body),
         "skills": sum(estimate_tokens(f"- {s.name}: {s.description}") for s in chosen_skills),

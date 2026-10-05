@@ -816,6 +816,15 @@ Model in the telemetry (2026-10-05; not tested yet):
 - [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
       default_agent (model, num_ctx …)*.
 
+One context size (2026-10-05; not tested yet):
+
+- [ ] default_slim delegates to email_manager: the sub-session's
+      telemetry shows *Load* about 0 s (no reload), the next slim answer too.
+- [ ] `VAF_DEFAULT_CONTEXT=16384` in `~/VisualAgentForge/.env`, restart:
+      the inspector shows "of 16,384", the telemetry `num_ctx 16384`.
+- [ ] `VAF_KNOWLEDGE_RERANK=model`: a search right after a chat answer
+      does not reload the chat model.
+
 Rufus's view (2026-10-05; not tested yet):
 
 - [ ] Rufus: chat and inspector side by side like the Workbench; a PDF he

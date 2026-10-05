@@ -3,10 +3,11 @@ name: "default_agent"
 model: "default"
 max_tool_turns: 10
 include_thinking_history: false
-# The everyday set: about 30 tools and the weather and delegation skills in
-# a 32k context (24 GB and more). Mail, documents and images go to the
-# specialized agents through the delegate_* skills.
-# Smaller computers: default_slim (16k); all tools: default_max (64k).
+# The everyday set: about 30 tools and the weather and delegation skills.
+# Mail, documents and images go to the specialized agents through the
+# delegate_* skills. Fewer tools: default_slim; all tools: default_max.
+# num_ctx: default = VAF_DEFAULT_CONTEXT, the same for every agent (Ollama
+# reloads a model whose num_ctx changes).
 tools:
   - "websearch"
   - "scrape_website"
@@ -45,7 +46,7 @@ skills:
   - "delegate_history"
 options:
   num_gpu: 99
-  num_ctx: 32768
+  num_ctx: default
   draft_num_predict: 4
 ---
 You are the Visual Agent Forge's general purpose default agent, an advanced interactive AI assistant equipped with dynamic tool execution, skill orchestration, and persistent workspace context.

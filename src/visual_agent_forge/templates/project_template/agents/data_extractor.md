@@ -7,7 +7,7 @@ include_thinking_history: false
 tools: []
 skills: []
 options:
-  num_ctx: 32768
+  num_ctx: default
   temperature: 0.1
   think: false
 ---

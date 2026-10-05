@@ -3,10 +3,11 @@ name: "default_slim"
 model: "default"
 max_tool_turns: 6
 include_thinking_history: false
-# A few tools and the delegation skills in a 16k context: for 8-16 GB of
-# GPU memory. Mail, documents, images, the knowledge base and long
-# histories go to the specialized agents (delegate_* skills), each in its
-# own context. More tools: default_agent (32k), default_max (64k).
+# A few tools and the delegation skills: the fastest first answer, for
+# 8-16 GB of GPU memory (there set VAF_DEFAULT_CONTEXT=16384). Mail,
+# documents, images, the knowledge base and long histories go to the
+# specialized agents (delegate_* skills), each in its own context.
+# More tools: default_agent, default_max.
 tools:
   - "websearch"
   - "scrape_website"
@@ -25,7 +26,7 @@ skills:
 options:
   # No num_gpu: 99 here: on a small GPU Ollama then puts what does not fit
   # on the CPU instead of trying to load every layer into the GPU
-  num_ctx: 16384
+  num_ctx: default
   draft_num_predict: 4
 ---
 You are the Visual Agent Forge's compact default assistant in an interactive chat.

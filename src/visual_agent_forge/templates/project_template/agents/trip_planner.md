@@ -18,7 +18,7 @@ skills:
 # tool turn to load them
 preload_skills: true
 options:
-  num_ctx: 32768
+  num_ctx: default
   think: "low"
 ---
 You plan short trips. You check places, routes and weather with your tools
