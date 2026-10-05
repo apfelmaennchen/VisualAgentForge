@@ -192,8 +192,12 @@ less memory than it uses; check with your system's tools
 The report is saved as Markdown and JSON in `~/VisualAgentForge/bench/`;
 the Markdown is ready to paste into an issue. Cloud models (`…-cloud`) run
 too (only their total time is known). Measure with the options you will
-use: `--num-ctx 16384` for a small GPU, `--option think=false` for a
-thinking model in a chat.
+use, e.g. `--option think=false` for a thinking model in a chat. Keep the
+context at 32k or more (the template's 64k): the default agent carries
+every tool's description, and four cities' forecasts fill the rest; with
+less, Ollama shortens the prompt and the numbers mean little. A dedicated
+agent with a few tools and one skill gets by with 16k (measured: a
+weather agent with four tools and one skill, two cities: 13.7k of 16k).
 
 ### Inputs
 

@@ -815,8 +815,9 @@ noticeably better on this task.
 - [ ] The models line: size, quantization, capabilities, memory and GPU
       share as `ollama ps` shows them; for the MTP model compare with
       what the system shows (`amdgpu_top` or similar).
-- [ ] `--num-ctx 16384` and `--option think=false` with `qwen3.5:9b`:
-      fewer generated tokens? Faster?
+- [ ] `--option think=false` with `qwen3.5:9b`: fewer generated tokens?
+      Faster? How full is the context (the report's *Context*) with the
+      default agent's 64k: what does the agent with every tool need?
 - [ ] A cloud model (`gemma4:31b-cloud`): the ☁ columns, no unload.
 - [ ] A model that is not pulled: its row says why, the next model
       still runs, exit code 1.
