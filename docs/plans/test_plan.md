@@ -898,6 +898,13 @@ Three default agents (2026-10-05; not tested yet):
       so the previous turn is read again after its first prompt. But
       prompt 2 took 2 model calls instead of 3, both cities in one round:
       12b 40 s instead of 48-56 s, prefill 29k instead of 44k tokens.)
+- [x] qwen3.8:27b with `--thinking-history` vs `--no-thinking-history`
+      (2026-10-05, Strix Halo, Vulkan): prompt 2's first call 4.0 s with
+      the thinking kept, 27.0 s without: the cache holds across turns when
+      the history is what the model saw. The run with thinking took one
+      model call more (99 s vs 86 s in all) and 24k instead of 18k context.
+      qwen3.8 reads new tokens at about 240 T/s here (gemma4:26b-a4b about
+      1,600): a dense 27B pays for every token of a long prompt.
 
 - [ ] The model calls per prompt: in prompt 2, does the first call (the
       whole history plus the new question) take well under a second, as
