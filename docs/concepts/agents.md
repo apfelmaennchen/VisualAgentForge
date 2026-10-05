@@ -95,7 +95,8 @@ work, interests and how you like answers, and keeps that in memory, one
 fact per key (`family_son_bruno_age`), so he knows you in the next
 conversation too (ask him what he knows about you,
 or to forget something). He has his own entry at the top of the sidebar: a
-calm chat with only him, always in his session `rufus`, one ongoing
+calm chat with only him (his file in the inspector beside it, where the
+documents he shows open too), always in his session `rufus`, one ongoing
 conversation instead of a new one each time (picking him in the Workbench
 opens the same session) (the short history and the session history tools
 keep it light, however long it gets). Any agent can have that:

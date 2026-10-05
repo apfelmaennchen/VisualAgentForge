@@ -143,20 +143,19 @@ async def main_dashboard():
         """The dashboard (system information, statistics) and the knowledge
         view (chunks of a file) fill the inspector column themselves; leaving
         them brings back the default agent's file."""
-        # A calm conversation: the chat takes the width, no inspector
-        wide = view_name == COMPANION
-        main_view_container.classes(
-            add="w-full max-w-5xl mx-auto" if wide else "w-[55%]",
-            remove="w-[55%]" if wide else "w-full max-w-5xl mx-auto",
-        )
-        if wide:
-            inspector_panel.set_visibility(False)
-            inspector_state["open"] = ("system", None)
+        # Every view has the same columns (the chat 55 %, the inspector beside
+        # it): Rufus's had the full width, and a file he showed in the
+        # inspector pushed the page sideways. Beside him: his own file.
+        if view_name == COMPANION:
+            await editors["agent"].render(agent_id=COMPANION)
+            inspector_state["open"] = ("agent_config", COMPANION)
+            inspector_panel.set_visibility(True)
         elif view_name in VIEWS_WITH_OWN_INSPECTOR:
             inspector_panel.clear()
             inspector_state["open"] = ("system", None)
             inspector_panel.set_visibility(True)
-        elif inspector_state.get("open") in (("system", None), None) or inspector_state["open"][0] == "flow_result":
+        elif (inspector_state.get("open") in (("system", None), ("agent_config", COMPANION), None)
+              or inspector_state["open"][0] == "flow_result"):
             await editors["agent"].render(agent_id="default_agent")
             inspector_state["open"] = ("agent_config", "default_agent")
             inspector_panel.set_visibility(True)

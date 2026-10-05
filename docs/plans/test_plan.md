@@ -816,6 +816,11 @@ Model in the telemetry (2026-10-05; not tested yet):
 - [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
       default_agent (model, num_ctx …)*.
 
+Rufus's view (2026-10-05; not tested yet):
+
+- [ ] Rufus: chat and inspector side by side like the Workbench; a PDF he
+      names opens in the inspector without scrolling sideways.
+
 Document chips (2026-10-05; not tested yet):
 
 - [ ] Ask Rufus to start a flow: no chip `invoice-2026-018.pdf` under

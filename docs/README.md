@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- Rufus's view has the same columns as the others: the chat beside the
+  inspector, which shows his file. Before, his chat took the full width
+  and a document he showed in the inspector pushed the page sideways.
 - Rufus has the built-in skill `vaf_help` (and `load_skill_resource` to
   read its pages): questions about VAF itself are answered from the
   installed version's documentation, as the release test plan expects.
