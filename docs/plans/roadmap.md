@@ -240,7 +240,9 @@ vaf knowledge reindex [--project P] [--folder F]
     the history as the next turn will have it to Ollama with
     `num_predict: 1`; the follow-up then reads only the new question.
     - A setting `VAF_PREWARM_HISTORY` (off by default until measured) and
-      only for chats (a flow's next step has another agent or prompt).
+      only for chats (a flow's next step has another agent or prompt);
+      only for agents with `include_thinking_history: false` (with
+      `true`, e.g. qwen3, the history already is what the model saw).
     - Not when another job waits for the model (job slots): the prewarm
       gives way, it never delays real work; a job that takes the model in
       between makes it useless, which costs nothing but the GPU time.

@@ -89,9 +89,12 @@ itself: "what did we decide about the Miller offer?" works after 50 turns
 as well.
 
 **Thinking in the history:** `include_thinking_history: false` (the
-default; gemma4 answers better without seeing its earlier thinking) leaves
-the thinking of earlier turns out of what the model gets; within a turn
-the model keeps it between its tool rounds. The history gives each turn
+default; gemma4's guidelines: earlier thinking stays out) leaves the
+thinking of earlier turns out of what the model gets; within a turn the
+model keeps it between its tool rounds. Models that want to see it (qwen3)
+get it with `include_thinking_history: true`; then the history is also
+what the model saw during the turn, and Ollama can reuse its cache across
+turns, as far as the model's chat template renders earlier thinking. The history gives each turn
 back as the model saw it (a round's tool calls in one message), so Ollama
 can take it from its cache.
 
