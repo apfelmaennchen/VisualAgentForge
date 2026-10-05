@@ -892,10 +892,12 @@ Three default agents (2026-10-05; not tested yet):
 
 `vaf bench` (2026-10-05; not tested yet):
 
-- [ ] After the history fix: prompt 2's first model call (before: 12b
-      11,635 tokens in 12.0 s, 26b 6.1 s) faster? If not, the chat
-      template drops earlier thinking itself and the turn boundary stays a
-      full read (then: the roadmap's later shortening helps only later turns).
+- [x] After the history fix: prompt 2's first model call (before: 12b
+      11,635 tokens in 12.0 s, 26b 6.1 s) faster? (2026-10-05: no, 12.0 s
+      / 6.1 s: earlier thinking is left out, as gemma4's guidelines ask,
+      so the previous turn is read again after its first prompt. But
+      prompt 2 took 2 model calls instead of 3, both cities in one round:
+      12b 40 s instead of 48-56 s, prefill 29k instead of 44k tokens.)
 
 - [ ] The model calls per prompt: in prompt 2, does the first call (the
       whole history plus the new question) take well under a second, as
