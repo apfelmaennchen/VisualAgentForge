@@ -112,6 +112,7 @@ $ echo $?
 | `--with-vision` | `setup` | Also pull `VAF_DEFAULT_VISION_MODEL` when it differs from the default model (then it is optional) |
 | `--with-decisions` | `setup` | Also pull `VAF_DECISION_MODEL`, the model of [decision steps](../concepts/flows.md#decisions-decision) (optional, several GB) |
 | `--agent A,A` | `bench` | The project template's agents to run each model as, e.g. `default_slim,default_agent,default_max` (default `default_agent`) |
+| `--thinking-history`, `--no-thinking-history` | `bench` | `include_thinking_history` for the agents: keep the thinking of earlier turns (models that want it, e.g. qwen3) or leave it out (default, gemma4's guidelines). The *Model calls* lines show the effect on the cache: prompt 2's first call |
 | `--warm` | `bench` | Do not unload a model before its first prompt (no cold start) |
 | `--num-ctx N`, `--option KEY=VALUE` | `bench` | Ollama options for all models and agents, over the agent's own (`num_ctx`, e.g. `think=false`, `draft_num_predict=4`; repeatable) |
 | `--note TEXT` | `bench` | Written into the report, e.g. your hardware: `"Ryzen AI Max 385, 64 GB, Vulkan"` |

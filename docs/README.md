@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- `vaf bench --thinking-history` (or `--no-thinking-history`): measures
+  agents with `include_thinking_history: true`, e.g. for qwen3; the report
+  says which was used.
 - The session history goes back to the model as it saw it: the tool calls
   of one round in one assistant message (they were split, one per
   message), so Ollama can take the previous turn from its cache instead of

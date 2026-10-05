@@ -148,6 +148,7 @@ class ModelResult:
     model: str
     agent: str = DEFAULT_AGENT
     options: dict[str, Any] = field(default_factory=dict)  # the agent's, with the ones given
+    thinking_history: bool = False  # the agent's include_thinking_history
     info: ModelInfo = field(default_factory=ModelInfo)
     prompts: list[PromptResult] = field(default_factory=list)
     error: str | None = None
@@ -192,10 +193,14 @@ def template_agent(agent: str) -> Path:
     return path
 
 
-def write_agent(project: ProjectContext, agent: str, model: str, options: dict[str, Any]) -> Path:
+def write_agent(project: ProjectContext, agent: str, model: str, options: dict[str, Any],
+                thinking_history: bool | None = None) -> Path:
     """The template's agent with the model, the options given and the
-    weather stand-in instead of the weather skill."""
+    weather stand-in instead of the weather skill; `thinking_history` sets
+    include_thinking_history (None: the template's)."""
     frontmatter, body = read_frontmatter(template_agent(agent))
+    if thinking_history is not None:
+        frontmatter["include_thinking_history"] = thinking_history
     frontmatter["name"] = AGENT_ID
     frontmatter["model"] = model
     frontmatter["tools"] = [*(frontmatter.get("tools") or []), bench_weather_tool.NAME]
@@ -356,10 +361,14 @@ def _calls(project: ProjectContext, job_id: str) -> list[dict[str, Any]]:
 
 async def bench_model(project: ProjectContext, agent: str, model: str, index: int, options: dict[str, Any],
                       cold: bool, client: httpx.Client,
-                      progress: Callable[[str], None] | None = None) -> ModelResult:
+                      progress: Callable[[str], None] | None = None,
+                      thinking_history: bool | None = None) -> ModelResult:
+    from visual_agent_forge.backend.core import agent_loader
+
     result = ModelResult(model=model, agent=agent, info=show(client, model))
-    write_agent(project, agent, model, options)
+    path = write_agent(project, agent, model, options, thinking_history)
     result.options = agent_options(project)
+    result.thinking_history = agent_loader.load_from_file(path).include_thinking_history
     if cold and not is_cloud_model(model):
         unload(client, model)
     session_id = f"bench-{index}"
@@ -402,7 +411,7 @@ def system_line() -> str:
 
 async def run(models: list[str], folder: Path, options: dict[str, Any] | None = None, cold: bool = True,
               note: str = "", progress: Callable[[str], None] | None = None,
-              agents: list[str] | None = None) -> Bench:
+              agents: list[str] | None = None, thinking_history: bool | None = None) -> Bench:
     """Every model as every agent (default: default_agent), one session each.
     ValueError for an agent the template does not have."""
     agents = agents or [DEFAULT_AGENT]
@@ -415,7 +424,7 @@ async def run(models: list[str], folder: Path, options: dict[str, Any] | None = 
         runs = [(agent, model) for model in models for agent in agents]
         for index, (agent, model) in enumerate(runs, start=1):
             bench.results.append(await bench_model(project, agent, model, index, options or {}, cold, client,
-                                                   progress))
+                                                   progress, thinking_history))
     return bench
 
 
@@ -463,10 +472,11 @@ def markdown(bench: Bench) -> str:
         for prompt in result.prompts:
             cells = _cell(prompt)
             lines.append(f"| {result.model} | {result.agent} | {prompt.prompt} | " + " | ".join(cells) + " |")
-    agents = {result.agent: result.options for result in bench.results}
+    agents = {result.agent: result for result in bench.results}
     lines += ["", "Agents (the project template's, with the options given):", ""]
-    lines += [f"- {agent}: " + (", ".join(f"{k} {v}" for k, v in options.items()) or "no options")
-              for agent, options in agents.items()]
+    lines += [f"- {agent}: " + (", ".join(f"{k} {v}" for k, v in result.options.items()) or "no options")
+              + f"; thinking of earlier turns {'kept' if result.thinking_history else 'left out'}"
+              for agent, result in agents.items()]
     lines += ["", "Models (Ollama's show and ps; with a draft head (MTP) the memory may be more than shown):", ""]
     for result in bench.results:
         info = result.info

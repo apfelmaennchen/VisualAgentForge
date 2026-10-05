@@ -138,7 +138,7 @@ def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ol
     assert "/ 16,384" in rows[0]
     assert "✔ 2/2" in rows[1] and re.search(r"\| ✔ (Hamburg|Munich|Berlin|Cologne) \|$", rows[1])
     assert "Ryzen AI Max 385" in out and "Ollama 0.35.1" in out
-    assert "- default_agent: num_ctx 16384, num_gpu 99, draft_num_predict 3" in out
+    assert "- default_agent: num_ctx 16384, num_gpu 99, draft_num_predict 3; thinking of earlier turns left out" in out
     assert "gemma4:12b: gemma4; 12.2B; Q4_K_M; completion, tools, vision; context up to 131,072; " \
            "loaded 11.2 GB, 100% on the GPU" in out
 
@@ -228,3 +228,20 @@ def test_a_memory_smaller_than_the_weights_is_marked():
     whole = model_bench.ModelInfo(parameters="11.9B", loaded_bytes=9_300_000_000)
     assert model_bench._too_small(small) and not model_bench._too_small(whole)
     assert not model_bench._too_small(model_bench.ModelInfo(loaded_bytes=900_000_000))  # size unknown
+
+
+def test_thinking_history_can_be_switched_on_for_models_that_want_it(monkeypatch, ollama_server, capsys):
+    """qwen3 keeps its thinking (include_thinking_history: true): the second
+    prompt's history then carries the first turn's thinking."""
+    script = Script()
+    seen = []
+    original = script.__call__
+
+    def chat(client, model, messages, **kwargs):
+        seen.append(messages)
+        return original(client, model, messages, **kwargs)
+
+    run_cli(monkeypatch, chat, ["qwen3.8:27b", "--thinking-history", "--no-save", "--warm"])
+    assert "thinking of earlier turns kept" in capsys.readouterr().out
+    second_prompt = next(m for m in seen if any("Berlin" in str(x.get("content")) for x in m if x["role"] == "user"))
+    assert any(x.get("tool_calls") and len(x["tool_calls"]) == 2 for x in second_prompt)  # turn 1's round, whole

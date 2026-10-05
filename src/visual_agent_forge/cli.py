@@ -19,7 +19,7 @@ mode), so CLI runs show up in the UI's run history.
                           [--json] [--no-save] [--init]
     vaf setup          [--yes] [--with-vision] [--with-decisions] [--models]
     vaf tools          [<tool>] [--markdown]
-    vaf bench          [<model> ...] [--agent A,A] [--warm] [--num-ctx N] [--option k=v ...] [--note TEXT]
+    vaf bench          [<model> ...] [--agent A,A] [--[no-]thinking-history] [--warm] [--num-ctx N] [--option k=v ...] [--note TEXT]
                        [--json] [--no-save]
 
 Exit codes of `flow run` (for cron): 0 completed, 1 failed or cancelled,
@@ -731,6 +731,9 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument("--agent", type=_names, metavar="AGENT,AGENT",
                        help="the project template's agents to run each model as, e.g. "
                        "default_slim,default_agent,default_max (default default_agent)")
+    bench.add_argument("--thinking-history", action=argparse.BooleanOptionalAction, default=None,
+                       help="include_thinking_history for the agents: --thinking-history (keep the thinking of "
+                       "earlier turns, e.g. qwen3) or --no-thinking-history (default: the agent's, false)")
     bench.add_argument("--warm", action="store_true",
                        help="do not unload a model first (its first prompt then is no cold start)")
     bench.add_argument("--num-ctx", type=int, metavar="N",
@@ -914,7 +917,8 @@ async def cmd_bench(args) -> int:
     with tempfile.TemporaryDirectory(prefix="vaf-bench-", ignore_cleanup_errors=True) as folder:
         try:
             bench = await model_bench.run(models, Path(folder), options, cold=not args.warm,
-                                          note=args.note or "", progress=progress, agents=args.agent)
+                                          note=args.note or "", progress=progress, agents=args.agent,
+                                          thinking_history=args.thinking_history)
         except ValueError as err:
             raise CliError(str(err)) from None
         finally:
