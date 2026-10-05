@@ -788,6 +788,20 @@ every file recording how it was cut.
 - [ ] Anything you looked for and did not find there, or a description
       that did not help?
 
+## 16. Models on small hardware (2026-10-05; not tested yet)
+
+Measured 2026-10-05 on a Ryzen AI Max 385 (64 GB shared, Vulkan, `num_ctx`
+64k, default agent with all tools, two weather questions in one session,
+second one): gemma4:12b 36 s, 12b MTP 12 s, 26b 18 s, 26b-a4b MTP 14 s,
+31b 79 s, 31b MTP 47 s, qwen3.8:27b 35 s, qwen3.5:9b 40 s; deepseek-r1:32b
+calls no tools (unusable for agents).
+
+- [ ] RTX 5060 (8 GB VRAM): `bvassie/gemma4:12b-it-qat-mtp` with `num_ctx`
+      16k and a slim agent (one or two tools, or one skill): fits into
+      VRAM? Seconds per answer, tool calls correct, images read?
+- [ ] The same agent with `gemma4:12b` without MTP: how much slower, and
+      does the MTP's extra memory push layers out of VRAM?
+
 ---
 
 ## Worth writing down while testing

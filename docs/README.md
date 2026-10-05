@@ -34,6 +34,11 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-05**
+- Model advice: the MTP variants `bvassie/gemma4:12b-it-qat-mtp` and
+  `bvassie/gemma4:26b-a4b-it-qat-mtp` as alternatives (README, getting
+  started, configuration, `.env.example`), with measured times.
+
 **2026-10-04**
 - `~/VisualAgentForge/.env.example`: every app setting with its default,
   grouped by topic (models, knowledge indexing, search, reranking, agents,
