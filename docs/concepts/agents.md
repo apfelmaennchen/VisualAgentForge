@@ -37,9 +37,14 @@ default`, which is `VAF_DEFAULT_CONTEXT` (32768), as `model: default` is
 `VAF_DEFAULT_MODEL`. Ollama reloads a model whose `num_ctx` changes: with
 different sizes, every hand-over between agents of the same model (Rufus
 to `email_manager` and back) cost a reload, seconds each way. On a small
-GPU set `VAF_DEFAULT_CONTEXT=16384` for all of them. A number in an agent
-file is still possible, for an agent that really needs another size and
-whose reload you accept.
+GPU set `VAF_DEFAULT_CONTEXT=16384` for all of them (measured on the Ryzen
+test machine, 2026-10-05: a sub-agent's *Load* went from seconds to 0.01 s).
+A number in an agent file is still possible, for an agent that really
+needs another size and whose reload you accept. To keep two sizes loaded
+at once, make a second Ollama model for the large one (a Modelfile `FROM
+gemma4:12b` with `PARAMETER num_ctx 65536`, `ollama create gemma4-64k -f
+…`) and give that agent this model: Ollama loads both side by side (each
+takes its own memory; `OLLAMA_MAX_LOADED_MODELS` limits how many).
 
 **What an agent costs before the first question:** the inspector shows
 it above the form: system prompt, skills' summaries and tools'

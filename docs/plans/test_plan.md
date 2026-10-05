@@ -820,15 +820,16 @@ Rufus and the knowledge base (2026-10-05; not tested yet):
 
 - [ ] "What does my lease say about the notice period?" → one
       `knowledge_search`, answer with the file named.
-- [ ] "Compare the two offers in my knowledge base" → he loads
+- [x] (2026-10-05: Rufus does what he should.) "Compare the two offers in my knowledge base" → he loads
       `delegate_knowledge` and hands it to knowledge_analyzer; the answer
       names the sources. The inspector's estimate for Rufus is lower
       than before (three tools less).
 
 One context size (2026-10-05; not tested yet):
 
-- [ ] default_slim delegates to email_manager: the sub-session's
+- [x] default_slim delegates to email_manager: the sub-session's
       telemetry shows *Load* about 0 s (no reload), the next slim answer too.
+      (2026-10-05: Load 0.01 s; sub-agents and flows much smoother.)
 - [ ] `VAF_DEFAULT_CONTEXT=16384` in `~/VisualAgentForge/.env`, restart:
       the inspector shows "of 16,384", the telemetry `num_ctx 16384`.
 - [ ] `VAF_KNOWLEDGE_RERANK=model`: a search right after a chat answer
