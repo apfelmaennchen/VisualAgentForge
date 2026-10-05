@@ -5,8 +5,8 @@ What an agent fills before the user's first word: its system prompt, its
 skills' summaries and its tools' descriptions, in every call and in every
 new chat prefilled again. While the file is edited the panel estimates it
 from text length; *Measure* lets the agent's model count it (POST
-/api/v1/agents/context): tools cost far more than their text in some
-models' chat templates, so only the count is exact.
+/api/v1/agents/context): each chat template renders tools its own way,
+so only the count is exact.
 """
 
 from __future__ import annotations

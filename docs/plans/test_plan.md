@@ -821,8 +821,11 @@ Context cost in the agent inspector (2026-10-05; not tested yet):
 - [ ] default_slim, default_agent, default_max in the inspector: the
       estimate above the form changes when you add or remove a tool.
 - [ ] *Measure* with `bvassie/gemma4:12b-it-qat-mtp`: a few seconds; the
-      measured total against the estimate (how far apart for gemma4?);
-      slim vs default_agent close to the 16k you saw in the telemetry?
+      measured total against the estimate. (2026-10-05, default_agent:
+      5,660 measured, 6,774 estimated: the fixed part is small; the 16k
+      between slim and default_agent in the telemetry came from the turn.)
+- [ ] email_manager with 32k: a mailbox summary of 20 mails without
+      running out of context?
 - [ ] *Measure* twice in a row: the same numbers (no "cached" note).
 - [ ] An agent with `num_ctx: 4096` and every tool: the note "does not fit".
 - [ ] Open a sub-session from the dashboard, then go to the Workbench

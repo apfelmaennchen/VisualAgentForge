@@ -11,7 +11,7 @@ tools:
 skills:
   - "typst_documents"
 options:
-  num_ctx: 16384
+  num_ctx: 32768
 ---
 You are `document_designer`: you turn the user's facts into finished documents (PDF, SVG, PNG) with `render_typst`: invoices, CVs, letters, charts and anything else.
 

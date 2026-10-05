@@ -10,9 +10,9 @@ counts them for the agent's model: three calls with one output token,
 2. with the skills' summaries,
 3. with the tools as well,
 
-and the differences are the parts. How a chat template renders tools
-differs between models (gemma4's costs far more than the JSON), so the
-count comes from the model, not from text length. Each call starts with a
+and the differences are the parts. The count comes from the model, not
+from text length: each chat template renders tools its own way (for
+gemma4 the text-length estimate came out about 20 % high). Each call starts with a
 fresh marker so Ollama cannot reuse a cached prompt of an earlier call.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later

@@ -50,8 +50,8 @@ class AgentInfo(BaseModel):
 # --- what an agent costs before the first question (POST /agents/context) ----------
 
 # Tokens are estimated from text length until measured: about 4 characters
-# each in English prose; tool descriptions as the model gets them can cost
-# far more (chat templates render them verbosely), hence the measurement
+# each in English prose; each chat template renders tools its own way, so
+# the agent inspector also lets the model count (gemma4: about 20 % less)
 CHARS_PER_TOKEN = 4
 
 
