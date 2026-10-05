@@ -22,6 +22,8 @@ tools:
   - "start_flow"
   - "get_flow_run"
   - "load_skill_profile"
+  # Reads the pages of vaf_help (VAF's own documentation)
+  - "load_skill_resource"
   - "knowledge_search"
   - "knowledge_fetch_context_window"
   - "knowledge_file_outline"
@@ -43,6 +45,8 @@ skills:
   - "delegate_general"
   # Built in: starting the project's flows (reports come back as a system note)
   - "run_flows"
+  # Built in: questions about VAF itself, answered from its documentation
+  - "vaf_help"
 options:
   num_gpu: 99
   num_ctx: 32768

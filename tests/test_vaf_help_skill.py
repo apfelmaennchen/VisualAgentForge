@@ -86,3 +86,12 @@ def test_only_the_pages_can_be_read(skills_dir, path):
 def test_agent_skill_limits_apply_to_builtin_skills(skills_dir):
     with pytest.raises(SkillNotFoundError, match="Available: reporting"):
         skill_loader.load_skill_profile("vaf_help", skills_dir, allowed=["reporting"])
+
+
+def test_rufus_answers_questions_about_vaf_from_the_docs():
+    """He is where users ask "how do I …" first (release test plan E)."""
+    from visual_agent_forge.backend.core import agent_loader
+
+    rufus = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "rufus.md")
+    assert "vaf_help" in rufus.skills
+    assert {"load_skill_profile", "load_skill_resource"} <= set(rufus.tools)

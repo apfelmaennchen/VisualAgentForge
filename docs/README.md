@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-05**
+- Rufus has the built-in skill `vaf_help` (and `load_skill_resource` to
+  read its pages): questions about VAF itself are answered from the
+  installed version's documentation, as the release test plan expects.
 - Chat input: Alt+Enter starts a new line too (like Shift+Enter; Enter
   sends); the input's tooltip says so.
 - Document chips under an answer come only from what tools made or read
