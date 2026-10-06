@@ -249,6 +249,28 @@ vaf knowledge reindex [--project P] [--folder F]
     - The same history builder as the real turn (one function), or the
       cache does not match; measured with `vaf bench` (prompt 2's first
       call) and in the chat's telemetry.
+- **Debug mode: the exact requests to Ollama** (idea, 2026-10-06). What
+  reaches the model is built from the agent file, the history (shortened
+  results, thinking left out, rounds), the skills' summaries and a few
+  texts the code adds (the tool limit's announcement, the note on older
+  turns). The bugs found on 2026-10-05 sat exactly there. Rather than a
+  view that rebuilds the request (and could differ from it), VAF writes
+  the request itself, right before it goes to Ollama:
+  - `VAF_DEBUG_REQUESTS=true` (off by default: only when looking for a
+    problem), one JSON line per model call in
+    `~/VisualAgentForge/log/requests/<date>.jsonl`: time, job, session,
+    agent, model, options, `think`, messages, tool names, and with the
+    answer's telemetry (prompt tokens, prefill seconds) on the same line.
+  - Every call that goes to a model: the agent loop, sub-agents, flow
+    steps, reranking, decisions, `vaf bench` (its report could point to
+    the lines of its run).
+  - Tool descriptions once per file and agent (by hash), not in every
+    line; images as name and size, not as base64.
+  - The log holds what the agent read (mails, documents): it stays on
+    this computer, files older than `VAF_DEBUG_REQUESTS_DAYS` (7) are
+    deleted; API keys never reach a prompt, so none reach the log.
+  - Later, if it proves useful: the telemetry under an answer links to
+    its lines ("Requests of this turn").
   - Already there as mid-term memory: the memory service
     (`memory_store_fact` / `memory_retrieve_fact`), facts that outlive a
     session.
