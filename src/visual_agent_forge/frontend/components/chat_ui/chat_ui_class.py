@@ -11,7 +11,7 @@ from visual_agent_forge.frontend.api_clients.backend_api_client import BackendAp
 from visual_agent_forge.frontend.components.chat_ui.file_staging import FileStaging
 from visual_agent_forge.schemas.models import is_cloud_model
 from visual_agent_forge.frontend.components.render_message_step import render_message_step
-from visual_agent_forge.frontend.components.definition_text import extract_definition, name_of
+from visual_agent_forge.frontend.components.definition_text import extract_definitions, name_of, take_over_label
 from visual_agent_forge.frontend.components.chat_ui.render_telemetry import render_extended_telemetry
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
@@ -234,8 +234,11 @@ class ChatUI:
         bus.emit("open_inspector", event_data)
 
     def _take_definition(self, kind: str, text: str) -> None:
-        """An agent, task or skill file from an answer into its inspector."""
-        if kind == "skill":
+        """An agent, task, skill or flow file from an answer into its editor."""
+        if kind == "flow":
+            # The Flows view opens it in Edit mode, unsaved
+            bus.emit("switch_view", {"view": "flows", "draft": text})
+        elif kind == "skill":
             bus.emit("open_inspector", {"mode": "skill_config", "skill_id": name_of(text), "content": text})
         elif kind == "task":
             bus.emit("open_inspector", {"mode": "task_config", "task_id": definition_slug(name_of(text)), "content": text})
@@ -532,16 +535,13 @@ class ChatUI:
                                     "w-full min-w-0 text-sm leading-relaxed "
                                     "text-slate-800 break-words whitespace-pre-wrap overflow-wrap-anywhere"
                                 )
-                                found = extract_definition(content)
-                                if found:
-                                    kind, text = found
+                                found = extract_definitions(content)
+                                for kind, text in found:
+                                    label, tip = take_over_label(kind, name_of(text), several=len(found) > 1)
                                     ui.button(
-                                        f"{kind.title()} inspector", icon="east",
+                                        label, icon="east",
                                         on_click=lambda k=kind, t=text: self._take_definition(k, t),
-                                    ).props("dense flat no-caps color=primary").classes("self-end").tooltip(
-                                        f"Open this {'SKILL.md' if kind == 'skill' else kind + ' file'} in the "
-                                        f"{kind} inspector (replaces its content; nothing is saved until you click Save)"
-                                    )
+                                    ).props("dense flat no-caps color=primary").classes("self-end").tooltip(tip)
 
                         # Documents the turn created: shown in the inspector on click
                         render_document_chips(find_documents([turn_sequence, content]))

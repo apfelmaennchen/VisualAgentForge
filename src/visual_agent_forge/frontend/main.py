@@ -224,6 +224,7 @@ async def main_dashboard():
                     flow_id=target.get("flow_id"),
                     execution_id=target.get("execution_id"),
                     on_state_change=lambda state, pid=project_id: remember("flows", pid, state),
+                    draft=target.get("draft"),
                 )
                 active_view["component"] = flow
                 flow.render()

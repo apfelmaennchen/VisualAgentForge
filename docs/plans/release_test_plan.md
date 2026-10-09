@@ -178,6 +178,9 @@ makes sense, and the steps can be opened and read.
       the list in the declared format.
 - [ ] A skill: *Skills › Edit*, a short procedure → an agent with the skill
       loads it when the job calls for it (visible in its steps).
+- [ ] A flow: Workbench, agent `vaf_builder`, describe a small job with a
+      check in the middle → **→ Flow editor** opens it in *Flows › Edit*
+      unsaved; fix what the check reports, save, run it.
 - [ ] The inspector: change an agent's model and tools, save → the next
       chat uses them; the file in `agents/` shows the change.
 - [ ] A flow from scratch in the editor: an agent step, a review step, a

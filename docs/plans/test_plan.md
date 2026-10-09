@@ -931,6 +931,36 @@ Three default agents (2026-10-05; not tested yet):
 
 ---
 
+## 17. Flows written by the assistant (2026-10-09; not tested yet)
+
+The skill `flow_authoring` and the take-over into the Flows editor. Needs
+a real model: whether the builder writes flows that pass the check is
+what this section finds out.
+
+- [ ] Workbench, agent `vaf_builder`: "a flow that reads the newest PDF in
+      knowledge/invoices, extracts sender, number and total, lets me check
+      them, and appends them to invoices.csv" → one flow block (and a
+      task block if it needs one); **→ Flow editor** (and **→ Task
+      inspector**) under the answer.
+- [ ] **→ Flow editor**: Flows opens in Edit with the flow, marked as
+      changed; the cards and the file view show the same. *Revert* leaves
+      the starting file of a new flow, *Save* writes the builder's flow.
+- [ ] The check after taking it over: which problems does it show (agent
+      or task missing, tool arguments)? Note them, they tell how good the
+      skill is. Save the task first, then the flow: does the check clear?
+- [ ] Run the flow: does it do what the chat did?
+- [ ] From a chat: do a small job in a chat with `default_agent` (a web
+      search and a summary), then switch the agent to `vaf_builder` in the
+      same session and ask "turn what we just did into a flow" → which
+      inputs and review steps does it choose?
+- [ ] An answer naming an existing flow (*Write an invoice* with a change)
+      → **→ Flow editor** opens *write_invoice* with the new content,
+      unsaved; *Revert* restores it.
+- [ ] With `gemma4:12b` and a larger model: which one writes flows that
+      pass the check without edits?
+
+---
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
@@ -940,3 +970,5 @@ Three default agents (2026-10-05; not tested yet):
 - Anything in the UI that jumps, flickers or needs a reload.
 - Decisions: seconds per step, where the confidence misleads, which
   threshold you would set.
+- Flows from the assistant: which problems the check shows most often
+  (they go into the skill `flow_authoring`).

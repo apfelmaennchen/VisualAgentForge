@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-09**
+- The assistant writes flows: `vaf_builder` has the new built-in skill
+  `flow_authoring` (design, step types, templates, reviews, triggers, and
+  turning work done in a chat into a flow). **→ Flow editor** under its
+  answer opens the flow in *Flows › Edit*, unsaved; an answer with a flow
+  and the task it needs offers both files. A flow file in an answer is no
+  longer offered as a skill. See [flows](concepts/flows.md#walkthrough).
 - The README is shorter: what VAF is, key features, a comparison with
   other tools, use cases, install and first steps; the details live in
   these docs. The

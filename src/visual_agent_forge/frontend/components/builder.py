@@ -1,7 +1,7 @@
 """
 Visual Agent Forge - The builder agent
 ======================================
-`vaf_builder` writes agents, tasks and skills (it preloads the three
+`vaf_builder` writes agents, tasks, skills and flows (it preloads the
 authoring skills). The Agents, Tasks and Skills views talk to it in their
 Edit mode (ModeBar); the Skills view starts in Edit. It is a built-in
 agent (builtin_agents/): every project has it and it improves with VAF;

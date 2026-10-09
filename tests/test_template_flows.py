@@ -475,3 +475,16 @@ def test_compare_decision_and_agent_puts_both_answers_side_by_side(project, monk
         "| Mood | annoyed (confidence 0.84) | annoyed | ✓ |",
     ]
     assert "The agent's reason: A booking problem" in run.output
+
+
+def test_flow_authoring_example_passes_the_check(project):
+    """The example the builder copies from is a flow the check accepts in a
+    new project (its agent, task, tool and template references exist)."""
+    from visual_agent_forge.backend.core.skill_loader import BUILTIN_SKILLS_DIR
+
+    skill = (BUILTIN_SKILLS_DIR / "flow_authoring" / "SKILL.md").read_text(encoding="utf-8")
+    example = skill.split("## Frontmatter", 1)[1].split("```yaml\n", 1)[1].split("```", 1)[0]
+    flow = FlowLoaderService().load_flow_from_text(example + "\nThe flow.\n", "answer_by_example")
+    assert [s.id for s in flow.steps] == ["draft", "review", "route"]
+    problems = [p.message for p in check_flow(flow, project)]
+    assert not problems, problems

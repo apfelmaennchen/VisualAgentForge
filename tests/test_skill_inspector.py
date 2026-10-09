@@ -214,3 +214,41 @@ def test_include_box_sends_the_file_once_and_only_when_shown():
     # The inspector's text (unsaved edits) wins over the saved file
     assert asyncio.run(definition_text(Api(), "tasks", "mail", lambda n: "edited")) == "edited"
     assert asyncio.run(definition_text(Api(), "tasks", "other", None)) is None
+
+
+FLOW = """---
+name: Weekly report
+inputs:
+  - name: topic
+steps:
+  - id: total
+    type: script
+    script: total
+    execution_mode: python
+    inputs:
+      items: "{{ inputs.topic }}"
+---
+# Weekly report
+
+```python
+def total(items):
+    return len(items)
+```
+"""
+TASK = "---\nname: Report text\ninput_variables: [data]\noutput_format: text\n---\nWrite about {{ data }}.\n"
+
+
+def test_flow_files_and_several_files_in_one_answer():
+    from visual_agent_forge.frontend.components.definition_text import extract_definitions, take_over_label
+
+    # A flow has steps (it also has a description, which would make it a skill)
+    assert extract_definitions(f"````markdown\n{FLOW}````") == [("flow", FLOW)]
+    # The flow's own python block stays inside; the task after it is a file of its own
+    answer = f"The flow:\n\n````markdown\n{FLOW}````\n\nAnd the task:\n\n````markdown\n{TASK}````\nDone."
+    assert extract_definitions(answer) == [("flow", FLOW), ("task", TASK)]
+    # Three backticks around both: each file ends at its own closing fence
+    answer = f"```markdown\n{TASK}```\ntext\n```markdown\n{TASK.replace('Report text', 'Other')}```\n"
+    assert [kind for kind, _ in extract_definitions(answer)] == ["task", "task"]
+    assert "Other" not in extract_definitions(answer)[0][1]
+    assert take_over_label("flow", "Weekly report")[0] == "Flow editor"
+    assert take_over_label("task", "Report text", several=True)[0] == "Task inspector: Report text"

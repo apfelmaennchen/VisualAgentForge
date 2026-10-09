@@ -24,6 +24,7 @@ from visual_agent_forge.frontend.components.definition_files import (
     delete_definition,
     is_own_event,
 )
+from visual_agent_forge.frontend.components.definition_text import name_of
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_inspector import FlowInspector
@@ -110,10 +111,12 @@ class FlowUI:
         flow_id: str | None = None,
         execution_id: str | None = None,
         on_state_change: Callable[[dict[str, str]], None] | None = None,
+        draft: str | None = None,
     ):
         """`flow_id` / `execution_id` open that flow and run (from the
         dashboard, or the ones open last) instead of the first flow and its
-        latest run. `on_state_change` is told the flow and run shown."""
+        latest run. `on_state_change` is told the flow and run shown.
+        `draft`: a flow file from a chat answer, opened in Edit unsaved."""
         self.api_client = api_client
         self.store = run_store
         self.app = app_instance
@@ -122,6 +125,7 @@ class FlowUI:
         self.flow_id: str | None = flow_id
         self._open_run: str | None = execution_id
         self.on_state_change = on_state_change
+        self._draft = draft
         self.execution_id: str | None = None
         self.inputs: dict[str, str] = {}
         self.declared_inputs: list[dict[str, Any]] = []
@@ -170,6 +174,34 @@ class FlowUI:
     async def initialize(self) -> None:
         await self._refresh_sessions()
         await self.refresh_flows()
+        draft, self._draft = self._draft, None
+        if draft:
+            await self.take_draft(draft)
+
+    async def take_draft(self, text: str) -> None:
+        """A flow file written in the chat: into the editor of the flow of
+        its name, unsaved, so the user checks it and saves (or reverts). A
+        new name gets the file a new flow gets (the editor edits files)."""
+        name = name_of(text).strip() or "New flow"
+        slug = slugify(name)
+        if not slug:
+            return
+        if slug not in self.flows:
+            _, err = await self.api_client.files.save_file_content("flows", f"{slug}.md", new_flow_text(name))
+            if err:
+                ui.notify(f"Could not create flow: {err}", color="negative")
+                return
+        self.flow_id = slug
+        await self.refresh_flows()
+        self.mode = "edit"
+        if self.mode_toggle:
+            self.mode_toggle.set_value("edit")
+        await self._open_editor()
+        self._apply_mode()
+        if self.editor:
+            self.editor.apply_text_now(text)
+            ui.notify(f"flows/{slug}.md from the chat: not saved yet. Check it, then Save (or Revert).",
+                      color="info")
 
     async def _refresh_sessions(self, select: str | None = None) -> None:
         """Offers the top-level sessions (loop iterations run in

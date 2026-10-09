@@ -86,16 +86,19 @@ In the agent inspector, the 🧩 button in the *Skills* field opens the
 the tools they use and the start of their instructions.
 
 VAF ships built-in skills: `vaf_help` (answers questions about VAF from
-this documentation), `skill_authoring` (how to write a skill) and
-`task_authoring` (how to write a task, see [tasks](tasks.md)) and
-`agent_authoring` (how to write an agent, see [agents](agents.md)). A
+this documentation), `skill_authoring` (how to write a skill),
+`task_authoring` (how to write a task, see [tasks](tasks.md)),
+`agent_authoring` (how to write an agent, see [agents](agents.md)),
+`flow_authoring` (how to write a flow, see
+[flows](flows.md#walkthrough)) and `run_flows` (how Rufus starts flows). A
 project skill with the same name replaces a built-in one.
 
 ## Walkthrough: writing a skill with an assistant
 
 1. Open **Skills** in the sidebar. The built-in agent `vaf_builder` is the
-   assistant that writes agents, tasks and skills (it preloads
-   `agent_authoring`, `task_authoring`, `skill_authoring` and `vaf_help`).
+   assistant that writes agents, tasks, skills and flows (it preloads
+   `agent_authoring`, `task_authoring`, `skill_authoring`,
+   `flow_authoring` and `vaf_help`).
    It uses the default model; to change that, save it with another model
    in the inspector (that makes a project copy, see
    [agents](agents.md#built-in-agents)), or create your own builder agents. The view starts in **Edit** (Run / Edit on the left,

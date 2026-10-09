@@ -460,6 +460,61 @@ the history would hold calls of tools the next turn no longer has.
      (copy or clone, visible in the skill inspector as *library*), and
      approvals apply as for every tool.
 
+### D8. From a chat to a flow ("Record & Forge")
+
+Why: a flow is the durable form of work, but writing steps, templates and
+reviews is a hurdle for people who are not developers. The work itself
+often happens first in a chat: the user does it once with Rufus or an
+agent, sees that it works, and wants it again. The chat already holds what
+a flow needs: the tool calls with their arguments (`tool_calls` log), the
+order (rounds in the history), the approvals, the delegations
+(sub-sessions). A chat is not a clean recording though: it has detours,
+errors and corrections, so the result is a **checked first draft** the
+user reviews, never a flow that is saved or run by itself.
+
+1. ✅ **The skill `flow_authoring`** for `vaf_builder` (2026-10-09):
+   design rules, step types, templates, reviews, triggers, the output
+   format, and how to turn chat work into a flow. **→ Flow editor** under
+   an answer opens the flow in *Flows › Edit*, unsaved; an answer with a
+   flow and its task offers both. Already works from a chat: switch the
+   session's agent to `vaf_builder` and ask for the flow.
+2. **Session trace:** a module `session_trace.py` (module functions) that
+   turns a session into a compact list of steps: tool calls with
+   arguments and a shortened result (keys and columns, not the full data),
+   the user's messages, approvals, delegations with their sub-session.
+   Found without a model:
+   - **Data flow:** an argument that appears literally in an earlier
+     tool result becomes a reference `{{ steps.<id>... }}`.
+   - **Input candidates:** values the user typed (a file, a name, an
+     amount) that later appear in arguments.
+   - **Review candidates:** where the user corrected or confirmed
+     something, and every approval.
+   Schema in `schemas/`, endpoint `GET /sessions/{id}/trace`; tests with
+   recorded sessions.
+3. **Draft:** a skeleton without a model (tool calls → `tool` steps,
+   delegations → `agent` steps with that agent, approvals →
+   `approve: true` after a review step), then `vaf_builder` fills in
+   names, prompts and the tasks the agent steps need, from the trace and
+   the skill. The consistency check runs on the result; its problems go
+   back to the model once. The trace the model got stays visible (what
+   went to the model is never hidden).
+4. **UI: "Turn into a flow"** in the chat. A dialog lists the found
+   steps: keep or drop each, a value fixed or a flow input, "review
+   before this step?", and at the end "when should it run?" (none, a
+   schedule, a folder, a mail folder). The draft opens in *Flows › Edit*,
+   unsaved, as in step 1.
+5. Docs (flows page, test plan with real sessions and models).
+
+Open questions:
+- Long sessions: the trace must fit the builder's context; results are
+  shortened to their shape.
+- Not every tool call is a fixed step: a call whose arguments came from
+  the model's judgment ("which of these mails are invoices?") belongs in
+  an agent or decision step. The heuristic marks such calls; the dialog
+  lets the user decide.
+- A tool that lists the project's agents and tasks would let the builder
+  reuse them instead of writing new tasks (also useful in step 1).
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -644,6 +699,7 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 13 | D5 Chat commands, `/flow` first | Known flows from the chat without a model turn |
 | 14 | D6 Decisions, ✅ step type; real-endpoint test, setup check, reranker next | Routing with probabilities: what a flow can do and a chat cannot |
 | 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
+| 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).

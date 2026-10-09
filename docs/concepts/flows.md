@@ -64,6 +64,18 @@ To change a flow, switch to **Edit**: one card per step, and the file view in
 the inspector (the two stay in sync, comments are kept). Or edit the `.md`
 file in any editor — it's the same file.
 
+**Writing a flow with the assistant:** in the Workbench, pick the agent
+`vaf_builder` and describe the work ("read the newest invoice PDF, let me
+check the amounts, then file it"), or, after doing the work once in a chat,
+ask it to write that as a flow. It answers with the flow file (built-in
+skill `flow_authoring`) and, if the flow needs one, the task file in a
+block of its own. **→ Flow editor** under the answer opens the flow in
+*Flows › Edit*: a new flow under its name, or the flow of the same name
+with its content replaced. Nothing is saved until you click *Save*; the
+check shows what is still wrong (an agent or task the project lacks, an
+unknown tool argument), and *Revert* goes back to the saved file. **→ Task
+inspector** next to it takes the task.
+
 ## Steps
 
 | Type | What it does | Result (`{{ steps.<id> }}`) |

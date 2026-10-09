@@ -291,7 +291,7 @@ def test_project_stats(tmp_path):
 
     stats = project_stats(project)
     assert (stats.agents, stats.tasks, stats.flows) == (2, 1, 2)
-    assert (stats.skills, stats.builtin_skills) == (1, 5)  # reporting; vaf_help, run_flows and the three authoring skills
+    assert (stats.skills, stats.builtin_skills) == (1, 6)  # reporting; vaf_help, run_flows and the four authoring skills
     assert (stats.knowledge_files, stats.indexed_files, stats.chunks) == (2, 2, 4)
     # session-1, flow-r-done, session-2, session-4; not the sub-agent's session
     assert stats.sessions == 4
