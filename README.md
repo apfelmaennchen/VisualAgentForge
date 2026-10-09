@@ -17,6 +17,14 @@ You've pulled great local models. Chatting in Open WebUI is nice, but repetitive
 ![An agent waits for approval before it sends an email](docs/img/chat-approval.png)
 *Human in the loop: an agent drafts an email and waits for your approval. You see recipient, subject, attachments and text before deciding.*
 
+### Why VAF
+
+- **A workbench, not a framework.** Agent frameworks are libraries for developers who write code. VAF is for people who want real work done by their local models: build agents and flows in a UI, run them, check them, and never need to program (but read and diff everything if you like).
+- **Nothing hidden.** What an agent runs with stands in its file: its model, its options, its tools and skills; VAF adds no options of its own. Every answer names its model and options, the inspector shows what an agent fills before your first word, and every tool call, sub-agents' included, stays open to check.
+- **Made for Ollama, not just compatible with it.** One context size for all agents, so handing work between them does not reload the model; a history built as the model saw it, so Ollama can reuse its cache; multi-token-prediction models; and `vaf bench` to find the best setup on your hardware.
+- **Measured, not guessed.** The knowledge search and the model choice come with tools to measure them on your own documents and your own machine (`vaf knowledge eval`, `vaf bench`).
+- **Plain files and git.** Agents, tasks, skills and flows are Markdown in your project folder: versioned, diffable, yours.
+
 ---
 
 ## Quickstart
@@ -100,7 +108,7 @@ Everything you created is a Markdown file in the project folder: read it, diff i
 
 ## What you get
 
-- **Your models, your rules.** Pick the model per agent: a small, fast one for triage, a larger one for writing, a vision model for scans. Custom `num_ctx`, and Ollama on another machine via `OLLAMA_HOST`.
+- **Your models, your rules.** Pick the model per agent: a small, fast one for triage, a larger one for writing, a vision model for scans. One context size for all agents (`VAF_DEFAULT_CONTEXT`), any Ollama option per agent, and Ollama on another machine via `OLLAMA_HOST`.
 - **44 tools.** Mail (IMAP/SMTP), CSV/Excel spreadsheets, PDFs, OCR, documents as PDF with Typst (invoices, CVs, letters, charts), web search and scraping, REST APIs, OpenStreetMap, local knowledge search, sub-agents, starting flows from the chat. You choose which tools each agent gets.
 - **Human-in-the-loop safety.** Sending or deleting mail and API calls that change something (anything but GET) wait for your approval, showing the exact arguments. Add any other tool per agent.
 - **Flows without code.** Combine agents with tool steps, loops, conditions, sub-flows and review steps in a visual editor. Tools hand flows their results as data, and review steps show them as tables. Pause, step through, or restart a run at any step.
@@ -109,7 +117,8 @@ Everything you created is a Markdown file in the project folder: read it, diff i
 - **Slim agents, skills on demand.** An agent loads the instructions it needs (a skill) when a job calls for it, which keeps small models focused. Delegation to other agents goes through skills too.
 - **Git-friendly plain text.** Agents, tasks, skills and flows are Markdown files with YAML frontmatter in a per-project git repository.
 - **Offline knowledge base.** PDFs (with local OCR), texts, presentations and spreadsheets (Microsoft Office and OpenDocument), web pages, e-books and Markdown in `knowledge/`, hybrid search (vectors + full text), optional reranking, all local; see [how good the search is](#knowledge-search-measured).
-- **Complete audit trail.** Every run records prompts, thinking, tool calls, models, tokens and timing.
+- **Complete audit trail.** Every run records prompts, thinking, tool calls, models with their options, tokens and timing; sub-agents' sessions are listed under the session that called them; `vaf tool-calls` lists every tool call.
+- **See the cost of an agent.** The inspector shows what an agent's prompt, skills and tools fill before your first word, estimated while you edit and counted by its model on request; `vaf bench` compares models and agents as they run on your computer.
 
 ---
 
