@@ -253,6 +253,23 @@ Settings: [configuration](../reference/configuration.md#app-settings).
 
 ## Measuring the search
 
+What the defaults reach on the two test sets that come with VAF's source
+(`tests/data/`), measured with `qwen3-embedding:4b`, chunks of about 260
+tokens and `gemma4:26b` for reranking:
+
+| Test set | Hybrid search, top 5 | Top 1 | Meaning side alone, top 1 | With reranking, top 1 |
+|---|---|---|---|---|
+| *Hybride Suche*: 4 short German documents, 8 questions, half made for the keyword side (codes, passwords) | 8 / 8 | 6 / 8 | 7 / 8 | 8 / 8 |
+| *Raumfahrt*: 7 Wikipedia articles (German, English) loaded with their headings, 68 questions, many in other words or the other language | 58 / 68 | 36 / 68 | 38 / 68 | 53 / 68, 66 in the top 5 |
+
+What was learned on the way, and kept: smaller chunks (one topic per
+vector) and indexes without URLs helped; overlapping chunks made it worse
+and are off. Headings help the meaning side and the reranking most. The
+fusion counts a side's first place much more than a chunk both sides find
+lower down (k 5, keywords at half weight). The meaning side alone has a
+little more on the Raumfahrt set, but misses the codes and numbers the
+keyword side finds (the Hybride Suche set).
+
 Trying one question by hand tells little: a change that helps it can hurt
 ten others. `vaf knowledge eval` asks a list of questions whose answer you
 know and counts where the right chunk lands, so chunk size, embeddings

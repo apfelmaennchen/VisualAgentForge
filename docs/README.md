@@ -34,6 +34,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-09**
+- The README is shorter and written for users: what VAF is, key features,
+  use cases, install and first steps; the details live in these docs. The
+  knowledge base's search measurement moved to
+  [knowledge](concepts/knowledge.md#measuring-the-search).
+
 **2026-10-05**
 - `vaf bench --thinking-history` (or `--no-thinking-history`): measures
   agents with `include_thinking_history: true`, e.g. for qwen3; the report
