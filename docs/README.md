@@ -35,8 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-09**
-- The README is shorter and written for users: what VAF is, key features,
-  use cases, install and first steps; the details live in these docs. The
+- The README is shorter: what VAF is, key features, a comparison with
+  other tools, use cases, install and first steps; the details live in
+  these docs. The
   knowledge base's search measurement moved to
   [knowledge](concepts/knowledge.md#measuring-the-search).
 
