@@ -961,6 +961,32 @@ what this section finds out.
 
 ---
 
+## 18. Arbeitszeugnis: small skills and a flow (2026-10-12; not tested yet)
+
+Needs a real model and real references (your own, or a sample from the
+web). New projects have it; older ones copy it from the template.
+
+- [ ] *Flows › Arbeitszeugnis prüfen*, paste a reference → four agent
+      steps, each loads its one skill (visible in the step), then the
+      report: a table per section with quoted phrase and grade, the
+      overall grade, warning signs, notes on form. Are the grades right?
+- [ ] The same with a PDF in the work folder or `knowledge/` (field *oder
+      PDF-Datei*): the `lesen` step reads it.
+- [ ] Neither text nor file → the run stops at `text` with "Kein Zeugnis".
+- [ ] In the review choose *verbessern*, target grade 1 → old → new
+      wording per weak sentence, `[…]` where facts are missing.
+- [ ] A weak reference (grade 3-4, no closing formula): named in the
+      report as missing, closing shown as a signal, not counted.
+- [ ] Chat with `zeugnis_pruefer`: "Bewerte dieses Arbeitszeugnis" → it
+      loads `arbeitszeugnis`, then the skills one by one.
+- [ ] "Schreib ein Zwischenzeugnis für …" with a few facts → asks for what
+      is missing, present tense, `[…]` for unknown facts.
+- [ ] A request for a hidden negative code → refused with the reason.
+- [ ] With `gemma4:12b`: seconds per check, context per step (telemetry),
+      which sections it misjudges.
+
+---
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

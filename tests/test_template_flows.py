@@ -14,7 +14,7 @@ from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLo
 from visual_agent_forge.backend.services.flows.step_handlers import BaseStepHandler
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus, StepRunStatus
-from visual_agent_forge.schemas.flows import StepType
+from visual_agent_forge.schemas.flows import StepType, validate_form_values
 
 CHECKED = {
     "Lübeck": {"weather": "Sat sunny, Sun cloudy", "rain_probability": 10, "max_temp_c": 22,
@@ -488,3 +488,92 @@ def test_flow_authoring_example_passes_the_check(project):
     assert [s.id for s in flow.steps] == ["draft", "review", "route"]
     problems = [p.message for p in check_flow(flow, project)]
     assert not problems, problems
+
+
+ZEUGNIS = ("Frau Anna Beispiel war vom 1. April 2019 bis 30. September 2026 bei uns tätig. "
+           "Sie hat die ihr übertragenen Aufgaben stets zu unserer vollen Zufriedenheit erledigt. "
+           "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.")
+ZEUGNIS_ANSWERS = {
+    "zeugnis_leistung_pruefen": {
+        "saetze": [{"bereich": "Gesamtformel", "zitat": "stets zu unserer vollen Zufriedenheit", "note": 2,
+                    "grund": "zwei Steigerungen"}],
+        "fehlend": ["Fachwissen"], "widersprueche": []},
+    "zeugnis_verhalten_pruefen": {
+        "verhalten": {"zitat": "war einwandfrei", "note": 3, "fehlende_gruppen": ["Kunden"], "grund": "ohne stets"},
+        "ausscheiden": {"zitat": "", "lesart": "kein Grund genannt"},
+        "schluss": {"zitat": "", "note": 5, "fehlt": ["Bedauern", "Dank", "Wünsche"], "grund": "fehlt"}},
+    "zeugnis_warnsignale_pruefen": {
+        "befunde": [{"technik": "Auslassung", "zitat": "keine Schlussformel", "deutung": "kühl",
+                     "sicherheit": "mittel"}]},
+    "zeugnis_form_pruefen": {
+        "zeugnisart": "qualifiziertes Zeugnis", "maengel": [{"punkt": "Datum", "befund": "fehlt"}],
+        "unzulaessig": [], "am_original_pruefen": ["Unterschrift"]},
+}
+
+
+class ZeugnisAgent(BaseStepHandler):
+    """What zeugnis_pruefer would answer per check, without a model."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append((step.task_id, resolved_inputs))
+        if step.task_id == "zeugnis_verbessern":
+            return "- „war einwandfrei“ → „war stets vorbildlich“"
+        return ZEUGNIS_ANSWERS[step.task_id]
+
+
+@pytest.mark.parametrize("decision", ["fertig", "verbessern"])
+def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision):
+    flow = load(project, "arbeitszeugnis_pruefen")
+    executor, agent = FlowExecutorService(), ZeugnisAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    # As the run manager starts it: optional inputs left empty are None
+    inputs = validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
+
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    # No PDF given: the pasted text goes to every check, each with its own task
+    assert run.results["text"] == ZEUGNIS
+    assert [task for task, _ in agent.calls] == [
+        "zeugnis_leistung_pruefen", "zeugnis_verhalten_pruefen", "zeugnis_warnsignale_pruefen", "zeugnis_form_pruefen"]
+    assert all(inputs == {"zeugnis": ZEUGNIS} for _, inputs in agent.calls)
+    report = run.results["bericht"]
+    # Overall formula and behaviour count twice: (2*2 + 3*2) / 4
+    assert "**Gesamtnote:** etwa 2.5 (Spanne 2 bis 3" in report
+    assert "| Schlussformel (Signal) | fehlt | 5 | fehlt |" in report
+    assert "Fehlende Gruppen beim Verhalten:** Kunden" in report and "Form, Datum:** fehlt" in report
+    assert "| Auslassung | keine Schlussformel | kühl | mittel |" in report
+
+    review = run.steps["durchsicht"]
+    review.result, review.status = {"weiter": decision, "zielnote": "1"}, StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    if decision == "verbessern":
+        task, inputs = agent.calls[-1]
+        assert task == "zeugnis_verbessern" and inputs["zielnote"] == "1" and inputs["befunde"] == report
+        assert run.output.startswith("- „war einwandfrei“")
+    else:
+        assert len(agent.calls) == 4 and run.output == report
+
+
+def test_arbeitszeugnis_pruefen_needs_a_text(project):
+    flow = load(project, "arbeitszeugnis_pruefen")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=validate_form_values(flow.inputs, {}, use_defaults=True))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.FAILED and "Kein Zeugnis" in (run.error or "")
+
+
+def test_zeugnis_skills_stay_small():
+    """The checks run on local models: every zeugnis skill loads in one call
+    and stays small next to the reference itself."""
+    skills = settings.TEMPLATES_DIR / "skills"
+    for name in ("arbeitszeugnis", "zeugnis_leistung", "zeugnis_verhalten", "zeugnis_warnsignale",
+                 "zeugnis_form", "zeugnis_schreiben"):
+        text = (skills / name / "SKILL.md").read_text(encoding="utf-8")
+        assert len(text) < 7000, f"{name}: {len(text)} characters"

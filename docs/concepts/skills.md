@@ -81,6 +81,43 @@ aim it at one job with a fixed result: `inbox_digest` (Markdown),
 `draft_reply` and `sort_suggestions` (JSON, nothing sent or moved; a flow
 can show them in a review step and act after approval).
 
+### Small skills and a flow for a local model: Arbeitszeugnis
+
+German employment references (Arbeitszeugnis, Zwischenzeugnis) are written
+in a coded language: the grade is in small words ("stets", "vollsten") and
+in what is left out. Checking one needs a lot of knowledge, too much for
+one prompt of a local model. The template splits it into small skills of
+about 1,000-1,500 tokens each, loaded one at a time:
+
+| Skill | For |
+|---|---|
+| `arbeitszeugnis` | Entry point: which skill for which step, rules for all |
+| `zeugnis_leistung` | Performance: overall formula, willingness, knowledge, working style, results, leadership; phrases per grade |
+| `zeugnis_verhalten` | Behaviour, reason for leaving, closing formula |
+| `zeugnis_warnsignale` | Hidden criticism: omissions, weakening words, code phrases, each with how sure the reading is |
+| `zeugnis_form` | Kind of reference, structure, form (paper or electronic with consent), legal basics, what must not be in it |
+| `zeugnis_schreiben` | Writing or improving at a target grade, with a complete example (`references/beispiel.md`) |
+
+The agent `zeugnis_pruefer` has them all and loads the one a job needs
+(`load_skill_profile`), plus `analyze_pdf_file` and `ocr_image_file` to
+read a reference given as PDF or image. In the chat it works through the
+steps one after the other.
+
+The flow **Arbeitszeugnis prüfen** (`arbeitszeugnis_pruefen`) does it more
+reliably: four separate checks (performance, behaviour and closing,
+warning signs, form), each an agent step with its own task and one skill,
+returning data; a script step turns them into a report with tables and an
+overall grade (overall formula and behaviour counted twice, the closing
+formula shown as a signal but not counted); you read it in a review step
+and can have the weak sentences rewritten at a target grade (1-3). Paste
+the text or name a PDF in the work folder or `knowledge/`.
+
+The phrase tables are common practice, not a court's grading table, and
+the skills say so; it is help, not legal advice. References are personal
+data: with a local model they stay on your computer. Projects created
+before can copy the skills, the agent, the five `zeugnis_*` tasks and the
+flow from VAF's project template (`templates/project_template/`).
+
 In the agent inspector, the 🧩 button in the *Skills* field opens the
 **skill picker**: project skills and built-in ones with description, tags,
 the tools they use and the start of their instructions.

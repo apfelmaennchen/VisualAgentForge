@@ -34,6 +34,15 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-12**
+- Arbeitszeugnis (German employment references) in the template, built
+  for local models: six small skills (`arbeitszeugnis` and `zeugnis_*`,
+  about 1,000-1,500 tokens each, loaded one per step), the agent
+  `zeugnis_pruefer`, and the flow **Arbeitszeugnis prüfen**: four separate
+  checks, a report with an overall grade, a review, and rewritten
+  sentences at a target grade on request. See
+  [skills](concepts/skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis).
+
 **2026-10-09**
 - The assistant writes flows: `vaf_builder` has the new built-in skill
   `flow_authoring` (design, step types, templates, reviews, triggers, and

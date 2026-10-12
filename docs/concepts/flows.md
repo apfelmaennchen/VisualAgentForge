@@ -76,6 +76,13 @@ check shows what is still wrong (an agent or task the project lacks, an
 unknown tool argument), and *Revert* goes back to the saved file. **→ Task
 inspector** next to it takes the task.
 
+**A big job in small steps:** a local model does better with several
+small, focused steps than with one long prompt. The template flow
+*Arbeitszeugnis prüfen* shows the pattern: four agent steps check one
+aspect each with a small skill, a script step adds them up, a review step
+lets you decide what comes next (see
+[skills](skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis)).
+
 ## Steps
 
 | Type | What it does | Result (`{{ steps.<id> }}`) |
