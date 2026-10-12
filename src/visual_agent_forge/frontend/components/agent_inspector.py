@@ -4,6 +4,7 @@ from ruamel.yaml import YAML
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import (
+    definition_path,
     delete_button,
     delete_definition,
     notify_changed,
@@ -211,7 +212,8 @@ class AgentInspectorEditor:
         self.current_agent_id = agent_id
         self.container.clear()
 
-        filename = f"{agent_id}.md"
+        # Agents may sit in sub-folders of agents/; the id is the file name
+        filename = await definition_path(self.api_client, "agents", agent_id)
 
         # 1. The project's file, or the built-in agent's
         agent_file, _ = await self.api_client.agents.fetch_file(agent_id)

@@ -12,8 +12,9 @@ from pydantic import BaseModel, Field
 
 
 class TaskSummary(BaseModel):
-    task_id: str = Field(..., description="Path in tasks/ without .md, e.g. 'research/brief'")
+    task_id: str = Field(..., description="The file name without .md, e.g. 'brief'")
     name: str
+    file_name: str = Field("", description="Path below tasks/, e.g. 'research/brief.md' (files may sit in sub-folders)")
     description: str = ""
     input_variables: list[str] = Field(default_factory=list)
     output_format: str = "text"

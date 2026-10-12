@@ -991,6 +991,22 @@ web). New projects have it; older ones copy it from the template.
 
 ---
 
+## 19. Sub-folders for agents, tasks and flows (2026-10-12; not tested yet)
+
+- [ ] A new project: the Arbeitszeugnis parts sit in `arbeitszeugnis/`
+      folders; Flows, Tasks and the Workbench list them as
+      *arbeitszeugnis › …* after the ones directly in the folder.
+- [ ] Move one of your own tasks into `tasks/<folder>/` with the file
+      manager: the flows using it still pass the check and run; the Tasks
+      view shows it under the folder; *Save* in the inspector writes the
+      file in the folder (no copy appears in `tasks/`).
+- [ ] Two files of the same name in different folders: the log names the
+      ignored one.
+- [ ] Delete a task in a sub-folder from the inspector: the file in the
+      folder is gone.
+
+---
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

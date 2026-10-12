@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-12**
+- Agents, tasks and flows may sit in sub-folders (`tasks/arbeitszeugnis/…`),
+  skills in grouping folders: the file name stays the id, so references
+  do not change when a file moves; selectors show *folder › name*. The
+  template's Arbeitszeugnis parts are grouped this way. See
+  [flows](concepts/flows.md#keeping-things-together-sub-folders).
 - Arbeitszeugnis (German employment references) in the template, built
   for local models: six small skills (`arbeitszeugnis` and `zeugnis_*`,
   about 1,000-1,500 tokens each, loaded one per step), the agent

@@ -157,7 +157,7 @@ def test_shipped_agents_and_skills_name_only_existing_tools():
     from visual_agent_forge.config import settings
 
     tools = set(get_all_tools_map())
-    files = [*(settings.TEMPLATES_DIR / "agents").glob("*.md"), *(settings.TEMPLATES_DIR / "skills").rglob("SKILL.md"),
+    files = [*(settings.TEMPLATES_DIR / "agents").rglob("*.md"), *(settings.TEMPLATES_DIR / "skills").rglob("SKILL.md"),
              *BUILTIN_SKILLS_DIR.rglob("SKILL.md")]
     for path in files:
         frontmatter = yaml.safe_load(path.read_text(encoding="utf-8").split("---")[1]) or {}
@@ -193,6 +193,9 @@ def test_include_box_sends_the_file_once_and_only_when_shown():
             self.value = value
 
     class Files:
+        async def definition_paths(self, kind):
+            return {}, None  # nothing in sub-folders: name.md
+
         async def download_as_text(self, kind, filename):
             return (f"saved {kind}/{filename}", None) if filename == "mail.md" else (None, "404")
 

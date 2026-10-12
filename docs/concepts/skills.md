@@ -59,6 +59,9 @@ two skills: it costs tokens in every call, and it needs a list of skills
 (not `["*"]`, then it is ignored). The skills' files are still read with
 `load_skill_resource`.
 
+Skills may be grouped in folders too (`skills/arbeitszeugnis/zeugnis_leistung/SKILL.md`):
+a skill is found by its name, wherever its folder is.
+
 ### In a longer conversation
 
 A skill loaded with `load_skill_profile` stays in the agent's context for
@@ -125,7 +128,8 @@ The phrase tables are common practice, not a court's grading table, and
 the skills say so; it is help, not legal advice. References are personal
 data: with a local model they stay on your computer. Projects created
 before can copy the skills, the agent, the five `zeugnis_*` tasks and the
-flow from VAF's project template (`templates/project_template/`).
+flow from VAF's project template (`templates/project_template/`, each
+in its `arbeitszeugnis/` folder).
 
 In the agent inspector, the 🧩 button in the *Skills* field opens the
 **skill picker**: project skills and built-in ones with description, tags,

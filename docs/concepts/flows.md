@@ -83,6 +83,31 @@ aspect each with a small skill, a script step adds them up, a review step
 lets you decide what comes next (see
 [skills](skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis)).
 
+## Keeping things together: sub-folders
+
+Agents, tasks and flows may sit in sub-folders of `agents/`, `tasks/` and
+`flows/`, skills in a folder of `skills/`, so what belongs to one job is
+easy to find. The template keeps its Arbeitszeugnis parts like this:
+
+```
+agents/arbeitszeugnis/zeugnis_pruefer.md
+tasks/arbeitszeugnis/zeugnis_leistung_pruefen.md …
+flows/arbeitszeugnis/arbeitszeugnis_pruefen.md
+skills/arbeitszeugnis/zeugnis_leistung/SKILL.md …
+```
+
+- **The name stays the id:** a step says `agent_id: zeugnis_pruefer` and
+  `task_id: zeugnis_form_pruefen`, wherever the files are. Moving a file
+  to another folder (in the file manager or with git) breaks no
+  reference; a path (`arbeitszeugnis/zeugnis_pruefer`) is not an id.
+- **Names are unique per kind:** of two files with the same name, the one
+  nearer the top counts (then the first in name order); the other is
+  ignored and the log says so.
+- The selectors list the files directly in the folder first, then each
+  sub-folder's as *folder › name*. The inspectors and the flow editor save
+  a file where it is; new ones go directly into the folder.
+- Folders whose name starts with `.` or `_` are left out (e.g. `_drafts/`).
+
 ## Steps
 
 | Type | What it does | Result (`{{ steps.<id> }}`) |
@@ -103,7 +128,7 @@ lets you decide what comes next (see
 | `id` | all | Unique name; later steps use the result as `{{ steps.<id> }}` |
 | `name` | all | Optional label in the UI |
 | `inputs` | agent, script, flow, loop | Values for the task variables / function parameters; templates allowed |
-| `agent_id`, `task_id` | agent | File names in `agents/` and `tasks/` (without `.md`; files in sub-folders are not used). A task can also be tried in the chat: 📋 in the Workbench |
+| `agent_id`, `task_id` | agent | File names in `agents/` and `tasks/` without `.md`, also of files in sub-folders ([below](#keeping-things-together-sub-folders)). A task can also be tried in the chat: 📋 in the Workbench |
 | `session_history` | agent | `true`: the agent sees the session's chat history. Default: the flow's `session_history`, which defaults to `false` (every step isolated) |
 | `tool`, `approve` | tool | Name of the tool ([reference](../reference/tools.md)); `approve: true` lets a tool that needs approval run |
 | `script` | script | Name of an inline function (a ```` ```python #name ```` block in the flow file) or a command |

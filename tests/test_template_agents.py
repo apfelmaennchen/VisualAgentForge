@@ -13,7 +13,7 @@ from visual_agent_forge.config import settings
 TEMPLATE = Path(settings.TEMPLATES_DIR)
 SKILLS_DIR = TEMPLATE / "skills"
 # The template's agents and the built-in ones (Rufus, vaf_builder)
-AGENTS = sorted((TEMPLATE / "agents").glob("*.md")) + sorted(agent_loader.BUILTIN_AGENTS_DIR.glob("*.md"))
+AGENTS = sorted((TEMPLATE / "agents").rglob("*.md")) + sorted(agent_loader.BUILTIN_AGENTS_DIR.glob("*.md"))
 
 
 @pytest.mark.parametrize("path", AGENTS, ids=lambda p: p.stem)
@@ -36,7 +36,7 @@ def test_skills_name_existing_tools_and_their_folder():
 
 
 def test_tasks_load():
-    for path in sorted((TEMPLATE / "tasks").glob("*.md")):
+    for path in sorted((TEMPLATE / "tasks").rglob("*.md")):
         task = task_loader.load_from_file(path)
         assert task.name, path.name
 
@@ -55,7 +55,7 @@ def test_email_manager_extends_itself_with_skills():
 def test_every_delegation_has_a_skill():
     """No sub-agent without a skill: the agents skills name exist, and every
     agent that lists run_sub_agent has a skill naming at least one agent."""
-    known = {p.stem for p in (TEMPLATE / "agents").glob("*.md")} | set(agent_loader.builtin_agent_ids())
+    known = {p.stem for p in (TEMPLATE / "agents").rglob("*.md")} | set(agent_loader.builtin_agent_ids())
     skills = {s.name: s for s in skill_loader.list_skills_in_project(SKILLS_DIR)}
     for skill in skills.values():
         assert set(skill.skill_md.agents) <= known, skill.name

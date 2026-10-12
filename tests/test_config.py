@@ -136,7 +136,7 @@ def test_template_agents_use_the_aliases():
     from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument
     from visual_agent_forge.schemas.models import MODEL_ALIASES
 
-    for path in sorted((TEMPLATE / "agents").glob("*.md")):
+    for path in sorted((TEMPLATE / "agents").rglob("*.md")):
         model = FrontmatterDocument(path.read_text(encoding="utf-8")).get(["model"])
         assert model in MODEL_ALIASES, f"{path.name}: use 'default' or 'default-vision', not '{model}'"
 

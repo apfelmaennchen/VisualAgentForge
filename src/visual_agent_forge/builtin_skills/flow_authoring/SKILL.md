@@ -95,7 +95,8 @@ steps:
 | `flow` | `flow_ref` (another flow's file name), `inputs` | The sub-flow's result |
 
 - Every step has a unique `id` (lower case, underscores).
-- `agent_id` and `task_id` are file names without `.md`. Use agents and
+- `agent_id` and `task_id` are file names without `.md`, also for files
+  in sub-folders (`tasks/hr/check.md` is `task_id: check`). Use agents and
   tasks the user names. Otherwise, in the example project: `default_agent`
   (everyday tools), `data_extractor` (no tools: text in, data out),
   `text_summarizer` (no tools: summarizes the text it gets),

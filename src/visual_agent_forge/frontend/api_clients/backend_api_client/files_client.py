@@ -31,6 +31,17 @@ class FilesClient:
         except httpx.HTTPError as e:
             return None, f"Error listing files: {e}"
 
+    async def definition_paths(self, file_type: str) -> Tuple[Optional[dict], Optional[str]]:
+        """Agents, tasks or flows: id → path below the folder (files may sit
+        in sub-folders, the id is the file name)."""
+        try:
+            res = await self._client.get(f"{self._base_url}/api/v1/files/ids/{file_type}", timeout=10.0)
+            if res.status_code == 200:
+                return res.json(), None
+            return None, self._parse_error_response(res)
+        except httpx.HTTPError as e:
+            return None, f"Error listing files: {e}"
+
     async def list_folder(self, area: str, path: str = "") -> Tuple[Optional[FolderListing], Optional[str]]:
         """One folder of the work folder or of knowledge/ (the file browser)."""
         try:

@@ -50,7 +50,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     undeclared_input_refs,
     validate_flow,
 )
-from visual_agent_forge.frontend.components.definition_files import add_button, create_definition
+from visual_agent_forge.frontend.components.definition_files import add_button, create_definition, definition_path
 from visual_agent_forge.frontend.components.flow_ui import trigger_cards
 from visual_agent_forge.frontend.components.flow_ui.trigger_editor_model import is_trigger_problem
 from visual_agent_forge.frontend.components.flow_ui.step_card import (
@@ -175,7 +175,8 @@ class FlowEditor:
     async def _task_details(self, task_id: str) -> tuple[list[str], list[str]] | None:
         """input_variables and output fields of a task (cached)."""
         if task_id not in self._task_info:
-            text, err = await self.api_client.files.download_as_text("tasks", f"{task_id}.md")
+            text, err = await self.api_client.files.download_as_text(
+                "tasks", await definition_path(self.api_client, "tasks", task_id))
             if err:
                 return None
             self._task_info[task_id] = (task_variables(text or ""), task_output_fields(text or ""))

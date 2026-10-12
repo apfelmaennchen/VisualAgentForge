@@ -4,8 +4,9 @@ Visual Agent Forge - Agent Loader
 Agent definitions: agents/<agent_id>.md, YAML frontmatter (model, tools,
 skills, ...) and the system prompt as body.
 
-The id is the file name without `.md`. Only files directly in agents/ are
-agents: the list offers exactly what a job can run.
+The id is the file name without `.md`. Files may sit in sub-folders of
+agents/ to keep what belongs together (see definition_paths); the id stays
+the file name, so references do not change when a file moves.
 
 Built-in agents ship with VAF (BUILTIN_AGENTS_DIR: Rufus, vaf_builder) and
 improve with every update. A project file with the same id replaces one (it
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from visual_agent_forge.backend.core import definition_paths
 from visual_agent_forge.backend.core.frontmatter import read_frontmatter
 from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 from visual_agent_forge.backend.schemas.project import ProjectContext
@@ -32,7 +34,7 @@ def load_from_file(file_path: Path) -> AgentConfig:
 
 
 def _ids(folder: Path) -> set[str]:
-    return {path.stem for path in folder.glob("*.md")} if folder.is_dir() else set()
+    return set(definition_paths.files_by_id(folder))
 
 
 def builtin_agent_ids() -> list[str]:
@@ -51,13 +53,13 @@ def is_builtin(agent_id: str) -> bool:
 
 def agent_file(project: ProjectContext, agent_id: str) -> tuple[str, Path]:
     """(clean id, file) of an agent: the project's file, else the built-in
-    one; FileNotFoundError if there is none. The id is a file name: '../x'
-    or 'sub/x' does not leave agents/."""
+    one; FileNotFoundError if there is none. The id is a file name, found
+    in any sub-folder: '../x' or 'sub/x' finds nothing."""
     if not agent_id:
         raise ValueError("Execution requires an 'agent_id'.")
     clean_id = agent_id.removesuffix(".md")
     for folder in (Path(project.agents_dir), BUILTIN_AGENTS_DIR):
-        path = folder / f"{clean_id}.md"
-        if path.resolve().parent == folder.resolve() and path.is_file():
+        path = definition_paths.find(folder, clean_id)
+        if path is not None:
             return clean_id, path
     raise FileNotFoundError(f"Agent spec '{agent_id}' not found in {project.agents_dir}.")

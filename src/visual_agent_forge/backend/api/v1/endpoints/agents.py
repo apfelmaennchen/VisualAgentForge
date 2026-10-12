@@ -58,7 +58,8 @@ def get_agent_text(agent_id: str, project: CurrentProject) -> AgentFile:
     except FileNotFoundError as err:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(err)) from err
     builtin = agent_loader.is_builtin(clean_id)
-    own = path.parent.resolve() == Path(project.agents_dir).resolve()
+    # The project's file, also in a sub-folder of agents/
+    own = Path(project.agents_dir).resolve() in path.resolve().parents
     return AgentFile(agent_id=clean_id, content=path.read_text(encoding="utf-8"),
                      builtin=builtin, overridden=builtin and own)
 

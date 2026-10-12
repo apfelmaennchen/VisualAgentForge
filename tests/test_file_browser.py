@@ -116,3 +116,25 @@ def test_a_work_file_goes_into_the_knowledge_base(project, tmp_path, monkeypatch
     (tmp_path / "workbench" / "rufus" / "photo.png").write_bytes(b"png")
     with pytest.raises(ks.KnowledgePathError, match="would not be searchable"):
         ks.add_work_file(project, "rufus/photo.png")
+
+
+def test_definition_paths_by_id_reach_sub_folders(project):
+    """Agents, tasks and flows may sit in sub-folders; the inspectors find
+    their file by id and save it where it is."""
+    (project.tasks_dir / "hr").mkdir(parents=True)
+    (project.tasks_dir / "hr" / "check.task.md").write_text("---\nname: c\n---\nCheck.")
+    (project.tasks_dir / "mail.md").write_text("---\nname: m\n---\nMail.")
+
+    async def work(files):
+        paths, err = await files.definition_paths("tasks")
+        text, _ = await files.download_as_text("tasks", paths["check"])
+        _, save_err = await files.save_file_content("tasks", paths["check"], "---\nname: c\n---\nChanged.")
+        knowledge = await files.definition_paths("knowledge")
+        return paths, err, text, save_err, knowledge
+
+    paths, err, text, save_err, knowledge = call(project, work)
+    assert err is None and paths == {"check": "hr/check.task.md", "mail": "mail.md"}
+    assert text.endswith("Check.") and save_err is None
+    assert (project.tasks_dir / "hr" / "check.task.md").read_text().endswith("Changed.")
+    assert not (project.tasks_dir / "check.md").exists()
+    assert knowledge[0] is None and knowledge[1]  # only for definition folders

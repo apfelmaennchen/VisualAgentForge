@@ -21,6 +21,7 @@ from nicegui import Client, background_tasks, ui
 
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
+    grouped_options,
     delete_definition,
     is_own_event,
 )
@@ -263,7 +264,7 @@ class FlowUI:
             return
         self.flows = {f.id: f for f in flows or []}
         if self.flow_select:
-            self.flow_select.set_options({f.id: f.name for f in self.flows.values()})
+            self.flow_select.set_options(self._flow_options())
         if self._open_run and self.flow_id not in self.flows:
             # A run of a flow file that was deleted or renamed since
             ui.notify(f"The flow '{self.flow_id}' of this run no longer exists.", color="warning")
@@ -275,6 +276,11 @@ class FlowUI:
         if self.flow_select:
             self.flow_select.set_value(self.flow_id)
         await self._load_flow()
+
+    def _flow_options(self) -> dict[str, str]:
+        """The flows by name, grouped by the sub-folder of flows/ they sit in."""
+        return grouped_options({f.id: f.name for f in self.flows.values()},
+                               {f.id: f.file_name for f in self.flows.values()})
 
     async def _load_flow(self) -> None:
         self.execution_id = None
@@ -948,7 +954,7 @@ class FlowUI:
         if not err:
             self.flows = {f.id: f for f in flows or []}
             if self.flow_select:
-                self.flow_select.set_options({f.id: f.name for f in self.flows.values()})
+                self.flow_select.set_options(self._flow_options())
                 self.flow_select.set_value(self.flow_id)
             if self.editor and self.flow_id in self.flows:
                 self.editor.flow = self.flows[self.flow_id]

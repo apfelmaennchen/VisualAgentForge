@@ -5,14 +5,15 @@ Task definitions: tasks/<task_id>.md, YAML frontmatter (input_variables,
 output_format, output_schema, ...) and the prompt template (Jinja) as body.
 
 The id is the file name without `.md` (`<id>.task.md` is accepted too).
-Only files directly in tasks/ are tasks: the list offers exactly what a
-flow step or the Tasks view can run.
+Files may sit in sub-folders of tasks/ (see definition_paths); the id
+stays the file name.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from visual_agent_forge.backend.core import definition_paths
 from visual_agent_forge.backend.core.frontmatter import read_frontmatter
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.schemas.task_files import TaskConfig, TaskInfo
@@ -35,7 +36,7 @@ def list_tasks(tasks_dir: Path) -> list[TaskInfo]:
     if not tasks_dir.is_dir():
         return []
     tasks: list[TaskInfo] = []
-    for file_path in sorted(tasks_dir.glob("*.md")):
+    for task_id, file_path in sorted(definition_paths.files_by_id(tasks_dir, (".task",)).items()):
         try:
             config = load_from_file(file_path)
         except Exception as err:
@@ -43,8 +44,9 @@ def list_tasks(tasks_dir: Path) -> list[TaskInfo]:
             continue
         tasks.append(TaskInfo(
             name=config.name,
-            task_id=file_path.stem,
-            file_name=file_path.name,
+            task_id=task_id,
+            # The path below tasks/, as the file API takes it
+            file_name=definition_paths.relative_name(tasks_dir, file_path),
             file_path=str(file_path),
             config=config,
         ))
@@ -53,10 +55,8 @@ def list_tasks(tasks_dir: Path) -> list[TaskInfo]:
 
 def task_file(tasks_dir: Path, task_id: str) -> Path:
     """The file of a task; FileNotFoundError if there is none. The id is a
-    file name: '../x' or 'sub/x' does not leave tasks/."""
-    clean_id = task_id.removesuffix(".md").removesuffix(".task")
-    tasks_dir = Path(tasks_dir)
-    for path in (tasks_dir / f"{clean_id}.md", tasks_dir / f"{clean_id}.task.md"):
-        if path.resolve().parent == tasks_dir.resolve() and path.is_file():
-            return path
+    file name, found in any sub-folder: '../x' or 'sub/x' finds nothing."""
+    path = definition_paths.find(Path(tasks_dir), task_id, (".task",))
+    if path is not None:
+        return path
     raise FileNotFoundError(f"Task specification '{task_id}' not found in project scope.")

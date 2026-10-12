@@ -15,8 +15,10 @@ output_format: text          # or json (with output_schema), yaml, markdown, csv
 Please provide a weather forecast for {{ location }}.
 ```
 
-Files live in `tasks/` (directly, not in sub-folders); the file name
-without `.md` is the task's id.
+Files live in `tasks/`, directly or in sub-folders
+(`tasks/arbeitszeugnis/zeugnis_form_pruefen.md`); the file name without
+`.md` is the task's id, wherever the file is (see
+[flows](flows.md#keeping-things-together-sub-folders)).
 
 ## When to use it
 

@@ -48,12 +48,13 @@ def project(tmp_path):
 
 
 def load(project, name):
-    path = project.flows_dir / f"{name}.md"
+    # By id: the file may sit in a sub-folder of flows/
+    path = FlowLoaderService().find_flow_file(project.path, name)
     return FlowLoaderService().load_flow_from_text(path.read_text(encoding="utf-8"), name)
 
 
 def test_every_template_flow_passes_the_check(project):
-    for path in sorted(project.flows_dir.glob("*.md")):
+    for path in sorted(project.flows_dir.rglob("*.md")):
         problems = [p.message for p in check_flow(load(project, path.stem), project)]
         assert not problems, f"{path.name}: {problems}"
 
@@ -572,7 +573,7 @@ def test_arbeitszeugnis_pruefen_needs_a_text(project):
 def test_zeugnis_skills_stay_small():
     """The checks run on local models: every zeugnis skill loads in one call
     and stays small next to the reference itself."""
-    skills = settings.TEMPLATES_DIR / "skills"
+    skills = settings.TEMPLATES_DIR / "skills" / "arbeitszeugnis"  # grouped in one folder
     for name in ("arbeitszeugnis", "zeugnis_leistung", "zeugnis_verhalten", "zeugnis_warnsignale",
                  "zeugnis_form", "zeugnis_schreiben"):
         text = (skills / name / "SKILL.md").read_text(encoding="utf-8")

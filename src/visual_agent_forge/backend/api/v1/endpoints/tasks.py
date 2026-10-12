@@ -39,6 +39,7 @@ def list_tasks(project: CurrentProject) -> TaskSummaryListResponse:
         TaskSummary(
             task_id=info.task_id,
             name=info.config.name,
+            file_name=info.file_name,
             description=info.config.description or "",
             input_variables=[str(v) for v in info.config.input_variables],
             output_format=info.config.output_format,

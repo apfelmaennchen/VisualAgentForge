@@ -18,7 +18,7 @@ def test_the_schema_adds_no_options():
 
 def test_every_shipped_agent_names_its_context_size():
     folders = [settings.TEMPLATES_DIR / settings.AGENTS_DIRNAME, agent_loader.BUILTIN_AGENTS_DIR]
-    files = [path for folder in folders for path in sorted(folder.glob("*.md"))]
+    files = [path for folder in folders for path in sorted(folder.rglob("*.md"))]
     assert len(files) > 10
     missing = [path.name for path in files if not agent_loader.load_from_file(path).options.num_ctx]
     assert not missing, f"Set options: num_ctx in {missing}"
@@ -38,7 +38,7 @@ def test_every_shipped_agent_uses_the_one_context_size(monkeypatch):
     import re
 
     folders = [settings.TEMPLATES_DIR / settings.AGENTS_DIRNAME, agent_loader.BUILTIN_AGENTS_DIR]
-    for path in (p for folder in folders for p in folder.glob("*.md")):
+    for path in (p for folder in folders for p in folder.rglob("*.md")):
         assert re.search(r"^\s+num_ctx: default\s*$", path.read_text(encoding="utf-8"), re.M), path.name
     monkeypatch.setattr(settings, "DEFAULT_CONTEXT", 16384)
     agent = AgentConfig(name="a", system_prompt="x", options={"num_ctx": "default"})

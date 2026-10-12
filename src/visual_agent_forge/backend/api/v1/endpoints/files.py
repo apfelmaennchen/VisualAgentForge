@@ -24,6 +24,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 
+from visual_agent_forge.backend.core import definition_paths
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.forge.tools.path_resolver import session_dir
@@ -268,6 +269,23 @@ async def list_files(
     base = _base_dir(file_type, project, None)
     clean, entries, exists = await asyncio.to_thread(list_folder, base, path)
     return FolderListing(area=file_type, path=clean, entries=entries, exists=exists)
+
+
+# Ids the definition files are found by, and the suffix an id may carry
+_DEFINITION_SUFFIXES = {FileType.AGENTS: (), FileType.TASKS: (".task",), FileType.FLOWS: (".flow",)}
+
+
+@router.get("/ids/{file_type}", response_model=dict[str, str], summary="Definition files by their id")
+async def definition_files_by_id(file_type: FileType, project: CurrentProject) -> dict[str, str]:
+    """Agents, tasks or flows: id → path below the folder (e.g.
+    'zeugnis_pruefer' → 'arbeitszeugnis/zeugnis_pruefer.md'). Files may sit in
+    sub-folders; the id is the file name, the first file of a name counts."""
+    if file_type not in _DEFINITION_SUFFIXES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Ids are for agents, tasks and flows.")
+    base_dir = Path(getattr(project, f"{file_type.value}_dir"))
+    found = await asyncio.to_thread(definition_paths.files_by_id, base_dir, _DEFINITION_SUFFIXES[file_type])
+    return {key: definition_paths.relative_name(base_dir, path) for key, path in found.items()}
 
 
 # --- files ------------------------------------------------------------------------

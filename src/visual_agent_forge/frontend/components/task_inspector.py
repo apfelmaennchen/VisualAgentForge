@@ -14,6 +14,7 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import (
+    definition_path,
     delete_button,
     delete_definition,
     notify_changed,
@@ -65,7 +66,8 @@ class TaskInspectorEditor:
         that does not exist yet."""
         self.current_task_id = task_id
         self.container.clear()
-        filename = f"{task_id}.md"
+        # Tasks may sit in sub-folders of tasks/; the id is the file name
+        filename = await definition_path(self.api_client, "tasks", task_id)
 
         saved, err = await self.api_client.files.download_as_text("tasks", filename)
         self.exists = not err and saved is not None

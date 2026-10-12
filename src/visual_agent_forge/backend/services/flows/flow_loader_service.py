@@ -19,6 +19,7 @@ from typing import Any
 import yaml
 from yaml.error import YAMLError
 
+from visual_agent_forge.backend.core import definition_paths
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.schemas.flows import FlowConfig, FlowInfo
 
@@ -189,24 +190,11 @@ class FlowLoaderService:
     def find_flow_file(self, project_dir: Path, flow_name: str) -> Path:
         """Resolves a flow id/name to its file inside the project's flows dir."""
         flows_dir = project_dir / "flows"
-
-        candidates = [
-            flows_dir / flow_name,
-            flows_dir / f"{flow_name}.flow.md",
-            flows_dir / f"{flow_name}.md",
-        ]
-
-        for candidate in candidates:
-            if candidate.is_file():
-                # Guard against "../" style ids escaping the flows dir
-                if flows_dir.resolve() not in candidate.resolve().parents:
-                    break
-                return candidate
-
-        raise FlowNotFoundError(
-            f"Flow '{flow_name}' not found in '{flows_dir}'. "
-            f"Searched candidates: {[c.name for c in candidates]}"
-        )
+        # By id, in any sub-folder (definition_paths); "../x" finds nothing
+        found = definition_paths.find(flows_dir, flow_name, (".flow",))
+        if found is not None:
+            return found
+        raise FlowNotFoundError(f"Flow '{flow_name}' not found in '{flows_dir}'.")
 
     def load_flow_by_id(self, flow_id: str, project_dir: Path) -> FlowConfig:
         """Loads a flow configuration by ID/name from the project workspace."""
@@ -231,24 +219,25 @@ class FlowLoaderService:
             return []
 
         infos: list[FlowInfo] = []
-        for file_path in sorted(flows_dir.rglob("*.md")):
+        for file_path in sorted(definition_paths.files_by_id(flows_dir, (".flow",)).values()):
             try:
                 config = self.load_flow_from_file(file_path)
             except Exception as exc:
                 logger.warning(f"Skipping invalid flow file '{file_path}': {exc}")
                 continue
-            infos.append(self._info(file_path, config))
+            infos.append(self._info(file_path, config, flows_dir))
         return infos
 
     def get_flow_info(self, flow_ref: str, project_dir: Path) -> FlowInfo:
         file_path = self.find_flow_file(project_dir, flow_ref)
-        return self._info(file_path, self.load_flow_from_file(file_path))
+        return self._info(file_path, self.load_flow_from_file(file_path), project_dir / "flows")
 
-    def _info(self, file_path: Path, config: FlowConfig) -> FlowInfo:
+    def _info(self, file_path: Path, config: FlowConfig, flows_dir: Path) -> FlowInfo:
         return FlowInfo(
             id=self.flow_ref_for(file_path),
             name=config.name,
-            file_name=file_path.name,
+            # The path below flows/, as the file API takes it
+            file_name=definition_paths.relative_name(flows_dir, file_path),
             file_path=str(file_path),
             config=config,
         )
@@ -262,7 +251,7 @@ class FlowLoaderService:
             return []
 
         flows: list[FlowConfig] = []
-        for file_path in sorted(flows_dir.rglob("*.md")):
+        for file_path in sorted(definition_paths.files_by_id(flows_dir, (".flow",)).values()):
             try:
                 flows.append(self.load_flow_from_file(file_path))
             except Exception as exc:

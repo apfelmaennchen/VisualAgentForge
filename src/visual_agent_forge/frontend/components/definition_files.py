@@ -30,6 +30,26 @@ LABELS = {"agents": "agent", "tasks": "task", "flows": "flow"}
 _SLUG = re.compile(r"[^a-z0-9_]+")
 
 
+async def definition_path(api_client: Any, kind: str, name: str) -> str:
+    """The file of an agent, task or flow below its folder, e.g.
+    'arbeitszeugnis/zeugnis_pruefer.md': files may sit in sub-folders, the
+    id is the file name. A new one (or an unreachable backend) goes directly
+    into the folder."""
+    paths, _ = await api_client.files.definition_paths(kind)
+    return (paths or {}).get(name) or f"{name}.md"
+
+
+def grouped_options(labels: dict[str, str], paths: dict[str, str]) -> dict[str, str]:
+    """Selector options in folder order: the ones directly in the folder
+    first, then each sub-folder's, labelled 'folder › name'."""
+    def folder(key: str) -> str:
+        path = paths.get(key) or ""
+        return path.rsplit("/", 1)[0] if "/" in path else ""
+
+    ordered = sorted(labels, key=lambda key: (folder(key), str(labels[key]).lower()))
+    return {key: f"{folder(key)} › {labels[key]}" if folder(key) else labels[key] for key in ordered}
+
+
 def definition_slug(name: str) -> str:
     """File name stem for a display name: 'Invoice Check' -> 'invoice_check'."""
     return _SLUG.sub("_", (name or "").strip().lower()).strip("_")
@@ -178,11 +198,12 @@ async def delete_definition(api_client: Any, kind: str, name: str) -> bool:
     if not confirmed:
         return False
 
-    _, err = await api_client.files.delete_file(kind, f"{name}.md")
+    path = await definition_path(api_client, kind, name)
+    _, err = await api_client.files.delete_file(kind, path)
     if err:
-        ui.notify(f"Could not delete {kind}/{name}.md: {err}", color="negative")
+        ui.notify(f"Could not delete {kind}/{path}: {err}", color="negative")
         return False
-    ui.notify(f"Deleted {kind}/{name}.md", color="positive")
+    ui.notify(f"Deleted {kind}/{path}", color="positive")
     notify_changed(kind, name, "deleted")
     return True
 
@@ -212,7 +233,7 @@ async def definition_text(api_client: Any, kind: str, name: str, shown: Callable
     """The file as the inspector shows it (with unsaved edits), else as saved."""
     text = shown(name) if shown else None
     if text is None:
-        saved, err = await api_client.files.download_as_text(kind, f"{name}.md")
+        saved, err = await api_client.files.download_as_text(kind, await definition_path(api_client, kind, name))
         text = None if err else saved
     return text or None
 

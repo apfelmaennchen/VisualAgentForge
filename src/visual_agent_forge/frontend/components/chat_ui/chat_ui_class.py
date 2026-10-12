@@ -14,6 +14,7 @@ from visual_agent_forge.frontend.components.render_message_step import render_me
 from visual_agent_forge.frontend.components.definition_text import extract_definitions, name_of, take_over_label
 from visual_agent_forge.frontend.components.chat_ui.render_telemetry import render_extended_telemetry
 from visual_agent_forge.frontend.components.definition_files import (
+    grouped_options,
     DEFINITIONS_CHANGED,
     definition_slug,
     add_button,
@@ -346,7 +347,9 @@ class ChatUI:
             return
 
         if agents and self.agent_select and self.agent_select._is_safe_to_interact():
-            self.agent_select.options = agents
+            # Grouped by the sub-folder of agents/ a file sits in
+            paths, _ = await self.api_client.files.definition_paths("agents")
+            self.agent_select.options = grouped_options({a: a for a in agents}, paths or {})
             if self.agent_id not in agents and len(agents) > 0:
                 # A remembered agent may have been deleted meanwhile
                 self.agent_id = "default_agent" if "default_agent" in agents else agents[0]
