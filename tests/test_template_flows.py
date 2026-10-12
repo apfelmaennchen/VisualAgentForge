@@ -541,12 +541,19 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
     assert [task for task, _ in agent.calls] == [
         "zeugnis_leistung_pruefen", "zeugnis_verhalten_pruefen", "zeugnis_warnsignale_pruefen", "zeugnis_form_pruefen"]
     assert all(inputs == {"zeugnis": ZEUGNIS} for _, inputs in agent.calls)
-    report = run.results["bericht"]
-    # Overall formula and behaviour count twice: (2*2 + 3*2) / 4
-    assert "**Gesamtnote:** etwa 2.5 (Spanne 2 bis 3" in report
-    assert "| Schlussformel (Signal) | fehlt | 5 | fehlt |" in report
-    assert "Fehlende Gruppen beim Verhalten:** Kunden" in report and "Form, Datum:** fehlt" in report
-    assert "| Auslassung | keine Schlussformel | kühl | mittel |" in report
+    result = run.results["bewertung"]
+    # Code only computes: overall formula and behaviour count twice, (2*2 + 3*2) / 4
+    assert result["gesamtnote"] == 2.5 and result["spanne"] == "2 bis 3" and "zweitmeinung" not in result
+    # The findings pass through unchanged, for the review and the rewrite
+    answers = ZEUGNIS_ANSWERS
+    assert result["leistung"] == answers["zeugnis_leistung_pruefen"]["saetze"]
+    assert result["warnsignale"] == answers["zeugnis_warnsignale_pruefen"]["befunde"]
+    assert result["form"] == answers["zeugnis_form_pruefen"]
+    assert result["schlussformel"]["fehlt"] == ["Bedauern", "Dank", "Wünsche"]
+    # The review shows the data as it is and names the grade
+    from visual_agent_forge.frontend.components.flow_ui.readable import readable
+    shown = readable(result)
+    assert "**Gesamtnote:** 2.5" in shown and "| Auslassung | keine Schlussformel | kühl | mittel |" in shown
 
     review = run.steps["durchsicht"]
     review.result, review.status = {"weiter": decision, "zielnote": "1"}, StepRunStatus.COMPLETED
@@ -554,10 +561,18 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
     assert run.status is FlowRunStatus.COMPLETED, run.error
     if decision == "verbessern":
         task, inputs = agent.calls[-1]
-        assert task == "zeugnis_verbessern" and inputs["zielnote"] == "1" and inputs["befunde"] == report
+        assert task == "zeugnis_verbessern" and inputs["zielnote"] == "1" and inputs["befunde"] == result
         assert run.output.startswith("- „war einwandfrei“")
+        # The task's template turns the data into lines the model reads
+        from visual_agent_forge.backend.core import task_loader
+        from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
+        task_file = task_loader.task_file(project.tasks_dir, "zeugnis_verbessern")
+        prompt = render_task_prompt(task_loader.load_from_file(task_file), inputs | {"zeugnis": ZEUGNIS})
+        assert "- Gesamtformel: „stets zu unserer vollen Zufriedenheit“ – Note 2 (zwei Steigerungen)" in prompt
+        assert "- Schlussformel: „fehlt“ – Note 5" in prompt and "Es fehlt: Fachwissen" in prompt
+        assert "- Warnsignal (Auslassung): „keine Schlussformel“ – kühl" in prompt and "{'" not in prompt
     else:
-        assert len(agent.calls) == 4 and run.output == report
+        assert len(agent.calls) == 4 and run.output == result
 
 
 def test_arbeitszeugnis_pruefen_needs_a_text(project):
@@ -605,12 +620,11 @@ def test_arbeitszeugnis_second_opinion_marks_disagreement(project):
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
     assert decision.calls[0]["questions"] == ["leistung", "schluss", "verhalten"]
-    report = run.results["bericht"]
-    assert "## Zweitmeinung (Decision-Modell)" in report
     # Same grade: agrees; two grades apart: unsure; low confidence: unsure
-    assert "| Gesamtformel | Agent 2, Decision 2 (Konfidenz 0.81) | stimmt überein |" in report
-    assert "| Verhalten | Agent 3, Decision 5 (Konfidenz 0.77) | **unsicher** |" in report
-    assert "| Schlussformel | Agent 5, Decision 5.6 (Konfidenz 0.31) | **unsicher** |" in report
+    assert run.results["bewertung"]["zweitmeinung"] == [
+        {"abschnitt": "Gesamtformel", "agent": 2.0, "decision": 2.0, "konfidenz": 0.81, "ergebnis": "stimmt überein"},
+        {"abschnitt": "Verhalten", "agent": 3.0, "decision": 5.0, "konfidenz": 0.77, "ergebnis": "unsicher"},
+        {"abschnitt": "Schlussformel", "agent": 5.0, "decision": 5.6, "konfidenz": 0.31, "ergebnis": "unsicher"}]
 
 
 def test_arbeitszeugnis_without_second_opinion_runs_no_decision(project):
@@ -622,4 +636,4 @@ def test_arbeitszeugnis_without_second_opinion_runs_no_decision(project):
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-    assert decision.calls == [] and "Zweitmeinung" not in run.results["bericht"]
+    assert decision.calls == [] and "zweitmeinung" not in run.results["bewertung"]

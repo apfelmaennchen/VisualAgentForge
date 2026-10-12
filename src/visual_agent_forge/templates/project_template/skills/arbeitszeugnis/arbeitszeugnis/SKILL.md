@@ -24,7 +24,7 @@ mit wenig Kontext auskommt. Lade **einen** Skill pro Arbeitsschritt mit
 
 Für eine gründliche Prüfung gibt es den Flow **Arbeitszeugnis prüfen**
 (`arbeitszeugnis_pruefen`): er geht das Zeugnis in vier getrennten
-Durchläufen durch und fasst sie in einem Bericht zusammen.
+Durchläufen durch, rechnet die Gesamtnote und zeigt dir die Befunde.
 
 ## Ablauf einer Prüfung im Chat
 

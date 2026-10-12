@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-12**
+- *Arbeitszeugnis prüfen*: the script step only computes (overall grade,
+  second opinion) and passes the findings on as data; the review shows
+  them as tables, the rewrite task formats them with its own template.
+  A flow result that is data (not a list of flat records) is shown like
+  a review step shows it, as fields and tables, instead of JSON.
 - Agents, tasks and flows may sit in sub-folders (`tasks/arbeitszeugnis/…`),
   skills in grouping folders: the file name stays the id, so references
   do not change when a file moves; selectors show *folder › name*. The

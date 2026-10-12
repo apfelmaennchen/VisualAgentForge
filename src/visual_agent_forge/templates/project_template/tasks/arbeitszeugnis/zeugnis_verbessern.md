@@ -17,9 +17,18 @@ Fehlt etwas ganz (z. B. die Schlussformel), schlage einen Satz vor. Erfinde
 keine Tatsachen: wo eine bessere Note konkrete Leistungen braucht, markiere
 `[…]`.
 
-Die Befunde der Prüfung:
-
-{{ befunde }}
+Die Befunde der Prüfung (Note je Satz, 1 = sehr gut):
+{% for satz in befunde.leistung %}
+- {{ satz.bereich }}: „{{ satz.zitat }}“ – Note {{ satz.note }} ({{ satz.grund }})
+{%- endfor %}
+- Verhalten: „{{ befunde.verhalten.zitat }}“ – Note {{ befunde.verhalten.note }}
+- Schlussformel: „{{ befunde.schlussformel.zitat or 'fehlt' }}“ – Note {{ befunde.schlussformel.note }}
+{%- if befunde.fehlende_bereiche %}
+- Es fehlt: {{ befunde.fehlende_bereiche | join(', ') }}
+{%- endif %}
+{%- for b in befunde.warnsignale or [] %}
+- Warnsignal ({{ b.technik }}): „{{ b.zitat }}“ – {{ b.deutung }}
+{%- endfor %}
 
 <zeugnis>
 {{ zeugnis }}

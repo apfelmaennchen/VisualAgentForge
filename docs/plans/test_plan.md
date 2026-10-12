@@ -968,19 +968,23 @@ web). New projects have it; older ones copy it from the template.
 
 - [ ] *Flows › Arbeitszeugnis prüfen*, paste a reference → four agent
       steps, each loads its one skill (visible in the step), then the
-      report: a table per section with quoted phrase and grade, the
-      overall grade, warning signs, notes on form. Are the grades right?
+      review: the overall grade in its message, below it the findings as
+      tables (sentences with quoted phrase and grade, warning signs,
+      form). Readable without JSON? Are the grades right?
 - [ ] The same with a PDF in the work folder or `knowledge/` (field *oder
       PDF-Datei*): the `lesen` step reads it.
 - [ ] Neither text nor file → the run stops at `text` with "Kein Zeugnis".
 - [ ] *Zweitmeinung* ticked (needs `nimble`): the `noten` step answers
-      three questions; the report's *Zweitmeinung* table compares agent and
+      three questions; the review's *Zweitmeinung* table compares agent and
       decision. On a weak reference, where are they **unsicher**? Which
       one is right? Seconds for the decision step?
 - [ ] In the review choose *verbessern*, target grade 1 → old → new
-      wording per weak sentence, `[…]` where facts are missing.
+      wording per weak sentence, `[…]` where facts are missing; the
+      step's prompt (telemetry) lists the findings as lines, not as data.
+- [ ] *fertig* → the run's result in the inspector shows the findings as
+      fields and tables (not JSON); download gives the JSON.
 - [ ] A weak reference (grade 3-4, no closing formula): named in the
-      report as missing, closing shown as a signal, not counted.
+      review as missing, closing shown as a signal, not counted.
 - [ ] Chat with `zeugnis_pruefer`: "Bewerte dieses Arbeitszeugnis" → it
       loads `arbeitszeugnis`, then the skills one by one.
 - [ ] "Schreib ein Zwischenzeugnis für …" with a few facts → asks for what

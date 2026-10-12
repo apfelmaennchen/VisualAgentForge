@@ -18,6 +18,7 @@ from nicegui import ui
 
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.file_preview import find_documents, render_thumbnails
+from visual_agent_forge.frontend.components.flow_ui.readable import readable
 from visual_agent_forge.frontend.components.flow_ui.step_card import render_value
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus
 
@@ -142,8 +143,10 @@ class FlowResultView:
         if rows is not None:
             columns = [{"name": k, "label": k, "field": k, "align": "left"} for k in rows[0]]
             ui.table(columns=columns, rows=rows).props("dense flat wrap-cells").classes("w-full text-xs")
-        elif isinstance(output, str):
-            ui.markdown(output).classes(
+        elif isinstance(output, (str, dict)) or table_rows(output) is None and isinstance(output, list):
+            # Text as Markdown; data the way a review step shows it (fields,
+            # records as tables); copy and download keep the JSON
+            ui.markdown(output if isinstance(output, str) else readable(output)).classes(
                 "w-full text-sm text-slate-800 bg-white border border-slate-200 rounded-md p-3 "
                 "break-words overflow-x-auto"
             )

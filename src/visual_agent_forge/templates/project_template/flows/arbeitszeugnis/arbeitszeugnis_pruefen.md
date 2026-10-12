@@ -1,6 +1,6 @@
 ---
 name: Arbeitszeugnis prüfen
-description: Prüft ein deutsches Arbeitszeugnis in vier kleinen Durchläufen (Leistung, Verhalten und Schluss, Warnsignale, Form), fasst sie zu einem Bericht mit Gesamtnote zusammen und formuliert auf Wunsch die schwachen Sätze um.
+description: Prüft ein deutsches Arbeitszeugnis in vier kleinen Durchläufen (Leistung, Verhalten und Schluss, Warnsignale, Form), rechnet die Gesamtnote, zeigt dir alle Befunde zur Durchsicht und formuliert auf Wunsch die schwachen Sätze um.
 session_history: false
 inputs:
   - name: zeugnis
@@ -107,11 +107,11 @@ steps:
               - "Note 2: Bedauern, Dank für gute Zusammenarbeit, Wünsche"
               - "Note 1: großes Bedauern, Dank für ausgezeichnete Zusammenarbeit, beste Wünsche"
 
-  # 4. Code fasst zusammen, rechnet die Gesamtnote und vergleicht mit der
-  #    Zweitmeinung (kein Modell)
-  - id: bericht
+  # 4. Code rechnet, was ein Modell nicht zuverlässig kann: die Gesamtnote
+  #    und den Vergleich mit der Zweitmeinung; die Befunde reicht er durch
+  - id: bewertung
     type: script
-    script: bericht
+    script: bewertung
     execution_mode: python
     inputs:
       leistung: "{{ steps.leistung }}"
@@ -120,11 +120,12 @@ steps:
       form: "{{ steps.form }}"
       zweitmeinung: "{{ steps.zweit }}"
 
-  # 5. Du liest den Bericht und entscheidest, ob umformuliert wird
+  # 5. Du liest die Bewertung (die Durchsicht zeigt die Daten als Tabellen)
+  #    und entscheidest, ob umformuliert wird
   - id: durchsicht
     type: hitl
-    message: "Der Bericht zum Arbeitszeugnis ist fertig. Sollen die schwachen Sätze umformuliert werden?"
-    show: "{{ steps.bericht }}"
+    message: "Gesamtnote etwa **{{ steps.bewertung.get('gesamtnote', '–') }}** (Spanne {{ steps.bewertung.get('spanne', '–') }}). Sollen die schwachen Sätze umformuliert werden?"
+    show: "{{ steps.bewertung }}"
     form:
       - name: weiter
         type: choice
@@ -147,7 +148,7 @@ steps:
         task_id: zeugnis_verbessern
         inputs:
           zeugnis: "{{ steps.text }}"
-          befunde: "{{ steps.bericht }}"
+          befunde: "{{ steps.bewertung }}"
           zielnote: "{{ steps.durchsicht.zielnote }}"
 ---
 
@@ -165,8 +166,8 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `warnsignale` | Skill `zeugnis_warnsignale`: versteckte Kritik mit Sicherheit |
 | `form` | Skill `zeugnis_form`: Zeugnisart, Mängel, unzulässige Inhalte |
 | `zweit` | Nur mit *Zweitmeinung*: ein Decision-Schritt (nimble) bewertet Gesamtformel, Verhalten und Schluss mit Wahrscheinlichkeiten, eine zweite Methode neben dem Agenten |
-| `bericht` | Python: Tabellen und Gesamtnote (Gesamtformel und Verhalten doppelt gewichtet); mit Zweitmeinung der Vergleich: weichen beide um eine Note oder mehr ab, oder ist das Decision-Modell unsicher, steht das als **unsicher** im Bericht |
-| `durchsicht` | Du liest den Bericht; *verbessern* mit Zielnote formuliert um |
+| `bewertung` | Python, nur das Rechnen: Gesamtnote und Spanne (Gesamtformel und Verhalten doppelt gewichtet, die Schlussformel nicht), mit Zweitmeinung der Vergleich: eine Note oder mehr Abstand, oder Konfidenz unter 0,5, ist **unsicher**. Die Befunde reicht der Schritt unverändert durch |
+| `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; *verbessern* mit Zielnote formuliert um |
 | `verbessert` | Skill `zeugnis_schreiben`: alter → neuer Wortlaut |
 
 Hilfe, keine Rechtsberatung. Die Notentabellen sind Erfahrungswerte.
@@ -187,103 +188,35 @@ def _note(wert):
         return None
 
 
-def _zeile(*zellen):
-    return "| " + " | ".join(str(z).replace("|", "/").replace("\n", " ") for z in zellen) + " |"
-
-
-def _zweit_note(antwort):
-    """Die Note einer score-Antwort: Stufe 0 ist Note 6, Stufe 5 Note 1."""
+def _vergleich(abschnitt, agent, antwort):
+    """Agent gegen Decision-Modell; dessen Stufe 0 ist Note 6, Stufe 5 Note 1."""
     if not isinstance(antwort, dict) or _note(antwort.get("score")) is None:
-        return None, None
-    return round(6 - float(antwort["score"]), 1), _note(antwort.get("confidence"))
-
-
-def vergleich(agent_note, antwort, name):
-    """Eine Zeile Agent gegen Decision-Modell; unsicher bei einer Note
-    Abstand oder niedriger Konfidenz."""
-    note, konfidenz = _zweit_note(antwort)
-    if note is None:
         return None
-    text = f"Decision {note:g}" + (f" (Konfidenz {konfidenz:.2f})" if konfidenz is not None else "")
-    agent = _note(agent_note)
-    if agent is not None:
-        text = f"Agent {agent:g}, " + text
-    unsicher = (agent is not None and abs(agent - note) >= 1) or (konfidenz is not None and konfidenz < 0.5)
-    return _zeile(name, text, "**unsicher**" if unsicher else "stimmt überein")
+    decision, konfidenz, agent = round(6 - float(antwort["score"]), 1), _note(antwort.get("confidence")), _note(agent)
+    unsicher = (agent is not None and abs(agent - decision) >= 1) or (konfidenz is not None and konfidenz < 0.5)
+    return {"abschnitt": abschnitt, "agent": agent, "decision": decision, "konfidenz": konfidenz,
+            "ergebnis": "unsicher" if unsicher else "stimmt überein"}
 
 
-def bericht(leistung, verhalten, warnsignale, form, zweitmeinung=None):
-    leistung = leistung if isinstance(leistung, dict) else {}
-    verhalten = verhalten if isinstance(verhalten, dict) else {}
-    warnsignale = warnsignale if isinstance(warnsignale, dict) else {}
-    form = form if isinstance(form, dict) else {}
-
-    zeilen = ["## Bewertung je Abschnitt", "", _zeile("Abschnitt", "Zitat", "Note", "Grund"),
-              _zeile("---", "---", "---", "---")]
-    gewichtet = []  # (Note, Gewicht)
-    for satz in leistung.get("saetze") or []:
-        note = _note(satz.get("note"))
-        zeilen.append(_zeile(satz.get("bereich", ""), satz.get("zitat", ""), satz.get("note", ""), satz.get("grund", "")))
-        if note:
-            gewichtet.append((note, 2 if satz.get("bereich") == "Gesamtformel" else 1))
-    v = verhalten.get("verhalten") or {}
-    if v:
-        zeilen.append(_zeile("Verhalten", v.get("zitat", ""), v.get("note", ""), v.get("grund", "")))
-        if _note(v.get("note")):
-            gewichtet.append((_note(v.get("note")), 2))
-    s = verhalten.get("schluss") or {}
-    if s:
-        # Die Schlussformel ist ein Signal, geht aber nicht in die Note ein
-        zeilen.append(_zeile("Schlussformel (Signal)", s.get("zitat", "") or "fehlt", s.get("note", ""), s.get("grund", "")))
-    a = verhalten.get("ausscheiden") or {}
-    if a.get("zitat"):
-        zeilen.append(_zeile("Ausscheiden", a.get("zitat", ""), "", a.get("lesart", "")))
-
-    kopf = ["# Bericht zum Arbeitszeugnis", ""]
-    if form.get("zeugnisart"):
-        kopf.append(f"**Zeugnisart:** {form['zeugnisart']}")
-    if gewichtet:
-        mittel = sum(n * g for n, g in gewichtet) / sum(g for _, g in gewichtet)
-        noten = [n for n, _ in gewichtet]
-        kopf.append(f"**Gesamtnote:** etwa {mittel:.1f} (Spanne {min(noten):g} bis {max(noten):g}; "
-                    "Gesamtformel und Verhalten doppelt gewichtet)")
-    kopf.append("")
-
-    hinweise = []
-    for titel, eintraege in (("Fehlende Leistungsbereiche", leistung.get("fehlend")),
-                             ("Widersprüche", leistung.get("widersprueche")),
-                             ("Fehlende Gruppen beim Verhalten", v.get("fehlende_gruppen")),
-                             ("Fehlt in der Schlussformel", s.get("fehlt")),
-                             ("Unzulässige Inhalte", form.get("unzulaessig")),
-                             ("Am Original prüfen", form.get("am_original_pruefen"))):
-        if eintraege:
-            hinweise.append(f"- **{titel}:** " + "; ".join(str(e) for e in eintraege))
-    for mangel in form.get("maengel") or []:
-        hinweise.append(f"- **Form, {mangel.get('punkt', '')}:** {mangel.get('befund', '')}")
-
-    zweit = []
+def bewertung(leistung, verhalten, warnsignale, form, zweitmeinung=None):
+    saetze = leistung.get("saetze") or []
+    v, s = verhalten.get("verhalten") or {}, verhalten.get("schluss") or {}
+    formel = next((x for x in saetze if x.get("bereich") == "Gesamtformel"), {})
+    # Gesamtformel und Verhalten zählen doppelt, die Schlussformel nicht
+    noten = [(_note(x.get("note")), 2 if x is formel else 1) for x in saetze] + [(_note(v.get("note")), 2)]
+    noten = [(n, g) for n, g in noten if n is not None]
+    ergebnis = {}
+    if noten:
+        ergebnis["gesamtnote"] = round(sum(n * g for n, g in noten) / sum(g for _, g in noten), 1)
+        ergebnis["spanne"] = f"{min(n for n, _ in noten):g} bis {max(n for n, _ in noten):g}"
     if isinstance(zweitmeinung, dict):
-        formel = next((x for x in leistung.get("saetze") or [] if x.get("bereich") == "Gesamtformel"), {})
-        zeilen_zweit = [vergleich(formel.get("note"), zweitmeinung.get("leistung"), "Gesamtformel"),
-                        vergleich(v.get("note"), zweitmeinung.get("verhalten"), "Verhalten"),
-                        vergleich(s.get("note"), zweitmeinung.get("schluss"), "Schlussformel")]
-        zeilen_zweit = [z for z in zeilen_zweit if z]
-        if zeilen_zweit:
-            zweit = ["## Zweitmeinung (Decision-Modell)", "", _zeile("Abschnitt", "Noten", "Ergebnis"),
-                     _zeile("---", "---", "---")] + zeilen_zweit + [""]
-
-    signale = ["## Warnsignale", ""]
-    befunde = warnsignale.get("befunde") or []
-    if befunde:
-        signale += [_zeile("Technik", "Zitat", "Deutung", "Sicherheit"), _zeile("---", "---", "---", "---")]
-        signale += [_zeile(b.get("technik", ""), b.get("zitat", ""), b.get("deutung", ""), b.get("sicherheit", ""))
-                    for b in befunde]
-    else:
-        signale.append("Keine gefunden.")
-
-    teile = kopf + zeilen + [""] + zweit
-    if hinweise:
-        teile += ["## Hinweise", ""] + hinweise + [""]
-    teile += signale + ["", "*Hilfe, keine Rechtsberatung; die Notentabellen sind Erfahrungswerte.*"]
-    return "\n".join(teile)
+        vergleiche = [_vergleich("Gesamtformel", formel.get("note"), zweitmeinung.get("leistung")),
+                      _vergleich("Verhalten", v.get("note"), zweitmeinung.get("verhalten")),
+                      _vergleich("Schlussformel", s.get("note"), zweitmeinung.get("schluss"))]
+        ergebnis["zweitmeinung"] = [x for x in vergleiche if x]
+    # Die Befunde unverändert, für die Durchsicht und das Umformulieren
+    return {**ergebnis, "leistung": saetze, "verhalten": v, "schlussformel": s,
+            "ausscheiden": verhalten.get("ausscheiden"), "fehlende_bereiche": leistung.get("fehlend"),
+            "widersprueche": leistung.get("widersprueche"), "warnsignale": warnsignale.get("befunde"),
+            "form": form}
 ```

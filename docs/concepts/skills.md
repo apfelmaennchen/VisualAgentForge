@@ -109,17 +109,19 @@ steps one after the other.
 The flow **Arbeitszeugnis prüfen** (`arbeitszeugnis_pruefen`) does it more
 reliably: four separate checks (performance, behaviour and closing,
 warning signs, form), each an agent step with its own task and one skill,
-returning data; a script step turns them into a report with tables and an
-overall grade (overall formula and behaviour counted twice, the closing
-formula shown as a signal but not counted); you read it in a review step
+returning data; a short script step computes only what a model does not
+do reliably, the overall grade (overall formula and behaviour counted
+twice, the closing formula not) and the comparison with the second
+opinion, and passes the findings on unchanged; you read them in a review
+step, shown as tables without any formatting code,
 and can have the weak sentences rewritten at a target grade (1-3). Paste
 the text or name a PDF in the work folder or `knowledge/`.
 
 **Second opinion:** with *Zweitmeinung* ticked, a decision step (System
 One, e.g. `nimble`; see [flows](flows.md#decisions-decision)) grades the
 overall formula, behaviour and closing a second way: as a score on six
-levels (grade 6 to 1) with probabilities, without writing text. The report
-compares both: the same grade "stimmt überein"; a grade or more apart, or
+levels (grade 6 to 1) with probabilities, without writing text. The
+*Zweitmeinung* table compares both: the same grade "stimmt überein"; a grade or more apart, or
 a confidence below 0.5, is marked **unsicher**, the place to look
 closely. Off by default, because it needs Ollama 0.35+ and the decision
 model.
