@@ -40,7 +40,9 @@ Newest first. Details are in the pages above and in the git log.
   about 1,000-1,500 tokens each, loaded one per step), the agent
   `zeugnis_pruefer`, and the flow **Arbeitszeugnis prüfen**: four separate
   checks, a report with an overall grade, a review, and rewritten
-  sentences at a target grade on request. See
+  sentences at a target grade on request. Optional *Zweitmeinung*: a
+  decision step (nimble) grades the key sentences with probabilities, and
+  the report marks where it and the agent disagree. See
   [skills](concepts/skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis).
 
 **2026-10-09**

@@ -577,3 +577,48 @@ def test_zeugnis_skills_stay_small():
                  "zeugnis_form", "zeugnis_schreiben"):
         text = (skills / name / "SKILL.md").read_text(encoding="utf-8")
         assert len(text) < 7000, f"{name}: {len(text)} characters"
+
+
+class ZeugnisDecision(BaseStepHandler):
+    """What nimble would answer: score 4 of 0-5 (= Note 2) for the overall
+    formula, 1.0 (= Note 5) for behaviour, unsure about the closing."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append({"state": step.state, "questions": sorted(step.questions)})
+        return {"leistung": {"score": 4.0, "level": "Note 2", "confidence": 0.81},
+                "verhalten": {"score": 1.0, "level": "Note 5", "confidence": 0.77},
+                "schluss": {"score": 0.4, "level": "Note 6", "confidence": 0.31}}
+
+
+def test_arbeitszeugnis_second_opinion_marks_disagreement(project):
+    flow = load(project, "arbeitszeugnis_pruefen")
+    executor, decision = FlowExecutorService(), ZeugnisDecision()
+    executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
+    executor.register_custom_handler(StepType.DECISION, decision)
+    inputs = validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS, "zweitmeinung": True}, use_defaults=True)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
+
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    assert decision.calls[0]["questions"] == ["leistung", "schluss", "verhalten"]
+    report = run.results["bericht"]
+    assert "## Zweitmeinung (Decision-Modell)" in report
+    # Same grade: agrees; two grades apart: unsure; low confidence: unsure
+    assert "| Gesamtformel | Agent 2, Decision 2 (Konfidenz 0.81) | stimmt überein |" in report
+    assert "| Verhalten | Agent 3, Decision 5 (Konfidenz 0.77) | **unsicher** |" in report
+    assert "| Schlussformel | Agent 5, Decision 5.6 (Konfidenz 0.31) | **unsicher** |" in report
+
+
+def test_arbeitszeugnis_without_second_opinion_runs_no_decision(project):
+    flow = load(project, "arbeitszeugnis_pruefen")
+    executor, decision = FlowExecutorService(), ZeugnisDecision()
+    executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
+    executor.register_custom_handler(StepType.DECISION, decision)
+    inputs = validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    assert decision.calls == [] and "Zweitmeinung" not in run.results["bericht"]

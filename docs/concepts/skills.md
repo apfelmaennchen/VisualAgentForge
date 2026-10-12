@@ -112,6 +112,15 @@ formula shown as a signal but not counted); you read it in a review step
 and can have the weak sentences rewritten at a target grade (1-3). Paste
 the text or name a PDF in the work folder or `knowledge/`.
 
+**Second opinion:** with *Zweitmeinung* ticked, a decision step (System
+One, e.g. `nimble`; see [flows](flows.md#decisions-decision)) grades the
+overall formula, behaviour and closing a second way: as a score on six
+levels (grade 6 to 1) with probabilities, without writing text. The report
+compares both: the same grade "stimmt überein"; a grade or more apart, or
+a confidence below 0.5, is marked **unsicher**, the place to look
+closely. Off by default, because it needs Ollama 0.35+ and the decision
+model.
+
 The phrase tables are common practice, not a court's grading table, and
 the skills say so; it is help, not legal advice. References are personal
 data: with a local model they stay on your computer. Projects created

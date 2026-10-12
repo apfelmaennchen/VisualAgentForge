@@ -13,6 +13,11 @@ inputs:
     label: oder PDF-Datei
     required: false
     description: Eine PDF im Arbeitsordner der Session oder in knowledge/, z. B. 'zeugnisse/anna.pdf'
+  - name: zweitmeinung
+    type: bool
+    label: Zweitmeinung (Decision-Modell)
+    default: false
+    description: Gesamtformel, Verhalten und Schluss zusätzlich mit Wahrscheinlichkeiten bewerten; braucht Ollama 0.35+ und nimble (vaf setup --with-decisions)
 steps:
   # 1. Den Text besorgen: eine PDF liest ein Tool-Schritt (kein Modell)
   - id: pdf
@@ -60,7 +65,50 @@ steps:
     inputs:
       zeugnis: "{{ steps.text }}"
 
-  # 3. Code fasst zusammen und rechnet die Gesamtnote (kein Modell)
+  # 3. Auf Wunsch eine zweite, andere Methode für die wichtigsten Sätze:
+  #    ein Decision-Schritt schreibt keinen Text, er gibt je Frage die
+  #    Wahrscheinlichkeiten der Noten (Stufen von Note 6 bis Note 1)
+  - id: zweit
+    type: condition
+    condition: "inputs.zweitmeinung"
+    then:
+      - id: noten
+        type: decision
+        state: "{{ steps.text }}"
+        questions:
+          leistung:
+            type: score
+            instructions: Welche Note gibt die zusammenfassende Leistungsbeurteilung (Zufriedenheitsformel) dieses Arbeitszeugnisses?
+            criteria:
+              - "Note 6: hat sich bemüht, die Aufgaben zu erledigen"
+              - "Note 5: im Großen und Ganzen zu unserer Zufriedenheit"
+              - "Note 4: zu unserer Zufriedenheit"
+              - "Note 3: zu unserer vollen Zufriedenheit, stets zu unserer Zufriedenheit"
+              - "Note 2: stets zu unserer vollen Zufriedenheit, zu unserer vollsten Zufriedenheit"
+              - "Note 1: stets zu unserer vollsten Zufriedenheit"
+          verhalten:
+            type: score
+            instructions: Welche Note gibt der Satz zum Verhalten gegenüber Vorgesetzten, Kollegen und Kunden?
+            criteria:
+              - "Note 6: bemühte sich um ein gutes Verhältnis, oder Verhalten fehlt"
+              - "Note 5: insgesamt angemessen, im Wesentlichen einwandfrei"
+              - "Note 4: gab zu keinen Beanstandungen Anlass, höflich und korrekt"
+              - "Note 3: einwandfrei"
+              - "Note 2: stets einwandfrei, stets vorbildlich"
+              - "Note 1: stets sehr vorbildlich, stets und in jeder Hinsicht vorbildlich"
+          schluss:
+            type: score
+            instructions: Wie gut ist die Schlussformel (Bedauern, Dank, Wünsche)?
+            criteria:
+              - "Note 6: keine Schlussformel"
+              - "Note 5: viel Glück, Erfolg bei der Suche"
+              - "Note 4: nur Wünsche, kein Dank"
+              - "Note 3: Dank und Wünsche"
+              - "Note 2: Bedauern, Dank für gute Zusammenarbeit, Wünsche"
+              - "Note 1: großes Bedauern, Dank für ausgezeichnete Zusammenarbeit, beste Wünsche"
+
+  # 4. Code fasst zusammen, rechnet die Gesamtnote und vergleicht mit der
+  #    Zweitmeinung (kein Modell)
   - id: bericht
     type: script
     script: bericht
@@ -70,8 +118,9 @@ steps:
       verhalten: "{{ steps.verhalten }}"
       warnsignale: "{{ steps.warnsignale }}"
       form: "{{ steps.form }}"
+      zweitmeinung: "{{ steps.zweit }}"
 
-  # 4. Du liest den Bericht und entscheidest, ob umformuliert wird
+  # 5. Du liest den Bericht und entscheidest, ob umformuliert wird
   - id: durchsicht
     type: hitl
     message: "Der Bericht zum Arbeitszeugnis ist fertig. Sollen die schwachen Sätze umformuliert werden?"
@@ -115,7 +164,8 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `verhalten` | Skill `zeugnis_verhalten`: Verhalten, Ausscheidensgrund, Schlussformel |
 | `warnsignale` | Skill `zeugnis_warnsignale`: versteckte Kritik mit Sicherheit |
 | `form` | Skill `zeugnis_form`: Zeugnisart, Mängel, unzulässige Inhalte |
-| `bericht` | Python: Tabellen und Gesamtnote (Gesamtformel und Verhalten doppelt gewichtet) |
+| `zweit` | Nur mit *Zweitmeinung*: ein Decision-Schritt (nimble) bewertet Gesamtformel, Verhalten und Schluss mit Wahrscheinlichkeiten, eine zweite Methode neben dem Agenten |
+| `bericht` | Python: Tabellen und Gesamtnote (Gesamtformel und Verhalten doppelt gewichtet); mit Zweitmeinung der Vergleich: weichen beide um eine Note oder mehr ab, oder ist das Decision-Modell unsicher, steht das als **unsicher** im Bericht |
 | `durchsicht` | Du liest den Bericht; *verbessern* mit Zielnote formuliert um |
 | `verbessert` | Skill `zeugnis_schreiben`: alter → neuer Wortlaut |
 
@@ -141,7 +191,28 @@ def _zeile(*zellen):
     return "| " + " | ".join(str(z).replace("|", "/").replace("\n", " ") for z in zellen) + " |"
 
 
-def bericht(leistung, verhalten, warnsignale, form):
+def _zweit_note(antwort):
+    """Die Note einer score-Antwort: Stufe 0 ist Note 6, Stufe 5 Note 1."""
+    if not isinstance(antwort, dict) or _note(antwort.get("score")) is None:
+        return None, None
+    return round(6 - float(antwort["score"]), 1), _note(antwort.get("confidence"))
+
+
+def vergleich(agent_note, antwort, name):
+    """Eine Zeile Agent gegen Decision-Modell; unsicher bei einer Note
+    Abstand oder niedriger Konfidenz."""
+    note, konfidenz = _zweit_note(antwort)
+    if note is None:
+        return None
+    text = f"Decision {note:g}" + (f" (Konfidenz {konfidenz:.2f})" if konfidenz is not None else "")
+    agent = _note(agent_note)
+    if agent is not None:
+        text = f"Agent {agent:g}, " + text
+    unsicher = (agent is not None and abs(agent - note) >= 1) or (konfidenz is not None and konfidenz < 0.5)
+    return _zeile(name, text, "**unsicher**" if unsicher else "stimmt überein")
+
+
+def bericht(leistung, verhalten, warnsignale, form, zweitmeinung=None):
     leistung = leistung if isinstance(leistung, dict) else {}
     verhalten = verhalten if isinstance(verhalten, dict) else {}
     warnsignale = warnsignale if isinstance(warnsignale, dict) else {}
@@ -190,6 +261,17 @@ def bericht(leistung, verhalten, warnsignale, form):
     for mangel in form.get("maengel") or []:
         hinweise.append(f"- **Form, {mangel.get('punkt', '')}:** {mangel.get('befund', '')}")
 
+    zweit = []
+    if isinstance(zweitmeinung, dict):
+        formel = next((x for x in leistung.get("saetze") or [] if x.get("bereich") == "Gesamtformel"), {})
+        zeilen_zweit = [vergleich(formel.get("note"), zweitmeinung.get("leistung"), "Gesamtformel"),
+                        vergleich(v.get("note"), zweitmeinung.get("verhalten"), "Verhalten"),
+                        vergleich(s.get("note"), zweitmeinung.get("schluss"), "Schlussformel")]
+        zeilen_zweit = [z for z in zeilen_zweit if z]
+        if zeilen_zweit:
+            zweit = ["## Zweitmeinung (Decision-Modell)", "", _zeile("Abschnitt", "Noten", "Ergebnis"),
+                     _zeile("---", "---", "---")] + zeilen_zweit + [""]
+
     signale = ["## Warnsignale", ""]
     befunde = warnsignale.get("befunde") or []
     if befunde:
@@ -199,7 +281,7 @@ def bericht(leistung, verhalten, warnsignale, form):
     else:
         signale.append("Keine gefunden.")
 
-    teile = kopf + zeilen + [""]
+    teile = kopf + zeilen + [""] + zweit
     if hinweise:
         teile += ["## Hinweise", ""] + hinweise + [""]
     teile += signale + ["", "*Hilfe, keine Rechtsberatung; die Notentabellen sind Erfahrungswerte.*"]

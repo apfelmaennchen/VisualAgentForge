@@ -973,6 +973,10 @@ web). New projects have it; older ones copy it from the template.
 - [ ] The same with a PDF in the work folder or `knowledge/` (field *oder
       PDF-Datei*): the `lesen` step reads it.
 - [ ] Neither text nor file → the run stops at `text` with "Kein Zeugnis".
+- [ ] *Zweitmeinung* ticked (needs `nimble`): the `noten` step answers
+      three questions; the report's *Zweitmeinung* table compares agent and
+      decision. On a weak reference, where are they **unsicher**? Which
+      one is right? Seconds for the decision step?
 - [ ] In the review choose *verbessern*, target grade 1 → old → new
       wording per weak sentence, `[…]` where facts are missing.
 - [ ] A weak reference (grade 3-4, no closing formula): named in the
