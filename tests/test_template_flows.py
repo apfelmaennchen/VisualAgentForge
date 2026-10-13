@@ -750,6 +750,8 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     check = run.steps["umformulieren.then.mit_entwurf.then.redigieren.then.pruefung"].result
     assert check["text"].startswith("Frau Anna Beispiel")  # the lead-in line is gone
     assert check["missing"] == ["war einwandfrei"] and check["over_limit"]
+    # "einwandfrei" -> "tadellos" is more than an ending: a warning
+    assert [(d["passage"], d["only_endings"]) for d in check["missing_details"]] == [("war einwandfrei", False)]
     assert {"before": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
             "after": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war tadellos."} in check["changed"]
     final = run.steps["umformulieren.then.mit_entwurf.then.endfassung"]

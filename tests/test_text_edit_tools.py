@@ -48,3 +48,21 @@ def test_compare_lists_changed_sentences_words_and_missing_passages():
     assert (result["words_before"], result["words_after"], result["over_limit"]) == (11, 8, True)
     summary = compare_texts(before=before, after=before)
     assert summary.startswith("Words: 11 -> 11") and "Changed sentences: 0" in summary
+
+
+def test_missing_passages_tell_a_tense_from_a_changed_grade():
+    """An Endzeugnis changes the tense; that must not look like a changed
+    grade, while 'vollsten' -> 'vollen' or a dropped 'stets' must."""
+    before = ("Sie erledigt ihre Aufgaben stets zu unserer vollsten Zufriedenheit. "
+              "Sie hat stets Initiative gezeigt. Ihr Verhalten war stets vorbildlich.")
+    after = ("Sie erledigte ihre Aufgaben stets zu unserer vollen Zufriedenheit. "
+             "Sie hatte stets Initiative gezeigt. Ihr Verhalten war vorbildlich.")
+    keep = ["erledigt ihre Aufgaben stets", "stets zu unserer vollsten Zufriedenheit",
+            "Sie hat stets Initiative", "war stets vorbildlich"]
+    details = compare_texts(before=before, after=after, keep=keep, _json_output=True)["missing_details"]
+    assert {d["passage"]: d["only_endings"] for d in details} == {
+        "erledigt ihre Aufgaben stets": True, "Sie hat stets Initiative": True,
+        "stets zu unserer vollsten Zufriedenheit": False, "war stets vorbildlich": False}
+    closest = {d["passage"]: d["closest"] for d in details}
+    assert closest["stets zu unserer vollsten Zufriedenheit"] == "stets zu unserer vollen Zufriedenheit."
+    assert all(0 < d["similarity"] <= 1 for d in details)

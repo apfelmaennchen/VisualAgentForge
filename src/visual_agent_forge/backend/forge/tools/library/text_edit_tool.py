@@ -34,10 +34,19 @@ from visual_agent_forge.schemas.tools import ToolCategory
 _QUOTES = '„“”"‚‘’\'«»'
 
 
-def _pattern(passage: str | None) -> re.Pattern[str] | None:
+def _word(word: str, endings: bool) -> str:
+    """One word of a pattern; with `endings` its last letter may differ and
+    up to three more may follow (erledigt/erledigte, hat/hatte), but not
+    its stem (vollsten/vollen stay different)."""
+    if endings and len(word) > 2 and word[-1].isalpha():
+        return re.escape(word[:-1]) + r"\w{0,4}"
+    return re.escape(word)
+
+
+def _pattern(passage: str | None, endings: bool = False) -> re.Pattern[str] | None:
     """A passage as a search pattern: any whitespace (also a line break from
     a PDF) between words, any kind of quotation mark."""
-    words = [re.escape(word) for word in (passage or "").split()]
+    words = [_word(word, endings) for word in (passage or "").split()]
     if not words:
         return None
     pattern = r"\s+".join(words)
@@ -45,13 +54,30 @@ def _pattern(passage: str | None) -> re.Pattern[str] | None:
     return re.compile(re.sub(f"[{re.escape(_QUOTES)}]", f"[{re.escape(_QUOTES)}]", pattern))
 
 
-def _find(text: str, passage: str | None) -> re.Match[str] | None:
-    pattern = _pattern(passage)
+def _find(text: str, passage: str | None, endings: bool = False) -> re.Match[str] | None:
+    pattern = _pattern(passage, endings)
     return pattern.search(text) if pattern else None
 
 
 def _sentences(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n\s*\n", text or "") if s.strip()]
+
+
+def _closest(passage: str, text: str) -> tuple[str, float]:
+    """The stretch of text most like a passage that is no longer there word
+    for word, and how alike (0-1): 0.9 is a changed tense or word, 0.5 a
+    different statement. Windows of about the passage's length are compared,
+    so a passage that was part of a longer sentence still finds its match."""
+    target = " ".join(passage.split())
+    words, size = text.split(), len(passage.split())
+    best, score = "", 0.0
+    for length in range(max(1, size - 2), size + 3):
+        for start in range(0, max(1, len(words) - length + 1)):
+            window = " ".join(words[start:start + length])
+            ratio = difflib.SequenceMatcher(None, target, window, autojunk=False).ratio()
+            if ratio > score:
+                best, score = window, ratio
+    return best, round(score, 2)
 
 
 def _without_lead_in(text: str) -> str:
@@ -121,10 +147,14 @@ def apply_text_edits(
     description=(
         "Compares two versions of a text: the sentences that changed (before and after), the "
         "word counts, whether 'after' is longer than max_words, and which passages of 'keep' "
-        "were in 'before' but are no longer in 'after' word for word. 'after' may be a model's "
+        "were in 'before' but are no longer in 'after' word for word, each with the most similar "
+        "stretch of 'after', how alike it is (0-1) and whether only word endings changed (e.g. "
+        "the tense). 'after' may be a model's "
         "answer: a short lead-in line ending in ':' and code fences are removed first."
     ),
-    data_note="{text (after, cleaned), words_before, words_after, over_limit, changed: [{before, after}], missing: [passages of keep]}",
+    data_note=("{text (after, cleaned), words_before, words_after, over_limit, changed: [{before, after}], "
+               "missing: [passages of keep], missing_details: [{passage, closest, similarity (0-1), only_endings "
+               "(still there if word endings may differ, e.g. another tense)}]}"),
 )
 def compare_texts(
     before: Annotated[str, Field(description="The earlier version")],
@@ -146,14 +176,21 @@ def compare_texts(
     ]
     # Only what was there before can go missing
     missing = [p for p in keep or [] if p and _find(before, p) and not _find(after, p)]
+    details = []
+    for passage in missing:
+        closest, similarity = _closest(passage, after)
+        # Still there when only word endings may differ: e.g. the tense
+        details.append({"passage": passage, "closest": closest, "similarity": similarity,
+                        "only_endings": bool(_find(after, passage, endings=True))})
     words_before, words_after = len(before.split()), len(after.split())
     over = bool(max_words) and words_after > int(max_words)
 
     if _json_output:
         return {"text": after, "words_before": words_before, "words_after": words_after,
-                "over_limit": over, "changed": changed, "missing": missing}
+                "over_limit": over, "changed": changed, "missing": missing, "missing_details": details}
     lines = [f"Words: {words_before} -> {words_after}" + (f" (more than {max_words})" if over else ""),
              f"Changed sentences: {len(changed)}"]
     lines += [f"- {c['before']}\n  -> {c['after']}" for c in changed]
-    lines += [f"No longer in the text: {p!r}" for p in missing]
+    lines += [f"No longer in the text: {d['passage']!r} (closest: {d['closest']!r}, {d['similarity']:.0%} alike"
+              + (", only word endings changed)" if d["only_endings"] else ")") for d in details]
     return "\n".join(lines)

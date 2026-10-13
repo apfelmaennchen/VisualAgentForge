@@ -259,9 +259,9 @@ Builds changes into a text word for word: replaces each 'old' passage with its '
 
 ### `compare_texts`
 
-Compares two versions of a text: the sentences that changed (before and after), the word counts, whether 'after' is longer than max_words, and which passages of 'keep' were in 'before' but are no longer in 'after' word for word. 'after' may be a model's answer: a short lead-in line ending in ':' and code fences are removed first.
+Compares two versions of a text: the sentences that changed (before and after), the word counts, whether 'after' is longer than max_words, and which passages of 'keep' were in 'before' but are no longer in 'after' word for word, each with the most similar stretch of 'after', how alike it is (0-1) and whether only word endings changed (e.g. the tense). 'after' may be a model's answer: a short lead-in line ending in ':' and code fences are removed first.
 
-**Data in flows:** {text (after, cleaned), words_before, words_after, over_limit, changed: [{before, after}], missing: [passages of keep]}
+**Data in flows:** {text (after, cleaned), words_before, words_after, over_limit, changed: [{before, after}], missing: [passages of keep], missing_details: [{passage, closest, similarity (0-1), only_endings (still there if word endings may differ, e.g. another tense)}]}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

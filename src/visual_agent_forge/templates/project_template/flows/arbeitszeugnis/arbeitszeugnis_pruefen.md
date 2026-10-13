@@ -230,7 +230,7 @@ steps:
 
           - id: endfassung
             type: hitl
-            message: "{{ steps.entwurf.applied }} Änderung(en) eingebaut.{% if steps.entwurf.not_found %} **Nicht im Text gefunden, bitte von Hand einbauen: {{ steps.entwurf.not_found | length }}.**{% endif %}{% if steps.redigieren %} Redigiert: {{ steps.redigieren.words_before }} → {{ steps.redigieren.words_after }} Wörter{% if steps.redigieren.over_limit %}, **mehr als {{ steps.durchsicht.max_woerter }}**{% endif %}.{% if steps.redigieren.missing %} **Bewertung verändert? {{ steps.redigieren.missing | length }} geschützte Formulierung(en) nicht mehr wörtlich im Text** (beim Endzeugnis kann es die Zeitform sein).{% endif %}{% endif %} Bearbeite den Entwurf und übernimm ihn."
+            message: "{{ steps.entwurf.applied }} Änderung(en) eingebaut.{% if steps.entwurf.not_found %} **Nicht im Text gefunden, bitte von Hand einbauen: {{ steps.entwurf.not_found | length }}.**{% endif %}{% if steps.redigieren %} Redigiert: {{ steps.redigieren.words_before }} → {{ steps.redigieren.words_after }} Wörter{% if steps.redigieren.over_limit %}, **mehr als {{ steps.durchsicht.max_woerter }}**{% endif %}.{% if steps.redigieren.missing_details | rejectattr('only_endings') | list %} **Bewertung verändert? {{ steps.redigieren.missing_details | rejectattr('only_endings') | list | length }} geschützte Formulierung(en) deutlich anders (unten: passage → closest).**{% endif %}{% if steps.redigieren.missing_details | selectattr('only_endings') | list %} {{ steps.redigieren.missing_details | selectattr('only_endings') | list | length }} nur in den Wortendungen geändert (Zeitform).{% endif %}{% endif %} Bearbeite den Entwurf und übernimm ihn."
             show: "{{ steps.redigieren or steps.entwurf.not_found or steps.angepasst }}"
             form:
               - name: zeugnis
@@ -258,7 +258,7 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `angepasst` | Skill `zeugnis_schreiben`: Änderungen alter → neuer Wortlaut und Ergänzungen, in beide Richtungen. Ob ein Satz angehoben, abgesenkt oder belassen wird, legt die Task-Vorlage aus seiner Note fest, nicht das Modell |
 | `entwurf` | Nur mit *Vollständigen Entwurf erstellen*: das Tool `apply_text_edits` ersetzt jeden alten Wortlaut im Text (Zeilenumbrüche aus der PDF zählen nicht) und fügt Ergänzungen nach ihrem Satz ein; was es nicht findet, listet es auf |
 | `redigiert` | Nur wenn in der Durchsicht etwas angehakt ist (Endzeugnis, straffen, Rechtschreibung und Form, Wortzahl): Skill `zeugnis_redaktion` überarbeitet den ganzen Entwurf; die bewertenden Formulierungen bekommt er als geschützt mit |
-| `pruefung` | Das Tool `compare_texts`: welche Sätze sich geändert haben (vorher/nachher), Wortzahl, und welche geschützte Formulierung nicht mehr wörtlich im Text steht |
+| `pruefung` | Das Tool `compare_texts`: welche Sätze sich geändert haben (vorher/nachher), Wortzahl, und welche geschützte Formulierung nicht mehr wörtlich im Text steht, mit der ähnlichsten Stelle; eine Warnung nur, wenn sich mehr als Wortendungen (Zeitform) geändert hat |
 | `endfassung` | Der Entwurf (redigiert, wenn gewählt) in einem Textfeld zum Bearbeiten, darüber die Prüfung; dein Text ist das Ergebnis des Laufs |
 
 Hilfe, keine Rechtsberatung. Die Notentabellen sind Erfahrungswerte.

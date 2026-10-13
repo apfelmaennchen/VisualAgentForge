@@ -1007,8 +1007,11 @@ web). New projects have it; older ones copy it from the template.
       reason for a Zwischenzeugnis left; spelling fixed; closing formula
       fits grade 2; leadership not better than 2.
 - [ ] The *pruefung* table in `endfassung`: every changed sentence before
-      and after, the word count, warnings. Does "Bewertung verändert?"
-      appear, and is it only the tense or a real change?
+      and after, the word count, warnings. With *Endzeugnis*: the tense
+      changes are counted as "nur in den Wortendungen geändert", and
+      "Bewertung verändert?" appears only for real changes (missing
+      details: passage → closest, only_endings no). Is each such warning a
+      real change?
 - [ ] gemma4:12b against 26b on the same reference: which keeps the
       protected wordings, which shortens to the limit?
 - [ ] The tools in the chat: give `default_max` a text and ask it to

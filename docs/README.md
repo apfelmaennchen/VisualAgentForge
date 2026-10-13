@@ -40,7 +40,10 @@ Newest first. Details are in the pages above and in the git log.
   marks, report what is not found) and `compare_texts` (changed sentences,
   word counts, passages that must stay); see [tools](reference/tools.md).
   *Arbeitszeugnis prüfen* uses them instead of its own Python, which is
-  down from about 100 lines to 40.
+  down from about 100 lines to 40. `compare_texts` gives each passage that
+  went missing its closest match and whether only word endings changed
+  (a tense): the review warns only when more changed (gemma4:12b's
+  Endzeugnis run had 9 warnings that were mostly the tense).
 - *Arbeitszeugnis prüfen*: the review has a free-text field *Hinweise*,
   and *anpassen* brings sentences to a target grade 1-5 in either
   direction (for employees and employers): the task `zeugnis_anpassen`
