@@ -17,6 +17,7 @@ skills:
   - "zeugnis_warnsignale"
   - "zeugnis_form"
   - "zeugnis_schreiben"
+  - "zeugnis_redaktion"
 options:
   num_ctx: default
   temperature: 0.2

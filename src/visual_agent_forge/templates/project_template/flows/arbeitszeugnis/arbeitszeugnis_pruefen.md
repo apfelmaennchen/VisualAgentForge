@@ -147,6 +147,29 @@ steps:
         label: Vollständigen Entwurf erstellen
         default: true
         description: Die Änderungen in den Zeugnistext einbauen und als Entwurf zum Bearbeiten zeigen
+      # Redaktion des ganzen Entwurfs, nur mit Entwurf und nur was angehakt ist
+      - name: endzeugnis
+        type: bool
+        label: Auf Endzeugnis umstellen
+        default: false
+      - name: austritt
+        type: textarea
+        label: Austritt (für das Endzeugnis)
+        required: false
+        description: "Datum und Grund, z. B. 'zum 30. September 2026 auf eigenen Wunsch'"
+      - name: straffen
+        type: bool
+        label: Unternehmensdarstellung straffen
+        default: false
+      - name: korrektur
+        type: bool
+        label: Rechtschreibung und Form korrigieren
+        default: false
+      - name: max_woerter
+        type: number
+        label: Höchstens so viele Wörter
+        required: false
+        description: Zwei Seiten sind etwa 800 bis 900 Wörter
 
   - id: umformulieren
     type: condition
@@ -176,15 +199,48 @@ steps:
             inputs:
               zeugnis: "{{ steps.text }}"
               anpassung: "{{ steps.angepasst }}"
+              bewertung: "{{ steps.bewertung }}"
+
+          # 7. Auf Wunsch: ein Agent überarbeitet den ganzen Entwurf nach den
+          #    angehakten Aufträgen (die Bewertung bleibt), Code prüft das
+          #    Ergebnis: geänderte Sätze, Länge, Bewertung noch wörtlich da?
+          - id: redigieren
+            type: condition
+            condition: "steps.durchsicht.endzeugnis or steps.durchsicht.straffen or steps.durchsicht.korrektur or steps.durchsicht.max_woerter"
+            then:
+              - id: redigiert
+                type: agent
+                agent_id: zeugnis_pruefer
+                task_id: zeugnis_redigieren
+                inputs:
+                  zeugnis: "{{ steps.entwurf.text }}"
+                  geschuetzt: "{{ steps.entwurf.geschuetzt }}"
+                  endzeugnis: "{{ steps.durchsicht.endzeugnis }}"
+                  austritt: "{{ steps.durchsicht.austritt or '' }}"
+                  straffen: "{{ steps.durchsicht.straffen }}"
+                  korrektur: "{{ steps.durchsicht.korrektur }}"
+                  max_woerter: "{{ steps.durchsicht.max_woerter or '' }}"
+                  hinweise: "{{ steps.durchsicht.hinweise or '' }}"
+              - id: pruefung
+                type: script
+                script: pruefung
+                execution_mode: python
+                inputs:
+                  vorher: "{{ steps.entwurf.text }}"
+                  nachher: "{{ steps.redigiert }}"
+                  geschuetzt: "{{ steps.entwurf.geschuetzt }}"
+                  max_woerter: "{{ steps.durchsicht.max_woerter }}"
+                  nicht_gefunden: "{{ steps.entwurf.nicht_gefunden }}"
+
           - id: endfassung
             type: hitl
-            message: "{{ steps.entwurf.eingebaut }} Änderung(en) eingebaut.{% if steps.entwurf.nicht_gefunden %} **Nicht im Text gefunden, bitte von Hand einbauen:** {{ steps.entwurf.nicht_gefunden | length }} (unten).{% endif %} Bearbeite den Entwurf und übernimm ihn."
-            show: "{{ steps.entwurf.nicht_gefunden or steps.angepasst }}"
+            message: "{{ steps.entwurf.eingebaut }} Änderung(en) eingebaut.{% if steps.entwurf.nicht_gefunden %} **Nicht im Text gefunden, bitte von Hand einbauen:** {{ steps.entwurf.nicht_gefunden | length }}.{% endif %}{% if steps.redigieren %} Redigiert ({{ steps.redigieren.woerter }} Wörter).{% for w in steps.redigieren.warnungen %} **{{ w }}**{% endfor %}{% endif %} Bearbeite den Entwurf und übernimm ihn."
+            show: "{{ steps.redigieren or steps.entwurf.nicht_gefunden or steps.angepasst }}"
             form:
               - name: zeugnis
                 type: textarea
                 label: Zeugnisentwurf
-                default: "{{ steps.entwurf.text }}"
+                default: "{{ steps.redigieren.text if steps.redigieren else steps.entwurf.text }}"
 ---
 
 # Arbeitszeugnis prüfen
@@ -205,7 +261,9 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; *anpassen* mit Zielnote (1-5) und freien Hinweisen |
 | `angepasst` | Skill `zeugnis_schreiben`: Änderungen alter → neuer Wortlaut und Ergänzungen, in beide Richtungen. Ob ein Satz angehoben, abgesenkt oder belassen wird, legt die Task-Vorlage aus seiner Note fest, nicht das Modell |
 | `entwurf` | Nur mit *Vollständigen Entwurf erstellen*: Python ersetzt jeden alten Wortlaut im Text (Zeilenumbrüche aus der PDF zählen nicht) und fügt Ergänzungen nach ihrem Satz ein; was es nicht findet, listet es auf |
-| `endfassung` | Der Entwurf in einem Textfeld zum Bearbeiten; dein Text ist das Ergebnis des Laufs |
+| `redigiert` | Nur wenn in der Durchsicht etwas angehakt ist (Endzeugnis, straffen, Rechtschreibung und Form, Wortzahl): Skill `zeugnis_redaktion` überarbeitet den ganzen Entwurf; die bewertenden Formulierungen bekommt er als geschützt mit |
+| `pruefung` | Python: welche Sätze sich geändert haben (vorher/nachher), Wortzahl, und ob jede geschützte Formulierung noch wörtlich im Text steht; sonst eine Warnung |
+| `endfassung` | Der Entwurf (redigiert, wenn gewählt) in einem Textfeld zum Bearbeiten, darüber die Prüfung; dein Text ist das Ergebnis des Laufs |
 
 Hilfe, keine Rechtsberatung. Die Notentabellen sind Erfahrungswerte.
 
@@ -259,6 +317,7 @@ def bewertung(leistung, verhalten, warnsignale, form, zweitmeinung=None):
 ```
 
 ```python
+import difflib
 import re
 
 
@@ -271,14 +330,15 @@ def _muster(satz):
     return re.compile(muster) if worte else None
 
 
-def entwurf(zeugnis, anpassung):
-    text, eingebaut, nicht_gefunden = zeugnis, 0, []
+def entwurf(zeugnis, anpassung, bewertung=None):
+    text, eingebaut, nicht_gefunden, geschuetzt = zeugnis, 0, [], []
     for aenderung in (anpassung or {}).get("aenderungen") or []:
         muster = _muster(aenderung.get("alt"))
         treffer = muster.search(text) if muster else None
         if treffer:
             text = text[:treffer.start()] + aenderung.get("neu", "") + text[treffer.end():]
             eingebaut += 1
+            geschuetzt.append(aenderung.get("neu", ""))
         else:
             nicht_gefunden.append({"art": "Änderung", "alt": aenderung.get("alt"), "neu": aenderung.get("neu")})
     for ergaenzung in (anpassung or {}).get("ergaenzungen") or []:
@@ -287,8 +347,47 @@ def entwurf(zeugnis, anpassung):
         if treffer:
             text = text[:treffer.end()] + " " + ergaenzung.get("text", "") + text[treffer.end():]
             eingebaut += 1
+            geschuetzt.append(ergaenzung.get("text", ""))
         else:
             nicht_gefunden.append({"art": "Ergänzung", "alt": ergaenzung.get("nach") or "(Ende)",
                                    "neu": ergaenzung.get("text")})
-    return {"text": text, "eingebaut": eingebaut, "nicht_gefunden": nicht_gefunden}
+    # Die bewertenden Stellen, die unverändert blieben, gehören auch dazu:
+    # eine Redaktion danach darf sie nicht umformulieren
+    bewertung = bewertung or {}
+    zitate = [x.get("zitat") for x in bewertung.get("leistung") or []]
+    zitate += [(bewertung.get(k) or {}).get("zitat") for k in ("verhalten", "schlussformel")]
+    geschuetzt += [z for z in zitate if z and _muster(z) and _muster(z).search(text)]
+    return {"text": text, "eingebaut": eingebaut, "nicht_gefunden": nicht_gefunden,
+            "geschuetzt": [g for g in geschuetzt if g]}
+
+
+def _ohne_vorspann(text):
+    """Das Zeugnis ohne Code-Block und ohne Einleitungszeile eines Modells
+    ('Hier ist das überarbeitete Zeugnis:')."""
+    zeilen = (text or "").strip().strip("`").splitlines()
+    if zeilen and zeilen[0].rstrip().endswith(":") and len(zeilen[0]) < 120:
+        zeilen = zeilen[1:]
+    return "\n".join(zeilen).strip()
+
+
+def _saetze(text):
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n\s*\n", text or "") if s.strip()]
+
+
+def pruefung(vorher, nachher, geschuetzt, max_woerter=None, nicht_gefunden=None):
+    nachher = _ohne_vorspann(nachher)
+    alt, neu = _saetze(vorher), _saetze(nachher)
+    geaendert = [{"vorher": " ".join(alt[a1:a2]) or "–", "nachher": " ".join(neu[b1:b2]) or "–"}
+                 for op, a1, a2, b1, b2 in difflib.SequenceMatcher(a=alt, b=neu, autojunk=False).get_opcodes()
+                 if op != "equal"]
+    fehlt = [g for g in geschuetzt or [] if _muster(g) and not _muster(g).search(nachher)]
+    woerter, warnungen = len(nachher.split()), []
+    if fehlt:
+        warnungen.append(f"Bewertung verändert? {len(fehlt)} geschützte Formulierung(en) nicht mehr wörtlich "
+                         "im Text (beim Endzeugnis kann es die Zeitform sein).")
+    if max_woerter and woerter > int(max_woerter):
+        warnungen.append(f"{woerter} Wörter, mehr als {int(max_woerter)}.")
+    return {"text": nachher, "woerter": f"{len((vorher or '').split())} → {woerter}", "warnungen": warnungen,
+            "bewertung_nicht_woertlich": fehlt, "geaenderte_saetze": geaendert,
+            "nicht_gefunden": nicht_gefunden or []}
 ```

@@ -46,6 +46,12 @@ Newest first. Details are in the pages above and in the git log.
   script builds the changes into the reference word for word and shows
   the full draft in a text field to edit; what you take over is the
   result. The task returns the changes as data for that.
+- *Arbeitszeugnis prüfen* can revise the whole draft: ticked in the review
+  (to an Endzeugnis with the leaving date and reason, company description
+  tightened, spelling and form, a word limit), the new skill
+  `zeugnis_redaktion` rewrites it with the grading wordings protected; a
+  script shows every changed sentence, counts words and warns when a
+  grading wording changed.
 
 **2026-10-12**
 - *Arbeitszeugnis prüfen*: the script step only computes (overall grade,

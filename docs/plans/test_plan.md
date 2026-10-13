@@ -997,6 +997,20 @@ web). New projects have it; older ones copy it from the template.
 - [ ] Same with a PDF: changes are found although the PDF text has line
       breaks inside sentences.
 - [ ] Draft switched off: the result is the list of changes.
+- [ ] **A recruiter's instructions as a test case** (a real Zwischenzeugnis
+      of about three pages): target grade 2, *Hinweise* "im Zweifel
+      Führungsverhalten abwerten", *Auf Endzeugnis umstellen* with
+      *Austritt* "zum … auf eigenen Wunsch", *Unternehmensdarstellung
+      straffen*, *Rechtschreibung und Form korrigieren*, *Höchstens* 850
+      words. Check: two pages at most; company description one or two
+      sentences; past tense throughout, heading "Arbeitszeugnis", no
+      reason for a Zwischenzeugnis left; spelling fixed; closing formula
+      fits grade 2; leadership not better than 2.
+- [ ] The *pruefung* table in `endfassung`: every changed sentence before
+      and after, the word count, warnings. Does "Bewertung verändert?"
+      appear, and is it only the tense or a real change?
+- [ ] gemma4:12b against 26b on the same reference: which keeps the
+      protected wordings, which shortens to the limit?
 - [ ] *fertig* → the run's result in the inspector shows the findings as
       fields and tables (not JSON); download gives the JSON.
 - [ ] A weak reference (grade 3-4, no closing formula): named in the

@@ -495,6 +495,14 @@ def test_flow_authoring_example_passes_the_check(project):
 ZEUGNIS = ("Frau Anna Beispiel war vom 1. April 2019 bis 30. September 2026 bei uns tätig. "
            "Sie hat die ihr übertragenen Aufgaben stets zu unserer\nvollen Zufriedenheit erledigt. "
            "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.")
+# What a model answers to the redaction: a lead-in line, past tense, one
+# protected wording changed ("einwandfrei" -> "tadellos")
+REDIGIERT_ANTWORT = (
+    "Hier ist das überarbeitete Zeugnis:\n\n"
+    "Frau Anna Beispiel war vom 1. April 2019 bis 30. September 2026 bei uns tätig. "
+    "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt. "
+    "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war tadellos. "
+    "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.")
 ANPASSUNG = {
     "aenderungen": [
         {"alt": "Sie hat die ihr übertragenen Aufgaben stets zu unserer vollen Zufriedenheit erledigt.",
@@ -523,6 +531,13 @@ ZEUGNIS_ANSWERS = {
 }
 
 
+def answered(flow, values):
+    """The review's answer as the run view sends it: unset fields empty,
+    defaults applied (the draft is on by default)."""
+    form = next(step for step in flow.steps if step.id == "durchsicht").form
+    return validate_form_values(form, values, use_defaults=True)
+
+
 class ZeugnisAgent(BaseStepHandler):
     """What zeugnis_pruefer would answer per check, without a model."""
 
@@ -533,6 +548,8 @@ class ZeugnisAgent(BaseStepHandler):
         self.calls.append((step.task_id, resolved_inputs))
         if step.task_id == "zeugnis_anpassen":
             return ANPASSUNG
+        if step.task_id == "zeugnis_redigieren":
+            return REDIGIERT_ANTWORT
         return ZEUGNIS_ANSWERS[step.task_id]
 
 
@@ -569,7 +586,7 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
     review = run.steps["durchsicht"]
     # Target grade 3: the overall formula (2) is lowered, behaviour (3) stays,
     # the missing closing gets a sentence; with a free-text note
-    review.result = {"weiter": decision, "zielnote": "3", "hinweise": "Schluss ohne Bedauern", "entwurf": True}
+    review.result = answered(flow, {"weiter": decision, "zielnote": "3", "hinweise": "Schluss ohne Bedauern"})
     review.status = StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))
     if decision == "anpassen":
@@ -617,7 +634,7 @@ def test_arbeitszeugnis_changes_without_a_draft(project):
                        inputs=validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True))
     asyncio.run(executor.execute(run, flow, project))
     review = run.steps["durchsicht"]
-    review.result = {"weiter": "anpassen", "zielnote": "3", "hinweise": "", "entwurf": False}
+    review.result = answered(flow, {"weiter": "anpassen", "zielnote": "3", "entwurf": False})
     review.status = StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))
     # No draft: the changes themselves are the result
@@ -640,7 +657,7 @@ def test_zeugnis_skills_stay_small():
     and stays small next to the reference itself."""
     skills = settings.TEMPLATES_DIR / "skills" / "arbeitszeugnis"  # grouped in one folder
     for name in ("arbeitszeugnis", "zeugnis_leistung", "zeugnis_verhalten", "zeugnis_warnsignale",
-                 "zeugnis_form", "zeugnis_schreiben"):
+                 "zeugnis_form", "zeugnis_schreiben", "zeugnis_redaktion"):
         text = (skills / name / "SKILL.md").read_text(encoding="utf-8")
         assert len(text) < 7000, f"{name}: {len(text)} characters"
 
@@ -696,10 +713,59 @@ def test_every_zeugnis_task_names_exactly_one_skill():
     import re
 
     skills = {"arbeitszeugnis", "zeugnis_leistung", "zeugnis_verhalten", "zeugnis_warnsignale",
-              "zeugnis_form", "zeugnis_schreiben"}
+              "zeugnis_form", "zeugnis_schreiben", "zeugnis_redaktion"}
     tasks = sorted((settings.TEMPLATES_DIR / "tasks" / "arbeitszeugnis").glob("*.md"))
-    assert len(tasks) == 5
+    assert len(tasks) == 6
     for path in tasks:
         body = path.read_text(encoding="utf-8").split("---", 2)[2]
         named = {name for name in re.findall(r"`(\w+)`", body) if name in skills}
         assert len(named) == 1, f"{path.name} names {sorted(named)}"
+
+
+def test_arbeitszeugnis_redaction_is_checked_by_code(project):
+    """Ticked options send the whole draft to the redaction; code then shows
+    what changed, counts words and warns when a grading wording is gone."""
+    flow = load(project, "arbeitszeugnis_pruefen")
+    executor, agent = FlowExecutorService(), ZeugnisAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True))
+    asyncio.run(executor.execute(run, flow, project))
+    review = run.steps["durchsicht"]
+    review.result = answered(flow, {"weiter": "anpassen", "zielnote": "3", "endzeugnis": True,
+                                    "austritt": "zum 30. September 2026 auf eigenen Wunsch",
+                                    "korrektur": True, "max_woerter": 40})
+    review.status = StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+
+    task, inputs = agent.calls[-1]
+    draft = run.steps["umformulieren.then.mit_entwurf.then.entwurf"].result
+    assert task == "zeugnis_redigieren" and inputs["zeugnis"] == draft["text"]
+    # Protected: the new wordings and the graded quotes still in the text
+    assert "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt." in inputs["geschuetzt"]
+    assert "war einwandfrei" in inputs["geschuetzt"]
+    assert inputs["endzeugnis"] is True and inputs["austritt"].startswith("zum 30. September")
+
+    check = run.steps["umformulieren.then.mit_entwurf.then.redigieren.then.pruefung"].result
+    assert check["text"].startswith("Frau Anna Beispiel")  # the lead-in line is gone
+    assert check["bewertung_nicht_woertlich"] == ["war einwandfrei"]
+    assert any("Bewertung verändert" in w for w in check["warnungen"])
+    assert any("mehr als 40" in w for w in check["warnungen"])
+    assert {"vorher": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
+            "nachher": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war tadellos."} in check["geaenderte_saetze"]
+
+    # The task's prompt lists only the ticked jobs and the protected wordings
+    from visual_agent_forge.backend.core import task_loader
+    from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
+    task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_redigieren"))
+    prompt = render_task_prompt(task, inputs)
+    assert "Auf Endzeugnis umstellen. Angaben zum Austritt: zum 30. September 2026" in prompt
+    assert "Rechtschreibung und Form korrigieren." in prompt and "höchstens 40 Wörter" in prompt
+    assert "straffen" not in prompt.split("<zeugnis>")[0].lower()
+    assert "- „war einwandfrei“" in prompt
+
+    final = run.steps["umformulieren.then.mit_entwurf.then.endfassung"]
+    final.result, final.status = {"zeugnis": check["text"]}, StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED and run.output == {"zeugnis": check["text"]}

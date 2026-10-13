@@ -99,6 +99,7 @@ about 1,000-1,500 tokens each, loaded one at a time:
 | `zeugnis_verhalten` | Behaviour, reason for leaving, closing formula |
 | `zeugnis_warnsignale` | Hidden criticism: omissions, weakening words, code phrases, each with how sure the reading is |
 | `zeugnis_form` | Kind of reference, structure, form (paper or electronic with consent), legal basics, what must not be in it |
+| `zeugnis_redaktion` | Revising the whole text without touching the grades: to an Endzeugnis, company description tightened, spelling and form, a word limit |
 | `zeugnis_schreiben` | Writing at a target grade, or bringing sentences to one in either direction, with a complete example (`references/beispiel.md`) |
 
 The agent `zeugnis_pruefer` has them all and loads the one a job needs
@@ -124,7 +125,19 @@ sentences with the one they follow); with *Vollständigen Entwurf
 erstellen* (on by default) a script builds them into the reference word
 for word (line breaks from a PDF do not matter, no model touches the other
 sentences), lists what it could not find, and shows the draft in a text
-field: what you take over is the run's result. Paste
+field: what you take over is the run's result.
+
+**Revising the whole text:** what a single-sentence change cannot do
+(turning a Zwischenzeugnis into an Endzeugnis, tightening the company
+description, fixing spelling and form, keeping to a word limit such as two
+pages, about 800-900 words) you tick in the review. Only then the agent
+revises the whole draft with `zeugnis_redaktion`; the grading wordings
+(the new ones and the graded quotes left as they were) go along as
+protected. A script then shows every changed sentence before and after,
+counts the words and warns when a protected wording is no longer in the
+text word for word ("Bewertung verändert?"; with an Endzeugnis that can be
+just the tense). It is the one step where a model rewrites the whole text,
+so the check is there for you to see each change. Paste
 the text or name a PDF in the work folder or `knowledge/`.
 
 **Second opinion:** with *Zweitmeinung* ticked, a decision step (System
