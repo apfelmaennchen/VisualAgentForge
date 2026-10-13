@@ -4,6 +4,7 @@ one run after the other, the baseline when switched on."""
 import asyncio
 import os
 import time
+from datetime import timedelta
 
 import pytest
 
@@ -120,7 +121,10 @@ def test_seen_files(tmp_path):
     assert trigger_store.unseen(db, "f", "t", ["a|1|1", "c|1|1"]) == {"c|1|1"}
     assert trigger_store.claim_file(db, "f", "t", "c|1|1") is True
     assert trigger_store.claim_file(db, "f", "t", "c|1|1") is False  # another process
-    assert trigger_store.forget_gone(db, "f", "t", ["a|1|1"], older_than=service_module.now_utc()) == 2
+    # A second ahead: Windows' clock ticks in ~15 ms, a file claimed just now
+    # may carry the very same time
+    later = service_module.now_utc() + timedelta(seconds=1)
+    assert trigger_store.forget_gone(db, "f", "t", ["a|1|1"], older_than=later) == 2
     assert trigger_store.unseen(db, "f", "t", ["a|1|1", "b|1|1"]) == {"b|1|1"}
 
 
