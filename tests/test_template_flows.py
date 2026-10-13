@@ -764,7 +764,7 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
     task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_redigieren"))
     prompt = render_task_prompt(task, inputs)
-    assert "Auf Endzeugnis umstellen. Angaben zum Austritt: zum 30. September 2026" in prompt
+    assert "Auf Endzeugnis umstellen, die Schlussformel neu in Note 3. Angaben zum Austritt: zum 30. September 2026" in prompt
     assert "Rechtschreibung und Form korrigieren." in prompt and "höchstens 40 Wörter" in prompt
     assert "straffen" not in prompt.split("<zeugnis>")[0].lower()
     assert "- „war einwandfrei“" in prompt

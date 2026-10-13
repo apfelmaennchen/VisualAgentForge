@@ -209,6 +209,7 @@ steps:
                   zeugnis: "{{ steps.entwurf.text }}"
                   geschuetzt: "{{ steps.angepasst.edits | map(attribute='new') | list + steps.angepasst.insertions | map(attribute='text') | list + steps.bewertung.zitate }}"
                   endzeugnis: "{{ steps.durchsicht.endzeugnis }}"
+                  zielnote: "{{ steps.durchsicht.zielnote }}"
                   austritt: "{{ steps.durchsicht.austritt or '' }}"
                   korrektur: "{{ steps.durchsicht.korrektur }}"
                   max_woerter: "{{ steps.durchsicht.max_woerter or '' }}"

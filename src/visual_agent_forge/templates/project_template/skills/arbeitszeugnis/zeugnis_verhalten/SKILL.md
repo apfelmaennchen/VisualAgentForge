@@ -67,9 +67,13 @@ selbst gekündigt, lohnt es sich, "auf eigenen Wunsch" zu verlangen.
 - Streicht der Arbeitgeber eine schon erteilte Formel als Reaktion auf
   eine berechtigte Beschwerde, kann das eine verbotene Maßregelung sein
   (§ 612a BGB; BAG 06.06.2023 – 9 AZR 272/22).
-- Zwischenzeugnis: statt Ausscheiden der Anlass ("auf Wunsch von …",
-  "wegen eines Wechsels der Vorgesetzten") und Dank für die bisherige
-  Arbeit, im Präsens.
+- **Zwischenzeugnis:** statt Ausscheiden der Anlass ("auf Wunsch von …",
+  "wegen eines Wechsels der Vorgesetzten"), im Präsens. Ein Bedauern gibt
+  es hier nicht; nicht als fehlend werten. Note 1: Dank für die bisherige
+  **stets ausgezeichnete / sehr gute** Arbeit und Freude auf die weitere
+  Zusammenarbeit · 2: Dank für die bisherige **gute** Zusammenarbeit und
+  Freude auf die weitere · 3: Dank für die bisherige Arbeit, Wünsche ohne
+  Freude auf die weitere Zusammenarbeit.
 
 ## So bewerten
 

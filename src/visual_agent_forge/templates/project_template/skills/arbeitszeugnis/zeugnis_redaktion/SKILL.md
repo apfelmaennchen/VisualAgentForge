@@ -30,9 +30,18 @@ neuen Bewertungen, keine Codesätze.
   "erledigte", "verfügt über" → "verfügte über".
 - Den Anlass des Zwischenzeugnisses ("auf Wunsch von …", "wegen eines
   Wechsels …") streichen.
-- Zeitraum mit Enddatum; Austrittsgrund und Schluss nur mit den Angaben der
-  Aufgabe (z. B. "verlässt uns zum 30. September 2026 auf eigenen Wunsch").
-  Fehlt eine Angabe: `[…]`.
+- Zeitraum mit Enddatum; Austrittsgrund nur mit den Angaben der Aufgabe
+  (z. B. "verlässt uns zum 30. September 2026 auf eigenen Wunsch"). Fehlt
+  eine Angabe: `[…]`.
+- Die Schlussformel des Zwischenzeugnisses (Dank für die bisherige Arbeit,
+  Freude auf die weitere) passt nicht mehr: sie wird **neu geschrieben, in
+  der Zielnote der Aufgabe**, als einzige Ausnahme von der harten Regel.
+  Note 1: "Wir bedauern sein/ihr Ausscheiden sehr, danken für die stets
+  ausgezeichnete Zusammenarbeit und wünschen für die berufliche und private
+  Zukunft alles Gute und weiterhin viel Erfolg." · 2: "Wir bedauern
+  sein/ihr Ausscheiden, danken für die gute Zusammenarbeit und wünschen
+  weiterhin viel Erfolg." · 3: "Wir danken für die Zusammenarbeit und
+  wünschen alles Gute."
 
 **Unternehmensdarstellung straffen** (wenn die Hinweise es verlangen)
 - Höchstens ein bis zwei Sätze: Name, Branche, Größe. Werbung, Geschichte

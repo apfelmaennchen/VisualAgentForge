@@ -5,6 +5,7 @@ input_variables:
   - zeugnis
   - geschuetzt
   - endzeugnis
+  - zielnote
   - austritt
   - korrektur
   - max_woerter
@@ -14,7 +15,7 @@ output_format: text
 Lade den Skill `zeugnis_redaktion` und überarbeite dieses Arbeitszeugnis
 nach diesen Aufträgen, und nur nach ihnen:
 {% if endzeugnis %}
-- Auf Endzeugnis umstellen.{% if austritt %} Angaben zum Austritt: {{ austritt }}{% else %} Zum Austritt gibt es keine Angaben: `[…]` setzen.{% endif %}
+- Auf Endzeugnis umstellen, die Schlussformel neu in Note {{ zielnote }}.{% if austritt %} Angaben zum Austritt: {{ austritt }}{% else %} Zum Austritt gibt es keine Angaben: `[…]` setzen.{% endif %}
 {%- endif %}
 {%- if korrektur %}
 - Rechtschreibung und Form korrigieren.
@@ -27,7 +28,7 @@ nach diesen Aufträgen, und nur nach ihnen:
 {%- endif %}
 
 Diese bewertenden Formulierungen bleiben wörtlich stehen (beim Endzeugnis
-nur die Zeitform anpassen):
+nur die Zeitform anpassen; die Schlussformel wird neu geschrieben):
 {%- set im_text = zeugnis.split() | join(' ') %}
 {% for satz in geschuetzt if satz and (satz.split() | join(' ')) in im_text %}
 - „{{ satz }}“

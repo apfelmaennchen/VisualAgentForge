@@ -44,6 +44,9 @@ einem Halbsatz Begründung.
 
 Signalwörter tragen die Note: je Stufe besser kommt "stets/jederzeit",
 "vollste", "sehr", "äußerst" hinzu, je Stufe schlechter fällt eines weg.
+Zwischenzeugnis: kein Bedauern; der Schluss für Note 2 lautet etwa "Wir
+danken für die bisherige gute Zusammenarbeit und freuen uns auf die
+weitere Zusammenarbeit".
 In Teilbereichen (Engagement, Fachwissen, Belastbarkeit, Arbeitserfolg …)
 heißt das: Note 1 = "stets" **und** eine Steigerung ("sehr", "äußerst",
 "hervorragend", "herausragend"); **Note 2 = nur eines davon** ("stets gute

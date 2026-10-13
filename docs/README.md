@@ -42,7 +42,10 @@ Newest first. Details are in the pages above and in the git log.
   second run (the second opinion marked it *unsicher*). Partial grades
   (engagement, expertise, results …) follow one rule in grading and
   writing: "stets" and an intensifier ("sehr", "äußerst") = 1, one of
-  them = 2, none = 3.
+  them = 2, none = 3. A Zwischenzeugnis's closing is graded on its own
+  scale (no regret expected), and *Auf Endzeugnis umstellen* writes the
+  closing anew in the target grade: before, the adjusted interim closing
+  stayed and graded 3 in the Endzeugnis.
 - `zeugnis_pruefer` no longer sets a temperature (was 0.2), so the model's
   default applies (gemma4: 1.0): with 0.2, gemma4:26b's thinking went in
   circles on the redaction until the context ran over; 0.8 already
