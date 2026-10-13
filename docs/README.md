@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- `apply_text_edits` also finds a passage when a comma, semicolon or
+  colon between two words differs (a model copying a sentence adds or
+  drops one); the words must still match. In a round trip two of the
+  adjusted sentences of *Arbeitszeugnis prüfen* were still the originals.
 - `zeugnis_form` is a short checklist (2.5k instead of 5.2k characters);
   the legal background moved to its file `references/recht.md`. With
   gemma4:26b the form check took 387 s of a 12-minute run, the other

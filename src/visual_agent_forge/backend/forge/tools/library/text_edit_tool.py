@@ -45,11 +45,15 @@ def _word(word: str, endings: bool) -> str:
 
 def _pattern(passage: str | None, endings: bool = False) -> re.Pattern[str] | None:
     """A passage as a search pattern: any whitespace (also a line break from
-    a PDF) between words, any kind of quotation mark."""
-    words = [_word(word, endings) for word in (passage or "").split()]
-    if not words:
+    a PDF) between words, any kind of quotation mark, and a comma, semicolon
+    or colon between two words may be there or not (a model copying a
+    sentence adds or drops one easily). The words themselves must match."""
+    raw = (passage or "").split()
+    if not raw:
         return None
-    pattern = r"\s+".join(words)
+    # The last word keeps its punctuation: a match must not end inside it
+    words = [_word(word.rstrip(",;:") or word, endings) for word in raw[:-1]] + [_word(raw[-1], endings)]
+    pattern = r"[,;:]?\s+".join(words)
     # One pass: the inserted class is not scanned again
     return re.compile(re.sub(f"[{re.escape(_QUOTES)}]", f"[{re.escape(_QUOTES)}]", pattern))
 
@@ -96,7 +100,8 @@ def _without_lead_in(text: str) -> str:
     description=(
         "Builds changes into a text word for word: replaces each 'old' passage with its 'new' "
         "one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at "
-        "the end). Whitespace, line breaks and quotation marks do not need to match exactly. "
+        "the end). Whitespace, line breaks, quotation marks and commas between words do not "
+        "need to match exactly. "
         "Returns the changed text and lists what was not found; the rest of the text stays as it was."
     ),
     data_note="{text, applied, not_found: [{kind: edit|insertion, find, new}]}",

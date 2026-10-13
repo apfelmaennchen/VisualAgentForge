@@ -252,7 +252,7 @@ script step computes with the result (`inputs: "{{ steps.outline }}"`).
 Two tools do what flows that change a text otherwise need a script for:
 `apply_text_edits` builds a model's suggested changes (old → new, new
 passages after a given one) into the text word for word, tolerant of line
-breaks from a PDF and of quotation marks, and lists what it did not find;
+breaks from a PDF, of quotation marks and of a comma between words, and lists what it did not find;
 `compare_texts` shows which sentences a model's revision changed, counts
 words and names passages that should have stayed. *Arbeitszeugnis prüfen*
 uses both: no model rewrites what it was not asked to.

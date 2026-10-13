@@ -28,6 +28,19 @@ def test_edits_match_across_line_breaks_and_quotation_marks():
     assert text.startswith("Applied 1 change(s).") and "war tadellos." in text
 
 
+def test_a_comma_more_or_less_between_words_still_matches():
+    """A model copying a sentence adds or drops a comma; the words decide."""
+    text = "Sein Verhalten gegenüber Kolleg:innen und Klient:innen sowie Partnern ist stets hervorragend. Ende."
+    result = apply_text_edits(text=text, edits=[
+        {"old": "gegenüber Kolleg:innen und Klient:innen, sowie Partnern ist stets hervorragend.",
+         "new": "gegenüber Kolleg:innen, Klient:innen und Partnern ist stets einwandfrei."}], _json_output=True)
+    assert result["text"] == ("Sein Verhalten gegenüber Kolleg:innen, Klient:innen und Partnern ist stets einwandfrei. "
+                              "Ende.")
+    # Other words are still not found
+    missing = apply_text_edits(text=text, edits=[{"old": "Klient:innen sowie Kunden", "new": "x"}], _json_output=True)
+    assert missing["applied"] == 0 and missing["not_found"]
+
+
 def test_regex_characters_in_passages_are_literal():
     result = apply_text_edits(text="Preis (netto): 5 €. Rest.", edits=[{"old": "(netto): 5 €.", "new": "(brutto): 6 €."}],
                               _json_output=True)

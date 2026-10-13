@@ -247,7 +247,7 @@ Renders a document with Typst into the session's work folder: PDF, SVG or PNG (t
 
 ### `apply_text_edits`
 
-Builds changes into a text word for word: replaces each 'old' passage with its 'new' one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end). Whitespace, line breaks and quotation marks do not need to match exactly. Returns the changed text and lists what was not found; the rest of the text stays as it was.
+Builds changes into a text word for word: replaces each 'old' passage with its 'new' one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end). Whitespace, line breaks, quotation marks and commas between words do not need to match exactly. Returns the changed text and lists what was not found; the rest of the text stays as it was.
 
 **Data in flows:** {text, applied, not_found: [{kind: edit|insertion, find, new}]}
 
