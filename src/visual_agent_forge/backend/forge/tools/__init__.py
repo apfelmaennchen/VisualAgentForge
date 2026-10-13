@@ -136,6 +136,8 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     from visual_agent_forge.backend.forge.tools.library.text_edit_tool import (
         apply_text_edits,
         compare_texts,
+        merge_texts,
+        split_text,
     )
     from visual_agent_forge.backend.forge.tools.library.typst_tool import render_typst
 
@@ -163,6 +165,8 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         render_typst,
         apply_text_edits,
         compare_texts,
+        split_text,
+        merge_texts,
         xray_search_linkedin,
         knowledge_list_structure,
         knowledge_search,

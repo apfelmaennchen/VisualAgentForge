@@ -132,13 +132,20 @@ field: what you take over is the run's result.
 (turning a Zwischenzeugnis into an Endzeugnis, fixing spelling and form,
 keeping to a word limit such as two pages, about 800-900 words) you tick
 in the review; anything else, such as tightening the company description,
-goes into the free-text *Hinweise*. Only then the agent
-revises the whole draft with `zeugnis_redaktion`; the grading wordings
-(the new ones and the graded quotes left as they were) go along as
-protected. The tool `compare_texts` then shows every changed sentence before and after,
+goes into the free-text *Hinweise*. Only then the sub-flow **Arbeitszeugnis
+– redigieren** (`zeugnis_redigieren`, also runs alone) revises the draft
+section by section, as reference generators do: `split_text` cuts it into
+paragraphs (lines for PDF text), the model labels each one (introduction,
+company, tasks, performance …) without writing, a short script joins them
+into sections and, with a word limit, gives the company description and
+then the tasks a target length, and each section gets one small call with
+only its own jobs (an Endzeugnis's closing is written anew in the target
+grade); a section without a job stays as it was, and `merge_texts` puts
+them together. The grading wordings (the new ones and the graded quotes
+left as they were) go along as protected. The tool `compare_texts` then shows every changed sentence before and after,
 counts the words and warns when a protected wording is no longer in the
 text word for word ("Bewertung verändert?"; with an Endzeugnis that can be
-just the tense). It is the one step where a model rewrites the whole text,
+just the tense). A model rewrites text here, one section at a time,
 so the check is there for you to see each change. Paste
 the text or name a PDF in the work folder or `knowledge/`.
 

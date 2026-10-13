@@ -548,7 +548,10 @@ class ZeugnisAgent(BaseStepHandler):
         self.calls.append((step.task_id, resolved_inputs))
         if step.task_id == "zeugnis_anpassen":
             return ANPASSUNG
-        if step.task_id == "zeugnis_redigieren":
+        if step.task_id == "zeugnis_gliedern":
+            # A one-line draft: one part, the performance
+            return {"abschnitte": [{"nr": t["nr"], "abschnitt": "Leistung"} for t in resolved_inputs["teile"]]}
+        if step.task_id == "zeugnis_abschnitt":
             return REDIGIERT_ANTWORT
         return ZEUGNIS_ANSWERS[step.task_id]
 
@@ -605,7 +608,7 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
         assert run.status is FlowRunStatus.COMPLETED, run.error
         assert run.output == {"zeugnis": draft["text"] + " (bearbeitet)"}
         # The note also started the redaction; the adjust step came before it
-        assert [task for task, _ in agent.calls[4:]] == ["zeugnis_anpassen", "zeugnis_redigieren"]
+        assert [task for task, _ in agent.calls[4:]] == ["zeugnis_anpassen", "zeugnis_gliedern", "zeugnis_abschnitt"]
         task, inputs = agent.calls[4]
         assert task == "zeugnis_anpassen" and inputs["zielnote"] == "3" and inputs["befunde"] == result
         assert inputs["hinweise"] == "Schluss ohne Bedauern"
@@ -719,21 +722,23 @@ def test_every_zeugnis_task_names_exactly_one_skill():
     skills = {"arbeitszeugnis", "zeugnis_leistung", "zeugnis_verhalten", "zeugnis_warnsignale",
               "zeugnis_form", "zeugnis_schreiben", "zeugnis_redaktion"}
     tasks = sorted((settings.TEMPLATES_DIR / "tasks" / "arbeitszeugnis").glob("*.md"))
-    assert len(tasks) == 7
+    assert len(tasks) == 8
     for path in tasks:
         template = jinja2.Environment(undefined=jinja2.ChainableUndefined).from_string(path.read_text(encoding="utf-8").split("---", 2)[2])
         # A task may pick its skill by an input: each choice names one
         for bereich in ("Fachwissen", "Verhalten"):
-            body = template.render(bereich=bereich, zielnote="2", zeugnis="Text", geschuetzt=[],
+            body = template.render(bereich=bereich, zielnote="2", zeugnis="Text", text="Text", teile=[], geschuetzt=[],
                                    befunde={"leistung": [], "verhalten": {"zitat": "x", "note": 2},
                                             "schlussformel": {"zitat": "y", "note": 3}})
             named = {name for name in re.findall(r"`(\w+)`", body) if name in skills}
-            assert len(named) == 1, f"{path.name} names {sorted(named)}"
+            # One skill, or none where the task has all it needs
+            assert len(named) <= 1, f"{path.name} names {sorted(named)}"
 
 
 def test_arbeitszeugnis_redaction_is_checked_by_code(project):
-    """Ticked options send the whole draft to the redaction; code then shows
-    what changed, counts words and warns when a grading wording is gone."""
+    """Ticked options send the draft to the redaction flow, section by
+    section; code then shows what changed, counts words and warns when a
+    grading wording is gone."""
     flow = load(project, "arbeitszeugnis_pruefen")
     executor, agent = FlowExecutorService(), ZeugnisAgent()
     executor.register_custom_handler(StepType.AGENT, agent)
@@ -750,14 +755,15 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
 
     task, inputs = agent.calls[-1]
     draft = run.steps["umformulieren.then.mit_entwurf.then.entwurf"].result
-    assert task == "zeugnis_redigieren" and inputs["zeugnis"] == draft["text"]
+    # One line, one section: the whole draft in one call
+    assert task == "zeugnis_abschnitt" and inputs["text"] == draft["text"] and inputs["abschnitt"] == "Leistung"
     # Protected: the new wordings and the graded quotes
     assert "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt." in inputs["geschuetzt"]
     assert "war einwandfrei" in inputs["geschuetzt"]
     assert inputs["endzeugnis"] is True and inputs["austritt"].startswith("zum 30. September")
     assert "straffen" not in inputs  # no box: the company description goes into the free-text notes
 
-    check = run.steps["umformulieren.then.mit_entwurf.then.redigieren.then.pruefung"].result
+    check = run.steps["umformulieren.then.mit_entwurf.then.redigieren"].result
     assert check["text"].startswith("Frau Anna Beispiel")  # the lead-in line is gone
     assert check["missing"] == ["war einwandfrei"] and check["over_limit"]
     # "einwandfrei" -> "tadellos" is more than an ending: a warning
@@ -769,11 +775,11 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     # The task's prompt lists only the ticked jobs and the protected wordings
     from visual_agent_forge.backend.core import task_loader
     from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
-    task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_redigieren"))
+    task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_abschnitt"))
     prompt = render_task_prompt(task, inputs)
-    assert "Auf Endzeugnis umstellen, die Schlussformel neu in Note 3. Angaben zum Austritt: zum 30. September 2026" in prompt
-    assert "Rechtschreibung und Form korrigieren." in prompt and "höchstens 40 Wörter" in prompt
-    assert "straffen" not in prompt.split("<zeugnis>")[0].lower()
+    assert "- Endzeugnis: alles in die Vergangenheit" in prompt and "Schreibe den Schluss neu" not in prompt
+    assert "Rechtschreibung, Grammatik und Zeichensetzung korrigieren" in prompt
+    assert "straffen" not in prompt.split("<abschnitt>")[0].lower()
     assert "- „war einwandfrei“" in prompt
     # A graded quote replaced before the redaction is not listed as protected
     assert "- „stets zu unserer vollen Zufriedenheit“" not in prompt
@@ -798,7 +804,7 @@ def test_arbeitszeugnis_free_notes_alone_start_the_redaction(project):
     review.status = StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))
     task, inputs = agent.calls[-1]
-    assert task == "zeugnis_redigieren" and inputs["hinweise"] == "Unternehmensdarstellung auf zwei Sätze straffen"
+    assert task == "zeugnis_abschnitt" and inputs["hinweise"] == "Unternehmensdarstellung auf zwei Sätze straffen"
     assert not inputs["endzeugnis"] and not inputs["korrektur"]
     # Behaviour (grade 3) had no edit: the last review names it, the
     # overall formula (already grade 2) not
@@ -915,3 +921,65 @@ def test_arbeitszeugnis_overall_formula_grade_comes_from_code(project, monkeypat
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
     formel = run.results["bewertung"]["leistung"][0]
     assert formel["note"] == 2 and formel["grund"] == "Formel 'volle' (Modell: Note 1)"
+
+
+ZEUGNIS_ABSAETZE = (
+    "Zwischenzeugnis\n\n"
+    "Frau Anna Beispiel ist seit dem 1. April 2019 bei uns als Referentin tätig.\n\n"
+    "Die Beispiel GmbH ist ein Hersteller von Messgeräten mit 400 Mitarbeitenden, gegründet 1950, "
+    "mit Standorten in Hamburg, Bremen, Kiel und Lübeck sowie Vertrieb in ganz Europa und Asien.\n\n"
+    "Sie erledigt die ihr übertragenen Aufgaben stets zu unserer vollen Zufriedenheit.\n\n"
+    "Hamburg, 30. September 2026")
+
+
+class AbschnittAgent(BaseStepHandler):
+    """Labels parts by a word they contain; revises a section by marking it."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append((step.task_id, resolved_inputs))
+        if step.task_id == "zeugnis_gliedern":
+            names = {"Zwischenzeugnis": "Überschrift", "tätig": "Einleitung", "GmbH": "Unternehmen",
+                     "Zufriedenheit": "Leistung", "Hamburg,": "Ort und Datum"}
+            return {"abschnitte": [{"nr": t["nr"], "abschnitt": next(v for k, v in names.items() if k in t["text"])}
+                                   for t in resolved_inputs["teile"]]}
+        return "Hier ist der Abschnitt:\n" + resolved_inputs["text"].replace("Messgeräten", "Messgeräten.")[:60]
+
+
+def test_zeugnis_redigieren_goes_section_by_section(project):
+    """A word limit: only the company description is shortened (one call
+    with a target), the other sections stay as they were, without a call."""
+    flow = load(project, "zeugnis_redigieren")
+    executor, agent = FlowExecutorService(), AbschnittAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    inputs = validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS_ABSAETZE, "max_woerter": 45}, use_defaults=True)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+
+    assert [task for task, _ in agent.calls] == ["zeugnis_gliedern", "zeugnis_abschnitt"]
+    task, call = agent.calls[1]
+    # 13 words too many; the company description has 28 and keeps at least 20
+    assert call["abschnitt"] == "Unternehmen" and call["ziel_woerter"] == 20
+    check = run.output
+    paragraphs = check["text"].split("\n\n")
+    assert len(paragraphs) == 5 and paragraphs[0] == "Zwischenzeugnis"  # lead-in gone, others original
+    assert paragraphs[2].startswith("Die Beispiel GmbH") and paragraphs[3] == ZEUGNIS_ABSAETZE.split("\n\n")[3]
+    assert check["words_before"] == 58 and check["words_after"] < 58
+
+
+def test_zeugnis_redigieren_endzeugnis_writes_the_closing_in_the_target_grade(project):
+    from visual_agent_forge.backend.core import task_loader
+    from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
+
+    task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_abschnitt"))
+    prompt = render_task_prompt(task, {
+        "abschnitt": "Schluss", "text": "Wir danken ihr für die bisherige Arbeit.", "endzeugnis": True,
+        "zielnote": "2", "austritt": "zum 30. September 2026 auf eigenen Wunsch", "korrektur": False,
+        "ziel_woerter": "", "hinweise": "", "geschuetzt": ["stets zu unserer vollen Zufriedenheit"]})
+    assert "Schreibe den Schluss neu, in Note 2" in prompt and "danken für die gute Zusammenarbeit" in prompt
+    assert "Austritt: zum 30. September 2026 auf eigenen Wunsch" in prompt
+    # Only the protected wordings of this section are listed
+    assert "vollen Zufriedenheit" not in prompt and "Rechtschreibung" not in prompt

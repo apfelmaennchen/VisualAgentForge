@@ -148,6 +148,9 @@ makes sense, and the steps can be opened and read.
       reference, pasted and as PDF → a report with grades per section that
       a person who knows references agrees with; *Zeugnis anpassen* brings the
       sentences to a target grade, up or down, without inventing facts.
+- [ ] **Arbeitszeugnis – redigieren** (alone or from the check): a
+      Zwischenzeugnis to an Endzeugnis, section by section; nothing lost,
+      the grading unchanged, the closing in the target grade.
 - [ ] A run stopped with *Stop* in the middle → it ends as cancelled;
       *restart from a step* continues from there with the earlier results.
 

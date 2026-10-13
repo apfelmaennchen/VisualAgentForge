@@ -249,13 +249,18 @@ the same every time, no tokens. The inputs are the tool's arguments.
 A tool step fetches with VAF's means (knowledge, mail, tables, the web); a
 script step computes with the result (`inputs: "{{ steps.outline }}"`).
 
-Two tools do what flows that change a text otherwise need a script for:
+Four tools do what flows that change a text otherwise need a script for.
+`split_text` cuts a text into numbered paragraphs, lines (text from a PDF)
+or sentences, for a loop that works part by part; `merge_texts` puts the
+parts together again, without a model's lead-in line, and takes the
+original where a part was left out.
 `apply_text_edits` builds a model's suggested changes (old → new, new
 passages after a given one) into the text word for word, tolerant of line
 breaks from a PDF, of quotation marks and of a comma between words, and lists what it did not find;
 `compare_texts` shows which sentences a model's revision changed, counts
 words and names passages that should have stayed. *Arbeitszeugnis prüfen*
-uses both: no model rewrites what it was not asked to.
+and *Arbeitszeugnis – redigieren* use all four: no model rewrites what it
+was not asked to.
 
 ### Sub-flows (`flow`)
 

@@ -209,27 +209,19 @@ steps:
             type: condition
             condition: "steps.durchsicht.endzeugnis or steps.durchsicht.korrektur or steps.durchsicht.max_woerter or steps.durchsicht.hinweise"
             then:
+              # Abschnitt für Abschnitt, als eigener Flow (läuft auch allein)
               - id: redigiert
-                type: agent
-                agent_id: zeugnis_pruefer
-                task_id: zeugnis_redigieren
+                type: flow
+                flow_ref: zeugnis_redigieren
                 inputs:
                   zeugnis: "{{ steps.entwurf.text }}"
                   geschuetzt: "{{ steps.angepasst.edits | map(attribute='new') | list + steps.angepasst.insertions | map(attribute='text') | list + steps.bewertung.zitate }}"
                   endzeugnis: "{{ steps.durchsicht.endzeugnis }}"
                   zielnote: "{{ steps.durchsicht.zielnote }}"
-                  austritt: "{{ steps.durchsicht.austritt or '' }}"
+                  austritt: "{{ steps.durchsicht.austritt }}"
                   korrektur: "{{ steps.durchsicht.korrektur }}"
-                  max_woerter: "{{ steps.durchsicht.max_woerter or '' }}"
-                  hinweise: "{{ steps.durchsicht.hinweise or '' }}"
-              - id: pruefung
-                type: tool
-                tool: compare_texts
-                inputs:
-                  before: "{{ steps.entwurf.text }}"
-                  after: "{{ steps.redigiert }}"
-                  keep: "{{ steps.angepasst.edits | map(attribute='new') | list + steps.angepasst.insertions | map(attribute='text') | list + steps.bewertung.zitate }}"
-                  max_words: "{{ steps.durchsicht.max_woerter }}"
+                  max_woerter: "{{ steps.durchsicht.max_woerter }}"
+                  hinweise: "{{ steps.durchsicht.hinweise }}"
 
           - id: endfassung
             type: hitl
@@ -264,8 +256,7 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; Knopf *Zeugnis anpassen* mit Zielnote (1-5) und freien Hinweisen, oder *Fertig* |
 | `angepasst` | Skill `zeugnis_schreiben`: Änderungen alter → neuer Wortlaut und Ergänzungen, in beide Richtungen. Ob ein Satz angehoben, abgesenkt oder belassen wird, legt die Task-Vorlage aus seiner Note fest, nicht das Modell |
 | `entwurf` | Nur mit *Vollständigen Entwurf erstellen*: das Tool `apply_text_edits` ersetzt jeden alten Wortlaut im Text (Zeilenumbrüche aus der PDF zählen nicht) und fügt Ergänzungen nach ihrem Satz ein; was es nicht findet, listet es auf |
-| `redigiert` | Nur wenn in der Durchsicht etwas angehakt ist (Endzeugnis, Rechtschreibung und Form, Wortzahl) oder Hinweise stehen (z. B. 'Unternehmensdarstellung straffen'): Skill `zeugnis_redaktion` überarbeitet den ganzen Entwurf; die bewertenden Formulierungen bekommt er als geschützt mit |
-| `pruefung` | Das Tool `compare_texts`: welche Sätze sich geändert haben (vorher/nachher), Wortzahl, und welche geschützte Formulierung nicht mehr wörtlich im Text steht, mit der ähnlichsten Stelle; eine Warnung nur, wenn sich mehr als Wortendungen (Zeitform) geändert hat |
+| `redigiert` | Nur wenn in der Durchsicht etwas angehakt ist (Endzeugnis, Rechtschreibung und Form, Wortzahl) oder Hinweise stehen: der Flow **Arbeitszeugnis – redigieren** überarbeitet den Entwurf Abschnitt für Abschnitt (die bewertenden Formulierungen geschützt) und zeigt mit `compare_texts`, was sich geändert hat; eine Warnung nur, wenn sich mehr als Wortendungen (Zeitform) geändert hat |
 | `endfassung` | Der Entwurf (redigiert, wenn gewählt) in einem Textfeld zum Bearbeiten, darüber die Prüfung; *Entwurf übernehmen*: dein Text ist das Ergebnis des Laufs |
 
 Hilfe, keine Rechtsberatung. Die Notentabellen sind Erfahrungswerte.

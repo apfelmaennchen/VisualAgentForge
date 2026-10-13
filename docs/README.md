@@ -35,6 +35,13 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- New tools `split_text` and `merge_texts` (a text into numbered
+  paragraphs, lines or sentences, and back together); new template flow
+  **Arbeitszeugnis – redigieren**: section by section, one small call per
+  section with only its jobs, a word limit shared out by a short script.
+  *Arbeitszeugnis prüfen* runs it as a sub-flow instead of one call for the
+  whole text (whose thinking had filled gemma4:26b's context). Tasks
+  `zeugnis_gliedern` and `zeugnis_abschnitt` replace `zeugnis_redigieren`.
 - `zeugnis_leistung` no longer contradicts itself on "im Allgemeinen": its
   rule said 5, its table 4 (ver.di 4, other guidebooks 5); now 5, the
   cautious reading, and the table's grade-4 examples say "ausreichend".

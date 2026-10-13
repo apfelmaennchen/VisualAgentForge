@@ -1134,6 +1134,18 @@ review names sentences that still have another grade than the target
 - [ ] *Arbeitszeugnis prüfen* with a reference whose formula the model
       grades wrongly: the report shows the rule's grade and "Modell: Note …".
 
+## 23. Arbeitszeugnis: redaction section by section (2026-10-13; not tested yet)
+
+- [ ] *Arbeitszeugnis – redigieren* alone with a pasted Zwischenzeugnis and
+      *Auf Endzeugnis umstellen*: one call per section; heading, end date,
+      past tense; the closing anew in the grade; minutes in all?
+- [ ] The same text from a PDF (no blank lines): does the outline step
+      label the lines sensibly; is the merged text complete?
+- [ ] *Höchstens so viele Wörter* below the length: only the company
+      description (then the tasks) shortened; the grading untouched?
+- [ ] *Arbeitszeugnis prüfen* › Zeugnis anpassen with a tick: the sub-flow
+      runs; the last review shows the check as before.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

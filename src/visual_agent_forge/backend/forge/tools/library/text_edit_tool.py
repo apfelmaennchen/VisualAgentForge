@@ -205,3 +205,67 @@ def compare_texts(
     lines += [f"No longer in the text: {d['passage']!r} (closest: {d['closest']!r}, {d['similarity']:.0%} alike"
               + (", only word endings changed)" if d["only_endings"] else ")") for d in details]
     return "\n".join(lines)
+
+
+def _parts_of(text: str, by: str) -> tuple[list[str], str]:
+    if by == "sentence":
+        return _sentences(text), "sentence"
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text or "") if p.strip()]
+    # A PDF often has no blank lines: then each line is a part
+    if by == "line" or (by == "auto" and len(paragraphs) < 3):
+        return [line.strip() for line in (text or "").splitlines() if line.strip()], "line"
+    return paragraphs, "paragraph"
+
+
+@ollama_tool(
+    category=ToolCategory.DOCUMENTS,
+    name="split_text",
+    description=(
+        "Splits a text into numbered parts: paragraphs (blank lines), lines or sentences. 'auto' "
+        "takes paragraphs, or lines when the text has fewer than three paragraphs (text from a "
+        "PDF). A flow can then work on the parts one by one and put them together with merge_texts."
+    ),
+    data_note="{parts: [{nr, text, words}], by: paragraph|line|sentence, words}",
+)
+def split_text(
+    text: Annotated[str, Field(description="The text to split")],
+    by: Annotated[str, Field(description="'auto' (default), 'paragraph', 'line' or 'sentence'")] = "auto",
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
+    parts, used = _parts_of(text, by)
+    records = [{"nr": nr, "text": part, "words": len(part.split())} for nr, part in enumerate(parts, 1)]
+    if _json_output:
+        return {"parts": records, "by": used, "words": sum(r["words"] for r in records)}
+    return "\n".join(f"[{r['nr']}] {r['text']}" for r in records)
+
+
+@ollama_tool(
+    category=ToolCategory.DOCUMENTS,
+    name="merge_texts",
+    description=(
+        "Puts parts together into one text, e.g. the answers of a loop that revised a text part by "
+        "part. A model's lead-in line ending in ':' and code fences are removed from each part; an "
+        "empty part takes its place from 'fallbacks' (e.g. the original, for a part not revised)."
+    ),
+    data_note="{text, words, from_fallback: [nr of the parts taken from fallbacks]}",
+)
+def merge_texts(
+    parts: Annotated[list[Any], Field(description="The parts in order (text, or empty for none)")],
+    fallbacks: Annotated[
+        list[Any] | None, Field(description="Per part what to take when it is empty, e.g. the originals")
+    ] = None,
+    separator: Annotated[str, Field(description="Between parts (default: a blank line)")] = "\n\n",
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
+    texts, from_fallback = [], []
+    for nr, part in enumerate(parts or [], 1):
+        text = _without_lead_in(part) if isinstance(part, str) else ""
+        if not text and fallbacks and nr <= len(fallbacks) and fallbacks[nr - 1]:
+            text = str(fallbacks[nr - 1]).strip()
+            from_fallback.append(nr)
+        if text:
+            texts.append(text)
+    merged = separator.join(texts)
+    if _json_output:
+        return {"text": merged, "words": len(merged.split()), "from_fallback": from_fallback}
+    return merged

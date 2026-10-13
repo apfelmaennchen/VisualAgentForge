@@ -1,12 +1,12 @@
 # Tool reference
 
-**All 46 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 48 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
-- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`ocr_image_file`](#ocr_image_file)
+- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`ocr_image_file`](#ocr_image_file)
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
@@ -269,6 +269,29 @@ Compares two versions of a text: the sentences that changed (before and after), 
 | `after` | text | yes |  | The new version |
 | `keep` | list of text |  |  | Passages that must stay word for word (whitespace and quotation marks aside) |
 | `max_words` | integer |  |  | Highest word count allowed for 'after' |
+
+### `split_text`
+
+Splits a text into numbered parts: paragraphs (blank lines), lines or sentences. 'auto' takes paragraphs, or lines when the text has fewer than three paragraphs (text from a PDF). A flow can then work on the parts one by one and put them together with merge_texts.
+
+**Data in flows:** {parts: [{nr, text, words}], by: paragraph|line|sentence, words}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `text` | text | yes |  | The text to split |
+| `by` | text |  | `auto` | 'auto' (default), 'paragraph', 'line' or 'sentence' |
+
+### `merge_texts`
+
+Puts parts together into one text, e.g. the answers of a loop that revised a text part by part. A model's lead-in line ending in ':' and code fences are removed from each part; an empty part takes its place from 'fallbacks' (e.g. the original, for a part not revised).
+
+**Data in flows:** {text, words, from_fallback: [nr of the parts taken from fallbacks]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `parts` | list | yes |  | The parts in order (text, or empty for none) |
+| `fallbacks` | list |  |  | Per part what to take when it is empty, e.g. the originals |
+| `separator` | text |  | `  ` | Between parts (default: a blank line) |
 
 ### `ocr_image_file`
 
