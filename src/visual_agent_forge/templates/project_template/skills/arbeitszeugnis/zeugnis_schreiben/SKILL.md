@@ -39,6 +39,12 @@ einem Halbsatz Begründung.
   (z. B. "stets zu unserer vollen Zufriedenheit" → "zu unserer vollen
   Zufriedenheit"), klar und sachlich; keine Codesätze, keine Auslassungen
   als Signal, nichts Unwahres.
+- **Fehlende Bereiche** (z. B. Belastbarkeit, Führung, Verschwiegenheit)
+  nie selbst ausformulieren: eine Eigenschaft, die im Zeugnis nicht steht,
+  ist eine neue Tatsache. Nur als Lücke vorschlagen, z. B. "[… Satz zur
+  Verschwiegenheit, falls zutreffend …]"; ausfüllen kann ihn nur, wer die
+  Person kennt. Ausgenommen ist eine fehlende Schlussformel: sie bewertet
+  nichts und darf in der Zielnote geschrieben werden.
 
 ## Formulierungen je Note
 

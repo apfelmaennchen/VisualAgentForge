@@ -86,7 +86,7 @@ Die Sätze mit ihrer Note aus der Prüfung (1 = sehr gut) und was zu tun ist:
 - Schlussformel: fehlt → einen Satz in Note {{ zielnote }} vorschlagen
 {%- endif %}
 {%- if befunde.fehlende_bereiche %}
-- Es fehlt: {{ befunde.fehlende_bereiche | join(', ') }}
+- Es fehlt: {{ befunde.fehlende_bereiche | join(', ') }} → nur als Lücke `[…]` vorschlagen, nicht ausformulieren
 {%- endif %}
 {%- for b in befunde.warnsignale or [] %}
 - Warnsignal ({{ b.technik }}): „{{ b.zitat }}“ – {{ b.deutung }}
