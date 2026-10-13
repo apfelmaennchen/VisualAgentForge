@@ -124,14 +124,9 @@ steps:
   #    und entscheidest, ob umformuliert wird
   - id: durchsicht
     type: hitl
-    message: "Gesamtnote etwa **{{ steps.bewertung.get('gesamtnote', '–') }}** (Spanne {{ steps.bewertung.get('spanne', '–') }}). Sollen Sätze auf eine Zielnote gebracht werden (angehoben oder abgesenkt)?"
+    message: "Gesamtnote etwa **{{ steps.bewertung.get('gesamtnote', '–') }}** (Spanne {{ steps.bewertung.get('spanne', '–') }}). Zum Umformulieren (Sätze auf die Zielnote anheben oder absenken) die Felder ausfüllen und **Zeugnis anpassen** klicken; **Fertig** beendet den Lauf mit der Bewertung."
     show: "{{ steps.bewertung }}"
     form:
-      - name: weiter
-        type: choice
-        label: Weiter
-        options: [fertig, anpassen]
-        default: fertig
       - name: zielnote
         type: choice
         label: Zielnote
@@ -166,10 +161,14 @@ steps:
         label: Höchstens so viele Wörter
         required: false
         description: Zwei Seiten sind etwa 800 bis 900 Wörter
+      # Ein Knopf je Option: der Klick ist die Antwort und sendet ab
+      - name: weiter
+        type: buttons
+        options: [Zeugnis anpassen, Fertig]
 
   - id: umformulieren
     type: condition
-    condition: "steps.durchsicht.weiter == 'anpassen'"
+    condition: "steps.durchsicht.weiter == 'Zeugnis anpassen'"
     then:
       - id: angepasst
         type: agent
@@ -232,6 +231,9 @@ steps:
                 type: textarea
                 label: Zeugnisentwurf
                 default: "{{ steps.redigieren.text if steps.redigieren else steps.entwurf.text }}"
+              - name: weiter
+                type: buttons
+                options: [Entwurf übernehmen]
 ---
 
 # Arbeitszeugnis prüfen
@@ -249,12 +251,12 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `form` | Skill `zeugnis_form`: Zeugnisart, Mängel, unzulässige Inhalte |
 | `zweit` | Nur mit *Zweitmeinung*: ein Decision-Schritt (nimble) bewertet Gesamtformel, Verhalten und Schluss mit Wahrscheinlichkeiten, eine zweite Methode neben dem Agenten |
 | `bewertung` | Python, nur das Rechnen: Gesamtnote und Spanne (Gesamtformel und Verhalten doppelt gewichtet, die Schlussformel nicht), mit Zweitmeinung der Vergleich: eine Note oder mehr Abstand, oder Konfidenz unter 0,5, ist **unsicher**. Die Befunde reicht der Schritt unverändert durch |
-| `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; *anpassen* mit Zielnote (1-5) und freien Hinweisen |
+| `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; Knopf *Zeugnis anpassen* mit Zielnote (1-5) und freien Hinweisen, oder *Fertig* |
 | `angepasst` | Skill `zeugnis_schreiben`: Änderungen alter → neuer Wortlaut und Ergänzungen, in beide Richtungen. Ob ein Satz angehoben, abgesenkt oder belassen wird, legt die Task-Vorlage aus seiner Note fest, nicht das Modell |
 | `entwurf` | Nur mit *Vollständigen Entwurf erstellen*: das Tool `apply_text_edits` ersetzt jeden alten Wortlaut im Text (Zeilenumbrüche aus der PDF zählen nicht) und fügt Ergänzungen nach ihrem Satz ein; was es nicht findet, listet es auf |
 | `redigiert` | Nur wenn in der Durchsicht etwas angehakt ist (Endzeugnis, Rechtschreibung und Form, Wortzahl) oder Hinweise stehen (z. B. 'Unternehmensdarstellung straffen'): Skill `zeugnis_redaktion` überarbeitet den ganzen Entwurf; die bewertenden Formulierungen bekommt er als geschützt mit |
 | `pruefung` | Das Tool `compare_texts`: welche Sätze sich geändert haben (vorher/nachher), Wortzahl, und welche geschützte Formulierung nicht mehr wörtlich im Text steht, mit der ähnlichsten Stelle; eine Warnung nur, wenn sich mehr als Wortendungen (Zeitform) geändert hat |
-| `endfassung` | Der Entwurf (redigiert, wenn gewählt) in einem Textfeld zum Bearbeiten, darüber die Prüfung; dein Text ist das Ergebnis des Laufs |
+| `endfassung` | Der Entwurf (redigiert, wenn gewählt) in einem Textfeld zum Bearbeiten, darüber die Prüfung; *Entwurf übernehmen*: dein Text ist das Ergebnis des Laufs |
 
 Hilfe, keine Rechtsberatung. Die Notentabellen sind Erfahrungswerte.
 

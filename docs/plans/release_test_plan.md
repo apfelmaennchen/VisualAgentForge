@@ -146,7 +146,7 @@ makes sense, and the steps can be opened and read.
       messages of your own (clear, vague, another language).
 - [ ] **Arbeitszeugnis prüfen** (German references): a good and a weak
       reference, pasted and as PDF → a report with grades per section that
-      a person who knows references agrees with; *anpassen* brings the
+      a person who knows references agrees with; *Zeugnis anpassen* brings the
       sentences to a target grade, up or down, without inventing facts.
 - [ ] A run stopped with *Stop* in the middle → it ends as cancelled;
       *restart from a step* continues from there with the earlier results.

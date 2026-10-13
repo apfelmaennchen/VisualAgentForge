@@ -43,6 +43,9 @@ class FormFieldType(str, Enum):
     BOOL = "bool"
     CHOICE = "choice"
     LIST = "list"  # one item per line (or a JSON array); value: list of strings
+    # A choice shown as one button per option in a HITL form: the click is
+    # the answer and sends the form, so there is no separate Submit
+    BUTTONS = "buttons"
 
 
 class FormField(BaseModel):
@@ -53,7 +56,7 @@ class FormField(BaseModel):
     type: FormFieldType = FormFieldType.TEXT
     label: str | None = Field(default=None, description="Shown above the field (default: name)")
     options: list[str] = Field(
-        default_factory=list, description="Choices ('choice' fields only)"
+        default_factory=list, description="Choices ('choice' and 'buttons' fields only)"
     )
     default: Any = Field(
         default=None,
@@ -67,8 +70,8 @@ class FormField(BaseModel):
 
     @model_validator(mode="after")
     def validate_choice(self) -> FormField:
-        if self.type is FormFieldType.CHOICE and not self.options:
-            raise ValueError(f"Choice field '{self.name}' requires 'options'.")
+        if self.type in (FormFieldType.CHOICE, FormFieldType.BUTTONS) and not self.options:
+            raise ValueError(f"{self.type.value.capitalize()} field '{self.name}' requires 'options'.")
         return self
 
 
@@ -325,6 +328,9 @@ class FlowStep(BaseModel):
             names = [f.name for f in self.form or []]
             if len(names) != len(set(names)):
                 raise ValueError(f"HITL step '{self.id}' has duplicate form field names.")
+            if sum(f.type is FormFieldType.BUTTONS for f in self.form or []) > 1:
+                raise ValueError(f"HITL step '{self.id}' has more than one 'buttons' field; "
+                                 "one click answers the form.")
 
         elif self.type == StepType.TOOL:
             if not self.tool:
@@ -684,6 +690,11 @@ class FlowConfig(BaseModel):
         duplicates = sorted({n for n in names if names.count(n) > 1})
         if duplicates:
             raise ValueError(f"Flow inputs declared twice: {', '.join(duplicates)}.")
+        # The start form has its own Start button
+        buttons = [f.name for f in self.inputs if f.type is FormFieldType.BUTTONS]
+        if buttons:
+            raise ValueError(f"'buttons' is for review (hitl) forms; use 'choice' for the input(s) "
+                             f"{', '.join(buttons)}.")
         return self
 
     @model_validator(mode="after")
@@ -817,7 +828,7 @@ def validate_form_values(
             except (TypeError, ValueError):
                 raise ValueError(f"'{label}' must be a number.") from None
             result[field.name] = int(number) if number.is_integer() else number
-        elif field.type is FormFieldType.CHOICE:
+        elif field.type in (FormFieldType.CHOICE, FormFieldType.BUTTONS):
             if str(value) not in field.options:
                 raise ValueError(f"'{label}' must be one of: {', '.join(field.options)}.")
             result[field.name] = str(value)

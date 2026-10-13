@@ -23,6 +23,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     DECISION_TYPES,
     FIELD_HINTS,
     FORM_FIELD_TYPES,
+    HITL_FIELD_TYPES,
     criteria_text,
     new_question,
     parse_criteria,
@@ -594,14 +595,15 @@ class FlowEditor:
             "w-full items-center gap-1 p-1 bg-white border border-slate-200 rounded"
         ):
             self._text_field(field_path + ["name"], "Name", classes="w-28", on_blur_only=True)
+            types = FORM_FIELD_TYPES if flow_input else HITL_FIELD_TYPES
             ui.select(
-                FORM_FIELD_TYPES if kind in FORM_FIELD_TYPES else FORM_FIELD_TYPES + [kind],
+                types if kind in types else types + [kind],
                 value=kind,
                 label="Type",
                 on_change=lambda e, p=field_path: self._set_structural(p + ["type"], e.value),
             ).props("dense outlined options-dense").classes("w-28 text-xs")
             self._text_field(field_path + ["label"], "Label", classes="flex-1 min-w-[120px]")
-            if kind == "choice":
+            if kind in ("choice", "buttons"):
                 options = spec.get("options")
                 ui.input(
                     "Options (comma-separated)",

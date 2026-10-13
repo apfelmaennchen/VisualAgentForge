@@ -453,6 +453,22 @@ as inputs; defaults may be templates, e.g. `default: "{{ steps.draft }}"` to
 let the reviewer edit a draft. A `hitl` step without `form` is a simple
 *Continue* gate.
 
+A decision the reviewer makes with a click is a `buttons` field: each of
+its `options` becomes a button that sends the form, and the step's result
+holds the option clicked, so there is no separate *Submit* (the first
+option is the highlighted one). One `buttons` field per form; not for flow
+inputs, whose form has its own Start button.
+
+```yaml
+form:
+  - name: notes
+    type: textarea
+    required: false
+  - name: next
+    type: buttons
+    options: [Adjust, Done]          # condition: steps.review.next == 'Adjust'
+```
+
 `show` takes text or data. Data is shown readable, no formatting script
 needed: a list of short records as a table, records with longer texts
 (e.g. letter drafts) one after another, nested lists as tables inside them.

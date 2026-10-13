@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- Review steps: a form field of type `buttons` shows each option as a
+  button that sends the form (no separate *Submit*); see
+  [flows](concepts/flows.md#review-steps-hitl). *Arbeitszeugnis prüfen*
+  asks with *Zeugnis anpassen* / *Fertig* instead of a choice plus
+  *Submit*, and the draft at the end with *Entwurf übernehmen*.
 - New tools `apply_text_edits` (build changes old → new and insertions
   into a text word for word, tolerant of PDF line breaks and quotation
   marks, report what is not found) and `compare_texts` (changed sentences,

@@ -31,6 +31,8 @@ DECISION_FIELDS = {"choice": ["choice", "probability", "confidence"], "yes_no": 
 # ((2, "then", 0) = steps[2].then[0]); the backend check uses the same paths.
 BRANCHES = ("then", "else")
 FORM_FIELD_TYPES = ["text", "textarea", "number", "bool", "choice", "list"]
+# Only review (hitl) forms: one send button per option
+HITL_FIELD_TYPES = [*FORM_FIELD_TYPES, "buttons"]
 
 INPUT_KEYS = ("inputs", "task_inputs", "input_mapping")
 LOOP_TARGET_KEYS = ("over", "loop_over", "items")

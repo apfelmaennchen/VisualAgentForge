@@ -63,6 +63,24 @@ def test_hitl_answers_keep_their_rules():
     assert validate_answer(form, {"decision": "rework"}) == {"decision": "rework"}
 
 
+def test_buttons_answer_like_a_choice_and_only_in_review_forms():
+    """A 'buttons' field: one send button per option, so one per form and
+    none in the start form (it has its own Start button)."""
+    from visual_agent_forge.backend.services.flows.step_handlers.hitl_handler import validate_answer
+    from visual_agent_forge.schemas.flows import FlowConfig, FlowStep
+
+    form = [{"name": "note", "required": False}, {"name": "next", "type": "buttons", "options": ["Adjust", "Done"]}]
+    assert validate_answer(form, {"next": "Done"}) == {"note": None, "next": "Done"}
+    with pytest.raises(ValueError, match="must be one of: Adjust, Done"):
+        validate_answer(form, {"next": "Maybe"})
+    with pytest.raises(ValueError, match="requires 'options'"):
+        FormField(name="next", type="buttons")
+    with pytest.raises(ValueError, match="more than one 'buttons' field"):
+        FlowStep(id="review", type="hitl", message="Check", form=[form[1], {**form[1], "name": "other"}])
+    with pytest.raises(ValueError, match="use 'choice' for the input"):
+        FlowConfig(id="f", name="f", steps=[], inputs=[form[1]])
+
+
 # --- run start -------------------------------------------------------------------------
 
 FLOW_MD = """---

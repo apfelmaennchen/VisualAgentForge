@@ -553,7 +553,7 @@ class ZeugnisAgent(BaseStepHandler):
         return ZEUGNIS_ANSWERS[step.task_id]
 
 
-@pytest.mark.parametrize("decision", ["fertig", "anpassen"])
+@pytest.mark.parametrize("decision", ["Fertig", "Zeugnis anpassen"])
 def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision):
     flow = load(project, "arbeitszeugnis_pruefen")
     executor, agent = FlowExecutorService(), ZeugnisAgent()
@@ -589,7 +589,7 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
     review.result = answered(flow, {"weiter": decision, "zielnote": "3", "hinweise": "Schluss ohne Bedauern"})
     review.status = StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))
-    if decision == "anpassen":
+    if decision == "Zeugnis anpassen":
         # Code built the draft; it waits for the person to edit and take it
         assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
         draft = run.steps["umformulieren.then.mit_entwurf.then.entwurf"].result
@@ -636,7 +636,7 @@ def test_arbeitszeugnis_changes_without_a_draft(project):
                        inputs=validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True))
     asyncio.run(executor.execute(run, flow, project))
     review = run.steps["durchsicht"]
-    review.result = answered(flow, {"weiter": "anpassen", "zielnote": "3", "entwurf": False})
+    review.result = answered(flow, {"weiter": "Zeugnis anpassen", "zielnote": "3", "entwurf": False})
     review.status = StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))
     # No draft: the changes themselves are the result
@@ -734,7 +734,7 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
                        inputs=validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True))
     asyncio.run(executor.execute(run, flow, project))
     review = run.steps["durchsicht"]
-    review.result = answered(flow, {"weiter": "anpassen", "zielnote": "3", "endzeugnis": True,
+    review.result = answered(flow, {"weiter": "Zeugnis anpassen", "zielnote": "3", "endzeugnis": True,
                                     "austritt": "zum 30. September 2026 auf eigenen Wunsch",
                                     "korrektur": True, "max_woerter": 40})
     review.status = StepRunStatus.COMPLETED
@@ -786,7 +786,7 @@ def test_arbeitszeugnis_free_notes_alone_start_the_redaction(project):
                        inputs=validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True))
     asyncio.run(executor.execute(run, flow, project))
     review = run.steps["durchsicht"]
-    review.result = answered(flow, {"weiter": "anpassen", "zielnote": "2",
+    review.result = answered(flow, {"weiter": "Zeugnis anpassen", "zielnote": "2",
                                     "hinweise": "Unternehmensdarstellung auf zwei Sätze straffen"})
     review.status = StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))

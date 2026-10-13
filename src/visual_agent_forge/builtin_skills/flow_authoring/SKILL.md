@@ -60,12 +60,12 @@ steps:
     type: hitl
     message: "Reply to **{{ steps.draft.sender }}**: check it before it is sent."
     form:
-      - name: decision
-        type: choice
-        options: [send, discard]
       - name: body
         type: textarea
         default: "{{ steps.draft.body }}"   # the reviewer edits the draft
+      - name: decision
+        type: buttons              # review forms only: one button per option, the click sends
+        options: [send, discard]
   - id: route                      # condition: then / else branches
     type: condition
     condition: "steps.review.decision == 'send'"

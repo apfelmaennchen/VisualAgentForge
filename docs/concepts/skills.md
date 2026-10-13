@@ -116,7 +116,8 @@ twice, the closing formula not) and the comparison with the second
 opinion, and passes the findings on unchanged; you read them in a review
 step, shown as tables without any formatting code,
 and can have the sentences brought to a target grade (1-5) with notes of
-your own in a free-text field. That works for employees and employers
+your own in a free-text field (button *Zeugnis anpassen*; *Fertig* ends
+with the findings). That works for employees and employers
 alike: sentences below the target are lifted, sentences above it are
 lowered (plainly and truthfully, no code phrases), the rest stays. Which
 of the three a sentence gets, the task's template decides from its grade,

@@ -978,7 +978,7 @@ web). New projects have it; older ones copy it from the template.
       three questions; the review's *Zweitmeinung* table compares agent and
       decision. On a weak reference, where are they **unsicher**? Which
       one is right? Seconds for the decision step?
-- [ ] In the review choose *anpassen*, target grade 1 → old → new
+- [ ] In the review click *Zeugnis anpassen*, target grade 1 → old → new
       wording per sentence below it, `[…]` where facts are missing; the
       step's prompt lists each sentence with "anheben", "absenken" or
       "unverändert".
@@ -1018,7 +1018,7 @@ web). New projects have it; older ones copy it from the template.
 - [ ] The tools in the chat: give `default_max` a text and ask it to
       replace a sentence with `apply_text_edits`, then to compare two
       versions with `compare_texts`: sensible answers?
-- [ ] *fertig* → the run's result in the inspector shows the findings as
+- [ ] *Fertig* → the run's result in the inspector shows the findings as
       fields and tables (not JSON); download gives the JSON.
 - [ ] A weak reference (grade 3-4, no closing formula): named in the
       review as missing, closing shown as a signal, not counted.
@@ -1047,6 +1047,17 @@ web). New projects have it; older ones copy it from the template.
       folder is gone.
 
 ---
+
+## 20. Buttons in review forms (2026-10-13; not tested yet)
+
+- [ ] *Arbeitszeugnis prüfen*: the review shows *Zeugnis anpassen* and
+      *Fertig* as buttons below the fields, no *Submit*; a click answers
+      and the run goes on; with a required field empty the error shows and
+      the buttons work again.
+- [ ] The draft at the end: *Entwurf übernehmen* ends the run; the result
+      is the edited text.
+- [ ] Editor: a review field of type `buttons` takes options; flow inputs
+      do not offer the type.
 
 ## Worth writing down while testing
 
