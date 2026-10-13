@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- Test set, 65 guidebook sentences (motivation, expertise, behaviour,
+  wishes): the agent (zeugnis_pruefer) 69 % hits / 95 % within one grade,
+  the decision model 54 % / 88 %. The skills now name veiled praise as
+  grade 5 ("durchaus", "nicht zu kritisieren", knowledge "zeigen") and have
+  a ladder for wishes on their own.
 - New tools `split_text` and `merge_texts` (a text into numbered
   paragraphs, lines or sentences, and back together); new template flow
   **Arbeitszeugnis – redigieren**: section by section, one small call per

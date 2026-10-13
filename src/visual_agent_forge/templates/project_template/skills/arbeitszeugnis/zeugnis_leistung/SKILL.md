@@ -69,7 +69,8 @@ Quellen: u. a. ver.di, Püttjer & Schnierda; sie weichen in Einzelfällen um
 eine Note ab. Weitere Erfahrungswerte:
 - 4: "waren mit der Arbeit zufrieden", "vorschriftsmäßig", "ausreichend sorgfältig".
 - 5: "im Wesentlichen", "weitgehend", "unter Anleitung", "in der ihr/ihm
-  eigenen Weise", "kannte die Anforderungen".
+  eigenen Weise", "kannte die Anforderungen"; verdecktes Lob: "durchaus",
+  "nicht zu kritisieren / beanstanden", Wissen "zeigen" statt "einsetzen".
 - 6: "bemühte sich", "war bestrebt", "hatte Gelegenheit", "geschickt zu
   delegieren" (ohne Führungsrolle).
 

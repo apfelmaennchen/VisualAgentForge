@@ -61,6 +61,11 @@ selbst gekündigt, lohnt es sich, "auf eigenen Wunsch" zu verlangen.
 | 4 | Bedauern oder Wünsche ohne Dank: "wünschen für die Zukunft alles Gute" |
 | 5-6 | "viel **Glück**", "Erfolg **bei der Suche**", "alles Gute und **Gesundheit**" (Hinweis auf Fehlzeiten), "danken für das **Streben** nach einer gelungenen Leistung", oder gar keine Formel |
 
+**Zukunftswünsche allein** (eigener Satz): "alles Gute und **weiterhin viel**
+Erfolg" = 1 · "weiterhin Erfolg" = 2 · "alles Gute und Erfolg" = 3 · "für
+die Zukunft alles Gute" = 4 · "alles nur erdenklich Gute", "Erfolg bei den
+weiteren **Bemühungen**" = 5.
+
 - Ein sehr gutes Zeugnis enthält im Schluss **vier Punkte**:
   Beendigungsinitiative ("auf eigenen Wunsch"), Bedauern, Dank,
   Zukunftswünsche, je mit Steigerung ("bedauern sehr"). Fehlt einer, wirkt
