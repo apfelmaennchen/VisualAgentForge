@@ -20,7 +20,7 @@ aus dem Zusammenhang bewerten und als unsicher kennzeichnen.
 "stets/immer/jederzeit" und "vollste" (als Steigerung von "volle") sind je
 eine Steigerung, "volle" eine: **3 Steigerungen = 1, 2 = 2, 1 = 3, keine =
 4**; Einschränkungen ("im Großen und Ganzen", "größtenteils",
-"im Allgemeinen") = 5. Also auch "zu unserer vollsten Zufriedenheit" ohne
+"im Allgemeinen", manche lesen 4) = 5. Also auch "zu unserer vollsten Zufriedenheit" ohne
 "stets" = 2, "stets zu unserer Zufriedenheit" = 3.
 
 **Teilbereiche: eine Steigerung weniger = eine Note schlechter.** Die
@@ -57,12 +57,12 @@ Direkte Varianten: "Ihre/Seine Leistungen waren stets sehr gut / stets gut
 | Engagement, Motivation | **stets** mit **sehr viel** Engagement · **stets sehr hohe** Motivation · **außergewöhnliche** Eigeninitiative | **stets** mit **viel** Engagement · **stets hohe** Motivation · stets Eigeninitiative und **großes** Engagement | mit viel Engagement · hohe Motivation (ohne "stets") | mit Freude · verfügte über Eigeninitiative · war bereit, die Aufgaben zu übernehmen |
 | Fachwissen | **sehr gute** Fachkenntnisse, auch in angrenzenden Bereichen · **hervorragende, umfassende** Kenntnisse, **stets sehr sicher** eingesetzt | **gute** Kenntnisse, auch in angrenzenden Bereichen · **umfassende, fundierte** Kenntnisse, **stets sicher** eingesetzt | **wichtige / solide** Kenntnisse · umfassendes Wissen, eingesetzt (ohne "stets sicher") | besaß Fachkenntnisse · die **erforderlichen** Kenntnisse |
 | Weiterbildung | bildete sich **stets aus eigener Initiative** weiter | bildete sich **stets** weiter | bildete sich weiter | nahm an Schulungen teil |
-| Arbeitsweise | **stets sehr / äußerst** selbstständig, zuverlässig · **überaus** zuverlässige, **sehr** systematische Arbeitsweise | **sehr** selbstständig (ohne "stets") · **stets** selbstständig, sorgfältig · **stets** zuverlässige, systematische Arbeitsweise | selbstständig und zuverlässig | zufriedenstellend · nur "sorgfältig" · **im Allgemeinen** sorgfältig |
+| Arbeitsweise | **stets sehr / äußerst** selbstständig, zuverlässig · **überaus** zuverlässige, **sehr** systematische Arbeitsweise | **sehr** selbstständig (ohne "stets") · **stets** selbstständig, sorgfältig · **stets** zuverlässige, systematische Arbeitsweise | selbstständig und zuverlässig | zufriedenstellend · nur "sorgfältig" · **ausreichend** sorgfältig |
 | Belastbarkeit, Befähigung | auch bei **sehr hohem** Arbeitsanfall / unter **starker** Belastung **jederzeit** · **stets hoch** belastbar | auch bei **hohem** Arbeitsanfall / unter Belastung **jederzeit** · **stets** belastbar und **sehr** tüchtig | auch bei hohem Arbeitsanfall (ohne "jederzeit") · belastbar und tüchtig | arbeitete zuverlässig · den **üblichen** Belastungen gewachsen |
-| Zuverlässigkeit | war **stets äußerst** zuverlässig und pflichtbewusst | war **immer** zuverlässig | war zuverlässig | **im Allgemeinen** zuverlässig |
+| Zuverlässigkeit | war **stets äußerst** zuverlässig und pflichtbewusst | war **immer** zuverlässig | war zuverlässig | **ausreichend** zuverlässig |
 | Arbeitstempo | arbeitete **stets außergewöhnlich** schnell und zügig | **immer** schnell und zügig | arbeitete zügig | arbeitete **beständig** |
-| Verhandeln | **stets** überzeugende/r und versierte/r Verhandlungspartner/in | gewandte/r Verhandlungspartner/in | im Verhandeln **durchaus** geschickt | **im Allgemeinen** geschickt |
-| Arbeitserfolg, Qualität | **jederzeit weit überdurchschnittliche** Qualität · **stets sehr gute** Ergebnisse · **stets weit über** den Erwartungen | weit überdurchschnittlich (ohne "jederzeit") · **stets gute** Ergebnisse · **stets über** den Erwartungen | **überzeugende** Qualität · **stets befriedigend** · den Erwartungen entsprechend | stets **ausreichend** · zufriedenstellend · **im Allgemeinen** den Erwartungen entsprechend |
+| Verhandeln | **stets** überzeugende/r und versierte/r Verhandlungspartner/in | gewandte/r Verhandlungspartner/in | im Verhandeln **durchaus** geschickt | geschickt (ohne Steigerung) |
+| Arbeitserfolg, Qualität | **jederzeit weit überdurchschnittliche** Qualität · **stets sehr gute** Ergebnisse · **stets weit über** den Erwartungen | weit überdurchschnittlich (ohne "jederzeit") · **stets gute** Ergebnisse · **stets über** den Erwartungen | **überzeugende** Qualität · **stets befriedigend** · den Erwartungen entsprechend | stets **ausreichend** · zufriedenstellend · entsprach den Erwartungen (ohne "stets") |
 | Führung (nur Führungskräfte) | führte ihr/sein Team **stets** zielorientiert und motivierend zu **herausragenden** Leistungen; **jederzeit voll** anerkannt | **stets** zielorientiert, **gute** Leistungen, **voll** anerkannt | zielorientiert, gute Leistungen, anerkannt | erreichte die gesteckten Ziele |
 
 Quellen: u. a. ver.di, Püttjer & Schnierda; sie weichen in Einzelfällen um

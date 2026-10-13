@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- `zeugnis_leistung` no longer contradicts itself on "im Allgemeinen": its
+  rule said 5, its table 4 (ver.di 4, other guidebooks 5); now 5, the
+  cautious reading, and the table's grade-4 examples say "ausreichend".
+  Found by the test set: gemma4:12b graded the example sentence 5.
 - *Arbeitszeugnis prüfen* grades the overall formula by rule
   (`scripts/zeugnis_gesamtformel.py`: "stets", "vollste", restrictions)
   instead of trusting the model; the test set flow measures it as a third

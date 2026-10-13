@@ -65,7 +65,7 @@ Text auch wieder.
 | 1 | stets zu unserer vollsten Zufriedenheit | arbeitete stets äußerst sorgfältig und zuverlässig | stets sehr vorbildlich | bedauern sehr, danken für die stets ausgezeichnete Zusammenarbeit, wünschen weiterhin viel Erfolg und alles Gute |
 | 2 | stets zu unserer vollen Zufriedenheit | arbeitete stets sorgfältig und zuverlässig | stets einwandfrei | bedauern, danken für die gute Zusammenarbeit, wünschen weiterhin viel Erfolg |
 | 3 | zu unserer vollen Zufriedenheit | arbeitete sorgfältig und zuverlässig | einwandfrei | danken für die Zusammenarbeit, wünschen alles Gute |
-| 4 | zu unserer Zufriedenheit | arbeitete im Allgemeinen sorgfältig | gab zu keinen Beanstandungen Anlass | wünschen für die Zukunft alles Gute |
+| 4 | zu unserer Zufriedenheit | arbeitete ausreichend sorgfältig | gab zu keinen Beanstandungen Anlass | wünschen für die Zukunft alles Gute |
 | 5 | im Großen und Ganzen zu unserer Zufriedenheit | arbeitete weitgehend sorgfältig | insgesamt angemessen | wünschen viel Glück |
 
 ## Grenzen
