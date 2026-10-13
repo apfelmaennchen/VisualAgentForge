@@ -1120,6 +1120,16 @@ review names sentences that still have another grade than the target
 - [ ] Run a grade-1 reference to grade 2: are the named sentences really
       the ones left at grade 1? None named when every edit is there?
 
+## 22. Arbeitszeugnis: measuring with a test set (2026-10-13; not tested yet)
+
+- [ ] *Arbeitszeugnis – Testsatz messen* with the example file (16
+      sentences), decision only: seconds in all? Hits?
+- [ ] The same with *Auch den Agenten bewerten lassen*: minutes, hits;
+      which method is better per area?
+- [ ] A list of ~200 sentences from guidebooks (in `knowledge/`): hits per
+      method; which areas are weak (the table *je_bereich*); the list of
+      deviations as the to-do list for the skills and the decision criteria.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

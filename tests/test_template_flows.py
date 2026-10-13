@@ -714,14 +714,21 @@ def test_every_zeugnis_task_names_exactly_one_skill():
     rewrite step loading four)."""
     import re
 
+    import jinja2
+
     skills = {"arbeitszeugnis", "zeugnis_leistung", "zeugnis_verhalten", "zeugnis_warnsignale",
               "zeugnis_form", "zeugnis_schreiben", "zeugnis_redaktion"}
     tasks = sorted((settings.TEMPLATES_DIR / "tasks" / "arbeitszeugnis").glob("*.md"))
-    assert len(tasks) == 6
+    assert len(tasks) == 7
     for path in tasks:
-        body = path.read_text(encoding="utf-8").split("---", 2)[2]
-        named = {name for name in re.findall(r"`(\w+)`", body) if name in skills}
-        assert len(named) == 1, f"{path.name} names {sorted(named)}"
+        template = jinja2.Environment(undefined=jinja2.ChainableUndefined).from_string(path.read_text(encoding="utf-8").split("---", 2)[2])
+        # A task may pick its skill by an input: each choice names one
+        for bereich in ("Fachwissen", "Verhalten"):
+            body = template.render(bereich=bereich, zielnote="2", zeugnis="Text", geschuetzt=[],
+                                   befunde={"leistung": [], "verhalten": {"zitat": "x", "note": 2},
+                                            "schlussformel": {"zitat": "y", "note": 3}})
+            named = {name for name in re.findall(r"`(\w+)`", body) if name in skills}
+            assert len(named) == 1, f"{path.name} names {sorted(named)}"
 
 
 def test_arbeitszeugnis_redaction_is_checked_by_code(project):
@@ -798,3 +805,54 @@ def test_arbeitszeugnis_free_notes_alone_start_the_redaction(project):
     message = run.steps["umformulieren.then.mit_entwurf.then.endfassung"].request["message"]
     assert "**Noch nicht auf Note 2 gebracht, bitte von Hand anpassen:** „war einwandfrei“ (Note 3)." in message
     assert "vollen Zufriedenheit“" not in message
+
+
+class SatzDecision(BaseStepHandler):
+    """A stand-in for nimble that grades every sentence 2 (score 4 of 0-5)."""
+
+    def __init__(self) -> None:
+        self.states: list[str] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.states.append(step.state)
+        return {"note": {"score": 4.2, "level": "Note 2", "confidence": 0.7}}
+
+
+class SatzAgent(BaseStepHandler):
+    """A stand-in for the agent: grade 1 for 'sehr' or 'vollsten', else 3."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append(resolved_inputs)
+        satz = resolved_inputs["satz"]
+        return {"note": 1 if "sehr" in satz or "vollsten" in satz else 3, "grund": "Signalwörter"}
+
+
+@pytest.mark.parametrize("with_agent", [False, True])
+def test_zeugnis_testsatz_counts_hits_per_method(project, with_agent):
+    """The sample list (16 sentences with known grades) through both methods:
+    code counts hits, near misses and the sentences that differ."""
+    flow = load(project, "zeugnis_testsatz")
+    executor, decision, agent = FlowExecutorService(), SatzDecision(), SatzAgent()
+    executor.register_custom_handler(StepType.DECISION, decision)
+    executor.register_custom_handler(StepType.AGENT, agent)
+    inputs = validate_form_values(flow.inputs, {"agent": with_agent}, use_defaults=True)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+
+    assert len(decision.states) == 16
+    result = run.output
+    methods = {m["methode"]: m for m in result["methoden"]}
+    # Every sentence graded 2: the four grade-2 sentences are hits
+    assert methods["decision"] == {"methode": "decision", "saetze": 16, "treffer": "25%",
+                                   "hoechstens_eine_daneben": "75%", "zu_gut": 8, "zu_streng": 4}
+    assert ("agent" in methods) is with_agent and len(agent.calls) == (16 if with_agent else 0)
+    if with_agent:
+        assert agent.calls[0] == {"satz": "Sie erledigte die ihr übertragenen Aufgaben stets zu unserer vollsten "
+                                          "Zufriedenheit.", "bereich": "Gesamtformel"}
+    rows = {r["bereich"]: r for r in result["je_bereich"]}
+    assert rows["Gesamtformel"]["saetze"] == 5 and rows["Gesamtformel"]["decision"] == 1
+    assert result["abweichungen"][0]["soll"] == 1 and result["abweichungen"][0]["decision"] == 2

@@ -151,11 +151,23 @@ a confidence below 0.5, is marked **unsicher**, the place to look
 closely. Off by default, because it needs Ollama 0.35+ and the decision
 model.
 
+**Measuring it: Arbeitszeugnis – Testsatz messen** (`zeugnis_testsatz`)
+grades sentences whose grade a source fixed (a CSV in `knowledge/` with
+the columns `bereich;note;satz`), each with the decision model in a
+fraction of a second and, if ticked, with the agent as in the check (about
+30 s each), and counts per method and per area: hits, at most one grade
+off, too good, too strict, and the sentences that differ. The example file
+`knowledge/examples/zeugnis_testsatz.csv` has 16 sentences from the
+skills' tables; guidebooks with a few hundred graded sentences make a
+real test set (keep their lists in your project, they are their authors'
+work). So a change to a skill or to the decision criteria is measured,
+not guessed.
+
 The phrase tables are common practice, not a court's grading table, and
 the skills say so; it is help, not legal advice. References are personal
 data: with a local model they stay on your computer. Projects created
-before can copy the skills, the agent, the five `zeugnis_*` tasks and the
-flow from VAF's project template (`templates/project_template/`, each
+before can copy the skills, the agent, the `zeugnis_*` tasks and the
+flows from VAF's project template (`templates/project_template/`, each
 in its `arbeitszeugnis/` folder).
 
 In the agent inspector, the 🧩 button in the *Skills* field opens the

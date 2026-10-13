@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- New template flow **Arbeitszeugnis – Testsatz messen**: grades
+  sentences with a known grade (CSV `bereich;note;satz`) with the decision
+  model and, optionally, the agent, and counts hits per method and area;
+  see [skills](concepts/skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis).
+  New task `zeugnis_satz_bewerten`.
 - Arbeitszeugnis skills, with the grade ladders of Püttjer & Schnierda:
   partial grades go by "one intensifier less = one grade lower" against
   the ladder of the area (motivation, ability under load, expertise,
