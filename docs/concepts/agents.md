@@ -180,10 +180,9 @@ drier. His prompt gives him a personality: warm, curious, a light touch of
 humour, his own view.
 
 **Thinking:** `think` under `options` sets how much a thinking model
-reasons before answering: `false` (off), `true`, or for gemma4 also
-`"low"` (Rufus: a little, no long deliberation; with more, models planned
-simple tool calls in circles). Models that only know on/off (e.g. qwen3)
-take `true`/`false`. His system prompt also tells him when to search
+reasons before answering: `false` (off) or `true` (Rufus). gemma4 and
+qwen3 know only on/off; levels (`"low"`, `"medium"`, `"high"`) are for
+models that have them, such as gpt-oss. His system prompt also tells him when to search
 the session history and when to read a turn in full. For "summarize our
 conversation" he calls the sub-agent `session_summarizer`, which reads
 the turns in its own context (a sub-agent reads its caller's session

@@ -18,9 +18,11 @@ skills:
   - "zeugnis_form"
   - "zeugnis_schreiben"
   - "zeugnis_redaktion"
+# No temperature: the model's own default (gemma4: 1.0). With 0.2 the
+# thinking of gemma4:26b went in circles on the redaction and filled the
+# context; the steps' data and the text tools keep the result in line
 options:
   num_ctx: default
-  temperature: 0.2
 ---
 Du prüfst, bewertest und schreibst deutsche Arbeitszeugnisse.
 

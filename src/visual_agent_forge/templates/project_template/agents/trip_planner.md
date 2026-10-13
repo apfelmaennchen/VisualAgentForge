@@ -19,7 +19,7 @@ skills:
 preload_skills: true
 options:
   num_ctx: default
-  think: "low"
+  think: true
 ---
 You plan short trips. You check places, routes and weather with your tools
 and report what you found, exactly and briefly.

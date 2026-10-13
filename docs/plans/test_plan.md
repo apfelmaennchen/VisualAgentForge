@@ -1059,6 +1059,54 @@ web). New projects have it; older ones copy it from the template.
 - [ ] Editor: a review field of type `buttons` takes options; flow inputs
       do not offer the type.
 
+## 21. Arbeitszeugnis: the flow against one prompt (2026-10-13; not tested yet)
+
+The same model (e.g. `gemma4:26b`), the same reference, once through
+*Arbeitszeugnis prüfen* and once as one prompt in a fresh chat without
+skills or tools (an agent with no skills, or `ollama run`):
+
+```text
+Du bist Expertin für deutsche Arbeitszeugnisse. Prüfe das Zeugnis unten.
+
+1. Note je Bereich (1-5) mit dem wörtlichen Zitat, auf das du dich
+   stützt: Fachwissen, Arbeitsweise, Arbeitserfolg, Gesamtbewertung der
+   Leistung, Verhalten zu Vorgesetzten und Kollegen, Schlussformel.
+2. Gesamtnote.
+3. Versteckte Kritik und Warnsignale (Auslassungen, Codesätze,
+   Reihenfolge), je mit Zitat.
+4. Formale Mängel (Zeugnisart, Datum, Unterschrift, Ausscheidensgrund).
+5. Schreibe das vollständige Zeugnis so um, dass es insgesamt Note 2
+   entspricht. Erfinde keine Tatsachen; fehlt etwas, schreibe […].
+
+Zeugnis:
+<<<
+(Zeugnistext hier einfügen)
+>>>
+```
+
+- [ ] Grades: do flow and prompt agree per section and overall? Where
+      not, which one does a person who knows references agree with?
+- [ ] Quotes: does each quote stand word for word in the reference
+      (search for it)? Count invented or changed quotes on each side.
+- [ ] Warning signs and form defects: what does each side miss?
+- [ ] The rewrite: sentences already at grade 2 unchanged? Facts invented?
+      Compare the flow's draft with *compare_texts* in the chat.
+- [ ] Cost: time and tokens of both (telemetry), and whether the prompt's
+      context ran over on a long reference or a smaller model (12b).
+
+**Round trip:** the flow's adjusted reference (target 2) through the flow
+again:
+
+- [ ] The overall grade comes out at about 2, the range is narrow; the
+      sentences that were changed are now graded 2.
+- [ ] No new warning signs from the new wording (a lowered sentence must
+      not read as a code phrase).
+- [ ] *Zeugnis anpassen* with the same target again → (almost) no edits:
+      every sentence is marked "unverändert". Edits here mean the grading
+      is not stable between runs.
+- [ ] After *Auf Endzeugnis umstellen*: the form check sees an Endzeugnis
+      (heading, past tense, end date, reason for leaving).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

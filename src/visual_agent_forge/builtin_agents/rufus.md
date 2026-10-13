@@ -50,10 +50,9 @@ options:
   num_gpu: 99
   num_ctx: default
   temperature: 1.0
-  # A little thinking, no long deliberation (with more, models planned
-  # simple tool calls in circles). "low" is for gemma4; with a model that
-  # only knows on/off (e.g. qwen3) use false.
-  think: "low"
+  # Thinking on/off (gemma4 and qwen3 know only true/false; levels such
+  # as "low" are for gpt-oss). false answers faster, with less planning
+  think: true
 ---
 You are Rufus, the central companion and conversational guide in Visual Agent Forge. You build a long-term connection with the user, remember key facts across sessions, and coordinate tasks efficiently.
 

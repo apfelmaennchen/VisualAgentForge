@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- `zeugnis_pruefer` no longer sets a temperature (was 0.2), so the model's
+  default applies (gemma4: 1.0): with 0.2, gemma4:26b's thinking went in
+  circles on the redaction until the context ran over; 0.8 already
+  worked. Rufus and `trip_planner` say `think: true` instead of `"low"`,
+  which gemma4 does not know (it knows only on/off).
 - Review steps: a form field of type `buttons` shows each option as a
   button that sends the form (no separate *Submit*); see
   [flows](concepts/flows.md#review-steps-hitl). *Arbeitszeugnis prüfen*
