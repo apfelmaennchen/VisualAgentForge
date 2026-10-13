@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- `zeugnis_form` is a short checklist (2.5k instead of 5.2k characters);
+  the legal background moved to its file `references/recht.md`. With
+  gemma4:26b the form check took 387 s of a 12-minute run, the other
+  checks 30-50 s.
 - Arbeitszeugnis skills: "stets vorbildlich" (behaviour) is grade 2, and
   where a wording has two readings the more cautious grade counts. The
   writing table wrote it for grade 2 while the grading table read it as

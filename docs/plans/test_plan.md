@@ -1107,6 +1107,12 @@ again:
 - [ ] After *Auf Endzeugnis umstellen*: the form check sees an Endzeugnis
       (heading, past tense, end date, reason for leaving).
 
+**Duration** (2026-10-13): the step `form` of *Arbeitszeugnis prüfen*
+with gemma4:26b, before the checklist 387 s →
+
+- [ ] now: seconds? Same findings (kind of reference, defects, check on
+      the original)?
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

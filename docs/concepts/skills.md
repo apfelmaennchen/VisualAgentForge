@@ -98,7 +98,7 @@ about 1,000-1,500 tokens each, loaded one at a time:
 | `zeugnis_leistung` | Performance: overall formula, willingness, knowledge, working style, results, leadership; phrases per grade |
 | `zeugnis_verhalten` | Behaviour, reason for leaving, closing formula |
 | `zeugnis_warnsignale` | Hidden criticism: omissions, weakening words, code phrases, each with how sure the reading is |
-| `zeugnis_form` | Kind of reference, structure, form (paper or electronic with consent), legal basics, what must not be in it |
+| `zeugnis_form` | A checklist: kind of reference, required parts, tense, what must not be in it, what to check on the original; the legal basics (claims, deadlines, paper or electronic with consent) in `references/recht.md` |
 | `zeugnis_redaktion` | Revising the whole text without touching the grades: to an Endzeugnis, spelling and form, a word limit, free notes (e.g. tighten the company description) |
 | `zeugnis_schreiben` | Writing at a target grade, or bringing sentences to one in either direction, with a complete example (`references/beispiel.md`) |
 

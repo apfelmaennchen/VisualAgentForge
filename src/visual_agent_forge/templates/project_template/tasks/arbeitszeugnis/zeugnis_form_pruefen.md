@@ -28,8 +28,10 @@ output_schema:
       description: Was der Text nicht zeigt (Briefkopf, Unterschrift)
   required: [zeugnisart, maengel, unzulaessig, am_original_pruefen]
 ---
-Lade den Skill `zeugnis_form` und prüfe damit **Aufbau, Form und Inhalt**
-dieses Arbeitszeugnisses.
+Lade den Skill `zeugnis_form` und geh seine Checkliste (1-5) einmal
+durch: Zeugnisart, fehlende Teile, Form im Text, unzulässige Inhalte (nur
+wörtlich im Text Stehendes), was am Original zu prüfen ist. Je Punkt ein
+kurzer Befund; keine Rechtsfragen, keine weiteren Dateien laden.
 
 <zeugnis>
 {{ zeugnis }}

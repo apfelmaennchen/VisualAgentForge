@@ -19,7 +19,7 @@ mit wenig Kontext auskommt. Lade **einen** Skill pro Arbeitsschritt mit
 | Leistung bewerten (Gesamtformel, Engagement, Fachwissen, Arbeitsweise, Erfolg, Führung) | `zeugnis_leistung` |
 | Verhalten, Ausscheidensgrund, Schlussformel bewerten | `zeugnis_verhalten` |
 | Versteckte Kritik und Codesätze finden | `zeugnis_warnsignale` |
-| Aufbau, Form, Recht, unzulässige Inhalte prüfen | `zeugnis_form` |
+| Aufbau, Form, unzulässige Inhalte prüfen; Rechtsfragen (Anspruch, Fristen, elektronische Form) in seiner Datei `references/recht.md` | `zeugnis_form` |
 | Zeugnis schreiben oder Sätze auf eine Zielnote bringen | `zeugnis_schreiben` |
 
 Für eine gründliche Prüfung gibt es den Flow **Arbeitszeugnis prüfen**
