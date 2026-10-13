@@ -1129,6 +1129,10 @@ review names sentences that still have another grade than the target
 - [ ] A list of ~200 sentences from guidebooks (in `knowledge/`): hits per
       method; which areas are weak (the table *je_bereich*); the list of
       deviations as the to-do list for the skills and the decision criteria.
+      First run (decision only, 201 sentences): 59 % hits, 91 % within one.
+- [ ] *Nur diese Bereiche* = Gesamtformel: the column *code* 100 %?
+- [ ] *Arbeitszeugnis prüfen* with a reference whose formula the model
+      grades wrongly: the report shows the rule's grade and "Modell: Note …".
 
 ## Worth writing down while testing
 

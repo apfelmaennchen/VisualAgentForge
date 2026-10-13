@@ -107,8 +107,15 @@ steps:
               - "Note 2: Bedauern, Dank für gute Zusammenarbeit, Wünsche; Zwischenzeugnis: Dank für die bisherige gute Zusammenarbeit"
               - "Note 1: großes Bedauern, Dank für ausgezeichnete Zusammenarbeit, beste Wünsche; Zwischenzeugnis: Dank für die stets ausgezeichnete Arbeit, Freude auf die weitere Zusammenarbeit"
 
-  # 4. Code rechnet, was ein Modell nicht zuverlässig kann: die Gesamtnote
-  #    und den Vergleich mit der Zweitmeinung; die Befunde reicht er durch
+  # 4. Code rechnet, was ein Modell nicht zuverlässig kann: die Note der
+  #    Gesamtformel (ein fester Satz, scripts/zeugnis_gesamtformel.py), die
+  #    Gesamtnote und den Vergleich mit der Zweitmeinung
+  - id: formel
+    type: script
+    script: zeugnis_gesamtformel
+    execution_mode: python
+    inputs:
+      satz: "{{ ((steps.leistung.saetze | selectattr('bereich', 'equalto', 'Gesamtformel') | map(attribute='zitat') | list) + [''])[0] }}"
   - id: bewertung
     type: script
     script: bewertung
@@ -119,6 +126,7 @@ steps:
       warnsignale: "{{ steps.warnsignale }}"
       form: "{{ steps.form }}"
       zweitmeinung: "{{ steps.zweit }}"
+      formel_code: "{{ steps.formel }}"
 
   # 5. Du liest die Bewertung (die Durchsicht zeigt die Daten als Tabellen)
   #    und entscheidest, ob umformuliert wird
@@ -251,6 +259,7 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `warnsignale` | Skill `zeugnis_warnsignale`: versteckte Kritik mit Sicherheit |
 | `form` | Skill `zeugnis_form`: Zeugnisart, Mängel, unzulässige Inhalte |
 | `zweit` | Nur mit *Zweitmeinung*: ein Decision-Schritt (nimble) bewertet Gesamtformel, Verhalten und Schluss mit Wahrscheinlichkeiten, eine zweite Methode neben dem Agenten |
+| `formel` | Python (`scripts/zeugnis_gesamtformel.py`): die Note der Gesamtformel nach Regel ("stets", "vollste", Einschränkungen); weicht das Modell ab, gilt sie (im Testsatz 20 von 20, das Decision-Modell 9) |
 | `bewertung` | Python, nur das Rechnen: Gesamtnote und Spanne (Gesamtformel und Verhalten doppelt gewichtet, die Schlussformel nicht), mit Zweitmeinung der Vergleich: eine Note oder mehr Abstand, oder Konfidenz unter 0,5, ist **unsicher**. Die Befunde reicht der Schritt unverändert durch |
 | `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; Knopf *Zeugnis anpassen* mit Zielnote (1-5) und freien Hinweisen, oder *Fertig* |
 | `angepasst` | Skill `zeugnis_schreiben`: Änderungen alter → neuer Wortlaut und Ergänzungen, in beide Richtungen. Ob ein Satz angehoben, abgesenkt oder belassen wird, legt die Task-Vorlage aus seiner Note fest, nicht das Modell |
@@ -287,10 +296,14 @@ def _vergleich(abschnitt, agent, antwort):
             "ergebnis": "unsicher" if unsicher else "stimmt überein"}
 
 
-def bewertung(leistung, verhalten, warnsignale, form, zweitmeinung=None):
+def bewertung(leistung, verhalten, warnsignale, form, zweitmeinung=None, formel_code=None):
     saetze = leistung.get("saetze") or []
     v, s = verhalten.get("verhalten") or {}, verhalten.get("schluss") or {}
     formel = next((x for x in saetze if x.get("bereich") == "Gesamtformel"), {})
+    # Die Formel nach Regel; weicht das Modell ab, gilt der Code
+    if formel and isinstance(formel_code, dict) and _note(formel.get("note")) != formel_code["note"]:
+        formel["grund"] = f"Formel '{formel_code['formel']}' (Modell: Note {formel.get('note')})"
+        formel["note"] = formel_code["note"]
     # Gesamtformel und Verhalten zählen doppelt, die Schlussformel nicht
     noten = [(_note(x.get("note")), 2 if x is formel else 1) for x in saetze] + [(_note(v.get("note")), 2)]
     noten = [(n, g) for n, g in noten if n is not None]

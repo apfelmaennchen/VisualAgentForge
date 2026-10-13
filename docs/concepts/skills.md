@@ -161,7 +161,13 @@ off, too good, too strict, and the sentences that differ. The example file
 skills' tables; guidebooks with a few hundred graded sentences make a
 real test set (keep their lists in your project, they are their authors'
 work). So a change to a skill or to the decision criteria is measured,
-not guessed.
+not guessed. A first run over about 200 guidebook sentences: the decision
+model with one set of criteria for all areas hit 59 % exactly and 91 %
+within one grade, in seconds; it pulls grades towards the middle (1 read
+as 2, 4 and 5 as 3) and missed the overall formula most (9 of 20), a fixed
+phrase that the script `scripts/zeugnis_gesamtformel.py` reads by rule
+(20 of 20). *Arbeitszeugnis prüfen* takes the formula's grade from that
+script; where the model said otherwise, the reason shows it.
 
 The phrase tables are common practice, not a court's grading table, and
 the skills say so; it is help, not legal advice. References are personal

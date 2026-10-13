@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- *Arbeitszeugnis prüfen* grades the overall formula by rule
+  (`scripts/zeugnis_gesamtformel.py`: "stets", "vollste", restrictions)
+  instead of trusting the model; the test set flow measures it as a third
+  method and can be limited to areas. First measurement: decision model
+  59 % hits / 91 % within one grade, overall formula 9 of 20; by rule 20 of 20.
 - New template flow **Arbeitszeugnis – Testsatz messen**: grades
   sentences with a known grade (CSV `bereich;note;satz`) with the decision
   model and, optionally, the agent, and counts hits per method and area;

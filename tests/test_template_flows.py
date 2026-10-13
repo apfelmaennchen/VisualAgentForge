@@ -849,6 +849,9 @@ def test_zeugnis_testsatz_counts_hits_per_method(project, with_agent):
     # Every sentence graded 2: the four grade-2 sentences are hits
     assert methods["decision"] == {"methode": "decision", "saetze": 16, "treffer": "25%",
                                    "hoechstens_eine_daneben": "75%", "zu_gut": 8, "zu_streng": 4}
+    # The overall formula also by rule: the five formula sentences, all hits
+    assert methods["code"] == {"methode": "code", "saetze": 5, "treffer": "100%",
+                               "hoechstens_eine_daneben": "100%", "zu_gut": 0, "zu_streng": 0}
     assert ("agent" in methods) is with_agent and len(agent.calls) == (16 if with_agent else 0)
     if with_agent:
         assert agent.calls[0] == {"satz": "Sie erledigte die ihr übertragenen Aufgaben stets zu unserer vollsten "
@@ -856,3 +859,59 @@ def test_zeugnis_testsatz_counts_hits_per_method(project, with_agent):
     rows = {r["bereich"]: r for r in result["je_bereich"]}
     assert rows["Gesamtformel"]["saetze"] == 5 and rows["Gesamtformel"]["decision"] == 1
     assert result["abweichungen"][0]["soll"] == 1 and result["abweichungen"][0]["decision"] == 2
+
+
+def test_zeugnis_testsatz_takes_only_the_chosen_areas(project):
+    flow = load(project, "zeugnis_testsatz")
+    executor, decision = FlowExecutorService(), SatzDecision()
+    executor.register_custom_handler(StepType.DECISION, decision)
+    inputs = validate_form_values(flow.inputs, {"bereiche": "Verhalten"}, use_defaults=True)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert len(decision.states) == 4 and [r["bereich"] for r in run.output["je_bereich"]] == ["Verhalten"]
+    # No formula, no agent: only the decision column
+    assert [m["methode"] for m in run.output["methoden"]] == ["decision"]
+    assert set(run.output["je_bereich"][0]) == {"bereich", "saetze", "decision"}
+
+
+@pytest.mark.parametrize("satz, note", [
+    ("Sie erledigte die ihr übertragenen Aufgaben stets zu unserer vollsten Zufriedenheit.", 1),
+    ("Seine Leistungen fanden stets unsere vollste Zufriedenheit.", 1),
+    ("Er erledigte die Aufgaben zu unserer vollsten Zufriedenheit.", 2),
+    ("Sie bewältigte ihren Aufgabenbereich stets zu unserer vollen Zufriedenheit.", 2),
+    ("Er erledigte die ihm übertragenen Aufgaben zu unserer vollen Zufriedenheit.", 3),
+    ("Sie erledigte die Aufgaben stets zu unserer Zufriedenheit.", 3),
+    ("Ihre Leistungen fanden unsere Zufriedenheit.", 4),
+    ("Er erledigte die Aufgaben meist zu unserer Zufriedenheit.", 5),
+    ("Seinen Aufgabenbereich bewältigte er ordnungsgemäß.", 5),
+    ("Sie hat sich bemüht, die Aufgaben zu unserer Zufriedenheit zu erledigen.", 6),
+])
+def test_overall_formula_by_rule(satz, note):
+    import importlib.util
+
+    path = settings.TEMPLATES_DIR / "scripts" / "zeugnis_gesamtformel.py"
+    spec = importlib.util.spec_from_file_location("zeugnis_gesamtformel", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.zeugnis_gesamtformel(satz)["note"] == note
+    # No formula in the sentence: no grade, the model's stays
+    assert module.zeugnis_gesamtformel("Er setzte Mitarbeiter ordnungsgemäß ein.") is None
+
+
+def test_arbeitszeugnis_overall_formula_grade_comes_from_code(project, monkeypatch):
+    """The model calls 'stets zu unserer vollen Zufriedenheit' a 1: the rule
+    says 2, the report takes the 2 and says what the model said."""
+    answers = {**ZEUGNIS_ANSWERS, "zeugnis_leistung_pruefen": {
+        "saetze": [{"bereich": "Gesamtformel", "zitat": "stets zu unserer vollen Zufriedenheit", "note": 1,
+                    "grund": "vollste"}], "fehlend": [], "widersprueche": []}}
+    monkeypatch.setitem(globals(), "ZEUGNIS_ANSWERS", answers)
+    flow = load(project, "arbeitszeugnis_pruefen")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    formel = run.results["bewertung"]["leistung"][0]
+    assert formel["note"] == 2 and formel["grund"] == "Formel 'volle' (Modell: Note 1)"
