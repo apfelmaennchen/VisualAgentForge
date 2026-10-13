@@ -1113,6 +1113,13 @@ with gemma4:26b, before the checklist 387 s →
 - [ ] now: seconds? Same findings (kind of reference, defects, check on
       the original)?
 
+**Round trip check** (2026-10-13): after *Zeugnis anpassen*, the last
+review names sentences that still have another grade than the target
+(e.g. "stets zu unserer vollsten Zufriedenheit" without its edit).
+
+- [ ] Run a grade-1 reference to grade 2: are the named sentences really
+      the ones left at grade 1? None named when every edit is there?
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

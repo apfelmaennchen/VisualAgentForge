@@ -41,6 +41,16 @@ def test_a_comma_more_or_less_between_words_still_matches():
     assert missing["applied"] == 0 and missing["not_found"]
 
 
+def test_an_insertion_after_an_edited_sentence_follows_the_edit():
+    text = "Er arbeitete stets äußerst sorgfältig. Er war beliebt."
+    result = apply_text_edits(
+        text=text, edits=[{"old": "Er arbeitete stets äußerst sorgfältig.", "new": "Er arbeitete stets sorgfältig."}],
+        insertions=[{"after": "Er arbeitete stets äußerst sorgfältig.", "text": "Er war verschwiegen."}],
+        _json_output=True)
+    assert result["text"] == "Er arbeitete stets sorgfältig. Er war verschwiegen. Er war beliebt."
+    assert result["applied"] == 2 and not result["not_found"]
+
+
 def test_regex_characters_in_passages_are_literal():
     result = apply_text_edits(text="Preis (netto): 5 €. Rest.", edits=[{"old": "(netto): 5 €.", "new": "(brutto): 6 €."}],
                               _json_output=True)

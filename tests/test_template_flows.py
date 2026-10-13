@@ -793,3 +793,8 @@ def test_arbeitszeugnis_free_notes_alone_start_the_redaction(project):
     task, inputs = agent.calls[-1]
     assert task == "zeugnis_redigieren" and inputs["hinweise"] == "Unternehmensdarstellung auf zwei Sätze straffen"
     assert not inputs["endzeugnis"] and not inputs["korrektur"]
+    # Behaviour (grade 3) had no edit: the last review names it, the
+    # overall formula (already grade 2) not
+    message = run.steps["umformulieren.then.mit_entwurf.then.endfassung"].request["message"]
+    assert "**Noch nicht auf Note 2 gebracht, bitte von Hand anpassen:** „war einwandfrei“ (Note 3)." in message
+    assert "vollen Zufriedenheit“" not in message

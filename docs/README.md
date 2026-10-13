@@ -39,6 +39,10 @@ Newest first. Details are in the pages above and in the git log.
   colon between two words differs (a model copying a sentence adds or
   drops one); the words must still match. In a round trip two of the
   adjusted sentences of *Arbeitszeugnis prüfen* were still the originals.
+  An insertion after a sentence an edit replaced goes after the new
+  wording. The flow's last review names graded sentences that are still
+  in the draft but not at the target grade (the model left out their
+  edit), so they can be fixed by hand.
 - `zeugnis_form` is a short checklist (2.5k instead of 5.2k characters);
   the legal background moved to its file `references/recht.md`. With
   gemma4:26b the form check took 387 s of a 12-minute run, the other

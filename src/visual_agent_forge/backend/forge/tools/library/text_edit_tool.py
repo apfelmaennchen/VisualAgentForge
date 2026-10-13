@@ -100,8 +100,8 @@ def _without_lead_in(text: str) -> str:
     description=(
         "Builds changes into a text word for word: replaces each 'old' passage with its 'new' "
         "one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at "
-        "the end). Whitespace, line breaks, quotation marks and commas between words do not "
-        "need to match exactly. "
+        "the end; a passage an edit replaced: after its new wording). Whitespace, line breaks, "
+        "quotation marks and commas between words do not need to match exactly. "
         "Returns the changed text and lists what was not found; the rest of the text stays as it was."
     ),
     data_note="{text, applied, not_found: [{kind: edit|insertion, find, new}]}",
@@ -119,17 +119,23 @@ def apply_text_edits(
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
     result, applied, not_found = text or "", 0, []
+    done: list[tuple[str, str]] = []
     for edit in edits or []:
         match = _find(result, edit.get("old"))
         if match:
             result = result[:match.start()] + str(edit.get("new") or "") + result[match.end():]
             applied += 1
+            done.append((str(edit.get("old") or ""), str(edit.get("new") or "")))
         else:
             not_found.append({"kind": "edit", "find": edit.get("old") or "", "new": edit.get("new") or ""})
     for insertion in insertions or []:
         new = str(insertion.get("text") or "")
         after = insertion.get("after") or ""
         match = _find(result, after) if after.strip() else None
+        if not match and after.strip():
+            # Anchored on a passage an edit above replaced: after its new wording
+            moved = next((n for o, n in done if _find(o, after) or _find(after, o)), None)
+            match = _find(result, moved) if moved else None
         if match:
             result = result[:match.end()] + " " + new + result[match.end():]
             applied += 1

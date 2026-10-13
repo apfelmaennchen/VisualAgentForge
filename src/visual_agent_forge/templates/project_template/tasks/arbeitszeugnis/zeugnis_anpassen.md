@@ -55,8 +55,11 @@ aus dem Zeugnis kopiert** (`old`; ein Programm sucht ihn im Text und
 ersetzt ihn), der neue Wortlaut (`new`) und ein Halbsatz, warum (`reason`).
 Fehlt etwas ganz (z. B. die Schlussformel), eine Ergänzung (`insertions`):
 der neue Satz in der Zielnote (`text`) und der Satz, nach dem er stehen
-soll (`after`). Erfinde keine Tatsachen: wo eine bessere Note
-konkrete Leistungen braucht, markiere `[…]`.
+soll (`after`, wörtlich wie im Zeugnis unten, nicht in deiner neuen
+Fassung). Erfinde keine Tatsachen: wo eine bessere Note
+konkrete Leistungen braucht, markiere `[…]`. Jeder Satz mit "anheben"
+oder "absenken" in der Liste unten braucht eine Änderung; geh die Liste
+am Ende noch einmal durch.
 {%- if hinweise %}
 
 Hinweise der Person, die das Zeugnis bearbeitet (sie gehen vor, solange sie
