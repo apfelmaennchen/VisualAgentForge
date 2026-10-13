@@ -25,6 +25,15 @@ eine Steigerung, "volle" eine: **3 Steigerungen = 1, 2 = 2, 1 = 3, keine =
 "im Allgemeinen") = 5. Also auch "zu unserer vollsten Zufriedenheit" ohne
 "stets" = 2, "stets zu unserer Zufriedenheit" = 3.
 
+**Teilbereiche** (Engagement, Fachwissen, Arbeitsweise, Belastbarkeit,
+Arbeitserfolg …): "stets/immer/jederzeit" **und** eine Steigerung des Lobs
+("sehr", "äußerst", "hervorragend", "außergewöhnlich", "herausragend",
+"überdurchschnittlich", "starke Belastung") = 1; nur eines von beiden = 2
+("stets gute Ergebnisse", "auch unter schwierigen Umständen stets
+erreicht", "sehr fundiertes Fachwissen"); keines = 3. Steht der Wortlaut
+in der Tabelle "Teilbereiche", gilt die Tabelle. Hat ein Wortlaut
+zwei Lesarten, gilt die **vorsichtigere** Note; die andere im Grund nennen.
+
 ## Gesamtbewertung (Zufriedenheitsformel): der wichtigste Satz
 
 | Note | Formulierung |

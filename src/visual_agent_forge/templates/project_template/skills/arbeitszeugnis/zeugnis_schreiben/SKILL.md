@@ -44,6 +44,11 @@ einem Halbsatz Begründung.
 
 Signalwörter tragen die Note: je Stufe besser kommt "stets/jederzeit",
 "vollste", "sehr", "äußerst" hinzu, je Stufe schlechter fällt eines weg.
+In Teilbereichen (Engagement, Fachwissen, Belastbarkeit, Arbeitserfolg …)
+heißt das: Note 1 = "stets" **und** eine Steigerung ("sehr", "äußerst",
+"hervorragend", "herausragend"); **Note 2 = nur eines davon** ("stets gute
+Arbeitsergebnisse", nicht "stets sehr gute"); Note 3 = keines. So liest
+die Prüfung den Text auch wieder.
 
 | Note | Gesamtformel | Teilbereiche (Beispiel Arbeitsweise) | Verhalten | Schluss |
 |---|---|---|---|---|

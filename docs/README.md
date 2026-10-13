@@ -39,7 +39,10 @@ Newest first. Details are in the pages above and in the git log.
   where a wording has two readings the more cautious grade counts. The
   writing table wrote it for grade 2 while the grading table read it as
   1-2, so a reference adjusted to grade 2 came back with behaviour 1 on a
-  second run (the second opinion marked it *unsicher*).
+  second run (the second opinion marked it *unsicher*). Partial grades
+  (engagement, expertise, results …) follow one rule in grading and
+  writing: "stets" and an intensifier ("sehr", "äußerst") = 1, one of
+  them = 2, none = 3.
 - `zeugnis_pruefer` no longer sets a temperature (was 0.2), so the model's
   default applies (gemma4: 1.0): with 0.2, gemma4:26b's thinking went in
   circles on the redaction until the context ran over; 0.8 already
