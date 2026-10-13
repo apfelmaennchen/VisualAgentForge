@@ -647,3 +647,19 @@ def test_arbeitszeugnis_without_second_opinion_runs_no_decision(project):
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
     assert decision.calls == [] and "zweitmeinung" not in run.results["bewertung"]
+
+
+def test_every_zeugnis_task_names_exactly_one_skill():
+    """Each step of the flow loads one small skill: a task that sends the
+    model to several skills fills a local model's context (seen with the
+    rewrite step loading four)."""
+    import re
+
+    skills = {"arbeitszeugnis", "zeugnis_leistung", "zeugnis_verhalten", "zeugnis_warnsignale",
+              "zeugnis_form", "zeugnis_schreiben"}
+    tasks = sorted((settings.TEMPLATES_DIR / "tasks" / "arbeitszeugnis").glob("*.md"))
+    assert len(tasks) == 5
+    for path in tasks:
+        body = path.read_text(encoding="utf-8").split("---", 2)[2]
+        named = {name for name in re.findall(r"`(\w+)`", body) if name in skills}
+        assert len(named) == 1, f"{path.name} names {sorted(named)}"

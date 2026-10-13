@@ -16,9 +16,8 @@ tags: [hr, arbeitszeugnis]
    Zeitraum, Position und Abteilung, Hauptaufgaben (mit Zahlen: Team,
    Budget, Projekte), besondere Erfolge, Weiterbildungen, Führung,
    Ausscheidensgrund, Zielnote, End- oder Zwischenzeugnis.
-2. Für die Formulierungen den Skill `zeugnis_leistung` (Leistung) und
-   `zeugnis_verhalten` (Verhalten, Schluss) laden, für den Aufbau
-   `zeugnis_form`. Das vollständige Beispiel: `load_skill_resource`
+2. Die Formulierungen je Note stehen unten. Für einen ganzen Entwurf
+   zusätzlich das vollständige Beispiel: `load_skill_resource`
    (skill_name `zeugnis_schreiben`, resource_path `references/beispiel.md`).
 3. Alle Abschnitte auf **dieselbe** Zielnote schreiben; Endzeugnis in der
    Vergangenheit, Zwischenzeugnis im Präsens.
@@ -36,10 +35,23 @@ Je geändertem Satz: **alter Wortlaut → neuer Wortlaut (Zielnote)**, mit
 einem Halbsatz Begründung.
 
 - Anheben: nur mit Tatsachen, die die bessere Note tragen; fehlen sie, `[…]`.
-- Absenken: mit der üblichen Formulierung der Zielnote aus
-  `zeugnis_leistung` / `zeugnis_verhalten` (z. B. "stets zu unserer vollen
-  Zufriedenheit" → "zu unserer vollen Zufriedenheit"), klar und sachlich;
-  keine Codesätze, keine Auslassungen als Signal, nichts Unwahres.
+- Absenken: mit der üblichen Formulierung der Zielnote aus der Tabelle
+  (z. B. "stets zu unserer vollen Zufriedenheit" → "zu unserer vollen
+  Zufriedenheit"), klar und sachlich; keine Codesätze, keine Auslassungen
+  als Signal, nichts Unwahres.
+
+## Formulierungen je Note
+
+Signalwörter tragen die Note: je Stufe besser kommt "stets/jederzeit",
+"vollste", "sehr", "äußerst" hinzu, je Stufe schlechter fällt eines weg.
+
+| Note | Gesamtformel | Teilbereiche (Beispiel Arbeitsweise) | Verhalten | Schluss |
+|---|---|---|---|---|
+| 1 | stets zu unserer vollsten Zufriedenheit | arbeitete stets äußerst sorgfältig und zuverlässig | stets sehr vorbildlich | bedauern sehr, danken für die stets ausgezeichnete Zusammenarbeit, wünschen weiterhin viel Erfolg und alles Gute |
+| 2 | stets zu unserer vollen Zufriedenheit | arbeitete stets sorgfältig und zuverlässig | stets vorbildlich / stets einwandfrei | bedauern, danken für die gute Zusammenarbeit, wünschen weiterhin viel Erfolg |
+| 3 | zu unserer vollen Zufriedenheit | arbeitete sorgfältig und zuverlässig | einwandfrei | danken für die Zusammenarbeit, wünschen alles Gute |
+| 4 | zu unserer Zufriedenheit | arbeitete im Allgemeinen sorgfältig | gab zu keinen Beanstandungen Anlass | wünschen für die Zukunft alles Gute |
+| 5 | im Großen und Ganzen zu unserer Zufriedenheit | arbeitete weitgehend sorgfältig | insgesamt angemessen | wünschen viel Glück |
 
 ## Grenzen
 

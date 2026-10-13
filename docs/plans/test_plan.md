@@ -987,6 +987,8 @@ web). New projects have it; older ones copy it from the template.
       code phrases; the answer does not speak of "heben".
 - [ ] A note in *Hinweise (frei)* ("Führung eines Teams von 8 ergänzen"):
       the result follows it.
+- [ ] The `angepasst` step loads only `zeugnis_schreiben` (one tool call
+      in its steps); its context stays far below the limit (telemetry).
 - [ ] *fertig* → the run's result in the inspector shows the findings as
       fields and tables (not JSON); download gives the JSON.
 - [ ] A weak reference (grade 3-4, no closing formula): named in the

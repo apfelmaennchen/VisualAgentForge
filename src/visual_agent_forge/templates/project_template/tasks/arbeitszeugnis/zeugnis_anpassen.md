@@ -13,8 +13,8 @@ Arbeitszeugnisses auf die **Zielnote {{ zielnote }}**. Das gilt in beide
 Richtungen: ein Satz mit schlechterer Note wird angehoben, ein Satz mit
 besserer Note wird sachlich und wahrheitsgemäß abgesenkt. Was die Liste
 unten bei jedem Satz sagt, gilt; Sätze mit "unverändert" bleiben, wie sie
-sind. Für die Formulierungen der Zielnote lade danach `zeugnis_leistung`
-bzw. `zeugnis_verhalten`.
+sind. Die Formulierungen je Note stehen in `zeugnis_schreiben`; lade keinen
+weiteren Skill.
 
 Je geänderter Satz: **alter Wortlaut → neuer Wortlaut**, darunter ein
 Halbsatz, warum. Fehlt etwas ganz (z. B. die Schlussformel), schlage einen
