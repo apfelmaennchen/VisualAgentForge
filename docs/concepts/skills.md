@@ -122,7 +122,7 @@ lowered (plainly and truthfully, no code phrases), the rest stays. Which
 of the three a sentence gets, the task's template decides from its grade,
 not the model. The changes come back as data (old → new wording, and new
 sentences with the one they follow); with *Vollständigen Entwurf
-erstellen* (on by default) a script builds them into the reference word
+erstellen* (on by default) the tool `apply_text_edits` builds them into the reference word
 for word (line breaks from a PDF do not matter, no model touches the other
 sentences), lists what it could not find, and shows the draft in a text
 field: what you take over is the run's result.
@@ -133,7 +133,7 @@ description, fixing spelling and form, keeping to a word limit such as two
 pages, about 800-900 words) you tick in the review. Only then the agent
 revises the whole draft with `zeugnis_redaktion`; the grading wordings
 (the new ones and the graded quotes left as they were) go along as
-protected. A script then shows every changed sentence before and after,
+protected. The tool `compare_texts` then shows every changed sentence before and after,
 counts the words and warns when a protected wording is no longer in the
 text word for word ("Bewertung verändert?"; with an Endzeugnis that can be
 just the tense). It is the one step where a model rewrites the whole text,

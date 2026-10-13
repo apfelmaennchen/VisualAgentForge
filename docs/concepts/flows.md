@@ -249,6 +249,14 @@ the same every time, no tokens. The inputs are the tool's arguments.
 A tool step fetches with VAF's means (knowledge, mail, tables, the web); a
 script step computes with the result (`inputs: "{{ steps.outline }}"`).
 
+Two tools do what flows that change a text otherwise need a script for:
+`apply_text_edits` builds a model's suggested changes (old → new, new
+passages after a given one) into the text word for word, tolerant of line
+breaks from a PDF and of quotation marks, and lists what it did not find;
+`compare_texts` shows which sentences a model's revision changed, counts
+words and names passages that should have stayed. *Arbeitszeugnis prüfen*
+uses both: no model rewrites what it was not asked to.
+
 ### Sub-flows (`flow`)
 
 A `flow` step runs another flow of the project with its own steps, in the

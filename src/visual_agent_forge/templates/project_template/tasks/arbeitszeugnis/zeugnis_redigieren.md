@@ -32,7 +32,8 @@ nach diesen Aufträgen, und nur nach ihnen:
 
 Diese bewertenden Formulierungen bleiben wörtlich stehen (beim Endzeugnis
 nur die Zeitform anpassen):
-{% for satz in geschuetzt %}
+{%- set im_text = zeugnis.split() | join(' ') %}
+{% for satz in geschuetzt if satz and (satz.split() | join(' ')) in im_text %}
 - „{{ satz }}“
 {%- endfor %}
 

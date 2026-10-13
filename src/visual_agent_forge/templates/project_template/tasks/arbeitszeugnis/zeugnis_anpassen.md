@@ -10,37 +10,37 @@ output_format: json
 output_schema:
   type: object
   properties:
-    aenderungen:
+    edits:
       type: array
       description: Je geänderter Satz eine Änderung
       items:
         type: object
         properties:
-          alt:
+          old:
             type: string
             description: "Der alte Wortlaut, wörtlich und vollständig aus dem Zeugnis kopiert"
-          neu:
+          new:
             type: string
             description: Der neue Wortlaut in der Zielnote
-          grund:
+          reason:
             type: string
             description: Ein Halbsatz, warum
-        required: [alt, neu, grund]
-    ergaenzungen:
+        required: [old, new, reason]
+    insertions:
       type: array
       description: Sätze, die es noch nicht gibt (z. B. eine fehlende Schlussformel)
       items:
         type: object
         properties:
-          nach:
+          after:
             type: string
             description: "Der Satz des Zeugnisses, nach dem der neue Satz steht, wörtlich; leer: ans Ende"
           text:
             type: string
-          grund:
+          reason:
             type: string
-        required: [nach, text, grund]
-  required: [aenderungen, ergaenzungen]
+        required: [after, text, reason]
+  required: [edits, insertions]
 ---
 Lade den Skill `zeugnis_schreiben` und bringe die Sätze dieses
 Arbeitszeugnisses auf die **Zielnote {{ zielnote }}**. Das gilt in beide
@@ -50,11 +50,12 @@ unten bei jedem Satz sagt, gilt; Sätze mit "unverändert" bleiben, wie sie
 sind. Die Formulierungen je Note stehen in `zeugnis_schreiben`; lade keinen
 weiteren Skill.
 
-Je geänderter Satz eine Änderung: der alte Wortlaut **wörtlich aus dem
-Zeugnis kopiert** (ein Programm sucht ihn im Text und ersetzt ihn), der
-neue Wortlaut und ein Halbsatz, warum. Fehlt etwas ganz (z. B. die
-Schlussformel), eine Ergänzung: der neue Satz in der Zielnote und der Satz,
-nach dem er stehen soll. Erfinde keine Tatsachen: wo eine bessere Note
+Je geänderter Satz eine Änderung (`edits`): der alte Wortlaut **wörtlich
+aus dem Zeugnis kopiert** (`old`; ein Programm sucht ihn im Text und
+ersetzt ihn), der neue Wortlaut (`new`) und ein Halbsatz, warum (`reason`).
+Fehlt etwas ganz (z. B. die Schlussformel), eine Ergänzung (`insertions`):
+der neue Satz in der Zielnote (`text`) und der Satz, nach dem er stehen
+soll (`after`). Erfinde keine Tatsachen: wo eine bessere Note
 konkrete Leistungen braucht, markiere `[…]`.
 {%- if hinweise %}
 

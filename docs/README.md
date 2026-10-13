@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- New tools `apply_text_edits` (build changes old → new and insertions
+  into a text word for word, tolerant of PDF line breaks and quotation
+  marks, report what is not found) and `compare_texts` (changed sentences,
+  word counts, passages that must stay); see [tools](reference/tools.md).
+  *Arbeitszeugnis prüfen* uses them instead of its own Python, which is
+  down from about 100 lines to 40.
 - *Arbeitszeugnis prüfen*: the review has a free-text field *Hinweise*,
   and *anpassen* brings sentences to a target grade 1-5 in either
   direction (for employees and employers): the task `zeugnis_anpassen`

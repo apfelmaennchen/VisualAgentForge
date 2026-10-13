@@ -1,0 +1,50 @@
+"""apply_text_edits and compare_texts: changes built in word for word,
+tolerant of the line breaks and quotation marks a PDF and a model bring,
+and nothing guessed."""
+
+from visual_agent_forge.backend.forge.tools.library.text_edit_tool import apply_text_edits, compare_texts
+
+TEXT = ('Frau Beispiel arbeitete „stets sorgfältig“ und\nzuverlässig. '
+        "Ihr Verhalten war einwandfrei.\n\nHamburg, 30. September 2026")
+
+
+def test_edits_match_across_line_breaks_and_quotation_marks():
+    result = apply_text_edits(text=TEXT, edits=[
+        {"old": 'Frau Beispiel arbeitete "stets sorgfältig" und zuverlässig.', "new": "Frau Beispiel arbeitete sorgfältig."},
+        {"old": "Diesen Satz gibt es nicht.", "new": "Neu."},
+    ], insertions=[
+        {"after": "Ihr Verhalten war einwandfrei.", "text": "Wir danken ihr."},
+        {"after": "", "text": "Anlage: Zeugnis"},
+        {"after": "Fehlt auch.", "text": "x"},
+    ], _json_output=True)
+    assert result["text"] == ("Frau Beispiel arbeitete sorgfältig. Ihr Verhalten war einwandfrei. Wir danken ihr."
+                              "\n\nHamburg, 30. September 2026\n\nAnlage: Zeugnis")
+    assert result["applied"] == 3
+    assert result["not_found"] == [
+        {"kind": "edit", "find": "Diesen Satz gibt es nicht.", "new": "Neu."},
+        {"kind": "insertion", "find": "Fehlt auch.", "new": "x"}]
+    # For a model: a summary, then the text
+    text = apply_text_edits(text=TEXT, edits=[{"old": "einwandfrei", "new": "tadellos"}])
+    assert text.startswith("Applied 1 change(s).") and "war tadellos." in text
+
+
+def test_regex_characters_in_passages_are_literal():
+    result = apply_text_edits(text="Preis (netto): 5 €. Rest.", edits=[{"old": "(netto): 5 €.", "new": "(brutto): 6 €."}],
+                              _json_output=True)
+    assert result["text"] == "Preis (brutto): 6 €. Rest." and not result["not_found"]
+
+
+def test_compare_lists_changed_sentences_words_and_missing_passages():
+    before = "Sie arbeitete stets sorgfältig. Ihr Verhalten war einwandfrei. Sie war pünktlich."
+    after = ("Hier ist der überarbeitete Text:\n```\n"
+             "Sie arbeitete stets sorgfältig. Ihr Verhalten war tadellos.\n```")
+    result = compare_texts(before=before, after=after, keep=["stets sorgfältig", "war einwandfrei", "nie im Text"],
+                           max_words=6, _json_output=True)
+    assert result["text"] == "Sie arbeitete stets sorgfältig. Ihr Verhalten war tadellos."  # lead-in and fences gone
+    assert result["changed"] == [{"before": "Ihr Verhalten war einwandfrei. Sie war pünktlich.",
+                                  "after": "Ihr Verhalten war tadellos."}]
+    # Only what was in 'before' can go missing
+    assert result["missing"] == ["war einwandfrei"]
+    assert (result["words_before"], result["words_after"], result["over_limit"]) == (11, 8, True)
+    summary = compare_texts(before=before, after=before)
+    assert summary.startswith("Words: 11 -> 11") and "Changed sentences: 0" in summary

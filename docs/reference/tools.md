@@ -1,12 +1,12 @@
 # Tool reference
 
-**All 44 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 46 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
-- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`render_typst`](#render_typst), [`ocr_image_file`](#ocr_image_file)
+- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`ocr_image_file`](#ocr_image_file)
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
@@ -244,6 +244,31 @@ Renders a document with Typst into the session's work folder: PDF, SVG or PNG (t
 | `data` | object |  |  | The template's data as a JSON object (see the template's example in the skill) |
 | `source` | text |  |  | Typst markup of the whole document, instead of a template |
 | `files` | list of text |  |  | Files from the work or knowledge folder the document uses, e.g. ['logo.png']; used by their plain names |
+
+### `apply_text_edits`
+
+Builds changes into a text word for word: replaces each 'old' passage with its 'new' one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end). Whitespace, line breaks and quotation marks do not need to match exactly. Returns the changed text and lists what was not found; the rest of the text stays as it was.
+
+**Data in flows:** {text, applied, not_found: [{kind: edit|insertion, find, new}]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `text` | text | yes |  | The text to change |
+| `edits` | list of object |  |  | Replacements, e.g. [{'old': 'exact passage of the text', 'new': 'its replacement'}] |
+| `insertions` | list of object |  |  | New passages, e.g. [{'after': 'passage of the text', 'text': 'new sentence'}] |
+
+### `compare_texts`
+
+Compares two versions of a text: the sentences that changed (before and after), the word counts, whether 'after' is longer than max_words, and which passages of 'keep' were in 'before' but are no longer in 'after' word for word. 'after' may be a model's answer: a short lead-in line ending in ':' and code fences are removed first.
+
+**Data in flows:** {text (after, cleaned), words_before, words_after, over_limit, changed: [{before, after}], missing: [passages of keep]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `before` | text | yes |  | The earlier version |
+| `after` | text | yes |  | The new version |
+| `keep` | list of text |  |  | Passages that must stay word for word (whitespace and quotation marks aside) |
+| `max_words` | integer |  |  | Highest word count allowed for 'after' |
 
 ### `ocr_image_file`
 

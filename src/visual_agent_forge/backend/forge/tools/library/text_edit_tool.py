@@ -1,0 +1,159 @@
+"""
+Visual Agent Forge - Text edits and comparison
+==============================================
+Two tools for flows that change a text in steps, e.g. a model suggests
+changes and code builds them in, or a model revises a whole text and code
+shows what it changed:
+
+- apply_text_edits: replaces passages (old → new) and inserts new ones
+  after a given passage, word for word. A model's quote rarely matches a
+  text read from a PDF exactly, so whitespace, line breaks and the kind of
+  quotation marks do not count. What is not found is reported, never
+  guessed.
+- compare_texts: the sentences that changed between two versions, word
+  counts, and which passages to keep are no longer there.
+
+No model is involved, so a flow can rely on the result: the rest of the
+text stays as it was.
+
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+from typing import Annotated, Any
+
+from pydantic import Field
+
+from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
+from visual_agent_forge.schemas.tools import ToolCategory
+
+_QUOTES = '„“”"‚‘’\'«»'
+
+
+def _pattern(passage: str | None) -> re.Pattern[str] | None:
+    """A passage as a search pattern: any whitespace (also a line break from
+    a PDF) between words, any kind of quotation mark."""
+    words = [re.escape(word) for word in (passage or "").split()]
+    if not words:
+        return None
+    pattern = r"\s+".join(words)
+    # One pass: the inserted class is not scanned again
+    return re.compile(re.sub(f"[{re.escape(_QUOTES)}]", f"[{re.escape(_QUOTES)}]", pattern))
+
+
+def _find(text: str, passage: str | None) -> re.Match[str] | None:
+    pattern = _pattern(passage)
+    return pattern.search(text) if pattern else None
+
+
+def _sentences(text: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n\s*\n", text or "") if s.strip()]
+
+
+def _without_lead_in(text: str) -> str:
+    """A model's answer without code fences and a short lead-in line ending
+    in ':' ("Here is the revised text:")."""
+    lines = (text or "").strip().splitlines()
+    if lines and lines[0].rstrip().endswith(":") and len(lines[0]) < 120:
+        lines = lines[1:]
+    lines = [line for line in lines if not re.fullmatch(r"\s*```\w*\s*", line)]
+    return "\n".join(lines).strip()
+
+
+@ollama_tool(
+    category=ToolCategory.DOCUMENTS,
+    name="apply_text_edits",
+    description=(
+        "Builds changes into a text word for word: replaces each 'old' passage with its 'new' "
+        "one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at "
+        "the end). Whitespace, line breaks and quotation marks do not need to match exactly. "
+        "Returns the changed text and lists what was not found; the rest of the text stays as it was."
+    ),
+    data_note="{text, applied, not_found: [{kind: edit|insertion, find, new}]}",
+)
+def apply_text_edits(
+    text: Annotated[str, Field(description="The text to change")],
+    edits: Annotated[
+        list[dict[str, Any]] | None,
+        Field(description="Replacements, e.g. [{'old': 'exact passage of the text', 'new': 'its replacement'}]"),
+    ] = None,
+    insertions: Annotated[
+        list[dict[str, Any]] | None,
+        Field(description="New passages, e.g. [{'after': 'passage of the text', 'text': 'new sentence'}]"),
+    ] = None,
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
+    result, applied, not_found = text or "", 0, []
+    for edit in edits or []:
+        match = _find(result, edit.get("old"))
+        if match:
+            result = result[:match.start()] + str(edit.get("new") or "") + result[match.end():]
+            applied += 1
+        else:
+            not_found.append({"kind": "edit", "find": edit.get("old") or "", "new": edit.get("new") or ""})
+    for insertion in insertions or []:
+        new = str(insertion.get("text") or "")
+        after = insertion.get("after") or ""
+        match = _find(result, after) if after.strip() else None
+        if match:
+            result = result[:match.end()] + " " + new + result[match.end():]
+            applied += 1
+        elif not after.strip():
+            result = result.rstrip() + "\n\n" + new
+            applied += 1
+        else:
+            not_found.append({"kind": "insertion", "find": after, "new": new})
+
+    if _json_output:
+        return {"text": result, "applied": applied, "not_found": not_found}
+    lines = [f"Applied {applied} change(s)."]
+    lines += [f"Not found ({item['kind']}): {item['find']!r}" for item in not_found]
+    return "\n".join(lines) + "\n\n" + result
+
+
+@ollama_tool(
+    category=ToolCategory.DOCUMENTS,
+    name="compare_texts",
+    description=(
+        "Compares two versions of a text: the sentences that changed (before and after), the "
+        "word counts, whether 'after' is longer than max_words, and which passages of 'keep' "
+        "were in 'before' but are no longer in 'after' word for word. 'after' may be a model's "
+        "answer: a short lead-in line ending in ':' and code fences are removed first."
+    ),
+    data_note="{text (after, cleaned), words_before, words_after, over_limit, changed: [{before, after}], missing: [passages of keep]}",
+)
+def compare_texts(
+    before: Annotated[str, Field(description="The earlier version")],
+    after: Annotated[str, Field(description="The new version")],
+    keep: Annotated[
+        list[str] | None,
+        Field(description="Passages that must stay word for word (whitespace and quotation marks aside)"),
+    ] = None,
+    max_words: Annotated[int | None, Field(description="Highest word count allowed for 'after'")] = None,
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
+    before = before or ""
+    after = _without_lead_in(after)
+    old, new = _sentences(before), _sentences(after)
+    changed = [
+        {"before": " ".join(old[a1:a2]) or "–", "after": " ".join(new[b1:b2]) or "–"}
+        for op, a1, a2, b1, b2 in difflib.SequenceMatcher(a=old, b=new, autojunk=False).get_opcodes()
+        if op != "equal"
+    ]
+    # Only what was there before can go missing
+    missing = [p for p in keep or [] if p and _find(before, p) and not _find(after, p)]
+    words_before, words_after = len(before.split()), len(after.split())
+    over = bool(max_words) and words_after > int(max_words)
+
+    if _json_output:
+        return {"text": after, "words_before": words_before, "words_after": words_after,
+                "over_limit": over, "changed": changed, "missing": missing}
+    lines = [f"Words: {words_before} -> {words_after}" + (f" (more than {max_words})" if over else ""),
+             f"Changed sentences: {len(changed)}"]
+    lines += [f"- {c['before']}\n  -> {c['after']}" for c in changed]
+    lines += [f"No longer in the text: {p!r}" for p in missing]
+    return "\n".join(lines)

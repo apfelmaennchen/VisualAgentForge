@@ -1011,6 +1011,9 @@ web). New projects have it; older ones copy it from the template.
       appear, and is it only the tense or a real change?
 - [ ] gemma4:12b against 26b on the same reference: which keeps the
       protected wordings, which shortens to the limit?
+- [ ] The tools in the chat: give `default_max` a text and ask it to
+      replace a sentence with `apply_text_edits`, then to compare two
+      versions with `compare_texts`: sensible answers?
 - [ ] *fertig* → the run's result in the inspector shows the findings as
       fields and tables (not JSON); download gives the JSON.
 - [ ] A weak reference (grade 3-4, no closing formula): named in the

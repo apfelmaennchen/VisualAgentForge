@@ -504,14 +504,14 @@ REDIGIERT_ANTWORT = (
     "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war tadellos. "
     "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.")
 ANPASSUNG = {
-    "aenderungen": [
-        {"alt": "Sie hat die ihr übertragenen Aufgaben stets zu unserer vollen Zufriedenheit erledigt.",
-         "neu": "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt.",
-         "grund": "Zielnote 3"},
-        {"alt": "Diesen Satz gibt es nicht.", "neu": "Neu.", "grund": "falsch zitiert"}],
-    "ergaenzungen": [
-        {"nach": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
-         "text": "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.", "grund": "Schluss fehlt"}],
+    "edits": [
+        {"old": "Sie hat die ihr übertragenen Aufgaben stets zu unserer vollen Zufriedenheit erledigt.",
+         "new": "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt.",
+         "reason": "Zielnote 3"},
+        {"old": "Diesen Satz gibt es nicht.", "new": "Neu.", "reason": "falsch zitiert"}],
+    "insertions": [
+        {"after": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
+         "text": "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.", "reason": "Schluss fehlt"}],
 }
 ZEUGNIS_ANSWERS = {
     "zeugnis_leistung_pruefen": {
@@ -593,12 +593,12 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
         # Code built the draft; it waits for the person to edit and take it
         assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
         draft = run.steps["umformulieren.then.mit_entwurf.then.entwurf"].result
-        assert draft["eingebaut"] == 2
+        assert draft["applied"] == 2
         assert ("Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt. "
                 "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei. "
                 "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.") in draft["text"]
         assert draft["text"].startswith("Frau Anna Beispiel war vom 1. April 2019")  # the rest unchanged
-        assert draft["nicht_gefunden"] == [{"art": "Änderung", "alt": "Diesen Satz gibt es nicht.", "neu": "Neu."}]
+        assert draft["not_found"] == [{"kind": "edit", "find": "Diesen Satz gibt es nicht.", "new": "Neu."}]
         final = run.steps["umformulieren.then.mit_entwurf.then.endfassung"]
         final.result, final.status = {"zeugnis": draft["text"] + " (bearbeitet)"}, StepRunStatus.COMPLETED
         asyncio.run(executor.execute(run, flow, project))
@@ -742,18 +742,17 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     task, inputs = agent.calls[-1]
     draft = run.steps["umformulieren.then.mit_entwurf.then.entwurf"].result
     assert task == "zeugnis_redigieren" and inputs["zeugnis"] == draft["text"]
-    # Protected: the new wordings and the graded quotes still in the text
+    # Protected: the new wordings and the graded quotes
     assert "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt." in inputs["geschuetzt"]
     assert "war einwandfrei" in inputs["geschuetzt"]
     assert inputs["endzeugnis"] is True and inputs["austritt"].startswith("zum 30. September")
 
     check = run.steps["umformulieren.then.mit_entwurf.then.redigieren.then.pruefung"].result
     assert check["text"].startswith("Frau Anna Beispiel")  # the lead-in line is gone
-    assert check["bewertung_nicht_woertlich"] == ["war einwandfrei"]
-    assert any("Bewertung verändert" in w for w in check["warnungen"])
-    assert any("mehr als 40" in w for w in check["warnungen"])
-    assert {"vorher": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
-            "nachher": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war tadellos."} in check["geaenderte_saetze"]
+    assert check["missing"] == ["war einwandfrei"] and check["over_limit"]
+    assert {"before": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
+            "after": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war tadellos."} in check["changed"]
+    final = run.steps["umformulieren.then.mit_entwurf.then.endfassung"]
 
     # The task's prompt lists only the ticked jobs and the protected wordings
     from visual_agent_forge.backend.core import task_loader
@@ -764,8 +763,9 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     assert "Rechtschreibung und Form korrigieren." in prompt and "höchstens 40 Wörter" in prompt
     assert "straffen" not in prompt.split("<zeugnis>")[0].lower()
     assert "- „war einwandfrei“" in prompt
+    # A graded quote replaced before the redaction is not listed as protected
+    assert "- „stets zu unserer vollen Zufriedenheit“" not in prompt
 
-    final = run.steps["umformulieren.then.mit_entwurf.then.endfassung"]
     final.result, final.status = {"zeugnis": check["text"]}, StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED and run.output == {"zeugnis": check["text"]}
