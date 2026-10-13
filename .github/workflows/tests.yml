@@ -1,5 +1,7 @@
-# The test suite on Linux, macOS and Windows (no Ollama needed: models are
-# replaced in the tests). Runs on every push and pull request.
+# The test suite (no Ollama needed: models are replaced in the tests).
+# Pull requests, main and a manual run: Linux, macOS and Windows. A push to
+# another branch: Linux only, since macOS minutes count tenfold and Windows
+# twofold against the plan's Actions minutes.
 name: tests
 
 on:
@@ -22,11 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.12"]
-        include:
-          - os: ubuntu-latest
-            python: "3.13"
+        include: ${{ fromJSON((github.event_name == 'push' && github.ref != 'refs/heads/main') && '[{"os":"ubuntu-latest","python":"3.12"}]' || '[{"os":"ubuntu-latest","python":"3.12"},{"os":"macos-latest","python":"3.12"},{"os":"windows-latest","python":"3.12"},{"os":"ubuntu-latest","python":"3.13"}]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6

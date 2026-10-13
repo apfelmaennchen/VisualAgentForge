@@ -3,7 +3,8 @@
 ## Checks
 
 - Tests: `uv run pytest -q tests` (no Ollama needed); keep them green before committing.
-  CI (`.github/workflows/tests.yml`) runs them on Linux, macOS and Windows: no `sh`, `cat` or
+  CI (`.github/workflows/tests.yml`) runs them on Linux, macOS and Windows (a push to a branch
+  without PR: Linux only, to save Actions minutes; push in batches): no `sh`, `cat` or
   `/proc` in tests without a skip for the other systems; commands via `python -c`.
 - UI changes: verify in a browser (Playwright with `/opt/pw-browsers`, see earlier e2e scripts' pattern:
   start `visual_agent_forge.frontend.main:app` with uvicorn on 127.0.0.1 in a thread).
