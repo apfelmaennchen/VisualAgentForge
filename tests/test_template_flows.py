@@ -604,7 +604,9 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
         asyncio.run(executor.execute(run, flow, project))
         assert run.status is FlowRunStatus.COMPLETED, run.error
         assert run.output == {"zeugnis": draft["text"] + " (bearbeitet)"}
-        task, inputs = agent.calls[-1]
+        # The note also started the redaction; the adjust step came before it
+        assert [task for task, _ in agent.calls[4:]] == ["zeugnis_anpassen", "zeugnis_redigieren"]
+        task, inputs = agent.calls[4]
         assert task == "zeugnis_anpassen" and inputs["zielnote"] == "3" and inputs["befunde"] == result
         assert inputs["hinweise"] == "Schluss ohne Bedauern"
         # The task's template turns the data into lines the model reads
@@ -746,6 +748,7 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     assert "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt." in inputs["geschuetzt"]
     assert "war einwandfrei" in inputs["geschuetzt"]
     assert inputs["endzeugnis"] is True and inputs["austritt"].startswith("zum 30. September")
+    assert "straffen" not in inputs  # no box: the company description goes into the free-text notes
 
     check = run.steps["umformulieren.then.mit_entwurf.then.redigieren.then.pruefung"].result
     assert check["text"].startswith("Frau Anna Beispiel")  # the lead-in line is gone
@@ -771,3 +774,22 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     final.result, final.status = {"zeugnis": check["text"]}, StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED and run.output == {"zeugnis": check["text"]}
+
+
+def test_arbeitszeugnis_free_notes_alone_start_the_redaction(project):
+    """No box ticked, only a note ('Unternehmensdarstellung straffen'): the
+    whole draft is revised with that note."""
+    flow = load(project, "arbeitszeugnis_pruefen")
+    executor, agent = FlowExecutorService(), ZeugnisAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True))
+    asyncio.run(executor.execute(run, flow, project))
+    review = run.steps["durchsicht"]
+    review.result = answered(flow, {"weiter": "anpassen", "zielnote": "2",
+                                    "hinweise": "Unternehmensdarstellung auf zwei Sätze straffen"})
+    review.status = StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    task, inputs = agent.calls[-1]
+    assert task == "zeugnis_redigieren" and inputs["hinweise"] == "Unternehmensdarstellung auf zwei Sätze straffen"
+    assert not inputs["endzeugnis"] and not inputs["korrektur"]

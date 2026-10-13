@@ -2,8 +2,9 @@
 name: zeugnis_redaktion
 description: >-
   Edits a whole German Arbeitszeugnis without changing its grades: turns
-  a Zwischenzeugnis into an Endzeugnis, tightens the company description,
-  fixes spelling and form, shortens it to a length. Load it when a
+  a Zwischenzeugnis into an Endzeugnis, fixes spelling and form, shortens
+  it to a length, follows free notes (e.g. tighten the company
+  description). Load it when a
   reference is to be revised as a whole.
 version: "1.0.0"
 tags: [hr, arbeitszeugnis]
@@ -33,9 +34,12 @@ neuen Bewertungen, keine Codesätze.
   Aufgabe (z. B. "verlässt uns zum 30. September 2026 auf eigenen Wunsch").
   Fehlt eine Angabe: `[…]`.
 
-**Unternehmensdarstellung straffen**
+**Unternehmensdarstellung straffen** (wenn die Hinweise es verlangen)
 - Höchstens ein bis zwei Sätze: Name, Branche, Größe. Werbung, Geschichte
   und Produktlisten streichen.
+
+**Freie Hinweise** gelten wie ein Auftrag, solange sie der harten Regel
+oben nicht widersprechen.
 
 **Rechtschreibung und Form**
 - Rechtschreib-, Grammatik- und Zeichensetzungsfehler beheben.

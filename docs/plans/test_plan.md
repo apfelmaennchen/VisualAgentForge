@@ -999,9 +999,10 @@ web). New projects have it; older ones copy it from the template.
 - [ ] Draft switched off: the result is the list of changes.
 - [ ] **A recruiter's instructions as a test case** (a real Zwischenzeugnis
       of about three pages): target grade 2, *Hinweise* "im Zweifel
-      Führungsverhalten abwerten", *Auf Endzeugnis umstellen* with
-      *Austritt* "zum … auf eigenen Wunsch", *Unternehmensdarstellung
-      straffen*, *Rechtschreibung und Form korrigieren*, *Höchstens* 850
+      Führungsverhalten abwerten; Unternehmensdarstellung auf zwei Sätze
+      straffen", *Auf Endzeugnis umstellen* with
+      *Austritt* "zum … auf eigenen Wunsch",
+      *Rechtschreibung und Form korrigieren*, *Höchstens* 850
       words. Check: two pages at most; company description one or two
       sentences; past tense throughout, heading "Arbeitszeugnis", no
       reason for a Zwischenzeugnis left; spelling fixed; closing formula

@@ -141,7 +141,7 @@ steps:
         type: textarea
         label: Hinweise (frei)
         required: false
-        description: "Was beim Anpassen zu beachten ist, z. B. 'Führung eines Teams von 8 ergänzen' oder 'Schlussformel ohne Bedauern'"
+        description: "Was beim Anpassen und Überarbeiten zu beachten ist, z. B. 'Führung eines Teams von 8 ergänzen', 'Schlussformel ohne Bedauern' oder 'Unternehmensdarstellung auf zwei Sätze straffen'"
       - name: entwurf
         type: bool
         label: Vollständigen Entwurf erstellen
@@ -157,10 +157,6 @@ steps:
         label: Austritt (für das Endzeugnis)
         required: false
         description: "Datum und Grund, z. B. 'zum 30. September 2026 auf eigenen Wunsch'"
-      - name: straffen
-        type: bool
-        label: Unternehmensdarstellung straffen
-        default: false
       - name: korrektur
         type: bool
         label: Rechtschreibung und Form korrigieren
@@ -204,7 +200,7 @@ steps:
           #    zeigt, was er geändert hat
           - id: redigieren
             type: condition
-            condition: "steps.durchsicht.endzeugnis or steps.durchsicht.straffen or steps.durchsicht.korrektur or steps.durchsicht.max_woerter"
+            condition: "steps.durchsicht.endzeugnis or steps.durchsicht.korrektur or steps.durchsicht.max_woerter or steps.durchsicht.hinweise"
             then:
               - id: redigiert
                 type: agent
@@ -215,7 +211,6 @@ steps:
                   geschuetzt: "{{ steps.angepasst.edits | map(attribute='new') | list + steps.angepasst.insertions | map(attribute='text') | list + steps.bewertung.zitate }}"
                   endzeugnis: "{{ steps.durchsicht.endzeugnis }}"
                   austritt: "{{ steps.durchsicht.austritt or '' }}"
-                  straffen: "{{ steps.durchsicht.straffen }}"
                   korrektur: "{{ steps.durchsicht.korrektur }}"
                   max_woerter: "{{ steps.durchsicht.max_woerter or '' }}"
                   hinweise: "{{ steps.durchsicht.hinweise or '' }}"
@@ -257,7 +252,7 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; *anpassen* mit Zielnote (1-5) und freien Hinweisen |
 | `angepasst` | Skill `zeugnis_schreiben`: Änderungen alter → neuer Wortlaut und Ergänzungen, in beide Richtungen. Ob ein Satz angehoben, abgesenkt oder belassen wird, legt die Task-Vorlage aus seiner Note fest, nicht das Modell |
 | `entwurf` | Nur mit *Vollständigen Entwurf erstellen*: das Tool `apply_text_edits` ersetzt jeden alten Wortlaut im Text (Zeilenumbrüche aus der PDF zählen nicht) und fügt Ergänzungen nach ihrem Satz ein; was es nicht findet, listet es auf |
-| `redigiert` | Nur wenn in der Durchsicht etwas angehakt ist (Endzeugnis, straffen, Rechtschreibung und Form, Wortzahl): Skill `zeugnis_redaktion` überarbeitet den ganzen Entwurf; die bewertenden Formulierungen bekommt er als geschützt mit |
+| `redigiert` | Nur wenn in der Durchsicht etwas angehakt ist (Endzeugnis, Rechtschreibung und Form, Wortzahl) oder Hinweise stehen (z. B. 'Unternehmensdarstellung straffen'): Skill `zeugnis_redaktion` überarbeitet den ganzen Entwurf; die bewertenden Formulierungen bekommt er als geschützt mit |
 | `pruefung` | Das Tool `compare_texts`: welche Sätze sich geändert haben (vorher/nachher), Wortzahl, und welche geschützte Formulierung nicht mehr wörtlich im Text steht, mit der ähnlichsten Stelle; eine Warnung nur, wenn sich mehr als Wortendungen (Zeitform) geändert hat |
 | `endfassung` | Der Entwurf (redigiert, wenn gewählt) in einem Textfeld zum Bearbeiten, darüber die Prüfung; dein Text ist das Ergebnis des Laufs |
 

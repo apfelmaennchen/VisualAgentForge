@@ -1,12 +1,11 @@
 ---
 name: Zeugnis – redigieren
-description: Überarbeitet ein ganzes Arbeitszeugnis nach gewählten Aufträgen (Endzeugnis, Unternehmensdarstellung straffen, Rechtschreibung und Form, Länge), ohne die Bewertung zu ändern.
+description: Überarbeitet ein ganzes Arbeitszeugnis nach gewählten Aufträgen (Endzeugnis, Rechtschreibung und Form, Länge) und freien Hinweisen, ohne die Bewertung zu ändern.
 input_variables:
   - zeugnis
   - geschuetzt
   - endzeugnis
   - austritt
-  - straffen
   - korrektur
   - max_woerter
   - hinweise
@@ -16,9 +15,6 @@ Lade den Skill `zeugnis_redaktion` und überarbeite dieses Arbeitszeugnis
 nach diesen Aufträgen, und nur nach ihnen:
 {% if endzeugnis %}
 - Auf Endzeugnis umstellen.{% if austritt %} Angaben zum Austritt: {{ austritt }}{% else %} Zum Austritt gibt es keine Angaben: `[…]` setzen.{% endif %}
-{%- endif %}
-{%- if straffen %}
-- Unternehmensdarstellung straffen.
 {%- endif %}
 {%- if korrektur %}
 - Rechtschreibung und Form korrigieren.
