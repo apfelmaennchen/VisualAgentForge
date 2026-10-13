@@ -16,14 +16,15 @@ gerichtliche Notentabelle.
 
 | Note | Formulierung |
 |---|---|
-| 1 | Ihr/Sein Verhalten gegenüber Vorgesetzten, Kollegen und Kunden war **stets sehr vorbildlich** · "stets **und in jeder Hinsicht** vorbildlich" · "**stets vorbildlich**" (je nach Quelle 1 oder 2) · "wurde **gleichermaßen sehr** geschätzt" |
-| 2 | … war **stets vorbildlich** (z. B. ver.di) · "**stets einwandfrei / stets tadellos**" |
+| 1 | Ihr/Sein Verhalten gegenüber Vorgesetzten, Kollegen und Kunden war **stets sehr vorbildlich** · "stets **und in jeder Hinsicht** vorbildlich" · "wurde **gleichermaßen sehr** geschätzt" |
+| 2 | … war **stets einwandfrei / stets tadellos** · "**stets vorbildlich**" (z. B. ver.di; manche Quellen: 1) |
 | 3 | … war **einwandfrei / tadellos** |
 | 4 | … **gab zu keinen Beanstandungen Anlass** · "war **höflich und korrekt**" · "korrekt" allein: 3-4 je nach Quelle |
 | 5 | … war **insgesamt angemessen** · "im Wesentlichen einwandfrei" |
 | 6 | nicht erwähnt, oder "**bemühte sich** um ein gutes Verhältnis" |
 
-"stets vorbildlich" ohne "sehr" als 1-2 werten und das so sagen.
+Hat ein Wortlaut zwei Lesarten, gilt die **vorsichtigere** Note; die
+andere im Grund nennen ("stets vorbildlich": Note 2, manche lesen 1).
 
 - Üblich ist die Reihenfolge Vorgesetzte, Kollegen, Kunden (bei
   Führungskräften auch Mitarbeitende). Das ist eine **Sprachkonvention**,

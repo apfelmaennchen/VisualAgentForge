@@ -50,7 +50,7 @@ Frau Beispiel hat die ihr übertragenen Aufgaben stets zu unserer vollsten
 Zufriedenheit erledigt.
 
 Ihr Verhalten gegenüber Vorgesetzten, Kolleginnen und Kollegen sowie Kunden
-war stets vorbildlich.
+war stets sehr vorbildlich.
 
 Frau Beispiel verlässt unser Unternehmen auf eigenen Wunsch. Wir bedauern
 ihr Ausscheiden sehr, danken ihr für die stets ausgezeichnete Zusammenarbeit
@@ -71,5 +71,5 @@ weiterhin viel Erfolg.
 - "stets äußerst selbstständig" → "stets selbstständig"; "starker Belastung … jederzeit" → "Belastung"
 - "stets weit über" → "stets über"; "herausragende" → "sehr gute"
 - "stets zu unserer vollsten Zufriedenheit" → "stets zu unserer vollen Zufriedenheit"
-- "stets vorbildlich" → "stets einwandfrei"
+- "stets sehr vorbildlich" → "stets einwandfrei"
 - "bedauern … sehr … stets ausgezeichnete" → "bedauern … gute Zusammenarbeit"
