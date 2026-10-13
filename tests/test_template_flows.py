@@ -503,16 +503,6 @@ REDIGIERT_ANTWORT = (
     "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt. "
     "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war tadellos. "
     "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.")
-ANPASSUNG = {
-    "edits": [
-        {"old": "Sie hat die ihr übertragenen Aufgaben stets zu unserer vollen Zufriedenheit erledigt.",
-         "new": "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt.",
-         "reason": "Zielnote 3"},
-        {"old": "Diesen Satz gibt es nicht.", "new": "Neu.", "reason": "falsch zitiert"}],
-    "insertions": [
-        {"after": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
-         "text": "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.", "reason": "Schluss fehlt"}],
-}
 ZEUGNIS_ANSWERS = {
     "zeugnis_leistung_pruefen": {
         "saetze": [{"bereich": "Gesamtformel", "zitat": "stets zu unserer vollen Zufriedenheit", "note": 2,
@@ -546,8 +536,13 @@ class ZeugnisAgent(BaseStepHandler):
 
     async def execute(self, step, step_index, context, resolved_inputs):
         self.calls.append((step.task_id, resolved_inputs))
-        if step.task_id == "zeugnis_anpassen":
-            return ANPASSUNG
+        if step.task_id == "zeugnis_satz_anpassen":
+            # One sentence at a time: the closing written, a sentence lowered
+            if resolved_inputs["aufgabe"] == "ergänzen":
+                return {"neu": "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.", "grund": "fehlt"}
+            if resolved_inputs["aufgabe"] == "anheben" and "einwandfrei" in resolved_inputs["satz"]:
+                return {"neu": "", "grund": "keine Tatsachen für eine bessere Note"}  # no answer
+            return {"neu": " ".join(resolved_inputs["satz"].replace("stets ", "").split()), "grund": "ohne stets"}
         if step.task_id == "zeugnis_gliedern":
             # A one-line draft: one part, the performance
             return {"abschnitte": [{"nr": t["nr"], "abschnitt": "Leistung"} for t in resolved_inputs["teile"]]}
@@ -595,56 +590,41 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
     if decision == "Zeugnis anpassen":
         # Code built the draft; it waits for the person to edit and take it
         assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-        draft = run.steps["umformulieren.then.mit_entwurf.then.entwurf"].result
-        assert draft["applied"] == 2
+        draft = run.steps["umformulieren.then.angepasst"].result
+        assert draft["applied"] == 2 and draft["not_found"] == [] and draft["offen"] == []
         assert ("Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt. "
-                "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei. "
-                "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.") in draft["text"]
+                "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.") in draft["text"]
+        assert draft["text"].endswith("\n\nWir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.")
         assert draft["text"].startswith("Frau Anna Beispiel war vom 1. April 2019")  # the rest unchanged
-        assert draft["not_found"] == [{"kind": "edit", "find": "Diesen Satz gibt es nicht.", "new": "Neu."}]
-        final = run.steps["umformulieren.then.mit_entwurf.then.endfassung"]
+        assert [e["new"] for e in draft["edits"]] == [
+            "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt."]
+        final = run.steps["umformulieren.then.endfassung"]
+        assert "2 Satz/Sätze auf Note 3 gebracht." in final.request["message"]
         final.result, final.status = {"zeugnis": draft["text"] + " (bearbeitet)"}, StepRunStatus.COMPLETED
         asyncio.run(executor.execute(run, flow, project))
         assert run.status is FlowRunStatus.COMPLETED, run.error
         assert run.output == {"zeugnis": draft["text"] + " (bearbeitet)"}
-        # The note also started the redaction; the adjust step came before it
-        assert [task for task, _ in agent.calls[4:]] == ["zeugnis_anpassen", "zeugnis_gliedern", "zeugnis_abschnitt"]
-        task, inputs = agent.calls[4]
-        assert task == "zeugnis_anpassen" and inputs["zielnote"] == "3" and inputs["befunde"] == result
-        assert inputs["hinweise"] == "Schluss ohne Bedauern"
-        # The task's template turns the data into lines the model reads
+        # One call per sentence off the target: the formula (2 → 3) and the
+        # missing closing; behaviour (3) stays. The note also started the redaction
+        assert [task for task, _ in agent.calls[4:]] == [
+            "zeugnis_satz_anpassen", "zeugnis_satz_anpassen", "zeugnis_gliedern", "zeugnis_abschnitt"]
+        _, lower = agent.calls[4]
+        assert lower == {"satz": "Sie hat die ihr übertragenen Aufgaben stets zu unserer\nvollen Zufriedenheit erledigt.",
+                         "bereich": "Gesamtformel", "note": 2, "zielnote": "3", "aufgabe": "absenken",
+                         "hinweise": "Schluss ohne Bedauern"}
+        assert agent.calls[5][1]["aufgabe"] == "ergänzen"
+        # The task's prompt: this sentence, its grade and the direction
         from visual_agent_forge.backend.core import task_loader
         from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
-        task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_anpassen"))
-        prompt = render_task_prompt(task, inputs | {"zeugnis": ZEUGNIS})
-        # The direction per sentence comes from the template, not the model
-        assert "- Gesamtformel: „stets zu unserer vollen Zufriedenheit“ – Note 2 → absenken auf Note 3" in prompt
-        assert "- Verhalten: „war einwandfrei“ – Note 3 → unverändert" in prompt
-        assert "- Schlussformel: fehlt → einen Satz in Note 3 vorschlagen" in prompt
-        assert "Es fehlt: Fachwissen" in prompt and "Schluss ohne Bedauern" in prompt
-        assert "- Warnsignal (Auslassung): „keine Schlussformel“ – kühl" in prompt and "{'" not in prompt
-        # Without notes: no empty notes section; a better target lifts
-        lifted = render_task_prompt(task, inputs | {"zeugnis": ZEUGNIS, "zielnote": "1", "hinweise": ""})
-        assert "Hinweise der Person" not in lifted and "Note 2 → anheben auf Note 1" in lifted
+        task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_satz_anpassen"))
+        prompt = render_task_prompt(task, lower)
+        assert "(Gesamtformel, jetzt Note 2) auf Note\n3: **absenken**" in prompt and "Codesätze" in prompt
+        assert "Schluss ohne Bedauern" in prompt
+        lifted = render_task_prompt(task, lower | {"zielnote": "1", "aufgabe": "anheben", "hinweise": ""})
+        assert "Hinweise" not in lifted and "setze `[…]`" in lifted
     else:
         assert run.status is FlowRunStatus.COMPLETED, run.error
         assert len(agent.calls) == 4 and run.output == result
-
-
-def test_arbeitszeugnis_changes_without_a_draft(project):
-    flow = load(project, "arbeitszeugnis_pruefen")
-    executor = FlowExecutorService()
-    executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
-    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
-                       inputs=validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True))
-    asyncio.run(executor.execute(run, flow, project))
-    review = run.steps["durchsicht"]
-    review.result = answered(flow, {"weiter": "Zeugnis anpassen", "zielnote": "3", "entwurf": False})
-    review.status = StepRunStatus.COMPLETED
-    asyncio.run(executor.execute(run, flow, project))
-    # No draft: the changes themselves are the result
-    assert run.status is FlowRunStatus.COMPLETED, run.error
-    assert run.output == ANPASSUNG
 
 
 def test_arbeitszeugnis_pruefen_needs_a_text(project):
@@ -754,23 +734,24 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
 
     task, inputs = agent.calls[-1]
-    draft = run.steps["umformulieren.then.mit_entwurf.then.entwurf"].result
+    draft = run.steps["umformulieren.then.angepasst"].result
     # One line, one section: the whole draft in one call
-    assert task == "zeugnis_abschnitt" and inputs["text"] == draft["text"] and inputs["abschnitt"] == "Leistung"
+    assert task == "zeugnis_abschnitt" and inputs["abschnitt"] == "Leistung"
+    assert inputs["text"].split() == draft["text"].split()
     # Protected: the new wordings and the graded quotes
     assert "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt." in inputs["geschuetzt"]
     assert "war einwandfrei" in inputs["geschuetzt"]
     assert inputs["endzeugnis"] is True and inputs["austritt"].startswith("zum 30. September")
     assert "straffen" not in inputs  # no box: the company description goes into the free-text notes
 
-    check = run.steps["umformulieren.then.mit_entwurf.then.redigieren"].result
+    check = run.steps["umformulieren.then.redigieren"].result
     assert check["text"].startswith("Frau Anna Beispiel")  # the lead-in line is gone
     assert check["missing"] == ["war einwandfrei"] and check["over_limit"]
     # "einwandfrei" -> "tadellos" is more than an ending: a warning
     assert [(d["passage"], d["only_endings"]) for d in check["missing_details"]] == [("war einwandfrei", False)]
     assert {"before": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
             "after": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war tadellos."} in check["changed"]
-    final = run.steps["umformulieren.then.mit_entwurf.then.endfassung"]
+    final = run.steps["umformulieren.then.endfassung"]
 
     # The task's prompt lists only the ticked jobs and the protected wordings
     from visual_agent_forge.backend.core import task_loader
@@ -806,11 +787,12 @@ def test_arbeitszeugnis_free_notes_alone_start_the_redaction(project):
     task, inputs = agent.calls[-1]
     assert task == "zeugnis_abschnitt" and inputs["hinweise"] == "Unternehmensdarstellung auf zwei Sätze straffen"
     assert not inputs["endzeugnis"] and not inputs["korrektur"]
-    # Behaviour (grade 3) had no edit: the last review names it, the
-    # overall formula (already grade 2) not
-    message = run.steps["umformulieren.then.mit_entwurf.then.endfassung"].request["message"]
-    assert "**Noch nicht auf Note 2 gebracht, bitte von Hand anpassen:** „war einwandfrei“ (Note 3)." in message
-    assert "vollen Zufriedenheit“" not in message
+    # Behaviour (grade 3) got no new sentence: the last review names it, the
+    # overall formula (already grade 2) is not touched
+    message = run.steps["umformulieren.then.endfassung"].request["message"]
+    assert ("**Ohne Vorschlag, bitte von Hand anpassen:** „Ihr Verhalten gegenüber Kollegen und Vorgesetzten "
+            "war einwandfrei.“.") in message
+    assert [t for t, _ in agent.calls[4:6]] == ["zeugnis_satz_anpassen", "zeugnis_satz_anpassen"]  # behaviour, closing
 
 
 class SatzDecision(BaseStepHandler):

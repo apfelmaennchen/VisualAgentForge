@@ -119,14 +119,17 @@ and can have the sentences brought to a target grade (1-5) with notes of
 your own in a free-text field (button *Zeugnis anpassen*; *Fertig* ends
 with the findings). That works for employees and employers
 alike: sentences below the target are lifted, sentences above it are
-lowered (plainly and truthfully, no code phrases), the rest stays. Which
-of the three a sentence gets, the task's template decides from its grade,
-not the model. The changes come back as data (old → new wording, and new
-sentences with the one they follow); with *Vollständigen Entwurf
-erstellen* (on by default) the tool `apply_text_edits` builds them into the reference word
-for word (line breaks from a PDF do not matter, no model touches the other
-sentences), lists what it could not find, and shows the draft in a text
-field: what you take over is the run's result.
+lowered (plainly and truthfully, no code phrases), the rest stays. The
+sub-flow **Arbeitszeugnis – anpassen** (`zeugnis_anpassen`) does it
+sentence by sentence: `split_text` cuts the reference into sentences, a
+short script finds the whole sentence of each graded quote whose grade is
+not the target and decides lift or lower (not the model), and each
+sentence gets one small call (`zeugnis_satz_anpassen`) that writes only
+the new sentence; a missing closing gets one too. The model copies nothing,
+so every change is found in the text; `apply_text_edits` builds them in
+word for word (no model touches the other sentences), and the last review
+names any sentence the model gave no answer for. The draft is shown in a
+text field: what you take over is the run's result.
 
 **Revising the whole text:** what a single-sentence change cannot do
 (turning a Zwischenzeugnis into an Endzeugnis, fixing spelling and form,

@@ -989,11 +989,9 @@ web). New projects have it; older ones copy it from the template.
       the result follows it.
 - [ ] The `angepasst` step loads only `zeugnis_schreiben` (one tool call
       in its steps); its context stays far below the limit (telemetry).
-- [ ] *Vollständigen Entwurf erstellen* (default): the `endfassung` step
-      shows the whole reference with the changes built in; the rest is
-      word for word the original. How many changes were "nicht gefunden"
-      (the model did not copy the old wording exactly)? Edit the text,
-      submit: it is the run's result.
+- [ ] The `endfassung` step shows the whole reference with the changes
+      built in; the rest is word for word the original. Edit the text,
+      take it: it is the run's result.
 - [ ] Same with a PDF: changes are found although the PDF text has line
       breaks inside sentences.
 - [ ] Draft switched off: the result is the list of changes.
@@ -1145,6 +1143,18 @@ review names sentences that still have another grade than the target
       description (then the tasks) shortened; the grading untouched?
 - [ ] *Arbeitszeugnis prüfen* › Zeugnis anpassen with a tick: the sub-flow
       runs; the last review shows the check as before.
+
+## 24. Arbeitszeugnis: adjusting sentence by sentence (2026-10-13; not tested yet)
+
+- [ ] *Zeugnis anpassen*, target grade 2, on a grade-1 reference: one call
+      per sentence off the target (count them in the run view); each new
+      sentence one step lower, facts and tense unchanged?
+- [ ] "Nicht im Text gefunden" stays at 0 (code takes the old sentence
+      from the text)?
+- [ ] A sentence the model cannot lift without facts: `[…]` in it, or it
+      is named under "Ohne Vorschlag"?
+- [ ] Minutes for the adjustment with gemma4:26b, compared with before
+      (128 s for one call)?
 
 ## Worth writing down while testing
 

@@ -145,12 +145,7 @@ steps:
         label: Hinweise (frei)
         required: false
         description: "Was beim Anpassen und Überarbeiten zu beachten ist, z. B. 'Führung eines Teams von 8 ergänzen', 'Schlussformel ohne Bedauern' oder 'Unternehmensdarstellung auf zwei Sätze straffen'"
-      - name: entwurf
-        type: bool
-        label: Vollständigen Entwurf erstellen
-        default: true
-        description: Die Änderungen in den Zeugnistext einbauen und als Entwurf zum Bearbeiten zeigen
-      # Redaktion des ganzen Entwurfs, nur mit Entwurf und nur was angehakt ist
+      # Redaktion des Entwurfs, nur was angehakt ist
       - name: endzeugnis
         type: bool
         label: Auf Endzeugnis umstellen
@@ -178,63 +173,48 @@ steps:
     type: condition
     condition: "steps.durchsicht.weiter == 'Zeugnis anpassen'"
     then:
+      # 6. Satz für Satz auf die Zielnote, als eigener Flow: Code findet die
+      #    Sätze, das Modell schreibt je Satz den neuen, ein Tool baut ein
       - id: angepasst
-        type: agent
-        agent_id: zeugnis_pruefer
-        task_id: zeugnis_anpassen
+        type: flow
+        flow_ref: zeugnis_anpassen
         inputs:
           zeugnis: "{{ steps.text }}"
           befunde: "{{ steps.bewertung }}"
           zielnote: "{{ steps.durchsicht.zielnote }}"
-          hinweise: "{{ steps.durchsicht.hinweise or '' }}"
+          hinweise: "{{ steps.durchsicht.hinweise }}"
 
-      # 6. Auf Wunsch: ein Tool baut die Änderungen wörtlich in den Text ein
-      #    (kein Modell, das dabei andere Sätze verändern könnte)
-      - id: mit_entwurf
+      # 7. Auf Wunsch: Abschnitt für Abschnitt redigieren, als eigener Flow;
+      #    die bewertenden Formulierungen sind geschützt
+      - id: redigieren
         type: condition
-        condition: "steps.durchsicht.entwurf"
+        condition: "steps.durchsicht.endzeugnis or steps.durchsicht.korrektur or steps.durchsicht.max_woerter or steps.durchsicht.hinweise"
         then:
-          - id: entwurf
-            type: tool
-            tool: apply_text_edits
+          - id: redigiert
+            type: flow
+            flow_ref: zeugnis_redigieren
             inputs:
-              text: "{{ steps.text }}"
-              edits: "{{ steps.angepasst.edits }}"
-              insertions: "{{ steps.angepasst.insertions }}"
+              zeugnis: "{{ steps.angepasst.text }}"
+              geschuetzt: "{{ steps.angepasst.edits | map(attribute='new') | list + steps.angepasst.insertions | map(attribute='text') | list + steps.bewertung.zitate }}"
+              endzeugnis: "{{ steps.durchsicht.endzeugnis }}"
+              zielnote: "{{ steps.durchsicht.zielnote }}"
+              austritt: "{{ steps.durchsicht.austritt }}"
+              korrektur: "{{ steps.durchsicht.korrektur }}"
+              max_woerter: "{{ steps.durchsicht.max_woerter }}"
+              hinweise: "{{ steps.durchsicht.hinweise }}"
 
-          # 7. Auf Wunsch: ein Agent überarbeitet den ganzen Entwurf nach den
-          #    angehakten Aufträgen (die Bewertung ist geschützt); ein Tool
-          #    zeigt, was er geändert hat
-          - id: redigieren
-            type: condition
-            condition: "steps.durchsicht.endzeugnis or steps.durchsicht.korrektur or steps.durchsicht.max_woerter or steps.durchsicht.hinweise"
-            then:
-              # Abschnitt für Abschnitt, als eigener Flow (läuft auch allein)
-              - id: redigiert
-                type: flow
-                flow_ref: zeugnis_redigieren
-                inputs:
-                  zeugnis: "{{ steps.entwurf.text }}"
-                  geschuetzt: "{{ steps.angepasst.edits | map(attribute='new') | list + steps.angepasst.insertions | map(attribute='text') | list + steps.bewertung.zitate }}"
-                  endzeugnis: "{{ steps.durchsicht.endzeugnis }}"
-                  zielnote: "{{ steps.durchsicht.zielnote }}"
-                  austritt: "{{ steps.durchsicht.austritt }}"
-                  korrektur: "{{ steps.durchsicht.korrektur }}"
-                  max_woerter: "{{ steps.durchsicht.max_woerter }}"
-                  hinweise: "{{ steps.durchsicht.hinweise }}"
-
-          - id: endfassung
-            type: hitl
-            message: "{{ steps.entwurf.applied }} Änderung(en) eingebaut.{% if steps.entwurf.not_found %} **Nicht im Text gefunden, bitte von Hand einbauen: {{ steps.entwurf.not_found | length }}.**{% endif %}{% for s in steps.bewertung.leistung + [steps.bewertung.verhalten, steps.bewertung.schlussformel] if s.zitat and s.note and ((s.note | float) - (steps.durchsicht.zielnote | float)) | abs > 0.25 and (s.zitat.split() | join(' ')) in (steps.entwurf.text.split() | join(' ')) %}{% if loop.first %} **Noch nicht auf Note {{ steps.durchsicht.zielnote }} gebracht, bitte von Hand anpassen:**{% endif %} „{{ s.zitat }}“ (Note {{ s.note }}){{ ';' if not loop.last else '.' }}{% endfor %}{% if steps.redigieren %} Redigiert: {{ steps.redigieren.words_before }} → {{ steps.redigieren.words_after }} Wörter{% if steps.redigieren.over_limit %}, **mehr als {{ steps.durchsicht.max_woerter }}**{% endif %}.{% if steps.redigieren.missing_details | rejectattr('only_endings') | list %} **Bewertung verändert? {{ steps.redigieren.missing_details | rejectattr('only_endings') | list | length }} geschützte Formulierung(en) deutlich anders (unten: passage → closest).**{% endif %}{% if steps.redigieren.missing_details | selectattr('only_endings') | list %} {{ steps.redigieren.missing_details | selectattr('only_endings') | list | length }} nur in den Wortendungen geändert (Zeitform).{% endif %}{% endif %} Bearbeite den Entwurf und übernimm ihn."
-            show: "{{ steps.redigieren or steps.entwurf.not_found or steps.angepasst }}"
-            form:
-              - name: zeugnis
-                type: textarea
-                label: Zeugnisentwurf
-                default: "{{ steps.redigieren.text if steps.redigieren else steps.entwurf.text }}"
-              - name: weiter
-                type: buttons
-                options: [Entwurf übernehmen]
+      - id: endfassung
+        type: hitl
+        message: "{{ steps.angepasst.applied }} Satz/Sätze auf Note {{ steps.durchsicht.zielnote }} gebracht.{% if steps.angepasst.offen %} **Ohne Vorschlag, bitte von Hand anpassen:** {% for s in steps.angepasst.offen %}„{{ s.satz or s.bereich }}“{{ '; ' if not loop.last else '.' }}{% endfor %}{% endif %}{% if steps.angepasst.not_found %} **Nicht im Text gefunden: {{ steps.angepasst.not_found | length }}.**{% endif %}{% if steps.redigieren %} Redigiert: {{ steps.redigieren.words_before }} → {{ steps.redigieren.words_after }} Wörter{% if steps.redigieren.over_limit %}, **mehr als {{ steps.durchsicht.max_woerter }}**{% endif %}.{% if steps.redigieren.missing_details | rejectattr('only_endings') | list %} **Bewertung verändert? {{ steps.redigieren.missing_details | rejectattr('only_endings') | list | length }} geschützte Formulierung(en) deutlich anders (unten: passage → closest).**{% endif %}{% if steps.redigieren.missing_details | selectattr('only_endings') | list %} {{ steps.redigieren.missing_details | selectattr('only_endings') | list | length }} nur in den Wortendungen geändert (Zeitform).{% endif %}{% endif %} Bearbeite den Entwurf und übernimm ihn."
+        show: "{{ steps.redigieren or steps.angepasst.edits + steps.angepasst.insertions }}"
+        form:
+          - name: zeugnis
+            type: textarea
+            label: Zeugnisentwurf
+            default: "{{ steps.redigieren.text if steps.redigieren else steps.angepasst.text }}"
+          - name: weiter
+            type: buttons
+            options: [Entwurf übernehmen]
 ---
 
 # Arbeitszeugnis prüfen
@@ -254,8 +234,7 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `formel` | Python (`scripts/zeugnis_gesamtformel.py`): die Note der Gesamtformel nach Regel ("stets", "vollste", Einschränkungen); weicht das Modell ab, gilt sie (im Testsatz 20 von 20, das Decision-Modell 9) |
 | `bewertung` | Python, nur das Rechnen: Gesamtnote und Spanne (Gesamtformel und Verhalten doppelt gewichtet, die Schlussformel nicht), mit Zweitmeinung der Vergleich: eine Note oder mehr Abstand, oder Konfidenz unter 0,5, ist **unsicher**. Die Befunde reicht der Schritt unverändert durch |
 | `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; Knopf *Zeugnis anpassen* mit Zielnote (1-5) und freien Hinweisen, oder *Fertig* |
-| `angepasst` | Skill `zeugnis_schreiben`: Änderungen alter → neuer Wortlaut und Ergänzungen, in beide Richtungen. Ob ein Satz angehoben, abgesenkt oder belassen wird, legt die Task-Vorlage aus seiner Note fest, nicht das Modell |
-| `entwurf` | Nur mit *Vollständigen Entwurf erstellen*: das Tool `apply_text_edits` ersetzt jeden alten Wortlaut im Text (Zeilenumbrüche aus der PDF zählen nicht) und fügt Ergänzungen nach ihrem Satz ein; was es nicht findet, listet es auf |
+| `angepasst` | Der Flow **Arbeitszeugnis – anpassen**: Code sucht zu jedem bewerteten Satz, dessen Note nicht die Zielnote ist, den ganzen Satz; das Modell schreibt je Satz den neuen (Skill `zeugnis_schreiben`, anheben oder absenken); `apply_text_edits` baut sie wörtlich ein. Fehlt die Schlussformel, schlägt es eine vor |
 | `redigiert` | Nur wenn in der Durchsicht etwas angehakt ist (Endzeugnis, Rechtschreibung und Form, Wortzahl) oder Hinweise stehen: der Flow **Arbeitszeugnis – redigieren** überarbeitet den Entwurf Abschnitt für Abschnitt (die bewertenden Formulierungen geschützt) und zeigt mit `compare_texts`, was sich geändert hat; eine Warnung nur, wenn sich mehr als Wortendungen (Zeitform) geändert hat |
 | `endfassung` | Der Entwurf (redigiert, wenn gewählt) in einem Textfeld zum Bearbeiten, darüber die Prüfung; *Entwurf übernehmen*: dein Text ist das Ergebnis des Laufs |
 

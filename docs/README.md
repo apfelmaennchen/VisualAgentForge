@@ -35,6 +35,14 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- *Arbeitszeugnis prüfen* adjusts sentence by sentence: the new sub-flow
+  **Arbeitszeugnis – anpassen** finds each graded sentence off the target
+  grade by code (whole sentence from the text, lift or lower), one small
+  call writes only the new sentence, `apply_text_edits` builds them in. The
+  model copies no old wording, so nothing goes "not found"; sentences
+  without an answer are named in the last review. The box *Vollständigen
+  Entwurf erstellen* is gone (there is always a draft). Task
+  `zeugnis_satz_anpassen` replaces `zeugnis_anpassen`.
 - Test set, 65 guidebook sentences (motivation, expertise, behaviour,
   wishes): the agent (zeugnis_pruefer) 69 % hits / 95 % within one grade,
   the decision model 54 % / 88 %. The skills now name veiled praise as
