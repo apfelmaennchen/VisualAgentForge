@@ -45,7 +45,8 @@ Newest first. Details are in the pages above and in the git log.
   them = 2, none = 3. A Zwischenzeugnis's closing is graded on its own
   scale (no regret expected), and *Auf Endzeugnis umstellen* writes the
   closing anew in the target grade: before, the adjusted interim closing
-  stayed and graded 3 in the Endzeugnis.
+  stayed and graded 3 in the Endzeugnis. The second opinion's questions
+  know the interim closing and "stets/jederzeit sehr gut" (behaviour 1).
 - `zeugnis_pruefer` no longer sets a temperature (was 0.2), so the model's
   default applies (gemma4: 1.0): with 0.2, gemma4:26b's thinking went in
   circles on the redaction until the context ran over; 0.8 already

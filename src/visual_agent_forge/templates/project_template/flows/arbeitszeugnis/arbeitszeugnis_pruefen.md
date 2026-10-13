@@ -94,18 +94,18 @@ steps:
               - "Note 5: insgesamt angemessen, im Wesentlichen einwandfrei"
               - "Note 4: gab zu keinen Beanstandungen Anlass, höflich und korrekt"
               - "Note 3: einwandfrei"
-              - "Note 2: stets einwandfrei, stets vorbildlich"
-              - "Note 1: stets sehr vorbildlich, stets und in jeder Hinsicht vorbildlich"
+              - "Note 2: stets einwandfrei, stets vorbildlich, stets gut"
+              - "Note 1: stets sehr vorbildlich, stets und in jeder Hinsicht vorbildlich, stets/jederzeit sehr gut"
           schluss:
             type: score
-            instructions: Wie gut ist die Schlussformel (Bedauern, Dank, Wünsche)?
+            instructions: Wie gut ist die Schlussformel (Bedauern, Dank, Wünsche)? Ein Zwischenzeugnis hat kein Bedauern; dort zählen Dank und Freude auf die weitere Zusammenarbeit.
             criteria:
               - "Note 6: keine Schlussformel"
               - "Note 5: viel Glück, Erfolg bei der Suche"
               - "Note 4: nur Wünsche, kein Dank"
-              - "Note 3: Dank und Wünsche"
-              - "Note 2: Bedauern, Dank für gute Zusammenarbeit, Wünsche"
-              - "Note 1: großes Bedauern, Dank für ausgezeichnete Zusammenarbeit, beste Wünsche"
+              - "Note 3: Dank und Wünsche ohne Bedauern; Zwischenzeugnis: Dank für die bisherige Arbeit"
+              - "Note 2: Bedauern, Dank für gute Zusammenarbeit, Wünsche; Zwischenzeugnis: Dank für die bisherige gute Zusammenarbeit"
+              - "Note 1: großes Bedauern, Dank für ausgezeichnete Zusammenarbeit, beste Wünsche; Zwischenzeugnis: Dank für die stets ausgezeichnete Arbeit, Freude auf die weitere Zusammenarbeit"
 
   # 4. Code rechnet, was ein Modell nicht zuverlässig kann: die Gesamtnote
   #    und den Vergleich mit der Zweitmeinung; die Befunde reicht er durch
