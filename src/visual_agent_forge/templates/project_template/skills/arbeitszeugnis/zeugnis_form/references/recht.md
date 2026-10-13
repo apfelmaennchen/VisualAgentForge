@@ -67,3 +67,9 @@ Personen nach § 630 BGB.
   enttäuscht ist.
 - Die Person, die unterschreibt, bestätigt die Richtigkeit: zu gute,
   unwahre Angaben können gegenüber neuen Arbeitgebern haften lassen.
+
+## Beweislast bei der Note
+
+Note 3 ist der Ausgangspunkt: eine bessere Note muss der Arbeitnehmer mit
+konkreten Tatsachen belegen, eine schlechtere der Arbeitgeber
+(BAG 18.11.2014 – 9 AZR 584/13).

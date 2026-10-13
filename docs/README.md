@@ -35,6 +35,13 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-13**
+- Arbeitszeugnis skills, with the grade ladders of Püttjer & Schnierda:
+  partial grades go by "one intensifier less = one grade lower" against
+  the ladder of the area (motivation, ability under load, expertise,
+  working style, quality), since many grade-2 phrases already contain a
+  "sehr" ("sehr selbstständig"); new rows for behaviour towards customers
+  and "kam stets gut zurecht". The burden-of-proof note moved to
+  `zeugnis_form/references/recht.md`.
 - `apply_text_edits` also finds a passage when a comma, semicolon or
   colon between two words differs (a model copying a sentence adds or
   drops one); the words must still match. In a round trip two of the

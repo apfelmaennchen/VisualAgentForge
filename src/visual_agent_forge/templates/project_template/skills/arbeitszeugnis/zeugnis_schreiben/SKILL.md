@@ -54,10 +54,11 @@ Zwischenzeugnis: kein Bedauern; der Schluss für Note 2 lautet etwa "Wir
 danken für die bisherige gute Zusammenarbeit und freuen uns auf die
 weitere Zusammenarbeit".
 In Teilbereichen (Engagement, Fachwissen, Belastbarkeit, Arbeitserfolg …)
-heißt das: Note 1 = "stets" **und** eine Steigerung ("sehr", "äußerst",
-"hervorragend", "herausragend"); **Note 2 = nur eines davon** ("stets gute
-Arbeitsergebnisse", nicht "stets sehr gute"); Note 3 = keines. So liest
-die Prüfung den Text auch wieder.
+heißt das: **Note 2 = die 1er-Fassung mit genau einer Steigerung weniger**
+("stets sehr gute Ergebnisse" → "stets gute Ergebnisse"; "stets sehr
+selbstständig" → "sehr selbstständig"), Note 3 = noch eine weniger. Die
+Stufen je Bereich stehen in `zeugnis_leistung`; so liest die Prüfung den
+Text auch wieder.
 
 | Note | Gesamtformel | Teilbereiche (Beispiel Arbeitsweise) | Verhalten | Schluss |
 |---|---|---|---|---|

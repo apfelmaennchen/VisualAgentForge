@@ -16,15 +16,20 @@ gerichtliche Notentabelle.
 
 | Note | Formulierung |
 |---|---|
-| 1 | Ihr/Sein Verhalten gegenüber Vorgesetzten, Kollegen und Kunden war **stets sehr vorbildlich** · "stets **und in jeder Hinsicht** vorbildlich" · "wurde **gleichermaßen sehr** geschätzt" |
-| 2 | … war **stets einwandfrei / stets tadellos** · "**stets vorbildlich**" (z. B. ver.di; manche Quellen: 1) |
-| 3 | … war **einwandfrei / tadellos** |
-| 4 | … **gab zu keinen Beanstandungen Anlass** · "war **höflich und korrekt**" · "korrekt" allein: 3-4 je nach Quelle |
-| 5 | … war **insgesamt angemessen** · "im Wesentlichen einwandfrei" |
+| 1 | Ihr/Sein Verhalten gegenüber Vorgesetzten, Kollegen und Kunden war **stets sehr vorbildlich** · "stets **und in jeder Hinsicht** vorbildlich" · "**stets sehr gut**" · kam **stets sehr gut** zurecht · "wurde **gleichermaßen sehr** geschätzt" |
+| 2 | … war **stets einwandfrei / stets tadellos / stets gut** · kam **stets gut** zurecht · "**stets vorbildlich**" (ver.di: 2; Püttjer & Schnierda: 1) |
+| 3 | … war **einwandfrei / tadellos / gut** · kam gut zurecht |
+| 4 | … **gab zu keinen Beanstandungen Anlass** · "**zufriedenstellend**" · kam zurecht · "war **höflich und korrekt**" · "korrekt" allein: 3-4 je nach Quelle |
+| 5 | … war **insgesamt angemessen** · "im Wesentlichen einwandfrei / korrekt" · kam **im Großen und Ganzen** zurecht |
 | 6 | nicht erwähnt, oder "**bemühte sich** um ein gutes Verhältnis" |
 
 Hat ein Wortlaut zwei Lesarten, gilt die **vorsichtigere** Note; die
 andere im Grund nennen ("stets vorbildlich": Note 2, manche lesen 1).
+
+**Kunden und Partner** (eigener Satz): "stets **sehr** zuvorkommend",
+"jederzeit vorbildlich" = 1 · "stets zuvorkommend", "jederzeit
+einwandfrei" = 2 · "zuvorkommend", "einwandfrei" = 3 · "zufriedenstellend"
+= 4 · "nicht zu tadeln", "im Großen und Ganzen" = 5.
 
 - Üblich ist die Reihenfolge Vorgesetzte, Kollegen, Kunden (bei
   Führungskräften auch Mitarbeitende). Das ist eine **Sprachkonvention**,
