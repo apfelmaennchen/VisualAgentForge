@@ -20,7 +20,7 @@ mit wenig Kontext auskommt. Lade **einen** Skill pro Arbeitsschritt mit
 | Verhalten, Ausscheidensgrund, Schlussformel bewerten | `zeugnis_verhalten` |
 | Versteckte Kritik und Codesätze finden | `zeugnis_warnsignale` |
 | Aufbau, Form, Recht, unzulässige Inhalte prüfen | `zeugnis_form` |
-| Zeugnis schreiben oder Sätze verbessern | `zeugnis_schreiben` |
+| Zeugnis schreiben oder Sätze auf eine Zielnote bringen | `zeugnis_schreiben` |
 
 Für eine gründliche Prüfung gibt es den Flow **Arbeitszeugnis prüfen**
 (`arbeitszeugnis_pruefen`): er geht das Zeugnis in vier getrennten

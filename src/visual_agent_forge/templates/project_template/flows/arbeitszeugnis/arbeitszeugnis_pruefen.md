@@ -124,32 +124,38 @@ steps:
   #    und entscheidest, ob umformuliert wird
   - id: durchsicht
     type: hitl
-    message: "Gesamtnote etwa **{{ steps.bewertung.get('gesamtnote', '–') }}** (Spanne {{ steps.bewertung.get('spanne', '–') }}). Sollen die schwachen Sätze umformuliert werden?"
+    message: "Gesamtnote etwa **{{ steps.bewertung.get('gesamtnote', '–') }}** (Spanne {{ steps.bewertung.get('spanne', '–') }}). Sollen Sätze auf eine Zielnote gebracht werden (angehoben oder abgesenkt)?"
     show: "{{ steps.bewertung }}"
     form:
       - name: weiter
         type: choice
         label: Weiter
-        options: [fertig, verbessern]
+        options: [fertig, anpassen]
         default: fertig
       - name: zielnote
         type: choice
         label: Zielnote
-        options: ["1", "2", "3"]
+        options: ["1", "2", "3", "4", "5"]
         default: "2"
+      - name: hinweise
+        type: textarea
+        label: Hinweise (frei)
+        required: false
+        description: "Was beim Anpassen zu beachten ist, z. B. 'Führung eines Teams von 8 ergänzen' oder 'Schlussformel ohne Bedauern'"
 
   - id: umformulieren
     type: condition
-    condition: "steps.durchsicht.weiter == 'verbessern'"
+    condition: "steps.durchsicht.weiter == 'anpassen'"
     then:
-      - id: verbessert
+      - id: angepasst
         type: agent
         agent_id: zeugnis_pruefer
-        task_id: zeugnis_verbessern
+        task_id: zeugnis_anpassen
         inputs:
           zeugnis: "{{ steps.text }}"
           befunde: "{{ steps.bewertung }}"
           zielnote: "{{ steps.durchsicht.zielnote }}"
+          hinweise: "{{ steps.durchsicht.hinweise or '' }}"
 ---
 
 # Arbeitszeugnis prüfen
@@ -167,8 +173,8 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `form` | Skill `zeugnis_form`: Zeugnisart, Mängel, unzulässige Inhalte |
 | `zweit` | Nur mit *Zweitmeinung*: ein Decision-Schritt (nimble) bewertet Gesamtformel, Verhalten und Schluss mit Wahrscheinlichkeiten, eine zweite Methode neben dem Agenten |
 | `bewertung` | Python, nur das Rechnen: Gesamtnote und Spanne (Gesamtformel und Verhalten doppelt gewichtet, die Schlussformel nicht), mit Zweitmeinung der Vergleich: eine Note oder mehr Abstand, oder Konfidenz unter 0,5, ist **unsicher**. Die Befunde reicht der Schritt unverändert durch |
-| `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; *verbessern* mit Zielnote formuliert um |
-| `verbessert` | Skill `zeugnis_schreiben`: alter → neuer Wortlaut |
+| `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; *anpassen* mit Zielnote (1-5) und freien Hinweisen |
+| `angepasst` | Skill `zeugnis_schreiben`: alter → neuer Wortlaut, in beide Richtungen. Ob ein Satz angehoben, abgesenkt oder belassen wird, legt die Task-Vorlage aus seiner Note fest, nicht das Modell |
 
 Hilfe, keine Rechtsberatung. Die Notentabellen sind Erfahrungswerte.
 

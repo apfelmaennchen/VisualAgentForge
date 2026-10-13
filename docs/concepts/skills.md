@@ -99,7 +99,7 @@ about 1,000-1,500 tokens each, loaded one at a time:
 | `zeugnis_verhalten` | Behaviour, reason for leaving, closing formula |
 | `zeugnis_warnsignale` | Hidden criticism: omissions, weakening words, code phrases, each with how sure the reading is |
 | `zeugnis_form` | Kind of reference, structure, form (paper or electronic with consent), legal basics, what must not be in it |
-| `zeugnis_schreiben` | Writing or improving at a target grade, with a complete example (`references/beispiel.md`) |
+| `zeugnis_schreiben` | Writing at a target grade, or bringing sentences to one in either direction, with a complete example (`references/beispiel.md`) |
 
 The agent `zeugnis_pruefer` has them all and loads the one a job needs
 (`load_skill_profile`), plus `analyze_pdf_file` and `ocr_image_file` to
@@ -114,7 +114,12 @@ do reliably, the overall grade (overall formula and behaviour counted
 twice, the closing formula not) and the comparison with the second
 opinion, and passes the findings on unchanged; you read them in a review
 step, shown as tables without any formatting code,
-and can have the weak sentences rewritten at a target grade (1-3). Paste
+and can have the sentences brought to a target grade (1-5) with notes of
+your own in a free-text field. That works for employees and employers
+alike: sentences below the target are lifted, sentences above it are
+lowered (plainly and truthfully, no code phrases), the rest stays. Which
+of the three a sentence gets, the task's template decides from its grade,
+not the model. Paste
 the text or name a PDF in the work folder or `knowledge/`.
 
 **Second opinion:** with *Zweitmeinung* ticked, a decision step (System

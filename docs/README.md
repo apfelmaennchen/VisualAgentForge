@@ -34,6 +34,14 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-13**
+- *Arbeitszeugnis prüfen*: the review has a free-text field *Hinweise*,
+  and *anpassen* brings sentences to a target grade 1-5 in either
+  direction (for employees and employers): the task `zeugnis_anpassen`
+  (was `zeugnis_verbessern`) marks per sentence whether it is lifted,
+  lowered or left, from its grade, so the model no longer guesses the
+  direction.
+
 **2026-10-12**
 - *Arbeitszeugnis prüfen*: the script step only computes (overall grade,
   second opinion) and passes the findings on as data; the review shows

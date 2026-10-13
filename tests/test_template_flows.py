@@ -520,12 +520,12 @@ class ZeugnisAgent(BaseStepHandler):
 
     async def execute(self, step, step_index, context, resolved_inputs):
         self.calls.append((step.task_id, resolved_inputs))
-        if step.task_id == "zeugnis_verbessern":
+        if step.task_id == "zeugnis_anpassen":
             return "- „war einwandfrei“ → „war stets vorbildlich“"
         return ZEUGNIS_ANSWERS[step.task_id]
 
 
-@pytest.mark.parametrize("decision", ["fertig", "verbessern"])
+@pytest.mark.parametrize("decision", ["fertig", "anpassen"])
 def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision):
     flow = load(project, "arbeitszeugnis_pruefen")
     executor, agent = FlowExecutorService(), ZeugnisAgent()
@@ -556,21 +556,31 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
     assert "**Gesamtnote:** 2.5" in shown and "| Auslassung | keine Schlussformel | kühl | mittel |" in shown
 
     review = run.steps["durchsicht"]
-    review.result, review.status = {"weiter": decision, "zielnote": "1"}, StepRunStatus.COMPLETED
+    # Target grade 3: the overall formula (2) is lowered, behaviour (3) stays,
+    # the missing closing gets a sentence; with a free-text note
+    review.result = {"weiter": decision, "zielnote": "3", "hinweise": "Schluss ohne Bedauern"}
+    review.status = StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
-    if decision == "verbessern":
+    if decision == "anpassen":
         task, inputs = agent.calls[-1]
-        assert task == "zeugnis_verbessern" and inputs["zielnote"] == "1" and inputs["befunde"] == result
+        assert task == "zeugnis_anpassen" and inputs["zielnote"] == "3" and inputs["befunde"] == result
+        assert inputs["hinweise"] == "Schluss ohne Bedauern"
         assert run.output.startswith("- „war einwandfrei“")
         # The task's template turns the data into lines the model reads
         from visual_agent_forge.backend.core import task_loader
         from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
-        task_file = task_loader.task_file(project.tasks_dir, "zeugnis_verbessern")
-        prompt = render_task_prompt(task_loader.load_from_file(task_file), inputs | {"zeugnis": ZEUGNIS})
-        assert "- Gesamtformel: „stets zu unserer vollen Zufriedenheit“ – Note 2 (zwei Steigerungen)" in prompt
-        assert "- Schlussformel: „fehlt“ – Note 5" in prompt and "Es fehlt: Fachwissen" in prompt
+        task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_anpassen"))
+        prompt = render_task_prompt(task, inputs | {"zeugnis": ZEUGNIS})
+        # The direction per sentence comes from the template, not the model
+        assert "- Gesamtformel: „stets zu unserer vollen Zufriedenheit“ – Note 2 → absenken auf Note 3" in prompt
+        assert "- Verhalten: „war einwandfrei“ – Note 3 → unverändert" in prompt
+        assert "- Schlussformel: fehlt → einen Satz in Note 3 vorschlagen" in prompt
+        assert "Es fehlt: Fachwissen" in prompt and "Schluss ohne Bedauern" in prompt
         assert "- Warnsignal (Auslassung): „keine Schlussformel“ – kühl" in prompt and "{'" not in prompt
+        # Without notes: no empty notes section; a better target lifts
+        lifted = render_task_prompt(task, inputs | {"zeugnis": ZEUGNIS, "zielnote": "1", "hinweise": ""})
+        assert "Hinweise der Person" not in lifted and "Note 2 → anheben auf Note 1" in lifted
     else:
         assert len(agent.calls) == 4 and run.output == result
 

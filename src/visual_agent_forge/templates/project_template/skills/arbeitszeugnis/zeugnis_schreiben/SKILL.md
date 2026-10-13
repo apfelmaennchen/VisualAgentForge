@@ -1,13 +1,14 @@
 ---
 name: zeugnis_schreiben
 description: >-
-  Writes or improves a German Arbeitszeugnis or Zwischenzeugnis at a target
-  grade from the facts the user gives, without inventing any. Load it to
-  draft a reference or to rewrite sentences to a better grade.
+  Writes a German Arbeitszeugnis or Zwischenzeugnis at a target grade from
+  the facts the user gives, without inventing any, or brings existing
+  sentences to a target grade in either direction. Load it to draft a
+  reference or to rewrite sentences.
 version: "1.0.0"
 tags: [hr, arbeitszeugnis]
 ---
-# Zeugnis schreiben oder verbessern
+# Zeugnis schreiben oder anpassen
 
 ## Vorgehen
 
@@ -27,11 +28,18 @@ tags: [hr, arbeitszeugnis]
 5. Zum Schluss den eigenen Entwurf wie ein Zeugnis prüfen und sagen, welche
    Note er je Abschnitt ergibt.
 
-## Verbessern
+## Auf eine Zielnote anpassen
 
-Je beanstandetem Satz: **alter Wortlaut → neuer Wortlaut (Zielnote)**, mit
-einem Halbsatz Begründung. Nur Sätze ändern, die die Note senken oder
-falsch sind; der Rest bleibt.
+Für Arbeitnehmer wie Arbeitgeber: Sätze unter der Zielnote werden
+angehoben, Sätze darüber **abgesenkt**, Sätze in der Zielnote bleiben.
+Je geändertem Satz: **alter Wortlaut → neuer Wortlaut (Zielnote)**, mit
+einem Halbsatz Begründung.
+
+- Anheben: nur mit Tatsachen, die die bessere Note tragen; fehlen sie, `[…]`.
+- Absenken: mit der üblichen Formulierung der Zielnote aus
+  `zeugnis_leistung` / `zeugnis_verhalten` (z. B. "stets zu unserer vollen
+  Zufriedenheit" → "zu unserer vollen Zufriedenheit"), klar und sachlich;
+  keine Codesätze, keine Auslassungen als Signal, nichts Unwahres.
 
 ## Grenzen
 

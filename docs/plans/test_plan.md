@@ -978,9 +978,15 @@ web). New projects have it; older ones copy it from the template.
       three questions; the review's *Zweitmeinung* table compares agent and
       decision. On a weak reference, where are they **unsicher**? Which
       one is right? Seconds for the decision step?
-- [ ] In the review choose *verbessern*, target grade 1 → old → new
-      wording per weak sentence, `[…]` where facts are missing; the
-      step's prompt (telemetry) lists the findings as lines, not as data.
+- [ ] In the review choose *anpassen*, target grade 1 → old → new
+      wording per sentence below it, `[…]` where facts are missing; the
+      step's prompt lists each sentence with "anheben", "absenken" or
+      "unverändert".
+- [ ] The same with a target grade worse than the reference (e.g. 3 for a
+      grade-2 reference): sentences are lowered with the usual phrases, no
+      code phrases; the answer does not speak of "heben".
+- [ ] A note in *Hinweise (frei)* ("Führung eines Teams von 8 ergänzen"):
+      the result follows it.
 - [ ] *fertig* → the run's result in the inspector shows the findings as
       fields and tables (not JSON); download gives the JSON.
 - [ ] A weak reference (grade 3-4, no closing formula): named in the
