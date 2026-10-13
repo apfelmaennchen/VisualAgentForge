@@ -989,6 +989,14 @@ web). New projects have it; older ones copy it from the template.
       the result follows it.
 - [ ] The `angepasst` step loads only `zeugnis_schreiben` (one tool call
       in its steps); its context stays far below the limit (telemetry).
+- [ ] *Vollständigen Entwurf erstellen* (default): the `endfassung` step
+      shows the whole reference with the changes built in; the rest is
+      word for word the original. How many changes were "nicht gefunden"
+      (the model did not copy the old wording exactly)? Edit the text,
+      submit: it is the run's result.
+- [ ] Same with a PDF: changes are found although the PDF text has line
+      breaks inside sentences.
+- [ ] Draft switched off: the result is the list of changes.
 - [ ] *fertig* → the run's result in the inspector shows the findings as
       fields and tables (not JSON); download gives the JSON.
 - [ ] A weak reference (grade 3-4, no closing formula): named in the

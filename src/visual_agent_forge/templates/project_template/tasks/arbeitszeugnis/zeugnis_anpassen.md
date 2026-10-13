@@ -1,12 +1,46 @@
 ---
 name: Zeugnis – auf Zielnote anpassen
-description: Bringt die Sätze eines Arbeitszeugnisses auf eine Zielnote, in beide Richtungen (anheben oder wahrheitsgemäß absenken), als alter → neuer Wortlaut.
+description: Bringt die Sätze eines Arbeitszeugnisses auf eine Zielnote, in beide Richtungen (anheben oder wahrheitsgemäß absenken), als Änderungen alter → neuer Wortlaut und Ergänzungen, die ein Flow-Schritt einbauen kann.
 input_variables:
   - zeugnis
   - befunde
   - zielnote
   - hinweise
-output_format: markdown
+output_format: json
+output_schema:
+  type: object
+  properties:
+    aenderungen:
+      type: array
+      description: Je geänderter Satz eine Änderung
+      items:
+        type: object
+        properties:
+          alt:
+            type: string
+            description: "Der alte Wortlaut, wörtlich und vollständig aus dem Zeugnis kopiert"
+          neu:
+            type: string
+            description: Der neue Wortlaut in der Zielnote
+          grund:
+            type: string
+            description: Ein Halbsatz, warum
+        required: [alt, neu, grund]
+    ergaenzungen:
+      type: array
+      description: Sätze, die es noch nicht gibt (z. B. eine fehlende Schlussformel)
+      items:
+        type: object
+        properties:
+          nach:
+            type: string
+            description: "Der Satz des Zeugnisses, nach dem der neue Satz steht, wörtlich; leer: ans Ende"
+          text:
+            type: string
+          grund:
+            type: string
+        required: [nach, text, grund]
+  required: [aenderungen, ergaenzungen]
 ---
 Lade den Skill `zeugnis_schreiben` und bringe die Sätze dieses
 Arbeitszeugnisses auf die **Zielnote {{ zielnote }}**. Das gilt in beide
@@ -16,9 +50,11 @@ unten bei jedem Satz sagt, gilt; Sätze mit "unverändert" bleiben, wie sie
 sind. Die Formulierungen je Note stehen in `zeugnis_schreiben`; lade keinen
 weiteren Skill.
 
-Je geänderter Satz: **alter Wortlaut → neuer Wortlaut**, darunter ein
-Halbsatz, warum. Fehlt etwas ganz (z. B. die Schlussformel), schlage einen
-Satz in der Zielnote vor. Erfinde keine Tatsachen: wo eine bessere Note
+Je geänderter Satz eine Änderung: der alte Wortlaut **wörtlich aus dem
+Zeugnis kopiert** (ein Programm sucht ihn im Text und ersetzt ihn), der
+neue Wortlaut und ein Halbsatz, warum. Fehlt etwas ganz (z. B. die
+Schlussformel), eine Ergänzung: der neue Satz in der Zielnote und der Satz,
+nach dem er stehen soll. Erfinde keine Tatsachen: wo eine bessere Note
 konkrete Leistungen braucht, markiere `[…]`.
 {%- if hinweise %}
 

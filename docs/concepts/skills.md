@@ -119,7 +119,12 @@ your own in a free-text field. That works for employees and employers
 alike: sentences below the target are lifted, sentences above it are
 lowered (plainly and truthfully, no code phrases), the rest stays. Which
 of the three a sentence gets, the task's template decides from its grade,
-not the model. Paste
+not the model. The changes come back as data (old → new wording, and new
+sentences with the one they follow); with *Vollständigen Entwurf
+erstellen* (on by default) a script builds them into the reference word
+for word (line breaks from a PDF do not matter, no model touches the other
+sentences), lists what it could not find, and shows the draft in a text
+field: what you take over is the run's result. Paste
 the text or name a PDF in the work folder or `knowledge/`.
 
 **Second opinion:** with *Zweitmeinung* ticked, a decision step (System

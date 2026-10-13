@@ -142,6 +142,11 @@ steps:
         label: Hinweise (frei)
         required: false
         description: "Was beim Anpassen zu beachten ist, z. B. 'Führung eines Teams von 8 ergänzen' oder 'Schlussformel ohne Bedauern'"
+      - name: entwurf
+        type: bool
+        label: Vollständigen Entwurf erstellen
+        default: true
+        description: Die Änderungen in den Zeugnistext einbauen und als Entwurf zum Bearbeiten zeigen
 
   - id: umformulieren
     type: condition
@@ -156,6 +161,30 @@ steps:
           befunde: "{{ steps.bewertung }}"
           zielnote: "{{ steps.durchsicht.zielnote }}"
           hinweise: "{{ steps.durchsicht.hinweise or '' }}"
+
+      # 6. Auf Wunsch: Code baut die Änderungen wörtlich in den Text ein
+      #    (kein Modell, das dabei andere Sätze verändern könnte); du
+      #    bearbeitest den Entwurf und übernimmst ihn
+      - id: mit_entwurf
+        type: condition
+        condition: "steps.durchsicht.entwurf"
+        then:
+          - id: entwurf
+            type: script
+            script: entwurf
+            execution_mode: python
+            inputs:
+              zeugnis: "{{ steps.text }}"
+              anpassung: "{{ steps.angepasst }}"
+          - id: endfassung
+            type: hitl
+            message: "{{ steps.entwurf.eingebaut }} Änderung(en) eingebaut.{% if steps.entwurf.nicht_gefunden %} **Nicht im Text gefunden, bitte von Hand einbauen:** {{ steps.entwurf.nicht_gefunden | length }} (unten).{% endif %} Bearbeite den Entwurf und übernimm ihn."
+            show: "{{ steps.entwurf.nicht_gefunden or steps.angepasst }}"
+            form:
+              - name: zeugnis
+                type: textarea
+                label: Zeugnisentwurf
+                default: "{{ steps.entwurf.text }}"
 ---
 
 # Arbeitszeugnis prüfen
@@ -174,7 +203,9 @@ als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
 | `zweit` | Nur mit *Zweitmeinung*: ein Decision-Schritt (nimble) bewertet Gesamtformel, Verhalten und Schluss mit Wahrscheinlichkeiten, eine zweite Methode neben dem Agenten |
 | `bewertung` | Python, nur das Rechnen: Gesamtnote und Spanne (Gesamtformel und Verhalten doppelt gewichtet, die Schlussformel nicht), mit Zweitmeinung der Vergleich: eine Note oder mehr Abstand, oder Konfidenz unter 0,5, ist **unsicher**. Die Befunde reicht der Schritt unverändert durch |
 | `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; *anpassen* mit Zielnote (1-5) und freien Hinweisen |
-| `angepasst` | Skill `zeugnis_schreiben`: alter → neuer Wortlaut, in beide Richtungen. Ob ein Satz angehoben, abgesenkt oder belassen wird, legt die Task-Vorlage aus seiner Note fest, nicht das Modell |
+| `angepasst` | Skill `zeugnis_schreiben`: Änderungen alter → neuer Wortlaut und Ergänzungen, in beide Richtungen. Ob ein Satz angehoben, abgesenkt oder belassen wird, legt die Task-Vorlage aus seiner Note fest, nicht das Modell |
+| `entwurf` | Nur mit *Vollständigen Entwurf erstellen*: Python ersetzt jeden alten Wortlaut im Text (Zeilenumbrüche aus der PDF zählen nicht) und fügt Ergänzungen nach ihrem Satz ein; was es nicht findet, listet es auf |
+| `endfassung` | Der Entwurf in einem Textfeld zum Bearbeiten; dein Text ist das Ergebnis des Laufs |
 
 Hilfe, keine Rechtsberatung. Die Notentabellen sind Erfahrungswerte.
 
@@ -225,4 +256,39 @@ def bewertung(leistung, verhalten, warnsignale, form, zweitmeinung=None):
             "ausscheiden": verhalten.get("ausscheiden"), "fehlende_bereiche": leistung.get("fehlend"),
             "widersprueche": leistung.get("widersprueche"), "warnsignale": warnsignale.get("befunde"),
             "form": form}
+```
+
+```python
+import re
+
+
+def _muster(satz):
+    """Der Satz als Suchmuster: Leerraum und Zeilenumbrüche (aus der PDF)
+    zählen nicht, typografische und gerade Anführungszeichen gelten gleich."""
+    worte = [re.escape(w) for w in (satz or "").split()]
+    muster = r"\s+".join(worte)
+    muster = re.sub('[„“”"]', '[„“”"]', muster)  # one pass: the class is not scanned again
+    return re.compile(muster) if worte else None
+
+
+def entwurf(zeugnis, anpassung):
+    text, eingebaut, nicht_gefunden = zeugnis, 0, []
+    for aenderung in (anpassung or {}).get("aenderungen") or []:
+        muster = _muster(aenderung.get("alt"))
+        treffer = muster.search(text) if muster else None
+        if treffer:
+            text = text[:treffer.start()] + aenderung.get("neu", "") + text[treffer.end():]
+            eingebaut += 1
+        else:
+            nicht_gefunden.append({"art": "Änderung", "alt": aenderung.get("alt"), "neu": aenderung.get("neu")})
+    for ergaenzung in (anpassung or {}).get("ergaenzungen") or []:
+        muster = _muster(ergaenzung.get("nach"))
+        treffer = muster.search(text) if muster else None
+        if treffer:
+            text = text[:treffer.end()] + " " + ergaenzung.get("text", "") + text[treffer.end():]
+            eingebaut += 1
+        else:
+            nicht_gefunden.append({"art": "Ergänzung", "alt": ergaenzung.get("nach") or "(Ende)",
+                                   "neu": ergaenzung.get("text")})
+    return {"text": text, "eingebaut": eingebaut, "nicht_gefunden": nicht_gefunden}
 ```

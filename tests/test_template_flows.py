@@ -491,9 +491,20 @@ def test_flow_authoring_example_passes_the_check(project):
     assert not problems, problems
 
 
+# A line break inside a sentence, as text read from a PDF has them
 ZEUGNIS = ("Frau Anna Beispiel war vom 1. April 2019 bis 30. September 2026 bei uns tätig. "
-           "Sie hat die ihr übertragenen Aufgaben stets zu unserer vollen Zufriedenheit erledigt. "
+           "Sie hat die ihr übertragenen Aufgaben stets zu unserer\nvollen Zufriedenheit erledigt. "
            "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.")
+ANPASSUNG = {
+    "aenderungen": [
+        {"alt": "Sie hat die ihr übertragenen Aufgaben stets zu unserer vollen Zufriedenheit erledigt.",
+         "neu": "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt.",
+         "grund": "Zielnote 3"},
+        {"alt": "Diesen Satz gibt es nicht.", "neu": "Neu.", "grund": "falsch zitiert"}],
+    "ergaenzungen": [
+        {"nach": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
+         "text": "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.", "grund": "Schluss fehlt"}],
+}
 ZEUGNIS_ANSWERS = {
     "zeugnis_leistung_pruefen": {
         "saetze": [{"bereich": "Gesamtformel", "zitat": "stets zu unserer vollen Zufriedenheit", "note": 2,
@@ -521,7 +532,7 @@ class ZeugnisAgent(BaseStepHandler):
     async def execute(self, step, step_index, context, resolved_inputs):
         self.calls.append((step.task_id, resolved_inputs))
         if step.task_id == "zeugnis_anpassen":
-            return "- „war einwandfrei“ → „war stets vorbildlich“"
+            return ANPASSUNG
         return ZEUGNIS_ANSWERS[step.task_id]
 
 
@@ -558,15 +569,27 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
     review = run.steps["durchsicht"]
     # Target grade 3: the overall formula (2) is lowered, behaviour (3) stays,
     # the missing closing gets a sentence; with a free-text note
-    review.result = {"weiter": decision, "zielnote": "3", "hinweise": "Schluss ohne Bedauern"}
+    review.result = {"weiter": decision, "zielnote": "3", "hinweise": "Schluss ohne Bedauern", "entwurf": True}
     review.status = StepRunStatus.COMPLETED
     asyncio.run(executor.execute(run, flow, project))
-    assert run.status is FlowRunStatus.COMPLETED, run.error
     if decision == "anpassen":
+        # Code built the draft; it waits for the person to edit and take it
+        assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+        draft = run.steps["umformulieren.then.mit_entwurf.then.entwurf"].result
+        assert draft["eingebaut"] == 2
+        assert ("Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt. "
+                "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei. "
+                "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.") in draft["text"]
+        assert draft["text"].startswith("Frau Anna Beispiel war vom 1. April 2019")  # the rest unchanged
+        assert draft["nicht_gefunden"] == [{"art": "Änderung", "alt": "Diesen Satz gibt es nicht.", "neu": "Neu."}]
+        final = run.steps["umformulieren.then.mit_entwurf.then.endfassung"]
+        final.result, final.status = {"zeugnis": draft["text"] + " (bearbeitet)"}, StepRunStatus.COMPLETED
+        asyncio.run(executor.execute(run, flow, project))
+        assert run.status is FlowRunStatus.COMPLETED, run.error
+        assert run.output == {"zeugnis": draft["text"] + " (bearbeitet)"}
         task, inputs = agent.calls[-1]
         assert task == "zeugnis_anpassen" and inputs["zielnote"] == "3" and inputs["befunde"] == result
         assert inputs["hinweise"] == "Schluss ohne Bedauern"
-        assert run.output.startswith("- „war einwandfrei“")
         # The task's template turns the data into lines the model reads
         from visual_agent_forge.backend.core import task_loader
         from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
@@ -582,7 +605,24 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
         lifted = render_task_prompt(task, inputs | {"zeugnis": ZEUGNIS, "zielnote": "1", "hinweise": ""})
         assert "Hinweise der Person" not in lifted and "Note 2 → anheben auf Note 1" in lifted
     else:
+        assert run.status is FlowRunStatus.COMPLETED, run.error
         assert len(agent.calls) == 4 and run.output == result
+
+
+def test_arbeitszeugnis_changes_without_a_draft(project):
+    flow = load(project, "arbeitszeugnis_pruefen")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True))
+    asyncio.run(executor.execute(run, flow, project))
+    review = run.steps["durchsicht"]
+    review.result = {"weiter": "anpassen", "zielnote": "3", "hinweise": "", "entwurf": False}
+    review.status = StepRunStatus.COMPLETED
+    asyncio.run(executor.execute(run, flow, project))
+    # No draft: the changes themselves are the result
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert run.output == ANPASSUNG
 
 
 def test_arbeitszeugnis_pruefen_needs_a_text(project):

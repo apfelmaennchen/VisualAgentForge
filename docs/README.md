@@ -42,7 +42,10 @@ Newest first. Details are in the pages above and in the git log.
   lowered or left, from its grade, so the model no longer guesses the
   direction. That step loads one skill now, not four (`zeugnis_schreiben`
   has the phrases per grade; the agent loads only the skill a task names),
-  so its context no longer overflows.
+  so its context no longer overflows. Optionally (on by default) a
+  script builds the changes into the reference word for word and shows
+  the full draft in a text field to edit; what you take over is the
+  result. The task returns the changes as data for that.
 
 **2026-10-12**
 - *Arbeitszeugnis prüfen*: the script step only computes (overall grade,
