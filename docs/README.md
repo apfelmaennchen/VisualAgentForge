@@ -35,6 +35,14 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-16**
+- JSON answers (a task's `output_schema`): an agent without tools answers
+  in one call with Ollama's `format`; an agent with tools gets, after its
+  loop, one more message in the same conversation ("Now give the result as
+  JSON …", see [tasks](concepts/tasks.md)). Before, a second call with a
+  hidden prompt of its own made the JSON and never saw the model's answer
+  (only the question, or the last tool result): the JSON came from a call
+  without thinking that solved the task again. All Arbeitszeugnis tasks
+  are affected; measurements before this date say little about the agent.
 - A task with `output_format: json` and no `output_schema` now asks Ollama
   for `format: "json"`; it sent OpenAI's `{"type": "json_object"}`, which
   Ollama reads as a schema of an unknown type. Tasks with a schema send

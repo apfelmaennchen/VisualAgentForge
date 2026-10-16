@@ -1162,6 +1162,17 @@ review names sentences that still have another grade than the target
       three cities as JSON") with gemma4 and qwen3: the answer is valid
       JSON; the Ollama log shows no format error.
 
+## 26. JSON answers without the hidden second call (2026-10-16; not tested yet)
+
+- [ ] A JSON task with an agent without tools (`data_extractor`, *Write an
+      invoice*): one model call per step (telemetry), valid JSON; a thinking
+      model with `format` still thinks first (gemma4, qwen3)?
+- [ ] A JSON task with tools (`zeugnis_pruefer`, *Arbeitszeugnis prüfen*):
+      the last call is "Answer as JSON"; its prompt tokens mostly from the
+      cache (prompt_eval_count small); the JSON follows the reasoning.
+- [ ] *Arbeitszeugnis – Testsatz messen* with the agent again: hits compared
+      with the run before (69 % / 95 %); seconds per sentence.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

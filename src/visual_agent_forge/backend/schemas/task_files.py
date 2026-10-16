@@ -18,16 +18,10 @@ OutputFormatType = Literal[
 ]
 # TODO extend orchestrator to work with schemas for CSV and YAML
 """
-Handling Validation in the Orchestrator
-When passing these formats to your orchestrator:
-
-JSON: Pass output_schema directly to Ollama's format option.
-
-YAML: Pass the same output_schema to Phase 2, instruct the model to produce JSON first, 
-      and then run yaml.dump() on the parsed dictionary.
-
-CSV: Provide the output_schema (column headers and types) in the Phase 2 prompt system message 
-     to instruct the model on column ordering.
+How the orchestrator uses them: JSON passes output_schema (or "json") to
+Ollama's format option, in the one call of an agent without tools or in the
+call after the tool loop (see FORMAT_REQUEST). YAML and CSV could ask for
+JSON the same way and convert it (yaml.dump, csv.writer); not built yet.
 """
 
 class TaskConfig(BaseModel):
