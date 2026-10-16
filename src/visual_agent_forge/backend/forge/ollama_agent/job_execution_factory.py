@@ -91,10 +91,12 @@ def resolve_job(project: ProjectContext,
 
         final_prompt = render_task_prompt(task_config, task_inputs or {})
 
+        # Ollama's `format`: a JSON schema, or "json" for any JSON. OpenAI's
+        # {"type": "json_object"} would be read as a schema of an unknown type
         if task_config.output_schema:
             response_format = task_config.output_schema
         elif task_config.output_format == "json":
-            response_format = {"type": "json_object"}
+            response_format = "json"
 
     else:
         final_prompt = prompt

@@ -1156,6 +1156,12 @@ review names sentences that still have another grade than the target
 - [ ] Minutes for the adjustment with gemma4:26b, compared with before
       (128 s for one call)?
 
+## 25. JSON without a schema (2026-10-16; not tested yet)
+
+- [ ] A task with `output_format: json` and no `output_schema` (e.g. "list
+      three cities as JSON") with gemma4 and qwen3: the answer is valid
+      JSON; the Ollama log shows no format error.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -34,6 +34,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-16**
+- A task with `output_format: json` and no `output_schema` now asks Ollama
+  for `format: "json"`; it sent OpenAI's `{"type": "json_object"}`, which
+  Ollama reads as a schema of an unknown type. Tasks with a schema send
+  the schema, as before.
+
 **2026-10-13**
 - *Arbeitszeugnis prüfen* adjusts sentence by sentence: the new sub-flow
   **Arbeitszeugnis – anpassen** finds each graded sentence off the target
