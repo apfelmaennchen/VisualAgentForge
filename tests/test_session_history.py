@@ -112,7 +112,7 @@ def test_other_sessions_and_running_turns_stay_out(project):
 class RecordingOrchestrator:
     seen: list = []
 
-    def run_turn_stream(self, turn_index, messages, return_mode):
+    def run_turn_stream(self, turn_index, messages):
         RecordingOrchestrator.seen = messages
         yield from ()
         return [{"role": "assistant", "content": "ok"}], None

@@ -16,7 +16,7 @@ import json
 import re
 import time
 from collections.abc import Generator
-from typing import Any, Literal, Self
+from typing import Any
 
 import ollama
 from pydantic import BaseModel
@@ -34,10 +34,6 @@ from visual_agent_forge.backend.forge.ollama_agent.think_tag_filter import (
     ThinkTagFilter,
 )
 from visual_agent_forge.backend.forge.tools import ToolExecutor, ToolResult
-from visual_agent_forge.backend.schemas.agent_files import OllamaOptionsSchema
-
-# Execution payload return strategies
-ReturnMode = Literal["full_context", "history_only", "final_message"]
 
 # Starts with "[SYSTEM ANNOUNCEMENT:" so it is kept out of the saved history
 BUDGET_ANNOUNCEMENT = (
@@ -118,7 +114,7 @@ class ReActOrchestrator:
         self.raw_response_format = response_format
         self.include_thinking_history = include_thinking_history
 
-        # Meta Context Speicherung
+        # Who runs the turn, for the telemetry
         self.job_id = job_id
         self.agent_id = agent_id
         self.task_id = task_id
@@ -129,36 +125,6 @@ class ReActOrchestrator:
             self.response_format = response_format.model_json_schema()
         else:
             self.response_format = response_format
-
-    @classmethod
-    def with_defaults(
-            cls,
-            model: str,
-            system_instructions: str,
-            options: dict[str, Any] | None = None,
-            include_thinking_history: bool = False,
-            **kwargs
-    ) -> Self:
-        """
-        Factory convenience method for instantiating the orchestrator with pre-validated
-        Ollama option schemas.
-
-        :param model: Target model name.
-        :param system_instructions: System prompt instructions.
-        :param options: Dict of generation parameters to validate against OllamaOptionsSchema.
-        :param include_thinking_history: Flag to keep or strip thinking content in history.
-        :param kwargs: Additional arguments forwarded to __init__.
-        :return: Initialized ReActOrchestrator instance.
-        """
-        validated_options = OllamaOptionsSchema(**(options or {})).model_dump(exclude_none=True)
-
-        return cls(
-            model=model,
-            system_instructions=system_instructions,
-            options=validated_options,
-            include_thinking_history=include_thinking_history,
-            **kwargs
-        )
 
     @staticmethod
     def _sanitize_json_output(content: str) -> str:
@@ -238,8 +204,7 @@ class ReActOrchestrator:
             self,
             turn_index: int,
             messages: list[dict[str, Any]],
-            return_mode: ReturnMode = "history_only",
-    ) -> Generator[StreamEvent, None, tuple[list[dict[str, Any]] | dict[str, Any], AgentTurnTelemetry]]:
+    ) -> Generator[StreamEvent, None, tuple[list[dict[str, Any]], AgentTurnTelemetry]]:
         """
         Executes a single multi-turn agent interaction in streaming mode.
 
@@ -249,9 +214,8 @@ class ReActOrchestrator:
 
         :param turn_index: Current turn index in the multi-turn session.
         :param messages: Full incoming conversation message history.
-        :param return_mode: Format strategy for final payload return ('full_context', 'history_only', 'final_message').
         :yield: StreamEvent objects containing text deltas, thinking steps, and tool execution progress.
-        :return: Tuple of (return_payload, turn_telemetry) upon completion generator return.
+        :return: Tuple of (the turn's history without system messages, turn_telemetry).
         """
         turn_telemetry = AgentTurnTelemetry(
             turn_index=turn_index,
@@ -275,7 +239,9 @@ class ReActOrchestrator:
             else None
         )
 
-        active_options = self.options
+        # `think` is a parameter of its own (below); in options Ollama would
+        # warn about an unknown option on every call
+        active_options = {key: value for key, value in self.options.items() if key != "think"}
         # max_tool_turns: 0 = an agent that only answers
         offered_tools = active_tools_schemas if self.max_tool_turns > 0 else None
         # Without tools there is no loop to finish: the one call answers in
@@ -556,15 +522,4 @@ class ReActOrchestrator:
         if not self.include_thinking_history:
             cleaned_history = self._sanitize_message_history(cleaned_history)
 
-        # 3. Structure return payload according to requested return_mode
-        if return_mode == "final_message":
-            return_payload = cleaned_history[-1]
-        elif return_mode == "history_only":
-            return_payload = cleaned_history
-        else:  # "full_context"
-            if self.include_thinking_history:
-                return_payload = working_messages
-            else:
-                return_payload = self._sanitize_message_history(working_messages)
-
-        return return_payload, turn_telemetry
+        return cleaned_history, turn_telemetry

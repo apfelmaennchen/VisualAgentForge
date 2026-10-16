@@ -173,7 +173,7 @@ def test_tools_stay_out_of_flows():
 class Recorder:
     messages: list = []
 
-    def run_turn_stream(self, turn_index, messages, return_mode):
+    def run_turn_stream(self, turn_index, messages):
         Recorder.messages = messages
         yield SimpleNamespace(thinking_delta=None, content_delta="Noted.", phase_type=None, phase_completed=None)
         return [{"role": "assistant", "content": "Noted."}], None

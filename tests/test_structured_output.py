@@ -112,6 +112,8 @@ def test_its_thinking_setting_stays():
     for _ in stream:
         pass
     assert orchestrator.client.calls[0]["think"] is True and orchestrator.client.calls[0]["format"] == SCHEMA
+    # A parameter of its own, not also an option (Ollama would warn about it)
+    assert "think" not in orchestrator.client.calls[0]["options"]
 
 
 # --- with tools: the loop, then the same conversation with FORMAT_REQUEST -------------------

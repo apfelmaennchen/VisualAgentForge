@@ -161,7 +161,7 @@ class AgentJobRun:
                         + (f", num_ctx {self.options['num_ctx']}" if "num_ctx" in self.options else "")
                         + f"), session {ctx.session_id}" + (f", {origin}" if origin else ""))
             stream = orchestrator.run_turn_stream(
-                turn_index=turn_index, messages=messages, return_mode="history_only"
+                turn_index=turn_index, messages=messages
             )
             return_payload, telemetry = self._consume(stream)
             return self._complete(return_payload, telemetry)

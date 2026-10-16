@@ -79,6 +79,22 @@ same arguments) is not run again; the agent is told to use the result it
 already has, and after two such rounds it has to answer. Loops of small
 models end this way instead of using up the whole budget.
 
+What the model is told in these cases, word for word (nothing else is
+added to what it sees; the system prompt is the agent's):
+
+- After the last round, before the answer without tools: *[SYSTEM
+  ANNOUNCEMENT: No more tool calls are possible in this answer; the tool
+  budget is used up. Do not plan or announce further tool calls. Answer the
+  user's request now, using only the results above. If something is still
+  missing, say what it is and that the user can ask again to continue.]*
+- As the result of a repeated call: *Not run again: this is the same call
+  of \<tool\> with the same arguments as just before; its result is
+  above. Use it, change the arguments, or give your answer.*
+- For a task with a JSON answer after the tool loop: the request quoted in
+  [tasks](tasks.md#walkthrough-the-tasks-view).
+
+The announcements are not kept in the session history.
+
 **Session history:** in the chat (and in flow steps with
 `session_history`), the agent gets the last `VAF_HISTORY_TURNS` turns of
 the session (default 5); of those only the newest with its full tool

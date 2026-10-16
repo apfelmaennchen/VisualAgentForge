@@ -73,7 +73,7 @@ class DeletingOrchestrator:
     def __init__(self, tool_context):
         self.executor = ToolExecutor([delete_mail], context=tool_context)
 
-    def run_turn_stream(self, turn_index, messages, return_mode):
+    def run_turn_stream(self, turn_index, messages):
         DeletingOrchestrator.seen_messages = messages
         yield SimpleNamespace(thinking_delta="Deleting the mails.", content_delta=None, phase_type=None, phase_completed=None)
         for n in range(1, 4):

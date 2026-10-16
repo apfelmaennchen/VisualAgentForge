@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-16**
+- `think` goes to Ollama once (as its parameter, no longer also among the
+  options); the texts the model gets at the tool limit and for a repeated
+  call are quoted in [agents](concepts/agents.md).
 - JSON answers (a task's `output_schema`): an agent without tools answers
   in one call with Ollama's `format`; an agent with tools gets, after its
   loop, one more message in the same conversation ("Now give the result as

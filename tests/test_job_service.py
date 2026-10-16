@@ -107,8 +107,8 @@ def test_the_turn_keeps_its_model_and_options(project, monkeypatch):
     from visual_agent_forge.backend.models.chat import SessionTurn
 
     class Reporting(DeletingOrchestrator):
-        def run_turn_stream(self, turn_index, messages, return_mode):
-            payload, _ = yield from super().run_turn_stream(turn_index, messages, return_mode)
+        def run_turn_stream(self, turn_index, messages):
+            payload, _ = yield from super().run_turn_stream(turn_index, messages)
             return payload, AgentTurnTelemetry(turn_index=turn_index, model=self.model)
 
     from visual_agent_forge.backend.forge.ollama_agent import agent_factory

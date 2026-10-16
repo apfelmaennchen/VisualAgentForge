@@ -124,7 +124,7 @@ class FakeOrchestrator:
     def __init__(self, tool_context):
         self.executor = ToolExecutor([send_letter], context=tool_context)
 
-    def run_turn_stream(self, turn_index, messages, return_mode):
+    def run_turn_stream(self, turn_index, messages):
         yield SimpleNamespace(thinking_delta="I will send the letter.", content_delta=None, phase_type=None, phase_completed=None)
         result = self.executor.execute("send_letter", {"to": "Anna", "text": "Hi"})
         yield SimpleNamespace(
