@@ -447,11 +447,10 @@ message*; the decision step took 6.5 s including loading the model.)
   the Ollama version, and the decision model (`--with-decisions` pulls it).
 - YAML reads the keys `yes:` and `no:` as true and false; in `criteria`
   VAF reads them back as the words, so `yes: …` / `no: …` work as written.
-- The example flow *Triage a message* (`triage_message`, in new projects)
-  shows the whole pattern: three questions, routing above a confidence
-  threshold, a review step with the model's guess pre-selected below it.
-  Projects created before can copy it from VAF's project template
-  (`templates/project_template/flows/triage_message.md`).
+- The example flow *Triage a message* (`triage_message`, pack
+  `entscheidungen`: `vaf examples add entscheidungen`) shows the whole
+  pattern: three questions, routing above a confidence threshold, a review
+  step with the model's guess pre-selected below it.
 - *Compare decision and agent* (`compare_decision_agent`, with the task
   `classify_message`) sorts the same message twice, by a decision step and
   by an agent step that writes JSON (`data_extractor`: no tools, no

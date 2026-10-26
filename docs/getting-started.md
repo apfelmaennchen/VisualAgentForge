@@ -42,9 +42,10 @@ itself: `git clone …`, `uv sync`, `uv run visual-agent-forge`.
 
 ## First project
 
-Click ➕ next to *Active Project* in the sidebar, enter a name, *OK*. The
-project is a folder in `~/VisualAgentForge/projects/<name>/` and a git
-repository, with example agents, tasks, skills and flows:
+Click ➕ next to *Active Project* in the sidebar, enter a name, tick the
+example packs you want, *OK*. The project is a folder in
+`~/VisualAgentForge/projects/<name>/` and a git repository, with the agents
+for chat and Rufus and the packs you ticked:
 
 ```text
 <project>/
@@ -54,6 +55,29 @@ repository, with example agents, tasks, skills and flows:
 ├── .env.example                       # every setting, with examples
 └── .forge/                            # sessions, runs, index, work files
 ```
+
+**Example packs** bring agents, tasks, skills and flows for one subject;
+add them when you need them, also later:
+
+| Pack | What it brings |
+|---|---|
+| `mail` | `email_manager` and its skills: find, sort and answer mail (Rufus hands mail work to it); *Answer an email*, *Sort inbox* |
+| `arbeitszeugnis` | Check German employment references, bring them to a target grade, revise them; a test set to measure |
+| `dokumente` | `document_designer` (Typst PDFs), *Write an invoice*, *Serial letters* |
+| `tabellen` | `tabular_file_agent`: read, compare and change CSV and Excel files |
+| `text` | *Text korrigieren* (agent `lektor`), *Summarize a document* |
+| `entscheidungen` | *Triage a message*, *Compare decision and agent* (decision model) |
+| `ausflug` | `trip_planner`, *Weekend trip* (weather, travel time) |
+| `code_review` | `code_review_agent` and a review flow that asks you back |
+
+`vaf examples list` shows them (`*` = in the project), `vaf examples add
+mail` adds one, `vaf examples update` brings the core and your packs up to
+date when VAF brings newer versions: a file you did not change is replaced,
+one you changed is kept and listed (`--force` replaces it too). What a pack
+needs (the agents of its flows, their skills, sub-flows, scripts) is found
+from the files themselves, so a pack is always complete; a project created
+before packs existed has everything already, and `vaf examples update
+<pack>` lists its files that differ from the template.
 
 ## Step by step: forge, temper, unleash
 

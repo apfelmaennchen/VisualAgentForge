@@ -40,7 +40,8 @@ def render_project_selector(workspace: ProjectWorkspace, active_id: str | None) 
 
 
 async def open_project_dialog(workspace: ProjectWorkspace) -> None:
-    with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 w-[380px]"):
+    packs = await workspace.example_packs()
+    with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 w-[420px]"):
         ui.label("Project").classes("text-sm font-bold")
         mode = ui.toggle({"new": "New project", "key": "Existing (API key)"}, value="new").props(
             "dense no-caps toggle-color=primary"
@@ -53,8 +54,13 @@ async def open_project_dialog(workspace: ProjectWorkspace) -> None:
                 lambda e: folder.set_text(f"projects/{project_slug(e.value)}/" if project_slug(e.value) else "")
             )
             ui.label(
-                "Comes with example agents, tasks, skills and flows, a git repository and its own .env."
+                "Comes with the agents for chat and Rufus, a git repository and its own .env. "
+                "Examples to add (later too: vaf examples add):"
             ).classes("text-xs text-slate-500")
+            chosen: dict[str, Any] = {}
+            with ui.column().classes("w-full gap-0 p-0"):
+                for pack in packs:
+                    chosen[pack.name] = ui.checkbox(pack.title).props("dense").tooltip(pack.description)
 
         with ui.column().classes("w-full gap-1 p-0").bind_visibility_from(mode, "value", value="key"):
             key = ui.input("API key", password=True, password_toggle_button=True).props(
@@ -71,7 +77,8 @@ async def open_project_dialog(workspace: ProjectWorkspace) -> None:
             button.disable()
             try:
                 if mode.value == "new":
-                    entry, err = await workspace.create(name.value)
+                    entry, err = await workspace.create(
+                        name.value, [n for n, box in chosen.items() if box.value])
                 else:
                     entry, err = await workspace.connect(key.value)
             finally:

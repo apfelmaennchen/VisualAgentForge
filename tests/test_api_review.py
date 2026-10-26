@@ -62,7 +62,8 @@ def test_files_stay_inside_their_folder(projects):
 
 def test_every_endpoint_needs_a_key():
     # Only creating a project works without one (the UI has no key yet then),
-    # and calling a webhook trigger: its URL's token is the secret (a sender
+    # with the list of example packs for it (template data, nothing of a
+    # project), and calling a webhook trigger: its URL's token is the secret (a sender
     # cannot have the project's key); tests/test_trigger_webhook.py checks it
     import importlib
     import pkgutil
@@ -84,7 +85,7 @@ def test_every_endpoint_needs_a_key():
             for route in router.routes
             if isinstance(route, APIRoute) and get_current_project not in set(calls(route.dependant))
         ]
-    assert open_routes == ["GET hooks/{token}", "POST projects/"]
+    assert open_routes == ["GET hooks/{token}", "GET projects/examples", "POST projects/"]
 
 
 def test_flow_runs_belong_to_their_project(projects):

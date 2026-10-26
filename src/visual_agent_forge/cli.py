@@ -601,6 +601,52 @@ async def cmd_tool_calls(args) -> int:
     return EXIT_OK
 
 
+async def cmd_examples_list(args) -> int:
+    from visual_agent_forge.backend.core import examples
+
+    have = examples.installed(resolve_project(args.project).path) if _registered_projects() else []
+    for name, pack in examples.packs().items():
+        mark = "*" if name in have else " "
+        print(f"{mark} {name:<16} {pack.get('title', name):<16} {pack.get('description', '')}")
+    return EXIT_OK
+
+
+def _print_example_result(result) -> None:
+    for rel in result.added:
+        print(f"  + {rel}")
+    for rel in result.updated:
+        print(f"  ~ {rel}")
+    for rel in result.kept:
+        print(f"  ! {rel}  (changed in the project: kept; --force replaces it)")
+    print(f"{len(result.added)} added, {len(result.updated)} updated, {len(result.kept)} kept, "
+          f"{result.unchanged} unchanged.")
+
+
+async def cmd_examples_add(args) -> int:
+    from visual_agent_forge.backend.core import examples
+
+    project = resolve_project(args.project)
+    try:
+        result = examples.install(project.path, args.packs, force=args.force)
+    except ValueError as err:
+        raise CliError(str(err)) from err
+    _print_example_result(result)
+    return EXIT_OK
+
+
+async def cmd_examples_update(args) -> int:
+    from visual_agent_forge.backend.core import examples
+
+    project = resolve_project(args.project)
+    names = args.packs or examples.installed(project.path)
+    try:
+        result = examples.install(project.path, names, with_core=not args.packs, force=args.force)
+    except ValueError as err:
+        raise CliError(str(err)) from err
+    _print_example_result(result)
+    return EXIT_OK
+
+
 async def cmd_projects(args) -> int:
     active = _active_project_id()
     for info in _registered_projects():
@@ -690,6 +736,19 @@ def build_parser() -> argparse.ArgumentParser:
     calls.add_argument("--results", action="store_true", help="also show the results of successful calls")
     calls.add_argument("--json", action="store_true", help="as JSON")
     calls.set_defaults(func=cmd_tool_calls)
+
+    ex = sub.add_parser("examples", help="example packs: list, add to a project, bring up to date").add_subparsers(
+        dest="examples_command", required=True)
+    with_project(ex.add_parser("list", help="the packs (* = in the project)")).set_defaults(func=cmd_examples_list)
+    ex_add = with_project(ex.add_parser("add", help="add packs to the project"))
+    ex_add.add_argument("packs", nargs="+", help="e.g. mail arbeitszeugnis")
+    ex_add.add_argument("--force", action="store_true", help="also replace files changed in the project")
+    ex_add.set_defaults(func=cmd_examples_add)
+    ex_up = with_project(ex.add_parser(
+        "update", help="bring packs up to date: files you did not change are replaced, changed ones kept"))
+    ex_up.add_argument("packs", nargs="*", help="default: the core and every pack in the project")
+    ex_up.add_argument("--force", action="store_true", help="also replace files changed in the project")
+    ex_up.set_defaults(func=cmd_examples_update)
 
     knowledge = sub.add_parser("knowledge", help="knowledge base").add_subparsers(dest="knowledge_command", required=True)
     reindex = with_project(knowledge.add_parser("reindex", help="(re)index the knowledge folder"))

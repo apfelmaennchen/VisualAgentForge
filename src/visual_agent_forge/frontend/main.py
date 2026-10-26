@@ -364,8 +364,8 @@ async def main_dashboard():
             with ui.card().classes("w-full p-6 gap-3 items-start"):
                 ui.label("Welcome to Visual Agent Forge").classes("text-lg font-bold")
                 ui.label(
-                    "Create your first project. It comes with example agents, tasks, "
-                    "skills and flows to start from."
+                    "Create your first project. It comes with the agents for chat and Rufus; tick the "
+                    "example packs you want to start from (Mail, Arbeitszeugnis, Dokumente …)."
                 ).classes("text-sm text-slate-600")
                 ui.button("Create project", icon="add_circle",
                           on_click=lambda: open_project_dialog(projects)).props("color=primary")

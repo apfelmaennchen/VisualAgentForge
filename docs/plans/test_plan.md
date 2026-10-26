@@ -1192,6 +1192,18 @@ review names sentences that still have another grade than the target
       without a new search; the approval shows the right mails.
 - [ ] The same with "verschieb die Rechnung nach Buchhaltung".
 
+## 29. Example packs (2026-10-26; not tested yet)
+
+- [ ] New project with no box ticked: agents for chat and Rufus only, no
+      flows; Rufus answers; delegating mail says the agent is missing.
+- [ ] New project with *Mail* and *Arbeitszeugnis*: their flows pass the
+      check in the Flows view; Rufus hands mail to `email_manager`.
+- [ ] `vaf examples add dokumente` in that project: the invoice flow runs.
+- [ ] Change a pack file (e.g. `agents/lektor.md`), then `vaf examples
+      update`: the changed file is listed as kept, the others unchanged.
+- [ ] An older project (full template): `vaf examples update arbeitszeugnis`
+      lists the files that differ; `--force` brings the template's.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

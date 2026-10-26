@@ -29,6 +29,7 @@ from typing import Annotated
 from fastapi import Depends, Header
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from visual_agent_forge.backend.core import examples
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.vaf_exceptions import InvalidAPIKeyError, ProjectConfigError
 from visual_agent_forge.backend.schemas.project import ProjectContext
@@ -155,8 +156,9 @@ def project_info(project: ProjectContext) -> ProjectInfo:
 
 
 def create_new_project(req: CreateProjectRequest) -> CreateProjectResponse:
-    """Creates the folder from the project template, a .env and a git
-    repository, and registers the project. If a step fails, the new folder
+    """Creates the folder with the core of the project template and the
+    example packs asked for, a .env and a git repository, and registers the
+    project. If a step fails, the new folder
     is removed again, so the same name can be tried again. The database is
     created on first use (with its virtual tables, see core/database.py)."""
     records = registered_projects()  # before anything is created: an unreadable registry stops here
@@ -177,7 +179,9 @@ def create_new_project(req: CreateProjectRequest) -> CreateProjectResponse:
     )
     project = context_of(record)
     try:
-        shutil.copytree(settings.TEMPLATES_DIR, project_dir, ignore=shutil.ignore_patterns("__pycache__"))
+        # The core of the template and the example packs asked for, not all of it
+        project_dir.mkdir(parents=True)
+        examples.install(project_dir, req.examples, with_core=True)
         project.ensure_directories()
         project.env_file.write_text(
             f"# Settings and secrets of the project '{req.name}'. Not in git (see .gitignore).\n"

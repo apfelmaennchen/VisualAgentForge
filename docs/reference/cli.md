@@ -67,6 +67,9 @@ $ echo $?
 | Command | What it does |
 |---|---|
 | `vaf projects` | Lists the projects; `*` marks the one active in the UI |
+| `vaf examples list` | The example packs with title and description; `*` marks those in the project; see [example packs](../getting-started.md#first-project) |
+| `vaf examples add <pack> …` | Adds packs to the project (with everything their flows and agents use); existing files you changed are kept and listed |
+| `vaf examples update [<pack> …]` | Brings packs up to date (default: the core and every pack in the project): files you did not change are replaced by the template's, changed ones are kept and listed; `--force` replaces them too |
 | `vaf flow list` | Lists the flows of a project with their declared inputs (`name?` = optional) |
 | `vaf flow check <flow>` | Consistency check without LLM calls; with `-i` also checks the inputs |
 | `vaf flow run <flow>` | Starts a run and waits for its end; prints progress and a report |

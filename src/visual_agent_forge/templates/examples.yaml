@@ -1,0 +1,58 @@
+# What a new project gets (core) and what can be added (packs), from the
+# project template next to this file. Name only what a user would choose:
+# the agents, tasks, skills, sub-flows and scripts a flow or agent uses are
+# found from the files themselves (backend/core/examples.py). Files no
+# reference names (example data) go under `files`.
+
+core:
+  title: Basis
+  description: Die Agenten für Chat und Rufus ohne Sachgebiet
+  agents: [default_agent, default_slim, default_max, image_analyzer, session_summarizer, knowledge_analyzer]
+  skills: [delegate_images, delegate_history, delegate_knowledge, delegate_general]
+  files: [.env.example, .gitignore]
+
+packs:
+  mail:
+    title: Mail
+    description: Postfach lesen, sortieren und beantworten (IMAP/SMTP); Rufus gibt Mailarbeit an email_manager ab
+    agents: [email_manager]
+    skills: [delegate_email]
+    flows: [answer_email, sort_inbox]
+    tasks: [inbox_digest]
+  arbeitszeugnis:
+    title: Arbeitszeugnis
+    description: Deutsche Arbeitszeugnisse prüfen, auf eine Zielnote anpassen, redigieren; Testsatz zum Messen
+    flows: [arbeitszeugnis_pruefen, zeugnis_testsatz]
+    files: [knowledge/examples/zeugnis_testsatz.csv]
+  dokumente:
+    title: Dokumente
+    description: Rechnungen und Serienbriefe als PDF (Typst); Rufus gibt Dokumente an document_designer ab
+    agents: [document_designer]
+    skills: [delegate_documents]
+    flows: [write_invoice, serial_letters]
+    files: [knowledge/examples/contacts.csv]
+  tabellen:
+    title: Tabellen
+    description: CSV- und Excel-Dateien lesen, vergleichen und ändern
+    agents: [tabular_file_agent]
+    # It hands big files to tabular_file_sub_agent: a delegating skill is
+    # only followed when a pack names it
+    skills: [tabular_file_operations]
+  text:
+    title: Text
+    description: Texte korrigieren (Agent lektor) und zusammenfassen
+    flows: [text_korrigieren, summarize_document]
+  entscheidungen:
+    title: Entscheidungen
+    description: Nachrichten einordnen mit dem Decision-Modell, im Vergleich mit einem Agenten
+    flows: [triage_message, compare_decision_agent]
+  ausflug:
+    title: Ausflug
+    description: Wochenendziele mit Wetter und Anreise vergleichen
+    flows: [weekend_trip]
+    tasks: [weather_forecast]
+  code_review:
+    title: Code-Review
+    description: Ein Agent für Code-Reviews und ein Review-Flow mit Rückfrage an dich
+    agents: [code_review_agent]
+    flows: [example_review]

@@ -66,9 +66,9 @@ out `num_gpu: 99`: on a small GPU Ollama then puts what does not fit on
 the CPU. `vaf bench --agent default_slim,default_agent,default_max`
 measures the three with your models ([measuring models](../reference/cli.md#measuring-models)).
 Projects created before 2026-10-05 keep their `default_agent` with every
-tool (it is `default_max`); copy the two others from a new project's
-`agents/` if you want them, and set `num_ctx: default` in your agents to
-spare the reloads.
+tool (it is `default_max`); `vaf examples update` adds the two others
+(and lists `default_agent` as changed, kept), and set `num_ctx: default` in
+your agents to spare the reloads.
 
 **Tool rounds (`max_tool_turns`, default 10):** how many times in one
 answer the agent may call tools (one round can hold several calls). If

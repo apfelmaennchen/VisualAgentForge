@@ -35,6 +35,13 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-26**
+- **Example packs:** a new project gets only the core (the agents for chat
+  and Rufus); the examples come as packs you tick in the new-project dialog
+  or add later with `vaf examples add` (Mail, Arbeitszeugnis, Dokumente,
+  Tabellen, Text, Entscheidungen, Ausflug, Code-Review). What a pack needs
+  is found from the files. `vaf examples update` brings them up to date and
+  keeps files you changed; see [getting started](getting-started.md#first-project)
+  and [CLI](reference/cli.md).
 - Mail via Rufus: `email_manager` returns every mail with its ID and
   folder, `delegate_email` tells Rufus to name mails by ID and folder in a
   next step (delete, move, answer) instead of by subject, and

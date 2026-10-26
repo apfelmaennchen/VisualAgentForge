@@ -19,6 +19,20 @@ class CreateProjectRequest(BaseModel):
         description="Folder name: lower-case letters, digits, '_' and '-'",
         pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$",
     )
+    examples: list[str] = Field(
+        default_factory=list,
+        examples=[["mail", "arbeitszeugnis"]],
+        description="Example packs to add (GET /projects/examples); the core comes always",
+    )
+
+
+class ExamplePack(BaseModel):
+    """An example pack a project can get: its name for requests and the CLI,
+    a title and a description for the dialog."""
+
+    name: str
+    title: str
+    description: str = ""
 
 
 class CreateProjectResponse(BaseModel):

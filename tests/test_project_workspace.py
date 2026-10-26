@@ -29,7 +29,7 @@ class FakeProjects:
         folders = {f: f"/p/{slug}/{f}" for f in ProjectInfo.model_fields if f not in ("id", "name", "slug")}
         return ProjectInfo(id=pid, name=name, slug=slug, **folders), None
 
-    async def create(self, name, slug):
+    async def create(self, name, slug, examples=None):
         self.log.append(("create", name, slug, self.key))
         if slug == "taken":
             return None, "Could not create the project (400): exists"

@@ -184,10 +184,10 @@ script; where the model said otherwise, the reason shows it.
 
 The phrase tables are common practice, not a court's grading table, and
 the skills say so; it is help, not legal advice. References are personal
-data: with a local model they stay on your computer. Projects created
-before can copy the skills, the agent, the `zeugnis_*` tasks and the
-flows from VAF's project template (`templates/project_template/`, each
-in its `arbeitszeugnis/` folder).
+data: with a local model they stay on your computer. All of it is the
+example pack `arbeitszeugnis` (`vaf examples add arbeitszeugnis`; `vaf
+examples update arbeitszeugnis` brings newer versions and keeps the files
+you changed).
 
 In the agent inspector, the 🧩 button in the *Skills* field opens the
 **skill picker**: project skills and built-in ones with description, tags,
