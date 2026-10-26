@@ -105,7 +105,14 @@ about 1,000-1,500 tokens each, loaded one at a time:
 The agent `zeugnis_pruefer` has them all and loads the one a job needs
 (`load_skill_profile`), plus `analyze_pdf_file` and `ocr_image_file` to
 read a reference given as PDF or image. In the chat it works through the
-steps one after the other.
+steps one after the other. The writing steps of the flows (a sentence to a
+target grade, a section revised) run on a second agent, `zeugnis_schreiber`
+(only `zeugnis_schreiben` and `zeugnis_redaktion`), so they can get a larger
+model than the checks: if a fast model writes poorly, set e.g.
+`llama3.3:70b` there (with a draft model for speculative decoding,
+`draft_num_predict: 4`); the checks stay fast, and the large model only runs
+where it pays off. The flows do all checks first and all writing after, so
+a run switches models once or twice, not back and forth.
 
 The flow **Arbeitszeugnis prüfen** (`arbeitszeugnis_pruefen`) does it more
 reliably: four separate checks (performance, behaviour and closing,

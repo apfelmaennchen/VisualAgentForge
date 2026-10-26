@@ -1204,6 +1204,15 @@ review names sentences that still have another grade than the target
 - [ ] An older project (full template): `vaf examples update arbeitszeugnis`
       lists the files that differ; `--force` brings the template's.
 
+## 30. Arbeitszeugnis: a writer of its own (2026-10-26; not tested yet)
+
+- [ ] Round trip with gemma4 for both agents (the new baseline after the
+      JSON fix): grade-1 reference to target 2, then check again; how many
+      sentences at 2, how many `[…]` or invented facts, minutes.
+- [ ] The same with `zeugnis_schreiber` on llama3.3:70b (draft llama3.2:3b,
+      `draft_num_predict: 4`): quality and minutes; how often Ollama loads
+      a model during the run (log).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

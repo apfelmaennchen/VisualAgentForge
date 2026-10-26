@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-26**
+- New agent `zeugnis_schreiber` for the writing steps of the Arbeitszeugnis
+  flows (sentence to a target grade, section revised); the checks stay on
+  `zeugnis_pruefer`. Both use the default model; give the writer a larger
+  one if a fast model writes poorly.
 - **Example packs:** a new project gets only the core (the agents for chat
   and Rufus); the examples come as packs you tick in the new-project dialog
   or add later with `vaf examples add` (Mail, Arbeitszeugnis, Dokumente,

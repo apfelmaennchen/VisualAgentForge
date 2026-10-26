@@ -1004,3 +1004,19 @@ def test_the_lektor_has_no_tools_and_does_not_think(project):
 
     agent = agent_loader.load_from_file(agent_loader.agent_file(project, "lektor")[1])
     assert agent.max_tool_turns == 0 and not agent.tools and agent.options.model_dump().get("think") is False
+
+
+def test_arbeitszeugnis_writing_runs_on_its_own_agent(project):
+    """Checking on zeugnis_pruefer, writing on zeugnis_schreiber: so the
+    writing steps can get a larger model than the checks."""
+    agents = {}
+    for flow_id in ("arbeitszeugnis_pruefen", "zeugnis_anpassen", "zeugnis_redigieren"):
+        def walk(steps):
+            for step in steps or []:
+                if step.agent_id:
+                    agents[step.task_id] = step.agent_id
+                walk(step.steps), walk(step.then_steps), walk(step.else_steps)
+        walk(load(project, flow_id).steps)
+    assert agents["zeugnis_satz_anpassen"] == agents["zeugnis_abschnitt"] == "zeugnis_schreiber"
+    assert {agents[t] for t in ("zeugnis_leistung_pruefen", "zeugnis_form_pruefen", "zeugnis_gliedern")} == {
+        "zeugnis_pruefer"}

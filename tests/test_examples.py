@@ -37,7 +37,7 @@ def test_the_core_has_no_mail_and_a_pack_brings_what_it_uses():
     zeugnis = examples.resolve(examples.packs()["arbeitszeugnis"]).files
     # Found from the files: the agent of the flows, its skills, the sub-flows,
     # the sub-flow's agent, the script of a step, a task in a loop
-    for rel in ("agents/arbeitszeugnis/zeugnis_pruefer.md", "skills/arbeitszeugnis/zeugnis_form/references/recht.md",
+    for rel in ("agents/arbeitszeugnis/zeugnis_pruefer.md", "agents/arbeitszeugnis/zeugnis_schreiber.md", "skills/arbeitszeugnis/zeugnis_form/references/recht.md",
                 "flows/arbeitszeugnis/zeugnis_redigieren.md", "flows/text_korrigieren.md", "agents/lektor.md",
                 "scripts/zeugnis_gesamtformel.py", "tasks/arbeitszeugnis/zeugnis_satz_anpassen.md",
                 "knowledge/examples/zeugnis_testsatz.csv"):

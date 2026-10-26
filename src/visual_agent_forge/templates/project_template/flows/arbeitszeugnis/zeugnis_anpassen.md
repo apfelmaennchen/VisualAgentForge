@@ -48,7 +48,7 @@ steps:
     steps:
       - id: umschreiben
         type: agent
-        agent_id: zeugnis_pruefer
+        agent_id: zeugnis_schreiber
         task_id: zeugnis_satz_anpassen
         inputs:
           satz: "{{ satz.satz }}"
@@ -84,7 +84,7 @@ Richtungen (für Arbeitnehmer wie Arbeitgeber). Läuft als Teil von
 | Schritt | Was passiert |
 |---|---|
 | `saetze`, `liste` | `split_text` zerlegt den Text in Sätze; Python sucht zu jedem bewerteten Zitat, dessen Note nicht die Zielnote ist, den ganzen Satz und legt fest: anheben oder absenken; fehlt die Schlussformel: ergänzen |
-| `neu` | Je Satz `zeugnis_satz_anpassen` mit dem Skill `zeugnis_schreiben`: nur dieser Satz, seine Note und die Zielnote |
+| `neu` | Je Satz `zeugnis_satz_anpassen` mit dem Agenten `zeugnis_schreiber` (eigenes Modell möglich) und dem Skill `zeugnis_schreiben`: nur dieser Satz, seine Note und die Zielnote |
 | `aenderungen`, `entwurf` | Python setzt alter Satz → neuer Satz zusammen, `apply_text_edits` baut sie wörtlich ein; der übrige Text bleibt, wie er war |
 
 Das Ergebnis: der Entwurf (`text`), die Änderungen (`edits`, `insertions`)
