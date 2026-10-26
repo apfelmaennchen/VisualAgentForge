@@ -1225,6 +1225,18 @@ review names sentences that still have another grade than the target
       limit ask for it.
 - [ ] Check the result again: the form check reports no mixed tense for it.
 
+## 32. Filing: move_file and list_files (2026-10-26; not tested yet)
+
+- [ ] A folder trigger (`move: true`) on `inbox/`, then a tool step
+      `move_file` with `target_folder: ablage/test`: the file ends there,
+      `inbox/` and the work folder are empty; the folder was created.
+- [ ] The same file name again → `ablage/test/<name> (2).pdf`, the first
+      one unchanged; with `on_conflict: skip` it stays in the work folder.
+- [ ] Ask Rufus (with both tools) to file a document of the knowledge
+      folder into `ablage/` → it lists the folders first; ask for
+      `agents/` or `.forge` as target → refused.
+- [ ] Windows: a target with backslashes (`ablage\rechnungen`) works.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

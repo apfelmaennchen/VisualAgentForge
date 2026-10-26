@@ -190,13 +190,15 @@ FILE_TOOLS = {
     "add_tabular_column": "test_tool_tabular",
     "append_tabular_rows": "test_tool_tabular",
     "knowledge_search": "test_tool_knowledge_memory_skills",  # sub_path: DB filter
+    "move_file": "test_tool_filing",
+    "list_files": "test_tool_filing",
 }
 FILE_PARAM = re.compile(r"(path|file|attachment|image|filename)", re.IGNORECASE)
 
 
 def test_every_tool_is_described_and_file_tools_are_covered():
     names = [get_tool_name(tool) for tool in get_all_tools()]
-    assert len(names) == len(set(names)) == 48
+    assert len(names) == len(set(names)) == 50
     for tool in get_all_tools():
         name = get_tool_name(tool)
         assert re.fullmatch(r"[a-z][a-z0-9_]*", name), name

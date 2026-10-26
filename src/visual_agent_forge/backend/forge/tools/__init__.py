@@ -140,6 +140,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         split_text,
     )
     from visual_agent_forge.backend.forge.tools.library.typst_tool import render_typst
+    from visual_agent_forge.backend.forge.tools.library.file_manage_tool import list_files, move_file
 
     default_tools = [
         websearch,
@@ -167,6 +168,8 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         compare_texts,
         split_text,
         merge_texts,
+        move_file,
+        list_files,
         xray_search_linkedin,
         knowledge_list_structure,
         knowledge_search,

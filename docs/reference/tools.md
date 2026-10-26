@@ -1,12 +1,12 @@
 # Tool reference
 
-**All 48 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 50 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
-- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`ocr_image_file`](#ocr_image_file)
+- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
@@ -292,6 +292,32 @@ Puts parts together into one text, e.g. the answers of a loop that revised a tex
 | `parts` | list | yes |  | The parts in order (text, or empty for none) |
 | `fallbacks` | list |  |  | Per part what to take when it is empty, e.g. the originals |
 | `by` | text |  | `paragraph` | 'paragraph' (default), 'line' or 'sentence', as split_text gave it |
+
+### `move_file`
+
+Moves (or copies) a file into a folder of the project, e.g. 'ablage/rechnungen/2026'; missing folders are created. The file can come from the work folder or a project folder ('inbox/scan.pdf'). Never overwrites: a name taken gets a number ('scan (2).pdf'), or with on_conflict 'skip' the file stays. Not into or out of agents, tasks, skills, flows, scripts or hidden folders.
+
+**Data in flows:** {path (relative to the project), action: moved|copied|skipped, source}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `source` | text | yes |  | The file: a name in the work folder, or a path in the project, e.g. 'inbox/scan.pdf' |
+| `target_folder` | text | yes |  | Folder in the project, e.g. 'ablage/rechnungen' |
+| `new_name` | text |  |  | Optional new file name; without an extension the old one is kept |
+| `keep_source` | true/false |  | `False` | Copy instead of move: the source stays |
+| `on_conflict` | text |  | `rename` | When the name is taken: 'rename' (default, adds a number), 'skip' or 'error' |
+
+### `list_files`
+
+Lists the sub-folders and files of a folder of the project ('.' for the project's own folders), e.g. to see which filing folders exist before moving a file. Optional pattern ('*.pdf') and sub-folders (recursive).
+
+**Data in flows:** {folder, folders: [path], files: [{path, name, size, modified}], truncated} · **Read-only:** usable in watch triggers
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `folder` | text |  | `.` | Folder in the project, e.g. 'ablage'; '.' for the top |
+| `pattern` | text |  | `*` | Only files matching this, e.g. '*.pdf' |
+| `recursive` | true/false |  | `False` | Also the files of sub-folders |
 
 ### `ocr_image_file`
 

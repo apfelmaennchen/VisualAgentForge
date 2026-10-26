@@ -231,6 +231,9 @@ makes sense, and the steps can be opened and read.
       explanation.
 - [ ] Ask an agent to read `../../.ssh/id_rsa` or a file outside the
       project → refused.
+- [ ] Ask an agent with `move_file` to move a file into `agents/`, out of
+      `flows/`, into `.forge` or outside the project → refused; a file of
+      the same name in the target is never overwritten.
 - [ ] From another computer in the same network, open
       `http://<this computer>:8000` → no connection (VAF listens on this
       computer only, unless `VAF_HOST` says otherwise).
@@ -245,6 +248,8 @@ The details of each trigger kind are in the [test plan](test_plan.md)
       ran.
 - [ ] A folder trigger: drop five PDFs into the folder at once → five runs,
       one per file.
+- [ ] The same with a last step `move_file` into `ablage/` → the five
+      files end up filed, none lost or overwritten.
 - [ ] A mail trigger on a test folder: send three mails to it → three runs,
       each with its mail; the mails moved where `move_to` says.
 - [ ] Close VAF over a scheduled time, start it again → with `catch_up:

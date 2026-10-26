@@ -743,6 +743,10 @@ file in, a run starts with it.
   flow input `file` (another one with `input: scan`); declare it in the
   flow's `inputs`, the check says so otherwise. Tools then read it by that
   name, like a file attached in the chat.
+- Filing it at the end is a `tool` step with `move_file`: `source: "{{
+  inputs.file }}"`, `target_folder: "ablage/{{ steps.art.category }}"`
+  (missing folders are created, nothing is overwritten). `list_files`
+  gives the folders that exist, e.g. as the options of a decision.
 - Only new files: those already in the folder when you switch the trigger
   on are left alone; files that arrived while VAF was not running are
   processed when it runs again. A file replaced by a new version counts as
