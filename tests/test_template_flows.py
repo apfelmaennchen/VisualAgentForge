@@ -1020,3 +1020,11 @@ def test_arbeitszeugnis_writing_runs_on_its_own_agent(project):
     assert agents["zeugnis_satz_anpassen"] == agents["zeugnis_abschnitt"] == "zeugnis_schreiber"
     assert {agents[t] for t in ("zeugnis_leistung_pruefen", "zeugnis_form_pruefen", "zeugnis_gliedern")} == {
         "zeugnis_pruefer"}
+
+
+def test_mail_answers_name_id_and_folder():
+    """A skill's answer format wins over the agent's general rule: the
+    search skill itself must ask for ID and folder, or Rufus gets none."""
+    text = (settings.TEMPLATES_DIR / "skills" / "email_search" / "SKILL.md").read_text(encoding="utf-8")
+    answer = text.split("## 3. Answer", 1)[1]
+    assert "**ID and folder**" in answer and "4711 (INBOX)" in answer

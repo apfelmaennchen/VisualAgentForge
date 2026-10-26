@@ -1191,6 +1191,9 @@ review names sentences that still have another grade than the target
       Workbench); `email_manager` calls `imap_delete_email` with those IDs
       without a new search; the approval shows the right mails.
 - [ ] The same with "verschieb die Rechnung nach Buchhaltung".
+- [ ] "Fasse die Mails seit Freitag zusammen, mit ToDos und was weg kann":
+      every line starts with ID and folder; all mails of the span (more
+      than 10); ToDos and deletable mails named first; the span named.
 
 ## 29. Example packs (2026-10-26; not tested yet)
 

@@ -36,11 +36,17 @@ Other folder than INBOX: pass `folder`. If a folder is not found, call
 - Pick the mails that answer the question from the header list.
 - Read their text with `search_criteria: "UID <id>"`, `include_body: true`,
   one call per mail, at most 5 mails. More: say how many you left out.
-- `limit` is 10 by default, at most 50. Raise it only for counting or listing.
+- `limit` is 10 by default, at most 50. For a time span ("this week", "since
+  Monday") or "all" use 50, so no mail of the span is left out; if the tool
+  says there are more, say how many.
 
 ## 3. Answer
-- A list: date · sender · subject, one line each, and one sentence on what
-  the mail wants where it helps.
+- What the request asks for comes first (e.g. ToDos, what can be deleted,
+  a summary); this list is the form, not the whole answer.
+- Every mail with its **ID and folder** first, so a next request can name
+  it: `4711 (INBOX) · 26.10.2026 · sender · subject`, one line each, and one
+  sentence on what the mail wants where it helps.
+- Say which span you searched ("24.-26.10.2026"), not "today" unless it was.
 - A question ("did Anna send the contract?"): answer it first, then the mail
   it comes from.
 - Nothing found: say which search you tried, and suggest a wider one.
