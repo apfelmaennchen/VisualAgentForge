@@ -181,6 +181,13 @@ can be checked later. Searching there for an agent's name
 `run_sub_agent` refuses and names the agents the caller's skills cover, so
 invented agent names go nowhere.
 
+A sub-agent does not remember earlier requests: each `run_sub_agent` call
+starts afresh. What a next step needs must come back in the result and go
+into the next task. `delegate_email` shows it: `email_manager` returns each
+mail with its ID and folder, and a next step ("delete these") names the
+mails by ID and folder, not by subject; `email_manager` then acts on those
+IDs without searching again.
+
 The template brings one delegation skill per agent worth handing work to:
 `delegate_email` (email_manager), `delegate_documents` (document_designer),
 `delegate_images` (image_analyzer), `delegate_history` (session_summarizer),

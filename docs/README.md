@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-26**
+- Mail via Rufus: `email_manager` returns every mail with its ID and
+  folder, `delegate_email` tells Rufus to name mails by ID and folder in a
+  next step (delete, move, answer) instead of by subject, and
+  `email_manager` acts on given IDs without searching again. Before, a
+  delete after a check went by subject and could hit the wrong mail.
 - New template flow **Text korrigieren** with the agent `lektor` (no tools,
   no thinking): spelling, grammar and punctuation paragraph by paragraph,
   every change shown. *Arbeitszeugnis – redigieren* runs it as its last

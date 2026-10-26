@@ -1184,6 +1184,14 @@ review names sentences that still have another grade than the target
       the section calls are shorter than before (prompt tokens); the last
       step is the correction; the check lists its changes.
 
+## 28. Mail: IDs through delegation (2026-10-26; not tested yet)
+
+- [ ] Rufus: "Was kam heute rein?", then "Lösch die Newsletter davon": the
+      second `run_sub_agent` task names IDs and folder (sub-session in the
+      Workbench); `email_manager` calls `imap_delete_email` with those IDs
+      without a new search; the approval shows the right mails.
+- [ ] The same with "verschieb die Rechnung nach Buchhaltung".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

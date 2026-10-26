@@ -12,7 +12,9 @@ tools: [imap_read_emails, imap_list_folders, imap_set_flags, imap_move_email, im
 
 ## Steps
 1. Find the mails with `imap_read_emails` (headers only). The IDs you act on
-   come from this list, never from memory or a guess.
+   come from this list, or from the request when it names IDs and their
+   folder from an earlier list; then act on those without searching again.
+   Never guess an ID.
 2. Decide per mail, from sender and subject; read a text only when that is
    not enough.
 3. Act in few calls: every tool takes a list of up to 50 IDs. Group the mails
