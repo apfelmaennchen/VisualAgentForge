@@ -35,6 +35,14 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-26**
+- *Arbeitszeugnis prüfen* grades sentence by sentence, in the new sub-flow
+  *Arbeitszeugnis – prüfen (Sätze)*: the model labels each sentence's area,
+  then grades one sentence per call with a whole grade 1-6 (the overall
+  formula by rule); code names missing areas, groups and parts of the
+  closing. The second opinion grades each sentence too and lists those to
+  check. In the test set the agent hit 81 % (98 % within one grade), the
+  decision model 65 % (94 %). `split_text` no longer ends a sentence at
+  "1. April" or "z. B.".
 - New tools `move_file` and `list_files`: file a document into a folder of
   the project (e.g. what a folder trigger brought in goes to
   `ablage/rechnungen`), copy, rename, and see which folders exist; never

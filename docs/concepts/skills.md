@@ -115,12 +115,20 @@ where it pays off. The flows do all checks first and all writing after, so
 a run switches models once or twice, not back and forth.
 
 The flow **Arbeitszeugnis prüfen** (`arbeitszeugnis_pruefen`) does it more
-reliably: four separate checks (performance, behaviour and closing,
-warning signs, form), each an agent step with its own task and one skill,
-returning data; a short script step computes only what a model does not
-do reliably, the overall grade (overall formula and behaviour counted
-twice, the closing formula not) and the comparison with the second
-opinion, and passes the findings on unchanged; you read them in a review
+reliably, sentence by sentence, in the sub-flow **Arbeitszeugnis – prüfen
+(Sätze)** (`zeugnis_pruefen`, also runs alone): `split_text` cuts the
+reference into sentences, the model labels each with its area (overall
+formula, knowledge, behaviour, closing … or none) without grading, and
+each graded sentence gets one small call (`zeugnis_satz_bewerten`, one
+skill, a whole grade 1-6); the overall formula is graded by a rule in
+code. Two more agent steps read the whole text for warning signs and form.
+A short script computes the overall grade (overall formula and behaviour
+counted twice, the closing and the reason for leaving not) and names what
+is missing (areas, superiors/colleagues/customers in the behaviour, regret,
+thanks or wishes in the closing) and sub-grades two grades off the overall
+formula. In the test set (172 sentences, gemma4:26b) the agent graded 81 %
+of sentences exactly and 98 % within one grade, the decision model 65 % and
+94 %, the rule for the overall formula 100 %. You read the findings in a review
 step, shown as tables without any formatting code,
 and can have the sentences brought to a target grade (1-5) with notes of
 your own in a free-text field (button *Zeugnis anpassen*; *Fertig* ends
@@ -163,12 +171,11 @@ so the check is there for you to see each change. Paste
 the text or name a PDF in the work folder or `knowledge/`.
 
 **Second opinion:** with *Zweitmeinung* ticked, a decision step (System
-One, e.g. `nimble`; see [flows](flows.md#decisions-decision)) grades the
-overall formula, behaviour and closing a second way: as a score on six
-levels (grade 6 to 1) with probabilities, without writing text. The
-*Zweitmeinung* table compares both: the same grade "stimmt überein"; a grade or more apart, or
-a confidence below 0.5, is marked **unsicher**, the place to look
-closely. Off by default, because it needs Ollama 0.35+ and the decision
+One, e.g. `nimble`; see [flows](flows.md#decisions-decision)) grades every
+performance and behaviour sentence a second way: as a score on six levels
+(grade 6 to 1) with probabilities, without writing text. A sentence where
+it is two grades from the agent, or below 0.5 confidence, is listed under
+**prüfen**, the place to look closely. Off by default, because it needs Ollama 0.35+ and the decision
 model.
 
 **Measuring it: Arbeitszeugnis – Testsatz messen** (`zeugnis_testsatz`)

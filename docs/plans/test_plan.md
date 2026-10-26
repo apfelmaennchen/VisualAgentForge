@@ -1237,6 +1237,20 @@ review names sentences that still have another grade than the target
       `agents/` or `.forge` as target → refused.
 - [ ] Windows: a target with backslashes (`ablage\rechnungen`) works.
 
+## 33. Arbeitszeugnis: checked sentence by sentence (2026-10-26; not tested yet)
+
+- [ ] A real reference (pasted and as PDF) with gemma4:26b: every graded
+      sentence appears once in the table with a whole grade; intro,
+      company and duties are not graded; minutes for the whole check.
+- [ ] Sentences the model gave the wrong area (e.g. a duty graded as
+      Arbeitsweise): how many, which.
+- [ ] The hints: missing areas, "Verhalten ohne: Kunden", "Schlussformel
+      ohne: Bedauern" (not for a Zwischenzeugnis) – right for your reference?
+- [ ] With *Zweitmeinung*: how many sentences under *prüfen*, and were they
+      the doubtful ones?
+- [ ] *Zeugnis anpassen* afterwards: the sentences off the target grade are
+      the ones changed (whole sentences now).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -2,7 +2,7 @@
 tolerant of the line breaks and quotation marks a PDF and a model bring,
 and nothing guessed."""
 
-from visual_agent_forge.backend.forge.tools.library.text_edit_tool import apply_text_edits, compare_texts
+from visual_agent_forge.backend.forge.tools.library.text_edit_tool import apply_text_edits, compare_texts, split_text
 
 TEXT = ('Frau Beispiel arbeitete „stets sorgfältig“ und\nzuverlässig. '
         "Ihr Verhalten war einwandfrei.\n\nHamburg, 30. September 2026")
@@ -89,3 +89,15 @@ def test_missing_passages_tell_a_tense_from_a_changed_grade():
     closest = {d["passage"]: d["closest"] for d in details}
     assert closest["stets zu unserer vollsten Zufriedenheit"] == "stets zu unserer vollen Zufriedenheit."
     assert all(0 < d["similarity"] <= 1 for d in details)
+
+
+def test_sentences_do_not_end_at_a_date_or_an_abbreviation():
+    """A sentence per grade: '1. April' or 'z. B.' must not cut one in two,
+    or the check grades half a sentence."""
+    text = ("Frau Anna Beispiel war vom 1. April 2019 bis 30. September 2026 bei uns tätig. "
+            "Sie hat z. B. den Einkauf bzw. das Lager geleitet. Er arbeitet seit 2019. Dr. Meier lobt sie!\n\n"
+            "Hamburg, 30. September 2026")
+    parts = [p["text"] for p in split_text(text=text, by="sentence", _json_output=True)["parts"]]
+    assert parts == ["Frau Anna Beispiel war vom 1. April 2019 bis 30. September 2026 bei uns tätig.",
+                     "Sie hat z. B. den Einkauf bzw. das Lager geleitet.", "Er arbeitet seit 2019.",
+                     "Dr. Meier lobt sie!", "Hamburg, 30. September 2026"]

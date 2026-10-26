@@ -1,6 +1,6 @@
 ---
 name: Arbeitszeugnis prüfen
-description: Prüft ein deutsches Arbeitszeugnis in vier kleinen Durchläufen (Leistung, Verhalten und Schluss, Warnsignale, Form), rechnet die Gesamtnote, zeigt dir alle Befunde zur Durchsicht und formuliert auf Wunsch die schwachen Sätze um.
+description: Prüft ein deutsches Arbeitszeugnis Satz für Satz (eine ganze Note je Satz, die Gesamtformel per Code), dazu Warnsignale und Form, rechnet die Gesamtnote, zeigt dir alle Befunde zur Durchsicht und formuliert auf Wunsch die schwachen Sätze um.
 session_history: false
 inputs:
   - name: zeugnis
@@ -17,7 +17,7 @@ inputs:
     type: bool
     label: Zweitmeinung (Decision-Modell)
     default: false
-    description: Gesamtformel, Verhalten und Schluss zusätzlich mit Wahrscheinlichkeiten bewerten; braucht Ollama 0.35+ und nimble (vaf setup --with-decisions)
+    description: Jeden Leistungs- und Verhaltenssatz zusätzlich mit dem Decision-Modell bewerten; Sätze, bei denen es zwei Noten neben dem Agenten liegt, stehen unter "prüfen". Braucht Ollama 0.35+ und nimble (vaf setup --with-decisions)
 steps:
   # 1. Den Text besorgen: eine PDF liest ein Tool-Schritt (kein Modell)
   - id: pdf
@@ -38,97 +38,17 @@ steps:
       eingabe: "{{ inputs.zeugnis }}"
       pdf: "{{ steps.pdf }}"
 
-  # 2. Vier Durchläufe, jeder mit einem kleinen Skill und dem Zeugnistext:
-  #    so bleibt jeder Aufruf klein genug für ein lokales Modell
-  - id: leistung
-    type: agent
-    agent_id: zeugnis_pruefer
-    task_id: zeugnis_leistung_pruefen
-    inputs:
-      zeugnis: "{{ steps.text }}"
-  - id: verhalten
-    type: agent
-    agent_id: zeugnis_pruefer
-    task_id: zeugnis_verhalten_pruefen
-    inputs:
-      zeugnis: "{{ steps.text }}"
-  - id: warnsignale
-    type: agent
-    agent_id: zeugnis_pruefer
-    task_id: zeugnis_warnsignale_pruefen
-    inputs:
-      zeugnis: "{{ steps.text }}"
-  - id: form
-    type: agent
-    agent_id: zeugnis_pruefer
-    task_id: zeugnis_form_pruefen
-    inputs:
-      zeugnis: "{{ steps.text }}"
-
-  # 3. Auf Wunsch eine zweite, andere Methode für die wichtigsten Sätze:
-  #    ein Decision-Schritt schreibt keinen Text, er gibt je Frage die
-  #    Wahrscheinlichkeiten der Noten (Stufen von Note 6 bis Note 1)
-  - id: zweit
-    type: condition
-    condition: "inputs.zweitmeinung"
-    then:
-      - id: noten
-        type: decision
-        state: "{{ steps.text }}"
-        questions:
-          leistung:
-            type: score
-            instructions: Welche Note gibt die zusammenfassende Leistungsbeurteilung (Zufriedenheitsformel) dieses Arbeitszeugnisses?
-            criteria:
-              - "Note 6: hat sich bemüht, die Aufgaben zu erledigen"
-              - "Note 5: im Großen und Ganzen zu unserer Zufriedenheit"
-              - "Note 4: zu unserer Zufriedenheit"
-              - "Note 3: zu unserer vollen Zufriedenheit, stets zu unserer Zufriedenheit"
-              - "Note 2: stets zu unserer vollen Zufriedenheit, zu unserer vollsten Zufriedenheit"
-              - "Note 1: stets zu unserer vollsten Zufriedenheit"
-          verhalten:
-            type: score
-            instructions: Welche Note gibt der Satz zum Verhalten gegenüber Vorgesetzten, Kollegen und Kunden?
-            criteria:
-              - "Note 6: bemühte sich um ein gutes Verhältnis, oder Verhalten fehlt"
-              - "Note 5: insgesamt angemessen, im Wesentlichen einwandfrei"
-              - "Note 4: gab zu keinen Beanstandungen Anlass, höflich und korrekt"
-              - "Note 3: einwandfrei"
-              - "Note 2: stets einwandfrei, stets vorbildlich, stets gut"
-              - "Note 1: stets sehr vorbildlich, stets und in jeder Hinsicht vorbildlich, stets/jederzeit sehr gut"
-          schluss:
-            type: score
-            instructions: Wie gut ist die Schlussformel (Bedauern, Dank, Wünsche)? Ein Zwischenzeugnis hat kein Bedauern; dort zählen Dank und Freude auf die weitere Zusammenarbeit.
-            criteria:
-              - "Note 6: keine Schlussformel"
-              - "Note 5: viel Glück, Erfolg bei der Suche"
-              - "Note 4: nur Wünsche, kein Dank"
-              - "Note 3: Dank und Wünsche ohne Bedauern; Zwischenzeugnis: Dank für die bisherige Arbeit"
-              - "Note 2: Bedauern, Dank für gute Zusammenarbeit, Wünsche; Zwischenzeugnis: Dank für die bisherige gute Zusammenarbeit"
-              - "Note 1: großes Bedauern, Dank für ausgezeichnete Zusammenarbeit, beste Wünsche; Zwischenzeugnis: Dank für die stets ausgezeichnete Arbeit, Freude auf die weitere Zusammenarbeit"
-
-  # 4. Code rechnet, was ein Modell nicht zuverlässig kann: die Note der
-  #    Gesamtformel (ein fester Satz, scripts/zeugnis_gesamtformel.py), die
-  #    Gesamtnote und den Vergleich mit der Zweitmeinung
-  - id: formel
-    type: script
-    script: zeugnis_gesamtformel
-    execution_mode: python
-    inputs:
-      satz: "{{ ((steps.leistung.saetze | selectattr('bereich', 'equalto', 'Gesamtformel') | map(attribute='zitat') | list) + [''])[0] }}"
+  # 2. Die Prüfung, als eigener Flow: Satz für Satz eine ganze Note (die
+  #    Gesamtformel per Code), Warnsignale und Form über den ganzen Text,
+  #    Code rechnet die Gesamtnote
   - id: bewertung
-    type: script
-    script: bewertung
-    execution_mode: python
+    type: flow
+    flow_ref: zeugnis_pruefen
     inputs:
-      leistung: "{{ steps.leistung }}"
-      verhalten: "{{ steps.verhalten }}"
-      warnsignale: "{{ steps.warnsignale }}"
-      form: "{{ steps.form }}"
-      zweitmeinung: "{{ steps.zweit }}"
-      formel_code: "{{ steps.formel }}"
+      zeugnis: "{{ steps.text }}"
+      zweitmeinung: "{{ inputs.zweitmeinung }}"
 
-  # 5. Du liest die Bewertung (die Durchsicht zeigt die Daten als Tabellen)
+  # 3. Du liest die Bewertung (die Durchsicht zeigt die Daten als Tabellen)
   #    und entscheidest, ob umformuliert wird
   - id: durchsicht
     type: hitl
@@ -173,7 +93,7 @@ steps:
     type: condition
     condition: "steps.durchsicht.weiter == 'Zeugnis anpassen'"
     then:
-      # 6. Satz für Satz auf die Zielnote, als eigener Flow: Code findet die
+      # 4. Satz für Satz auf die Zielnote, als eigener Flow: Code findet die
       #    Sätze, das Modell schreibt je Satz den neuen, ein Tool baut ein
       - id: angepasst
         type: flow
@@ -184,7 +104,7 @@ steps:
           zielnote: "{{ steps.durchsicht.zielnote }}"
           hinweise: "{{ steps.durchsicht.hinweise }}"
 
-      # 7. Auf Wunsch: Abschnitt für Abschnitt redigieren, als eigener Flow;
+      # 5. Auf Wunsch: Abschnitt für Abschnitt redigieren, als eigener Flow;
       #    die bewertenden Formulierungen sind geschützt
       - id: redigieren
         type: condition
@@ -219,20 +139,14 @@ steps:
 
 # Arbeitszeugnis prüfen
 
-Ein lokales Modell prüft ein Zeugnis besser in mehreren kleinen Schritten
-als in einem großen: jeder Durchlauf lädt nur den Skill, den er braucht
-(etwa 1.500 Tokens), und gibt seine Befunde als Daten zurück.
+Ein lokales Modell prüft ein Zeugnis besser in vielen kleinen Schritten als
+in einem großen: es bewertet Satz für Satz, jeder Aufruf lädt nur den
+kleinen Skill seines Bereichs, und Code rechnet.
 
 | Schritt | Was passiert |
 |---|---|
 | `pdf`, `text` | Eine PDF liest `analyze_pdf_file` (Seiten 1-5), sonst gilt der eingefügte Text |
-| `leistung` | Skill `zeugnis_leistung`: jeder Leistungssatz mit Zitat und Note |
-| `verhalten` | Skill `zeugnis_verhalten`: Verhalten, Ausscheidensgrund, Schlussformel |
-| `warnsignale` | Skill `zeugnis_warnsignale`: versteckte Kritik mit Sicherheit |
-| `form` | Skill `zeugnis_form`: Zeugnisart, Mängel, unzulässige Inhalte |
-| `zweit` | Nur mit *Zweitmeinung*: ein Decision-Schritt (nimble) bewertet Gesamtformel, Verhalten und Schluss mit Wahrscheinlichkeiten, eine zweite Methode neben dem Agenten |
-| `formel` | Python (`scripts/zeugnis_gesamtformel.py`): die Note der Gesamtformel nach Regel ("stets", "vollste", Einschränkungen); weicht das Modell ab, gilt sie (im Testsatz 20 von 20, das Decision-Modell 9) |
-| `bewertung` | Python, nur das Rechnen: Gesamtnote und Spanne (Gesamtformel und Verhalten doppelt gewichtet, die Schlussformel nicht), mit Zweitmeinung der Vergleich: eine Note oder mehr Abstand, oder Konfidenz unter 0,5, ist **unsicher**. Die Befunde reicht der Schritt unverändert durch |
+| `bewertung` | Der Flow **Arbeitszeugnis – prüfen (Sätze)**: das Modell ordnet jeden Satz einem Bereich zu, bewertet jeden bewertbaren Satz einzeln mit einer ganzen Note (die Gesamtformel nach Regel), sucht Warnsignale und Formmängel; Python rechnet Gesamtnote und Spanne (Gesamtformel und Verhalten doppelt gewichtet) und nennt, was fehlt oder nicht zusammenpasst. Mit *Zweitmeinung* bewertet das Decision-Modell jeden Leistungs- und Verhaltenssatz dazu; liegt es zwei Noten daneben oder ist es unsicher, steht der Satz unter **prüfen** |
 | `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; Knopf *Zeugnis anpassen* mit Zielnote (1-5) und freien Hinweisen, oder *Fertig* |
 | `angepasst` | Der Flow **Arbeitszeugnis – anpassen**: Code sucht zu jedem bewerteten Satz, dessen Note nicht die Zielnote ist, den ganzen Satz; das Modell schreibt je Satz den neuen (Skill `zeugnis_schreiben`, anheben oder absenken); `apply_text_edits` baut sie wörtlich ein. Fehlt die Schlussformel, schlägt es eine vor |
 | `redigiert` | Nur wenn in der Durchsicht etwas angehakt ist (Endzeugnis, Rechtschreibung und Form, Wortzahl) oder Hinweise stehen: der Flow **Arbeitszeugnis – redigieren** überarbeitet den Entwurf Abschnitt für Abschnitt (die bewertenden Formulierungen geschützt) und zeigt mit `compare_texts`, was sich geändert hat; eine Warnung nur, wenn sich mehr als Wortendungen (Zeitform) geändert hat |
@@ -247,51 +161,3 @@ def zeugnis_text(eingabe, pdf):
         raise ValueError("Kein Zeugnis: bitte den Text einfügen oder eine PDF-Datei angeben.")
     return text.strip()
 ```
-
-```python
-def _note(wert):
-    try:
-        return float(wert)
-    except (TypeError, ValueError):
-        return None
-
-
-def _vergleich(abschnitt, agent, antwort):
-    """Agent gegen Decision-Modell; dessen Stufe 0 ist Note 6, Stufe 5 Note 1."""
-    if not isinstance(antwort, dict) or _note(antwort.get("score")) is None:
-        return None
-    decision, konfidenz, agent = round(6 - float(antwort["score"]), 1), _note(antwort.get("confidence")), _note(agent)
-    unsicher = (agent is not None and abs(agent - decision) >= 1) or (konfidenz is not None and konfidenz < 0.5)
-    return {"abschnitt": abschnitt, "agent": agent, "decision": decision, "konfidenz": konfidenz,
-            "ergebnis": "unsicher" if unsicher else "stimmt überein"}
-
-
-def bewertung(leistung, verhalten, warnsignale, form, zweitmeinung=None, formel_code=None):
-    saetze = leistung.get("saetze") or []
-    v, s = verhalten.get("verhalten") or {}, verhalten.get("schluss") or {}
-    formel = next((x for x in saetze if x.get("bereich") == "Gesamtformel"), {})
-    # Die Formel nach Regel; weicht das Modell ab, gilt der Code
-    if formel and isinstance(formel_code, dict) and _note(formel.get("note")) != formel_code["note"]:
-        formel["grund"] = f"Formel '{formel_code['formel']}' (Modell: Note {formel.get('note')})"
-        formel["note"] = formel_code["note"]
-    # Gesamtformel und Verhalten zählen doppelt, die Schlussformel nicht
-    noten = [(_note(x.get("note")), 2 if x is formel else 1) for x in saetze] + [(_note(v.get("note")), 2)]
-    noten = [(n, g) for n, g in noten if n is not None]
-    ergebnis = {}
-    if noten:
-        ergebnis["gesamtnote"] = round(sum(n * g for n, g in noten) / sum(g for _, g in noten), 1)
-        ergebnis["spanne"] = f"{min(n for n, _ in noten):g} bis {max(n for n, _ in noten):g}"
-    if isinstance(zweitmeinung, dict):
-        vergleiche = [_vergleich("Gesamtformel", formel.get("note"), zweitmeinung.get("leistung")),
-                      _vergleich("Verhalten", v.get("note"), zweitmeinung.get("verhalten")),
-                      _vergleich("Schlussformel", s.get("note"), zweitmeinung.get("schluss"))]
-        ergebnis["zweitmeinung"] = [x for x in vergleiche if x]
-    # Die Befunde unverändert, für die Durchsicht und das Umformulieren
-    # Die bewerteten Stellen: eine Redaktion danach darf sie nicht umformulieren
-    ergebnis["zitate"] = [x.get("zitat") for x in [*saetze, v, s] if x.get("zitat")]
-    return {**ergebnis, "leistung": saetze, "verhalten": v, "schlussformel": s,
-            "ausscheiden": verhalten.get("ausscheiden"), "fehlende_bereiche": leistung.get("fehlend"),
-            "widersprueche": leistung.get("widersprueche"), "warnsignale": warnsignale.get("befunde"),
-            "form": form}
-```
-

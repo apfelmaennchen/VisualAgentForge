@@ -23,8 +23,8 @@ mit wenig Kontext auskommt. Lade **einen** Skill pro Arbeitsschritt mit
 | Zeugnis schreiben oder Sätze auf eine Zielnote bringen | `zeugnis_schreiben` |
 
 Für eine gründliche Prüfung gibt es den Flow **Arbeitszeugnis prüfen**
-(`arbeitszeugnis_pruefen`): er geht das Zeugnis in vier getrennten
-Durchläufen durch, rechnet die Gesamtnote und zeigt dir die Befunde.
+(`arbeitszeugnis_pruefen`): er bewertet das Zeugnis Satz für Satz, prüft
+Warnsignale und Form, rechnet die Gesamtnote und zeigt dir die Befunde.
 
 ## Ablauf einer Prüfung im Chat
 

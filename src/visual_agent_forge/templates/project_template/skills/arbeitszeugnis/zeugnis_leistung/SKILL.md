@@ -76,12 +76,9 @@ eine Note ab. Weitere Erfahrungswerte:
 
 ## So bewerten
 
-1. Jeden Leistungssatz einem Bereich zuordnen, den entscheidenden Wortlaut
-   **wörtlich** zitieren, Note (Spanne erlaubt, z. B. 2-3) und kurzer Grund.
-2. Bereiche, die für diese Stelle zu erwarten wären und fehlen, als fehlend
-   nennen: Führung bei einer Führungskraft, **berufstypische Eigenschaften**
-   (Ehrlichkeit im Verkauf und an der Kasse, Zuverlässigkeit in der
-   Buchhaltung, Verschwiegenheit in Vertrauensstellungen). Allgemeine
-   Tugenden wie Pünktlichkeit sind kein Pflichtbaustein.
-3. Passen Teilnoten und Gesamtformel nicht zusammen (Teilnoten 1, Formel 3),
-   das als Widerspruch nennen.
+Ein Satz: seine Zeile in der Tabelle suchen; die Note ist die, deren
+Signalwörter er **alle** hat (eine Steigerung weniger, eine Note
+schlechter). Eine **ganze** Note und ein kurzer Grund. Fehlende Bereiche und
+Widersprüche zur Gesamtformel findet die Prüfung danach selbst; was für die
+Stelle zu erwarten wäre (Führung bei einer Führungskraft, Ehrlichkeit an der
+Kasse), prüft der Mensch in der Durchsicht.

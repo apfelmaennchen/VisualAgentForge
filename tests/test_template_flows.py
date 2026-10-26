@@ -504,14 +504,6 @@ REDIGIERT_ANTWORT = (
     "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war tadellos. "
     "Wir danken ihr für die Zusammenarbeit und wünschen ihr alles Gute.")
 ZEUGNIS_ANSWERS = {
-    "zeugnis_leistung_pruefen": {
-        "saetze": [{"bereich": "Gesamtformel", "zitat": "stets zu unserer vollen Zufriedenheit", "note": 2,
-                    "grund": "zwei Steigerungen"}],
-        "fehlend": ["Fachwissen"], "widersprueche": []},
-    "zeugnis_verhalten_pruefen": {
-        "verhalten": {"zitat": "war einwandfrei", "note": 3, "fehlende_gruppen": ["Kunden"], "grund": "ohne stets"},
-        "ausscheiden": {"zitat": "", "lesart": "kein Grund genannt"},
-        "schluss": {"zitat": "", "note": 5, "fehlt": ["Bedauern", "Dank", "Wünsche"], "grund": "fehlt"}},
     "zeugnis_warnsignale_pruefen": {
         "befunde": [{"technik": "Auslassung", "zitat": "keine Schlussformel", "deutung": "kühl",
                      "sicherheit": "mittel"}]},
@@ -519,6 +511,8 @@ ZEUGNIS_ANSWERS = {
         "zeugnisart": "qualifiziertes Zeugnis", "maengel": [{"punkt": "Datum", "befund": "fehlt"}],
         "unzulaessig": [], "am_original_pruefen": ["Unterschrift"]},
 }
+# The area a model gives a sentence, by a word in it
+ZEUGNIS_BEREICHE = {"Zufriedenheit": "Gesamtformel", "Verhalten": "Verhalten", "Fachkenntnisse": "Fachwissen"}
 
 
 def answered(flow, values):
@@ -550,11 +544,17 @@ class ZeugnisAgent(BaseStepHandler):
             return REDIGIERT_ANTWORT
         if step.task_id == "text_korrigieren":
             return resolved_inputs["text"].replace("Vorgesetzen", "Vorgesetzten")
+        if step.task_id == "zeugnis_saetze_zuordnen":
+            return {"saetze": [{"nr": t["nr"], "bereich": next(
+                (b for word, b in ZEUGNIS_BEREICHE.items() if word in t["text"]), "ohne Bewertung")}
+                for t in resolved_inputs["teile"]]}
+        if step.task_id == "zeugnis_satz_bewerten":
+            return {"note": 3, "grund": "ohne stets"}
         return ZEUGNIS_ANSWERS[step.task_id]
 
 
 @pytest.mark.parametrize("decision", ["Fertig", "Zeugnis anpassen"])
-def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision):
+def test_arbeitszeugnis_pruefen_grades_sentence_by_sentence(project, decision):
     flow = load(project, "arbeitszeugnis_pruefen")
     executor, agent = FlowExecutorService(), ZeugnisAgent()
     executor.register_custom_handler(StepType.AGENT, agent)
@@ -564,20 +564,31 @@ def test_arbeitszeugnis_pruefen_runs_four_checks_and_a_report(project, decision)
 
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-    # No PDF given: the pasted text goes to every check, each with its own task
+    # No PDF given: the pasted text is checked, as sentences ('1. April' is no end)
     assert run.results["text"] == ZEUGNIS
     assert [task for task, _ in agent.calls] == [
-        "zeugnis_leistung_pruefen", "zeugnis_verhalten_pruefen", "zeugnis_warnsignale_pruefen", "zeugnis_form_pruefen"]
-    assert all(inputs == {"zeugnis": ZEUGNIS} for _, inputs in agent.calls)
+        "zeugnis_saetze_zuordnen", "zeugnis_satz_bewerten", "zeugnis_warnsignale_pruefen", "zeugnis_form_pruefen"]
+    assert [t["nr"] for t in agent.calls[0][1]["teile"]] == [1, 2, 3]
+    # One sentence per call; the overall formula is graded by code, not asked
+    assert agent.calls[1][1] == {"satz": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
+                                 "bereich": "Verhalten"}
+    assert agent.calls[2][1] == {"zeugnis": ZEUGNIS}
     result = run.results["bewertung"]
-    # Code only computes: overall formula and behaviour count twice, (2*2 + 3*2) / 4
-    assert result["gesamtnote"] == 2.5 and result["spanne"] == "2 bis 3" and "zweitmeinung" not in result
-    # The findings pass through unchanged, for the review and the rewrite
-    answers = ZEUGNIS_ANSWERS
-    assert result["leistung"] == answers["zeugnis_leistung_pruefen"]["saetze"]
-    assert result["warnsignale"] == answers["zeugnis_warnsignale_pruefen"]["befunde"]
-    assert result["form"] == answers["zeugnis_form_pruefen"]
-    assert result["schlussformel"]["fehlt"] == ["Bedauern", "Dank", "Wünsche"]
+    # Code computes: overall formula and behaviour count twice, (2*2 + 3*2) / 4
+    assert result["gesamtnote"] == 2.5 and result["spanne"] == "2 bis 3" and "pruefen" not in result
+    assert result["saetze"] == [
+        {"bereich": "Gesamtformel", "zitat": "Sie hat die ihr übertragenen Aufgaben stets zu unserer\nvollen Zufriedenheit erledigt.",
+         "note": 2, "grund": "Formel 'volle' (Regel)"},
+        {"bereich": "Verhalten", "zitat": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
+         "note": 3, "grund": "ohne stets"}]
+    # What is missing, found by code: areas, the customers, the closing
+    assert result["hinweise"] == [
+        "Kein Satz zu: Engagement, Fachwissen, Arbeitsweise, Arbeitserfolg, Schlussformel",
+        "Verhalten ohne: Kunden (Kunden nur, wenn die Stelle Kundenkontakt hat)"]
+    # The graded sentences, one line each, protected in a later redaction
+    assert result["zitate"][0] == "Sie hat die ihr übertragenen Aufgaben stets zu unserer vollen Zufriedenheit erledigt."
+    assert result["warnsignale"] == ZEUGNIS_ANSWERS["zeugnis_warnsignale_pruefen"]["befunde"]
+    assert result["form"] == ZEUGNIS_ANSWERS["zeugnis_form_pruefen"]
     # The review shows the data as it is and names the grade
     from visual_agent_forge.frontend.components.flow_ui.readable import readable
     shown = readable(result)
@@ -650,35 +661,40 @@ def test_zeugnis_skills_stay_small():
 
 
 class ZeugnisDecision(BaseStepHandler):
-    """What nimble would answer: score 4 of 0-5 (= Note 2) for the overall
-    formula, 1.0 (= Note 5) for behaviour, unsure about the closing."""
+    """What nimble would answer per sentence: score 1.0 of 0-5 (= Note 5)
+    for behaviour, 3.0 (= Note 3) with low confidence for knowledge."""
 
     def __init__(self) -> None:
-        self.calls: list[dict] = []
+        self.states: list[str] = []
 
     async def execute(self, step, step_index, context, resolved_inputs):
-        self.calls.append({"state": step.state, "questions": sorted(step.questions)})
-        return {"leistung": {"score": 4.0, "level": "Note 2", "confidence": 0.81},
-                "verhalten": {"score": 1.0, "level": "Note 5", "confidence": 0.77},
-                "schluss": {"score": 0.4, "level": "Note 6", "confidence": 0.31}}
+        state = context.scope_inputs["satz"]["satz"]  # what "{{ satz.satz }}" gives
+        self.states.append(state)
+        if "Verhalten" in state:
+            return {"note": {"score": 1.0, "level": "Note 5", "confidence": 0.77}}
+        return {"note": {"score": 3.0, "level": "Note 3", "confidence": 0.31}}
 
 
-def test_arbeitszeugnis_second_opinion_marks_disagreement(project):
+def test_arbeitszeugnis_second_opinion_marks_sentences_to_check(project):
     flow = load(project, "arbeitszeugnis_pruefen")
     executor, decision = FlowExecutorService(), ZeugnisDecision()
     executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
     executor.register_custom_handler(StepType.DECISION, decision)
-    inputs = validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS, "zweitmeinung": True}, use_defaults=True)
+    text = ZEUGNIS + " Sie verfügte über solide Fachkenntnisse."
+    inputs = validate_form_values(flow.inputs, {"zeugnis": text, "zweitmeinung": True}, use_defaults=True)
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
 
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-    assert decision.calls[0]["questions"] == ["leistung", "schluss", "verhalten"]
-    # Same grade: agrees; two grades apart: unsure; low confidence: unsure
-    assert run.results["bewertung"]["zweitmeinung"] == [
-        {"abschnitt": "Gesamtformel", "agent": 2.0, "decision": 2.0, "konfidenz": 0.81, "ergebnis": "stimmt überein"},
-        {"abschnitt": "Verhalten", "agent": 3.0, "decision": 5.0, "konfidenz": 0.77, "ergebnis": "unsicher"},
-        {"abschnitt": "Schlussformel", "agent": 5.0, "decision": 5.6, "konfidenz": 0.31, "ergebnis": "unsicher"}]
+    # Behaviour and knowledge, not the overall formula (code knows it better)
+    assert decision.states == ["Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
+                               "Sie verfügte über solide Fachkenntnisse."]
+    # Two grades apart: check; same grade but unsure: check too
+    assert run.results["bewertung"]["pruefen"] == [
+        {"bereich": "Verhalten", "agent": 3, "decision": 5.0, "konfidenz": 0.77,
+         "zitat": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei."},
+        {"bereich": "Fachwissen", "agent": 3, "decision": 3.0, "konfidenz": 0.31,
+         "zitat": "Sie verfügte über solide Fachkenntnisse."}]
 
 
 def test_arbeitszeugnis_without_second_opinion_runs_no_decision(project):
@@ -690,7 +706,32 @@ def test_arbeitszeugnis_without_second_opinion_runs_no_decision(project):
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-    assert decision.calls == [] and "zweitmeinung" not in run.results["bewertung"]
+    assert decision.states == [] and "pruefen" not in run.results["bewertung"]
+
+
+def test_zeugnis_pruefen_finds_what_does_not_fit(project):
+    """A sub-grade two grades off the overall formula, a closing without
+    regret: code names both; the reason for leaving counts toward nothing."""
+    flow = load(project, "zeugnis_pruefen")
+    executor, agent = FlowExecutorService(), ZeugnisAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    text = ("Sie erledigte ihre Aufgaben stets zu unserer vollsten Zufriedenheit. Sie besaß Fachkenntnisse. "
+            "Sie verlässt uns auf eigenen Wunsch. Wir danken ihr und wünschen ihr alles Gute.")
+    bereiche = {"Zufriedenheit": "Gesamtformel", "Fachkenntnisse": "Fachwissen", "Wunsch": "Ausscheiden",
+                "danken": "Schlussformel"}
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=validate_form_values(flow.inputs, {"zeugnis": text}, use_defaults=True))
+    import unittest.mock
+    with unittest.mock.patch.dict(ZEUGNIS_BEREICHE, bereiche, clear=True):
+        asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    result = run.output
+    # Formula 1 (by rule), knowledge 3: (1*2 + 3) / 3; leaving and closing do not count
+    assert result["gesamtnote"] == 1.7 and result["spanne"] == "1 bis 3"
+    assert "Fachwissen (Note 3) passt nicht zur Gesamtformel (Note 1)" in result["hinweise"]
+    assert "Schlussformel ohne: Bedauern" in result["hinweise"]
+    asked = [inputs["bereich"] for task, inputs in agent.calls if task == "zeugnis_satz_bewerten"]
+    assert asked == ["Fachwissen", "Ausscheiden", "Schlussformel"]
 
 
 def test_every_zeugnis_task_names_exactly_one_skill():
@@ -704,14 +745,12 @@ def test_every_zeugnis_task_names_exactly_one_skill():
     skills = {"arbeitszeugnis", "zeugnis_leistung", "zeugnis_verhalten", "zeugnis_warnsignale",
               "zeugnis_form", "zeugnis_schreiben", "zeugnis_redaktion"}
     tasks = sorted((settings.TEMPLATES_DIR / "tasks" / "arbeitszeugnis").glob("*.md"))
-    assert len(tasks) == 8
+    assert len(tasks) == 7
     for path in tasks:
         template = jinja2.Environment(undefined=jinja2.ChainableUndefined).from_string(path.read_text(encoding="utf-8").split("---", 2)[2])
         # A task may pick its skill by an input: each choice names one
         for bereich in ("Fachwissen", "Verhalten"):
-            body = template.render(bereich=bereich, zielnote="2", zeugnis="Text", text="Text", teile=[], geschuetzt=[],
-                                   befunde={"leistung": [], "verhalten": {"zitat": "x", "note": 2},
-                                            "schlussformel": {"zitat": "y", "note": 3}})
+            body = template.render(bereich=bereich, zielnote="2", zeugnis="Text", text="Text", teile=[], geschuetzt=[])
             named = {name for name in re.findall(r"`(\w+)`", body) if name in skills}
             # One skill, or none where the task has all it needs
             assert len(named) <= 1, f"{path.name} names {sorted(named)}"
@@ -742,15 +781,17 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     assert inputs["text"].split() == draft["text"].split()
     # Protected: the new wordings and the graded quotes
     assert "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt." in inputs["geschuetzt"]
-    assert "war einwandfrei" in inputs["geschuetzt"]
+    assert "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei." in inputs["geschuetzt"]
     assert inputs["endzeugnis"] is True and inputs["austritt"].startswith("zum 30. September")
     assert "straffen" not in inputs  # no box: the company description goes into the free-text notes
 
     check = run.steps["umformulieren.then.redigieren"].result
     assert check["text"].startswith("Frau Anna Beispiel")  # the lead-in line is gone
-    assert check["missing"] == ["war einwandfrei"] and check["over_limit"]
+    assert check["missing"] == ["Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei."]
+    assert check["over_limit"]
     # "einwandfrei" -> "tadellos" is more than an ending: a warning
-    assert [(d["passage"], d["only_endings"]) for d in check["missing_details"]] == [("war einwandfrei", False)]
+    assert [(d["passage"], d["only_endings"]) for d in check["missing_details"]] == [
+        ("Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.", False)]
     assert {"before": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
             "after": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war tadellos."} in check["changed"]
     final = run.steps["umformulieren.then.endfassung"]
@@ -767,7 +808,7 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     assert task_ids[-1] == "text_korrigieren" and task_ids.index("zeugnis_abschnitt") < task_ids.index("text_korrigieren")
     assert agent.calls[-1][1]["text"].startswith("Frau Anna Beispiel")  # the revised text, without the lead-in
     assert "straffen" not in prompt.split("<abschnitt>")[0].lower()
-    assert "- „war einwandfrei“" in prompt
+    assert "- „Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.“" in prompt
     # A graded quote replaced before the redaction is not listed as protected
     assert "- „stets zu unserer vollen Zufriedenheit“" not in prompt
 
@@ -893,23 +934,25 @@ def test_overall_formula_by_rule(satz, note):
     assert module.zeugnis_gesamtformel("Er setzte Mitarbeiter ordnungsgemäß ein.") is None
 
 
-def test_arbeitszeugnis_overall_formula_grade_comes_from_code(project, monkeypatch):
-    """The model calls 'stets zu unserer vollen Zufriedenheit' a 1: the rule
-    says 2, the report takes the 2 and says what the model said."""
-    answers = {**ZEUGNIS_ANSWERS, "zeugnis_leistung_pruefen": {
-        "saetze": [{"bereich": "Gesamtformel", "zitat": "stets zu unserer vollen Zufriedenheit", "note": 1,
-                    "grund": "vollste"}], "fehlend": [], "widersprueche": []}}
-    monkeypatch.setitem(globals(), "ZEUGNIS_ANSWERS", answers)
-    flow = load(project, "arbeitszeugnis_pruefen")
-    executor = FlowExecutorService()
-    executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
+def test_arbeitszeugnis_overall_formula_without_a_formula_goes_to_the_agent(project):
+    """A sentence the model calls the overall formula but that has none the
+    rule knows: the agent grades it instead."""
+    flow = load(project, "zeugnis_pruefen")
+    executor, agent = FlowExecutorService(), ZeugnisAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    text = "Ihre Arbeit fand unsere Anerkennung. Sie arbeitete stets zu unserer vollen Zufriedenheit."
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
-                       inputs=validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True))
-    asyncio.run(executor.execute(run, flow, project))
-    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-    formel = run.results["bewertung"]["leistung"][0]
-    assert formel["note"] == 2 and formel["grund"] == "Formel 'volle' (Modell: Note 1)"
-
+                       inputs=validate_form_values(flow.inputs, {"zeugnis": text}, use_defaults=True))
+    import unittest.mock
+    with unittest.mock.patch.dict(ZEUGNIS_BEREICHE, {"Anerkennung": "Gesamtformel", "Zufriedenheit": "Gesamtformel"},
+                                  clear=True):
+        asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    asked = [inputs["satz"] for task, inputs in agent.calls if task == "zeugnis_satz_bewerten"]
+    assert asked == ["Ihre Arbeit fand unsere Anerkennung."]
+    grades = {x["zitat"]: (x["note"], x["grund"]) for x in run.output["saetze"]}
+    assert grades == {"Ihre Arbeit fand unsere Anerkennung.": (3, "ohne stets"),
+                      "Sie arbeitete stets zu unserer vollen Zufriedenheit.": (2, "Formel 'volle' (Regel)")}
 
 ZEUGNIS_ABSAETZE = (
     "Zwischenzeugnis\n\n"
@@ -1036,7 +1079,7 @@ def test_arbeitszeugnis_writing_runs_on_its_own_agent(project):
     """Checking on zeugnis_pruefer, writing on zeugnis_schreiber: so the
     writing steps can get a larger model than the checks."""
     agents = {}
-    for flow_id in ("arbeitszeugnis_pruefen", "zeugnis_anpassen", "zeugnis_redigieren"):
+    for flow_id in ("arbeitszeugnis_pruefen", "zeugnis_pruefen", "zeugnis_anpassen", "zeugnis_redigieren"):
         def walk(steps):
             for step in steps or []:
                 if step.agent_id:
@@ -1044,7 +1087,7 @@ def test_arbeitszeugnis_writing_runs_on_its_own_agent(project):
                 walk(step.steps), walk(step.then_steps), walk(step.else_steps)
         walk(load(project, flow_id).steps)
     assert agents["zeugnis_satz_anpassen"] == agents["zeugnis_abschnitt"] == "zeugnis_schreiber"
-    assert {agents[t] for t in ("zeugnis_leistung_pruefen", "zeugnis_form_pruefen", "zeugnis_gliedern")} == {
+    assert {agents[t] for t in ("zeugnis_saetze_zuordnen", "zeugnis_satz_bewerten", "zeugnis_form_pruefen", "zeugnis_gliedern")} == {
         "zeugnis_pruefer"}
 
 

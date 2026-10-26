@@ -145,7 +145,7 @@ makes sense, and the steps can be opened and read.
 - [ ] **Triage a message** and **Compare decision and agent**: three
       messages of your own (clear, vague, another language).
 - [ ] **Arbeitszeugnis prüfen** (German references): a good and a weak
-      reference, pasted and as PDF → a report with grades per section that
+      reference, pasted and as PDF → a report with a grade per sentence that
       a person who knows references agrees with; *Zeugnis anpassen* brings the
       sentences to a target grade, up or down, without inventing facts.
 - [ ] **New project with example packs**: the dialog lists the packs; a

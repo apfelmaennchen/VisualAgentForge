@@ -63,8 +63,26 @@ def _find(text: str, passage: str | None, endings: bool = False) -> re.Match[str
     return pattern.search(text) if pattern else None
 
 
+# A dot that ends no sentence: a day or an ordinal ("1. April", "30.
+# September"), an abbreviation ("Dr.", "z. B.", "bzw."). Years (four
+# digits) do end one: "seit 2019. Sie …"
+_NOT_AN_END = re.compile(
+    r"(?:\b\d{1,2}|\b[a-zäöü]|\b[a-zäöü]\.\s?[a-zA-ZäöüÄÖÜ]"
+    r"|\b(?:Dr|Prof|Dipl|Ing|Hr|Fr|Nr|St|Abs|Tel|ca|bzw|ggf|evtl|inkl|usw|vgl|bspw|sog))\.$")
+
+
 def _sentences(text: str) -> list[str]:
-    return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n\s*\n", text or "") if s.strip()]
+    sentences = []
+    for paragraph in re.split(r"\n\s*\n", text or ""):
+        start = 0
+        for end in re.finditer(r"[.!?]\s+", paragraph):
+            candidate = paragraph[start:end.start() + 1]
+            if end.group().startswith(".") and _NOT_AN_END.search(candidate):
+                continue
+            sentences.append(candidate)
+            start = end.end()
+        sentences.append(paragraph[start:])
+    return [s.strip() for s in sentences if s.strip()]
 
 
 def _closest(passage: str, text: str) -> tuple[str, float]:

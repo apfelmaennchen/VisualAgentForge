@@ -9,7 +9,7 @@ inputs:
   - name: befunde
     type: textarea
     label: Befunde der Prüfung
-    description: Das Ergebnis des Schritts `bewertung` von *Arbeitszeugnis prüfen* (Sätze mit Zitat und Note)
+    description: Das Ergebnis von *Arbeitszeugnis – prüfen (Sätze)*, der Schritt `bewertung` von *Arbeitszeugnis prüfen* (jeder Satz mit Bereich, Zitat und Note)
   - name: zielnote
     type: choice
     label: Zielnote
@@ -93,8 +93,8 @@ und die Sätze, für die das Modell keine Antwort gab (`offen`).
 ```python
 def zu_aendern(saetze, befunde, zielnote):
     ziel, liste = float(zielnote), []
-    bewertet = [(x.get("bereich"), x) for x in befunde.get("leistung") or []]
-    bewertet += [("Verhalten", befunde.get("verhalten") or {}), ("Schlussformel", befunde.get("schlussformel") or {})]
+    # Der Ausscheidensgrund hat keine Notenstufen: er bleibt, wie er ist
+    bewertet = [(x.get("bereich"), x) for x in befunde.get("saetze") or [] if x.get("bereich") != "Ausscheiden"]
     for bereich, x in bewertet:
         zitat = " ".join(str(x.get("zitat") or "").split())
         if not zitat or x.get("note") is None or abs(float(x["note"]) - ziel) <= 0.25:
@@ -103,7 +103,7 @@ def zu_aendern(saetze, befunde, zielnote):
         if all(s["satz"] != satz for s in liste):
             liste.append({"bereich": bereich, "satz": satz, "note": x["note"],
                           "aufgabe": "absenken" if float(x["note"]) < ziel else "anheben"})
-    if not (befunde.get("schlussformel") or {}).get("zitat"):
+    if not any(x.get("bereich") == "Schlussformel" for x in befunde.get("saetze") or []):
         liste.append({"bereich": "Schlussformel", "satz": "", "note": None, "aufgabe": "ergänzen"})
     return liste
 ```

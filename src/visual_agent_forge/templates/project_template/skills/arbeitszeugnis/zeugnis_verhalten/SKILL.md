@@ -87,6 +87,7 @@ weiteren **Bemühungen**" = 5.
 
 ## So bewerten
 
-Verhaltenssatz, Ausscheidensgrund und Schlussformel **wörtlich** zitieren,
-je eine Note (Spanne erlaubt) mit kurzem Grund; fehlende Gruppen und
-fehlende Teile der Schlussformel (Bedauern, Dank, Wünsche) nennen.
+Ein Satz (Verhalten, Ausscheidensgrund oder Schlussformel): eine **ganze**
+Note und ein kurzer Grund, die Note, deren Signalwörter er alle hat.
+Fehlende Gruppen (Vorgesetzte, Kollegen, Kunden) und fehlende Teile der
+Schlussformel (Bedauern, Dank, Wünsche) findet die Prüfung danach selbst.
