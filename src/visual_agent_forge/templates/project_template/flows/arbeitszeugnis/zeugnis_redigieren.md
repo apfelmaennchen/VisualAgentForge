@@ -1,6 +1,6 @@
 ---
 name: Arbeitszeugnis – redigieren
-description: Überarbeitet ein Arbeitszeugnis Abschnitt für Abschnitt (Endzeugnis, Rechtschreibung, Länge, freie Hinweise), ohne die Bewertung zu ändern, und zeigt, was sich geändert hat.
+description: Überarbeitet ein Arbeitszeugnis Abschnitt für Abschnitt (Endzeugnis, Länge, freie Hinweise), ohne die Bewertung zu ändern, korrigiert danach auf Wunsch die Rechtschreibung in einem eigenen Schritt und zeigt, was sich geändert hat.
 session_history: false
 inputs:
   - name: zeugnis
@@ -60,8 +60,8 @@ steps:
       gliederung: "{{ steps.gliederung }}"
       max_woerter: "{{ inputs.max_woerter }}"
 
-  # 2. Je Abschnitt ein kleiner Aufruf mit nur seinen Aufträgen; Ort und
-  #    Datum bleiben, wenn nichts zu korrigieren ist
+  # 2. Je Abschnitt ein kleiner Aufruf mit nur seinen Aufträgen (ohne
+  #    Rechtschreibung: die kommt danach als eigener Schritt)
   - id: redigiert
     type: loop
     over: "{{ steps.abschnitte }}"
@@ -70,7 +70,7 @@ steps:
     steps:
       - id: noetig
         type: condition
-        condition: "(inputs.endzeugnis and abschnitt.abschnitt != 'Ort und Datum') or inputs.korrektur or abschnitt.ziel_woerter or (inputs.hinweise and abschnitt.abschnitt != 'Ort und Datum')"
+        condition: "(inputs.endzeugnis or inputs.hinweise) and abschnitt.abschnitt != 'Ort und Datum' or abschnitt.ziel_woerter"
         then:
           - id: neu
             type: agent
@@ -82,24 +82,37 @@ steps:
               endzeugnis: "{{ inputs.endzeugnis }}"
               zielnote: "{{ inputs.zielnote }}"
               austritt: "{{ inputs.austritt or '' }}"
-              korrektur: "{{ inputs.korrektur }}"
               ziel_woerter: "{{ abschnitt.ziel_woerter or '' }}"
               hinweise: "{{ inputs.hinweise or '' }}"
               geschuetzt: "{{ inputs.geschuetzt or [] }}"
 
-  # 3. Zusammensetzen (nicht überarbeitete Abschnitte im Original) und prüfen
+  # 3. Zusammensetzen (nicht überarbeitete Abschnitte im Original)
   - id: text
     type: tool
     tool: merge_texts
     inputs:
       parts: "{{ steps.redigiert }}"
       fallbacks: "{{ steps.abschnitte | map(attribute='text') | list }}"
+
+  # 4. Auf Wunsch: Rechtschreibung, Grammatik, Zeichensetzung als eigener
+  #    Flow mit eigenem Agenten (lektor: keine Tools, kein Thinking)
+  - id: korrektur
+    type: condition
+    condition: "inputs.korrektur"
+    then:
+      - id: korrigiert
+        type: flow
+        flow_ref: text_korrigieren
+        inputs:
+          text: "{{ steps.text.text }}"
+
+  # 5. Was sich gegenüber dem Original geändert hat
   - id: pruefung
     type: tool
     tool: compare_texts
     inputs:
       before: "{{ inputs.zeugnis }}"
-      after: "{{ steps.text.text }}"
+      after: "{{ steps.korrektur.text if steps.korrektur else steps.text.text }}"
       keep: "{{ inputs.geschuetzt or [] }}"
       max_words: "{{ inputs.max_woerter }}"
 ---
@@ -116,8 +129,9 @@ im Blick behalten. Läuft allein oder als Teil von *Arbeitszeugnis prüfen*.
 | `teile` | `split_text`: Absätze, bei Text aus einer PDF ohne Leerzeilen die Zeilen |
 | `gliederung` | Das Modell ordnet jeden Teil einem Abschnitt zu (Einleitung, Aufgaben, Leistung …), ohne Text zu schreiben |
 | `abschnitte` | Python: aufeinanderfolgende Teile eines Abschnitts zusammen; bei einer Wortgrenze bekommen erst Unternehmen, dann Aufgaben eine Zielzahl, die Bewertung nie |
-| `redigiert` | Je Abschnitt `zeugnis_abschnitt`: nur dessen Aufträge (Endzeugnis: Zeitform, Überschrift, Enddatum, neue Schlussformel in der Zielnote; Rechtschreibung; Kürzen; Hinweise); bewertende Formulierungen bleiben wörtlich |
+| `redigiert` | Je Abschnitt `zeugnis_abschnitt`: nur dessen Aufträge (Endzeugnis: Zeitform, Überschrift, Enddatum, neue Schlussformel in der Zielnote; Kürzen; Hinweise); bewertende Formulierungen bleiben wörtlich; ein Abschnitt ohne Auftrag wird nicht geschickt |
 | `text` | `merge_texts` setzt zusammen; ein Abschnitt ohne Auftrag bleibt im Original |
+| `korrektur` | Nur mit *Rechtschreibung und Form korrigieren*: der Flow **Text korrigieren**, Absatz für Absatz mit dem Agenten `lektor` (nur Rechtschreibung, Grammatik, Zeichensetzung; keine Tools, kein Thinking), am fertigen Text, so dass er auch Fehler der Redaktion findet |
 | `pruefung` | `compare_texts`: was sich geändert hat, Wortzahl, welche geschützte Formulierung nicht mehr wörtlich dasteht |
 
 ```python

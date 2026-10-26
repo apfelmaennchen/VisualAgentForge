@@ -144,7 +144,10 @@ into sections and, with a word limit, gives the company description and
 then the tasks a target length, and each section gets one small call with
 only its own jobs (an Endzeugnis's closing is written anew in the target
 grade); a section without a job stays as it was, and `merge_texts` puts
-them together. The grading wordings (the new ones and the graded quotes
+them together. Spelling is not one of these jobs: with *Rechtschreibung
+und Form korrigieren* the flow **Text korrigieren** runs afterwards on the
+finished text (agent `lektor`, one paragraph per call, no tools, no
+thinking). The grading wordings (the new ones and the graded quotes
 left as they were) go along as protected. The tool `compare_texts` then shows every changed sentence before and after,
 counts the words and warns when a protected wording is no longer in the
 text word for word ("Bewertung verändert?"; with an Endzeugnis that can be

@@ -148,6 +148,8 @@ makes sense, and the steps can be opened and read.
       reference, pasted and as PDF → a report with grades per section that
       a person who knows references agrees with; *Zeugnis anpassen* brings the
       sentences to a target grade, up or down, without inventing facts.
+- [ ] **Text korrigieren**: a text with typos → only spelling, grammar and
+      punctuation changed, each change listed.
 - [ ] **Arbeitszeugnis – redigieren** (alone or from the check): a
       Zwischenzeugnis to an Endzeugnis, section by section; nothing lost,
       the grading unchanged, the closing in the target grade.

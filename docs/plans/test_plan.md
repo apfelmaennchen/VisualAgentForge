@@ -1173,6 +1173,17 @@ review names sentences that still have another grade than the target
 - [ ] *Arbeitszeugnis – Testsatz messen* with the agent again: hits compared
       with the run before (69 % / 95 %); seconds per sentence.
 
+## 27. Spelling as a step of its own (2026-10-26; not tested yet)
+
+- [ ] *Text korrigieren* alone with a German text full of typos, with
+      gemma4:12b: one call per paragraph, seconds each, no thinking in the
+      run view; are all typos found; is anything else changed?
+- [ ] The same with a PDF text (no blank lines, by line): merged with line
+      breaks as before?
+- [ ] *Arbeitszeugnis prüfen* with *Rechtschreibung und Form korrigieren*:
+      the section calls are shorter than before (prompt tokens); the last
+      step is the correction; the check lists its changes.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

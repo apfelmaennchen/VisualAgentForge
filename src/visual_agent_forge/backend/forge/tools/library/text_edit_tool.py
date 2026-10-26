@@ -244,8 +244,10 @@ def split_text(
     name="merge_texts",
     description=(
         "Puts parts together into one text, e.g. the answers of a loop that revised a text part by "
-        "part. A model's lead-in line ending in ':' and code fences are removed from each part; an "
-        "empty part takes its place from 'fallbacks' (e.g. the original, for a part not revised)."
+        "part: 'by' as split_text cut it (paragraphs: a blank line between, lines: a line break, "
+        "sentences: a space). A model's lead-in line ending in ':' and code fences are removed from "
+        "each part; an empty part takes its place from 'fallbacks' (e.g. the original, for a part "
+        "not revised)."
     ),
     data_note="{text, words, from_fallback: [nr of the parts taken from fallbacks]}",
 )
@@ -254,7 +256,7 @@ def merge_texts(
     fallbacks: Annotated[
         list[Any] | None, Field(description="Per part what to take when it is empty, e.g. the originals")
     ] = None,
-    separator: Annotated[str, Field(description="Between parts (default: a blank line)")] = "\n\n",
+    by: Annotated[str, Field(description="'paragraph' (default), 'line' or 'sentence', as split_text gave it")] = "paragraph",
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
     texts, from_fallback = [], []
@@ -265,7 +267,7 @@ def merge_texts(
             from_fallback.append(nr)
         if text:
             texts.append(text)
-    merged = separator.join(texts)
+    merged = {"line": "\n", "sentence": " "}.get(by, "\n\n").join(texts)
     if _json_output:
         return {"text": merged, "words": len(merged.split()), "from_fallback": from_fallback}
     return merged

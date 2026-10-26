@@ -34,6 +34,15 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-26**
+- New template flow **Text korrigieren** with the agent `lektor` (no tools,
+  no thinking): spelling, grammar and punctuation paragraph by paragraph,
+  every change shown. *Arbeitszeugnis – redigieren* runs it as its last
+  step instead of asking each section call to correct spelling as well:
+  one job per call, smaller contexts, and it also catches the redaction's
+  own mistakes. `merge_texts` takes `by` (as `split_text` cut the text)
+  instead of a separator.
+
 **2026-10-16**
 - `think` goes to Ollama once (as its parameter, no longer also among the
   options); the texts the model gets at the tool limit and for a repeated

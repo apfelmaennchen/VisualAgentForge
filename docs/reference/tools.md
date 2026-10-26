@@ -283,7 +283,7 @@ Splits a text into numbered parts: paragraphs (blank lines), lines or sentences.
 
 ### `merge_texts`
 
-Puts parts together into one text, e.g. the answers of a loop that revised a text part by part. A model's lead-in line ending in ':' and code fences are removed from each part; an empty part takes its place from 'fallbacks' (e.g. the original, for a part not revised).
+Puts parts together into one text, e.g. the answers of a loop that revised a text part by part: 'by' as split_text cut it (paragraphs: a blank line between, lines: a line break, sentences: a space). A model's lead-in line ending in ':' and code fences are removed from each part; an empty part takes its place from 'fallbacks' (e.g. the original, for a part not revised).
 
 **Data in flows:** {text, words, from_fallback: [nr of the parts taken from fallbacks]}
 
@@ -291,7 +291,7 @@ Puts parts together into one text, e.g. the answers of a loop that revised a tex
 |---|---|---|---|---|
 | `parts` | list | yes |  | The parts in order (text, or empty for none) |
 | `fallbacks` | list |  |  | Per part what to take when it is empty, e.g. the originals |
-| `separator` | text |  | `  ` | Between parts (default: a blank line) |
+| `by` | text |  | `paragraph` | 'paragraph' (default), 'line' or 'sentence', as split_text gave it |
 
 ### `ocr_image_file`
 

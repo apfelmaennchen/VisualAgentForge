@@ -262,6 +262,14 @@ words and names passages that should have stayed. *Arbeitszeugnis prüfen*
 and *Arbeitszeugnis – redigieren* use all four: no model rewrites what it
 was not asked to.
 
+The template flow **Text korrigieren** (`text_korrigieren`) shows the
+pattern at its smallest: spelling, grammar and punctuation of any text,
+paragraph by paragraph, each in one call with the agent `lektor` (no tools,
+no thinking, one job), then `merge_texts` and `compare_texts`, so every
+correction is shown. Other flows run it as a sub-flow at the end, where it
+also catches the mistakes earlier model steps made. One job per step keeps
+the context small; a small model (gemma4:12b) is enough for it.
+
 ### Sub-flows (`flow`)
 
 A `flow` step runs another flow of the project with its own steps, in the

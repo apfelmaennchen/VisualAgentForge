@@ -548,6 +548,8 @@ class ZeugnisAgent(BaseStepHandler):
             return {"abschnitte": [{"nr": t["nr"], "abschnitt": "Leistung"} for t in resolved_inputs["teile"]]}
         if step.task_id == "zeugnis_abschnitt":
             return REDIGIERT_ANTWORT
+        if step.task_id == "text_korrigieren":
+            return resolved_inputs["text"].replace("Vorgesetzen", "Vorgesetzten")
         return ZEUGNIS_ANSWERS[step.task_id]
 
 
@@ -733,10 +735,10 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
 
-    task, inputs = agent.calls[-1]
+    task, inputs = next((t, i) for t, i in agent.calls if t == "zeugnis_abschnitt")
     draft = run.steps["umformulieren.then.angepasst"].result
     # One line, one section: the whole draft in one call
-    assert task == "zeugnis_abschnitt" and inputs["abschnitt"] == "Leistung"
+    assert inputs["abschnitt"] == "Leistung"
     assert inputs["text"].split() == draft["text"].split()
     # Protected: the new wordings and the graded quotes
     assert "Sie hat die ihr übertragenen Aufgaben zu unserer vollen Zufriedenheit erledigt." in inputs["geschuetzt"]
@@ -759,7 +761,11 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_abschnitt"))
     prompt = render_task_prompt(task, inputs)
     assert "- Endzeugnis: alles in die Vergangenheit" in prompt and "Schreibe den Schluss neu" not in prompt
-    assert "Rechtschreibung, Grammatik und Zeichensetzung korrigieren" in prompt
+    # Spelling is not one of its jobs: a step of its own comes after it
+    assert "Rechtschreibung" not in prompt and "korrektur" not in inputs
+    task_ids = [t for t, _ in agent.calls]
+    assert task_ids[-1] == "text_korrigieren" and task_ids.index("zeugnis_abschnitt") < task_ids.index("text_korrigieren")
+    assert agent.calls[-1][1]["text"].startswith("Frau Anna Beispiel")  # the revised text, without the lead-in
     assert "straffen" not in prompt.split("<abschnitt>")[0].lower()
     assert "- „war einwandfrei“" in prompt
     # A graded quote replaced before the redaction is not listed as protected
@@ -786,7 +792,7 @@ def test_arbeitszeugnis_free_notes_alone_start_the_redaction(project):
     asyncio.run(executor.execute(run, flow, project))
     task, inputs = agent.calls[-1]
     assert task == "zeugnis_abschnitt" and inputs["hinweise"] == "Unternehmensdarstellung auf zwei Sätze straffen"
-    assert not inputs["endzeugnis"] and not inputs["korrektur"]
+    assert not inputs["endzeugnis"] and "text_korrigieren" not in [t for t, _ in agent.calls]
     # Behaviour (grade 3) got no new sentence: the last review names it, the
     # overall formula (already grade 2) is not touched
     message = run.steps["umformulieren.then.endfassung"].request["message"]
@@ -965,3 +971,36 @@ def test_zeugnis_redigieren_endzeugnis_writes_the_closing_in_the_target_grade(pr
     assert "Austritt: zum 30. September 2026 auf eigenen Wunsch" in prompt
     # Only the protected wordings of this section are listed
     assert "vollen Zufriedenheit" not in prompt and "Rechtschreibung" not in prompt
+
+
+class LektorAgent(BaseStepHandler):
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append({"agent": step.agent_id, **resolved_inputs})
+        return "Hier der korrigierte Text:\n" + resolved_inputs["text"].replace("Rechtschreibfeler", "Rechtschreibfehler")
+
+
+def test_text_korrigieren_goes_paragraph_by_paragraph_with_the_lektor(project):
+    """Spelling in a step of its own: one small call per paragraph with an
+    agent without tools and thinking; every change is shown."""
+    flow = load(project, "text_korrigieren")
+    executor, agent = FlowExecutorService(), LektorAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    text = "Erster Absatz ohne Fehler.\n\nZweiter Absatz mit einem Rechtschreibfeler.\n\nDritter Absatz."
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=validate_form_values(flow.inputs, {"text": text}, use_defaults=True))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert [c["agent"] for c in agent.calls] == ["lektor"] * 3
+    assert run.output["text"] == text.replace("Rechtschreibfeler", "Rechtschreibfehler")
+    assert run.output["changed"] == [{"before": "Zweiter Absatz mit einem Rechtschreibfeler.",
+                                      "after": "Zweiter Absatz mit einem Rechtschreibfehler."}]
+
+
+def test_the_lektor_has_no_tools_and_does_not_think(project):
+    from visual_agent_forge.backend.core import agent_loader
+
+    agent = agent_loader.load_from_file(agent_loader.agent_file(project, "lektor")[1])
+    assert agent.max_tool_turns == 0 and not agent.tools and agent.options.model_dump().get("think") is False

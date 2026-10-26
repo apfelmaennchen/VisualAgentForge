@@ -1,13 +1,12 @@
 ---
 name: Zeugnis – einen Abschnitt redigieren
-description: Überarbeitet einen Abschnitt eines Arbeitszeugnisses nach den gewählten Aufträgen (Endzeugnis, Rechtschreibung, Länge, Hinweise), ohne die Bewertung zu ändern.
+description: Überarbeitet einen Abschnitt eines Arbeitszeugnisses nach den gewählten Aufträgen (Endzeugnis, Länge, Hinweise), ohne die Bewertung zu ändern. Die Rechtschreibung prüft ein eigener Schritt danach.
 input_variables:
   - abschnitt
   - text
   - endzeugnis
   - zielnote
   - austritt
-  - korrektur
   - ziel_woerter
   - hinweise
   - geschuetzt
@@ -29,9 +28,6 @@ ihnen:
 - Schreibe den Schluss neu, in Note {{ zielnote }}, etwa: "{{ schluss.get(zielnote | string, schluss['3']) }}"
   Austritt: {{ austritt or "[…] (Datum und Grund fehlen)" }}.
 {%- endif %}
-{%- endif %}
-{%- if korrektur %}
-- Rechtschreibung, Grammatik und Zeichensetzung korrigieren; Anrede einheitlich (Herr/Frau Name).
 {%- endif %}
 {%- if ziel_woerter %}
 - Kürze auf höchstens {{ ziel_woerter }} Wörter (jetzt {{ text.split() | length }}): zuerst Werbung, Geschichte und Aufzählungen; Hauptaufgaben bleiben.
