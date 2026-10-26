@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-26**
+- Arbeitszeugnis, Endzeugnis: the company description and personality
+  traits stay in the present tense; redaction no longer sends the company
+  section for the tense alone, and the form check does not count it as a
+  mixed tense.
 - `email_search` answers with ID and folder first on every line, lists a
   whole time span (limit 50 instead of 10), names the span it searched and
   puts what the request asks for (ToDos, what can be deleted) first. Its

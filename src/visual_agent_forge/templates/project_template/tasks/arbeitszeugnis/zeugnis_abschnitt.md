@@ -21,7 +21,11 @@ Lade keinen Skill: alles Nötige steht hier. Überarbeite diesen Abschnitt
 eines Arbeitszeugnisses ({{ abschnitt }}) nach diesen Aufträgen, und nur nach
 ihnen:
 {%- if endzeugnis %}
-- Endzeugnis: alles in die Vergangenheit ("ist tätig" → "war tätig", "erledigt" → "erledigte").
+{%- if abschnitt == "Unternehmen" %}
+- Endzeugnis: die Unternehmensdarstellung bleibt im Präsens (die Firma besteht weiter); die Zeitform hier nicht ändern.
+{%- else %}
+- Endzeugnis: Tätigkeit, Leistung und Verhalten in die Vergangenheit ("ist tätig" → "war tätig", "erledigt" → "erledigte"). Im Präsens bleiben Persönlichkeitsmerkmale ("ist eine kontaktfreudige Persönlichkeit") und Sätze über das Unternehmen.
+{%- endif %}
 {%- if abschnitt == "Überschrift" %} Überschrift "Arbeitszeugnis".{% endif %}
 {%- if abschnitt == "Einleitung" %} Zeitraum mit Enddatum; den Anlass des Zwischenzeugnisses streichen.{% endif %}
 {%- if abschnitt == "Schluss" %}

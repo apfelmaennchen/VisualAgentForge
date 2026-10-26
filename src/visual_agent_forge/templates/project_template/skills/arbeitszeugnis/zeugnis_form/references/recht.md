@@ -47,7 +47,9 @@ Personen nach § 630 BGB.
   elektronischen Signatur dabei schaden (Rückdatierung), bleibt es bei der
   eigenhändigen Unterschrift.
 - Unterschreibt ein Vertreter, muss das erkennbar sein.
-- Endzeugnis in der Vergangenheit, Zwischenzeugnis in der Gegenwart.
+- Endzeugnis in der Vergangenheit, Zwischenzeugnis in der Gegenwart. Die
+  Unternehmensdarstellung und Persönlichkeitsmerkmale bleiben auch im
+  Endzeugnis im Präsens.
 - Wahrheit vor Wohlwollen: ein gutes Zeugnis darf nicht unwahr sein,
   Wohlwollen bestimmt nur die Ausdrucksweise.
 

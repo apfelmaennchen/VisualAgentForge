@@ -26,8 +26,11 @@ neuen Bewertungen, keine Codesätze.
 
 **Auf Endzeugnis umstellen**
 - Überschrift "Arbeitszeugnis" (statt "Zwischenzeugnis").
-- Alles in die Vergangenheit: "ist tätig" → "war tätig", "erledigt" →
-  "erledigte", "verfügt über" → "verfügte über".
+- Tätigkeit, Leistung und Verhalten in die Vergangenheit: "ist tätig" →
+  "war tätig", "erledigt" → "erledigte", "verfügt über" → "verfügte über".
+- Im Präsens bleiben die Unternehmensdarstellung ("Die Muster GmbH ist ein
+  …", die Firma besteht weiter) und Persönlichkeitsmerkmale ("Sie ist eine
+  kontaktfreudige Persönlichkeit").
 - Den Anlass des Zwischenzeugnisses ("auf Wunsch von …", "wegen eines
   Wechsels …") streichen.
 - Zeitraum mit Enddatum; Austrittsgrund nur mit den Angaben der Aufgabe

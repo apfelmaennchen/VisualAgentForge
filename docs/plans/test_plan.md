@@ -1216,6 +1216,15 @@ review names sentences that still have another grade than the target
       `draft_num_predict: 4`): quality and minutes; how often Ollama loads
       a model during the run (log).
 
+## 31. Arbeitszeugnis: tense in the Endzeugnis (2026-10-26; not tested yet)
+
+- [ ] Interim reference with a company description and a trait ("ist eine
+      kontaktfreudige Persönlichkeit") → Endzeugnis: duties, performance
+      and conduct in the past tense, company and trait still in the
+      present; the company paragraph unchanged unless notes or the word
+      limit ask for it.
+- [ ] Check the result again: the form check reports no mixed tense for it.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

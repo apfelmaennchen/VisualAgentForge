@@ -20,7 +20,8 @@ tags: [hr, arbeitszeugnis]
    zusätzlich das vollständige Beispiel: `load_skill_resource`
    (skill_name `zeugnis_schreiben`, resource_path `references/beispiel.md`).
 3. Alle Abschnitte auf **dieselbe** Zielnote schreiben; Endzeugnis in der
-   Vergangenheit, Zwischenzeugnis im Präsens.
+   Vergangenheit, Zwischenzeugnis im Präsens. Auch im Endzeugnis im
+   Präsens: die Unternehmensdarstellung und Persönlichkeitsmerkmale.
 4. **Nichts erfinden:** fehlt eine Tatsache (Aufgabe, Erfolg, Datum, Zahl),
    eine markierte Lücke `[…]` lassen. Eine Note besser als 3 braucht
    konkrete Leistungen, die sie tragen.

@@ -760,7 +760,7 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
     task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_abschnitt"))
     prompt = render_task_prompt(task, inputs)
-    assert "- Endzeugnis: alles in die Vergangenheit" in prompt and "Schreibe den Schluss neu" not in prompt
+    assert "- Endzeugnis: Tätigkeit, Leistung und Verhalten in die Vergangenheit" in prompt and "Schreibe den Schluss neu" not in prompt
     # Spelling is not one of its jobs: a step of its own comes after it
     assert "Rechtschreibung" not in prompt and "korrektur" not in inputs
     task_ids = [t for t, _ in agent.calls]
@@ -972,6 +972,32 @@ def test_zeugnis_redigieren_endzeugnis_writes_the_closing_in_the_target_grade(pr
     # Only the protected wordings of this section are listed
     assert "vollen Zufriedenheit" not in prompt and "Rechtschreibung" not in prompt
 
+
+
+def test_zeugnis_redigieren_endzeugnis_keeps_the_present_tense_where_it_belongs(project):
+    """The company still exists and a trait still holds: the company
+    description is not sent for the tense alone, and every section is told
+    to keep personality traits in the present tense."""
+    from visual_agent_forge.backend.core import task_loader
+    from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
+
+    flow = load(project, "zeugnis_redigieren")
+    executor, agent = FlowExecutorService(), AbschnittAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    inputs = validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS_ABSAETZE, "endzeugnis": True}, use_defaults=True)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    sent = [call["abschnitt"] for task, call in agent.calls if task == "zeugnis_abschnitt"]
+    assert sent == ["Überschrift", "Einleitung", "Leistung"]
+
+    task = task_loader.load_from_file(task_loader.task_file(project.tasks_dir, "zeugnis_abschnitt"))
+    base = {"text": "Sie ist eine kontaktfreudige Persönlichkeit.", "endzeugnis": True, "zielnote": "2",
+            "austritt": "", "ziel_woerter": "", "hinweise": "", "geschuetzt": []}
+    verhalten = render_task_prompt(task, {**base, "abschnitt": "Verhalten"})
+    assert "in die Vergangenheit" in verhalten and "Im Präsens bleiben Persönlichkeitsmerkmale" in verhalten
+    unternehmen = render_task_prompt(task, {**base, "abschnitt": "Unternehmen", "hinweise": "kürzer"})
+    assert "bleibt im Präsens" in unternehmen and "in die Vergangenheit" not in unternehmen
 
 class LektorAgent(BaseStepHandler):
     def __init__(self) -> None:

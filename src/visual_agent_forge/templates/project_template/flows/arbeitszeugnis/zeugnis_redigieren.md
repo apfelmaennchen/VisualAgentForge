@@ -70,7 +70,8 @@ steps:
     steps:
       - id: noetig
         type: condition
-        condition: "(inputs.endzeugnis or inputs.hinweise) and abschnitt.abschnitt != 'Ort und Datum' or abschnitt.ziel_woerter"
+        # Die Unternehmensdarstellung bleibt im Präsens: das Endzeugnis allein ist dort kein Auftrag
+        condition: "inputs.endzeugnis and abschnitt.abschnitt not in ['Ort und Datum', 'Unternehmen'] or inputs.hinweise and abschnitt.abschnitt != 'Ort und Datum' or abschnitt.ziel_woerter"
         then:
           - id: neu
             type: agent
@@ -129,7 +130,7 @@ im Blick behalten. Läuft allein oder als Teil von *Arbeitszeugnis prüfen*.
 | `teile` | `split_text`: Absätze, bei Text aus einer PDF ohne Leerzeilen die Zeilen |
 | `gliederung` | Das Modell ordnet jeden Teil einem Abschnitt zu (Einleitung, Aufgaben, Leistung …), ohne Text zu schreiben |
 | `abschnitte` | Python: aufeinanderfolgende Teile eines Abschnitts zusammen; bei einer Wortgrenze bekommen erst Unternehmen, dann Aufgaben eine Zielzahl, die Bewertung nie |
-| `redigiert` | Je Abschnitt `zeugnis_abschnitt` mit dem Agenten `zeugnis_schreiber`: nur dessen Aufträge (Endzeugnis: Zeitform, Überschrift, Enddatum, neue Schlussformel in der Zielnote; Kürzen; Hinweise); bewertende Formulierungen bleiben wörtlich; ein Abschnitt ohne Auftrag wird nicht geschickt |
+| `redigiert` | Je Abschnitt `zeugnis_abschnitt` mit dem Agenten `zeugnis_schreiber`: nur dessen Aufträge (Endzeugnis: Zeitform außer bei Unternehmensdarstellung und Persönlichkeitsmerkmalen, die im Präsens bleiben, Überschrift, Enddatum, neue Schlussformel in der Zielnote; Kürzen; Hinweise); bewertende Formulierungen bleiben wörtlich; ein Abschnitt ohne Auftrag wird nicht geschickt |
 | `text` | `merge_texts` setzt zusammen; ein Abschnitt ohne Auftrag bleibt im Original |
 | `korrektur` | Nur mit *Rechtschreibung und Form korrigieren*: der Flow **Text korrigieren**, Absatz für Absatz mit dem Agenten `lektor` (nur Rechtschreibung, Grammatik, Zeichensetzung; keine Tools, kein Thinking), am fertigen Text, so dass er auch Fehler der Redaktion findet |
 | `pruefung` | `compare_texts`: was sich geändert hat, Wortzahl, welche geschützte Formulierung nicht mehr wörtlich dasteht |

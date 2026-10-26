@@ -39,7 +39,9 @@ Zeugnisarten im Detail) stehen in `references/recht.md`
 ## 3. Form im Text
 
 - Zeitform: Endzeugnis Vergangenheit, Zwischenzeugnis Gegenwart; ein
-  Wechsel mitten im Text ist ein Mangel.
+  Wechsel mitten im Text ist ein Mangel. Kein Mangel: die
+  Unternehmensdarstellung und Persönlichkeitsmerkmale im Präsens, auch im
+  Endzeugnis.
 - Fließtext, keine Stichwortliste oder Notentabelle.
 - Rechtschreib- und Grammatikfehler im Zeugnis selbst; bei OCR-Text
   Lesefehler **nicht** als Zeugnisfehler werten.
