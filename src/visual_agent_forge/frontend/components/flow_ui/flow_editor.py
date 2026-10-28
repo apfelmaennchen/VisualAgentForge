@@ -230,6 +230,16 @@ class FlowEditor:
                 "Revert", icon="undo", on_click=self.revert
             ).props("flat dense no-caps color=grey-8").classes("text-xs flex-none")
 
+        self._render_body()
+
+        ui.timer(0.4, self._apply_pending_source)
+        ui.timer(0.8, self._run_server_check)
+        self._check_pending = True
+        self._rebuild_cards()
+        self._update_toolbar()
+
+    def _render_body(self) -> None:
+        """The area the cards are rendered into (the block editor adds its library)."""
         with ui.column().classes(
             "w-full h-[calc(100vh-190px)] gap-0 flex-col no-wrap border border-slate-200 "
             "rounded-lg bg-slate-50 overflow-hidden"
@@ -241,12 +251,6 @@ class FlowEditor:
             ):
                 # The full file is edited in the flow inspector (right panel)
                 self.cards_box = ui.column().classes("w-full min-w-0 gap-2 p-2 items-stretch")
-
-        ui.timer(0.4, self._apply_pending_source)
-        ui.timer(0.8, self._run_server_check)
-        self._check_pending = True
-        self._rebuild_cards()
-        self._update_toolbar()
 
     def _rebuild_cards(self) -> None:
         if not self.cards_box:
@@ -352,50 +356,7 @@ class FlowEditor:
 
         with expansion:
             with ui.column().classes("w-full gap-2 p-2 border-t border-slate-100"):
-                with ui.row().classes("w-full gap-2 no-wrap"):
-                    self._text_field(
-                        base + ["id"], "Step id", classes="w-1/3", on_blur_only=True,
-                        tab_to=base + ["name"],
-                    ).tooltip(FIELD_HINTS["id"])
-                    self._text_field(base + ["name"], "Display name", classes="flex-1").tooltip(
-                        FIELD_HINTS["name"]
-                    )
-                    ui.select(
-                        STEP_TYPES if step_type in STEP_TYPES else STEP_TYPES + [step_type],
-                        value=step_type or None,
-                        label="Type",
-                        on_change=lambda e, b=base: self._set_structural(b + ["type"], e.value),
-                    ).props("dense outlined options-dense").classes("w-28").tooltip(FIELD_HINTS["type"])
-
-                with ui.row().classes("w-full gap-2 items-center"):
-                    for key, label, widget, source in STEP_FIELDS.get(step_type, []):
-                        field = self._step_field(step, base, key, label, widget, source)
-                        if key in ("__loop_target__", "message", "show", "state") and field is not None:
-                            self._reference_picker(field, path)
-                        elif key == "condition" and field is not None:
-                            self._reference_picker(field, path, bare=True)
-                    if step_type == "agent":
-                        self._history_select(step, base)
-
-                if step_type == "script":
-                    self._render_script_code(step)
-
-                if step_type == "hitl":
-                    self._render_form(step, base, path)
-
-                if step_type == "decision":
-                    self._render_questions(step, base, path)
-
-                if step_type == "tool":
-                    self._render_tool_info(step)
-
-                # Conditions and HITL steps rarely need extra variables
-                if step_type not in ("condition", "hitl") or step.get(inputs_key(step)):
-                    self._render_inputs(step, base, step_type, path)
-
-                self._error_labels[path] = ui.label("").classes(
-                    "text-xs text-rose-600 whitespace-pre-line"
-                )
+                self._render_card_fields(step, path)
 
                 for marker, nested in nested_lists(step):
                     if marker:
@@ -406,6 +367,57 @@ class FlowEditor:
                         self._render_step_list(
                             nested if isinstance(nested, list) else [], child_path(path, marker)
                         )
+
+    def _render_card_fields(self, step: dict[str, Any], path: StepPath, errors: bool = True) -> None:
+        """Everything of a step but its nested steps: id, name, type, the
+        fields of its type, form, questions, code, inputs (and its problems)."""
+        step_type = str(step.get("type", ""))
+        base = doc_path(path)
+        with ui.row().classes("w-full gap-2 no-wrap"):
+            self._text_field(
+                base + ["id"], "Step id", classes="w-1/3", on_blur_only=True,
+                tab_to=base + ["name"],
+            ).tooltip(FIELD_HINTS["id"])
+            self._text_field(base + ["name"], "Display name", classes="flex-1").tooltip(
+                FIELD_HINTS["name"]
+            )
+            ui.select(
+                STEP_TYPES if step_type in STEP_TYPES else STEP_TYPES + [step_type],
+                value=step_type or None,
+                label="Type",
+                on_change=lambda e, b=base: self._set_structural(b + ["type"], e.value),
+            ).props("dense outlined options-dense").classes("w-28").tooltip(FIELD_HINTS["type"])
+
+        with ui.row().classes("w-full gap-2 items-center"):
+            for key, label, widget, source in STEP_FIELDS.get(step_type, []):
+                field = self._step_field(step, base, key, label, widget, source)
+                if key in ("__loop_target__", "message", "show", "state") and field is not None:
+                    self._reference_picker(field, path)
+                elif key == "condition" and field is not None:
+                    self._reference_picker(field, path, bare=True)
+            if step_type == "agent":
+                self._history_select(step, base)
+
+        if step_type == "script":
+            self._render_script_code(step)
+
+        if step_type == "hitl":
+            self._render_form(step, base, path)
+
+        if step_type == "decision":
+            self._render_questions(step, base, path)
+
+        if step_type == "tool":
+            self._render_tool_info(step)
+
+        # Conditions and HITL steps rarely need extra variables
+        if step_type not in ("condition", "hitl") or step.get(inputs_key(step)):
+            self._render_inputs(step, base, step_type, path)
+
+        if errors:
+            self._error_labels[path] = ui.label("").classes(
+                "text-xs text-rose-600 whitespace-pre-line"
+            )
 
     def _render_inputs(
         self, step: dict[str, Any], base: list, step_type: str, path: StepPath
@@ -969,7 +981,7 @@ class FlowEditor:
         if added:
             # Notify before the rebuild: it deletes the select this handler runs in
             ui.notify(
-                f"Mapped {', '.join(added)} to flow inputs — adjust with the {{ }} picker.",
+                f"Mapped {', '.join(added)} to flow inputs — adjust them in the step.",
                 color="info",
             )
         self._changed(structural=True)
@@ -987,7 +999,7 @@ class FlowEditor:
         for arg in added:
             self.doc.set(mapping_path + [arg], f"{{{{ inputs.{arg} }}}}")
         if added:
-            ui.notify(f"Mapped {', '.join(added)} to flow inputs — adjust with the {{ }} picker.", color="info")
+            ui.notify(f"Mapped {', '.join(added)} to flow inputs — adjust them in the step.", color="info")
         self._changed(structural=True)
 
     def _render_tool_info(self, step: dict[str, Any]) -> None:
@@ -1029,7 +1041,7 @@ class FlowEditor:
             self.doc.set(mapping_path + [name], f"{{{{ inputs.{name} }}}}")
         if added:
             ui.notify(
-                f"Mapped {', '.join(added)} to flow inputs — adjust with the {{ }} picker.",
+                f"Mapped {', '.join(added)} to flow inputs — adjust them in the step.",
                 color="info",
             )
         self._changed(structural=True)

@@ -196,6 +196,9 @@ makes sense, and the steps can be opened and read.
       chat uses them; the file in `agents/` shows the change.
 - [ ] A flow from scratch in the editor: an agent step, a review step, a
       condition → the check shows no errors, the run behaves as built.
+- [ ] The same in *Edit › Blocks* with the action library only, without
+      typing `{{ }}` → a person who has not seen VAF before can follow
+      what the flow does.
 
 ## G. Knowledge base
 

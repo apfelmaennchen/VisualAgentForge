@@ -1269,6 +1269,19 @@ review names sentences that still have another grade than the target
       decision (approved / rejected) per call.
 - [ ] `vaf flow record <id> --print` in a terminal: the same text.
 
+## 35. Block editor for flows (2026-10-28; not tested yet)
+
+- [ ] *Arbeitszeugnis prüfen (Sätze)* in *Edit › Blocks*: can you tell what
+      the flow does from the blocks alone, without the file? Which sentence
+      or pill is unclear?
+- [ ] Build a small flow from an empty one with the library only (split a
+      text, ask an agent per part in a repeat, a review): no `{{ }}` typed by
+      hand; it passes the check and runs.
+- [ ] Edit a value (click, insert a pill, *Done*), change an agent, move and
+      delete a block; the file view follows; *Cards* shows the same; save.
+- [ ] Switch *Blocks | Cards* with unsaved changes: nothing is lost.
+- [ ] A long flow (30+ blocks): scrolling and editing still smooth?
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

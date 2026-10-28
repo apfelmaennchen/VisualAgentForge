@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-28**
+- **Block editor for flows** (*Edit › Blocks*, after Apple's Shortcuts):
+  steps as sentences, references as pills with readable names, loops and
+  conditions indented up to their end, an action library (steps, tasks,
+  tools) that adds at the blue line. The card editor stays (*Cards*);
+  both edit the same file.
 - **Run record:** every flow run gets a Markdown document of what happened
   (inputs, each step with what went in and came out, agent instructions,
   tool calls with approvals, decisions with confidence, the person's

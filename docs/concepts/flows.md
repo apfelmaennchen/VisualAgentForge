@@ -60,9 +60,28 @@ Documentation of the flow (Markdown), and inline Python scripts.
 5. Every run is kept: pick an earlier run in the *Run* selector, restart it
    from any top-level step, or run it again in the same session.
 
-To change a flow, switch to **Edit**: one card per step, and the file view in
-the inspector (the two stay in sync, comments are kept). Or edit the `.md`
-file in any editor — it's the same file.
+To change a flow, switch to **Edit**. Two editors show the same file, with
+the file view in the inspector (all stay in sync, comments are kept); the
+switch *Blocks | Cards* in the edit bar changes between them, unsaved
+changes come along:
+
+- **Blocks** (after Apple's Shortcuts): each step is a block that reads as
+  a sentence ("Ask *zeugnis_pruefer* to do *zeugnis_satz_bewerten*",
+  "Repeat with each *satz* in …", "If …"), coloured by its type, with the
+  name later steps use for its result (→ *zuordnung*). References are pills
+  with readable names: *Input · zeugnis*, *Sätze zuordnen › saetze*,
+  *Each satz › bereich*. A click on a value opens it for editing, with
+  every reference the step may use one click away; a click on an agent,
+  task, tool or flow opens a searchable list. A repeat or an *If* holds its
+  steps indented up to *End of repeat* / *End if*, *Otherwise* marks the
+  else branch. The **action library** on the right lists the steps, the
+  project's tasks and the tools a flow may call, searchable; a click adds
+  the action at the blue line (click between two blocks to move it), a
+  task or tool with its inputs mapped. *⋯* on a block moves or deletes it
+  and opens its details (id, display name, form, questions, code).
+- **Cards**: one card per step with every field.
+
+Or edit the `.md` file in any editor — it's the same file.
 
 **Writing a flow with the assistant:** in the Workbench, pick the agent
 `vaf_builder` and describe the work ("read the newest invoice PDF, let me

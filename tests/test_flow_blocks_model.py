@@ -1,0 +1,96 @@
+"""The block editor's model: steps as sentences, references as pills with
+readable names, the action library."""
+
+from types import SimpleNamespace
+
+from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import (
+    Scope,
+    library,
+    scope_for,
+    segments,
+    sentence_parts,
+)
+
+STEPS = [
+    {"id": "saetze", "type": "tool", "tool": "split_text"},
+    {"id": "zuordnung", "name": "Sätze zuordnen", "type": "agent"},
+    {"id": "noten", "type": "loop", "item_var": "satz", "over": "{{ steps.zuordnung }}", "steps": [
+        {"id": "formel", "type": "condition", "condition": "satz.bereich == 'Gesamtformel'",
+         "then": [{"id": "code", "type": "script"}]},
+    ]},
+]
+
+
+def test_a_step_reads_as_a_sentence_with_slots():
+    assert sentence_parts("agent") == [("text", "Ask "), ("slot", "agent_id"), ("text", " to do "),
+                                       ("slot", "task_id")]
+    assert sentence_parts("condition") == [("text", "If "), ("slot", "condition")]
+    assert sentence_parts("unknown") == [("text", "unknown")]
+
+
+def test_references_become_pills_with_readable_names():
+    scope = scope_for(STEPS, (2, 0, "then", 0))
+    assert scope.item_vars == ["satz"] and scope.step_names["zuordnung"] == "Sätze zuordnen"
+    parts = segments("Bewerte {{ satz.satz }} aus {{ steps.zuordnung.saetze[0].nr }} ({{ inputs.zeugnis }}), "
+                     "{{ loop.index }} von {{ steps.saetze | length }}", scope)
+    assert [(p.kind, p.label) for p in parts if p.kind == "ref"] == [
+        ("ref", "Each satz › satz"), ("ref", "Sätze zuordnen › saetze › 0 › nr"), ("ref", "Input · zeugnis"),
+        ("ref", "Repeat index"), ("ref", "steps.saetze | length")]
+    # Nothing is lost: the pieces put together are the value as written
+    assert "".join(p.text for p in parts) == ("Bewerte {{ satz.satz }} aus {{ steps.zuordnung.saetze[0].nr }} "
+                                             "({{ inputs.zeugnis }}), {{ loop.index }} von {{ steps.saetze | length }}")
+
+
+def test_a_condition_shows_its_references_as_pills_in_the_code():
+    scope = Scope(step_names={"vor": "Vorsortieren"}, item_vars=["satz"])
+    text = "not steps.formel and (steps.vor.note.confidence or 0) >= inputs.schwelle and satz.bereich != 'x'"
+    parts = segments(text, scope, bare=True)
+    assert [p.label for p in parts if p.kind == "ref"] == [
+        "formel", "Vorsortieren › note › confidence", "Input · schwelle", "Each satz › bereich"]
+    assert "".join(p.text for p in parts) == text
+    # A word that only looks like a variable stays text
+    assert [p.kind for p in segments("satzende == 1", scope, bare=True)] == ["text"]
+
+
+def test_the_library_offers_steps_tasks_and_flow_tools():
+    tools = {"split_text": SimpleNamespace(summary="Splits a text", category_label="Documents and files", in_flows=True),
+             "load_skill_profile": SimpleNamespace(summary="Loads a skill", category_label="Agent helpers",
+                                                   in_flows=False)}
+    groups = dict(library(tools, ["zeugnis_satz_bewerten"]))
+    assert [a.label for a in groups["Steps"]][:3] == ["Ask an agent", "Use a tool", "If"]
+    assert groups["Tasks"][0].preset == {"task_id": "zeugnis_satz_bewerten"}
+    assert groups["Tools · Documents and files"][0].preset == {"tool": "split_text"}
+    assert not any("load_skill_profile" == a.label for actions in groups.values() for a in actions)
+    # Search over name, description and group
+    assert [a.label for _, actions in library(tools, [], "split") for a in actions] == ["split_text"]
+    assert [a.label for _, actions in library(tools, [], "repeat list") for a in actions] == ["Repeat with each"]
+
+
+def test_an_action_from_the_library_goes_to_the_blue_line(monkeypatch):
+    """Inserted where the target is, the tool set and its required
+    arguments mapped; the next action goes after it."""
+    import asyncio
+
+    from nicegui import ui
+
+    from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
+    from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import Action
+    from visual_agent_forge.schemas.flows import FlowInfo
+
+    monkeypatch.setattr(ui, "notify", lambda *a, **k: None)
+    flow = FlowInfo.model_validate({"id": "f", "name": "F", "file_name": "f.md", "file_path": "flows/f.md",
+                                    "config": {"id": "f", "name": "F", "steps": []}})
+    editor = BlockEditor(api_client=None, flow=flow)
+    editor.doc.set_text("---\nname: F\nsteps:\n  - id: a\n    type: loop\n    over: '[1]'\n    steps: []\n---\n")
+    editor.tools = {"move_file": SimpleNamespace(parameters=[SimpleNamespace(name="source", required=True),
+                                                              SimpleNamespace(name="copy", required=False)])}
+    # Into the empty loop, then after it at the top
+    editor._target = ((0,), 0)
+    asyncio.run(editor._add_action(Action("move_file", "", "tool", "Tools", preset={"tool": "move_file"})))
+    inner = editor.doc.get(["steps", 0, "steps"])
+    assert inner == [{"id": "tool_step_1", "type": "tool", "tool": "move_file",
+                      "inputs": {"source": "{{ inputs.source }}"}}]
+    assert editor._target == ((0,), 1) and editor.dirty
+    editor._target = None
+    asyncio.run(editor._add_action(Action("If", "", "condition", "Steps")))
+    assert [s["type"] for s in editor.doc.get(["steps"])] == ["loop", "condition"]

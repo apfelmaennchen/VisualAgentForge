@@ -26,7 +26,9 @@ from visual_agent_forge.frontend.components.definition_files import (
     is_own_event,
 )
 from visual_agent_forge.frontend.components.definition_text import name_of
+from visual_agent_forge.frontend.components import view_memory
 from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_inspector import FlowInspector
 from visual_agent_forge.frontend.components.flow_ui.flow_result import FlowResultView, show_record
@@ -144,6 +146,8 @@ class FlowUI:
         self._run_sessions: dict[str, str] = {}  # execution_id -> session_id
         self._run_select_guard = False
         self.editor: FlowEditor | None = None
+        # Blocks (sentences, pills, action library) or the cards with every field
+        self.editor_style = view_memory.recall("flow_editor_style", "all") or "blocks"
         self._inspector: FlowInspector | None = None
         self.btn_result: ui.button | None = None
         # (run, status) whose result was shown last: shown once per finish
@@ -824,7 +828,8 @@ class FlowUI:
             with self.edit_box:
                 ui.label("No flow selected.").classes("text-xs text-slate-500 italic")
             return
-        self.editor = FlowEditor(self.api_client, info, on_saved=self._after_save)
+        editor_class = BlockEditor if self.editor_style == "blocks" else FlowEditor
+        self.editor = editor_class(self.api_client, info, on_saved=self._after_save)
         self.editor.on_text_changed = self._editor_text_changed
         err = await self.editor.load()
         with self.edit_box:
@@ -832,6 +837,24 @@ class FlowUI:
                 ui.label(f"Cannot edit {info.file_name}: {err}").classes("text-xs text-rose-600")
                 return
             self.editor.render(toolbar=self.edit_controls)
+        if self.edit_controls:
+            with self.edit_controls:
+                ui.toggle({"blocks": "Blocks", "cards": "Cards"}, value=self.editor_style,
+                          on_change=lambda e: self._switch_editor_style(e.value)).props(
+                    "dense no-caps size=sm toggle-color=primary").classes("flex-none").tooltip(
+                    "Blocks: steps as sentences, references as pills, an action library · "
+                    "Cards: every field of every step")
+
+    async def _switch_editor_style(self, style: str) -> None:
+        """Same flow, other editor; unsaved changes come along."""
+        if style == self.editor_style:
+            return
+        text, dirty = (self.editor.doc.text, self.editor.dirty) if self.editor else (None, False)
+        self.editor_style = style
+        view_memory.remember("flow_editor_style", "all", style)
+        await self._open_editor()
+        if dirty and text is not None and self.editor:
+            self.editor.apply_text_now(text)
 
     # --- run result (right panel) ---------------------------------------------
 
