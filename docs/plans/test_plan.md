@@ -1256,6 +1256,19 @@ review names sentences that still have another grade than the target
 - [ ] *Zeugnis anpassen* afterwards: the sentences off the target grade are
       the ones changed (whole sentences now).
 
+## 34. Run record (2026-10-28; not tested yet)
+
+- [ ] *Arbeitszeugnis prüfen* to the end with a real model: the result
+      panel's *Run record* shows every sentence step, the agent's
+      instruction and answer, the decision confidences (with *Decision
+      vorsortieren*), your answers in the reviews; readable, or too long?
+- [ ] `run_record_<id>.md` is in the run's work folder after the run ended
+      (also after a failed and a cancelled run); removing the run from the
+      history leaves it there.
+- [ ] A run with a mail tool and an approval: the record shows the approval
+      decision (approved / rejected) per call.
+- [ ] `vaf flow record <id> --print` in a terminal: the same text.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -19,6 +19,7 @@ from visual_agent_forge.schemas.flow_runs import (
     FlowStreamEvent,
     FlowStreamEventAdapter,
     FlowRunStatus,
+    RunRecordResponse,
 )
 from visual_agent_forge.schemas.flows import (
     FlowCheckRequest,
@@ -148,6 +149,11 @@ class FlowsClient:
     async def delete_run(self, execution_id: str) -> Result[bool]:
         return await self._call(
             "DELETE", f"/executions/{execution_id}", lambda _body: True
+        )
+
+    async def run_record(self, execution_id: str) -> Result[RunRecordResponse]:
+        return await self._call(
+            "POST", f"/executions/{execution_id}/record", RunRecordResponse.model_validate
         )
 
     async def pause(self, execution_id: str) -> Result[FlowRunResponse]:

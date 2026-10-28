@@ -23,7 +23,7 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.processes import owned_elsewhere
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services import session_notices
-from visual_agent_forge.backend.services.flows import flow_report
+from visual_agent_forge.backend.services.flows import flow_report, run_record
 from visual_agent_forge.backend.services.flows import flow_run_repository as repo
 from visual_agent_forge.backend.services.flows.flow_executor_service import (
     FlowExecutorService,
@@ -356,8 +356,27 @@ class FlowRunManager:
                 await self.save(active)
             finally:
                 self.publish(run, FlowStopEvent(status=run.status, error=run.error))
+            if run.status in (FlowRunStatus.COMPLETED, FlowRunStatus.FAILED, FlowRunStatus.CANCELLED):
+                await self._write_record(active.project, run, flow_config.name or run.flow_id)
             if note is not None:
                 await self._notify_session(active.project, run, *note)
+
+    async def _write_record(self, project: ProjectContext, run: FlowRunState, flow_name: str) -> None:
+        """The run record into the run's work folder, once the run ended."""
+        try:
+            await asyncio.to_thread(run_record.write, project, run, flow_name)
+        except Exception as exc:  # a missing record must not look like a failed run
+            logger.error(f"Flow run '{run.execution_id}': no run record: {exc}", exc_info=True)
+
+    async def record(self, project: ProjectContext, execution_id: str) -> tuple[str, Path]:
+        """The run record as it stands now (also of a running run), written
+        into the run's work folder: (Markdown, file)."""
+        run = await self.get(project, execution_id)
+        try:
+            flow_name = (await self._load_flow(project, run.flow_id)).name or run.flow_id
+        except Exception:
+            flow_name = run.flow_id  # the flow file is gone or broken: the run is still on record
+        return await asyncio.to_thread(run_record.write, project, run, flow_name)
 
     def _note(self, run: FlowRunState, flow_config: FlowConfig) -> tuple[int, str] | None:
         """(order, text) of the note for the chat session that started the

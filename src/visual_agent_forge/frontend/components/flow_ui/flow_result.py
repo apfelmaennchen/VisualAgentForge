@@ -4,8 +4,8 @@ Visual Agent Forge - Flow result
 The result of a finished flow run in the inspector column: the flow's output
 (`output:` in the flow file, else the last step with a result), rendered as
 Markdown, a table or JSON, with copy, download and "open the session in the
-Workbench"; below it the results of all steps. A failed run shows its error
-and the step to retry.
+Workbench" and the run record (what happened, as Markdown); below it the
+results of all steps. A failed run shows its error and the step to retry.
 """
 
 from __future__ import annotations
@@ -60,6 +60,29 @@ def failed_step(run: FlowRunState) -> str | None:
                  and "[" not in path), None)
 
 
+def show_record(markdown: str, path: str) -> None:
+    """The run record in a dialog, with download; the file is in the run's work folder."""
+    name = path.rsplit("/", 1)[-1] or "run_record.md"
+    with ui.dialog() as dialog, ui.card().classes("w-[900px] max-w-[95vw] h-[85vh] p-0 gap-0"):
+        with ui.row().classes("w-full items-center justify-between px-4 py-2 border-b border-slate-200"):
+            with ui.column().classes("gap-0"):
+                ui.label("Run record").classes("text-sm font-bold")
+                ui.label(f"Saved as workbench/{path}").classes("text-[10px] font-mono text-slate-400")
+            with ui.row().classes("gap-1"):
+                ui.button(icon="download", on_click=lambda: ui.download.content(markdown, name)).props(
+                    "flat round dense color=primary").tooltip("Download as Markdown")
+                ui.button(icon="close", on_click=dialog.close).props("flat round dense color=grey-7")
+        with ui.scroll_area().classes("w-full flex-1"):
+            # Headings at reading size: a record has dozens of them
+            ui.markdown(markdown).classes(
+                "w-full px-4 py-2 text-sm text-slate-800 break-words "
+                "[&_h1]:text-xl [&_h1]:font-bold [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-5 "
+                "[&_h2]:border-b [&_h2]:border-slate-200 [&_h3]:text-sm [&_h3]:font-bold [&_h3]:mt-4 "
+                "[&_pre]:text-xs [&_pre]:max-h-80 [&_pre]:overflow-auto [&_table]:text-xs"
+            )
+    dialog.open()
+
+
 class FlowResultView:
     def __init__(
         self,
@@ -68,6 +91,7 @@ class FlowResultView:
         flow_name: str,
         on_open_session: Callable[[str], Awaitable[None]],
         on_retry: Callable[[], Awaitable[None]] | None = None,
+        on_record: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         container.clear()
         with container:
@@ -89,6 +113,11 @@ class FlowResultView:
                                   "mode": "file_browser", "area": "workbench", "path": run.session_id})).props(
                         "dense flat no-caps color=primary"
                     ).tooltip(f"The work folder of session {run.session_id}")
+                    if on_record is not None:
+                        ui.button("Run record", icon="fact_check", on_click=on_record).props(
+                            "dense flat no-caps color=primary"
+                        ).tooltip("What happened, step by step: inputs, agent instructions, tool calls with "
+                                  "approvals, decisions, your answers, the result")
                 self._all_steps(run)
 
     async def show_documents(self, api_client: Any, run: FlowRunState) -> None:

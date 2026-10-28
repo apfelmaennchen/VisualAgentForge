@@ -372,6 +372,22 @@ async def cmd_flow_runs(args) -> int:
     return EXIT_OK
 
 
+async def cmd_flow_record(args) -> int:
+    from visual_agent_forge.backend.services.flows.flow_run_manager import FlowRunManager, FlowRunNotFound
+
+    project = resolve_project(args.project)
+    try:
+        markdown, path = await FlowRunManager().record(project, args.execution_id)
+    except FlowRunNotFound:
+        print(f"No run '{args.execution_id}' (see vaf flow runs).", file=sys.stderr)
+        return EXIT_NOT_STARTED
+    if args.print:
+        print(markdown, end="")
+    else:
+        print(f"Run record: {path}")
+    return EXIT_OK
+
+
 async def cmd_triggers_list(args) -> int:
     from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
     from visual_agent_forge.backend.services.flows.trigger_service import TriggerService
@@ -696,6 +712,11 @@ def build_parser() -> argparse.ArgumentParser:
                       help="only runs with this status")
     runs.add_argument("--limit", type=int, default=20, help="number of runs (default 20)")
     runs.set_defaults(func=cmd_flow_runs)
+
+    record = with_project(flow.add_parser("record", help="the run record: what happened in a run, as Markdown"))
+    record.add_argument("execution_id", help="the run id (vaf flow runs)")
+    record.add_argument("--print", action="store_true", help="print the record instead of where it was saved")
+    record.set_defaults(func=cmd_flow_record)
 
     triggers = sub.add_parser("triggers", help="the flows' triggers (schedules)").add_subparsers(
         dest="triggers_command", required=True)

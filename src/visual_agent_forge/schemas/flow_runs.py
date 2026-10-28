@@ -241,6 +241,14 @@ class FlowRunResponse(BaseModel):
     status: FlowRunStatus
 
 
+class RunRecordResponse(BaseModel):
+    """The run record: what happened in a run, as Markdown, and where it was saved."""
+
+    execution_id: str
+    markdown: str
+    path: str = Field(description="The file in the run's work folder, relative to the workbench")
+
+
 # ---------------------------------------------------------------------------
 # Stream events (SSE)
 # ---------------------------------------------------------------------------

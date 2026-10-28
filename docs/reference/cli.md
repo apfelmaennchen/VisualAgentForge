@@ -74,6 +74,7 @@ $ echo $?
 | `vaf flow check <flow>` | Consistency check without LLM calls; with `-i` also checks the inputs |
 | `vaf flow run <flow>` | Starts a run and waits for its end; prints progress and a report |
 | `vaf flow runs [<flow>]` | Recent runs: time, status, flow, session, run id, error |
+| `vaf flow record <run id>` | Writes the [run record](../concepts/flows.md#the-run-record) (what happened, as Markdown) into the run's work folder and prints where; `--print` prints the record instead |
 | `vaf triggers list [<flow>]` | The flows' [triggers](../concepts/flows.md#triggers-flows-that-start-themselves): on/off, schedule, next time, last fire |
 | `vaf triggers on\|off <flow> [<trigger>]` | Switches a trigger on or off (default: the flow's only trigger); a running VAF picks it up within half a minute |
 | `vaf triggers fire <flow> [<trigger>]` | A test fire in this process: the trigger's inputs and session, now (a folder trigger: its oldest new file; a mail trigger: the newest matching mail, left where it is; a watch trigger: one look, the first event, or what the tool returned; a webhook: its `example` as body; after another flow: its newest matching run; knowledge: the most recently indexed document); waits for the run like `flow run` (same exit codes; 4 when its previous run is still going or no new file is there) |
@@ -98,6 +99,7 @@ $ echo $?
 | `--skip-checks` | `flow run` | Start even if the consistency check reports errors |
 | `--json` | `flow run`, `triggers fire` | Print only the final run state as JSON (for scripts) |
 | `--status`, `--limit` | `flow runs` | Filter by status; number of runs (default 20) |
+| `--print` | `flow record` | Print the record (Markdown) instead of the path of its file |
 | `--folder` | `knowledge reindex`, `knowledge add` | Only this sub-folder of `knowledge/`; for `add` the folder the page goes into (default `web`, created if missing) |
 | `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
 | `--init` | `knowledge eval` | Create `knowledge_eval.yaml` with an example question |

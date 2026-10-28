@@ -35,6 +35,13 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-28**
+- **Run record:** every flow run gets a Markdown document of what happened
+  (inputs, each step with what went in and came out, agent instructions,
+  tool calls with approvals, decisions with confidence, the person's
+  answers, the result), written into the run's work folder when it ends.
+  *Run record* in the result panel, `vaf flow record <run id>`. It names
+  what it cannot show yet (file versions, system prompts, model digests,
+  decision questions).
 - *Arbeitszeugnis prüfen*: *Decision vorsortieren* lets the decision model
   grade first and the agent only the sentences below a confidence
   threshold (an input, default 0.8): in the test set as accurate as the

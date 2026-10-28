@@ -49,6 +49,7 @@ from visual_agent_forge.schemas.flow_runs import (
     FlowRunSummary,
     FlowSnapshotEvent,
     FlowStopEvent,
+    RunRecordResponse,
 )
 from visual_agent_forge.backend.services.flows.trigger_service import (
     TriggerNotFound,
@@ -164,6 +165,20 @@ async def delete_run(execution_id: str, project: CurrentProject) -> None:
         await manager.delete(project, execution_id)
     except Exception as exc:
         raise _http_error(exc) from exc
+
+
+@router.post("/executions/{execution_id}/record", response_model=RunRecordResponse,
+             summary="The run record: what happened in the run, as Markdown")
+async def run_record(execution_id: str, project: CurrentProject) -> RunRecordResponse:
+    """Puts the record together from the run, its agent turns and the tool
+    call log, and writes it into the run's work folder (also done when a run ends)."""
+    try:
+        markdown, path = await manager.record(project, execution_id)
+    except Exception as exc:
+        raise _http_error(exc) from exc
+    workbench = Path(project.workbench_dir).resolve()
+    shown = path.resolve().relative_to(workbench).as_posix() if path.resolve().is_relative_to(workbench) else path.name
+    return RunRecordResponse(execution_id=execution_id, markdown=markdown, path=shown)
 
 
 @router.post("/executions/{execution_id}/pause", response_model=FlowRunResponse)

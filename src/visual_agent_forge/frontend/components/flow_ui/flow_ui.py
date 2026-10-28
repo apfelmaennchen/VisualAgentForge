@@ -29,7 +29,7 @@ from visual_agent_forge.frontend.components.definition_text import name_of
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_inspector import FlowInspector
-from visual_agent_forge.frontend.components.flow_ui.flow_result import FlowResultView
+from visual_agent_forge.frontend.components.flow_ui.flow_result import FlowResultView, show_record
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     new_flow_text,
     slugify,
@@ -863,8 +863,16 @@ class FlowUI:
         info = self.flows.get(run.flow_id)
         retry = self.toggle_pause if run.status.can_resume else None
         result = FlowResultView(container, run, info.name if info else run.flow_id,
-                                on_open_session=self._open_session, on_retry=retry)
+                                on_open_session=self._open_session, on_retry=retry,
+                                on_record=lambda: self._show_record(run.execution_id))
         await result.show_documents(self.api_client, run)
+
+    async def _show_record(self, execution_id: str) -> None:
+        record, err = await self.api_client.flows.run_record(execution_id)
+        if err or record is None:
+            ui.notify(f"No run record: {err}", color="negative")
+            return
+        show_record(record.markdown, record.path)
 
     async def _open_session(self, session_id: str) -> None:
         bus.emit("switch_view", {"view": "workbench", "session_id": session_id})

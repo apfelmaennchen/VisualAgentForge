@@ -507,6 +507,31 @@ pulses instead. Selecting a flow or run without a result (no run yet, or
 one still running or waiting) takes the previous result out of the
 inspector, so it never shows another run's result.
 
+### The run record
+
+*Run record* (next to *Files of this run*, or `vaf flow record <run id>`)
+shows what happened in a run, for someone who was not there, as one
+Markdown document:
+
+- the run: flow, status, times, session, what started it, the inputs;
+- every step in order (loops and sub-flows included) with its inputs,
+  result, time and error; for agent steps the model, agent, task, options,
+  tokens, the instruction as the agent got it, its thinking, each tool
+  call with arguments, approval decision and result (from the tool call
+  log), and the answer; for decision steps answer, probability and
+  confidence; for review steps what the person saw and answered, and when;
+- the result, and agent calls no step names (an earlier attempt, a
+  sub-agent).
+
+Nothing is recorded for it: it is put together from the run, its agent
+turns in the session history and the append-only tool call log. When a
+run ends (completed, failed or cancelled) it is written into the run's
+work folder as `run_record_<id>.md`, so it stays when the run is removed
+from the run history; *Run record* writes it anew with the state of now.
+Each record ends with what it cannot show yet: which version of the
+flow, agent, task and skill files ran, the system prompt an agent was
+sent, the exact model behind a name, and what a decision step was asked.
+
 Documents the run created (a PDF from `render_typst`, a chart as PNG or
 SVG, found in the results of all steps, also inside branches and loops) appear under **Documents** as
 thumbnails; a click opens the document in the inspector, page by page, with

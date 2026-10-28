@@ -200,3 +200,19 @@ def test_triggers_list_switch_and_fire(vaf_home, capsys):
 
     assert cli.main(["triggers", "off", "weekly", "nope"]) == cli.EXIT_NOT_STARTED
     assert cli.main(["triggers", "fire", "greeting"]) == cli.EXIT_NOT_STARTED  # no triggers
+
+
+def test_flow_record_writes_the_run_record(vaf_home, capsys):
+    """A run waiting for its review already has a record on request: what
+    happened so far, the question it waits on."""
+    assert cli.main(["flow", "run", "review"]) == cli.EXIT_WAITING
+    capsys.readouterr()
+    cli.main(["flow", "runs", "review"])
+    run_id = capsys.readouterr().out.split()[-1]
+    assert cli.main(["flow", "record", run_id]) == cli.EXIT_OK
+    out = capsys.readouterr().out.strip()
+    assert out.startswith("Run record: ") and out.endswith(f"run_record_{run_id[:8]}.md")
+    assert cli.main(["flow", "record", run_id, "--print"]) == cli.EXIT_OK
+    printed = capsys.readouterr().out
+    assert printed.startswith("# Run record: Needs a person") and "Please confirm." in printed
+    assert cli.main(["flow", "record", "nope"]) == cli.EXIT_NOT_STARTED
