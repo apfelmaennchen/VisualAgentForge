@@ -575,12 +575,12 @@ def test_arbeitszeugnis_pruefen_grades_sentence_by_sentence(project, decision):
     assert agent.calls[2][1] == {"zeugnis": ZEUGNIS}
     result = run.results["bewertung"]
     # Code computes: overall formula and behaviour count twice, (2*2 + 3*2) / 4
-    assert result["gesamtnote"] == 2.5 and result["spanne"] == "2 bis 3" and "pruefen" not in result
+    assert result["gesamtnote"] == 2.5 and result["spanne"] == "2 bis 3" and result["noten_von"] == "Regel 1, Agent 1"
     assert result["saetze"] == [
         {"bereich": "Gesamtformel", "zitat": "Sie hat die ihr übertragenen Aufgaben stets zu unserer\nvollen Zufriedenheit erledigt.",
-         "note": 2, "grund": "Formel 'volle' (Regel)"},
+         "note": 2, "grund": "Formel 'volle'", "von": "Regel"},
         {"bereich": "Verhalten", "zitat": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
-         "note": 3, "grund": "ohne stets"}]
+         "note": 3, "grund": "ohne stets", "von": "Agent"}]
     # What is missing, found by code: areas, the customers, the closing
     assert result["hinweise"] == [
         "Kein Satz zu: Engagement, Fachwissen, Arbeitsweise, Arbeitserfolg, Schlussformel",
@@ -661,8 +661,8 @@ def test_zeugnis_skills_stay_small():
 
 
 class ZeugnisDecision(BaseStepHandler):
-    """What nimble would answer per sentence: score 1.0 of 0-5 (= Note 5)
-    for behaviour, 3.0 (= Note 3) with low confidence for knowledge."""
+    """What nimble would answer per sentence: behaviour as grade 5 but
+    unsure (0.77), knowledge as grade 3 and sure (0.95)."""
 
     def __init__(self) -> None:
         self.states: list[str] = []
@@ -672,41 +672,85 @@ class ZeugnisDecision(BaseStepHandler):
         self.states.append(state)
         if "Verhalten" in state:
             return {"note": {"score": 1.0, "level": "Note 5", "confidence": 0.77}}
-        return {"note": {"score": 3.0, "level": "Note 3", "confidence": 0.31}}
+        return {"note": {"score": 3.0, "level": "Note 3", "confidence": 0.95}}
 
 
-def test_arbeitszeugnis_second_opinion_marks_sentences_to_check(project):
+def test_arbeitszeugnis_decision_sorts_first_and_the_agent_grades_the_unsure(project):
     flow = load(project, "arbeitszeugnis_pruefen")
-    executor, decision = FlowExecutorService(), ZeugnisDecision()
-    executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
+    executor, decision, agent = FlowExecutorService(), ZeugnisDecision(), ZeugnisAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
     executor.register_custom_handler(StepType.DECISION, decision)
     text = ZEUGNIS + " Sie verfügte über solide Fachkenntnisse."
-    inputs = validate_form_values(flow.inputs, {"zeugnis": text, "zweitmeinung": True}, use_defaults=True)
+    inputs = validate_form_values(flow.inputs, {"zeugnis": text, "methode": "Decision vorsortieren"},
+                                  use_defaults=True)
+    assert inputs["schwelle"] == 0.8
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
 
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-    # Behaviour and knowledge, not the overall formula (code knows it better)
+    # Behaviour and knowledge go to the decision, not the overall formula (code knows it better)
     assert decision.states == ["Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.",
                                "Sie verfügte über solide Fachkenntnisse."]
-    # Two grades apart: check; same grade but unsure: check too
-    assert run.results["bewertung"]["pruefen"] == [
-        {"bereich": "Verhalten", "agent": 3, "decision": 5.0, "konfidenz": 0.77,
-         "zitat": "Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei."},
-        {"bereich": "Fachwissen", "agent": 3, "decision": 3.0, "konfidenz": 0.31,
-         "zitat": "Sie verfügte über solide Fachkenntnisse."}]
+    # Behaviour below the threshold: the agent grades it and its grade counts;
+    # knowledge above it: the decision's grade stands, no agent call
+    asked = [inputs["satz"] for task, inputs in agent.calls if task == "zeugnis_satz_bewerten"]
+    assert asked == ["Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei."]
+    result = run.results["bewertung"]
+    graded = {row["bereich"]: (row["note"], row["von"]) for row in result["saetze"]}
+    assert graded == {"Gesamtformel": (2, "Regel"), "Verhalten": (3, "Agent"), "Fachwissen": (3, "Decision")}
+    assert result["saetze"][2]["grund"] == "Konfidenz 0.95"
+    assert result["noten_von"] == "Regel 1, Agent 1, Decision 1"
 
 
-def test_arbeitszeugnis_without_second_opinion_runs_no_decision(project):
+def test_arbeitszeugnis_threshold_is_an_input(project):
+    """A lower threshold leaves the behaviour sentence to the decision."""
+    flow = load(project, "zeugnis_pruefen")
+    executor, decision, agent = FlowExecutorService(), ZeugnisDecision(), ZeugnisAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    executor.register_custom_handler(StepType.DECISION, decision)
+    inputs = validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS, "methode": "Decision vorsortieren",
+                                                "schwelle": "0.7"}, use_defaults=True)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert "zeugnis_satz_bewerten" not in [task for task, _ in agent.calls]
+    assert [(row["note"], row["von"]) for row in run.output["saetze"]] == [(2, "Regel"), (5, "Decision")]
+
+
+def test_arbeitszeugnis_agent_per_sentence_runs_no_decision(project):
     flow = load(project, "arbeitszeugnis_pruefen")
     executor, decision = FlowExecutorService(), ZeugnisDecision()
     executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
     executor.register_custom_handler(StepType.DECISION, decision)
     inputs = validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS}, use_defaults=True)
+    assert inputs["methode"] == "Agent je Satz"
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
-    assert decision.states == [] and "pruefen" not in run.results["bewertung"]
+    assert decision.states == [] and run.results["bewertung"]["noten_von"] == "Regel 1, Agent 1"
+
+
+class BrokenDecision(BaseStepHandler):
+    async def execute(self, step, step_index, context, resolved_inputs):
+        raise RuntimeError("model 'nimble' not found")
+
+
+def test_a_sentence_that_could_not_be_graded_is_named(project):
+    """Without nimble the decision fails per sentence: the report says so
+    instead of computing a grade from what is left without a word."""
+    flow = load(project, "zeugnis_pruefen")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.AGENT, ZeugnisAgent())
+    executor.register_custom_handler(StepType.DECISION, BrokenDecision())
+    inputs = validate_form_values(flow.inputs, {"zeugnis": ZEUGNIS, "methode": "Decision vorsortieren"},
+                                  use_defaults=True)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    hint = run.output["hinweise"][0]
+    assert hint.startswith("Nicht bewertet: 1 Satz/Sätze (") and "nimble" in hint
+    assert hint.endswith("„Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.“")
+    assert [row["bereich"] for row in run.output["saetze"]] == ["Gesamtformel"]
 
 
 def test_zeugnis_pruefen_finds_what_does_not_fit(project):
@@ -893,6 +937,17 @@ def test_zeugnis_testsatz_counts_hits_per_method(project, with_agent):
                                           "Zufriedenheit.", "bereich": "Gesamtformel"}
     rows = {r["bereich"]: r for r in result["je_bereich"]}
     assert rows["Gesamtformel"]["saetze"] == 5 and rows["Gesamtformel"]["decision"] == 1
+    # Every decision at confidence 0.7: one band; the agent's hits beside it
+    assert [(b["konfidenz"], b["saetze"]) for b in result["je_konfidenz"]] == [("0.7–0.9", 11)]
+    assert ("agent" in result["je_konfidenz"][0]) and (result["je_konfidenz"][0]["agent"] != "–") is with_agent
+    if with_agent:
+        # Below 0.7 all stay with the decision, from 0.8 all go to the agent
+        thresholds = {t["schwelle"]: t for t in result["schwellen"]}
+        assert thresholds["0.7"]["an_agent"] == "0%" and thresholds["0.8"]["an_agent"] == "100%"
+        assert thresholds["0.8"]["treffer"] == thresholds["nur Agent"]["treffer"]
+        assert thresholds["nur Decision"]["treffer"] == thresholds["0.5"]["treffer"]
+    else:
+        assert "schwellen" not in result
     assert result["abweichungen"][0]["soll"] == 1 and result["abweichungen"][0]["decision"] == 2
 
 
@@ -952,7 +1007,7 @@ def test_arbeitszeugnis_overall_formula_without_a_formula_goes_to_the_agent(proj
     assert asked == ["Ihre Arbeit fand unsere Anerkennung."]
     grades = {x["zitat"]: (x["note"], x["grund"]) for x in run.output["saetze"]}
     assert grades == {"Ihre Arbeit fand unsere Anerkennung.": (3, "ohne stets"),
-                      "Sie arbeitete stets zu unserer vollen Zufriedenheit.": (2, "Formel 'volle' (Regel)")}
+                      "Sie arbeitete stets zu unserer vollen Zufriedenheit.": (2, "Formel 'volle'")}
 
 ZEUGNIS_ABSAETZE = (
     "Zwischenzeugnis\n\n"

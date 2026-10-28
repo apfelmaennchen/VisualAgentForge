@@ -34,6 +34,14 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-28**
+- *Arbeitszeugnis prüfen*: *Decision vorsortieren* lets the decision model
+  grade first and the agent only the sentences below a confidence
+  threshold (an input, default 0.8): in the test set as accurate as the
+  agent alone with half the agent calls. It replaces the second opinion.
+  *Testsatz messen* now shows the decision model's hits per confidence band
+  and, with the agent, what each threshold would give.
+
 **2026-10-26**
 - *Arbeitszeugnis prüfen* grades sentence by sentence, in the new sub-flow
   *Arbeitszeugnis – prüfen (Sätze)*: the model labels each sentence's area,

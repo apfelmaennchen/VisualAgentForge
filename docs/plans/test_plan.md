@@ -1246,8 +1246,13 @@ review names sentences that still have another grade than the target
       Arbeitsweise): how many, which.
 - [ ] The hints: missing areas, "Verhalten ohne: Kunden", "Schlussformel
       ohne: Bedauern" (not for a Zwischenzeugnis) – right for your reference?
-- [ ] With *Zweitmeinung*: how many sentences under *prüfen*, and were they
-      the doubtful ones?
+- [ ] With *Decision vorsortieren* (threshold 0.8): how many grades came
+      from the decision (`noten_von`), minutes against *Agent je Satz*, and
+      do the grades differ from an *Agent je Satz* run on the same
+      reference? Without nimble: the hint names the sentences not graded.
+- [ ] *Testsatz messen* with the agent: the tables *je_konfidenz* and
+      *schwellen* match what the script showed (65 % / 81 %, threshold 0.8
+      at 79 %).
 - [ ] *Zeugnis anpassen* afterwards: the sentences off the target grade are
       the ones changed (whole sentences now).
 

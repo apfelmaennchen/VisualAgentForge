@@ -13,11 +13,17 @@ inputs:
     label: oder PDF-Datei
     required: false
     description: Eine PDF im Arbeitsordner der Session oder in knowledge/, z. B. 'zeugnisse/anna.pdf'
-  - name: zweitmeinung
-    type: bool
-    label: Zweitmeinung (Decision-Modell)
-    default: false
-    description: Jeden Leistungs- und Verhaltenssatz zusätzlich mit dem Decision-Modell bewerten; Sätze, bei denen es zwei Noten neben dem Agenten liegt, stehen unter "prüfen". Braucht Ollama 0.35+ und nimble (vaf setup --with-decisions)
+  - name: methode
+    type: choice
+    label: Bewertung der Sätze
+    options: [Agent je Satz, Decision vorsortieren]
+    default: Agent je Satz
+    description: "Vorsortieren: das Decision-Modell bewertet jeden Leistungs- und Verhaltenssatz, der Agent nur die, bei denen es unter der Schwelle sicher ist; im Testsatz gleich genau, etwa halb so viele Agent-Aufrufe. Braucht Ollama 0.35+ und nimble (vaf setup --with-decisions)"
+  - name: schwelle
+    type: number
+    label: Schwelle für die Decision (Vorsortieren)
+    default: 0.8
+    description: Ab dieser Konfidenz gilt die Note des Decision-Modells, darunter bewertet der Agent
 steps:
   # 1. Den Text besorgen: eine PDF liest ein Tool-Schritt (kein Modell)
   - id: pdf
@@ -46,7 +52,8 @@ steps:
     flow_ref: zeugnis_pruefen
     inputs:
       zeugnis: "{{ steps.text }}"
-      zweitmeinung: "{{ inputs.zweitmeinung }}"
+      methode: "{{ inputs.methode }}"
+      schwelle: "{{ inputs.schwelle }}"
 
   # 3. Du liest die Bewertung (die Durchsicht zeigt die Daten als Tabellen)
   #    und entscheidest, ob umformuliert wird
@@ -146,7 +153,7 @@ kleinen Skill seines Bereichs, und Code rechnet.
 | Schritt | Was passiert |
 |---|---|
 | `pdf`, `text` | Eine PDF liest `analyze_pdf_file` (Seiten 1-5), sonst gilt der eingefügte Text |
-| `bewertung` | Der Flow **Arbeitszeugnis – prüfen (Sätze)**: das Modell ordnet jeden Satz einem Bereich zu, bewertet jeden bewertbaren Satz einzeln mit einer ganzen Note (die Gesamtformel nach Regel), sucht Warnsignale und Formmängel; Python rechnet Gesamtnote und Spanne (Gesamtformel und Verhalten doppelt gewichtet) und nennt, was fehlt oder nicht zusammenpasst. Mit *Zweitmeinung* bewertet das Decision-Modell jeden Leistungs- und Verhaltenssatz dazu; liegt es zwei Noten daneben oder ist es unsicher, steht der Satz unter **prüfen** |
+| `bewertung` | Der Flow **Arbeitszeugnis – prüfen (Sätze)**: das Modell ordnet jeden Satz einem Bereich zu, bewertet jeden bewertbaren Satz einzeln mit einer ganzen Note (die Gesamtformel nach Regel), sucht Warnsignale und Formmängel; Python rechnet Gesamtnote und Spanne (Gesamtformel und Verhalten doppelt gewichtet) und nennt, was fehlt oder nicht zusammenpasst. Mit *Decision vorsortieren* bewertet das Decision-Modell zuerst; der Agent nur die Sätze, bei denen es unter der *Schwelle* sicher ist |
 | `durchsicht` | Du liest die Bewertung, als Tabellen dargestellt; Knopf *Zeugnis anpassen* mit Zielnote (1-5) und freien Hinweisen, oder *Fertig* |
 | `angepasst` | Der Flow **Arbeitszeugnis – anpassen**: Code sucht zu jedem bewerteten Satz, dessen Note nicht die Zielnote ist, den ganzen Satz; das Modell schreibt je Satz den neuen (Skill `zeugnis_schreiben`, anheben oder absenken); `apply_text_edits` baut sie wörtlich ein. Fehlt die Schlussformel, schlägt es eine vor |
 | `redigiert` | Nur wenn in der Durchsicht etwas angehakt ist (Endzeugnis, Rechtschreibung und Form, Wortzahl) oder Hinweise stehen: der Flow **Arbeitszeugnis – redigieren** überarbeitet den Entwurf Abschnitt für Abschnitt (die bewertenden Formulierungen geschützt) und zeigt mit `compare_texts`, was sich geändert hat; eine Warnung nur, wenn sich mehr als Wortendungen (Zeitform) geändert hat |

@@ -12,7 +12,7 @@ inputs:
     type: bool
     label: Auch den Agenten bewerten lassen
     default: false
-    description: Langsam (etwa 30 s je Satz mit gemma4:26b); das Decision-Modell braucht Sekundenbruchteile
+    description: Langsam (etwa 15 s je Satz mit gemma4:26b); das Decision-Modell braucht Sekundenbruchteile. Erst mit dem Agenten zeigt die Auswertung, welche Schwelle sich zum Vorsortieren eignet
   - name: anzahl
     type: number
     label: Höchstens so viele Sätze
@@ -124,7 +124,7 @@ Satz bewerten und zählt.
 | `decision` | Das Decision-Modell gibt je Satz die Wahrscheinlichkeiten der Noten 6 bis 1, ohne Text |
 | `code` | Nur für die Gesamtformel: `scripts/zeugnis_gesamtformel.py` liest die Formel nach Regeln ("stets", "vollste", Einschränkungen), wie der Prüf-Flow |
 | `agent` | Nur mit *Auch den Agenten bewerten lassen*: `zeugnis_pruefer` bewertet den Satz mit `zeugnis_leistung` oder `zeugnis_verhalten`, wie im Prüf-Flow |
-| `auswertung` | Python: Treffer, eine Note daneben, zu gut oder zu streng, je Methode und je Bereich, und die Sätze mit Abweichung |
+| `auswertung` | Python: Treffer, eine Note daneben, zu gut oder zu streng, je Methode und je Bereich; je Konfidenzband, wie oft das Decision-Modell trifft (und der Agent bei denselben Sätzen); mit Agent je Schwelle, was Vorsortieren ergäbe (Decision ab der Schwelle, sonst der Agent) und wie viele Sätze an den Agenten gingen; die Sätze mit Abweichung |
 
 Die Beispieldatei `knowledge/examples/zeugnis_testsatz.csv` hat 16 Sätze aus
 den Tabellen der Skills; eine eigene Liste mit denselben Spalten legst du in
@@ -169,5 +169,41 @@ def auswertung(zeilen, ergebnisse):
         if any(e.get(n) is not None and abs(float(e[n]) - float(z["note"])) >= 0.5 for n in namen):
             abweichungen.append({"bereich": z["bereich"], "soll": int(float(z["note"])),
                                  **{n: e.get(n) for n in namen}, "satz": z["satz"]})
-    return {"methoden": methoden, "je_bereich": list(bereiche.values()), "abweichungen": abweichungen}
+    ergebnis = {"methoden": methoden, "je_bereich": list(bereiche.values())}
+    # Taugt die Konfidenz zum Vorsortieren? Je Band: wie oft die Decision
+    # trifft, und der Agent bei denselben Sätzen; je Schwelle: Decision ab
+    # der Schwelle, darunter der Agent. Ohne Gesamtformel (die hat der Code)
+    rows = [(z, e) for z, e in paare if e.get("decision") is not None and e.get("konfidenz") is not None
+            and z["bereich"] != "Gesamtformel"]
+
+    def anteil(werte):
+        return f"{sum(werte) / len(werte):.0%}" if werte else "–"
+
+    def trifft(note, soll):
+        return note is not None and abs(float(note) - float(soll)) < 0.5
+
+    def daneben(note, soll):
+        return note is not None and abs(float(note) - float(soll)) <= 1
+
+    if rows:
+        ergebnis["je_konfidenz"] = []
+        for lo, hi in ((0, 0.5), (0.5, 0.7), (0.7, 0.9), (0.9, 1.01)):
+            band = [(z, e) for z, e in rows if lo <= e["konfidenz"] < hi]
+            if band:
+                ergebnis["je_konfidenz"].append({
+                    "konfidenz": f"{lo:.1f}–{min(hi, 1):.1f}", "saetze": len(band),
+                    "decision": anteil([trifft(e["decision"], z["note"]) for z, e in band]),
+                    "decision_eine_daneben": anteil([daneben(e["decision"], z["note"]) for z, e in band]),
+                    "agent": anteil([trifft(e["agent"], z["note"]) for z, e in band if e.get("agent") is not None])})
+    if rows and all(e.get("agent") is not None for _, e in rows):
+        ergebnis["schwellen"] = []
+        for schwelle in (0.0, 0.5, 0.6, 0.7, 0.8, 0.9, 1.01):
+            noten = [(e["decision"] if e["konfidenz"] >= schwelle else e["agent"], z["note"]) for z, e in rows]
+            ergebnis["schwellen"].append({
+                "schwelle": "nur Agent" if schwelle > 1 else ("nur Decision" if schwelle == 0 else f"{schwelle:.1f}"),
+                "an_agent": anteil([e["konfidenz"] < schwelle for _, e in rows]),
+                "treffer": anteil([trifft(n, soll) for n, soll in noten]),
+                "hoechstens_eine_daneben": anteil([daneben(n, soll) for n, soll in noten])})
+    ergebnis["abweichungen"] = abweichungen
+    return ergebnis
 ```

@@ -170,20 +170,29 @@ just the tense). A model rewrites text here, one section at a time,
 so the check is there for you to see each change. Paste
 the text or name a PDF in the work folder or `knowledge/`.
 
-**Second opinion:** with *Zweitmeinung* ticked, a decision step (System
-One, e.g. `nimble`; see [flows](flows.md#decisions-decision)) grades every
-performance and behaviour sentence a second way: as a score on six levels
-(grade 6 to 1) with probabilities, without writing text. A sentence where
-it is two grades from the agent, or below 0.5 confidence, is listed under
-**prüfen**, the place to look closely. Off by default, because it needs Ollama 0.35+ and the decision
+**Sorting first with a decision model:** *Bewertung der Sätze* →
+*Decision vorsortieren* lets a decision step (System One, e.g. `nimble`;
+see [flows](flows.md#decisions-decision)) grade every performance and
+behaviour sentence first, in a fraction of a second, as a score on six
+levels with probabilities. From the *Schwelle* (its confidence, default
+0.8) its grade stands; below it the agent grades the sentence. In the test
+set that was as accurate as the agent alone (79 % / 97 %) with half the
+agent calls, because the decision model is unsure exactly where it errs.
+The column `von` says who gave each grade (Regel, Agent, Decision). Off by
+default, because it needs Ollama 0.35+ and the decision model; a sentence
+it could not grade is named in the hints. Off by default, because it needs Ollama 0.35+ and the decision
 model.
 
 **Measuring it: Arbeitszeugnis – Testsatz messen** (`zeugnis_testsatz`)
 grades sentences whose grade a source fixed (a CSV in `knowledge/` with
 the columns `bereich;note;satz`), each with the decision model in a
 fraction of a second and, if ticked, with the agent as in the check (about
-30 s each), and counts per method and per area: hits, at most one grade
-off, too good, too strict, and the sentences that differ. The example file
+15 s each with gemma4:26b), and counts per method and per area: hits, at
+most one grade off, too good, too strict, and the sentences that differ.
+Per confidence band it shows how often the decision model hits (and the
+agent on the same sentences), and with the agent per threshold what
+sorting first would give and how many sentences would go to the agent:
+the table to pick the *Schwelle* of the check for your models. The example file
 `knowledge/examples/zeugnis_testsatz.csv` has 16 sentences from the
 skills' tables; guidebooks with a few hundred graded sentences make a
 real test set (keep their lists in your project, they are their authors'

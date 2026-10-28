@@ -427,6 +427,14 @@ message*; the decision step took 6.5 s including loading the model.)
   wrong answer is possible. Try a new
   decision on real cases before it acts on its own, and keep a review step
   for the unsure ones.
+- **Sorting first:** the decision answers every case, an agent (or a
+  person) only those below a confidence threshold. Whether that works is
+  measured, not assumed: for Arbeitszeugnis sentences (six grades, 157
+  sentences) `nimble` hit 86 % at a confidence of 0.9 or more (the agent 87 %
+  on the same sentences) but about 45 % below 0.7; with a threshold of 0.8
+  half the sentences went to the agent and the result matched the agent
+  alone. *Arbeitszeugnis – Testsatz messen* computes this table for your
+  models; *Arbeitszeugnis prüfen* takes the threshold as an input.
 - Why not an agent step that writes a category? A decision cannot answer
   outside the options, and its probabilities make thresholds possible
   ("only when it is sure"): an agent says "urgent: yes" where the decision
