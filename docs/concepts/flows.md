@@ -67,11 +67,15 @@ changes come along:
 
 - **Blocks** (after Apple's Automator, a little Scratch): each step is a
   block with a title bar in the colour of its type (*Ask an agent*, *Use a
-  tool*, *Repeat with each*, *If* …), the name later steps use for its
-  result (→ *zuordnung*), and its settings as rows: label on the left, a
-  pill on the right. References are pills with readable names
-  (*Input · zeugnis*, *Sätze zuordnen › saetze*, *Each satz › bereich*),
-  fixed values grey pills, a condition a line of code with pills in it. A
+  tool*, *Repeat with each*, *If* …), what it is (agent and task, tool,
+  condition …) as labelled rows, and two columns: **IN**, each input as
+  *where it comes from → what the step calls it* (*saetze › parts → teile*),
+  and **OUT**, the result later steps use (→ *zuordnung*) with its known
+  fields. Every value is a pill, its colour says where it comes from (a
+  legend above the blocks): green a flow input (*zeugnis*), blue the
+  result of a step (*Sätze zuordnen › saetze*, by the step's display name),
+  yellow the item of a repeat (*satz › bereich*), grey a fixed value; a
+  condition is a line of code with pills in it. A
   click on a value opens it for editing, with every reference the step may
   use one click away; a click on an agent, task, tool or flow opens a
   searchable list. A repeat or an *If* holds its steps inside, with a bar

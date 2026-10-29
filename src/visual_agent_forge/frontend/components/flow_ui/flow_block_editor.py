@@ -25,6 +25,7 @@ from nicegui import ui
 from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import (
     BRANCH_LABEL,
     END_LABEL,
+    IN_SLOTS,
     SLOTS,
     TITLES,
     TYPE_COLOR,
@@ -45,6 +46,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     list_path,
     loop_target_key,
     nested_lists,
+    result_fields,
     undeclared_input_refs,
 )
 from visual_agent_forge.frontend.components.flow_ui.step_card import TYPE_ICON
@@ -114,6 +116,12 @@ class BlockEditor(FlowEditor):
                 "w-full bg-white border border-slate-200 rounded-lg text-xs mb-2"
             ).props("dense"):
                 self._render_header()
+            with ui.row().classes("items-center gap-3 px-1 pb-1 text-[11px] text-slate-500"):
+                for label, classes in (("input of the flow", "bg-emerald-100 text-emerald-800"),
+                                       ("result of a step", "bg-sky-100 text-sky-800"),
+                                       ("item of a repeat", "bg-amber-100 text-amber-800"),
+                                       ("fixed value", "bg-slate-100 text-slate-700")):
+                    ui.label(label).classes(f"{PILL} {classes}")
             steps = self.doc.get(["steps"]) or []
             self._render_step_list(steps if isinstance(steps, list) else [], ())
         self._show_errors()
@@ -167,24 +175,17 @@ class BlockEditor(FlowEditor):
                     f"text-sm text-white bg-{color}-500 rounded p-[3px] flex-none")
                 ui.label(str(step.get("name") or TITLES.get(step_type, step_type or "Step"))).classes(
                     "text-xs font-semibold text-slate-800 truncate flex-1")
-                ui.label(f"→ {step_id}").classes(f"text-[11px] font-mono text-{color}-700 flex-none").tooltip(
-                    f"Later steps use this result as {{{{ steps.{step_id} }}}}")
                 self._block_menu(path, siblings, step_id)
-            # Settings: label | pill, one per row
-            with ui.column().classes("w-full gap-1 px-2 py-2"):
-                for label, key in SLOTS.get(step_type, []):
-                    if key == "show" and step.get("show") is None:
-                        continue
-                    with ui.row().classes("w-full items-center gap-3 no-wrap min-w-0"):
-                        ui.label(label).classes(LABEL)
-                        self._slot(step, base, path, key, scope)
-                key = inputs_key(step)
-                mapping = step.get(key)
-                for name in (mapping if isinstance(mapping, dict) else {}):
-                    with ui.row().classes("w-full items-center gap-3 no-wrap min-w-0"):
-                        ui.label(str(name)).classes(LABEL).tooltip(f"What the step gets as '{name}'")
-                        self._value(base + [key, name], mapping[name], path, scope)
-                self._error_labels[path] = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line pl-28")
+            # What the step is: label | pill, one per row
+            settings = SLOTS.get(step_type, [])
+            if settings:
+                with ui.column().classes("w-full gap-1 px-2 pt-2"):
+                    for label, key in settings:
+                        with ui.row().classes("w-full items-center gap-3 no-wrap min-w-0"):
+                            ui.label(label).classes(LABEL)
+                            self._slot(step, base, path, key, scope)
+            self._in_out(step, base, path, scope, color)
+            self._error_labels[path] = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line px-2")
             if step_id in self._details:
                 with ui.column().classes("w-full gap-2 p-2 bg-slate-50 border-t border-slate-200"):
                     self._render_card_fields(step, path, errors=False)
@@ -201,6 +202,43 @@ class BlockEditor(FlowEditor):
             ui.label(END_LABEL.get(step_type, "End")).classes(
                 f"w-40 text-[11px] font-semibold text-{color}-800 bg-{color}-100 rounded-b-lg rounded-tr-lg "
                 "px-2 py-[2px]")
+
+    def _in_out(self, step: dict[str, Any], base: list, path: StepPath, scope: Any, color: str) -> None:
+        """Two columns: IN, where each input comes from → what the step calls
+        it; OUT, the result later steps use, with its known fields."""
+        step_type = str(step.get("type", ""))
+        step_id = str(step.get("id", ""))
+        rows: list[tuple[str, list]] = []
+        for label, key in IN_SLOTS.get(step_type, []):
+            key = loop_target_key(step) if key == "__loop_target__" else key
+            if key != "show" or step.get("show") is not None:
+                rows.append((label, base + [key]))
+        key = inputs_key(step)
+        mapping = step.get(key)
+        rows += [(str(name), base + [key, name]) for name in (mapping if isinstance(mapping, dict) else {})]
+        fields = result_fields(step, {task: info[1] for task, info in self._task_info.items()})
+        with ui.row().classes("w-full gap-0 no-wrap items-stretch mt-1"):
+            with ui.column().classes("flex-1 min-w-0 gap-1 px-2 py-2"):
+                ui.label("IN").classes("text-[10px] font-bold tracking-wider text-slate-400")
+                if not rows:
+                    ui.label("—").classes("text-[11px] text-slate-400")
+                for name, value_path in rows:
+                    with ui.row().classes("w-full items-center gap-2 no-wrap min-w-0"):
+                        self._value(value_path, self.doc.get(value_path), path, scope, grow=False)
+                        ui.icon("arrow_right_alt").classes("text-base text-slate-400 flex-none")
+                        ui.label(name).classes("text-[11px] font-mono text-slate-600 flex-none truncate")
+            with ui.column().classes("w-44 flex-none gap-1 px-2 py-2 border-l border-slate-100 bg-slate-50/60"):
+                ui.label("OUT").classes("text-[10px] font-bold tracking-wider text-slate-400")
+                with ui.row().classes("items-center gap-1 no-wrap min-w-0"):
+                    ui.icon("arrow_right_alt").classes("text-base text-slate-400 flex-none")
+                    ui.label(step_id).classes(f"{PILL} bg-sky-100 text-sky-800").tooltip(
+                        f"Later steps use it as {{{{ steps.{step_id} }}}}")
+                for name in fields[:8]:
+                    ui.label(f"› {name}").classes("text-[11px] font-mono text-slate-500 pl-6 truncate")
+                if step_type == "loop":
+                    ui.label("one result per item").classes("text-[10px] text-slate-400 pl-6")
+                elif step_type == "condition":
+                    ui.label("of the branch that ran").classes("text-[10px] text-slate-400 pl-6")
 
     def _block_menu(self, path: StepPath, siblings: int, step_id: str) -> None:
         with ui.button(icon="more_horiz").props("flat round dense size=xs color=grey-7"):
@@ -266,13 +304,15 @@ class BlockEditor(FlowEditor):
                 items()
                 search.on_value_change(lambda _: items.refresh())
 
-    def _value(self, path: list, value: Any, step_path: StepPath, scope: Any, bare: bool = False) -> None:
+    def _value(self, path: list, value: Any, step_path: StepPath, scope: Any, bare: bool = False,
+               grow: bool = True) -> None:
         """A value as pills: references with their readable name, fixed
         text as a grey pill. A click opens it for editing, with the
         references the step may use one click away."""
         # A condition is read as a line of code with pills in it: it wraps, nothing is cut
         layout = "flex-wrap gap-y-1" if bare else "no-wrap overflow-hidden"
-        with ui.row().classes(f"items-center gap-1 cursor-pointer min-w-0 flex-1 {layout}") as box:
+        layout += " flex-1" if grow else " flex-shrink"
+        with ui.row().classes(f"items-center gap-1 cursor-pointer min-w-0 {layout}") as box:
             parts = [p for p in segments(value, scope, bare=bare) if p.kind == "ref" or p.text.strip()]
             if not parts:
                 ui.label("empty").classes(f"{PILL} border border-dashed border-slate-300 text-slate-400 italic")

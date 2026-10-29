@@ -427,6 +427,11 @@ def available_references(
     return refs
 
 
+def result_fields(step: dict[str, Any], output_fields: dict[str, list[str]]) -> list[str]:
+    """Known fields of a step's result (see _result_fields)."""
+    return _result_fields(step, output_fields)
+
+
 def _result_fields(step: dict[str, Any], output_fields: dict[str, list[str]]) -> list[str]:
     """Known fields of a step's result: task output_schema, HITL form, or
     the answers of a decision (team.choice, team.confidence)."""

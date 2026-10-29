@@ -34,8 +34,8 @@ def test_references_become_pills_with_readable_names():
     parts = segments("Bewerte {{ satz.satz }} aus {{ steps.zuordnung.saetze[0].nr }} ({{ inputs.zeugnis }}), "
                      "{{ loop.index }} von {{ steps.saetze | length }}", scope)
     assert [(p.kind, p.label) for p in parts if p.kind == "ref"] == [
-        ("ref", "Each satz › satz"), ("ref", "Sätze zuordnen › saetze › 0 › nr"), ("ref", "Input · zeugnis"),
-        ("ref", "Repeat index"), ("ref", "steps.saetze | length")]
+        ("ref", "satz › satz"), ("ref", "Sätze zuordnen › saetze › 0 › nr"), ("ref", "zeugnis"),
+        ("ref", "repeat no."), ("ref", "steps.saetze | length")]
     # Nothing is lost: the pieces put together are the value as written
     assert "".join(p.text for p in parts) == ("Bewerte {{ satz.satz }} aus {{ steps.zuordnung.saetze[0].nr }} "
                                              "({{ inputs.zeugnis }}), {{ loop.index }} von {{ steps.saetze | length }}")
@@ -46,7 +46,7 @@ def test_a_condition_shows_its_references_as_pills_in_the_code():
     text = "not steps.formel and (steps.vor.note.confidence or 0) >= inputs.schwelle and satz.bereich != 'x'"
     parts = segments(text, scope, bare=True)
     assert [p.label for p in parts if p.kind == "ref"] == [
-        "formel", "Vorsortieren › note › confidence", "Input · schwelle", "Each satz › bereich"]
+        "formel", "Vorsortieren › note › confidence", "schwelle", "satz › bereich"]
     assert "".join(p.text for p in parts) == text
     # A word that only looks like a variable stays text
     assert [p.kind for p in segments("satzende == 1", scope, bare=True)] == ["text"]

@@ -36,8 +36,9 @@ Newest first. Details are in the pages above and in the git log.
 
 **2026-10-28**
 - **Block editor for flows** (*Edit › Blocks*, after Apple's Automator):
-  each step a block with a title and its settings as rows of pills
-  (references with readable names, fixed values), loops and conditions
+  each step a block with a title, its settings, and IN → OUT columns of
+  pills (where each input comes from → what the step calls it; the result
+  and its fields), coloured by origin; loops and conditions
   holding their steps up to their end, an action library (steps, tasks,
   tools) that adds at the blue line, and a new step's inputs filled in
   from what comes before it. The card editor stays (*Cards*); both edit

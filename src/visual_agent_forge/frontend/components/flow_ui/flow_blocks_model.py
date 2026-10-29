@@ -38,10 +38,16 @@ SLOTS = {
     "tool": [("Tool", "tool")],
     "script": [("Script", "script")],
     "flow": [("Flow", "flow_ref")],
-    "loop": [("Item", "item_var"), ("In", "__loop_target__")],
+    "loop": [("Each item as", "item_var")],
     "condition": [("Condition", "condition")],
-    "decision": [("About", "state")],
-    "hitl": [("Message", "message"), ("Shows", "show")],
+    "decision": [],
+    "hitl": [("Message", "message")],
+}
+# What goes into a step besides its inputs: (shown as, field key), in the IN column
+IN_SLOTS = {
+    "loop": [("list", "__loop_target__")],
+    "decision": [("about", "state")],
+    "hitl": [("shows", "show")],
 }
 
 # A step as a sentence; {key} is a slot for the step's field
@@ -110,21 +116,22 @@ def reference_label(expression: str, scope: Scope) -> str | None:
     """A readable name for a simple reference, None for anything else (a
     filter, arithmetic, a literal): those stay as they are written."""
     expression = expression.strip()
+    # Without "Input ·" or "Each": the pill's colour says where it comes from
     match = re.fullmatch(rf"inputs\.(\w+)({_PATH})", expression)
     if match:
         rest = _readable(match.group(2))
-        return f"Input · {match.group(1)}" + (f" › {rest}" if rest else "")
+        return match.group(1) + (f" › {rest}" if rest else "")
     match = re.fullmatch(rf"steps\.(\w+)({_PATH})", expression)
     if match:
         name = scope.step_names.get(match.group(1), match.group(1))
         rest = _readable(match.group(2))
         return name + (f" › {rest}" if rest else "")
     if expression in ("loop.index", "loop.index0"):
-        return "Repeat index"
+        return "repeat no."
     match = re.fullmatch(rf"(\w+)({_PATH})", expression)
     if match and match.group(1) in scope.item_vars:
         rest = _readable(match.group(2))
-        return f"Each {match.group(1)}" + (f" › {rest}" if rest else "")
+        return match.group(1) + (f" › {rest}" if rest else "")
     return None
 
 
