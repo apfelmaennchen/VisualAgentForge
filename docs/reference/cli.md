@@ -116,7 +116,7 @@ $ echo $?
 | `--yes`, `-y` | `setup` | Pull without asking (scripts, provisioning) |
 | `--with-vision` | `setup` | Also pull `VAF_DEFAULT_VISION_MODEL` when it differs from the default model (then it is optional) |
 | `--with-decisions` | `setup` | Also pull `VAF_DECISION_MODEL`, the model of [decision steps](../concepts/flows.md#decisions-decision) (optional, several GB) |
-| `--agent A,A` | `bench` | The project template's agents to run each model as, e.g. `default_slim,default_agent,default_max` (default `default_agent`) |
+| `--agent A,A` | `bench` | The project template's agents to run each model as, e.g. `vaf_slim,vaf_default,vaf_max` (default `vaf_default`) |
 | `--thinking-history`, `--no-thinking-history` | `bench` | `include_thinking_history` for the agents: keep the thinking of earlier turns (models that want it, e.g. qwen3) or leave it out (default, gemma4's guidelines). The *Model calls* lines show the effect on the cache: prompt 2's first call |
 | `--warm` | `bench` | Do not unload a model before its first prompt (no cold start) |
 | `--num-ctx N`, `--option KEY=VALUE` | `bench` | Ollama options for all models and agents, over the agent's own (`num_ctx`, e.g. `think=false`, `draft_num_predict=4`; repeatable) |
@@ -166,11 +166,11 @@ rather than ours:
 
 ```console
 $ vaf bench gemma4:12b bvassie/gemma4:12b-it-qat-mtp --note "Ryzen AI Max 385, 64 GB, Vulkan"
-$ vaf bench gemma4:12b --agent default_slim,default_agent,default_max
+$ vaf bench gemma4:12b --agent vaf_slim,vaf_default,vaf_max
 ```
 
 Each model runs the same two prompts as a chat would, as the project
-template's `default_agent` (or the [default agents](../concepts/agents.md#three-default-agents)
+template's `vaf_default` (or the [default agents](../concepts/agents.md#three-default-agents)
 named with `--agent`: every model as every agent), with its tools, skills
 and options, in a temporary copy of the template, through the job worker
 and the agent loop. Nothing of your projects is touched. Weather data
@@ -215,7 +215,7 @@ agents run with `VAF_DEFAULT_CONTEXT`; `--num-ctx` sets another size for
 all, but below what the agent needs Ollama shortens the prompt and the
 numbers mean little: the report's *Context* column shows how full it got.
 (Measured: a weather agent with four tools and one skill, two cities: 13.7k
-of 16k; `default_max` with every tool: about 33k.)
+of 16k; `vaf_max` with every tool: about 33k.)
 
 ### Inputs
 

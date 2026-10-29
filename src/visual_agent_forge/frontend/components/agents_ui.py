@@ -29,7 +29,7 @@ from visual_agent_forge.frontend.components.definition_files import (
 )
 from visual_agent_forge.frontend.components.event_bus import bus
 
-DEFAULT_AGENT = "default_agent"
+DEFAULT_AGENT = "vaf_default"
 
 
 def session_for(agent_id: str | None) -> str:

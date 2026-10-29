@@ -10,7 +10,7 @@ inputs:
 steps:
   - id: draft
     type: agent
-    agent_id: default_agent
+    agent_id: vaf_default
     task_id: websearch_task
     inputs:
       topic: "{{ inputs.topic }}"
@@ -36,7 +36,7 @@ steps:
     then:
       - id: summarize
         type: agent
-        agent_id: default_agent
+        agent_id: vaf_default
         task_id: summarize_task
         inputs:
           date: "N/A"
@@ -44,7 +44,7 @@ steps:
     else:
       - id: rework
         type: agent
-        agent_id: default_agent
+        agent_id: vaf_default
         task_id: websearch_task
         inputs:
           topic: "{{ inputs.topic }} (reviewer notes: {{ steps.review.notes }})"

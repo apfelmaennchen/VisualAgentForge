@@ -156,8 +156,8 @@ async def main_dashboard():
             inspector_panel.set_visibility(True)
         elif (inspector_state.get("open") in (("system", None), ("agent_config", COMPANION), None)
               or inspector_state["open"][0] == "flow_result"):
-            await editors["agent"].render(agent_id="default_agent")
-            inspector_state["open"] = ("agent_config", "default_agent")
+            await editors["agent"].render(agent_id="vaf_default")
+            inspector_state["open"] = ("agent_config", "vaf_default")
             inspector_panel.set_visibility(True)
         # Shown by the page, not opened by the user: a flow result may replace it
         inspector_state["explicit"] = False
@@ -424,7 +424,7 @@ async def main_dashboard():
             "file_preview": f"{data.get('folder')}/{data.get('path')}",
             "knowledge_source": f"{data.get('path')}#{data.get('chunk_id')}",
             "file_browser": f"{data.get('area')}/{data.get('path') or ''}",
-        }.get(mode, data.get("agent_id", "default_agent"))
+        }.get(mode, data.get("agent_id", "vaf_default"))
         auto = bool(data.get("auto"))
 
         if auto:
@@ -484,8 +484,8 @@ async def main_dashboard():
         current = inspector_state.get("open")
         if not current or current[0] != "flow_result" or current[1] == data.get("keep"):
             return
-        await editors["agent"].render(agent_id="default_agent")
-        inspector_state["open"] = ("agent_config", "default_agent")
+        await editors["agent"].render(agent_id="vaf_default")
+        inspector_state["open"] = ("agent_config", "vaf_default")
         inspector_state["explicit"] = False
 
     async def handle_switch_view(data: dict):

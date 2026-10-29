@@ -169,9 +169,9 @@ def test_mode_bar_chat_agent_follows_the_mode():
     from visual_agent_forge.frontend.components.builder import BUILDER, ModeBar
 
     tasks = ModeBar(None)
-    assert (tasks.mode, tasks.chat_agent) == ("run", "default_agent")
+    assert (tasks.mode, tasks.chat_agent) == ("run", "vaf_default")
     tasks.mode = "edit"
-    assert tasks.chat_agent == BUILDER and tasks.state() == {"mode": "edit", "agent": "default_agent", "builder": BUILDER}
+    assert tasks.chat_agent == BUILDER and tasks.state() == {"mode": "edit", "agent": "vaf_default", "builder": BUILDER}
 
     skills = ModeBar(None, default_mode="edit", state={"builder": "my_builder"})
     assert skills.editing and skills.chat_agent == "my_builder"

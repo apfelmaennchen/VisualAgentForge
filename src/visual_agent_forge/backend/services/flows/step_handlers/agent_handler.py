@@ -39,7 +39,7 @@ class AgentStepHandler(BaseStepHandler):
             raise ValueError(f"Flow step '{step.id}' requires a 'task_id'.")
 
         job_id = context.step_state(step).job_id
-        agent_id = step.agent_id or "default_agent"
+        agent_id = step.agent_id or "vaf_default"
 
         job_ctx = resolve_job(
             project=context.project,

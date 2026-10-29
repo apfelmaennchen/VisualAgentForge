@@ -56,4 +56,4 @@ def test_flows_using_finds_nested_steps():
 
 
 def test_fallback_agent_is_protected():
-    assert ("agents", "default_agent") in PROTECTED
+    assert ("agents", "vaf_default") in PROTECTED

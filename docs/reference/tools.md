@@ -584,7 +584,7 @@ Runs a specialised agent on one self-contained task and returns its answer; only
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `prompt` | text | yes |  | Complete, precise task for the sub-agent (a local LLM): include all details, what to look at and the structure of the answer you need. |
-| `agent` | text | yes |  | Agent to run, as a skill of yours names it, e.g. 'image_analyzer' |
+| `agent` | text | yes |  | Agent to run, as a skill of yours names it, e.g. 'vaf_image_analyzer' |
 | `images` | list of text |  |  | Optional image file names from the work or knowledge folder, or base64 data. |
 
 ### `list_flows`

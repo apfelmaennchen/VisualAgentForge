@@ -53,7 +53,7 @@ class ChatUI:
         api_client: BackendApiClient,
         job_store: SessionJobStore,
         app_instance: Any = None,
-        agent_id: str = "default_agent",
+        agent_id: str = "vaf_default",
         session_id: str = "default_session",
         on_session_change: Callable[[str], None] | None = None,
         on_agent_change: Callable[[str], None] | None = None,
@@ -176,7 +176,7 @@ class ChatUI:
     async def _on_definitions_changed(self, data: Any) -> None:
         """Agents created or deleted in this tab (e.g. in the inspector)."""
         if is_own_event(data, self._client) and data["kind"] == "agents":
-            # A deleted agent falls back to default_agent there; a deleted
+            # A deleted agent falls back to vaf_default there; a deleted
             # project copy of a built-in agent leaves the agent in place
             await self.fetch_available_agents()
 
@@ -358,7 +358,7 @@ class ChatUI:
             self.agent_select.options = grouped_options({a: a for a in agents}, paths or {})
             if self.agent_id not in agents and len(agents) > 0:
                 # A remembered agent may have been deleted meanwhile
-                self.agent_id = "default_agent" if "default_agent" in agents else agents[0]
+                self.agent_id = "vaf_default" if "vaf_default" in agents else agents[0]
                 self.agent_select.value = self.agent_id
             else:
                 self.agent_select.update()

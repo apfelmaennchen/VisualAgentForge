@@ -810,7 +810,7 @@ def build_parser() -> argparse.ArgumentParser:
                        f"{settings.DEFAULT_MODEL})")
     bench.add_argument("--agent", type=_names, metavar="AGENT,AGENT",
                        help="the project template's agents to run each model as, e.g. "
-                       "default_slim,default_agent,default_max (default default_agent)")
+                       "vaf_slim,vaf_default,vaf_max (default vaf_default)")
     bench.add_argument("--thinking-history", action=argparse.BooleanOptionalAction, default=None,
                        help="include_thinking_history for the agents: --thinking-history (keep the thinking of "
                        "earlier turns, e.g. qwen3) or --no-thinking-history (default: the agent's, false)")

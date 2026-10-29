@@ -34,7 +34,7 @@ from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.step_card import FormFields
 from visual_agent_forge.schemas.tasks import TaskSummary
 
-DEFAULT_AGENT = "default_agent"
+DEFAULT_AGENT = "vaf_default"
 
 
 def session_for(task_id: str | None) -> str:

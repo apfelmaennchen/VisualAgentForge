@@ -31,8 +31,8 @@ def test_every_template_file_belongs_to_the_core_or_a_pack():
 
 def test_the_core_has_no_mail_and_a_pack_brings_what_it_uses():
     core = examples.resolve(examples.manifest()["core"]).files
-    assert "agents/default_agent.md" in core and ".env.example" in core
-    # default_agent lists delegate_email, but the mail agent is a pack
+    assert "agents/vaf_default.md" in core and ".env.example" in core
+    # vaf_default lists delegate_email, but the mail agent is a pack
     assert not any("email" in f for f in core)
     zeugnis = examples.resolve(examples.packs()["arbeitszeugnis"]).files
     # Found from the files: the agent of the flows, its skills, the sub-flows,
@@ -92,7 +92,7 @@ def vaf_home(tmp_path, monkeypatch):
 def test_a_new_project_gets_the_core_and_the_packs_asked_for(vaf_home):
     project_loader.create_new_project(CreateProjectRequest(name="A", slug="a", examples=["mail"]))
     folder = vaf_home / "projects" / "a"
-    assert (folder / "agents" / "default_agent.md").is_file() and (folder / "agents" / "email_manager.md").is_file()
+    assert (folder / "agents" / "vaf_default.md").is_file() and (folder / "agents" / "email_manager.md").is_file()
     assert not (folder / "flows" / "arbeitszeugnis").exists() and not (folder / "agents" / "lektor.md").exists()
     assert json.loads((folder / ".forge" / "examples.json").read_text())["packs"] == ["mail"]
     project_loader.create_new_project(CreateProjectRequest(name="B", slug="b"))

@@ -23,7 +23,7 @@ from visual_agent_forge.frontend.components.event_bus import bus
 DEFINITIONS_CHANGED = "definitions_changed"
 
 # The chat and new flows fall back to this agent; it cannot be deleted
-PROTECTED = {("agents", "default_agent")}
+PROTECTED = {("agents", "vaf_default")}
 
 LABELS = {"agents": "agent", "tasks": "task", "flows": "flow"}
 

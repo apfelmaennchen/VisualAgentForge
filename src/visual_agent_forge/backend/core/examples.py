@@ -11,7 +11,7 @@ agents, tasks, sub-flows and scripts, an agent's skills, a delegating
 skill's agents. So a pack cannot be incomplete, and a new file in the
 template needs no list. A delegating skill (`agents:` in its frontmatter)
 that is only reached through an agent's list is left out: it belongs to the
-pack of the agent it hands work to (default_agent lists delegate_email; the
+pack of the agent it hands work to (vaf_default lists delegate_email; the
 core must not pull in the mail pack). Agents run without a skill they list
 but the project lacks.
 

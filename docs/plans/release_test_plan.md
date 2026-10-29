@@ -174,8 +174,8 @@ makes sense, and the steps can be opened and read.
       he answers from the documentation and names the page.
 - [ ] A session with 30+ turns → older turns are still found when you
       refer to them ("what did I say about X at the start?").
-- [ ] The three general agents in the Workbench: ask `default_slim`,
-      `default_agent` and `default_max` the same question with a tool
+- [ ] The three general agents in the Workbench: ask `vaf_slim`,
+      `vaf_default` and `vaf_max` the same question with a tool
       (weather or a web search) → each answers; the telemetry header
       names the model, the context bar shows slim fuller in its 16k than
       max in its 64k. Which one fits your computer?

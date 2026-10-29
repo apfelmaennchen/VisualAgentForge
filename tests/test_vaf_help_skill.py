@@ -99,7 +99,7 @@ def test_rufus_answers_questions_about_vaf_from_the_docs():
 
 
 def test_rufus_searches_the_knowledge_base_but_delegates_reading():
-    """One search for a quick fact; reading documents goes to knowledge_analyzer
+    """One search for a quick fact; reading documents goes to vaf_knowledge_analyzer
     (its tools' descriptions stay out of every Rufus call)."""
     from visual_agent_forge.backend.core import agent_loader
 

@@ -24,7 +24,7 @@ tools:
   - "load_skill_profile"
   # Reads the pages of vaf_help (VAF's own documentation)
   - "load_skill_resource"
-  # One search for a quick fact; reading documents is knowledge_analyzer's
+  # One search for a quick fact; reading documents is vaf_knowledge_analyzer's
   # job (delegate_knowledge), in its own context
   - "knowledge_search"
   - "websearch"

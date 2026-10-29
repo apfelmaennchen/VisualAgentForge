@@ -34,6 +34,13 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-29**
+- The agents VAF ships start with `vaf_` like `vaf_builder`: `vaf_default`,
+  `vaf_slim`, `vaf_max`, `vaf_image_analyzer`, `vaf_session_summarizer`,
+  `vaf_knowledge_analyzer` (were `default_agent`, `default_slim`, …). A
+  project made before keeps its files; flows and skills there still name
+  the old ids. `rufus` and the agents of the example packs keep their names.
+
 **2026-10-28**
 - **Block editor for flows** (*Edit › Blocks*, after Apple's Automator):
   each step a block with a title, its settings, and IN → OUT columns of
@@ -282,13 +289,13 @@ Newest first. Details are in the pages above and in the git log.
   a memory number below what the model's weights take is marked (MTP
   models: Ollama reports the draft head).
 - Rufus keeps one knowledge tool, `knowledge_search`, for a quick fact;
-  reading documents, comparing and summarizing go to `knowledge_analyzer`
+  reading documents, comparing and summarizing go to `vaf_knowledge_analyzer`
   (`delegate_knowledge`). Three tool descriptions less in each of his calls.
 - One context size for all agents: `num_ctx: default` is the new setting
   `VAF_DEFAULT_CONTEXT` (32768); every agent VAF ships and new agent files
   use it, reranking with the chat model too. Ollama reloads a model whose
   `num_ctx` changes, which cost seconds on every hand-over between agents
-  (Rufus 32k → knowledge_analyzer 64k and back; a rerank at 8k on every
+  (Rufus 32k → vaf_knowledge_analyzer 64k and back; a rerank at 8k on every
   search). Your own agents: set `num_ctx: default` to spare the reloads.
 - Rufus's view has the same columns as the others: the chat beside the
   inspector, which shows his file. Before, his chat took the full width
@@ -309,7 +316,7 @@ Newest first. Details are in the pages above and in the git log.
   agents of the template (`email_manager`, `data_extractor`,
   `document_designer`, `letter_writer`, `trip_planner`) and `vaf_builder`
   get `num_ctx: 32768` (16k was too tight for mails and documents).
-  `image_analyzer` gets 16k (was 8k): enough for a PDF page as image, and
+  `vaf_image_analyzer` gets 16k (was 8k): enough for a PDF page as image, and
   below where gemma4:12b gets noticeably slower. A sub-session opened
   from the dashboard is no longer remembered as the Workbench's session.
 - Dashboard › *Sessions* lists each session's sub-sessions under it (the
@@ -321,11 +328,11 @@ Newest first. Details are in the pages above and in the git log.
   every layer that did not fit into the GPU). The shipped agents and new
   agent files name `num_ctx: 16384`; your own agents without it now get
   Ollama's default context, so add it there.
-- Three general agents in new projects: `default_slim` (8 tools, the
-  delegation skills, 16k context, for 8–16 GB), `default_agent` (28
+- Three general agents in new projects: `vaf_slim` (8 tools, the
+  delegation skills, 16k context, for 8–16 GB), `vaf_default` (28
   tools, weather and delegation skills, 32k; before: every tool, 64k) and
-  `default_max` (every tool and skill, 64k). `vaf bench --agent
-  default_slim,default_agent,default_max` runs each model as each of them.
+  `vaf_max` (every tool and skill, 64k). `vaf bench --agent
+  vaf_slim,vaf_default,vaf_max` runs each model as each of them.
 - Every answer's telemetry names the model in its header and the Ollama
   options the turn ran with (`num_ctx`, `think`, …); the log line *Job …
   started* names model and context size. Which model a session used stays
@@ -563,7 +570,7 @@ Newest first. Details are in the pages above and in the git log.
   chip per file it read; a click shows the file's chunks in the inspector
   with the one read marked. A sub-agent's reading counts too:
   `run_sub_agent` ends its answer with the knowledge it used, so Rufus's
-  answers show the sources `knowledge_analyzer` read.
+  answers show the sources `vaf_knowledge_analyzer` read.
 - Knowledge indexes presentations (.pptx, .odp), spreadsheets (.xlsx,
   .xls, .ods, .csv), web pages (.html, .htm) and e-books (.epub) too,
   Microsoft Office with markitdown, OpenDocument with odfpy: slides with
@@ -608,7 +615,7 @@ Newest first. Details are in the pages above and in the git log.
   the covered ones), and `agent` is required. New template skills
   `delegate_email`, `delegate_documents`, `delegate_images`,
   `delegate_history`, `delegate_knowledge`, `delegate_general`; Rufus and
-  `knowledge_analyzer` use them, `tabular_file_operations` names its
+  `vaf_knowledge_analyzer` use them, `tabular_file_operations` names its
   worker agent. Your own delegating agents need such a skill now.
 - Tools give flows data, models text: in a flow's tool step
   `imap_read_emails`, `imap_list_folders`, `imap_download_attachments`,
@@ -698,7 +705,7 @@ Newest first. Details are in the pages above and in the git log.
 - New tool `knowledge_file_outline`: the sections of an indexed knowledge
   file with the chunk range of each, to read a long document part by part;
   `knowledge_fetch_context_window` takes up to 10 neighbours. New example
-  agents `knowledge_analyzer` and `email_analyzer`.
+  agents `vaf_knowledge_analyzer` and `email_analyzer`.
 - API: all file system work is in the file API (`/api/v1/files`), the
   other APIs are JSON only. Knowledge files and folders moved there from
   `/api/v1/knowledge/files|folders` (new: `/api/v1/files/folders/{knowledge|workbench}`);
@@ -719,8 +726,8 @@ Newest first. Details are in the pages above and in the git log.
 - Rufus's prompt reworked: one fact per memory key with clear names
   (`family_son_bruno_age`), all of them stored in the turn they come up
   and read in one call at the start; heavy work (inbox, documents,
-  research, long history) goes to a named sub-agent (`default_agent`,
-  `session_summarizer`, `image_analyzer`); only the tools he was given.
+  research, long history) goes to a named sub-agent (`vaf_default`,
+  `vaf_session_summarizer`, `vaf_image_analyzer`); only the tools he was given.
   Temperature 1.0 (gemma4's recommendation).
 
 **2026-09-25**
@@ -792,7 +799,7 @@ Newest first. Details are in the pages above and in the git log.
   interests, preferred answers) and remembers it.
 - New example agents: `rufus`, a conversation partner who searches the
   session history, reads turns in full and keeps facts in memory, and
-  `session_summarizer`, which he calls for summaries of longer stretches.
+  `vaf_session_summarizer`, which he calls for summaries of longer stretches.
   The session history tools of a sub-agent read its caller's conversation.
 - Long sessions: the model gets the last 5 turns (`VAF_HISTORY_TURNS`, was
   10), only the newest with its full tool results, and a note when the
@@ -947,7 +954,7 @@ Newest first. Details are in the pages above and in the git log.
   keep the old names; the skill inspector points them out). After a reload
   the view's inspector opens again.
 - **Agents view** like Tasks and Skills: *Agent* (edited in the inspector)
-  and *Chat with* (the agent itself to try it, or e.g. `default_agent` to
+  and *Chat with* (the agent itself to try it, or e.g. `vaf_default` to
   write it); **→ Agent inspector** takes an agent file from any chat
   answer; new built-in skill `agent_authoring`. See [agents](concepts/agents.md).
 - Tasks view: **→ Task inspector** under chat answers takes a task file

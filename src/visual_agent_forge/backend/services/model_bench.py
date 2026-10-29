@@ -7,7 +7,7 @@ the same two prompts for every model, as an agent turn in a chat runs
 the ones the chat's telemetry shows.
 
 - The project: a copy of the project template in a temporary folder
-  (nothing of the user's projects is touched); its default_agent, with the
+  (nothing of the user's projects is touched); its vaf_default, with the
   model under test and the weather stand-in (bench_weather_forecast:
   made-up hourly forecasts, no network) added to its tools.
 - Per model: unloaded first (a cold start, as after a reboot or a model
@@ -53,8 +53,8 @@ from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
 
 AGENT_ID = "bench_agent"
-AGENTS = ("default_slim", "default_agent", "default_max")  # the template's three, smallest first
-DEFAULT_AGENT = "default_agent"
+AGENTS = ("vaf_slim", "vaf_default", "vaf_max")  # the template's three, smallest first
+DEFAULT_AGENT = "vaf_default"
 # The template's real weather skill would call Open-Meteo over the network
 WEATHER_SKILL = "open_meteo_weather"
 OLLAMA_TIMEOUT = 30.0
@@ -412,7 +412,7 @@ def system_line() -> str:
 async def run(models: list[str], folder: Path, options: dict[str, Any] | None = None, cold: bool = True,
               note: str = "", progress: Callable[[str], None] | None = None,
               agents: list[str] | None = None, thinking_history: bool | None = None) -> Bench:
-    """Every model as every agent (default: default_agent), one session each.
+    """Every model as every agent (default: vaf_default), one session each.
     ValueError for an agent the template does not have."""
     agents = agents or [DEFAULT_AGENT]
     for agent in agents:

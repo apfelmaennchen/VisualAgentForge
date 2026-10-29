@@ -1,4 +1,4 @@
-"""Images given to a job reach the model (e.g. run_sub_agent -> image_analyzer)."""
+"""Images given to a job reach the model (e.g. run_sub_agent -> vaf_image_analyzer)."""
 
 from types import SimpleNamespace
 

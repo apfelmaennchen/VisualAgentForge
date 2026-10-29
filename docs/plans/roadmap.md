@@ -289,7 +289,7 @@ vaf knowledge reindex [--project P] [--folder F]
 Not a bigger model, but more small ones in parallel: a Mac mini, an old
 gaming PC and the laptop each run an 8B model, and VAF spreads the work.
 Parallel work exists already (flow loops with `concurrency`,
-`knowledge_analyzer` handing chunk windows to helpers, several chats); with
+`vaf_knowledge_analyzer` handing chunk windows to helpers, several chats); with
 one Ollama it only queues. It suits the concept: one server process, so
 the process knows every server's load without any coordination, and the
 job places (`VAF_MAX_PARALLEL_JOBS`) already limit how many turns run.
@@ -423,10 +423,10 @@ sure it is.
 
 Why: what an agent carries costs time in every new chat. Measured
 2026-10-05 (gemma4:12b MTP, Ryzen AI Max 385): "Why is the sky blue?" took
-22 s with an empty agent and 39 s with `default_agent` (5,655 tokens of
+22 s with an empty agent and 39 s with `vaf_default` (5,655 tokens of
 prompt, skills and 28 tools prefilled, generation 12 % slower); a
 one-tool agent called its tool and answered in 5 s. Delegating to a
-sub-agent keeps tools out of the caller's context, and `default_slim` with
+sub-agent keeps tools out of the caller's context, and `vaf_slim` with
 the `delegate_*` skills showed that gemma4:12b delegates reliably.
 
 Not tools that change during a turn: the chat template puts the tools at
@@ -442,7 +442,7 @@ the history would hold calls of tools the next turn no longer has.
    enough to decide. The skill inspector shows the agent with the agent
    form. First case: weather (`geocode_search`, `generic_api_request` and
    the Open-Meteo instructions), which takes the two most expensive tools
-   out of `default_agent`; measured before/after with the inspector and
+   out of `vaf_default`; measured before/after with the inspector and
    `vaf bench`.
    - Compatibility rule: `SKILL.md` stays complete on its own (an agent
      with the tools can follow it without the sub-agent); engines that do

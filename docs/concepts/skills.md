@@ -236,7 +236,7 @@ project skill with the same name replaces a built-in one.
    like in Flows): the *Builder* selector (◉ opens it in the inspector, ⊕
    creates one) holds `vaf_builder` unless you choose another agent.
    **Run** tries the skill: the chat talks to an *Agent* that uses it
-   (`default_agent` by default, which may use all skills).
+   (`vaf_default` by default, which may use all skills).
 2. **+** in the *Skill* selector creates a new skill (nothing is written
    yet), or choose an existing one. Each skill has its own chat session
    (`skill-<name>`), so you can continue improving it later.

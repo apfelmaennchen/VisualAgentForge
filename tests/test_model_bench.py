@@ -119,7 +119,7 @@ def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ol
     assert code == cli.EXIT_OK, out
     # The template's default agent: every tool plus the stand-in, its prompt, the options given
     first = script.calls[0]
-    # default_agent's 28 tools plus the stand-in; its weather skill left out (it would go online)
+    # vaf_default's 28 tools plus the stand-in; its weather skill left out (it would go online)
     assert first["tools"][-1] == NAME and "websearch" in first["tools"] and len(first["tools"]) == 29
     assert "open_meteo_weather" not in first["system"] and "delegate_email" in first["system"]
     assert "general purpose default agent" in first["system"] and "bench_weather_forecast" in first["system"]
@@ -138,12 +138,12 @@ def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ol
     assert "/ 16,384" in rows[0]
     assert "✔ 2/2" in rows[1] and re.search(r"\| ✔ (Hamburg|Munich|Berlin|Cologne) \|$", rows[1])
     assert "Ryzen AI Max 385" in out and "Ollama 0.35.1" in out
-    assert "- default_agent: num_ctx 16384, num_gpu 99, draft_num_predict 3; thinking of earlier turns left out" in out
+    assert "- vaf_default: num_ctx 16384, num_gpu 99, draft_num_predict 3; thinking of earlier turns left out" in out
     assert "gemma4:12b: gemma4; 12.2B; Q4_K_M; completion, tools, vision; context up to 131,072; " \
            "loaded 11.2 GB, 100% on the GPU" in out
 
     # Each model call: whether the cache served the prompt shows in its seconds
-    assert "- gemma4:12b (default_agent), prompt 1: 1,000 · 1.0 s · 40; 3,000 · 1.0 s · 200" in out
+    assert "- gemma4:12b (vaf_default), prompt 1: 1,000 · 1.0 s · 40; 3,000 · 1.0 s · 200" in out
     assert "probably only part of it" not in out  # 11.2 GB for 12.2B parameters: plausible
 
     saved = sorted((settings.DIR / settings.BENCH_DIRNAME).iterdir())
@@ -184,24 +184,24 @@ def test_a_failing_model_is_reported_and_the_next_one_still_runs(monkeypatch, ol
     code = run_cli(monkeypatch, chat, ["missing:1b", "gemma4:12b", "--no-save"])
     out = capsys.readouterr().out
     assert code == cli.EXIT_FAILED
-    assert re.search(r"\| missing:1b \| default_agent \| 1 \| ✘ .*not found", out)
+    assert re.search(r"\| missing:1b \| vaf_default \| 1 \| ✘ .*not found", out)
     assert len([line for line in out.splitlines() if line.startswith("| gemma4:12b |")]) == 2
 
 
 def test_each_model_runs_as_each_agent_asked_for(monkeypatch, ollama_server, capsys):
     script = Script()
-    code = run_cli(monkeypatch, script, ["gemma4:12b", "--agent", "default_slim,default_max", "--no-save", "--warm"])
+    code = run_cli(monkeypatch, script, ["gemma4:12b", "--agent", "vaf_slim,vaf_max", "--no-save", "--warm"])
     out = capsys.readouterr().out
     assert code == cli.EXIT_OK, out
     rows = [line for line in out.splitlines() if line.startswith("| gemma4:12b |")]
-    assert [row.split(" | ")[1] for row in rows] == ["default_slim"] * 2 + ["default_max"] * 2
+    assert [row.split(" | ")[1] for row in rows] == ["vaf_slim"] * 2 + ["vaf_max"] * 2
     slim, wide = script.calls[0], script.calls[-1]
     # One context size for all (num_ctx: default): no model reload between them
     assert slim["options"]["num_ctx"] == wide["options"]["num_ctx"] == settings.DEFAULT_CONTEXT
     assert len(slim["tools"]) == 9 and "num_gpu" not in slim["options"]
     assert len(wide["tools"]) == len(resolve_tools(["*"])) + 1
     assert "open_meteo_weather" not in wide["system"]  # not in the bench's copy of the template
-    assert "- gemma4:12b as default_slim:" in out
+    assert "- gemma4:12b as vaf_slim:" in out
 
     assert run_cli(monkeypatch, script, ["gemma4:12b", "--agent", "nobody"]) == cli.EXIT_NOT_STARTED
     assert "no agent 'nobody'" in capsys.readouterr().err

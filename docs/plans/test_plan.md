@@ -102,7 +102,7 @@ are independent.
 ## 5. Sub-agents: Stop and live steps
 
 - [ ] Ask Rufus for something that makes him delegate to
-      `knowledge_analyzer` (e.g. "Summarize the Apollo document chapter by
+      `vaf_knowledge_analyzer` (e.g. "Summarize the Apollo document chapter by
       chapter"). While the `run_sub_agent` call runs, press **Stop**:
   - [ ] the turn ends within the current model call (seconds, not the
         whole sub-agent run);
@@ -127,7 +127,7 @@ Set `VAF_MAX_PARALLEL_JOBS=1` in `~/VisualAgentForge/.env`, restart.
       the waiting chat is listed as *queued*.
 - [ ] Stop a waiting chat: it never starts.
 - [ ] **No deadlock with one place:** Rufus delegates to
-      `knowledge_analyzer` (a sub-agent runs in its caller's place): the
+      `vaf_knowledge_analyzer` (a sub-agent runs in its caller's place): the
       delegation works with `VAF_MAX_PARALLEL_JOBS=1`.
 - [ ] A flow with a loop and `concurrency: 3`: the passes run one after
       another; the UI stays responsive (switch views, open the dashboard
@@ -146,7 +146,7 @@ inputs:
 steps:
   - id: greet
     type: agent
-    agent_id: default_agent
+    agent_id: vaf_default
     task_id: <a small task of yours using {{ who }}>
 triggers:
   - id: often
@@ -808,26 +808,26 @@ noticeably better on this task.
 
 Model in the telemetry (2026-10-05; not tested yet):
 
-- [ ] Chat with default_agent, change its model in the inspector, chat
+- [ ] Chat with vaf_default, change its model in the inspector, chat
       again: each answer's telemetry header names the model it ran with,
       the options line below the model (`num_ctx …`).
 - [ ] An older session from your model test: the header names the
       model of each turn (no options line yet).
 - [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
-      default_agent (model, num_ctx …)*.
+      vaf_default (model, num_ctx …)*.
 
 Rufus and the knowledge base (2026-10-05; not tested yet):
 
 - [ ] "What does my lease say about the notice period?" → one
       `knowledge_search`, answer with the file named.
 - [x] (2026-10-05: Rufus does what he should.) "Compare the two offers in my knowledge base" → he loads
-      `delegate_knowledge` and hands it to knowledge_analyzer; the answer
+      `delegate_knowledge` and hands it to vaf_knowledge_analyzer; the answer
       names the sources. The inspector's estimate for Rufus is lower
       than before (three tools less).
 
 One context size (2026-10-05; not tested yet):
 
-- [x] default_slim delegates to email_manager: the sub-session's
+- [x] vaf_slim delegates to email_manager: the sub-session's
       telemetry shows *Load* about 0 s (no reload), the next slim answer too.
       (2026-10-05: Load 0.01 s; sub-agents and flows much smoother.)
 - [ ] `VAF_DEFAULT_CONTEXT=16384` in `~/VisualAgentForge/.env`, restart:
@@ -848,12 +848,12 @@ Document chips (2026-10-05; not tested yet):
 
 Context cost in the agent inspector (2026-10-05; not tested yet):
 
-- [ ] default_slim, default_agent, default_max in the inspector: the
+- [ ] vaf_slim, vaf_default, vaf_max in the inspector: the
       estimate above the form changes when you add or remove a tool.
 - [ ] *Measure* with `bvassie/gemma4:12b-it-qat-mtp`: a few seconds; the
-      measured total against the estimate. (2026-10-05, default_agent:
+      measured total against the estimate. (2026-10-05, vaf_default:
       5,660 measured, 6,774 estimated: the fixed part is small; the 16k
-      between slim and default_agent in the telemetry came from the turn.)
+      between slim and vaf_default in the telemetry came from the turn.)
 - [ ] email_manager with 32k: a mailbox summary of 20 mails without
       running out of context?
 - [ ] *Measure* twice in a row: the same numbers (no "cached" note).
@@ -863,7 +863,7 @@ Context cost in the agent inspector (2026-10-05; not tested yet):
 
 Sub-sessions in the session manager (2026-10-05; not tested yet):
 
-- [ ] After default_slim delegated to email_manager: Dashboard ›
+- [ ] After vaf_slim delegated to email_manager: Dashboard ›
       *Sessions*, the chat's row shows "1 sub-session"; expanded:
       email_manager, its task, turns; a click opens it in the Workbench
       with the mail tool calls and the telemetry (model of the sub-agent).
@@ -874,20 +874,20 @@ No hidden options (2026-10-05; not tested yet):
 - [ ] The telemetry's options line shows no `num_thread` any more.
 - [ ] An agent of your own without `num_ctx`: the context line says
       "Ollama's default"; add `num_ctx: 16384` and it shows x / 16,384.
-- [ ] A model that does not fit into the GPU (default_slim on the RTX
+- [ ] A model that does not fit into the GPU (vaf_slim on the RTX
       5060): faster than before, now that Ollama uses all CPU cores?
 
 Three default agents (2026-10-05; not tested yet):
 
-- [ ] A new project lists `default_slim`, `default_agent`, `default_max`;
+- [ ] A new project lists `vaf_slim`, `vaf_default`, `vaf_max`;
       the inspector shows their tools (8, 28, all) and `num_ctx`.
-- [ ] `vaf bench <model> --agent default_slim,default_agent,default_max`:
+- [ ] `vaf bench <model> --agent vaf_slim,vaf_default,vaf_max`:
       *Context* grows from slim to max; how much faster is slim's first
       prompt? Do all three find the cities?
-- [ ] `default_slim`: "summarize my last mails" → it loads
+- [ ] `vaf_slim`: "summarize my last mails" → it loads
       `delegate_email` and hands the job to `email_manager`; the answer
       comes back. Does a small model manage the delegation?
-- [ ] `default_agent`: the weather of a city (open_meteo_weather skill);
+- [ ] `vaf_default`: the weather of a city (open_meteo_weather skill);
       a question to the knowledge base.
 
 `vaf bench` (2026-10-05; not tested yet):
@@ -949,7 +949,7 @@ what this section finds out.
       or task missing, tool arguments)? Note them, they tell how good the
       skill is. Save the task first, then the flow: does the check clear?
 - [ ] Run the flow: does it do what the chat did?
-- [ ] From a chat: do a small job in a chat with `default_agent` (a web
+- [ ] From a chat: do a small job in a chat with `vaf_default` (a web
       search and a summary), then switch the agent to `vaf_builder` in the
       same session and ask "turn what we just did into a flow" → which
       inputs and review steps does it choose?
@@ -1013,7 +1013,7 @@ web). New projects have it; older ones copy it from the template.
       real change?
 - [ ] gemma4:12b against 26b on the same reference: which keeps the
       protected wordings, which shortens to the limit?
-- [ ] The tools in the chat: give `default_max` a text and ask it to
+- [ ] The tools in the chat: give `vaf_max` a text and ask it to
       replace a sentence with `apply_text_edits`, then to compare two
       versions with `compare_texts`: sensible answers?
 - [ ] *Fertig* → the run's result in the inspector shows the findings as
@@ -1309,6 +1309,16 @@ review names sentences that still have another grade than the target
       current flow (also after editing a block by hand), nothing else is
       lost. Another flow opened: its own builder chat.
 - [ ] A long flow (30+ blocks): scrolling and editing still smooth?
+
+## 36. Shipped agents renamed to `vaf_` (2026-10-29; not tested yet)
+
+- [ ] A new project (`vaf init` or *New project*): `agents/` has
+      `vaf_default`, `vaf_slim`, `vaf_max`, `vaf_image_analyzer`,
+      `vaf_session_summarizer`, `vaf_knowledge_analyzer`; the Workbench opens
+      with `vaf_default`; a new flow's agent step uses it.
+- [ ] Real Ollama: `vaf_default` hands an image to `vaf_image_analyzer` and a
+      document question to `vaf_knowledge_analyzer` (delegate skills), the
+      session summary works; the example flow *Review* runs.
 
 ## Worth writing down while testing
 

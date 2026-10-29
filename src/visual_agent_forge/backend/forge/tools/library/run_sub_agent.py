@@ -1,7 +1,7 @@
 """
 Visual Agent Forge - Sub-Agent Tool
 ===================================
-Runs another agent (e.g. image_analyzer) for one self-contained task and
+Runs another agent (e.g. vaf_image_analyzer) for one self-contained task and
 returns its answer. The sub-agent starts with a fresh context, so the
 calling agent decides what it hands over and keeps its own context small.
 
@@ -14,7 +14,7 @@ calling agent decides what it hands over and keeps its own context small.
   folder, image types, size limit) or base64 data. Models often only name
   the image in the prompt ("describe scan.png"), so image file names found
   in the prompt are attached as well: a sub-agent without tools (e.g.
-  image_analyzer) could not open them otherwise.
+  vaf_image_analyzer) could not open them otherwise.
 - Nesting is limited to MAX_DEPTH levels.
 - The answer ends with the knowledge the sub-agent read (files, chunks,
   sections; schemas/knowledge_sources.py): the caller can cite it, and
@@ -154,7 +154,7 @@ async def run_sub_agent(
     ],
     agent: Annotated[
         str,
-        Field(description="Agent to run, as a skill of yours names it, e.g. 'image_analyzer'"),
+        Field(description="Agent to run, as a skill of yours names it, e.g. 'vaf_image_analyzer'"),
     ],
     images: Annotated[
         list[str] | None,

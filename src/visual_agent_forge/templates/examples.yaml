@@ -7,7 +7,7 @@
 core:
   title: Basis
   description: Die Agenten für Chat und Rufus ohne Sachgebiet
-  agents: [default_agent, default_slim, default_max, image_analyzer, session_summarizer, knowledge_analyzer]
+  agents: [vaf_default, vaf_slim, vaf_max, vaf_image_analyzer, vaf_session_summarizer, vaf_knowledge_analyzer]
   skills: [delegate_images, delegate_history, delegate_knowledge, delegate_general]
   files: [.env.example, .gitignore]
 

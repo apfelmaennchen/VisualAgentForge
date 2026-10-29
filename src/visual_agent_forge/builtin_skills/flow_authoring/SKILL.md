@@ -97,7 +97,7 @@ steps:
 - Every step has a unique `id` (lower case, underscores).
 - `agent_id` and `task_id` are file names without `.md`, also for files
   in sub-folders (`tasks/hr/check.md` is `task_id: check`). Use agents and
-  tasks the user names. Otherwise, in the example project: `default_agent`
+  tasks the user names. Otherwise, in the example project: `vaf_default`
   (everyday tools), `data_extractor` (no tools: text in, data out),
   `text_summarizer` (no tools: summarizes the text it gets),
   `email_manager` (mail). An agent step always needs a task; if no task

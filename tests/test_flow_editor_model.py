@@ -48,7 +48,7 @@ def test_paths():
 
 def test_validation_maps_errors_to_nested_steps():
     doc = FrontmatterDocument(FLOW)
-    report = validate_flow(doc, "demo", agents=["default_agent"], tasks=["websearch_task"])
+    report = validate_flow(doc, "demo", agents=["vaf_default"], tasks=["websearch_task"])
     assert report.header == []
     assert report.steps[(1, 0)] == ["agent_id: no agent 'ghost' in agents/"]
     broken = report.steps[(1, 1)]

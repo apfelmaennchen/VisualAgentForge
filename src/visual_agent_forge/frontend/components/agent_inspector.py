@@ -204,7 +204,7 @@ class AgentInspectorEditor:
             return None
         return self.card.get_full_content()
 
-    async def render(self, agent_id: str = "default_agent", content: str | None = None):
+    async def render(self, agent_id: str = "vaf_default", content: str | None = None):
         """Main entry point to populate the inspector container with the agent
         configuration card. `content` (an agent file taken over from a chat
         answer) replaces the file's text without saving it, also for an

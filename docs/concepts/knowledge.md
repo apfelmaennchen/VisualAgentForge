@@ -138,7 +138,7 @@ marked. Counted is what the agent read (the text around a hit, a range of
 chunks); if it only searched, the files its search found. A sub-agent's
 reading counts too: `run_sub_agent` ends its answer with the knowledge
 the sub-agent used, so when Rufus hands a question to
-`knowledge_analyzer`, the sources appear under Rufus's answer (and he can
+`vaf_knowledge_analyzer`, the sources appear under Rufus's answer (and he can
 name them).
 
 ## How it works

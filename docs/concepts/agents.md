@@ -19,7 +19,7 @@ You sort the user's mails into folders. …
 Files live in `agents/`, directly or in sub-folders that keep together what belongs together
 (`agents/arbeitszeugnis/zeugnis_pruefer.md`); the file name without `.md` is the agent's name,
 wherever the file is (see [flows](flows.md#keeping-things-together-sub-folders)). The whole text below the frontmatter is the system prompt.
-`default_agent` is the fallback and cannot be deleted.
+`vaf_default` is the fallback and cannot be deleted.
 
 ### Three default agents
 
@@ -29,9 +29,9 @@ New projects get three, from small to large, so the choice is visible:
 
 | Agent | Tools | Skills | Before the first question | For |
 |---|---|---|---|---|
-| `default_slim` | 8: web search, read a page, date, calculator, skills, session history, sub-agents | the delegation skills | ≈ 2k tokens | 8–16 GB of GPU memory; the fastest first answer |
-| `default_agent` | 28: also the knowledge base, memory, PDFs and tables (reading), places and routes, API requests, flows | weather and delegation skills | ≈ 6k tokens | the everyday choice |
-| `default_max` | all | all | ≈ 11k tokens | 64 GB of (shared) memory and more |
+| `vaf_slim` | 8: web search, read a page, date, calculator, skills, session history, sub-agents | the delegation skills | ≈ 2k tokens | 8–16 GB of GPU memory; the fastest first answer |
+| `vaf_default` | 28: also the knowledge base, memory, PDFs and tables (reading), places and routes, API requests, flows | weather and delegation skills | ≈ 6k tokens | the everyday choice |
+| `vaf_max` | all | all | ≈ 11k tokens | 64 GB of (shared) memory and more |
 
 **One context size for all agents:** every agent VAF ships has `num_ctx:
 default`, which is `VAF_DEFAULT_CONTEXT` (32768), as `model: default` is
@@ -52,7 +52,7 @@ it above the form: system prompt, skills' summaries and tools'
 descriptions, in tokens and as a share of `num_ctx`. While you edit, an
 estimate from text length; *Measure* lets the agent's model count it
 (three short calls with one output token; it loads the model): each chat
-template renders tools its own way (for `default_agent` with gemma4: 5,660
+template renders tools its own way (for `vaf_default` with gemma4: 5,660
 measured, 6,774 estimated). The tool picker shows each tool's estimate
 (≈ tok). All of it is prefilled again in every new chat and fills the
 context before any tool result: fewer tools, faster first answers. What
@@ -61,13 +61,13 @@ under an answer shows the whole.
 
 What the smaller two lack, they hand to the specialized agents through
 the `delegate_*` skills (mail, documents, images, knowledge base, long
-histories), each of which runs in its own context. `default_slim` leaves
+histories), each of which runs in its own context. `vaf_slim` leaves
 out `num_gpu: 99`: on a small GPU Ollama then puts what does not fit on
-the CPU. `vaf bench --agent default_slim,default_agent,default_max`
+the CPU. `vaf bench --agent vaf_slim,vaf_default,vaf_max`
 measures the three with your models ([measuring models](../reference/cli.md#measuring-models)).
-Projects created before 2026-10-05 keep their `default_agent` with every
-tool (it is `default_max`); `vaf examples update` adds the two others
-(and lists `default_agent` as changed, kept), and set `num_ctx: default` in
+Projects created before 2026-10-05 keep their `vaf_default` with every
+tool (it is `vaf_max`); `vaf examples update` adds the two others
+(and lists `vaf_default` as changed, kept), and set `num_ctx: default` in
 your agents to spare the reloads.
 
 **Tool rounds (`max_tool_turns`, default 10):** how many times in one
@@ -190,9 +190,9 @@ IDs without searching again.
 
 The template brings one delegation skill per agent worth handing work to:
 `delegate_email` (email_manager), `delegate_documents` (document_designer),
-`delegate_images` (image_analyzer), `delegate_history` (session_summarizer),
-`delegate_knowledge` (knowledge_analyzer) and `delegate_general`
-(default_agent, for one part of a bigger job). Rufus lists them all; those
+`delegate_images` (vaf_image_analyzer), `delegate_history` (vaf_session_summarizer),
+`delegate_knowledge` (vaf_knowledge_analyzer) and `delegate_general`
+(vaf_default, for one part of a bigger job). Rufus lists them all; those
 a project lacks are left out. For your own agent: write a skill like these
 and add it to the delegating agent's skills.
 
@@ -207,7 +207,7 @@ reasons before answering: `false` (off) or `true` (Rufus). gemma4 and
 qwen3 know only on/off; levels (`"low"`, `"medium"`, `"high"`) are for
 models that have them, such as gpt-oss. His system prompt also tells him when to search
 the session history and when to read a turn in full. For "summarize our
-conversation" he calls the sub-agent `session_summarizer`, which reads
+conversation" he calls the sub-agent `vaf_session_summarizer`, which reads
 the turns in its own context (a sub-agent reads its caller's session
 history) and returns only the summary. Copy both files into an existing
 project's `agents/` to use them there.

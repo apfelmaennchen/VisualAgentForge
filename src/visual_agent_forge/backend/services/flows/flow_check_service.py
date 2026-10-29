@@ -358,7 +358,7 @@ class FlowChecker:
 
     def _check_agent(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
         try:
-            _, agent_file = agent_loader.agent_file(self.project, step.agent_id or "default_agent")
+            _, agent_file = agent_loader.agent_file(self.project, step.agent_id or "vaf_default")
         except Exception:
             self._add("error", f"Agent '{step.agent_id}' not found in agents/.", step, path, "agent_id")
         else:

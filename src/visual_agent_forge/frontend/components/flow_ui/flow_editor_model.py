@@ -333,7 +333,7 @@ def new_step(
         number += 1
     step_id = f"{base}_{number}"
     if step_type == "agent":
-        return {"id": step_id, "type": "agent", "agent_id": "default_agent", "task_id": "", "inputs": {}}
+        return {"id": step_id, "type": "agent", "agent_id": "vaf_default", "task_id": "", "inputs": {}}
     if step_type == "tool":
         return {"id": step_id, "type": "tool", "tool": "", "inputs": {}}
     if step_type == "script":

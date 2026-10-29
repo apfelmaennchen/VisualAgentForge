@@ -13,7 +13,7 @@ name: Demo
 steps:
   - id: first   # inline comment
     type: agent
-    agent_id: "default_agent"
+    agent_id: "vaf_default"
     inputs:
       topic: "{{ topic }}"
   - id: second
@@ -34,7 +34,7 @@ def test_set_keeps_quote_style_and_comments():
     doc.set(["steps", 0, "inputs", "topic"], "{{ inputs.topic }}")
     doc.set(["steps", 0, "agent_id"], "research_agent")
     assert doc.text == FLOW.replace('"{{ topic }}"', '"{{ inputs.topic }}"').replace(
-        '"default_agent"', '"research_agent"'
+        '"vaf_default"', '"research_agent"'
     )
 
 
@@ -79,7 +79,7 @@ def test_parse_error_keeps_previous_state():
 
 def test_to_plain_is_pydantic_friendly():
     plain = FrontmatterDocument(FLOW).to_plain()
-    assert plain["steps"][0]["agent_id"] == "default_agent"
+    assert plain["steps"][0]["agent_id"] == "vaf_default"
     assert type(plain["steps"][0]["agent_id"]) is str
 
 

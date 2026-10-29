@@ -37,7 +37,7 @@ class ModeBar:
         *,
         state: dict[str, str] | None = None,
         default_mode: str = "run",
-        run_default: str = "default_agent",
+        run_default: str = "vaf_default",
         run_selectable: bool = True,
         on_change: Callable[[], Awaitable[None]] | None = None,
         on_state: Callable[[dict[str, str]], None] | None = None,

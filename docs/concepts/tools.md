@@ -212,7 +212,7 @@ are downloaded once from packages.typst.org into VAF's folder
 
 `run_sub_agent` (only to agents a skill of the caller names, see
 [agents](agents.md#delegation-no-sub-agent-without-a-skill)) hands a self-contained job to another agent with a fresh
-context, e.g. an image to `image_analyzer` (a vision model, `model:
+context, e.g. an image to `vaf_image_analyzer` (a vision model, `model:
 default-vision`). Images can be passed in `images` or just named in the
 prompt (`"describe scan.png"`); both are found with the caller's file rules.
 If a name is wrong, the error lists the images of the session. When the

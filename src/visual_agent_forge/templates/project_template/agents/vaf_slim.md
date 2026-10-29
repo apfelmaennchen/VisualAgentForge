@@ -1,5 +1,5 @@
 ---
-name: "default_slim"
+name: "vaf_slim"
 model: "default"
 max_tool_turns: 6
 include_thinking_history: false
@@ -7,7 +7,7 @@ include_thinking_history: false
 # 8-16 GB of GPU memory (there set VAF_DEFAULT_CONTEXT=16384). Mail,
 # documents, images, the knowledge base and long histories go to the
 # specialized agents (delegate_* skills), each in its own context.
-# More tools: default_agent, default_max.
+# More tools: vaf_default, vaf_max.
 tools:
   - "websearch"
   - "scrape_website"
