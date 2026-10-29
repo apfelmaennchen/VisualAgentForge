@@ -39,6 +39,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import (
     segments,
     source_of,
 )
+from visual_agent_forge.frontend.components.definition_files import create_definition
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     StepPath,
@@ -479,9 +480,62 @@ class BlockEditor(FlowEditor):
 
     # --- adding from the library ----------------------------------------------
 
+    async def _pick(self, kind: str) -> str | None:
+        """Asks which task, tool or flow a new block uses, before it is added:
+        without one it has no inputs to fill in (and an agent step without a
+        task is not valid). None: cancelled, nothing is added."""
+        if kind == "tasks":
+            options = {task: self.task_labels.get(task, task) for task in self.tasks}
+            title = "Which task should the agent do?"
+        elif kind == "tools":
+            options = {name: f"{name} — {getattr(self.tools[name], 'summary', '')}" for name in self._options("tools")}
+            title = "Which tool?"
+        else:
+            options = {flow: flow for flow in self._options("flows")}
+            title = "Which flow?"
+        with ui.dialog() as dialog, ui.card().classes("w-[480px] max-w-[95vw] p-3 gap-2"):
+            ui.label(title).classes("text-sm font-bold")
+            search = ui.input(placeholder="Search").props("dense outlined clearable autofocus").classes("w-full text-xs")
+
+            @ui.refreshable
+            def items() -> None:
+                words = (search.value or "").lower().split()
+                shown = [k for k, label in options.items() if all(w in label.lower() for w in words)]
+                with ui.column().classes("w-full gap-0 max-h-96 overflow-y-auto"):
+                    if not shown:
+                        ui.label("Nothing found").classes("text-xs text-slate-400 p-1")
+                    for key in shown[:300]:
+                        ui.item(options[key], on_click=lambda _, k=key: dialog.submit(k)).props(
+                            "dense clickable").classes("text-xs")
+
+            items()
+            search.on_value_change(lambda _: items.refresh())
+            with ui.row().classes("w-full justify-end gap-2"):
+                if kind == "tasks":
+                    ui.button("New task …", icon="add", on_click=lambda: dialog.submit("__new__")).props(
+                        "flat dense no-caps color=primary")
+                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat dense no-caps")
+        choice = await dialog
+        dialog.delete()
+        if choice == "__new__":
+            choice = await create_definition(self.api_client, "tasks", self.tasks)
+            if choice and choice not in self.tasks:
+                self.tasks.append(choice)
+                self.task_labels[choice] = choice
+        return choice
+
     async def _add_action(self, action: Action) -> None:
         if not self._can_edit():
             return
+        # Agent, tool and flow blocks need their task, tool or flow first
+        kind = {"agent": "tasks", "tool": "tools", "flow": "flows"}.get(action.step_type)
+        preset_key = {"tasks": "task_id", "tools": "tool", "flows": "flow_ref"}.get(kind or "")
+        if kind and preset_key not in action.preset:
+            chosen = await self._pick(kind)
+            if not chosen:
+                return
+            action = Action(action.label, action.description, action.step_type, action.group,
+                            action.icon, {**action.preset, preset_key: chosen})
         if self._target is None:
             top = self.doc.get(["steps"]) or []
             parent, index = (), len(top) if isinstance(top, list) else 0
@@ -497,6 +551,8 @@ class BlockEditor(FlowEditor):
             self._on_tool_selected(base, step, action.preset["tool"])
         if "task_id" in action.preset:
             await self._on_task_selected(base, step, action.preset["task_id"])
+        if "flow_ref" in action.preset:
+            self._on_flow_selected(base, step, action.preset["flow_ref"])
         if action.step_type == "script":
             self._new_script(base)
         self._pass_on(parent, index)

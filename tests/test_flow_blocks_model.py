@@ -186,19 +186,30 @@ def test_in_a_repeat_agent_task_and_script_take_the_item(monkeypatch):
                         "    over: '[1]'\n    steps: []\n---\n")
 
     async def task_details(task_id):
-        editor._task_info[task_id] = (["satz", "bereich"], ["note"])
+        variables = {"bewerten": ["satz", "bereich"], "kuerzen": ["text"]}[task_id]
+        editor._task_info[task_id] = (variables, ["note"])
         return editor._task_info[task_id]
     monkeypatch.setattr(editor, "_task_details", task_details)
+    asked = []
 
+    async def pick(kind):
+        asked.append(kind)
+        return "bewerten"
+    monkeypatch.setattr(editor, "_pick", pick)
+
+    # 'Ask an agent' asks for the task first, then the block comes filled in
     editor._target = ((0,), 0)
     asyncio.run(editor._add_action(Action("Ask an agent", "", "agent", "Steps")))
+    base = ["steps", 0, "steps", 0]
+    assert asked == ["tasks"] and editor.doc.get(base + ["task_id"]) == "bewerten"
+    assert editor.doc.get(base + ["inputs"]) == {"satz": "{{ satz }}", "bereich": "{{ inputs.bereich }}"}
+    assert editor.doc.get(["inputs"]) == [{"name": "bereich", "type": "text"}]
+    # Another task chosen in the block: its variables are filled in, the message before the rebuild
     rebuilt.clear()
     in_block.append(1)
-    base = ["steps", 0, "steps", 0]
-    asyncio.run(editor._on_task_selected(base, editor.doc.get(base), "bewerten"))
+    asyncio.run(editor._on_task_selected(base, editor.doc.get(base), "kuerzen"))
     in_block.clear()
-    assert editor.doc.get(base + ["inputs"]) == {"satz": "{{ satz }}", "bereich": "{{ inputs.bereich }}"}
-    assert rebuilt and editor.doc.get(["inputs"]) == [{"name": "bereich", "type": "text"}]
+    assert editor.doc.get(base + ["inputs", "text"]) == "{{ satz }}" and rebuilt
 
     rebuilt.clear()
     asyncio.run(editor._add_action(Action("Run a script", "", "script", "Steps")))
@@ -218,3 +229,23 @@ def test_a_task_in_a_sub_folder_is_set_by_its_id():
     action = groups["Tasks"][0]
     assert action.label == "arbeitszeugnis › zeugnis_satz_bewerten"
     assert action.preset == {"task_id": "zeugnis_satz_bewerten"}
+
+
+def test_a_cancelled_choice_adds_no_block(monkeypatch):
+    import asyncio
+
+    from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
+    from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import Action
+    from visual_agent_forge.schemas.flows import FlowInfo
+
+    flow = FlowInfo.model_validate({"id": "f", "name": "F", "file_name": "f.md", "file_path": "flows/f.md",
+                                    "config": {"id": "f", "name": "F", "steps": []}})
+    editor = BlockEditor(api_client=None, flow=flow)
+    editor.doc.set_text("---\nname: F\nsteps: []\n---\n")
+
+    async def pick(kind):
+        return None
+    monkeypatch.setattr(editor, "_pick", pick)
+    for step_type in ("agent", "tool", "flow"):
+        asyncio.run(editor._add_action(Action("x", "", step_type, "Steps")))
+    assert editor.doc.get(["steps"]) == [] and not editor.dirty
