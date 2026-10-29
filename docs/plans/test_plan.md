@@ -1280,6 +1280,8 @@ review names sentences that still have another grade than the target
       repeat's item, declared flow inputs); it passes the check and runs.
 - [ ] Edit a value (click, insert a pill, *Done*), change an agent, move and
       delete a block; the file view follows; *Cards* shows the same; save.
+- [ ] Drag an action from the library between two blocks and into a repeat:
+      it lands there (an agent asks for its task first), filled in.
 - [ ] Drag a block by its title bar: between two blocks, into a repeat, into
       an *If*'s branch, out again; the file view follows; a repeat cannot be
       dropped into itself.

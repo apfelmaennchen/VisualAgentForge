@@ -81,8 +81,9 @@ changes come along:
   searchable list. A repeat or an *If* holds its steps inside, with a bar
   on the left, up to *End of repeat* / *End if*; *Then* and *Else* mark the
   two branches. The **action library** on the right lists the steps and
-  the tools a flow may call, searchable; a click adds
-  the action at the blue line (click between two blocks to move it).
+  the tools a flow may call, searchable; drag an action onto the line
+  between two blocks (also into a repeat or an *If*), or click it to add
+  it at the blue line (click between two blocks to move that line).
   Each tool is an entry of its own, grouped by area (Mail, Spreadsheets,
   Documents …): tools are given by VAF. A task is not in the library, it
   is what an agent does: *Ask an agent* first asks which task (or *New

@@ -290,16 +290,23 @@ def test_dropping_a_block_moves_it_in_the_file():
                         "  - id: b\n    type: tool\n    tool: y\n"
                         "  - id: c\n    type: loop\n    over: '[1]'\n    steps: []\n---\n")
     ids = lambda: [s["id"] for s in editor.doc.get(["steps"])]
+    import asyncio
+    drop = lambda parent, index: asyncio.run(editor._drop(parent, index))
     # a into the repeat (which moves up once a is out)
     editor._start_drag((0,))
-    editor._drop((2,), 0)
+    drop((2,), 0)
     assert ids() == ["b", "c"] and editor.doc.get(["steps", 1, "steps", 0, "id"]) == "a"
     assert "# keep me" in editor.doc.text  # the file's comments come along
     # and back out, to the top
     editor._start_drag((1, 0))
-    editor._drop((), 0)
+    drop((), 0)
     assert ids() == ["a", "b", "c"] and editor.doc.get(["steps", 2, "steps"]) == []
     # A repeat into its own steps: nothing happens
     editor._start_drag((2,))
-    editor._drop((2,), 0)
+    drop((2,), 0)
     assert ids() == ["a", "b", "c"]
+    # An action dragged from the library goes where it is dropped, here into the repeat
+    from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import Action
+    editor._dragging_action = Action("If", "", "condition", "Steps")
+    drop((2,), 0)
+    assert editor.doc.get(["steps", 2, "steps", 0, "type"]) == "condition" and ids() == ["a", "b", "c"]

@@ -75,6 +75,7 @@ class BlockEditor(FlowEditor):
         self._query = ""
         self._details: set[str] = set()  # step ids whose details are open
         self._dragging: StepPath | None = None  # the block being dragged
+        self._dragging_action: Action | None = None  # or an action from the library
         self._inputs_open = False  # the input block's editor shown
         self._in_input_block = False  # the flow inputs render there, not in the header
 
@@ -92,7 +93,8 @@ class BlockEditor(FlowEditor):
             ):
                 ui.input(placeholder="Search actions", on_change=lambda e: self._search(e.value)).props(
                     "dense outlined clearable").classes("w-full text-xs")
-                ui.label("Click an action to add it at the blue line.").classes("text-[11px] text-slate-500")
+                ui.label("Drag an action between two blocks, or click it to add it at the blue line.").classes(
+                    "text-[11px] text-slate-500")
                 with ui.column().classes("w-full flex-1 min-h-0 overflow-y-auto gap-0"):
                     self._library_view()
 
@@ -102,9 +104,14 @@ class BlockEditor(FlowEditor):
             ui.label(group).classes("text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2 mb-1")
             for action in actions:
                 color = TYPE_COLOR.get(action.step_type, "slate")
+                # Clicked: added at the blue line; dragged: added where it is dropped
                 with ui.row().classes(
-                    "w-full items-center gap-2 no-wrap px-1 py-[3px] rounded-md cursor-pointer hover:bg-slate-100"
-                ).on("click", lambda _, a=action: self._add_action(a)) as row:
+                    "w-full items-center gap-2 no-wrap px-1 py-[3px] rounded-md cursor-grab hover:bg-slate-100"
+                ).props('draggable="true"').on("click", lambda _, a=action: self._add_action(a)).on(
+                    "dragstart", lambda _, a=action: setattr(self, "_dragging_action", a),
+                    js_handler="(e) => { e.dataTransfer.setData('text/plain', 'action'); "
+                               "e.dataTransfer.effectAllowed = 'copy'; emit(); }",
+                ).on("dragend", lambda _: setattr(self, "_dragging_action", None)) as row:
                     ui.icon(TYPE_ICON.get(action.step_type, "add")).classes(
                         f"text-sm text-white bg-{color}-500 rounded p-[3px] flex-none")
                     ui.label(action.label).classes("text-xs text-slate-800 truncate")
@@ -165,10 +172,11 @@ class BlockEditor(FlowEditor):
                     for spec in fields:
                         details = str(spec.get("type") or "text")
                         if spec.get("default") not in (None, ""):
-                            details += f" · default {spec['default']}"
+                            default = " ".join(str(spec["default"]).split())
+                            details += f" · default {default[:30]}{'…' if len(default) > 30 else ''}"
                         if spec.get("required") is False:
                             details += " · optional"
-                        with ui.row().classes("items-center gap-2 no-wrap min-w-0"):
+                        with ui.row().classes("w-full items-center gap-2 no-wrap min-w-0 overflow-hidden"):
                             ui.label(str(spec.get("label") or spec["name"])).classes(
                                 "text-[11px] text-slate-700 truncate")
                             ui.label(details).classes("text-[10px] text-slate-400 truncate")
@@ -333,8 +341,20 @@ class BlockEditor(FlowEditor):
     def _start_drag(self, path: StepPath) -> None:
         self._dragging = path
 
-    def _drop(self, parent: StepPath, index: int) -> None:
-        """The dragged block, taken out and put in where it was dropped."""
+    async def _drop(self, parent: StepPath, index: int) -> None:
+        """An action from the library is added where it was dropped; a
+        dragged block is taken out and put in there."""
+        action, self._dragging_action = self._dragging_action, None
+        if action is not None:
+            self._target = (parent, index)
+            # This runs in the gap it was dropped on, which the rebuild deletes:
+            # in the blocks' column, which stays, messages and dialogs still have a place
+            if self.cards_box is not None:
+                with self.cards_box:
+                    await self._add_action(action)
+            else:
+                await self._add_action(action)
+            return
         source, self._dragging = self._dragging, None
         if source is None or not self._can_edit():
             return
