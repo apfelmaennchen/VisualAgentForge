@@ -1280,6 +1280,9 @@ review names sentences that still have another grade than the target
       repeat's item, declared flow inputs); it passes the check and runs.
 - [ ] Edit a value (click, insert a pill, *Done*), change an agent, move and
       delete a block; the file view follows; *Cards* shows the same; save.
+- [ ] In a repeat: *Ask an agent*, then choose the task in the block → its
+      variables take the item / declared flow inputs; *Run a script* → a
+      new function whose argument takes the previous result.
 - [ ] Insert a tool between two blocks (click the line between them, then
       the tool): the new block takes the first one's result, the next one
       the new block's; the message names it; with a review in between

@@ -226,12 +226,15 @@ CONTROL = [
 ]
 
 
-def library(tools: dict[str, Any], tasks: list[str], query: str = "") -> list[tuple[str, list[Action]]]:
+def library(tools: dict[str, Any], tasks: list[str], query: str = "",
+            task_labels: dict[str, str] | None = None) -> list[tuple[str, list[Action]]]:
     """The actions by group, filtered by `query` (words in name or
-    description). Tools that only help a model are left out."""
+    description). Tools that only help a model are left out. A task is
+    shown by its label ('folder › id') and set by its id."""
+    labels = task_labels or {}
     actions = list(CONTROL)
-    actions += [Action(task, "Task: ask an agent to do it", "agent", "Tasks", preset={"task_id": task})
-                for task in tasks]
+    actions += [Action(labels.get(task, task), "Task: ask an agent to do it", "agent", "Tasks",
+                       preset={"task_id": task}) for task in tasks]
     for name in sorted(tools):
         info = tools[name]
         if not getattr(info, "in_flows", True):
@@ -350,3 +353,27 @@ def rewire(step: dict[str, Any], old_source: str, new_source: str) -> list[tuple
     changes += [([key], f"{{{{ {new_source} }}}}") for key in _SOURCE_KEYS if whole(step.get(key))]
     return changes
 
+
+
+def script_params(body: str, name: str) -> list[str]:
+    """The arguments of the flow's inline function `name` that have no
+    default: what a script step must give it. [] for a function the flow
+    does not define (a scripts/ file or a command)."""
+    import ast
+
+    from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import block_for_script
+
+    block = block_for_script(body, name)
+    if block is None:
+        return []
+    try:
+        tree = ast.parse(block.code)
+    except SyntaxError:
+        return []
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            args = [a.arg for a in [*node.args.posonlyargs, *node.args.args]]
+            required = args[: len(args) - len(node.args.defaults)]
+            required += [a.arg for a, d in zip(node.args.kwonlyargs, node.args.kw_defaults) if d is None]
+            return required
+    return []

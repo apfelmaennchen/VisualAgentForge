@@ -51,7 +51,12 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     undeclared_input_refs,
     validate_flow,
 )
-from visual_agent_forge.frontend.components.definition_files import add_button, create_definition, definition_path
+from visual_agent_forge.frontend.components.definition_files import (
+    add_button,
+    create_definition,
+    definition_path,
+    grouped_options,
+)
 from visual_agent_forge.frontend.components.flow_ui import trigger_cards
 from visual_agent_forge.frontend.components.flow_ui.trigger_editor_model import is_trigger_problem
 from visual_agent_forge.frontend.components.flow_ui.step_card import (
@@ -80,7 +85,8 @@ class FlowEditor:
         self.doc = FrontmatterDocument()
         self.dirty = False
         self.agents: list[str] = []
-        self.tasks: list[str] = []
+        self.tasks: list[str] = []  # task ids (the file name; files may sit in sub-folders)
+        self.task_labels: dict[str, str] = {}  # id -> 'folder › id' for the selectors
         # Other flows of the project (for flow steps): id -> declared input names
         self.flows: dict[str, list[str]] = {}
         # tool name -> ToolInfo (summary, parameters, approval)
@@ -140,8 +146,13 @@ class FlowEditor:
     async def _fetch_options(self) -> None:
         agents, _ = await self.api_client.agents.fetch_available()
         self.agents = [a.removesuffix(".md") for a in agents or []]
-        tasks, _ = await self.api_client.files.list_files("tasks")
-        self.tasks = [t.removesuffix(".md") for t in tasks or []]
+        # A task's id is its file name, also in a sub-folder: 'arbeitszeugnis/x.md' is task 'x'
+        paths, _ = await self.api_client.files.definition_paths("tasks")
+        if not paths:
+            files, _ = await self.api_client.files.list_files("tasks")
+            paths = {t.removesuffix(".md").rsplit("/", 1)[-1]: t for t in files or []}
+        self.task_labels = grouped_options({task: task for task in paths}, paths)
+        self.tasks = list(self.task_labels)
         tools, _ = await self.api_client.tools.fetch_infos()
         self.tools = {t.name: t for t in tools or []}
         flows, _ = await self.api_client.flows.list()
@@ -733,9 +744,11 @@ class FlowEditor:
                 text.tooltip(hint)
             return text
 
-        options = self._options(source)
+        options: Any = self._options(source)
         if value is not None and str(value) not in options:
             options = options + [str(value)]
+        if source == "tasks":
+            options = {task: self.task_labels.get(task, task) for task in options}
         select = ui.select(
             options,
             value=None if value is None else str(value),

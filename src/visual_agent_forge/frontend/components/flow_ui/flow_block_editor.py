@@ -35,6 +35,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import (
     prefill,
     rewire,
     scope_for,
+    script_params,
     segments,
     source_of,
 )
@@ -47,6 +48,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     inputs_key,
     list_path,
     loop_target_key,
+    append_script,
     nested_lists,
     result_fields,
     undeclared_input_refs,
@@ -89,7 +91,7 @@ class BlockEditor(FlowEditor):
 
     @ui.refreshable
     def _library_view(self) -> None:
-        for group, actions in library(self.tools, self.tasks, self._query):
+        for group, actions in library(self.tools, self.tasks, self._query, self.task_labels):
             ui.label(group).classes("text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2 mb-1")
             for action in actions:
                 color = TYPE_COLOR.get(action.step_type, "slate")
@@ -149,7 +151,7 @@ class BlockEditor(FlowEditor):
         target = self._is_target(parent, index)
         with ui.row().classes("w-full items-center gap-2 cursor-pointer group h-4 pl-4").on(
             "click", lambda _, p=parent, i=index: self._set_target(p, i)
-        ):
+        ).props(f'data-gap="{"-".join(str(x) for x in (*parent, index))}"'):
             if target:
                 ui.element("div").classes("flex-1 rounded bg-sky-500 h-[3px]")
             else:
@@ -283,6 +285,8 @@ class BlockEditor(FlowEditor):
                 return self._on_tool_selected(base, step, option)
             if key == "flow_ref":
                 return self._on_flow_selected(base, step, option)
+            if key == "script":
+                return self._on_script_selected(base, step, option)
             return self._set_structural(base + [key], option)
 
         pill = ui.label(str(value) if value else "choose …").classes(
@@ -295,12 +299,14 @@ class BlockEditor(FlowEditor):
                 @ui.refreshable
                 def items() -> None:
                     words = (search.value or "").lower().split()
-                    shown = [o for o in options if all(w in o.lower() for w in words)]
+                    labels = self.task_labels if key == "task_id" else {}
+                    shown = [o for o in options if all(w in labels.get(o, o).lower() for w in words)]
                     with ui.column().classes("w-full gap-0 max-h-80 overflow-y-auto"):
                         if not shown:
                             ui.label("Nothing found").classes("text-xs text-slate-400 p-1")
                         for option in shown[:200]:
-                            ui.item(option, on_click=lambda _, o=option: (menu.close(), choose(o))[1]).props(
+                            ui.item(labels.get(option, option),
+                                    on_click=lambda _, o=option: (menu.close(), choose(o))[1]).props(
                                 "dense clickable").classes("text-xs" + (" font-bold" if option == value else ""))
 
                 items()
@@ -360,55 +366,87 @@ class BlockEditor(FlowEditor):
 
     # --- prefilled inputs ------------------------------------------------------
 
-    def _prefill(self, base: list, path: StepPath, names: list[str]) -> None:
-        """The inputs a selection just mapped to flow inputs ({{ inputs.x }})
-        take what comes before the step instead, where that fits; flow
-        inputs that remain are declared, so the step has no open ends."""
+    def _fill(self, base: list, names: list[str]) -> None:
+        """Maps the inputs a task, tool or flow expects and the step does not
+        have yet to what comes before it (prefill); flow inputs that remain
+        are declared, so the step has no open ends. Says what each got,
+        then rebuilds: in that order, as the rebuild deletes the menu the
+        selection was made in (a message after it has nowhere to go)."""
+        path = self._path_of(base)
         step = self.doc.get(base) or {}
         key = inputs_key(step)
-        mapping = self.doc.get(base + [key]) or {}
-        fresh = [n for n in names if mapping.get(n) == f"{{{{ inputs.{n} }}}}"]
+        mapping = self.doc.get(base + [key])
+        mapping = mapping if isinstance(mapping, dict) else {}
+        fresh = [n for n in names if n not in mapping]
         declared = [str(f.get("name")) for f in self.doc.get(["inputs"]) or [] if isinstance(f, dict)]
         source = source_of(self.doc.get(["steps"]), path)
         prefix = f"{{{{ {source}."
         fields = [expression[len(prefix):-3] for _, expression in available_references(
             self.doc, path, {task: info[1] for task, info in self._task_info.items()})
             if source and expression.startswith(prefix)]
-        for name, expression in prefill(fresh, source, fields, declared).items():
+        filled = prefill(fresh, source, fields, declared)
+        for name, expression in filled.items():
             self.doc.set(base + [key, name], expression)
         missing = undeclared_input_refs(self.doc.get(["steps"]), self.doc.get(["inputs"]))
         if missing:
             self.doc.ensure_key_before(["inputs"], [], before="steps")
             for name, kind in missing:
                 self.doc.append(["inputs"], {"name": name, "type": kind})
-        filled = {name: self.doc.get(base + [key, name]) for name in fresh}
         if filled:
+            scope = scope_for(self.doc.get(["steps"]), path)
             ui.notify("Filled in: " + ", ".join(
-                f"{name} ← {segments(value, scope_for(self.doc.get(['steps']), path))[0].label or value}"
+                f"{name} ← {next((s.label for s in segments(value, scope) if s.kind == 'ref'), value)}"
                 for name, value in filled.items()), color="info")
+        self._changed(structural=True)
 
     async def _on_task_selected(self, base: list, step: dict[str, Any], task_id: str | None) -> None:
-        await super()._on_task_selected(base, step, task_id)
-        details = self._task_info.get(task_id or "")
-        if details:
-            self._prefill(base, self._path_of(base), details[0])
-            self._changed(structural=True)
+        if not self._can_edit():
+            return
+        self.doc.set(base + ["task_id"], task_id)
+        details = await self._task_details(task_id) if task_id else None
+        self._fill(base, details[0] if details else [])
 
     def _on_tool_selected(self, base: list, step: dict[str, Any], name: str | None) -> None:
-        super()._on_tool_selected(base, step, name)
+        if not self._can_edit():
+            return
+        self.doc.set(base + ["tool"], name)
         info = self.tools.get(name or "")
-        if info:
-            self._prefill(base, self._path_of(base), [p.name for p in info.parameters if p.required])
-            self._changed(structural=True)
+        self._fill(base, [p.name for p in info.parameters if p.required] if info else [])
+
+    def _on_script_selected(self, base: list, step: dict[str, Any], name: str | None) -> None:
+        """An inline function's arguments are the script step's inputs."""
+        if not self._can_edit():
+            return
+        self.doc.set(base + ["script"], name)
+        self._fill(base, script_params(self.doc.body, name or ""))
+
+    def _new_script(self, base: list) -> None:
+        """A script step added from the library gets its own inline function,
+        its argument named after what comes before (the repeat's item, else
+        'data') and mapped to it, so the step is wired up at once; another
+        function of the flow can still be chosen in the block."""
+        step = self.doc.get(base) or {}
+        source = source_of(self.doc.get(["steps"]), self._path_of(base)) or ""
+        param = source if source.isidentifier() else "data"
+        name = str(step.get("id") or "script_step")
+        if name not in self._options("scripts"):
+            self.doc.set_body(append_script(self.doc.body, name, [param]))
+        self.doc.set(base + ["script"], name)
+        self._fill(base, script_params(self.doc.body, name))
 
     def _on_flow_selected(self, base: list, step: dict[str, Any], flow_id: str | None) -> None:
-        super()._on_flow_selected(base, step, flow_id)
-        if flow_id:
-            self._prefill(base, self._path_of(base), self.flows.get(flow_id, []))
+        if not self._can_edit():
+            return
+        if not flow_id:
+            self.doc.delete(base + ["flow_ref"])
             self._changed(structural=True)
-
-    def _notify_mapped(self, added: list[str]) -> None:
-        """Said by _prefill's caller instead: what each input got."""
+            return
+        self.doc.set(base + ["flow_ref"], flow_id)
+        # A loop passes its item to the flow as the input named like the item variable
+        skip = {"items", "over", "loop_over"}
+        if step.get("type") == "loop":
+            skip.add(str(step.get("item_var") or "item"))
+        self._fill(base, [n for n in self.flows.get(flow_id, []) if n not in skip])
 
     @staticmethod
     def _path_of(base: list) -> StepPath:
@@ -459,6 +497,8 @@ class BlockEditor(FlowEditor):
             self._on_tool_selected(base, step, action.preset["tool"])
         if "task_id" in action.preset:
             await self._on_task_selected(base, step, action.preset["task_id"])
+        if action.step_type == "script":
+            self._new_script(base)
         self._pass_on(parent, index)
         # The next action goes after this one
         self._target = (parent, index + 1)

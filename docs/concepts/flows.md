@@ -87,7 +87,12 @@ changes come along:
   flow input of the same name, a field of the same name of what comes
   before, then the result of the step before (first in a repeat: its
   item); what is left becomes a declared flow input, so a new step has no
-  open ends; a message says what each input got. A block inserted between
+  open ends; a message says what each input got. That happens when a block
+  is added and when its task, tool, flow or script is chosen in the block;
+  a *Run a script* from the library gets an inline function of its own whose
+  argument takes what comes before (the repeat's item by its name). A
+  task in a sub-folder is listed as *folder › name* and set by its id
+  (the file name), in both editors. A block inserted between
   two others **passes its result on**: where the next block took the
   previous result whole (`{{ steps.a }}`, or the repeat's item), it takes
   the new block's instead; a field of the old one (`steps.a.parts`) and a

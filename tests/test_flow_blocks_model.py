@@ -158,3 +158,63 @@ def test_a_block_inserted_in_between_passes_its_result_on(monkeypatch):
                   "steps.a", "steps.x") == [(["over"], "{{ steps.x }}"), (["state"], "{{ steps.x }}")]
     # First in a repeat: what took the item now takes the new block's result
     assert rewire({"inputs": {"satz": "{{ satz }}"}}, "satz", "steps.x") == [(["inputs", "satz"], "{{ steps.x }}")]
+
+
+def test_in_a_repeat_agent_task_and_script_take_the_item(monkeypatch):
+    """Inside a loop: a task chosen in the block, and a new script, get the
+    item; the rebuild comes after the message (it deletes the menu the
+    choice was made in, a message after it has nowhere to go)."""
+    import asyncio
+
+    from nicegui import ui
+
+    from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
+    from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import Action, script_params
+    from visual_agent_forge.schemas.flows import FlowInfo
+
+    flow = FlowInfo.model_validate({"id": "f", "name": "F", "file_name": "f.md", "file_path": "flows/f.md",
+                                    "config": {"id": "f", "name": "F", "steps": []}})
+    editor = BlockEditor(api_client=None, flow=flow)
+    rebuilt, in_block = [], []
+    monkeypatch.setattr(editor, "_rebuild_cards", lambda: rebuilt.append(1))
+
+    def notify(text, **kwargs):
+        # From the library the message may come after: the library stays
+        assert not (in_block and rebuilt), "a message after the rebuild has nowhere to go"
+    monkeypatch.setattr(ui, "notify", notify)
+    editor.doc.set_text("---\nname: F\nsteps:\n  - id: noten\n    type: loop\n    item_var: satz\n"
+                        "    over: '[1]'\n    steps: []\n---\n")
+
+    async def task_details(task_id):
+        editor._task_info[task_id] = (["satz", "bereich"], ["note"])
+        return editor._task_info[task_id]
+    monkeypatch.setattr(editor, "_task_details", task_details)
+
+    editor._target = ((0,), 0)
+    asyncio.run(editor._add_action(Action("Ask an agent", "", "agent", "Steps")))
+    rebuilt.clear()
+    in_block.append(1)
+    base = ["steps", 0, "steps", 0]
+    asyncio.run(editor._on_task_selected(base, editor.doc.get(base), "bewerten"))
+    in_block.clear()
+    assert editor.doc.get(base + ["inputs"]) == {"satz": "{{ satz }}", "bereich": "{{ inputs.bereich }}"}
+    assert rebuilt and editor.doc.get(["inputs"]) == [{"name": "bereich", "type": "text"}]
+
+    rebuilt.clear()
+    asyncio.run(editor._add_action(Action("Run a script", "", "script", "Steps")))
+    script = editor.doc.get(["steps", 0, "steps", 1])
+    assert script["script"] == "script_step_1" and script["inputs"] == {"data": "{{ steps.agent_step_1 }}"}
+    assert script_params(editor.doc.body, "script_step_1") == ["data"]
+    # First in the repeat, a script takes the item under its name
+    rebuilt.clear()
+    editor._target = ((0,), 0)
+    asyncio.run(editor._add_action(Action("Run a script", "", "script", "Steps")))
+    assert editor.doc.get(["steps", 0, "steps", 0, "inputs"]) == {"satz": "{{ satz }}"}
+    assert "def script_step_2(satz):" in editor.doc.body
+
+
+def test_a_task_in_a_sub_folder_is_set_by_its_id():
+    groups = dict(library({}, ["zeugnis_satz_bewerten"], "", {"zeugnis_satz_bewerten": "arbeitszeugnis › zeugnis_satz_bewerten"}))
+    action = groups["Tasks"][0]
+    assert action.label == "arbeitszeugnis › zeugnis_satz_bewerten"
+    assert action.preset == {"task_id": "zeugnis_satz_bewerten"}
