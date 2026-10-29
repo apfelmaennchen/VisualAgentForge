@@ -244,6 +244,11 @@ the chat shows it as an info line in that turn; a newer note on the same
 run replaces one not yet delivered. The three tools are not for flows
 (a flow runs another with a `flow` step) and refuse agent steps of a flow.
 
+`check_flow_draft` is for writing flows: it checks a flow file an agent
+drafted as the Flows editor does and names the closest known name for an
+unknown one; it reads only. `vaf_builder` uses it before it answers (see
+[Flows](flows.md)).
+
 ## Under the hood
 
 - Tools live in `src/visual_agent_forge/backend/forge/tools/library/`, one

@@ -8,6 +8,7 @@ description: >-
   change a flow, or to turn work they did in the chat into one.
 version: "1.0.0"
 tags: [flows, authoring]
+tools: [check_flow_draft]
 ---
 # Writing a VAF flow
 
@@ -181,6 +182,24 @@ each file to its editor; nothing is saved until the user clicks Save, and
 the editor's check shows what is still wrong. Explain the flow in two or
 three sentences outside the blocks: what it asks for, where it waits for
 the user, what it changes.
+
+## Check before you answer
+
+Before you give a flow to the user, check it with `check_flow_draft`
+(the complete file; `new_tasks` the ids of task files your answer brings
+along). Fix every error it reports and check again, at most three times:
+
+- a name it does not know: take the one it suggests or one of the names
+  it lists; never invent one;
+- a task variable that is not mapped: add it to the step's `inputs`;
+- a step that is not available: refer only to steps before this one in
+  the same or an enclosing block.
+
+Warnings are hints: fix them when the fix is clear. When it reports the
+same problems twice, or problems you cannot fix (a missing agent, a tool
+VAF does not have), stop and answer with the flow, naming those problems
+in your explanation. When the user sends you the check's problems, fix
+them the same way.
 
 ## From a chat to a flow
 

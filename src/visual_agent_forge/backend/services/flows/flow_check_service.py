@@ -28,17 +28,25 @@ What is checked, mirroring the runtime behaviour:
   itself; its required declared inputs are mapped and no unknown input is
   passed (a loop passes the item and its own inputs)
 - Jinja syntax errors
+
+Unknown names (agent, task, tool, argument, step) come with the closest
+known one or the list, so whoever fixes the flow (a person, or the builder
+agent through check_flow_draft) does not have to look them up.
+check_text also reports what the editor shows on its own (YAML and schema
+errors) and takes the tasks a draft brings along as existing.
 """
 
 from __future__ import annotations
 
 import ast
+import difflib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from jinja2 import TemplateSyntaxError, meta
+from pydantic import ValidationError
 from jinja2.sandbox import SandboxedEnvironment
 
 from visual_agent_forge.backend.core import agent_loader, task_loader
@@ -109,8 +117,12 @@ class _Scope:
 
 
 class FlowChecker:
-    def __init__(self, flow: FlowConfig, project: ProjectContext, inputs: dict[str, Any] | None):
+    def __init__(self, flow: FlowConfig, project: ProjectContext, inputs: dict[str, Any] | None,
+                 new_tasks: set[str] | None = None):
         self.flow = flow
+        # Tasks a draft brings along (not saved yet): they exist, their
+        # variables are checked once they are saved
+        self.new_tasks = new_tasks or set()
         self.project = project
         self.project_dir = Path(project.path)
         self.inputs = inputs
@@ -360,14 +372,18 @@ class FlowChecker:
         try:
             _, agent_file = agent_loader.agent_file(self.project, step.agent_id or "vaf_default")
         except Exception:
-            self._add("error", f"Agent '{step.agent_id}' not found in agents/.", step, path, "agent_id")
+            known = agent_loader.agent_ids(self.project.agents_dir)
+            self._add("error", f"Agent '{step.agent_id}' not found in agents/.{_hint(step.agent_id, known)}",
+                      step, path, "agent_id")
         else:
             self._check_cloud_model(step, path, agent_file)
 
         task = self._task(step.task_id)
         if task is None:
-            if step.task_id:
-                self._add("error", f"Task '{step.task_id}' not found in tasks/.", step, path, "task_id")
+            if step.task_id and step.task_id not in self.new_tasks:
+                known = [t.task_id for t in task_loader.list_tasks(self.project.tasks_dir)]
+                self._add("error", f"Task '{step.task_id}' not found in tasks/.{_hint(step.task_id, known)} "
+                          "A new task: write it as a task file of its own.", step, path, "task_id")
             return
 
         mapped = set((step.inputs or {}).keys())
@@ -447,7 +463,8 @@ class FlowChecker:
             for name in sorted(mapped - set(params)):
                 self._add(
                     "error",
-                    f"Function '{step.script}' has no parameter '{name}'.",
+                    f"Function '{step.script}' has no parameter '{name}' "
+                    f"(parameters: {', '.join(params) or '-'}).",
                     step, path, f"inputs.{name}",
                 )
 
@@ -459,8 +476,9 @@ class FlowChecker:
 
         tool = get_all_tools_map().get(step.tool or "")
         if tool is None:
-            self._add("error", f"There is no tool '{step.tool}' (see docs/reference/tools.md).",
-                      step, path, "tool")
+            flow_tools = [n for n, t in get_all_tools_map().items() if getattr(t, "in_flows", True)]
+            self._add("error", f"There is no tool '{step.tool}'.{_hint(step.tool, flow_tools, show_all=False)} "
+                      "The tools are in docs/reference/tools.md.", step, path, "tool")
             return
         note = getattr(tool, "flow_note", None)
         if not getattr(tool, "in_flows", True):
@@ -479,7 +497,8 @@ class FlowChecker:
                               step, path, f"inputs.{name}")
             for name in sorted(mapped - set(fields)):
                 self._add("error", f"Tool '{step.tool}' has no argument '{name}' "
-                          f"(arguments: {', '.join(fields) or '-'}).", step, path, f"inputs.{name}")
+                          f"(arguments: {', '.join(fields) or '-'}).{_hint(name, list(fields), show_all=False)}",
+                          step, path, f"inputs.{name}")
         flag = getattr(tool, "requires_approval", False)
         if flag and not step.approve:
             needs = _approval_needed(flag, step.inputs or {})
@@ -517,10 +536,11 @@ class FlowChecker:
         for step_id, attr in _STEPS_REF.findall(value):
             target = scope.earlier_steps.get(step_id)
             if target is None:
+                here = sorted(scope.earlier_steps)
                 self._add(
                     "error",
                     f"'steps.{step_id}' is not available here (unknown, later, or "
-                    "inside another loop).",
+                    f"inside another loop).{_hint(step_id, here, what='Steps before this one')}",
                     step, path, field_name,
                 )
             elif attr:
@@ -593,6 +613,23 @@ _DICT_METHODS = {"items", "keys", "values", "get"}
 _RESULT_OF = {"hitl": "form", "decision": "questions"}
 
 
+MAX_LISTED = 12
+
+
+def _hint(name: str | None, known: list[str], show_all: bool = True, what: str = "Known") -> str:
+    """' Did you mean 'x'?' for a close name, else the known names (up to
+    MAX_LISTED) when `show_all`."""
+    close = difflib.get_close_matches(name or "", known, n=2, cutoff=0.6)
+    if close:
+        return " Did you mean " + " or ".join(f"'{c}'" for c in close) + "?"
+    if not show_all:
+        return ""
+    if not known:
+        return f" {what}: none."
+    more = f" (+{len(known) - MAX_LISTED} more)" if len(known) > MAX_LISTED else ""
+    return f" {what}: {', '.join(known[:MAX_LISTED])}{more}."
+
+
 def _as_expression(value: str | None) -> str | None:
     """Conditions may be written with or without {{ }}."""
     if value is None or "{{" in value:
@@ -627,6 +664,35 @@ def _find_function(code: str, name: str) -> tuple[list[str], list[str], bool] | 
 
 
 def check_flow(
-    flow: FlowConfig, project: ProjectContext, inputs: dict[str, Any] | None = None
+    flow: FlowConfig, project: ProjectContext, inputs: dict[str, Any] | None = None,
+    new_tasks: set[str] | None = None,
 ) -> list[FlowProblem]:
-    return FlowChecker(flow, project, inputs).run()
+    return FlowChecker(flow, project, inputs, new_tasks).run()
+
+
+def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
+               new_tasks: set[str] | None = None) -> list[FlowProblem]:
+    """Checks flow file content as a whole: a file that does not parse or
+    fit the flow schema gets those errors (the mapping check needs a valid
+    flow), otherwise the problems of check_flow."""
+    try:
+        config = FlowLoaderService().load_flow_from_text(text, flow_id or "flow")
+    except ValidationError as exc:
+        return [_schema_problem(error) for error in exc.errors()]
+    except Exception as exc:
+        return [FlowProblem(severity="error", message=str(exc))]
+    return check_flow(config, project, None, new_tasks)
+
+
+def _schema_problem(error: Any) -> FlowProblem:
+    """('steps', 1, 'then', 0, 'task_id') -> path [1, 'then', 0], field task_id"""
+    loc = list(error["loc"])
+    path: list[int | str] = []
+    while len(loc) >= 2 and isinstance(loc[1], int) and loc[0] in ("steps", "then", "else", "then_steps", "else_steps"):
+        if loc[0] != "steps":
+            path.append(loc[0].removesuffix("_steps"))
+        path.append(loc[1])
+        loc = loc[2:]
+    field_name = ".".join(str(part) for part in loc) or None
+    message = error["msg"].removeprefix("Value error, ")
+    return FlowProblem(severity="error", message=message, step_path=path, field=field_name)

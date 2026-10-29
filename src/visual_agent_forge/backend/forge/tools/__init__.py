@@ -103,6 +103,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         analyze_pdf_file,
     )
     from visual_agent_forge.backend.forge.tools.library.flow_tools import (
+        check_flow_draft,
         get_flow_run,
         list_flows,
         start_flow,
@@ -204,6 +205,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         list_flows,
         start_flow,
         get_flow_run,
+        check_flow_draft,
         smtp_send_email,
     ]
 

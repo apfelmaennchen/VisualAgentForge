@@ -195,6 +195,8 @@ makes sense, and the steps can be opened and read.
 - [ ] The same from *Flows › Edit › Builder* (the assistant beside the
       blocks): the answer lands in the blocks; a follow-up change starts
       from the flow as edited.
+- [ ] The builder's answer: its steps show `check_flow_draft`; the flow it
+      gives has no errors, or it names the ones it could not fix.
 - [ ] The inspector: change an agent's model and tools, save → the next
       chat uses them; the file in `agents/` shows the change.
 - [ ] A flow from scratch in the editor: an agent step, a review step, a

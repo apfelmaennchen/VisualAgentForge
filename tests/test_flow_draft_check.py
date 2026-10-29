@@ -1,0 +1,118 @@
+"""The builder checks its own flow drafts (check_flow_draft): schema and
+mapping problems with the closest known names, tasks the draft brings
+along count as existing, and the same problems twice say stop."""
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from flow_helpers import make_project
+from tool_helpers import run_tool
+from visual_agent_forge.backend.api.v1.endpoints import flows as flows_endpoint
+from visual_agent_forge.backend.core.project_loader import get_current_project
+from visual_agent_forge.backend.forge.tools.library.flow_tools import SAME_AGAIN, check_flow_draft
+from visual_agent_forge.backend.services.flows.flow_check_service import check_text
+from visual_agent_forge.schemas.flows import FlowProblem, problems_text, step_location
+
+DRAFT = """---
+name: Zeugnis kurz
+inputs:
+  - name: zeugnis
+    type: text
+steps:
+  - id: teilen
+    type: tool
+    tool: split_txt
+    inputs:
+      text: "{{ inputs.zeugnis }}"
+  - id: bewerten
+    type: agent
+    agent_id: zeugnis_pruefr
+    task_id: satz_bewerten
+    inputs:
+      satz: "{{ steps.teilenn.parts }}"
+---
+# Zeugnis kurz
+"""
+
+
+@pytest.fixture
+def project(tmp_path):
+    project = make_project(tmp_path)
+    project.ensure_directories()
+    (project.agents_dir / "zeugnis_pruefer.md").write_text("---\nname: zeugnis_pruefer\nmodel: m\n---\nHi\n")
+    (project.tasks_dir / "satz_bewerten.md").write_text(
+        "---\nname: satz_bewerten\ninput_variables: [satz, bereich]\n---\nBewerte {{ satz }} ({{ bereich }})\n")
+    return project
+
+
+def test_unknown_names_come_with_the_closest_known_one(project):
+    messages = {(p.step_id, p.message) for p in check_text(DRAFT, project)}
+    assert ("teilen", "There is no tool 'split_txt'. Did you mean 'split_text'? "
+            "The tools are in docs/reference/tools.md.") in messages
+    assert any(step == "bewerten" and "Did you mean 'zeugnis_pruefer'?" in text for step, text in messages)
+    assert ("bewerten", "Task 'satz_bewerten' needs input 'bereich', but it is not mapped.") in messages
+    assert any("'steps.teilenn' is not available" in text and "Did you mean 'teilen'?" in text
+               for _, text in messages)
+
+
+def test_a_task_the_draft_brings_counts_as_existing(project):
+    text = DRAFT.replace("task_id: satz_bewerten", "task_id: satz_neu")
+    missing = [p.message for p in check_text(text, project) if "satz_neu" in p.message]
+    assert missing and "write it as a task file of its own" in missing[0]
+    assert not [p for p in check_text(text, project, new_tasks={"satz_neu"}) if "satz_neu" in p.message]
+
+
+def test_schema_errors_name_the_step(project):
+    text = DRAFT.replace("    type: agent\n", "    type: agentt\n")
+    problems = check_text(text, project)
+    assert problems and all(p.severity == "error" for p in problems)
+    assert [p.step_path for p in problems] == [[1]] * len(problems)
+    assert "steps[1]" in problems_text(problems)
+    assert check_text("no frontmatter at all", project)[0].severity == "error"
+
+
+def test_problems_as_text():
+    assert problems_text([]) == "No problems found."
+    text = problems_text([
+        FlowProblem(severity="error", message="Boom.", step_id="b", step_path=[2, "then", 0], field="task_id"),
+        FlowProblem(severity="warning", message="Hint.")])
+    assert text == ("1 error(s), 1 warning(s):\n"
+                    "- error (step `b`, steps[2].then[0], task_id): Boom.\n"
+                    "- warning: Hint.")
+    assert step_location([1, 0]) == "steps[1].steps[0]"
+
+
+def test_the_tool_takes_a_fenced_draft_and_says_when_it_goes_round_in_circles(project):
+    fenced = f"````markdown\n{DRAFT}````"
+    first = run_tool(check_flow_draft, project, session_id="b1", flow_text=fenced)
+    assert first.startswith("4 error(s)") and SAME_AGAIN not in first
+    again = run_tool(check_flow_draft, project, session_id="b1", flow_text=DRAFT)
+    assert again.endswith(SAME_AGAIN)
+    # Another chat has its own memory; a clean flow resets it
+    assert SAME_AGAIN not in run_tool(check_flow_draft, project, session_id="b2", flow_text=DRAFT)
+    fixed = (DRAFT.replace("split_txt", "split_text").replace("zeugnis_pruefr", "zeugnis_pruefer")
+             .replace("teilenn", "teilen").replace("    inputs:\n      satz:", "    inputs:\n      bereich: x\n      satz:"))
+    assert run_tool(check_flow_draft, project, session_id="b1", flow_text=fixed) == "No problems found."
+    assert SAME_AGAIN not in run_tool(check_flow_draft, project, session_id="b1", flow_text=DRAFT)
+
+
+def test_the_endpoint_checks_the_whole_file_on_request(project):
+    app = FastAPI()
+    app.include_router(flows_endpoint.router, prefix="/flows")
+    app.dependency_overrides[get_current_project] = lambda: project
+    broken = DRAFT.replace("    type: agent\n", "    type: agentt\n")
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            editor = await c.post("/flows/check", json={"text": broken})
+            whole = await c.post("/flows/check", json={"text": broken, "whole": True})
+            tasks = await c.post("/flows/check", json={"text": DRAFT.replace("satz_bewerten", "neu"),
+                                                       "whole": True, "new_tasks": ["neu"]})
+            return editor.json(), whole.json(), tasks.json()
+
+    import asyncio
+    editor, whole, tasks = asyncio.run(scenario())
+    # The editor shows schema errors itself; the whole check reports them
+    assert editor["problems"] == [] and whole["problems"]
+    assert not [p for p in tasks["problems"] if "'neu'" in p["message"]]

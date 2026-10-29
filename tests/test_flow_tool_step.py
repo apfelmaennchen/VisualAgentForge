@@ -121,7 +121,7 @@ def test_the_check_knows_the_tools(project):
          "inputs": {"email_ids": ["{{ inputs.id }}"], "flag": "\\Deleted"}},
     ]})
     problems = {(p.step_id, p.severity, p.message.split(":")[0]) for p in check_flow(flow, project)}
-    assert ("a", "error", "There is no tool 'calculater' (see docs/reference/tools.md).") in problems
+    assert ("a", "error", "There is no tool 'calculater'. Did you mean 'calculator'? The tools are in docs/reference/tools.md.") in problems
     assert ("b", "error", "Tool 'calculator' requires argument 'expression', but it is not mapped.") in problems
     assert ("b", "error", "Tool 'calculator' has no argument 'expresion' (arguments") in problems
     assert ("c", "error", "Tool 'smtp_send_email' needs a person's approval") in problems

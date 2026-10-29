@@ -742,6 +742,33 @@ class FlowProblem(BaseModel):
     field: str | None = Field(default=None, description="e.g. 'inputs.topic'")
 
 
+def step_location(path: list[int | str]) -> str:
+    """[1, 'then', 0] -> 'steps[1].then[0]', as the flow file nests it."""
+    parts, key = [], "steps"
+    for part in path:
+        if isinstance(part, str):
+            key = part
+        else:
+            parts.append(f"{key}[{part}]")
+            key = "steps"
+    return ".".join(parts)
+
+
+def problems_text(problems: list[FlowProblem]) -> str:
+    """The problems as lines of text: what the builder agent gets from
+    check_flow_draft and what the chat's button sends it."""
+    if not problems:
+        return "No problems found."
+    errors = sum(p.severity == "error" for p in problems)
+    lines = [f"{errors} error(s), {len(problems) - errors} warning(s):"]
+    for problem in problems:
+        where = [f"step `{problem.step_id}`" if problem.step_id else "", step_location(problem.step_path),
+                 problem.field or ""]
+        place = ", ".join(w for w in where if w)
+        lines.append(f"- {problem.severity}" + (f" ({place})" if place else "") + f": {problem.message}")
+    return "\n".join(lines)
+
+
 class FlowCheckRequest(BaseModel):
     text: str = Field(..., description="Complete flow file (may be unsaved)")
     flow_id: str | None = None
@@ -749,6 +776,12 @@ class FlowCheckRequest(BaseModel):
         default=None,
         description="Run inputs; when given, referenced flow inputs must be present",
     )
+    whole: bool = Field(
+        default=False,
+        description="Also YAML and schema errors (the editor shows those itself) and "
+        "a 'new_tasks' list counts as existing tasks",
+    )
+    new_tasks: list[str] = Field(default_factory=list, description="Task ids a draft brings along")
 
 
 class FlowCheckResponse(BaseModel):

@@ -9,6 +9,7 @@ from nicegui import Client, ui
 
 from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
 from visual_agent_forge.frontend.components.chat_ui.file_staging import FileStaging
+from visual_agent_forge.schemas.flows import problems_text
 from visual_agent_forge.schemas.models import is_cloud_model
 from visual_agent_forge.frontend.components.render_message_step import render_message_step
 from visual_agent_forge.frontend.components.definition_text import extract_definitions, name_of, take_over_label
@@ -44,6 +45,12 @@ FEED_HEIGHT = "h-[calc(100vh-200px)]"
 # Seconds between two draws of a streaming job (a chunk arrives far more often)
 STREAM_DRAW_INTERVAL = 0.2
 
+
+
+# What the "send the problems" button writes for the user; it stays in the
+# chat as their message
+PROBLEMS_PROMPT = ("The flow check finds these problems in the flow of your last answer:\n\n"
+                   "```text\n{problems}\n```\n\nFix them and answer with the complete flow again.")
 
 class ChatUI:
     """NiceGUI Execution Feed component for interacting with the Visual Agent Forge backend."""
@@ -251,6 +258,28 @@ class ChatUI:
             bus.emit("open_inspector", {"mode": "task_config", "task_id": definition_slug(name_of(text)), "content": text})
         else:
             bus.emit("open_inspector", {"mode": "agent_config", "agent_id": definition_slug(name_of(text)), "content": text})
+
+    async def _offer_flow_check(self, row: ui.row, flow_text: str, new_tasks: list[str]) -> None:
+        """Checks the flow of the newest answer; with errors, a button sends
+        them to the agent as a message of the user (visible in the chat)."""
+        problems, err = await self.api_client.flows.check(flow_text, whole=True, new_tasks=new_tasks)
+        errors = [p for p in problems or [] if p.severity == "error"]
+        if err or not errors or not row._is_safe_to_interact():
+            return
+        report = problems_text(problems or [])
+        with row:
+            ui.label(f"The check finds {len(errors)} error(s)").classes("text-xs text-red-700") \
+                .tooltip(report)
+            ui.button("Send the problems to the agent", icon="build",
+                      on_click=lambda: self._send_problems(report)) \
+                .props("dense flat no-caps color=negative").tooltip(report)
+
+    async def _send_problems(self, report: str) -> None:
+        active = self.job_store.get_active_job_for_session(self.session_id)
+        if not self.input_field or (active is not None and active.status == "running"):
+            return
+        self.input_field.set_value(PROBLEMS_PROMPT.format(problems=report))
+        await self.submit_prompt()
 
     def _emit_edit_agent(self) -> None:
         self._emit_inspector_event(mode="agent_config")
@@ -466,6 +495,8 @@ class ChatUI:
         with self.chat_container:
             self.chat_container.clear()
 
+            # The newest answer's flow gets checked (older ones were replaced)
+            newest = next((m for m in reversed(self.messages) if m.get("role") != "user"), None)
             # Render DB history (past turns, and running ones of other processes)
             for msg in self.messages:
                 role = msg.get("role")
@@ -484,7 +515,8 @@ class ChatUI:
                                 "text-[10px] font-bold text-slate-400 tracking-wider font-mono"
                             )
                             ui.markdown(msg.get("content", "")).classes(
-                                "text-sm text-slate-800 break-words whitespace-pre-wrap"
+                                "text-sm text-slate-800 break-words whitespace-pre-wrap "
+                                "[&_pre]:whitespace-pre-wrap [&_pre]:break-words"
                             )
                 else:
                     telemetry = msg.get("telemetry") or {}
@@ -551,6 +583,12 @@ class ChatUI:
                                         label, icon="east",
                                         on_click=lambda k=kind, t=text: self._take_definition(k, t),
                                     ).props("dense flat no-caps color=primary").classes("self-end").tooltip(tip)
+                                flows = [text for kind, text in found if kind == "flow"]
+                                if flows and msg is newest and status == "completed" and not job_is_live:
+                                    tasks = [definition_slug(name_of(t)) for k, t in found if k == "task"]
+                                    with ui.row().classes("self-end items-center gap-2") as row:
+                                        ui.timer(0.01, lambda r=row, f=flows[0], t=tasks: self._offer_flow_check(r, f, t),
+                                                 once=True)
 
                         # Documents the turn created: shown in the inspector on click
                         render_document_chips(find_documents([turn_sequence, content]))

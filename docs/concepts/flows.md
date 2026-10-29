@@ -138,6 +138,18 @@ has steps, your message takes the flow as the editor shows it along
 its answer puts the flow into the open editor, unsaved: the blocks show it
 at once, *Revert* undoes it.
 
+**The builder checks its own flows:** before it answers, `vaf_builder`
+checks its draft with the tool `check_flow_draft`, the same check as the
+editor's (plus YAML and schema errors), fixes what it reports and checks
+again, at most three times (its skill `flow_authoring` says how; the calls
+are in its steps). A task file its answer brings along counts as existing.
+When the same problems come back twice, the tool tells it to stop and name
+them. The check names the closest known agent, task, tool, argument or
+step for an unknown one (*Did you mean 'split_text'?*), in the editor too.
+If the newest answer's flow still has errors, *Send the problems to the
+agent* under it sends them as your message (in the chat, as text you can
+read), and the agent fixes them.
+
 **A big job in small steps:** a local model does better with several
 small, focused steps than with one long prompt. The template flow
 *Arbeitszeugnis prüfen* shows the pattern: four agent steps check one

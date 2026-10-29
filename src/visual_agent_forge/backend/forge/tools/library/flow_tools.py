@@ -3,7 +3,8 @@ Visual Agent Forge - Flow Tools
 ===============================
 Lets an agent (e.g. Rufus) hand a job to a flow of the project: see which
 flows there are and what they need (list_flows), start one (start_flow,
-with the user's approval) and read a run's state (get_flow_run).
+with the user's approval) and read a run's state (get_flow_run); and lets
+the builder check a flow it drafts before it answers (check_flow_draft).
 
 - A run is started, not awaited: flows have reviews that wait for the
   user, and their agent steps need the model the caller is using. The run
@@ -22,6 +23,7 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 import asyncio
+import re
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -167,3 +169,48 @@ def get_flow_run(
     except Exception:
         name = run.flow_id  # the flow file was renamed or deleted since
     return flow_report.describe(run, name)
+
+
+# A fenced block around the draft (the answer's format) is taken off
+_FENCE = re.compile(r"^\s*(`{3,}|~{3,})[^\n]*\n(.*)\n\1\s*$", re.DOTALL)
+# The last report per chat session: the same problems twice mean the agent
+# is going round in circles, and the tool says so (small models rarely notice)
+_last_report: dict[str, str] = {}
+SAME_AGAIN = ("These are the same problems as at your last check. Do not check again: answer with the "
+              "flow as it is and name these problems in your explanation, so the user can decide.")
+
+
+@ollama_tool(
+    category=ToolCategory.AGENT,
+    in_flows=False,
+    flow_note="It helps an agent write a flow; every flow is checked before it runs.",
+    read_only=True,
+    description=(
+        "Checks a flow file you drafted, as the Flows editor would, before you give it to the user: "
+        "YAML and schema errors, unknown agents, tasks, tools and arguments (with the closest known "
+        "name), unmapped task variables, references to steps that are not available. Pass the complete "
+        "file. Fix the errors and check again; warnings are hints."
+    ),
+)
+def check_flow_draft(
+    _project: ProjectContext,
+    _session_id: str,
+    flow_text: Annotated[str, Field(description="The complete flow file: frontmatter between --- lines and the body")],
+    new_tasks: Annotated[str, Field(
+        description="Ids of the tasks your answer brings as new task files, comma-separated; they count as existing"
+    )] = "",
+) -> str:
+    from visual_agent_forge.backend.services.flows.flow_check_service import check_text
+    from visual_agent_forge.schemas.flows import problems_text
+
+    fenced = _FENCE.match(flow_text)
+    text = fenced.group(2) if fenced else flow_text
+    tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}
+    report = problems_text(check_text(text, _project, "draft", tasks))
+    if report == "No problems found.":
+        _last_report.pop(_session_id, None)
+        return report
+    if _last_report.get(_session_id) == report:
+        return f"{report}\n\n{SAME_AGAIN}"
+    _last_report[_session_id] = report
+    return report

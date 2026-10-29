@@ -31,7 +31,7 @@ from visual_agent_forge.backend.services.flows.flow_loader_service import (
 )
 from pydantic import ValidationError
 
-from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
+from visual_agent_forge.backend.services.flows.flow_check_service import check_flow, check_text
 from visual_agent_forge.backend.services.flows.flow_run_manager import (
     FlowCheckFailed,
     FlowInputInvalid,
@@ -118,6 +118,9 @@ async def list_flows(project: CurrentProject) -> list[FlowInfo]:
 async def check_flow_text(req: FlowCheckRequest, project: CurrentProject) -> FlowCheckResponse:
     """Checks flow file content (e.g. unsaved editor content) for variable
     mapping problems. With `inputs`, referenced flow inputs must be present."""
+    if req.whole:
+        problems = await asyncio.to_thread(check_text, req.text, project, req.flow_id or "flow", set(req.new_tasks))
+        return FlowCheckResponse(problems=problems)
     loader = manager.executor.flow_loader
     try:
         config = await asyncio.to_thread(loader.load_flow_from_text, req.text, req.flow_id or "flow")

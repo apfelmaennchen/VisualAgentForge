@@ -40,6 +40,12 @@ Newest first. Details are in the pages above and in the git log.
   `vaf_knowledge_analyzer` (were `default_agent`, `default_slim`, …). A
   project made before keeps its files; flows and skills there still name
   the old ids. `rufus` and the agents of the example packs keep their names.
+- **The builder corrects its own flows:** `vaf_builder` checks a flow draft
+  with the new tool `check_flow_draft` before it answers and fixes the
+  errors (at most three rounds; the same problems twice: it stops and names
+  them). The flow check names the closest known name for an unknown agent,
+  task, tool, argument or step. Under an answer whose flow still has errors,
+  *Send the problems to the agent* sends them as your message.
 
 **2026-10-28**
 - **Block editor for flows** (*Edit › Blocks*, after Apple's Automator):

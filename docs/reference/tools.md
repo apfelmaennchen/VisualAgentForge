@@ -1,6 +1,6 @@
 # Tool reference
 
-**All 50 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 51 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
@@ -10,7 +10,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
-- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent), [`list_flows`](#list_flows), [`start_flow`](#start_flow), [`get_flow_run`](#get_flow_run)
+- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent), [`list_flows`](#list_flows), [`start_flow`](#start_flow), [`get_flow_run`](#get_flow_run), [`check_flow_draft`](#check_flow_draft)
 
 ## Mail
 
@@ -615,3 +615,14 @@ The state of a flow run started with start_flow: running, waiting for the user's
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `execution_id` | text | yes |  | The execution_id start_flow returned |
+
+### `check_flow_draft`
+
+Checks a flow file you drafted, as the Flows editor would, before you give it to the user: YAML and schema errors, unknown agents, tasks, tools and arguments (with the closest known name), unmapped task variables, references to steps that are not available. Pass the complete file. Fix the errors and check again; warnings are hints.
+
+**Flows:** not in a tool step. It helps an agent write a flow; every flow is checked before it runs. · **Read-only:** usable in watch triggers
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `flow_text` | text | yes |  | The complete flow file: frontmatter between --- lines and the body |
+| `new_tasks` | text |  | `` | Ids of the tasks your answer brings as new task files, comma-separated; they count as existing |

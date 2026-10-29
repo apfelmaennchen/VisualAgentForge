@@ -1320,6 +1320,22 @@ review names sentences that still have another grade than the target
       document question to `vaf_knowledge_analyzer` (delegate skills), the
       session summary works; the example flow *Review* runs.
 
+## 37. The builder corrects its own flows (2026-10-29; not tested yet)
+
+- [ ] Real Ollama, *Flows › Edit › Builder*: ask for a flow with a tool and
+      an agent step; its steps show `check_flow_draft`, errors fixed before
+      the answer; the answer's flow has no errors in the editor. How many
+      rounds, how many seconds more, with which model?
+- [ ] Ask for a flow with a new task: the check does not report the task as
+      missing (`new_tasks`), the answer has the task file too.
+- [ ] Ask for something VAF cannot do (a tool it does not have): it stops
+      after the same problems twice and names them instead of looping.
+- [ ] An answer whose flow still has errors: *The check finds N error(s)*
+      and *Send the problems to the agent* under it; the message is in the
+      chat, the next answer fixes them. Only under the newest answer.
+- [ ] In the editor, a typo in a tool or task name: the problem names the
+      right one (*Did you mean …*).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
