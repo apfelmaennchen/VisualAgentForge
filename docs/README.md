@@ -44,7 +44,9 @@ Newest first. Details are in the pages above and in the git log.
   from what comes before it (also when its task, tool, flow or script is
   chosen in the block; a new script gets its own function). A task in a
   sub-folder is now set by its id in both editors (it was written with
-  its folder and not found). The card editor stays (*Cards*); both edit
+  its folder and not found). Blocks move with the mouse; the library has
+  steps and tools (a task is chosen with its agent); a new flow starts
+  without steps and opens in the inspector too. The card editor stays (*Cards*); both edit
   the same file.
 - **Run record:** every flow run gets a Markdown document of what happened
   (inputs, each step with what went in and came out, agent instructions,

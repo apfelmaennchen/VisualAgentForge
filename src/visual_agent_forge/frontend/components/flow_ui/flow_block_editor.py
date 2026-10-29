@@ -18,6 +18,7 @@ from it.
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 from nicegui import ui
@@ -32,6 +33,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import (
     TYPE_COLOR,
     Action,
     library,
+    move_target,
     prefill,
     rewire,
     scope_for,
@@ -72,6 +74,7 @@ class BlockEditor(FlowEditor):
         self._target: tuple[StepPath, int] | None = None
         self._query = ""
         self._details: set[str] = set()  # step ids whose details are open
+        self._dragging: StepPath | None = None  # the block being dragged
 
     # --- layout --------------------------------------------------------------
 
@@ -93,7 +96,7 @@ class BlockEditor(FlowEditor):
 
     @ui.refreshable
     def _library_view(self) -> None:
-        for group, actions in library(self.tools, self.tasks, self._query, self.task_labels):
+        for group, actions in library(self.tools, self._query):
             ui.label(group).classes("text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2 mb-1")
             for action in actions:
                 color = TYPE_COLOR.get(action.step_type, "slate")
@@ -151,9 +154,19 @@ class BlockEditor(FlowEditor):
         """The joint between two blocks: a click makes it the place where
         the next action goes (blue)."""
         target = self._is_target(parent, index)
-        with ui.row().classes("w-full items-center gap-2 cursor-pointer group h-4 pl-4").on(
+        with ui.row().classes("w-full items-center gap-2 cursor-pointer group h-4 pl-4 rounded").on(
             "click", lambda _, p=parent, i=index: self._set_target(p, i)
-        ).props(f'data-gap="{"-".join(str(x) for x in (*parent, index))}"'):
+        ).props(f'data-gap="{"-".join(str(x) for x in (*parent, index))}"').on(
+            # A dragged block can be dropped here: dragover/enter/leave stay in the browser
+            "dragover", js_handler="(e) => e.preventDefault()"
+        ).on(
+            "dragenter", js_handler="(e) => { e.currentTarget.style.background = '#7dd3fc'; }"
+        ).on(
+            "dragleave", js_handler="(e) => { e.currentTarget.style.background = ''; }"
+        ).on(
+            "drop", lambda _, p=parent, i=index: self._drop(p, i),
+            js_handler="(e) => { e.preventDefault(); e.currentTarget.style.background = ''; emit(); }",
+        ):
             if target:
                 ui.element("div").classes("flex-1 rounded bg-sky-500 h-[3px]")
             else:
@@ -176,7 +189,13 @@ class BlockEditor(FlowEditor):
         with ui.column().classes("w-full gap-0 rounded-lg bg-white border border-slate-200 shadow-sm overflow-hidden"):
             # Title bar, as an Automator action
             with ui.row().classes(f"w-full items-center gap-2 no-wrap px-2 py-1 bg-{color}-50 "
-                                  f"border-b border-{color}-100"):
+                                  f"border-b border-{color}-100 cursor-grab").props('draggable="true"').on(
+                "dragstart", lambda _, p=path: self._start_drag(p),
+                js_handler="(e) => { e.dataTransfer.setData('text/plain', 'block'); "
+                           "e.dataTransfer.effectAllowed = 'move'; emit(); }",
+            ).on("dragend", lambda _: setattr(self, "_dragging", None)):
+                ui.icon("drag_indicator").classes("text-sm text-slate-400 flex-none").tooltip(
+                    "Drag the block to another place (between two blocks, into a repeat or an If)")
                 ui.icon(TYPE_ICON.get(step_type, "help_outline")).classes(
                     f"text-sm text-white bg-{color}-500 rounded p-[3px] flex-none")
                 ui.label(str(step.get("name") or TITLES.get(step_type, step_type or "Step"))).classes(
@@ -202,7 +221,10 @@ class BlockEditor(FlowEditor):
             for marker, steps in nested:
                 label = BRANCH_LABEL.get(marker) if marker else None
                 if label:
-                    ui.label(label).classes(f"ml-4 mt-1 text-[11px] font-semibold text-{color}-700")
+                    # Same look as the end cap: Then, Else, End if read as one structure
+                    ui.label(label).classes(
+                        f"ml-4 mt-1 w-28 text-[11px] font-semibold text-{color}-800 bg-{color}-100 "
+                        "rounded-t-lg rounded-br-lg px-2 py-[2px]")
                 with ui.column().classes(f"ml-4 gap-0 border-l-4 border-{color}-300 pl-3 w-[calc(100%-1rem)]"):
                     self._render_step_list(steps if isinstance(steps, list) else [], child_path(path, marker))
             ui.label(END_LABEL.get(step_type, "End")).classes(
@@ -245,6 +267,28 @@ class BlockEditor(FlowEditor):
                     ui.label("one result per item").classes("text-[10px] text-slate-400 pl-6")
                 elif step_type == "condition":
                     ui.label("of the branch that ran").classes("text-[10px] text-slate-400 pl-6")
+
+    def _start_drag(self, path: StepPath) -> None:
+        self._dragging = path
+
+    def _drop(self, parent: StepPath, index: int) -> None:
+        """The dragged block, taken out and put in where it was dropped."""
+        source, self._dragging = self._dragging, None
+        if source is None or not self._can_edit():
+            return
+        target = move_target(source, parent, index)
+        if target is None:
+            return
+        block = copy.deepcopy(self.doc.get(doc_path(source)))
+        if not isinstance(block, dict):
+            return
+        self.doc.remove(list_path(source), source[-1])
+        new_parent, new_index = target
+        if not isinstance(self.doc.get(list_path(new_parent + (new_index,))), list):
+            self.doc.set(list_path(new_parent + (new_index,)), [])
+        self.doc.insert(list_path(new_parent + (new_index,)), new_index, block)
+        self._target = None
+        self._changed(structural=True)
 
     def _block_menu(self, path: StepPath, siblings: int, step_id: str) -> None:
         with ui.button(icon="more_horiz").props("flat round dense size=xs color=grey-7"):

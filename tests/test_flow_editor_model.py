@@ -75,9 +75,10 @@ def test_new_step_ids_are_unique():
     assert ids[-2:] == ["script_step_1", "script_step_2"]
 
 
-def test_new_flow_template_is_valid():
+def test_new_flow_template_is_valid_and_empty():
     doc = FrontmatterDocument(new_flow_text("My Flow"))
     assert validate_flow(doc, "my_flow").count == 0
+    assert doc.get(["steps"]) == []  # no example step naming a task the project may lack
 
 
 def test_new_script_step_uses_first_inline_function():

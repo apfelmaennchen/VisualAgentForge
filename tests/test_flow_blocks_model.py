@@ -52,19 +52,19 @@ def test_a_condition_shows_its_references_as_pills_in_the_code():
     assert [p.kind for p in segments("satzende == 1", scope, bare=True)] == ["text"]
 
 
-def test_the_library_offers_steps_tasks_and_flow_tools():
+def test_the_library_offers_steps_and_flow_tools_not_tasks():
     tools = {"split_text": SimpleNamespace(summary="Splits a text", category_label="Documents and files", in_flows=True),
              "load_skill_profile": SimpleNamespace(summary="Loads a skill", category_label="Agent helpers",
                                                    in_flows=False)}
-    groups = dict(library(tools, ["zeugnis_satz_bewerten"]))
-    # The tools are their own entries, by area: no generic 'Use a tool'
+    groups = dict(library(tools))
+    # The tools are their own entries, by area: no generic 'Use a tool'; a task goes with its agent
     assert [a.label for a in groups["Steps"]][:2] == ["Ask an agent", "If"]
-    assert groups["Tasks"][0].preset == {"task_id": "zeugnis_satz_bewerten"}
+    assert "Tasks" not in groups
     assert groups["Tools · Documents and files"][0].preset == {"tool": "split_text"}
     assert not any("load_skill_profile" == a.label for actions in groups.values() for a in actions)
     # Search over name, description and group
-    assert [a.label for _, actions in library(tools, [], "split") for a in actions] == ["split_text"]
-    assert [a.label for _, actions in library(tools, [], "repeat list") for a in actions] == ["Repeat with each"]
+    assert [a.label for _, actions in library(tools, "split") for a in actions] == ["split_text"]
+    assert [a.label for _, actions in library(tools, "repeat list") for a in actions] == ["Repeat with each"]
 
 
 def test_an_action_from_the_library_goes_to_the_blue_line(monkeypatch):
@@ -225,11 +225,21 @@ def test_in_a_repeat_agent_task_and_script_take_the_item(monkeypatch):
     assert "def script_step_2(satz):" in editor.doc.body
 
 
-def test_a_task_in_a_sub_folder_is_set_by_its_id():
-    groups = dict(library({}, ["zeugnis_satz_bewerten"], "", {"zeugnis_satz_bewerten": "arbeitszeugnis › zeugnis_satz_bewerten"}))
-    action = groups["Tasks"][0]
-    assert action.label == "arbeitszeugnis › zeugnis_satz_bewerten"
-    assert action.preset == {"task_id": "zeugnis_satz_bewerten"}
+def test_a_dragged_block_lands_where_it_was_dropped():
+    from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import move_target
+
+    # Down in the same list: the gap counts after taking it out; its own place is no move
+    assert move_target((0,), (), 3) == ((), 2)
+    assert move_target((2,), (), 0) == ((), 0)
+    assert move_target((1,), (), 1) is None and move_target((1,), (), 2) is None
+    # Into a repeat that comes after it: the repeat moved up by one
+    assert move_target((0,), (2,), 0) == ((1,), 0)
+    assert move_target((0,), (2, "then"), 1) == ((1, "then"), 1)
+    # Out of a repeat to the top, into a branch before it
+    assert move_target((2, 0), (), 1) == ((), 1)
+    assert move_target((3,), (1, "else"), 0) == ((1, "else"), 0)
+    # Never into itself
+    assert move_target((2,), (2,), 0) is None and move_target((2,), (2, 0, "then"), 0) is None
 
 
 def test_a_cancelled_choice_adds_no_block(monkeypatch):
@@ -267,3 +277,29 @@ def test_tools_are_grouped_by_area_with_their_summary():
     assert tool_groups(tools) == [("Mail", [("imap_read_emails", "Reads mails")]),
                                   ("Documents and files", [("split_text", "Splits a text")])]
     assert tool_groups(tools, "mails") == [("Mail", [("imap_read_emails", "Reads mails")])]
+
+
+def test_dropping_a_block_moves_it_in_the_file():
+    from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
+    from visual_agent_forge.schemas.flows import FlowInfo
+
+    flow = FlowInfo.model_validate({"id": "f", "name": "F", "file_name": "f.md", "file_path": "flows/f.md",
+                                    "config": {"id": "f", "name": "F", "steps": []}})
+    editor = BlockEditor(api_client=None, flow=flow)
+    editor.doc.set_text("---\nname: F\nsteps:\n  - id: a\n    type: tool\n    tool: x  # keep me\n"
+                        "  - id: b\n    type: tool\n    tool: y\n"
+                        "  - id: c\n    type: loop\n    over: '[1]'\n    steps: []\n---\n")
+    ids = lambda: [s["id"] for s in editor.doc.get(["steps"])]
+    # a into the repeat (which moves up once a is out)
+    editor._start_drag((0,))
+    editor._drop((2,), 0)
+    assert ids() == ["b", "c"] and editor.doc.get(["steps", 1, "steps", 0, "id"]) == "a"
+    assert "# keep me" in editor.doc.text  # the file's comments come along
+    # and back out, to the top
+    editor._start_drag((1, 0))
+    editor._drop((), 0)
+    assert ids() == ["a", "b", "c"] and editor.doc.get(["steps", 2, "steps"]) == []
+    # A repeat into its own steps: nothing happens
+    editor._start_drag((2,))
+    editor._drop((2,), 0)
+    assert ids() == ["a", "b", "c"]

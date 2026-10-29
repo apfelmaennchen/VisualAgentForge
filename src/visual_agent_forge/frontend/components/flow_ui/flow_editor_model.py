@@ -501,18 +501,15 @@ def slugify(name: str) -> str:
 
 
 def new_flow_text(name: str) -> str:
+    """A new flow without steps: they come from the editor's library (an
+    example step would name a task the project may not have, and start the
+    flow with an error)."""
     return (
         "---\n"
         f"name: {name}\n"
         "description: \n"
         "session_history: false\n"
-        "steps:\n"
-        "  - id: first_step\n"
-        "    type: agent\n"
-        "    agent_id: default_agent\n"
-        "    task_id: websearch_task\n"
-        "    inputs:\n"
-        '      topic: "{{ inputs.topic }}"\n'
+        "steps: []\n"
         "---\n\n"
         f"# {name}\n\n"
         "Describe what this flow does. Inline ```python blocks define script steps.\n"

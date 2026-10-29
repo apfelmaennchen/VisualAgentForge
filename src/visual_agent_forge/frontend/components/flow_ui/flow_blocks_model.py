@@ -7,8 +7,8 @@ What the block editor shows, without NiceGUI (tested on its own):
   and its settings as labelled rows, as in Automator;
 - references in a value as pills with a readable name instead of
   {{ steps.zuordnung.saetze }}: "Zuordnung › saetze";
-- the action library: control steps, the project's tasks and the tools a
-  flow may call, grouped and searchable;
+- the action library: the steps and the tools a flow may call, grouped
+  and searchable (a task is chosen with its agent);
 - what a new step gets as its inputs: the previous step's result (or the
   loop's item), fields of the same name, else a flow input.
 
@@ -63,7 +63,8 @@ SENTENCES = {
 }
 # Where a container step's nested list ends, and what its 'else' is called
 END_LABEL = {"loop": "End of repeat", "condition": "End if"}
-BRANCH_LABEL = {"then": None, "else": "Otherwise"}
+# Both branches of an If marked the same way, in its colour
+BRANCH_LABEL = {"then": "Then", "else": "Else"}
 
 _SLOT = re.compile(r"\{(\w+)\}")
 _TEMPLATE = re.compile(r"\{\{\s*(.*?)\s*\}\}", re.DOTALL)
@@ -250,15 +251,12 @@ def tool_groups(tools: dict[str, Any], query: str = "") -> list[tuple[str, list[
     return list(groups.items())
 
 
-def library(tools: dict[str, Any], tasks: list[str], query: str = "",
-            task_labels: dict[str, str] | None = None) -> list[tuple[str, list[Action]]]:
+def library(tools: dict[str, Any], query: str = "") -> list[tuple[str, list[Action]]]:
     """The actions by group, filtered by `query` (words in name or
-    description). Tools that only help a model are left out. A task is
-    shown by its label ('folder › id') and set by its id."""
-    labels = task_labels or {}
+    description): the steps, and the tools a flow may call by area (they
+    are given by VAF). A task is not an action of its own: it is what an
+    agent does, chosen with the agent."""
     actions = list(CONTROL)
-    actions += [Action(labels.get(task, task), "Task: ask an agent to do it", "agent", "Tasks",
-                       preset={"task_id": task}) for task in tasks]
     for label, entries in tool_groups(tools):
         actions += [Action(name, summary, "tool", f"Tools · {label}", preset={"tool": name})
                     for name, summary in entries]
@@ -398,3 +396,26 @@ def script_params(body: str, name: str) -> list[str]:
             required += [a.arg for a, d in zip(node.args.kwonlyargs, node.args.kw_defaults) if d is None]
             return required
     return []
+
+
+# --- moving a block ------------------------------------------------------------------
+
+
+def move_target(source: tuple[int | str, ...], parent: tuple[int | str, ...],
+                index: int) -> tuple[tuple[int | str, ...], int] | None:
+    """Where a block dragged from `source` lands when dropped at `index` of
+    the list under `parent`, counted after it was taken out (its own list
+    and the lists after it shift by one). None: into itself or onto its
+    own place."""
+    if parent[: len(source)] == source:
+        return None  # a repeat or an If into its own steps
+    source_list, source_index = source[:-1], int(source[-1])
+    depth = len(source_list)
+    if parent == source_list:
+        if index in (source_index, source_index + 1):
+            return None
+        return parent, index - 1 if index > source_index else index
+    if parent[:depth] == source_list and len(parent) > depth and isinstance(parent[depth], int) \
+            and parent[depth] > source_index:
+        parent = (*parent[:depth], parent[depth] - 1, *parent[depth + 1:])
+    return parent, index

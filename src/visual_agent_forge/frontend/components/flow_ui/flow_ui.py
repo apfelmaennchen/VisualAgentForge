@@ -203,6 +203,7 @@ class FlowUI:
             self.mode_toggle.set_value("edit")
         await self._open_editor()
         self._apply_mode()
+        self._open_flow_inspector()
         if self.editor:
             self.editor.apply_text_now(text)
             ui.notify(f"flows/{slug}.md from the chat: not saved yet. Check it, then Save (or Revert).",
@@ -1033,6 +1034,8 @@ class FlowUI:
         self.mode_toggle.set_value("edit")
         await self._open_editor()
         self._apply_mode()
+        # The new file in the inspector too: what the blocks build is visible as text
+        self._open_flow_inspector()
 
     async def _on_run_changed(self, e: Any) -> None:
         if self._run_select_guard:
