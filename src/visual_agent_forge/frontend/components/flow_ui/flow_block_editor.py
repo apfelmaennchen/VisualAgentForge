@@ -75,6 +75,8 @@ class BlockEditor(FlowEditor):
         self._query = ""
         self._details: set[str] = set()  # step ids whose details are open
         self._dragging: StepPath | None = None  # the block being dragged
+        self._inputs_open = False  # the input block's editor shown
+        self._in_input_block = False  # the flow inputs render there, not in the header
 
     # --- layout --------------------------------------------------------------
 
@@ -121,7 +123,7 @@ class BlockEditor(FlowEditor):
         self._code_editors = {}
         self._fields = {}
         with self.cards_box:
-            with ui.expansion("Flow: name, description, inputs, result, triggers", icon="tune").classes(
+            with ui.expansion("Flow: name, description, result, triggers", icon="tune").classes(
                 "w-full bg-white border border-slate-200 rounded-lg text-xs mb-2"
             ).props("dense"):
                 self._render_header()
@@ -131,9 +133,69 @@ class BlockEditor(FlowEditor):
                                        ("item of a repeat", "bg-amber-100 text-amber-800"),
                                        ("fixed value", "bg-slate-100 text-slate-700")):
                     ui.label(label).classes(f"{PILL} {classes}")
+            self._input_block()
             steps = self.doc.get(["steps"]) or []
             self._render_step_list(steps if isinstance(steps, list) else [], ())
         self._show_errors()
+
+    def _render_flow_inputs(self) -> None:
+        """The flow's inputs have a block of their own, the first one."""
+        if self._in_input_block:
+            super()._render_flow_inputs()
+
+    def _input_block(self) -> None:
+        """The first block, as Automator's "Get input": what a run asks for,
+        and as OUT the green pills later blocks take."""
+        fields = [f for f in self.doc.get(["inputs"]) or [] if isinstance(f, dict) and f.get("name")]
+        missing = undeclared_input_refs(self.doc.get(["steps"]), self.doc.get(["inputs"]))
+        with ui.column().classes("w-full gap-0 rounded-lg bg-white border border-slate-200 shadow-sm overflow-hidden"):
+            with ui.row().classes("w-full items-center gap-2 no-wrap px-2 py-1 bg-emerald-50 "
+                                  "border-b border-emerald-100"):
+                ui.icon("input").classes("text-sm text-white bg-emerald-500 rounded p-[3px] flex-none")
+                ui.label("Flow input").classes("text-xs font-semibold text-slate-800 truncate flex-1")
+                ui.button(icon="edit", on_click=self._toggle_inputs).props(
+                    f"flat round dense size=xs color={'primary' if self._inputs_open else 'grey-7'}"
+                ).tooltip("Hide the inputs' settings" if self._inputs_open
+                          else "Edit the inputs: name, type, default, add one")
+            with ui.row().classes("w-full gap-0 no-wrap items-stretch"):
+                with ui.column().classes("flex-1 min-w-0 gap-1 px-2 py-2"):
+                    ui.label("ASKED AT THE START").classes("text-[10px] font-bold tracking-wider text-slate-400")
+                    if not fields:
+                        ui.label("nothing: a run starts without a form").classes("text-[11px] text-slate-400")
+                    for spec in fields:
+                        details = str(spec.get("type") or "text")
+                        if spec.get("default") not in (None, ""):
+                            details += f" · default {spec['default']}"
+                        if spec.get("required") is False:
+                            details += " · optional"
+                        with ui.row().classes("items-center gap-2 no-wrap min-w-0"):
+                            ui.label(str(spec.get("label") or spec["name"])).classes(
+                                "text-[11px] text-slate-700 truncate")
+                            ui.label(details).classes("text-[10px] text-slate-400 truncate")
+                    if missing:
+                        with ui.row().classes("items-center gap-1"):
+                            ui.label("used but not declared: " + ", ".join(n for n, _ in missing)).classes(
+                                "text-[11px] text-amber-700")
+                            ui.button("declare", on_click=lambda m=missing: self._declare_inputs(m)).props(
+                                "flat dense size=xs no-caps color=primary")
+                with ui.column().classes("w-44 flex-none gap-1 px-2 py-2 border-l border-slate-100 bg-slate-50/60"):
+                    ui.label("OUT").classes("text-[10px] font-bold tracking-wider text-slate-400")
+                    for spec in fields:
+                        with ui.row().classes("items-center gap-1 no-wrap min-w-0"):
+                            ui.icon("arrow_right_alt").classes("text-base text-slate-400 flex-none")
+                            ui.label(str(spec["name"])).classes(f"{PILL} bg-emerald-100 text-emerald-800").tooltip(
+                                f"Later steps use it as {{{{ inputs.{spec['name']} }}}}")
+            if self._inputs_open:
+                with ui.column().classes("w-full gap-2 p-2 bg-slate-50 border-t border-slate-200"):
+                    self._in_input_block = True
+                    try:
+                        super()._render_flow_inputs()
+                    finally:
+                        self._in_input_block = False
+
+    def _toggle_inputs(self) -> None:
+        self._inputs_open = not self._inputs_open
+        self._rebuild_cards()
 
     # --- blocks --------------------------------------------------------------
 
@@ -291,16 +353,13 @@ class BlockEditor(FlowEditor):
         self._changed(structural=True)
 
     def _block_menu(self, path: StepPath, siblings: int, step_id: str) -> None:
-        with ui.button(icon="more_horiz").props("flat round dense size=xs color=grey-7"):
-            with ui.menu().props("dense"):
-                open_details = step_id in self._details
-                ui.menu_item("Hide details" if open_details else "Details (name, inputs, form, code …)",
-                             on_click=lambda: self._toggle_details(step_id))
-                if path[-1] > 0:
-                    ui.menu_item("Move up", on_click=lambda: self._move_step(path, -1))
-                if path[-1] < siblings - 1:
-                    ui.menu_item("Move down", on_click=lambda: self._move_step(path, 1))
-                ui.menu_item("Delete", on_click=lambda: self._delete_step(path)).classes("text-rose-600")
+        """Edit and delete, right in the title bar (moving is dragging)."""
+        open_details = step_id in self._details
+        ui.button(icon="edit", on_click=lambda: self._toggle_details(step_id)).props(
+            f"flat round dense size=xs color={'primary' if open_details else 'grey-7'}"
+        ).tooltip("Hide the details" if open_details else "Details: id, name, inputs, form, questions, code")
+        ui.button(icon="close", on_click=lambda: self._delete_step(path)).props(
+            "flat round dense size=xs color=grey-7").tooltip("Delete this block (Revert undoes unsaved changes)")
 
     def _toggle_details(self, step_id: str) -> None:
         self._details.symmetric_difference_update({step_id})

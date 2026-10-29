@@ -1283,6 +1283,9 @@ review names sentences that still have another grade than the target
 - [ ] Drag a block by its title bar: between two blocks, into a repeat, into
       an *If*'s branch, out again; the file view follows; a repeat cannot be
       dropped into itself.
+- [ ] The *Flow input* block: lists the inputs with type and default, its OUT
+      the green pills; ✎ edits them; a step using an undeclared input shows
+      *declare* there. ✎ and ✕ on a block open its details and delete it.
 - [ ] *New flow*: it opens empty in the editor and in the inspector, no
       error; the library has steps and tools, no tasks.
 - [ ] A block's tool: the list is grouped by area with a line per tool;

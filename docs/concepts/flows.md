@@ -107,9 +107,12 @@ changes come along:
   previous result whole (`{{ steps.a }}`, or the repeat's item), it takes
   the new block's instead; a field of the old one (`steps.a.parts`) and a
   condition's code stay, and a review, an *If* or a *Decide* in between
-  pass nothing on (their result is an answer, a branch, probabilities). *⋯* on a block moves or
-  deletes it and opens its details (id, display name, adding or removing
-  inputs, form, questions, code).
+  pass nothing on (their result is an answer, a branch, probabilities). The first block,
+  **Flow input**, shows what a run asks for at the start, and as OUT the
+  green pills later blocks take; ✎ there edits the inputs (name, type,
+  default, add one), and *declare* adds the ones steps use but the flow
+  does not declare. On every block, ✎ opens its details (id, display name,
+  adding or removing inputs, form, questions, code) and ✕ deletes it.
 - **Cards**: one card per step with every field.
 
 Or edit the `.md` file in any editor — it's the same file.

@@ -46,7 +46,8 @@ Newest first. Details are in the pages above and in the git log.
   sub-folder is now set by its id in both editors (it was written with
   its folder and not found). Blocks move with the mouse; the library has
   steps and tools (a task is chosen with its agent); a new flow starts
-  without steps and opens in the inspector too. The card editor stays (*Cards*); both edit
+  without steps and opens in the inspector too. A first block *Flow
+  input* shows and edits what a run asks for; ✎ and ✕ on each block. The card editor stays (*Cards*); both edit
   the same file.
 - **Run record:** every flow run gets a Markdown document of what happened
   (inputs, each step with what went in and came out, agent instructions,
