@@ -91,12 +91,15 @@ class BlockEditor(FlowEditor):
             with ui.column().classes(
                 "w-64 flex-none h-full gap-2 p-2 border border-slate-200 rounded-lg bg-white overflow-hidden"
             ):
-                ui.input(placeholder="Search actions", on_change=lambda e: self._search(e.value)).props(
-                    "dense outlined clearable").classes("w-full text-xs")
-                ui.label("Drag an action between two blocks, or click it to add it at the blue line.").classes(
-                    "text-[11px] text-slate-500")
-                with ui.column().classes("w-full flex-1 min-h-0 overflow-y-auto gap-0"):
-                    self._library_view()
+                self._render_library()
+
+    def _render_library(self) -> None:
+        ui.input(placeholder="Search actions", on_change=lambda e: self._search(e.value)).props(
+            "dense outlined clearable").classes("w-full text-xs")
+        ui.label("Drag an action between two blocks, or click it to add it at the blue line.").classes(
+            "text-[11px] text-slate-500")
+        with ui.column().classes("w-full flex-1 min-h-0 overflow-y-auto gap-0"):
+            self._library_view()
 
     @ui.refreshable
     def _library_view(self) -> None:
@@ -178,7 +181,7 @@ class BlockEditor(FlowEditor):
                             details += " · optional"
                         with ui.row().classes("w-full items-center gap-2 no-wrap min-w-0 overflow-hidden"):
                             ui.label(str(spec.get("label") or spec["name"])).classes(
-                                "text-[11px] text-slate-700 truncate")
+                                "text-[11px] text-slate-700 truncate flex-none max-w-[60%]")
                             ui.label(details).classes("text-[10px] text-slate-400 truncate")
                     if missing:
                         with ui.row().classes("items-center gap-1"):

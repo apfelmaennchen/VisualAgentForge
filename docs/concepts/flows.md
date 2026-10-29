@@ -130,6 +130,14 @@ check shows what is still wrong (an agent or task the project lacks, an
 unknown tool argument), and *Revert* goes back to the saved file. **→ Task
 inspector** next to it takes the task.
 
+**The builder beside the editor:** *Builder* in the edit bar opens the
+same assistant in the inspector, next to the open flow (its own chat per
+flow). Describe what the flow should do or what to change; once the flow
+has steps, your message takes the flow as the editor shows it along
+(unsaved changes too, only when it changed since). **→ Flow editor** under
+its answer puts the flow into the open editor, unsaved: the blocks show it
+at once, *Revert* undoes it.
+
 **A big job in small steps:** a local model does better with several
 small, focused steps than with one long prompt. The template flow
 *Arbeitszeugnis prüfen* shows the pattern: four agent steps check one

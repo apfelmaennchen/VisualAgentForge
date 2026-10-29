@@ -48,7 +48,9 @@ Newest first. Details are in the pages above and in the git log.
   steps and tools (a task is chosen with its agent); a new flow starts
   without steps and opens in the inspector too. A first block *Flow
   input* shows and edits what a run asks for; ✎ and ✕ on each block. The card editor stays (*Cards*); both edit
-  the same file.
+  the same file. *Builder* in the edit bar opens `vaf_builder` in the
+  inspector beside the flow: it sees the flow as it is in the editor and
+  puts its answer straight into the blocks (unsaved).
 - **Run record:** every flow run gets a Markdown document of what happened
   (inputs, each step with what went in and came out, agent instructions,
   tool calls with approvals, decisions with confidence, the person's

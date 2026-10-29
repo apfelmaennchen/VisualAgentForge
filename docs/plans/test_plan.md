@@ -1302,6 +1302,12 @@ review names sentences that still have another grade than the target
       the new block's; the message names it; with a review in between
       nothing is rewired.
 - [ ] Switch *Blocks | Cards* with unsaved changes: nothing is lost.
+- [ ] *Builder* (real Ollama): on an empty flow describe "split a text into
+      sentences and summarize each"; **→ Flow editor** puts it into the
+      blocks unsaved, the check passes or names what is missing. Then ask
+      for a change ("add a review at the end"): the answer starts from the
+      current flow (also after editing a block by hand), nothing else is
+      lost. Another flow opened: its own builder chat.
 - [ ] A long flow (30+ blocks): scrolling and editing still smooth?
 
 ## Worth writing down while testing

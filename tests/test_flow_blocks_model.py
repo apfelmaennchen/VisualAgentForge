@@ -310,3 +310,34 @@ def test_dropping_a_block_moves_it_in_the_file():
     editor._dragging_action = Action("If", "", "condition", "Steps")
     drop((2,), 0)
     assert editor.doc.get(["steps", 2, "steps", 0, "type"]) == "condition" and ids() == ["a", "b", "c"]
+
+
+def test_the_builder_sees_the_flow_as_the_blocks_show_it(monkeypatch):
+    """The builder panel sends the flow along when it changed since the last
+    message, and its answer goes into the open editor, unsaved."""
+    import asyncio
+
+    from nicegui import ui
+
+    from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
+    from visual_agent_forge.frontend.components.flow_ui.flow_ui import FlowUI
+    from visual_agent_forge.schemas.flows import FlowInfo
+
+    monkeypatch.setattr(ui, "notify", lambda *a, **k: None)
+    flow = FlowInfo.model_validate({"id": "f", "name": "F", "file_name": "f.md", "file_path": "flows/f.md",
+                                    "config": {"id": "f", "name": "F", "steps": []}})
+    view = FlowUI(api_client=None, run_store=None, job_store=object())
+    view.flow_id = "f"
+    view.editor = BlockEditor(api_client=None, flow=flow)
+    view.editor.doc.set_text("---\nname: F\nsteps: []\n---\n")
+    # An empty flow: nothing to send yet
+    assert asyncio.run(view._with_current_flow("Baue X")) == "Baue X"
+    view.editor.doc.set_text("---\nname: F\nsteps:\n  - id: a\n    type: tool\n    tool: split_text\n---\n")
+    sent = asyncio.run(view._with_current_flow("Und dann Y"))
+    assert sent.startswith("Und dann Y") and "flows/f.md" in sent and "tool: split_text" in sent
+    assert asyncio.run(view._with_current_flow("Noch Z")) == "Noch Z"  # unchanged: not again
+    # The answer goes into the blocks; the builder has seen it then
+    answer = "---\nname: F\nsteps:\n  - id: b\n    type: tool\n    tool: merge_texts\n---\n"
+    asyncio.run(view._take_from_builder(answer))
+    assert view.editor.doc.get(["steps", 0, "id"]) == "b" and view.editor.dirty
+    assert asyncio.run(view._with_current_flow("Passt")) == "Passt"

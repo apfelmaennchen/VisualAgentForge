@@ -64,6 +64,7 @@ class ChatUI:
         above_feed: Callable[[], None] | None = None,
         task_button: bool = True,
         fresh_runs: bool = False,
+        on_take_flow: Callable[[str], Any] | None = None,
     ):
         """`on_session_change` and `on_agent_change` are told the session and
         agent shown (e.g. to open them again next time). A detail view (e.g. Skills) passes `fixed=True`:
@@ -76,7 +77,9 @@ class ChatUI:
         `fresh_runs`: every message starts in an empty session (the history
         is cleared, attached files stay), so a test run of an agent always
         starts from the same point; `run_task(fresh=True)` does the same
-        for one task run."""
+        for one task run. `on_take_flow(text)` takes a flow file from an
+        answer instead of opening the Flows view (its own builder panel puts
+        it into the open editor); other files go to their inspectors."""
         self.api_client: BackendApiClient = api_client
         self.job_store: SessionJobStore = job_store
         self.app = app_instance
@@ -91,6 +94,7 @@ class ChatUI:
         self.above_feed = above_feed
         self.task_button = task_button  # 📋 task as prompt: the Workbench only
         self.fresh_runs = fresh_runs
+        self.on_take_flow = on_take_flow
 
         self.messages: list[dict[str, Any]] = []
 
@@ -234,8 +238,10 @@ class ChatUI:
 
         bus.emit("open_inspector", event_data)
 
-    def _take_definition(self, kind: str, text: str) -> None:
+    def _take_definition(self, kind: str, text: str) -> Any:
         """An agent, task, skill or flow file from an answer into its editor."""
+        if kind == "flow" and self.on_take_flow is not None:
+            return self.on_take_flow(text)
         if kind == "flow":
             # The Flows view opens it in Edit mode, unsaved
             bus.emit("switch_view", {"view": "flows", "draft": text})
