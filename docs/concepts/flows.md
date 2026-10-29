@@ -83,9 +83,11 @@ changes come along:
   branch. The **action library** on the right lists the steps, the
   project's tasks and the tools a flow may call, searchable; a click adds
   the action at the blue line (click between two blocks to move it).
-  *Ask an agent*, *Use a tool* and *Run another flow* first ask which task
-  (or *New task …*), tool or flow, so the block comes complete; cancelling
-  adds nothing.
+  Each tool is an entry of its own, grouped by area (Mail, Spreadsheets,
+  Documents …). *Ask an agent* and *Run another flow* first ask which task
+  (or *New task …*) or flow, so the block comes complete; cancelling adds
+  nothing. A click on a block's tool lists the tools by area with what
+  each does, searchable by name and description.
   **Inputs are filled in**, as Automator passes one action's result on: a
   flow input of the same name, a field of the same name of what comes
   before, then the result of the step before (first in a repeat: its

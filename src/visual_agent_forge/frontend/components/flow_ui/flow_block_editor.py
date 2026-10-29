@@ -36,6 +36,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import (
     rewire,
     scope_for,
     script_params,
+    tool_groups,
     segments,
     source_of,
 )
@@ -292,6 +293,9 @@ class BlockEditor(FlowEditor):
 
         pill = ui.label(str(value) if value else "choose …").classes(
             f"{PILL} bg-{color}-100 text-{color}-800 cursor-pointer" + ("" if value else " italic"))
+        if key == "tool":
+            self._tool_menu(pill, value, choose)
+            return
         with pill, ui.menu() as menu:
             with ui.column().classes("w-80 gap-1 p-2"):
                 search = ui.input(placeholder="Search").props("dense outlined clearable autofocus").classes(
@@ -309,6 +313,35 @@ class BlockEditor(FlowEditor):
                             ui.item(labels.get(option, option),
                                     on_click=lambda _, o=option: (menu.close(), choose(o))[1]).props(
                                 "dense clickable").classes("text-xs" + (" font-bold" if option == value else ""))
+
+                items()
+                search.on_value_change(lambda _: items.refresh())
+
+    def _tool_menu(self, pill: Any, value: Any, choose: Any) -> None:
+        """The tools by area, each with what it does, searchable: about fifty
+        names in one list are no choice."""
+        with pill, ui.menu() as menu:
+            with ui.column().classes("w-[420px] gap-1 p-2"):
+                search = ui.input(placeholder="Search tools: name or what it does").props(
+                    "dense outlined clearable autofocus").classes("w-full text-xs")
+
+                @ui.refreshable
+                def items() -> None:
+                    groups = tool_groups(self.tools, search.value or "")
+                    with ui.column().classes("w-full gap-0 max-h-96 overflow-y-auto"):
+                        if not groups:
+                            ui.label("Nothing found").classes("text-xs text-slate-400 p-1")
+                        for label, entries in groups:
+                            ui.label(label).classes(
+                                "text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2 px-1")
+                            for name, summary in entries:
+                                with ui.column().classes(
+                                    "w-full gap-0 px-2 py-1 rounded cursor-pointer hover:bg-sky-50"
+                                    + (" bg-sky-50" if name == value else "")
+                                ).on("click", lambda _, n=name: (menu.close(), choose(n))[1]):
+                                    ui.label(name).classes("text-xs font-semibold text-slate-800")
+                                    if summary:
+                                        ui.label(summary).classes("text-[11px] text-slate-500 leading-tight line-clamp-2")
 
                 items()
                 search.on_value_change(lambda _: items.refresh())
@@ -481,15 +514,12 @@ class BlockEditor(FlowEditor):
     # --- adding from the library ----------------------------------------------
 
     async def _pick(self, kind: str) -> str | None:
-        """Asks which task, tool or flow a new block uses, before it is added:
+        """Asks which task or flow a new block uses, before it is added:
         without one it has no inputs to fill in (and an agent step without a
         task is not valid). None: cancelled, nothing is added."""
         if kind == "tasks":
             options = {task: self.task_labels.get(task, task) for task in self.tasks}
             title = "Which task should the agent do?"
-        elif kind == "tools":
-            options = {name: f"{name} — {getattr(self.tools[name], 'summary', '')}" for name in self._options("tools")}
-            title = "Which tool?"
         else:
             options = {flow: flow for flow in self._options("flows")}
             title = "Which flow?"
@@ -527,9 +557,9 @@ class BlockEditor(FlowEditor):
     async def _add_action(self, action: Action) -> None:
         if not self._can_edit():
             return
-        # Agent, tool and flow blocks need their task, tool or flow first
-        kind = {"agent": "tasks", "tool": "tools", "flow": "flows"}.get(action.step_type)
-        preset_key = {"tasks": "task_id", "tools": "tool", "flows": "flow_ref"}.get(kind or "")
+        # Agent and flow blocks need their task or flow first (a tool comes from its own entry)
+        kind = {"agent": "tasks", "flow": "flows"}.get(action.step_type)
+        preset_key = {"tasks": "task_id", "flows": "flow_ref"}.get(kind or "")
         if kind and preset_key not in action.preset:
             chosen = await self._pick(kind)
             if not chosen:

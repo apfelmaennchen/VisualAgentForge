@@ -57,7 +57,8 @@ def test_the_library_offers_steps_tasks_and_flow_tools():
              "load_skill_profile": SimpleNamespace(summary="Loads a skill", category_label="Agent helpers",
                                                    in_flows=False)}
     groups = dict(library(tools, ["zeugnis_satz_bewerten"]))
-    assert [a.label for a in groups["Steps"]][:3] == ["Ask an agent", "Use a tool", "If"]
+    # The tools are their own entries, by area: no generic 'Use a tool'
+    assert [a.label for a in groups["Steps"]][:2] == ["Ask an agent", "If"]
     assert groups["Tasks"][0].preset == {"task_id": "zeugnis_satz_bewerten"}
     assert groups["Tools · Documents and files"][0].preset == {"tool": "split_text"}
     assert not any("load_skill_profile" == a.label for actions in groups.values() for a in actions)
@@ -246,6 +247,23 @@ def test_a_cancelled_choice_adds_no_block(monkeypatch):
     async def pick(kind):
         return None
     monkeypatch.setattr(editor, "_pick", pick)
-    for step_type in ("agent", "tool", "flow"):
+    for step_type in ("agent", "flow"):
         asyncio.run(editor._add_action(Action("x", "", step_type, "Steps")))
     assert editor.doc.get(["steps"]) == [] and not editor.dirty
+
+
+def test_tools_are_grouped_by_area_with_their_summary():
+    from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import tool_groups
+    from visual_agent_forge.schemas.tools import ToolCategory
+
+    tools = {
+        "split_text": SimpleNamespace(summary="Splits a text", category=ToolCategory.DOCUMENTS,
+                                      category_label="Documents and files", in_flows=True),
+        "imap_read_emails": SimpleNamespace(summary="Reads mails", category=ToolCategory.MAIL,
+                                            category_label="Mail", in_flows=True),
+        "run_sub_agent": SimpleNamespace(summary="A sub-agent", category=ToolCategory.AGENT,
+                                         category_label="Agent helpers", in_flows=False),
+    }
+    assert tool_groups(tools) == [("Mail", [("imap_read_emails", "Reads mails")]),
+                                  ("Documents and files", [("split_text", "Splits a text")])]
+    assert tool_groups(tools, "mails") == [("Mail", [("imap_read_emails", "Reads mails")])]

@@ -1280,6 +1280,8 @@ review names sentences that still have another grade than the target
       repeat's item, declared flow inputs); it passes the check and runs.
 - [ ] Edit a value (click, insert a pill, *Done*), change an agent, move and
       delete a block; the file view follows; *Cards* shows the same; save.
+- [ ] A block's tool: the list is grouped by area with a line per tool;
+      searching "pdf" finds the PDF tools by their description.
 - [ ] *Ask an agent* in the library asks for the task first (search, *New
       task …*, *Cancel* adds nothing); the block arrives filled in.
 - [ ] In a repeat: *Ask an agent*, then choose the task in the block → its

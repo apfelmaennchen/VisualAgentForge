@@ -216,7 +216,6 @@ class Action:
 
 CONTROL = [
     Action("Ask an agent", "An agent works on a task (prompt template, model, tools)", "agent", "Steps"),
-    Action("Use a tool", "One tool call without a model: its arguments are the inputs", "tool", "Steps"),
     Action("If", "Runs some steps when a condition holds, others otherwise", "condition", "Steps"),
     Action("Repeat with each", "Runs the steps inside once per item of a list", "loop", "Steps"),
     Action("Ask a person", "Waits until a person reviews and answers (a form, buttons)", "hitl", "Steps"),
@@ -224,6 +223,31 @@ CONTROL = [
     Action("Run a script", "A Python function of this flow, or a command", "script", "Steps"),
     Action("Run another flow", "Another flow of the project as one step", "flow", "Steps"),
 ]
+
+
+def tool_groups(tools: dict[str, Any], query: str = "") -> list[tuple[str, list[tuple[str, str]]]]:
+    """The tools a flow may call, by area in the reference's order (Mail,
+    Spreadsheets, Documents …), each with its one-line summary; `query`
+    words must all be in the name, summary or area."""
+    from visual_agent_forge.schemas.tools import ToolCategory
+
+    order = {category.value: number for number, category in enumerate(ToolCategory)}
+
+    def area(info: Any) -> tuple[int, str]:
+        category = getattr(info, "category", None)
+        value = getattr(category, "value", category)
+        return order.get(value, len(order)), getattr(info, "category_label", "") or "Other"
+
+    words = query.lower().split()
+    groups: dict[str, list[tuple[str, str]]] = {}
+    for name in sorted(tools, key=lambda n: (area(tools[n])[0], n)):
+        info = tools[name]
+        if not getattr(info, "in_flows", True):
+            continue
+        label, summary = area(info)[1], getattr(info, "summary", "")
+        if all(w in f"{name} {summary} {label}".lower() for w in words):
+            groups.setdefault(label, []).append((name, summary))
+    return list(groups.items())
 
 
 def library(tools: dict[str, Any], tasks: list[str], query: str = "",
@@ -235,12 +259,9 @@ def library(tools: dict[str, Any], tasks: list[str], query: str = "",
     actions = list(CONTROL)
     actions += [Action(labels.get(task, task), "Task: ask an agent to do it", "agent", "Tasks",
                        preset={"task_id": task}) for task in tasks]
-    for name in sorted(tools):
-        info = tools[name]
-        if not getattr(info, "in_flows", True):
-            continue
-        group = f"Tools · {getattr(info, 'category_label', '') or 'Other'}"
-        actions.append(Action(name, getattr(info, "summary", ""), "tool", group, preset={"tool": name}))
+    for label, entries in tool_groups(tools):
+        actions += [Action(name, summary, "tool", f"Tools · {label}", preset={"tool": name})
+                    for name, summary in entries]
     words = query.lower().split()
     if words:
         actions = [a for a in actions if all(w in f"{a.label} {a.description} {a.group}".lower() for w in words)]
