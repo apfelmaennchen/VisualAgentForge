@@ -46,6 +46,10 @@ Newest first. Details are in the pages above and in the git log.
   them). The flow check names the closest known name for an unknown agent,
   task, tool, argument or step. Under an answer whose flow still has errors,
   *Send the problems to the agent* sends them as your message.
+- `vaf_builder` knows decision steps: its skill `flow_authoring` has a
+  section with an example (the three kinds of question), how to refer to an
+  answer (`steps.triage.team.confidence`), routing by confidence with a
+  review for the unsure ones, and sorting first.
 
 **2026-10-28**
 - **Block editor for flows** (*Edit › Blocks*, after Apple's Automator):

@@ -1335,6 +1335,12 @@ review names sentences that still have another grade than the target
       chat, the next answer fixes them. Only under the newest answer.
 - [ ] In the editor, a typo in a tool or task name: the problem names the
       right one (*Did you mean …*).
+- [ ] Real Ollama: ask the builder for "sort incoming messages by team,
+      only when sure, else let me choose": a decision step with a `choice`
+      question, a condition on `.confidence`, a review with the guess
+      pre-selected; references like `steps.<id>.<question>.choice`. And
+      "grade many items, the agent only for the unsure ones": a loop with
+      decision and condition before the agent step.
 
 ## Worth writing down while testing
 

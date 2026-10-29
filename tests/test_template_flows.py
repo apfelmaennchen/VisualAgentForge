@@ -1152,3 +1152,18 @@ def test_mail_answers_name_id_and_folder():
     text = (settings.TEMPLATES_DIR / "skills" / "email_search" / "SKILL.md").read_text(encoding="utf-8")
     answer = text.split("## 3. Answer", 1)[1]
     assert "**ID and folder**" in answer and "4711 (INBOX)" in answer
+
+
+def test_flow_authoring_decision_example_passes_the_check(project):
+    """The decision example of the builder's skill is a flow the check
+    accepts, and its references reach into one question's answer."""
+    from visual_agent_forge.backend.core.skill_loader import BUILTIN_SKILLS_DIR
+
+    skill = (BUILTIN_SKILLS_DIR / "flow_authoring" / "SKILL.md").read_text(encoding="utf-8")
+    example = skill.split("## Decisions", 1)[1].split("```yaml\n", 1)[1].split("```", 1)[0]
+    text = "---\nname: Triage\ninputs:\n  - name: message\n    type: text\n" + example + "---\nThe flow.\n"
+    flow = FlowLoaderService().load_flow_from_text(text, "triage_by_example")
+    assert [s.id for s in flow.steps] == ["triage", "route"]
+    assert set(flow.steps[0].questions) == {"team", "urgent", "mood"}
+    problems = [p.message for p in check_flow(flow, project)]
+    assert not problems, problems

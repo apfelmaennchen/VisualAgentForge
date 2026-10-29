@@ -91,7 +91,7 @@ steps:
 | `script` | `script` = an inline function name, `execution_mode: python`, `inputs` = its arguments | The function's return value |
 | `hitl` | `message` (Markdown); optional `show` (what to review) and `form` (fields like `inputs`) | The answered form fields |
 | `condition` | `condition` (an expression), `then` and/or `else` (steps) | The result of the branch that ran |
-| `decision` | `state`, `questions` (`choice` with `criteria`, `yes_no`, `score`) | Per question: `choice`/`yes`/`score` with `probability`, `confidence` |
+| `decision` | `state`, `questions` (`choice` with `criteria`, `yes_no`, `score`) | One entry per question: `steps.<id>.<question>.choice` / `.yes` / `.level`, with `.confidence` (see "Decisions") |
 | `loop` | `over: "{{ steps.x.items }}"`, `item_var`, `steps` (or `flow_ref`); optional `concurrency`, `on_error: continue` | A list of the iteration results |
 | `flow` | `flow_ref` (another flow's file name), `inputs` | The sub-flow's result |
 
@@ -110,9 +110,71 @@ steps:
   of `vaf_help`), with the argument names written there. Not in flows:
   `load_skill_profile`, `load_skill_resource`, `run_sub_agent`,
   `start_flow` (use an agent or flow step instead).
-- A decision step needs a System One model (Ollama v0.35+); use it only
-  when the user wants routing by probability, else an agent step with a
-  JSON task and a condition.
+- A decision step sorts into fixed options with probabilities (see
+  "Decisions"); for free text or reasons, an agent step with a JSON task.
+
+## Decisions
+
+A `decision` step answers questions about a `state` (a text or a result)
+with a System One model's probabilities, all questions in one call (it
+needs Ollama v0.35+ and a decision model such as `nimble`). Use it to sort
+into fixed options and to act only when it is sure; it cannot answer
+outside its options and writes no text.
+
+```yaml
+steps:
+  - id: triage
+    type: decision
+    state: "{{ inputs.message }}"
+    questions:
+      team:
+        type: choice
+        instructions: Which team should handle this message?
+        criteria:
+          billing: Payments, invoices and refunds
+          technical: Software errors and outages
+      urgent:
+        type: yes_no
+        instructions: Are customers blocked right now?
+      mood:
+        type: score
+        instructions: How annoyed is the sender?
+        criteria: [calm, annoyed, angry]
+  - id: route
+    type: condition
+    condition: steps.triage.team.confidence >= 0.8
+    then:
+      - id: sure
+        type: hitl
+        message: "Goes to **{{ steps.triage.team.choice }}**."
+    else:
+      - id: unsure
+        type: hitl
+        message: "Not sure ({{ steps.triage.team.probability }}): which team?"
+        form:
+          - name: team
+            type: choice
+            options: [billing, technical]
+            default: "{{ steps.triage.team.choice }}"
+```
+
+- `criteria`: for `choice` a mapping `option: what it means` (2-26), for
+  `score` a list of levels from low to high; `yes_no` has none.
+- The result has one entry per question name, so a reference has the
+  question in it: `steps.triage.team.choice`, `.probability`,
+  `.confidence`, `.probabilities`; `steps.triage.urgent.yes` (true/false)
+  and `.probability` (of yes); `steps.triage.mood.level` (the nearest
+  level), `.score` (zero-based, may be fractional).
+- Route on `confidence` (0 to 1, how concentrated the probabilities are),
+  not on the choice alone, and give the unsure cases to a person (a `hitl`
+  step) or an agent. A `yes_no` with 59 % yes has a confidence near 0.
+  Make the threshold an input when the user wants to tune it
+  (`>= inputs.schwelle | float`).
+- **Sorting first**, for many items: in a loop, a decision per item, then
+  a condition `steps.<decision>.<question>.confidence < threshold` whose
+  `then` runs the agent step; the decision's answer stands for the rest.
+  Suggest measuring it on known cases first (a confident wrong answer is
+  possible).
 
 ## Templates
 
