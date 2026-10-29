@@ -26,12 +26,14 @@ from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import (
     BRANCH_LABEL,
     END_LABEL,
     IN_SLOTS,
+    PASSES_ON,
     SLOTS,
     TITLES,
     TYPE_COLOR,
     Action,
     library,
     prefill,
+    rewire,
     scope_for,
     segments,
     source_of,
@@ -413,6 +415,30 @@ class BlockEditor(FlowEditor):
         """['steps', 2, 'steps', 0] -> (2, 0); ['steps', 2, 'then', 0] -> (2, 'then', 0)."""
         return tuple(part for part in base[1:] if isinstance(part, int) or part in ("then", "else"))
 
+    def _pass_on(self, parent: StepPath, index: int) -> None:
+        """A block inserted before another one passes its result on: the next
+        block took what the new one now takes (the previous result, or the
+        repeat's item) as a whole; it takes the new block's result instead."""
+        siblings = self.doc.get(list_path(parent + (index,))) or []
+        if not isinstance(siblings, list) or index + 1 >= len(siblings):
+            return
+        new_id = str((siblings[index] or {}).get("id") or "")
+        if (siblings[index] or {}).get("type") not in PASSES_ON:
+            return
+        following = siblings[index + 1]
+        old_source = source_of(self.doc.get(["steps"]), parent + (index,))
+        if not new_id or not old_source or not isinstance(following, dict):
+            return
+        changes = rewire(following, old_source, f"steps.{new_id}")
+        following_base = doc_path(parent + (index + 1,))
+        for key_path, value in changes:
+            self.doc.set(following_base + key_path, value)
+        if changes:
+            name = following.get("name") or following.get("id")
+            ui.notify(f"'{name}' now takes the result of '{new_id}' ({', '.join(k[-1] for k, _ in changes)}).",
+                      color="info")
+            self._changed(structural=True)
+
     # --- adding from the library ----------------------------------------------
 
     async def _add_action(self, action: Action) -> None:
@@ -433,6 +459,7 @@ class BlockEditor(FlowEditor):
             self._on_tool_selected(base, step, action.preset["tool"])
         if "task_id" in action.preset:
             await self._on_task_selected(base, step, action.preset["task_id"])
+        self._pass_on(parent, index)
         # The next action goes after this one
         self._target = (parent, index + 1)
         self._rebuild_cards()

@@ -118,3 +118,43 @@ def test_a_new_step_takes_what_comes_before_it():
         "zeugnis": "{{ inputs.zeugnis }}", "parts": "{{ steps.saetze.parts }}", "text": "{{ steps.saetze }}",
         "by": "{{ inputs.by }}"}
     assert prefill(["satz"], None, [], []) == {"satz": "{{ inputs.satz }}"}
+
+
+def test_a_block_inserted_in_between_passes_its_result_on(monkeypatch):
+    """Inserted between a and b: the new block takes a's result, b takes the
+    new block's where it took a's whole; a field of a stays."""
+    import asyncio
+
+    from nicegui import ui
+
+    from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
+    from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import Action, rewire
+    from visual_agent_forge.schemas.flows import FlowInfo
+
+    notes = []
+    monkeypatch.setattr(ui, "notify", lambda text, **k: notes.append(text))
+    flow = FlowInfo.model_validate({"id": "f", "name": "F", "file_name": "f.md", "file_path": "flows/f.md",
+                                    "config": {"id": "f", "name": "F", "steps": []}})
+    editor = BlockEditor(api_client=None, flow=flow)
+    editor.doc.set_text("---\nname: F\nsteps:\n  - id: a\n    type: tool\n    tool: split_text\n"
+                        "  - id: b\n    type: tool\n    tool: merge_texts\n    inputs:\n"
+                        "      parts: '{{ steps.a }}'\n      fallbacks: '{{ steps.a.parts }}'\n"
+                        "  - id: c\n    type: loop\n    over: '{{ steps.b }}'\n    steps: []\n---\n")
+    editor.tools = {"one": SimpleNamespace(parameters=[SimpleNamespace(name="text", required=True)])}
+    editor._target = ((), 1)
+    asyncio.run(editor._add_action(Action("one", "", "tool", "Tools", preset={"tool": "one"})))
+    steps = editor.doc.get(["steps"])
+    assert [s["id"] for s in steps] == ["a", "tool_step_1", "b", "c"]
+    assert steps[1]["inputs"] == {"text": "{{ steps.a }}"}
+    assert steps[2]["inputs"] == {"parts": "{{ steps.tool_step_1 }}", "fallbacks": "{{ steps.a.parts }}"}
+    assert steps[3]["over"] == "{{ steps.b }}"  # only the block right after it
+    assert any("'b' now takes the result of 'tool_step_1' (parts)" in n for n in notes)
+    # A review in between does not: its result is the person's answer
+    editor._target = ((), 2)
+    asyncio.run(editor._add_action(Action("Ask a person", "", "hitl", "Steps")))
+    assert editor.doc.get(["steps", 3, "inputs", "parts"]) == "{{ steps.tool_step_1 }}"
+    # A repeat, a decision, a review take a whole result too; a condition's code is left alone
+    assert rewire({"over": "{{steps.a}}", "state": "{{ steps.a }}", "condition": "steps.a == 1"},
+                  "steps.a", "steps.x") == [(["over"], "{{ steps.x }}"), (["state"], "{{ steps.x }}")]
+    # First in a repeat: what took the item now takes the new block's result
+    assert rewire({"inputs": {"satz": "{{ satz }}"}}, "satz", "steps.x") == [(["inputs", "satz"], "{{ steps.x }}")]

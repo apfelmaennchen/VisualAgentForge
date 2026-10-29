@@ -87,7 +87,12 @@ changes come along:
   flow input of the same name, a field of the same name of what comes
   before, then the result of the step before (first in a repeat: its
   item); what is left becomes a declared flow input, so a new step has no
-  open ends; a message says what each input got. *⋯* on a block moves or
+  open ends; a message says what each input got. A block inserted between
+  two others **passes its result on**: where the next block took the
+  previous result whole (`{{ steps.a }}`, or the repeat's item), it takes
+  the new block's instead; a field of the old one (`steps.a.parts`) and a
+  condition's code stay, and a review, an *If* or a *Decide* in between
+  pass nothing on (their result is an answer, a branch, probabilities). *⋯* on a block moves or
   deletes it and opens its details (id, display name, adding or removing
   inputs, form, questions, code).
 - **Cards**: one card per step with every field.

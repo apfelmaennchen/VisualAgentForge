@@ -322,3 +322,31 @@ def _list_at(doc_steps: Any, parent: tuple[int | str, ...]) -> Any:
         return container.get(parent[-1]) if isinstance(container, dict) else None
     container = _step_at(doc_steps, parent)
     return container.get("steps") if isinstance(container, dict) else None
+
+
+# Where a step takes a whole result: its inputs and what a repeat, a
+# decision and a review work on (a condition's code is left alone)
+INPUT_MAPPING_KEYS = ("inputs", "task_inputs", "input_mapping")
+_SOURCE_KEYS = ("over", "loop_over", "items", "state", "show")
+# Steps whose result is the content worked on, passed on to the next block;
+# a review's answer, a branch or a decision's probabilities are not
+PASSES_ON = ("agent", "tool", "script", "flow", "loop")
+
+
+def rewire(step: dict[str, Any], old_source: str, new_source: str) -> list[tuple[list[str], str]]:
+    """(key path inside the step, new value) for every place the step takes
+    `old_source` whole ({{ steps.a }}), now to take `new_source`: a block
+    inserted before it passes its result on, as in Automator. A field of
+    the old source ({{ steps.a.parts }}) stays: the new step rarely has it."""
+    def whole(value: Any) -> bool:
+        match = _TEMPLATE.fullmatch(str(value).strip()) if isinstance(value, str) else None
+        return bool(match) and match.group(1).strip() == old_source
+
+    changes: list[tuple[list[str], str]] = []
+    for key in INPUT_MAPPING_KEYS:
+        mapping = step.get(key)
+        if isinstance(mapping, dict):
+            changes += [([key, name], f"{{{{ {new_source} }}}}") for name, value in mapping.items() if whole(value)]
+    changes += [([key], f"{{{{ {new_source} }}}}") for key in _SOURCE_KEYS if whole(step.get(key))]
+    return changes
+
