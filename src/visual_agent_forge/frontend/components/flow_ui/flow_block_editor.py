@@ -1,16 +1,19 @@
 """
 Visual Agent Forge - Block Editor
 =================================
-A second way to edit a flow, after Apple's Shortcuts: each step is a block
-that reads as a sentence ("Ask zeugnis_pruefer to do zeugnis_satz_bewerten"),
-references are pills with readable names instead of {{ … }}, a loop or an
-"If" holds its steps indented up to an "End" line, and an action library
-on the right adds steps where the blue line is.
+A second way to edit a flow, after Apple's Automator (and a little
+Scratch): each step is a block with its title ("Ask an agent") and its
+settings as labelled rows, every value a pill: a reference with a readable
+name (Input · zeugnis, Sätze zuordnen › saetze), or a fixed value. A loop
+or an "If" holds its steps inside, up to its end; an action library on the
+right adds steps at the blue line, and a new step's inputs are filled in
+from what comes before it, as Automator passes one action's result on.
 
 It edits the same FrontmatterDocument as the card editor (it is one, with
 other cards): saving, checking, the file view and the details of a step
-(form, questions, code) are the card editor's. The flow file stays the
-truth; what the blocks show is read from it.
+(id, form, questions, code, adding and removing inputs) are the card
+editor's. The flow file stays the truth; what the blocks show is read
+from it.
 """
 
 from __future__ import annotations
@@ -22,16 +25,18 @@ from nicegui import ui
 from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import (
     BRANCH_LABEL,
     END_LABEL,
+    SLOTS,
+    TITLES,
     TYPE_COLOR,
     Action,
     library,
+    prefill,
     scope_for,
     segments,
-    sentence_parts,
+    source_of,
 )
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
-    FIELD_HINTS,
     StepPath,
     available_references,
     child_path,
@@ -40,6 +45,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     list_path,
     loop_target_key,
     nested_lists,
+    undeclared_input_refs,
 )
 from visual_agent_forge.frontend.components.flow_ui.step_card import TYPE_ICON
 
@@ -47,7 +53,8 @@ from visual_agent_forge.frontend.components.flow_ui.step_card import TYPE_ICON
 SELECT_SLOTS = {"agent_id": "agents", "task_id": "tasks", "tool": "tools", "flow_ref": "flows", "script": "scripts"}
 # Slots written as an expression without {{ }}
 BARE_SLOTS = {"condition"}
-PILL = "rounded-full px-2 py-[1px] text-[11px] font-medium whitespace-nowrap"
+PILL = "rounded-full px-2 py-[1px] text-[11px] font-medium whitespace-nowrap max-w-full truncate"
+LABEL = "w-24 flex-none text-right text-[11px] text-slate-500 truncate"
 
 
 class BlockEditor(FlowEditor):
@@ -66,31 +73,30 @@ class BlockEditor(FlowEditor):
                 "flex-1 min-w-0 h-full gap-0 border border-slate-200 rounded-lg bg-slate-100 overflow-hidden"
             ):
                 with ui.column().classes("w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden gap-0"):
-                    self.cards_box = ui.column().classes("w-full min-w-0 gap-1 p-3 items-stretch")
+                    self.cards_box = ui.column().classes("w-full max-w-3xl min-w-0 gap-0 p-3 items-stretch")
             with ui.column().classes(
-                "w-72 flex-none h-full gap-2 p-2 border border-slate-200 rounded-lg bg-white overflow-hidden"
+                "w-64 flex-none h-full gap-2 p-2 border border-slate-200 rounded-lg bg-white overflow-hidden"
             ):
                 ui.input(placeholder="Search actions", on_change=lambda e: self._search(e.value)).props(
-                    "dense outlined clearable").classes("w-full text-xs").props('prepend-icon="search"')
+                    "dense outlined clearable").classes("w-full text-xs")
                 ui.label("Click an action to add it at the blue line.").classes("text-[11px] text-slate-500")
-                with ui.column().classes("w-full flex-1 min-h-0 overflow-y-auto gap-1"):
+                with ui.column().classes("w-full flex-1 min-h-0 overflow-y-auto gap-0"):
                     self._library_view()
 
     @ui.refreshable
     def _library_view(self) -> None:
         for group, actions in library(self.tools, self.tasks, self._query):
-            ui.label(group).classes("text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2")
+            ui.label(group).classes("text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2 mb-1")
             for action in actions:
                 color = TYPE_COLOR.get(action.step_type, "slate")
                 with ui.row().classes(
-                    "w-full items-start gap-2 no-wrap p-1 rounded-md cursor-pointer hover:bg-slate-100"
-                ).on("click", lambda _, a=action: self._add_action(a)):
+                    "w-full items-center gap-2 no-wrap px-1 py-[3px] rounded-md cursor-pointer hover:bg-slate-100"
+                ).on("click", lambda _, a=action: self._add_action(a)) as row:
                     ui.icon(TYPE_ICON.get(action.step_type, "add")).classes(
-                        f"text-base text-white bg-{color}-500 rounded-md p-1 flex-none")
-                    with ui.column().classes("gap-0 min-w-0"):
-                        ui.label(action.label).classes("text-xs font-semibold text-slate-800 truncate")
-                        if action.description:
-                            ui.label(action.description).classes("text-[10px] text-slate-500 leading-tight")
+                        f"text-sm text-white bg-{color}-500 rounded p-[3px] flex-none")
+                    ui.label(action.label).classes("text-xs text-slate-800 truncate")
+                if action.description:
+                    row.tooltip(action.description)
 
     def _search(self, value: str | None) -> None:
         self._query = value or ""
@@ -105,7 +111,7 @@ class BlockEditor(FlowEditor):
         self._fields = {}
         with self.cards_box:
             with ui.expansion("Flow: name, description, inputs, result, triggers", icon="tune").classes(
-                "w-full bg-white border border-slate-200 rounded-xl text-xs"
+                "w-full bg-white border border-slate-200 rounded-lg text-xs mb-2"
             ).props("dense"):
                 self._render_header()
             steps = self.doc.get(["steps"]) or []
@@ -128,17 +134,19 @@ class BlockEditor(FlowEditor):
         return self._target == (parent, index)
 
     def _gap(self, parent: StepPath, index: int, last: bool = False) -> None:
-        """A thin line between blocks; the blue one is where an action goes."""
+        """The joint between two blocks: a click makes it the place where
+        the next action goes (blue)."""
         target = self._is_target(parent, index)
-        with ui.row().classes("w-full items-center gap-1 cursor-pointer group py-[2px]").on(
+        with ui.row().classes("w-full items-center gap-2 cursor-pointer group h-4 pl-4").on(
             "click", lambda _, p=parent, i=index: self._set_target(p, i)
         ):
-            line = "bg-sky-500 h-[3px]" if target else "bg-transparent group-hover:bg-slate-300 h-[2px]"
-            ui.element("div").classes(f"flex-1 rounded {line}")
             if target:
-                ui.label("new steps go here").classes("text-[10px] font-semibold text-sky-600")
-            elif last and not parent and index == 0:
-                ui.label("Add the first step from the library →").classes("text-xs text-slate-500")
+                ui.element("div").classes("flex-1 rounded bg-sky-500 h-[3px]")
+            else:
+                ui.element("div").classes("w-[2px] h-full bg-slate-300 group-hover:bg-sky-300")
+                ui.element("div").classes("flex-1 h-[2px] rounded bg-transparent group-hover:bg-sky-200")
+        if target and last and not parent and index == 0:
+            ui.label("Add the first step from the library on the right.").classes("text-xs text-slate-500 pl-4")
 
     def _set_target(self, parent: StepPath, index: int) -> None:
         self._target = (parent, index)
@@ -151,48 +159,54 @@ class BlockEditor(FlowEditor):
         base = doc_path(path)
         scope = scope_for(self.doc.get(["steps"]), path)
 
-        with ui.column().classes(
-            f"w-full gap-1 rounded-xl bg-white border border-slate-200 border-l-4 border-l-{color}-500 "
-            "shadow-sm px-3 py-2"
-        ):
-            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+        with ui.column().classes("w-full gap-0 rounded-lg bg-white border border-slate-200 shadow-sm overflow-hidden"):
+            # Title bar, as an Automator action
+            with ui.row().classes(f"w-full items-center gap-2 no-wrap px-2 py-1 bg-{color}-50 "
+                                  f"border-b border-{color}-100"):
                 ui.icon(TYPE_ICON.get(step_type, "help_outline")).classes(
-                    f"text-base text-white bg-{color}-500 rounded-md p-1 flex-none")
-                with ui.row().classes("flex-1 min-w-0 items-center gap-x-1 gap-y-1 text-sm text-slate-800"):
-                    for kind, value in sentence_parts(step_type):
-                        if kind == "text":
-                            ui.label(value.strip()).classes("whitespace-nowrap")
-                        else:
-                            self._slot(step, base, path, value, scope)
-                # The step's result, as later steps see it
-                ui.label(f"→ {step.get('name') or step_id}").classes(
-                    f"{PILL} bg-{color}-50 text-{color}-700 border border-{color}-200 flex-none"
-                ).tooltip(f"Later steps use this result as {{{{ steps.{step_id} }}}}")
+                    f"text-sm text-white bg-{color}-500 rounded p-[3px] flex-none")
+                ui.label(str(step.get("name") or TITLES.get(step_type, step_type or "Step"))).classes(
+                    "text-xs font-semibold text-slate-800 truncate flex-1")
+                ui.label(f"→ {step_id}").classes(f"text-[11px] font-mono text-{color}-700 flex-none").tooltip(
+                    f"Later steps use this result as {{{{ steps.{step_id} }}}}")
                 self._block_menu(path, siblings, step_id)
-
-            self._parameters(step, base, path, scope)
+            # Settings: label | pill, one per row
+            with ui.column().classes("w-full gap-1 px-2 py-2"):
+                for label, key in SLOTS.get(step_type, []):
+                    if key == "show" and step.get("show") is None:
+                        continue
+                    with ui.row().classes("w-full items-center gap-3 no-wrap min-w-0"):
+                        ui.label(label).classes(LABEL)
+                        self._slot(step, base, path, key, scope)
+                key = inputs_key(step)
+                mapping = step.get(key)
+                for name in (mapping if isinstance(mapping, dict) else {}):
+                    with ui.row().classes("w-full items-center gap-3 no-wrap min-w-0"):
+                        ui.label(str(name)).classes(LABEL).tooltip(f"What the step gets as '{name}'")
+                        self._value(base + [key, name], mapping[name], path, scope)
+                self._error_labels[path] = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line pl-28")
             if step_id in self._details:
-                with ui.column().classes("w-full gap-2 mt-1 p-2 rounded-lg bg-slate-50 border border-slate-200"):
+                with ui.column().classes("w-full gap-2 p-2 bg-slate-50 border-t border-slate-200"):
                     self._render_card_fields(step, path, errors=False)
-            self._error_labels[path] = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
 
         nested = nested_lists(step)
         if nested:
+            # Scratch's C-block: the steps inside, a bar on the left, a cap at the end
             for marker, steps in nested:
                 label = BRANCH_LABEL.get(marker) if marker else None
                 if label:
-                    ui.label(label).classes(
-                        f"ml-6 text-xs font-bold text-{color}-700 bg-{color}-50 rounded-md px-2 py-1 self-start")
-                with ui.column().classes(f"ml-6 gap-1 border-l-4 border-{color}-200 pl-3 w-[calc(100%-1.5rem)]"):
+                    ui.label(label).classes(f"ml-4 mt-1 text-[11px] font-semibold text-{color}-700")
+                with ui.column().classes(f"ml-4 gap-0 border-l-4 border-{color}-300 pl-3 w-[calc(100%-1rem)]"):
                     self._render_step_list(steps if isinstance(steps, list) else [], child_path(path, marker))
             ui.label(END_LABEL.get(step_type, "End")).classes(
-                f"text-xs font-bold text-{color}-700 bg-{color}-50 rounded-md px-2 py-1 self-start")
+                f"w-40 text-[11px] font-semibold text-{color}-800 bg-{color}-100 rounded-b-lg rounded-tr-lg "
+                "px-2 py-[2px]")
 
     def _block_menu(self, path: StepPath, siblings: int, step_id: str) -> None:
-        with ui.button(icon="more_horiz").props("flat round dense size=sm color=grey-7"):
+        with ui.button(icon="more_horiz").props("flat round dense size=xs color=grey-7"):
             with ui.menu().props("dense"):
                 open_details = step_id in self._details
-                ui.menu_item("Hide details" if open_details else "Details (id, form, code …)",
+                ui.menu_item("Hide details" if open_details else "Details (name, inputs, form, code …)",
                              on_click=lambda: self._toggle_details(step_id))
                 if path[-1] > 0:
                     ui.menu_item("Move up", on_click=lambda: self._move_step(path, -1))
@@ -212,8 +226,7 @@ class BlockEditor(FlowEditor):
             return
         if key == "__loop_target__":
             key = loop_target_key(step)
-        self._value(base + [key], step.get(key), path, scope, bare=key in BARE_SLOTS,
-                    placeholder=FIELD_HINTS.get(key, "").split(";")[0] or "choose")
+        self._value(base + [key], step.get(key), path, scope, bare=key in BARE_SLOTS)
 
     def _select_slot(self, step: dict[str, Any], base: list, key: str) -> None:
         source = SELECT_SLOTS[key]
@@ -232,9 +245,8 @@ class BlockEditor(FlowEditor):
                 return self._on_flow_selected(base, step, option)
             return self._set_structural(base + [key], option)
 
-        pill = ui.label(str(value) if value else "choose").classes(
-            f"{PILL} bg-{color}-100 text-{color}-800 cursor-pointer max-w-[280px] truncate"
-            + ("" if value else " italic"))
+        pill = ui.label(str(value) if value else "choose …").classes(
+            f"{PILL} bg-{color}-100 text-{color}-800 cursor-pointer" + ("" if value else " italic"))
         with pill, ui.menu() as menu:
             with ui.column().classes("w-80 gap-1 p-2"):
                 search = ui.input(placeholder="Search").props("dense outlined clearable autofocus").classes(
@@ -254,21 +266,25 @@ class BlockEditor(FlowEditor):
                 items()
                 search.on_value_change(lambda _: items.refresh())
 
-    def _value(self, path: list, value: Any, step_path: StepPath, scope: Any, bare: bool = False,
-               placeholder: str = "choose") -> None:
-        """A value as text and pills; a click opens the field to edit it,
-        with the references the step may use one click away."""
-        with ui.row().classes(
-            "items-center gap-1 cursor-pointer rounded-md px-1 hover:bg-slate-100 min-w-[40px]"
-        ) as box:
-            parts = segments(value, scope, bare=bare)
+    def _value(self, path: list, value: Any, step_path: StepPath, scope: Any, bare: bool = False) -> None:
+        """A value as pills: references with their readable name, fixed
+        text as a grey pill. A click opens it for editing, with the
+        references the step may use one click away."""
+        # A condition is read as a line of code with pills in it: it wraps, nothing is cut
+        layout = "flex-wrap gap-y-1" if bare else "no-wrap overflow-hidden"
+        with ui.row().classes(f"items-center gap-1 cursor-pointer min-w-0 flex-1 {layout}") as box:
+            parts = [p for p in segments(value, scope, bare=bare) if p.kind == "ref" or p.text.strip()]
             if not parts:
-                ui.label(placeholder).classes("text-xs italic text-slate-400")
+                ui.label("empty").classes(f"{PILL} border border-dashed border-slate-300 text-slate-400 italic")
             for part in parts:
                 if part.kind == "ref":
-                    ui.label(part.label).classes(f"{PILL} {self._pill_color(part.text)}").tooltip(part.text)
-                elif part.text.strip():
-                    ui.label(part.text.strip()).classes("text-xs text-slate-700 whitespace-pre-wrap")
+                    ui.label(part.label).classes(
+                        f"{PILL} {self._pill_color(part.text)}" + (" max-w-none" if bare else "")
+                    ).tooltip(part.text)
+                elif bare:
+                    ui.label(part.text.strip()).classes("text-[11px] font-mono text-slate-600")
+                else:
+                    ui.label(part.text.strip()).classes(f"{PILL} bg-slate-100 text-slate-700 font-normal")
             with ui.menu().props("anchor='bottom left' self='top left'") as menu:
                 with ui.column().classes("w-[460px] gap-2 p-3"):
                     field = ui.textarea(value="" if value is None else str(value)).props(
@@ -290,7 +306,7 @@ class BlockEditor(FlowEditor):
                     ui.button("Done", on_click=menu.close).props("dense flat no-caps color=primary")
             # The pills show the new value once the field is closed
             menu.on("hide", lambda: self._rebuild_cards())
-        box.tooltip("Click to edit")
+        box.tooltip("Click to change")
 
     @staticmethod
     def _pill_color(text: str) -> str:
@@ -300,29 +316,62 @@ class BlockEditor(FlowEditor):
             return "bg-sky-100 text-sky-800"
         return "bg-amber-100 text-amber-800"  # loop item, loop index, anything else
 
-    def _parameters(self, step: dict[str, Any], base: list, path: StepPath, scope: Any) -> None:
-        """The step's inputs as 'name: value' lines (what a task, tool or
-        script gets), and for a review what it shows."""
-        rows: list[tuple[str, list]] = []
-        if step.get("type") == "hitl" and step.get("show") is not None:
-            rows.append(("shows", base + ["show"]))
+    # --- prefilled inputs ------------------------------------------------------
+
+    def _prefill(self, base: list, path: StepPath, names: list[str]) -> None:
+        """The inputs a selection just mapped to flow inputs ({{ inputs.x }})
+        take what comes before the step instead, where that fits; flow
+        inputs that remain are declared, so the step has no open ends."""
+        step = self.doc.get(base) or {}
         key = inputs_key(step)
-        mapping = step.get(key)
-        if isinstance(mapping, dict):
-            rows += [(str(name), base + [key, name]) for name in mapping]
-        if not rows and step.get("type") not in ("agent", "tool", "script", "flow"):
-            return
-        with ui.column().classes("w-full gap-0 pl-9"):
-            for name, value_path in rows:
-                with ui.row().classes("w-full items-center gap-2 no-wrap"):
-                    ui.label(name).classes("text-[11px] text-slate-500 w-32 flex-none truncate font-mono")
-                    self._value(value_path, self.doc.get(value_path), path, scope)
-                    if value_path[-2] == key:
-                        ui.button(icon="close", on_click=lambda p=value_path: self._set_structural(p, None)).props(
-                            "flat round dense size=xs color=grey-6").tooltip("Remove this input")
-            if step.get("type") in ("agent", "tool", "script", "flow"):
-                ui.label("+ input").classes("text-[11px] text-sky-600 cursor-pointer self-start").on(
-                    "click", lambda: self._add_input(base + [key], mapping if isinstance(mapping, dict) else {}))
+        mapping = self.doc.get(base + [key]) or {}
+        fresh = [n for n in names if mapping.get(n) == f"{{{{ inputs.{n} }}}}"]
+        declared = [str(f.get("name")) for f in self.doc.get(["inputs"]) or [] if isinstance(f, dict)]
+        source = source_of(self.doc.get(["steps"]), path)
+        prefix = f"{{{{ {source}."
+        fields = [expression[len(prefix):-3] for _, expression in available_references(
+            self.doc, path, {task: info[1] for task, info in self._task_info.items()})
+            if source and expression.startswith(prefix)]
+        for name, expression in prefill(fresh, source, fields, declared).items():
+            self.doc.set(base + [key, name], expression)
+        missing = undeclared_input_refs(self.doc.get(["steps"]), self.doc.get(["inputs"]))
+        if missing:
+            self.doc.ensure_key_before(["inputs"], [], before="steps")
+            for name, kind in missing:
+                self.doc.append(["inputs"], {"name": name, "type": kind})
+        filled = {name: self.doc.get(base + [key, name]) for name in fresh}
+        if filled:
+            ui.notify("Filled in: " + ", ".join(
+                f"{name} ← {segments(value, scope_for(self.doc.get(['steps']), path))[0].label or value}"
+                for name, value in filled.items()), color="info")
+
+    async def _on_task_selected(self, base: list, step: dict[str, Any], task_id: str | None) -> None:
+        await super()._on_task_selected(base, step, task_id)
+        details = self._task_info.get(task_id or "")
+        if details:
+            self._prefill(base, self._path_of(base), details[0])
+            self._changed(structural=True)
+
+    def _on_tool_selected(self, base: list, step: dict[str, Any], name: str | None) -> None:
+        super()._on_tool_selected(base, step, name)
+        info = self.tools.get(name or "")
+        if info:
+            self._prefill(base, self._path_of(base), [p.name for p in info.parameters if p.required])
+            self._changed(structural=True)
+
+    def _on_flow_selected(self, base: list, step: dict[str, Any], flow_id: str | None) -> None:
+        super()._on_flow_selected(base, step, flow_id)
+        if flow_id:
+            self._prefill(base, self._path_of(base), self.flows.get(flow_id, []))
+            self._changed(structural=True)
+
+    def _notify_mapped(self, added: list[str]) -> None:
+        """Said by _prefill's caller instead: what each input got."""
+
+    @staticmethod
+    def _path_of(base: list) -> StepPath:
+        """['steps', 2, 'steps', 0] -> (2, 0); ['steps', 2, 'then', 0] -> (2, 'then', 0)."""
+        return tuple(part for part in base[1:] if isinstance(part, int) or part in ("then", "else"))
 
     # --- adding from the library ----------------------------------------------
 

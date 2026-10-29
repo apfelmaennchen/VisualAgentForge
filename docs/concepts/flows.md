@@ -65,20 +65,27 @@ the file view in the inspector (all stay in sync, comments are kept); the
 switch *Blocks | Cards* in the edit bar changes between them, unsaved
 changes come along:
 
-- **Blocks** (after Apple's Shortcuts): each step is a block that reads as
-  a sentence ("Ask *zeugnis_pruefer* to do *zeugnis_satz_bewerten*",
-  "Repeat with each *satz* in …", "If …"), coloured by its type, with the
-  name later steps use for its result (→ *zuordnung*). References are pills
-  with readable names: *Input · zeugnis*, *Sätze zuordnen › saetze*,
-  *Each satz › bereich*. A click on a value opens it for editing, with
-  every reference the step may use one click away; a click on an agent,
-  task, tool or flow opens a searchable list. A repeat or an *If* holds its
-  steps indented up to *End of repeat* / *End if*, *Otherwise* marks the
-  else branch. The **action library** on the right lists the steps, the
+- **Blocks** (after Apple's Automator, a little Scratch): each step is a
+  block with a title bar in the colour of its type (*Ask an agent*, *Use a
+  tool*, *Repeat with each*, *If* …), the name later steps use for its
+  result (→ *zuordnung*), and its settings as rows: label on the left, a
+  pill on the right. References are pills with readable names
+  (*Input · zeugnis*, *Sätze zuordnen › saetze*, *Each satz › bereich*),
+  fixed values grey pills, a condition a line of code with pills in it. A
+  click on a value opens it for editing, with every reference the step may
+  use one click away; a click on an agent, task, tool or flow opens a
+  searchable list. A repeat or an *If* holds its steps inside, with a bar
+  on the left, up to *End of repeat* / *End if*; *Otherwise* marks the else
+  branch. The **action library** on the right lists the steps, the
   project's tasks and the tools a flow may call, searchable; a click adds
-  the action at the blue line (click between two blocks to move it), a
-  task or tool with its inputs mapped. *⋯* on a block moves or deletes it
-  and opens its details (id, display name, form, questions, code).
+  the action at the blue line (click between two blocks to move it).
+  **Inputs are filled in**, as Automator passes one action's result on: a
+  flow input of the same name, a field of the same name of what comes
+  before, then the result of the step before (first in a repeat: its
+  item); what is left becomes a declared flow input, so a new step has no
+  open ends; a message says what each input got. *⋯* on a block moves or
+  deletes it and opens its details (id, display name, adding or removing
+  inputs, form, questions, code).
 - **Cards**: one card per step with every field.
 
 Or edit the `.md` file in any editor — it's the same file.

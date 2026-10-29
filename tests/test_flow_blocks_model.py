@@ -87,10 +87,34 @@ def test_an_action_from_the_library_goes_to_the_blue_line(monkeypatch):
     # Into the empty loop, then after it at the top
     editor._target = ((0,), 0)
     asyncio.run(editor._add_action(Action("move_file", "", "tool", "Tools", preset={"tool": "move_file"})))
+    # First in the loop: the loop's item fills its required argument
     inner = editor.doc.get(["steps", 0, "steps"])
     assert inner == [{"id": "tool_step_1", "type": "tool", "tool": "move_file",
-                      "inputs": {"source": "{{ inputs.source }}"}}]
+                      "inputs": {"source": "{{ item }}"}}]
+    assert editor.doc.get(["inputs"]) is None  # nothing left open
     assert editor._target == ((0,), 1) and editor.dirty
+    # After the loop: its result first, the rest as declared flow inputs
+    editor.tools["two"] = SimpleNamespace(parameters=[SimpleNamespace(name="text", required=True),
+                                                      SimpleNamespace(name="folder", required=True)])
     editor._target = None
+    asyncio.run(editor._add_action(Action("two", "", "tool", "Tools", preset={"tool": "two"})))
+    assert editor.doc.get(["steps", 1, "inputs"]) == {"text": "{{ steps.a }}", "folder": "{{ inputs.folder }}"}
+    assert editor.doc.get(["inputs"]) == [{"name": "folder", "type": "text"}]
     asyncio.run(editor._add_action(Action("If", "", "condition", "Steps")))
-    assert [s["type"] for s in editor.doc.get(["steps"])] == ["loop", "condition"]
+    assert [s["type"] for s in editor.doc.get(["steps"])] == ["loop", "tool", "condition"]
+
+
+def test_a_new_step_takes_what_comes_before_it():
+    from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import prefill, source_of
+
+    # After a step: its result; in a loop, first: the item; first in a branch: like the condition
+    assert source_of(STEPS, (1,)) == "steps.saetze"
+    assert source_of(STEPS, (2, 0)) == "satz"
+    assert source_of(STEPS, (2, 0, "then", 0)) == "satz"
+    assert source_of(STEPS, (2, 0, "then", 1)) == "steps.code"
+    assert source_of(STEPS, (0,)) is None
+    # A declared input, a field of the same name, the source itself once, then flow inputs
+    assert prefill(["zeugnis", "parts", "text", "by"], "steps.saetze", ["parts"], ["zeugnis"]) == {
+        "zeugnis": "{{ inputs.zeugnis }}", "parts": "{{ steps.saetze.parts }}", "text": "{{ steps.saetze }}",
+        "by": "{{ inputs.by }}"}
+    assert prefill(["satz"], None, [], []) == {"satz": "{{ inputs.satz }}"}

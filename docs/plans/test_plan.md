@@ -1276,7 +1276,8 @@ review names sentences that still have another grade than the target
       or pill is unclear?
 - [ ] Build a small flow from an empty one with the library only (split a
       text, ask an agent per part in a repeat, a review): no `{{ }}` typed by
-      hand; it passes the check and runs.
+      hand; the inputs filled in are the right ones (previous result, the
+      repeat's item, declared flow inputs); it passes the check and runs.
 - [ ] Edit a value (click, insert a pill, *Done*), change an agent, move and
       delete a block; the file view follows; *Cards* shows the same; save.
 - [ ] Switch *Blocks | Cards* with unsaved changes: nothing is lost.

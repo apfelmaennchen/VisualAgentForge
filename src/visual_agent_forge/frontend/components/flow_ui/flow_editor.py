@@ -980,11 +980,11 @@ class FlowEditor:
                         added.append(variable)
         if added:
             # Notify before the rebuild: it deletes the select this handler runs in
-            ui.notify(
-                f"Mapped {', '.join(added)} to flow inputs — adjust them in the step.",
-                color="info",
-            )
+            self._notify_mapped(added)
         self._changed(structural=True)
+
+    def _notify_mapped(self, added: list[str]) -> None:
+        ui.notify(f"Mapped {', '.join(added)} to flow inputs — adjust them in the step.", color="info")
 
     def _on_tool_selected(self, base: list, step: dict[str, Any], name: str | None) -> None:
         """Like a task: selecting a tool maps its required arguments right
@@ -999,7 +999,7 @@ class FlowEditor:
         for arg in added:
             self.doc.set(mapping_path + [arg], f"{{{{ inputs.{arg} }}}}")
         if added:
-            ui.notify(f"Mapped {', '.join(added)} to flow inputs — adjust them in the step.", color="info")
+            self._notify_mapped(added)
         self._changed(structural=True)
 
     def _render_tool_info(self, step: dict[str, Any]) -> None:
@@ -1040,10 +1040,7 @@ class FlowEditor:
         for name in added:
             self.doc.set(mapping_path + [name], f"{{{{ inputs.{name} }}}}")
         if added:
-            ui.notify(
-                f"Mapped {', '.join(added)} to flow inputs — adjust them in the step.",
-                color="info",
-            )
+            self._notify_mapped(added)
         self._changed(structural=True)
 
     def _insert_step(self, parent: StepPath, index: int, step_type: str) -> None:

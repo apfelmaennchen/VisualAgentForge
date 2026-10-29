@@ -3,12 +3,14 @@ Visual Agent Forge - Block Editor Model
 =======================================
 What the block editor shows, without NiceGUI (tested on its own):
 
-- each step as a sentence ("Ask zeugnis_pruefer to do zeugnis_satz_bewerten",
-  "Repeat with each satz in …"), its fields as slots in the sentence;
+- each step as a block with a title ("Ask an agent", "Repeat with each")
+  and its settings as labelled rows, as in Automator;
 - references in a value as pills with a readable name instead of
   {{ steps.zuordnung.saetze }}: "Zuordnung › saetze";
 - the action library: control steps, the project's tasks and the tools a
-  flow may call, grouped and searchable.
+  flow may call, grouped and searchable;
+- what a new step gets as its inputs: the previous step's result (or the
+  loop's item), fields of the same name, else a flow input.
 
 The flow file stays the truth: the editor changes the same document as
 the card editor and the file view, only the presentation differs.
@@ -24,6 +26,22 @@ from typing import Any
 TYPE_COLOR = {
     "agent": "violet", "tool": "sky", "script": "slate", "flow": "teal",
     "loop": "amber", "condition": "orange", "decision": "pink", "hitl": "emerald",
+}
+
+# A block's title, and its main settings as rows (label, field key)
+TITLES = {
+    "agent": "Ask an agent", "tool": "Use a tool", "script": "Run a script", "flow": "Run a flow",
+    "loop": "Repeat with each", "condition": "If", "decision": "Decide", "hitl": "Ask a person",
+}
+SLOTS = {
+    "agent": [("Agent", "agent_id"), ("Task", "task_id")],
+    "tool": [("Tool", "tool")],
+    "script": [("Script", "script")],
+    "flow": [("Flow", "flow_ref")],
+    "loop": [("Item", "item_var"), ("In", "__loop_target__")],
+    "condition": [("Condition", "condition")],
+    "decision": [("About", "state")],
+    "hitl": [("Message", "message"), ("Shows", "show")],
 }
 
 # A step as a sentence; {key} is a slot for the step's field
@@ -220,3 +238,80 @@ def library(tools: dict[str, Any], tasks: list[str], query: str = "") -> list[tu
     for action in actions:
         groups.setdefault(action.group, []).append(action)
     return list(groups.items())
+
+
+# --- prefilled inputs ---------------------------------------------------------------
+
+
+def prefill(names: list[str], source: str | None, source_fields: list[str],
+            declared: list[str]) -> dict[str, str]:
+    """What a new step's inputs refer to, as in Automator where an action
+    takes the previous one's result: a declared flow input of the same
+    name, a field of the source with that name, then the source itself for
+    the first one left (the previous step's result, or the loop's item);
+    the rest become flow inputs (declared by the editor)."""
+    mapping: dict[str, str] = {}
+    source_used = False
+    for name in names:
+        if name in declared:
+            mapping[name] = f"{{{{ inputs.{name} }}}}"
+        elif source and name in source_fields:
+            mapping[name] = f"{{{{ {source}.{name} }}}}"
+        elif source and not source_used:
+            mapping[name] = f"{{{{ {source} }}}}"
+            source_used = True
+        else:
+            mapping[name] = f"{{{{ inputs.{name} }}}}"
+    return mapping
+
+
+def source_of(doc_steps: Any, step_path: tuple[int | str, ...]) -> str | None:
+    """What a step at `step_path` naturally works on: the step before it in
+    its list, else the item of the loop it is in, else (first in a branch)
+    what the branch's condition step itself would work on."""
+    if not step_path:
+        return None
+    index = step_path[-1]
+    siblings = _list_at(doc_steps, step_path[:-1])
+    if isinstance(index, int) and isinstance(siblings, list) and 0 < index <= len(siblings):
+        previous = siblings[index - 1]
+        if isinstance(previous, dict) and previous.get("id"):
+            return f"steps.{previous['id']}"
+    parent = step_path[:-1]
+    if parent and isinstance(parent[-1], str):  # first in a branch: like the condition
+        return source_of(doc_steps, parent[:-1])
+    if parent:
+        container = _step_at(doc_steps, parent)
+        if isinstance(container, dict) and container.get("type") == "loop":
+            return str(container.get("item_var") or "item")
+    return None
+
+
+def _step_at(doc_steps: Any, path: tuple[int | str, ...]) -> Any:
+    steps: Any = doc_steps
+    current: Any = None
+    position = 0
+    while position < len(path):
+        part = path[position]
+        if isinstance(part, str):
+            steps = current.get(part) if isinstance(current, dict) else None
+            position += 1
+            continue
+        if not isinstance(steps, list) or part >= len(steps):
+            return None
+        current = steps[part]
+        position += 1
+        if position < len(path) and isinstance(path[position], int):
+            steps = current.get("steps") if isinstance(current, dict) else None
+    return current
+
+
+def _list_at(doc_steps: Any, parent: tuple[int | str, ...]) -> Any:
+    """The step list a step with this parent path sits in."""
+    if not parent:
+        return doc_steps
+    if isinstance(parent[-1], str):
+        container = _step_at(doc_steps, parent[:-1])
+        return container.get(parent[-1]) if isinstance(container, dict) else None
+    container = _step_at(doc_steps, parent)
+    return container.get("steps") if isinstance(container, dict) else None
