@@ -154,8 +154,11 @@ async def main_dashboard():
             inspector_panel.clear()
             inspector_state["open"] = ("system", None)
             inspector_panel.set_visibility(True)
+        elif view_name == "flows":
+            pass  # the view shows its flow or a run's result once it has loaded
         elif (inspector_state.get("open") in (("system", None), ("agent_config", COMPANION), None)
-              or inspector_state["open"][0] == "flow_result"):
+              # The Flows view's panels belong to it (and its controller is gone)
+              or inspector_state["open"][0] in ("flow_result", "flow_config", "flow_builder")):
             await editors["agent"].render(agent_id="vaf_default")
             inspector_state["open"] = ("agent_config", "vaf_default")
             inspector_panel.set_visibility(True)
@@ -473,8 +476,10 @@ async def main_dashboard():
         inspector_panel.set_visibility(True)
 
     async def handle_close_flow_result(data: dict):
-        """Flows shows a flow or run without a result: a result of another
-        run in the inspector goes back to the default agent's file."""
+        """Flows shows a flow or run without a result: the inspector shows
+        that flow (instead of another run's result or what the page put
+        there), but never replaces what the user opened (a task taken
+        over, the builder)."""
         try:
             sender = ui.context.client
         except RuntimeError:
@@ -482,11 +487,21 @@ async def main_dashboard():
         if sender is not None and sender is not page_client:
             return
         current = inspector_state.get("open")
-        if not current or current[0] != "flow_result" or current[1] == data.get("keep"):
+        flow_id, controller = data.get("flow_id"), data.get("controller")
+        if current and current[0] == "flow_result" and current[1] == data.get("keep"):
             return
-        await editors["agent"].render(agent_id="vaf_default")
-        inspector_state["open"] = ("agent_config", "vaf_default")
+        if current == ("flow_config", flow_id):
+            return
+        if inspector_state.get("explicit") and current and current[0] not in ("flow_result", "flow_config"):
+            return
+        if controller is not None and flow_id:
+            await controller.render_inspector(inspector_panel, FrontmatterForm)
+            inspector_state["open"] = ("flow_config", flow_id)
+        else:
+            await editors["agent"].render(agent_id="vaf_default")
+            inspector_state["open"] = ("agent_config", "vaf_default")
         inspector_state["explicit"] = False
+        inspector_panel.set_visibility(True)
 
     async def handle_switch_view(data: dict):
         """Another view asks to show a view (e.g. a flow result's session in

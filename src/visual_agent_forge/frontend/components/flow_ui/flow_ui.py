@@ -307,7 +307,7 @@ class FlowUI:
                 await self._refresh_sessions(select=session)
         if not self.execution_id:
             self._remember()  # a flow without runs yet
-            bus.emit("close_flow_result", {"keep": None})
+            self._show_flow_beside()
 
     async def _refresh_runs(self, select_latest: bool = False) -> None:
         if not self.flow_id or not self.run_select:
@@ -715,8 +715,8 @@ class FlowUI:
             self._show_result(auto=True)
         elif not finished and (run is not None or not self.execution_id):
             # No result for what is shown now (no run, or it has not ended):
-            # the inspector must not keep another run's result
-            bus.emit("close_flow_result", {"keep": self.execution_id})
+            # the inspector shows the flow, not another run's result
+            self._show_flow_beside(keep=self.execution_id)
         if status != self._last_status:
             # Keep the run selector labels ("… · completed") current
             if self._last_status is not None:
@@ -949,6 +949,11 @@ class FlowUI:
 
     # --- flow inspector (right panel) -----------------------------------------
 
+    def _show_flow_beside(self, keep: str | None = None) -> None:
+        """Beside a flow without a result to show: the flow itself (what it
+        does, its inputs), unless the user opened something there."""
+        bus.emit("close_flow_result", {"keep": keep, "flow_id": self.flow_id, "controller": self})
+
     def _open_flow_inspector(self) -> None:
         if self.flow_id:
             bus.emit(
@@ -1080,8 +1085,8 @@ class FlowUI:
         self.mode_toggle.set_value("edit")
         await self._open_editor()
         self._apply_mode()
-        # The new file in the inspector too: what the blocks build is visible as text
-        self._open_flow_inspector()
+        # A new, empty flow: the builder beside it, to describe what it should do
+        self._open_builder()
 
     async def _on_run_changed(self, e: Any) -> None:
         if self._run_select_guard:

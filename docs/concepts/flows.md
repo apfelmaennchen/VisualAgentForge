@@ -130,6 +130,11 @@ check shows what is still wrong (an agent or task the project lacks, an
 unknown tool argument), and *Revert* goes back to the saved file. **→ Task
 inspector** next to it takes the task.
 
+**Beside the flow** the inspector shows the flow itself (its file: what it
+does, its inputs), or the result of the run shown when it has one; a new,
+empty flow opens the builder there. What you opened yourself (a task taken
+over, the builder) stays.
+
 **The builder beside the editor:** *Builder* in the edit bar opens the
 flow *Build a flow* (below) in the inspector, next to the open flow.
 Describe what the flow should do or what to change and click *Build*;

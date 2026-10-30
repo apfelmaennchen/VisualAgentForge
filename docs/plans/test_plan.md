@@ -1429,6 +1429,10 @@ review names sentences that still have another grade than the target
       him), a line, then *The Forge* with Workbench, Agents, Tasks, Skills;
       the tooltip of *The Forge* says what it is for. Does a newcomer find
       the way in?
+- [ ] Flows › Run: beside a flow without a finished run its file shows,
+      with one the result; another flow: its file; a task taken over from
+      the builder stays until you close it. Workbench afterwards: the file
+      of `vaf_default`. *New flow*: the builder opens beside it.
 - [ ] A new VAF home (first start): Rufus opens; a project without him
       opens the Workbench; later the view used last.
 

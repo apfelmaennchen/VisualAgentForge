@@ -39,6 +39,9 @@ Newest first. Details are in the pages above and in the git log.
   Flows; below a line **The Forge**, the workshop: Workbench, Agents,
   Tasks, Skills. The first start opens Rufus (the Workbench in a project
   without him). See [getting started](getting-started.md#the-sidebar-what-you-work-with-and-the-forge).
+- Flows: the inspector beside a flow shows that flow (or the shown run's
+  result) instead of the file of `vaf_default`; a new, empty flow opens the
+  builder there.
 
 **2026-10-29**
 - The agents VAF ships start with `vaf_` like `vaf_builder`: `vaf_default`,
