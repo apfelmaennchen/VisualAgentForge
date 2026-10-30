@@ -50,7 +50,9 @@ STREAM_DRAW_INTERVAL = 0.2
 # What the "send the problems" button writes for the user; it stays in the
 # chat as their message
 PROBLEMS_PROMPT = ("The flow check finds these problems in the flow of your last answer:\n\n"
-                   "```text\n{problems}\n```\n\nFix them and answer with the complete flow again.")
+                   "```text\n{problems}\n```\n\nFix them by changing only the places they name; "
+                   "keep everything else exactly as it was. Answer with the complete flow again "
+                   "(and its task file, if it has a new one).")
 
 class ChatUI:
     """NiceGUI Execution Feed component for interacting with the Visual Agent Forge backend."""
@@ -259,10 +261,11 @@ class ChatUI:
         else:
             bus.emit("open_inspector", {"mode": "agent_config", "agent_id": definition_slug(name_of(text)), "content": text})
 
-    async def _offer_flow_check(self, row: ui.row, flow_text: str, new_tasks: list[str]) -> None:
-        """Checks the flow of the newest answer; with errors, a button sends
-        them to the agent as a message of the user (visible in the chat)."""
-        problems, err = await self.api_client.flows.check(flow_text, whole=True, new_tasks=new_tasks)
+    async def _offer_flow_check(self, row: ui.row, flow_text: str, task_files: list[str]) -> None:
+        """Checks the flow of the newest answer with the task files it brings;
+        with errors, a button sends them to the agent as a message of the
+        user (visible in the chat)."""
+        problems, err = await self.api_client.flows.check(flow_text, whole=True, task_files=task_files)
         errors = [p for p in problems or [] if p.severity == "error"]
         if err or not errors or not row._is_safe_to_interact():
             return
@@ -585,7 +588,7 @@ class ChatUI:
                                     ).props("dense flat no-caps color=primary").classes("self-end").tooltip(tip)
                                 flows = [text for kind, text in found if kind == "flow"]
                                 if flows and msg is newest and status == "completed" and not job_is_live:
-                                    tasks = [definition_slug(name_of(t)) for k, t in found if k == "task"]
+                                    tasks = [t for k, t in found if k == "task"]
                                     with ui.row().classes("self-end items-center gap-2") as row:
                                         ui.timer(0.01, lambda r=row, f=flows[0], t=tasks: self._offer_flow_check(r, f, t),
                                                  once=True)

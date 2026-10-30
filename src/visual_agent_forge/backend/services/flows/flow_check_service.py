@@ -33,7 +33,8 @@ Unknown names (agent, task, tool, argument, step) come with the closest
 known one or the list, so whoever fixes the flow (a person, or the builder
 agent through check_flow_draft) does not have to look them up.
 check_text also reports what the editor shows on its own (YAML and schema
-errors) and takes the tasks a draft brings along as existing.
+errors) and takes the tasks a draft brings along as existing: their files
+are checked too, and the steps' inputs against them.
 """
 
 from __future__ import annotations
@@ -671,17 +672,43 @@ def check_flow(
 
 
 def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
-               new_tasks: set[str] | None = None) -> list[FlowProblem]:
+               new_tasks: set[str] | None = None, task_files: list[str] | None = None) -> list[FlowProblem]:
     """Checks flow file content as a whole: a file that does not parse or
     fit the flow schema gets those errors (the mapping check needs a valid
-    flow), otherwise the problems of check_flow."""
+    flow), otherwise the problems of check_flow. `task_files` are task files
+    a draft brings along: one that does not load is an error of its own (and
+    not also a missing task), the others are checked against the steps."""
+    problems: list[FlowProblem] = []
+    drafted: dict[str, TaskConfig] = {}
+    for task_text in task_files or []:
+        name = _name_in(task_text)
+        try:
+            task = task_loader.load_from_text(task_text, name or "task")
+        except Exception as exc:
+            problems.append(FlowProblem(severity="error", message=f"The task file '{name or '?'}' of the "
+                                        f"draft does not load: {exc}", field="task file"))
+            if name:
+                new_tasks = (new_tasks or set()) | {name}
+            continue
+        drafted[task.name] = task
     try:
         config = FlowLoaderService().load_flow_from_text(text, flow_id or "flow")
     except ValidationError as exc:
-        return [_schema_problem(error) for error in exc.errors()]
+        return problems + [_schema_problem(error) for error in exc.errors()]
     except Exception as exc:
-        return [FlowProblem(severity="error", message=str(exc))]
-    return check_flow(config, project, None, new_tasks)
+        return problems + [FlowProblem(severity="error", message=str(exc))]
+    checker = FlowChecker(config, project, None, new_tasks)
+    checker._tasks.update(drafted)
+    return problems + checker.run()
+
+
+_NAME_LINE = re.compile(r"^name:[ \t]*[\"']?([\w.-]+)", re.MULTILINE)
+
+
+def _name_in(text: str) -> str | None:
+    """The name of a definition file, also when its YAML does not parse."""
+    found = _NAME_LINE.search(text)
+    return found.group(1) if found else None
 
 
 def _schema_problem(error: Any) -> FlowProblem:

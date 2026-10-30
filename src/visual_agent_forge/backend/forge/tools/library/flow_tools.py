@@ -173,11 +173,15 @@ def get_flow_run(
 
 # A fenced block around the draft (the answer's format) is taken off
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})[^\n]*\n(.*)\n\1\s*$", re.DOTALL)
-# The last report per chat session: the same problems twice mean the agent
-# is going round in circles, and the tool says so (small models rarely notice)
-_last_report: dict[str, str] = {}
+# The last report and its error count per chat session: the same problems
+# twice mean the agent is going round in circles, more errors than before
+# that its rewrite broke what was right; the tool says so (small models
+# rarely notice)
+_last_report: dict[str, tuple[str, int]] = {}
 SAME_AGAIN = ("These are the same problems as at your last check. Do not check again: answer with the "
               "flow as it is and name these problems in your explanation, so the user can decide.")
+WORSE = ("Your change made it worse ({before} -> {now} errors). Take your previous version again and change "
+         "only the places the first error names; copy everything else unchanged.")
 
 
 @ollama_tool(
@@ -189,28 +193,40 @@ SAME_AGAIN = ("These are the same problems as at your last check. Do not check a
         "Checks a flow file you drafted, as the Flows editor would, before you give it to the user: "
         "YAML and schema errors, unknown agents, tasks, tools and arguments (with the closest known "
         "name), unmapped task variables, references to steps that are not available. Pass the complete "
-        "file. Fix the errors and check again; warnings are hints."
+        "file, and a new task file your answer brings along. Fix the errors by changing only the places "
+        "they name, and check again; warnings are hints."
     ),
 )
 def check_flow_draft(
     _project: ProjectContext,
     _session_id: str,
     flow_text: Annotated[str, Field(description="The complete flow file: frontmatter between --- lines and the body")],
+    task_text: Annotated[str, Field(
+        description="The complete new task file your answer brings along (frontmatter and prompt), if any"
+    )] = "",
     new_tasks: Annotated[str, Field(
-        description="Ids of the tasks your answer brings as new task files, comma-separated; they count as existing"
+        description="Ids of further new tasks your answer brings, comma-separated; they count as existing"
     )] = "",
 ) -> str:
     from visual_agent_forge.backend.services.flows.flow_check_service import check_text
     from visual_agent_forge.schemas.flows import problems_text
 
-    fenced = _FENCE.match(flow_text)
-    text = fenced.group(2) if fenced else flow_text
     tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}
-    report = problems_text(check_text(text, _project, "draft", tasks))
-    if report == "No problems found.":
-        _last_report.pop(_session_id, None)
+    problems = check_text(_unfenced(flow_text), _project, "draft", tasks,
+                          [_unfenced(task_text)] if task_text.strip() else [])
+    report = problems_text(problems)
+    errors = sum(p.severity == "error" for p in problems)
+    last = _last_report.pop(_session_id, None)
+    if not problems:
         return report
-    if _last_report.get(_session_id) == report:
+    _last_report[_session_id] = (report, errors)
+    if last and last[0] == report:
         return f"{report}\n\n{SAME_AGAIN}"
-    _last_report[_session_id] = report
+    if last and errors > last[1]:
+        return f"{report}\n\n{WORSE.format(before=last[1], now=errors)}"
     return report
+
+
+def _unfenced(text: str) -> str:
+    fenced = _FENCE.match(text)
+    return fenced.group(2) if fenced else text

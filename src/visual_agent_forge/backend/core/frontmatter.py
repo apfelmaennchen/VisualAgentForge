@@ -28,10 +28,18 @@ def split_frontmatter(text: str, source: Path | str) -> tuple[dict[str, Any], st
     try:
         frontmatter = yaml.safe_load(match.group(1)) or {}
     except yaml.YAMLError as err:
-        raise ValueError(f"{source}: the frontmatter is not valid YAML: {err}") from err
+        raise ValueError(f"{source}: the frontmatter is not valid YAML: {err}{yaml_hint(err)}") from err
     if not isinstance(frontmatter, dict):
         raise ValueError(f"{source}: the frontmatter must be a mapping (key: value).")
     return frontmatter, match.group(2)
+
+
+def yaml_hint(err: Exception) -> str:
+    """What to do about the YAML mistake models (and people) make most: a
+    plain value with ': ' in it, e.g. a description."""
+    if "mapping values are not allowed" in str(err):
+        return "\nHint: a value that contains ': ' must be in quotes (description: \"Sorts mail: todo or later\")."
+    return ""
 
 
 def read_frontmatter(path: Path) -> tuple[dict[str, Any], str]:

@@ -1335,6 +1335,11 @@ review names sentences that still have another grade than the target
       chat, the next answer fixes them. Only under the newest answer.
 - [ ] In the editor, a typo in a tool or task name: the problem names the
       right one (*Did you mean …*).
+- [ ] Again the mail triage request of 2026-10-30 (gemma4 12b): a task
+      with `description: …: …` is named as YAML mistake with the hint, not
+      as a missing task; after *Send the problems* the next answer changes
+      only those places (no `email_ids` → `email_id`); does the model call
+      `check_flow_draft` on its own now?
 - [ ] Real Ollama: ask the builder for "sort incoming messages by team,
       only when sure, else let me choose": a decision step with a `choice`
       question, a condition on `.confidence`, a review with the guess

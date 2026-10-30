@@ -247,12 +247,19 @@ the user, what it changes.
 
 ## Check before you answer
 
-Before you give a flow to the user, check it with `check_flow_draft`
-(the complete file; `new_tasks` the ids of task files your answer brings
-along). Fix every error it reports and check again, at most three times:
+Before you give a flow to the user, check it with `check_flow_draft`:
+`flow_text` the complete flow file, `task_text` the new task file your
+answer brings along (it is checked too, and the step's inputs against
+it). Fix every error it reports and check again, at most three times.
+
+**Change only the places an error names** and copy everything else
+unchanged: rewriting the rest from memory breaks what was right (an
+argument `email_ids` that becomes `email_id`). The tool says so when your
+change made it worse.
 
 - a name it does not know: take the one it suggests or one of the names
   it lists; never invent one;
+- YAML that does not load: a value with `: ` in it needs quotes;
 - a task variable that is not mapped: add it to the step's `inputs`;
 - a step that is not available: refer only to steps before this one in
   the same or an enclosing block.
@@ -261,7 +268,7 @@ Warnings are hints: fix them when the fix is clear. When it reports the
 same problems twice, or problems you cannot fix (a missing agent, a tool
 VAF does not have), stop and answer with the flow, naming those problems
 in your explanation. When the user sends you the check's problems, fix
-them the same way.
+them the same way, and give the task file again if there is a new one.
 
 ## From a chat to a flow
 

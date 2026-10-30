@@ -51,6 +51,9 @@ output_schema:                     # only with json: the answer's structure
   boolean, array, object) and ideally a `description`; `enum` for fixed
   choices; `items` for arrays; `required` for mandatory fields. Keep it
   flat where possible — small models follow flat schemas better.
+- A value with `: ` in it (often the description) goes in quotes:
+  `description: "Sorts a mail: todo, delete or later"`; without them
+  the file does not load.
 
 ## The prompt
 

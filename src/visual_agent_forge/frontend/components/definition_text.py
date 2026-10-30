@@ -5,7 +5,10 @@ Finds agent, task, skill and flow files in a chat answer, bare or inside a
 code fence (also one that holds fenced examples itself), so the chat can
 offer to take each into its editor. Told apart by the frontmatter: a flow
 has steps, an agent names a model, a task declares inputs or an answer
-format, a skill has a description.
+format, a skill has a description. A frontmatter that is not valid YAML
+(a model's `description: Sorts mail: todo or later`) is told apart by its
+top-level keys, so the file is still offered and its editor or the flow
+check names the mistake.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from typing import Any
 import yaml
 
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+_TOP_KEY = re.compile(r"^([A-Za-z_]\w*):[ \t]*(.*?)[ \t]*$")
 TASK_KEYS = ("input_variables", "output_format", "output_schema")
 
 
@@ -27,9 +31,20 @@ def frontmatter_at(lines: list[str], start: int) -> tuple[dict[str, Any], int] |
             try:
                 data = yaml.safe_load("\n".join(lines[start + 1:end]))
             except yaml.YAMLError:
-                return None
+                data = _top_level_keys(lines[start + 1:end])
             return (data, end) if isinstance(data, dict) and data.get("name") else None
     return None
+
+
+def _top_level_keys(lines: list[str]) -> dict[str, str]:
+    """The top-level keys of a frontmatter YAML cannot read, with the text
+    after them (unquoted): enough to tell its kind and name."""
+    keys: dict[str, str] = {}
+    for line in lines:
+        found = _TOP_KEY.match(line)
+        if found:
+            keys[found.group(1)] = found.group(2).strip("'\"") or "…"
+    return keys
 
 
 def kind_of(frontmatter: dict[str, Any]) -> str | None:

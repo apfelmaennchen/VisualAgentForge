@@ -782,6 +782,10 @@ class FlowCheckRequest(BaseModel):
         "a 'new_tasks' list counts as existing tasks",
     )
     new_tasks: list[str] = Field(default_factory=list, description="Task ids a draft brings along")
+    task_files: list[str] = Field(
+        default_factory=list,
+        description="Task files a draft brings along: checked themselves and against the steps",
+    )
 
 
 class FlowCheckResponse(BaseModel):

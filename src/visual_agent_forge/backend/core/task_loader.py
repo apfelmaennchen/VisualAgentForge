@@ -14,7 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from visual_agent_forge.backend.core import definition_paths
-from visual_agent_forge.backend.core.frontmatter import read_frontmatter
+from visual_agent_forge.backend.core.frontmatter import split_frontmatter
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.schemas.task_files import TaskConfig, TaskInfo
 
@@ -23,8 +23,14 @@ _DEPRECATED_KEYS = ("agent_id", "agent")
 
 
 def load_from_file(file_path: Path) -> TaskConfig:
-    frontmatter, body = read_frontmatter(file_path)
-    frontmatter.setdefault("name", file_path.stem)
+    return load_from_text(file_path.read_text(encoding="utf-8"), file_path)
+
+
+def load_from_text(text: str, source: Path | str) -> TaskConfig:
+    """A task file's content, e.g. one a builder answer brings along;
+    ValueError / ValidationError name `source`."""
+    frontmatter, body = split_frontmatter(text, source)
+    frontmatter.setdefault("name", Path(str(source)).stem)
     for key in _DEPRECATED_KEYS:
         frontmatter.pop(key, None)
     return TaskConfig(**frontmatter, prompt_template=body.strip())

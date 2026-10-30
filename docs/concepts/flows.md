@@ -142,13 +142,18 @@ at once, *Revert* undoes it.
 checks its draft with the tool `check_flow_draft`, the same check as the
 editor's (plus YAML and schema errors), fixes what it reports and checks
 again, at most three times (its skill `flow_authoring` says how; the calls
-are in its steps). A task file its answer brings along counts as existing.
-When the same problems come back twice, the tool tells it to stop and name
-them. The check names the closest known agent, task, tool, argument or
+are in its steps). A task file its answer brings along is checked too,
+and the step's inputs against it. When the same problems come back twice,
+the tool tells it to stop and name them; when a correction has more errors
+than the version before, to go back and change only what the first error
+names (rewriting the whole flow broke what was right). The check names the closest known agent, task, tool, argument or
 step for an unknown one (*Did you mean 'split_text'?*), in the editor too.
-If the newest answer's flow still has errors, *Send the problems to the
-agent* under it sends them as your message (in the chat, as text you can
-read), and the agent fixes them.
+If the newest answer's flow (or its task file) still has errors, *Send the
+problems to the agent* under it sends them as your message (in the chat,
+as text you can read), and the agent fixes them. A task file whose YAML
+does not load (often a `description` with `: ` in it, without quotes) is
+still offered to the task inspector, and the check says what is wrong
+instead of reporting the task missing.
 
 **A big job in small steps:** a local model does better with several
 small, focused steps than with one long prompt. The template flow

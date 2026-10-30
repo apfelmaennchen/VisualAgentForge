@@ -1,6 +1,7 @@
 """The builder checks its own flow drafts (check_flow_draft): schema and
 mapping problems with the closest known names, tasks the draft brings
-along count as existing, and the same problems twice say stop."""
+along count as existing (their files checked too), the same problems
+twice say stop, more errors than before say go back."""
 
 import httpx
 import pytest
@@ -10,7 +11,7 @@ from flow_helpers import make_project
 from tool_helpers import run_tool
 from visual_agent_forge.backend.api.v1.endpoints import flows as flows_endpoint
 from visual_agent_forge.backend.core.project_loader import get_current_project
-from visual_agent_forge.backend.forge.tools.library.flow_tools import SAME_AGAIN, check_flow_draft
+from visual_agent_forge.backend.forge.tools.library.flow_tools import SAME_AGAIN, WORSE, check_flow_draft
 from visual_agent_forge.backend.services.flows.flow_check_service import check_text
 from visual_agent_forge.schemas.flows import FlowProblem, problems_text, step_location
 
@@ -116,3 +117,70 @@ def test_the_endpoint_checks_the_whole_file_on_request(project):
     # The editor shows schema errors itself; the whole check reports them
     assert editor["problems"] == [] and whole["problems"]
     assert not [p for p in tasks["problems"] if "'neu'" in p["message"]]
+
+
+# The case of a real builder session (gemma4 12b): a mail triage flow whose
+# new task has a description with ': ' in it, so its YAML does not load
+TRIAGE = """---
+name: Mail Triage Flow
+steps:
+  - id: fetch_emails
+    type: tool
+    tool: imap_read_emails
+    inputs:
+      folder: "INBOX"
+      include_body: true
+  - id: triage_loop
+    type: loop
+    over: "{{ steps.fetch_emails.emails }}"
+    item_var: email
+    steps:
+      - id: classify
+        type: agent
+        agent_id: vaf_default
+        task_id: classify_mail
+        inputs:
+          email_content: "{{ email.body }}"
+          subject: "{{ email.subject }}"
+      - id: move
+        type: tool
+        tool: imap_move_email
+        inputs:
+          email_ids: ["{{ email.email_id }}"]
+          target_folder: "{{ steps.classify.category }}"
+---
+"""
+TASK = """---
+name: classify_mail
+description: Klassifiziert eine E-Mail in eine von drei Kategorien: todo, delete oder later.
+input_variables: [email_content, sender, subject]
+output_format: json
+---
+Absender: {{ sender }}
+Betreff: {{ subject }}
+Inhalt: {{ email_content }}
+"""
+
+
+def test_a_task_file_of_the_draft_is_checked_and_not_reported_missing(project):
+    (project.agents_dir / "vaf_default.md").write_text("---\nname: vaf_default\nmodel: m\n---\nHi\n")
+    problems = check_text(TRIAGE, project, task_files=[TASK])
+    assert [p.message.split(":")[0] for p in problems] == ["The task file 'classify_mail' of the draft does not load"]
+    assert "must be in quotes" in problems[0].message
+    # Quoted, it loads, and the step is checked against it: 'sender' is not mapped
+    fixed = TASK.replace("description: Klassifiziert eine E-Mail in eine von drei Kategorien: todo, delete oder later.",
+                         'description: "Klassifiziert eine E-Mail: todo, delete oder later."')
+    messages = [p.message for p in check_text(TRIAGE, project, task_files=[fixed])]
+    assert messages == ["Task 'classify_mail' needs input 'sender', but it is not mapped."]
+
+
+def test_a_rewrite_that_breaks_more_says_go_back(project):
+    (project.agents_dir / "vaf_default.md").write_text("---\nname: vaf_default\nmodel: m\n---\nHi\n")
+    task = TASK.replace("description: Klassifiziert eine E-Mail in eine von drei Kategorien: todo, delete oder later.",
+                        "description: Sorts a mail")
+    first = run_tool(check_flow_draft, project, session_id="w", flow_text=TRIAGE, task_text=task)
+    assert first.startswith("1 error(s)")
+    # What the model did: email_ids became email_id
+    worse = run_tool(check_flow_draft, project, session_id="w", task_text=task,
+                     flow_text=TRIAGE.replace('email_ids: ["{{ email.email_id }}"]', 'email_id: "{{ email.email_id }}"'))
+    assert worse.startswith("3 error(s)") and worse.endswith(WORSE.format(before=1, now=3))

@@ -20,6 +20,7 @@ import yaml
 from yaml.error import YAMLError
 
 from visual_agent_forge.backend.core import definition_paths
+from visual_agent_forge.backend.core.frontmatter import yaml_hint
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.schemas.flows import FlowConfig, FlowInfo
 
@@ -107,7 +108,7 @@ class FlowLoaderService:
             frontmatter = yaml.safe_load(parts[1]) or {}
         except YAMLError as e:
             raise FlowLoaderError(
-                f"Invalid YAML frontmatter syntax in {file_path}:\n{e}"
+                f"Invalid YAML frontmatter syntax in {file_path}:\n{e}{yaml_hint(e)}"
             ) from e
 
         documentation = parts[2].strip()

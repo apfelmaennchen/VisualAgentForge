@@ -255,3 +255,16 @@ def test_flow_files_and_several_files_in_one_answer():
     assert "Other" not in extract_definitions(answer)[0][1]
     assert take_over_label("flow", "Weekly report")[0] == "Flow editor"
     assert take_over_label("task", "Report text", several=True)[0] == "Task inspector: Report text"
+
+
+def test_a_task_whose_yaml_does_not_load_is_still_offered():
+    """A model's 'description: Sorts mail: todo or later' breaks the YAML;
+    the file is still a task of its name, so it can be taken over and its
+    mistake shown, and the flow check gets it along."""
+    from visual_agent_forge.frontend.components.definition_text import extract_definitions, name_of
+
+    answer = ("The flow:\n\n```\n---\nname: f\nsteps: []\n---\n```\n\n```\n---\nname: classify_mail\n"
+              "description: Sorts a mail: todo or later\ninput_variables:\n  - text\n---\nSort {{ text }}\n```\n")
+    found = extract_definitions(answer)
+    assert [kind for kind, _ in found] == ["flow", "task"]
+    assert name_of(found[1][1]) == "classify_mail" and "Sort {{ text }}" in found[1][1]

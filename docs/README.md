@@ -46,6 +46,12 @@ Newest first. Details are in the pages above and in the git log.
   them). The flow check names the closest known name for an unknown agent,
   task, tool, argument or step. Under an answer whose flow still has errors,
   *Send the problems to the agent* sends them as your message.
+- Builder corrections, after a real session: the check of an answer takes
+  its task file along (a broken one is named with its YAML mistake and a
+  hint, not reported missing; a good one is checked against the step), a
+  task file whose YAML does not load is still offered to the inspector,
+  and a correction with more errors than before is told to go back and
+  change only what the first error names.
 - `vaf_builder` knows decision steps: its skill `flow_authoring` has a
   section with an example (the three kinds of question), how to refer to an
   answer (`steps.triage.team.confidence`), routing by confidence with a
