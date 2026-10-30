@@ -17,7 +17,7 @@ run tasks as steps; the Tasks view runs them with a form for the inputs.
 
 ```yaml
 ---
-name: Mail summary                 # display name; the file name is its slug
+name: mail_summary                 # the task's id: lower case, underscores; the file name, a flow's task_id
 description: Summarizes a customer mail with sender, topic and urgency.
 input_variables:                   # every {{ placeholder }} of the prompt
   - mail_text

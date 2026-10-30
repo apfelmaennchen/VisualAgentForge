@@ -1373,6 +1373,11 @@ review names sentences that still have another grade than the target
       booleans), check_3 0 errors; it added a confirmation per mail. Not
       seen by the check: `imap_delete_email` with `folder: Trash` (the
       folder the mail is in, INBOX).
+- [x] *Build a flow* with qwen3.8:27b (2026-10-30, before the last fixes):
+      draft 256 s, the best flow so far (folders created, one batch call,
+      a review before moving), but 3 rounds on one error: the task named
+      like a title (`Mails einsortieren`) and the step `classify_mails`;
+      the message did not say so (fixed).
 - [ ] *Build a flow* after the quoting fix: the result's hints name the
       quoted values, the files have the quotes, one round less?
 - [ ] *Build a flow*, mail triage: does the builder now write an agent

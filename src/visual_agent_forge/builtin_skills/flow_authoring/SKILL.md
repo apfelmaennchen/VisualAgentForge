@@ -101,7 +101,9 @@ steps:
   agents, tasks and flows this project has: `flow_building_blocks` lists
   them (and the tools with their arguments and data fields); never take a
   name from an example. An agent step always needs a task; if no task
-  fits, write it (see "Output format").
+  fits, write it (see "Output format"). A new task's or agent's `name` is
+  its id, the word the step names (`name: classify_mails` for
+  `task_id: classify_mails`), not a title.
 - **The agent fits the step.** A step that only reads and writes text
   (classify, extract, summarize, rewrite) runs best on an agent with **no
   tools**: faster, and a small model cannot wander off. A step that must

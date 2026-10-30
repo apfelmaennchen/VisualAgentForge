@@ -52,6 +52,11 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- When a step names a task or agent that the draft's own file calls
+  differently (qwen3.8:27b: `name: Mails einsortieren`, step
+  `task_id: classify_mails`, three rounds of the same answer), the check
+  says what the file is saved as and the two ways to match; the authoring
+  skills say a task's `name` is its id.
 - Two more of our own, from a gemma4:26b run: the check now reads a code
   block the model did not close up to the end (as the chat does; it took
   the whole answer as the flow before), and form `options: [yes, no]`,

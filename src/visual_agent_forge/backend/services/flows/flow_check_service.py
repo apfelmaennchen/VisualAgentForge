@@ -129,6 +129,9 @@ class FlowChecker:
         # variables are checked once they are saved
         self.new_tasks = new_tasks or set()
         self.new_agents = new_agents or set()
+        # The names of the files a draft brings, by kind: for a reference
+        # that matches none of them
+        self.drafted: dict[str, list[str]] = {"task": [], "agent": []}
         self.project = project
         self.project_dir = Path(project.path)
         self.inputs = inputs
@@ -393,7 +396,8 @@ class FlowChecker:
             _, agent_file = agent_loader.agent_file(self.project, step.agent_id or "vaf_default")
         except Exception:
             known = agent_loader.agent_ids(self.project.agents_dir)
-            self._add("error", f"Agent '{step.agent_id}' not found in agents/.{_hint(step.agent_id, known)}",
+            self._add("error", f"Agent '{step.agent_id}' not found in agents/."
+                      f"{self._drafted_hint('agent', step.agent_id) or _hint(step.agent_id, known)}",
                       step, path, "agent_id")
         else:
             self._check_cloud_model(step, path, agent_file)
@@ -403,8 +407,9 @@ class FlowChecker:
         if task is None:
             if step.task_id and step.task_id not in self.new_tasks:
                 known = [t.task_id for t in task_loader.list_tasks(self.project.tasks_dir)]
-                self._add("error", f"Task '{step.task_id}' not found in tasks/.{_hint(step.task_id, known)} "
-                          "A new task: write it as a task file of its own.", step, path, "task_id")
+                hint = self._drafted_hint("task", step.task_id) or \
+                    f"{_hint(step.task_id, known)} A new task: write it as a task file of its own."
+                self._add("error", f"Task '{step.task_id}' not found in tasks/.{hint}", step, path, "task_id")
             return
 
         mapped = set((step.inputs or {}).keys())
@@ -426,6 +431,17 @@ class FlowChecker:
                 f"Input '{name}' is not used by task '{step.task_id}'.",
                 step, path, f"inputs.{name}",
             )
+
+    def _drafted_hint(self, kind: str, wanted: str | None) -> str:
+        """For a name the draft's own files do not have: their names say
+        what they are saved as, and the two ways to make them match."""
+        names = self.drafted[kind]
+        if not names:
+            return ""
+        field_name = "task_id" if kind == "task" else "agent_id"
+        saved = ", ".join(f"'{name}' (saved as '{definition_slug(name)}')" for name in names)
+        return (f" The draft's {kind} file is named {saved}: a {kind}'s name is its id. Give the {kind} file "
+                f"`name: {wanted}`, or this step `{field_name}: {definition_slug(names[0])}`.")
 
     def _check_sub_flow(self, step: FlowStep, path: tuple[int | str, ...], passed: set[str]) -> None:
         flow_id = step.flow_ref or ""
@@ -772,6 +788,8 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
         return problems + [FlowProblem(severity="error", message=str(exc))]
     checker = FlowChecker(config, project, None, new_tasks, new_agents)
     checker._tasks.update(drafted)
+    checker.drafted = {"task": list(dict.fromkeys(t.name for t in drafted.values())),
+                       "agent": [n for n in dict.fromkeys(_name_in(a) for a in agent_files or []) if n]}
     return problems + checker.run()
 
 

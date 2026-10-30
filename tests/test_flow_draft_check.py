@@ -448,3 +448,18 @@ def test_an_unclosed_last_block_and_yes_no_buttons_pass(project):
     assert check_text(parts.flow, project, task_files=parts.tasks, agent_files=parts.agents) == []
     flow = FlowLoaderService().load_flow_from_text(parts.flow, "f")
     assert flow.steps[1].steps[1].form[0].options == ["yes", "no"]
+
+
+def test_a_task_named_like_a_title_gets_a_message_that_says_how_to_match(project):
+    """qwen3.8:27b named its task 'Mails einsortieren' and the step
+    task_id: classify_mails, and repeated the task file for three rounds
+    after 'write it as a task file of its own'."""
+    (project.agents_dir / "vaf_default.md").write_text("---\nname: vaf_default\nmodel: m\n---\nHi\n")
+    flow = TRIAGE.replace("task_id: classify_mail", "task_id: classify_mails")
+    task = TASK.replace("name: classify_mail", "name: Mails einsortieren").replace(
+        "description: Klassifiziert eine E-Mail in eine von drei Kategorien: todo, delete oder later.", "description: x")
+    [problem] = [p for p in check_text(flow, project, task_files=[task]) if p.field == "task_id"]
+    assert problem.message == (
+        "Task 'classify_mails' not found in tasks/. The draft's task file is named 'Mails einsortieren' (saved as "
+        "'mails_einsortieren'): a task's name is its id. Give the task file `name: classify_mails`, or this step "
+        "`task_id: mails_einsortieren`.")
