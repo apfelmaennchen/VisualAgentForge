@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-30**
+- *Build a flow* is protected: the builder panel beside it makes a new flow
+  (its result went into *Build a flow* itself before, and one *Save* lost
+  it), and it and its two tasks cannot be deleted in the UI.
 - **Take over all** under a build's result (builder panel and *Run*): saves
   the new task and agent files, never over an existing one, and puts the
   flow into the editor, unsaved; one click instead of three trips through

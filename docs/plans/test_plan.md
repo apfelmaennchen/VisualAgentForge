@@ -1415,6 +1415,9 @@ review names sentences that still have another grade than the target
       155 + 58 s, 1 → 0 errors (`output: result`); the best design so far:
       grouped per customer in a script, one agent without tools, an
       editable review. Next: run it with the test CSV.
+- [ ] Open *Build a flow* in *Edit*, *Builder*, build something: the result
+      opens as a new flow, *Build a flow* is unchanged after *Save*; delete
+      *Build a flow* or `vaf_draft_flow`: refused with the reason.
 - [ ] *Take over all* (builder panel and the result in *Run*): task and
       agent saved, an existing one kept and named; the flow in the blocks
       with *No problems*; the *Builder* button brings the last build back.

@@ -24,8 +24,15 @@ from visual_agent_forge.schemas.files import definition_slug  # the views import
 
 DEFINITIONS_CHANGED = "definitions_changed"
 
-# The chat and new flows fall back to this agent; it cannot be deleted
-PROTECTED = {("agents", "vaf_default")}
+# Files VAF needs, with why: they cannot be deleted from the UI (the chat
+# and new flows fall back to vaf_default; Build a flow and its tasks build
+# every flow)
+PROTECTED = {
+    ("agents", "vaf_default"): "the fallback agent",
+    ("flows", "vaf_build_flow"): "the flow that builds flows",
+    ("tasks", "vaf_draft_flow"): "a task of Build a flow",
+    ("tasks", "vaf_correct_flow"): "a task of Build a flow",
+}
 
 LABELS = {"agents": "agent", "tasks": "task", "flows": "flow"}
 
@@ -231,7 +238,8 @@ async def delete_definition(api_client: Any, kind: str, name: str) -> bool:
     <kind>/<name>.md. Returns True if the file was deleted."""
     label = LABELS[kind]
     if (kind, name) in PROTECTED:
-        ui.notify(f"'{name}' is the fallback {label} and cannot be deleted.", color="warning")
+        ui.notify(f"'{name}' is {PROTECTED[(kind, name)]} and cannot be deleted ({label} files VAF needs; "
+                  "`vaf examples update` restores one changed by mistake).", color="warning")
         return False
 
     used_in: list[str] = []

@@ -338,3 +338,37 @@ def test_the_builder_sees_the_flow_as_the_blocks_show_it(monkeypatch):
     answer = "---\nname: F\nsteps:\n  - id: b\n    type: tool\n    tool: merge_texts\n---\n"
     asyncio.run(view._take_from_builder(answer))
     assert view.editor.doc.get(["steps", 0, "id"]) == "b" and view.editor.dirty
+
+
+def test_a_build_beside_build_a_flow_never_replaces_it(monkeypatch):
+    """Building from the editor of Build a flow put the result into that
+    flow: one Save and the flow that builds flows was gone."""
+    import asyncio
+
+    from nicegui import ui
+
+    from visual_agent_forge.frontend.components.definition_files import PROTECTED
+    from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
+    from visual_agent_forge.frontend.components.flow_ui.flow_ui import FlowUI
+    from visual_agent_forge.schemas.flows import FlowInfo
+
+    monkeypatch.setattr(ui, "notify", lambda *a, **k: None)
+    flow = FlowInfo.model_validate({"id": "vaf_build_flow", "name": "Build a flow", "file_name": "vaf_build_flow.md",
+                                    "file_path": "flows/vaf_build_flow.md",
+                                    "config": {"id": "vaf_build_flow", "name": "Build a flow", "steps": []}})
+    view = FlowUI(api_client=None, run_store=None)
+    view.flow_id = "vaf_build_flow"
+    view.editor = BlockEditor(api_client=None, flow=flow)
+    view.editor.doc.set_text("---\nname: Build a flow\nsteps:\n  - id: blocks\n    type: tool\n    tool: split_text\n---\n")
+    taken: list[str] = []
+
+    async def take_draft(text):
+        taken.append(text)
+
+    view.take_draft = take_draft
+    # Its own file is not "the flow to change", and the result becomes a new flow
+    assert view._flow_for_builder() == ""
+    asyncio.run(view._take_from_builder("---\nname: Reminders\nsteps: []\n---\n"))
+    assert taken and view.editor.doc.get(["steps", 0, "id"]) == "blocks" and not view.editor.dirty
+    # Neither it nor its tasks can be deleted
+    assert {("flows", "vaf_build_flow"), ("tasks", "vaf_draft_flow"), ("tasks", "vaf_correct_flow")} <= set(PROTECTED)

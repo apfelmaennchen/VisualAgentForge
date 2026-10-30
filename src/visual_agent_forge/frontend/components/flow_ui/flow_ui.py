@@ -31,6 +31,7 @@ from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_inspector import FlowInspector
+from visual_agent_forge.frontend.components.flow_ui.build_progress import BUILD_FLOW
 from visual_agent_forge.frontend.components.flow_ui.flow_result import FlowResultView, show_record
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     new_flow_text,
@@ -194,6 +195,8 @@ class FlowUI:
         slug = slugify(name)
         if not slug:
             return
+        if slug == BUILD_FLOW:
+            slug = f"{slug}_copy"  # a draft never replaces the flow that builds flows
         if slug not in self.flows:
             _, err = await self.api_client.files.save_file_content("flows", f"{slug}.md", new_flow_text(name))
             if err:
@@ -878,13 +881,15 @@ class FlowUI:
 
     def _flow_for_builder(self) -> str:
         """The flow as the blocks show it (unsaved changes too), when it has
-        steps: the builder changes what you see. Empty for a new flow."""
-        if not self.editor or not self.editor.doc.get(["steps"]):
+        steps: the builder changes what you see. Empty for a new flow, and
+        beside Build a flow itself: from there it builds a new one."""
+        if not self.editor or not self.editor.doc.get(["steps"]) or self.flow_id == BUILD_FLOW:
             return ""
         return self.editor.doc.text
 
     async def _take_from_builder(self, text: str) -> None:
-        if not self.editor:
+        if not self.editor or self.flow_id == BUILD_FLOW:
+            # Never into Build a flow itself: a flow built beside it is a new one
             await self.take_draft(text)
             return
         # Into the open flow (unsaved), whatever name the builder gave it

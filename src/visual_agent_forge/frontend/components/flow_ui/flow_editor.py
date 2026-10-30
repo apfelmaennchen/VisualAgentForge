@@ -166,6 +166,9 @@ class FlowEditor:
         """Agents or tasks were created/deleted: refresh the selectors."""
         before = (self.agents, self.tasks, self.flows)
         await self._fetch_options()
+        # Replaced while the options loaded (another flow opened): nothing to draw
+        if self.cards_box is not None and self.cards_box.is_deleted:
+            return
         if (self.agents, self.tasks, self.flows) != before:
             self._rebuild_cards()
 

@@ -147,7 +147,10 @@ compare) and puts the flow into the open editor, unsaved: its check then
 finds them, *Revert* undoes the flow. **→ Flow editor**, **→ Task
 inspector** and **→ Agent inspector** take one file each; the *Builder*
 button brings the panel back with the last build. The result of a *Build a
-flow* run in *Run* has the same buttons. Reopening the panel shows the flow's last build. The
+flow* run in *Run* has the same buttons. Beside *Build a flow* itself the
+builder makes a new flow and never puts its result into that file; *Build
+a flow* and its tasks `vaf_draft_flow` and `vaf_correct_flow` cannot be
+deleted in the UI (`vaf examples update` restores one changed by mistake). Reopening the panel shows the flow's last build. The
 chat with `vaf_builder` stays in the Workbench, for questions.
 
 **The builder checks its own flows:** before it answers, `vaf_builder`

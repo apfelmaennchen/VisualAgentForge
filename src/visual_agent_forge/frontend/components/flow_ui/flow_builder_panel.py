@@ -83,8 +83,10 @@ class BuilderPanel:
             with ui.row().classes("w-full items-center gap-2"):
                 ui.button("Build", icon="auto_awesome", on_click=self.start).props(
                     "unelevated no-caps color=primary dense")
-                ui.label("The flow in the editor goes along when it has steps; the result goes into it, "
-                         "unsaved.").classes("text-[11px] text-slate-500 flex-1")
+                hint = ("Beside Build a flow itself: the result becomes a new flow, this one stays as it is."
+                        if self.flow_id == BUILD_FLOW else
+                        "The flow in the editor goes along when it has steps; the result goes into it, unsaved.")
+                ui.label(hint).classes("text-[11px] text-slate-500 flex-1")
             self.ticker = ui.element().classes("hidden")
             self.body = ui.column().classes("w-full flex-1 min-h-0 overflow-y-auto gap-2")
         if self.execution_id:
