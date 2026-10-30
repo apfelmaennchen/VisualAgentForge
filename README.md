@@ -1,6 +1,6 @@
 # Visual Agent Forge
 
-**Put your local AI models to work.** Visual Agent Forge (VAF) is a file-based agent workbench and process engine for [Ollama](https://ollama.com/). It turns local LLMs into reliable helpers that sort your inbox, process documents, write invoices and run multi-step workflows, entirely on your own hardware.
+**Describe the work. Get a flow you can read, check and trust, running on your local models.** Visual Agent Forge (VAF) builds workflows from your description with a flow of its own, shows them as blocks, and runs them on [Ollama](https://ollama.com/) with agents, tools, scripts and your reviews, entirely on your own hardware.
 
 [![tests](https://github.com/apfelmaennchen/VisualAgentForge/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/apfelmaennchen/VisualAgentForge/actions/workflows/tests.yml)
 ![Local first](https://img.shields.io/badge/runs%20on-Ollama-black)
@@ -8,52 +8,59 @@
 ![Files](https://img.shields.io/badge/config-Markdown%20%2B%20git-blue)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
-![An agent waits for approval before it sends an email](docs/img/chat-approval.png)
-*You stay in control: an agent has drafted an email and waits for your approval before sending it.*
+![Build a flow beside the block editor](docs/img/flow-builder.png)
+*Describe the work, and a flow builds the flow (an example run, the builder's answers scripted for the picture): `vaf_builder` drafts with the project's own agents and tools, the flow check found two errors, one correction fixed them. The blocks show the result, the design checklist sits beside it, and nothing is saved until you click Save.*
 
 ---
 
 ## What is VAF?
 
-VAF is to local AI agents what an IDE is to software development: **not a drag-and-drop prototyping tool, but a workbench for real work**. It combines autonomous agents with deterministic workflow steps, lets you inspect everything they do, and asks you before anything sensitive happens.
+VAF turns a description of your work into a **flow**: a readable sequence of steps where local models do what needs judgment, tools and scripts do the rest, and you review where it matters. It runs on [Ollama](https://ollama.com/), on your own hardware.
 
-Everything you build in VAF is stored as readable **Markdown and YAML files** in your project folder. Keep your agents, tasks, skills and flows in git, version them like code, and own your setup completely.
+- **Visual:** every flow is a column of blocks (*Ask an agent*, *Repeat with each*, *Ask a person*, *Run a script* …) with pills that show where each value comes from, or the same file as YAML. Both edit the same Markdown file.
+- **Forge:** VAF builds flows with a flow of its own. *Build a flow* hands `vaf_builder` the project's agents, tasks and tools, checks the draft (YAML, names, tool arguments, the fields of tool data, a review before every step that sends or deletes) and lets the builder correct what the check finds. You see every round, a checklist for the design, and you decide.
+- **Transparent:** agents, tasks, skills and flows are Markdown and YAML files in git; there are no hidden prompts. Every flow run leaves a run record: each step with what went in and came out, the agents' instructions, tool calls and approvals.
 
 ---
 
 ## ✨ Key features
 
-- 🔒 **Local and private:** Runs on Ollama and your own file system. Your data stays on your machine unless you allow a cloud model or a tool that goes online.
-- 📂 **Files first:** Agents, tasks, skills and flows are plain Markdown and YAML files in a git repository. No lock-in; run history and the knowledge index live in a local SQLite file inside the project.
-- ⚡ **Hybrid flows:** Combine agent reasoning with tool steps that need no model (zero tokens), Python scripts, and fast System One decision steps (`choice`, `yes_no`, `score`).
-- 🛑 **Human in the loop:** Sensitive tools (sending mail, deleting files, calling outside services) stop and show an approval card with the exact arguments. Flows can pause for your review.
-- 📚 **Local knowledge base:** Hybrid search over your documents: `sqlite-vec` embeddings plus trigram BM25 full-text search, optionally reranked (chat model, System One or a dedicated reranker model).
-- 🔄 **Triggers:** Flows start on a schedule, for files dropped into a folder, for new mail (IMAP), from a webhook, or when the knowledge base is reindexed.
-- 🚀 **Made for Ollama:** The history goes back to the model as it saw it, so Ollama's prompt cache is reused; one context size for all agents avoids model reloads; `vaf bench` measures which model suits your hardware.
+- 🧩 **Flows that combine:** agent steps for judgment, tool steps that need no model (zero tokens), Python scripts for arithmetic and reshaping, System One decision steps with probabilities (`choice`, `yes_no`, `score`), loops, conditions and sub-flows.
+- 🛠️ **A flow that builds flows:** describe a job (a few lines of example data help), and *Build a flow* drafts, checks and corrects it, writing a new task or a lean agent along when the project has none. In our tests with gemma4:12b, gemma4:26b, gemma4:31b and qwen3.8:27b the drafts passed the check after at most one correction; the check does not judge the design, so a checklist beside the result helps you do that.
+- 🛑 **Human in the loop:** review steps pause a flow for your decision; tools that send, delete or call outside services need your approval, and a flow that would run them unasked does not pass the check.
+- 🧾 **Run records:** every run writes a Markdown record of what happened into its work folder: the audit trail of local AI.
+- 🔄 **Triggers:** flows start on a schedule, for files dropped into a folder, for new mail (IMAP), from a webhook, or when the knowledge base is reindexed.
+- 💬 **Rufus:** a companion who remembers you, answers from your documents, starts your flows and points you to *Build a flow* when a job should become one.
+- 📚 **Local knowledge base:** hybrid search over your documents (`sqlite-vec` embeddings plus BM25 full-text search, optionally reranked), for Rufus and for flows.
+- 🔒 **Local and private:** Ollama and your own file system; your data stays on your machine unless you allow a cloud model or a tool that goes online.
+- 🚀 **Made for Ollama:** cache-friendly history, one context size for all agents (no reloads), and `vaf bench` to measure which model suits your hardware.
 
 ---
 
 ## 💡 How VAF compares
 
-| | **Open WebUI / chat apps** | **Flowise / Langflow** | **CrewAI / LangGraph** | **Visual Agent Forge** |
+| | **Open WebUI / chat apps** | **Flowise / Langflow / n8n** | **CrewAI / LangGraph** | **Visual Agent Forge** |
 | :--- | :--- | :--- | :--- | :--- |
-| **Made for** | Interactive chat | Visual graph prototyping | Writing agents in Python | **File-based agent workbench and automation** |
+| **Made for** | Interactive chat | Visual graph automation | Writing agents in Python | **Workflows of local agents, tools and people** |
+| **Building a workflow** | – | Drag nodes, wire them | Write code | **Describe it: a flow drafts, checks and corrects it; blocks to adjust** |
 | **Your setup lives in** | The app's database | Graph JSON in the app | Python code | **Markdown and YAML in git** |
-| **How work runs** | Chat turns | Dataflow graph | Code, state machines | **Agents plus deterministic tool and script steps** |
-| **Ollama** | Chat API | Through LangChain | Through LLM adapters | **Cache-friendly history, no reloads, benchmarking** |
-| **Human in the loop** | You read each answer | Limited | Interrupts in code | **Approval cards and review steps in the UI** |
+| **What happened** | The chat | Execution logs | Your own logging | **A run record per run, every step open** |
+| **Human in the loop** | You read each answer | Limited | Interrupts in code | **Review steps and approval cards in the UI** |
 
 ---
 
 ## 🚀 What you can do with it
 
-- **Inbox triage:** Agents read new mail and suggest where it goes as a table; you review, and the moves run after your OK.
-- **From notes to invoice:** Type the items as you would say them, check the table, get a PDF rendered with Typst and a drafted email.
-- **Ask your documents:** Query manuals, contracts and papers; every answer names its source file and passage.
-- **Automated reports:** Scheduled flows gather data, run a Python analysis and write the weekly summary every Monday morning.
+- **Inbox triage:** an agent reads new mail and suggests where it goes as a table; you review, and the moves run after your OK.
+- **Payment reminders** (the flow in the picture above, built with *Build a flow*): a script finds what is overdue in a CSV, you check the list, an agent drafts one friendly reminder per customer.
+- **From notes to invoice:** type the items as you would say them, check the table, get a PDF rendered with Typst and a drafted email.
+- **Reviewing documents:** an employment reference graded sentence by sentence, with a decision model sorting first and an agent only for the unsure ones.
+
+![Rufus beside his welcome panel](docs/img/rufus.png)
+*Rufus opens first: what he can do, where the project stands, and a click puts a question into the message field.*
 
 ![A flow waits for a person to review the research](docs/img/flow-review.png)
-*A hybrid flow: an agent drafts the research, a person reviews and decides, the flow carries on.*
+*A running flow: an agent drafted the research, a person reviews and decides, the flow carries on.*
 
 ---
 
@@ -85,11 +92,12 @@ Update any time with `uv tool upgrade visual-agent-forge`.
 
 ## 🧭 First steps
 
-1. **Create a project:** click ➕ next to the project selector. VAF sets up a git repository with example agents and flows.
-2. **Meet Rufus:** at the top of the sidebar. He remembers you and hands bigger jobs to specialised agents.
-3. **Run a flow:** *Flows* › *Write an invoice*, press ▶, review the items and open the PDF.
-4. **Add documents:** *Knowledge*, upload PDFs or web pages, then ask Rufus about them.
-5. **Measure your models:** `vaf bench gemma4:12b gemma4:26b` compares speed and correct tool use on your hardware.
+1. **Create a project:** click ➕ next to the project selector. VAF sets up a git repository with the core agents and the flow *Build a flow*; example packs (mail, invoices, references …) come on request.
+2. **Meet Rufus:** he opens first, remembers you, and answers from your documents.
+3. **Build a flow:** *Flows* › *Edit* › ➕ a new flow; the builder opens beside it. Describe the job, press *Build*, watch the rounds, check the design, take it into the blocks and save.
+4. **Run it:** *Run*, fill in the inputs, press ▶; review steps wait for you, the result and its run record follow.
+5. **Add documents:** *Knowledge*, upload PDFs or web pages, then ask Rufus about them or use them in a flow.
+6. **Measure your models:** `vaf bench gemma4:12b gemma4:26b` compares speed and correct tool use on your hardware.
 
 The [getting started guide](docs/getting-started.md) walks through all of it, including mail, triggers and your own agents.
 

@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-30**
+- The project **README** puts flows first: a flow that builds flows,
+  blocks, run records; new screenshots of *Build a flow* beside the block
+  editor and of Rufus's panel.
 - **Sidebar** with a focus: first what you work with, Rufus, Knowledge and
   Flows; below a line **The Forge**, the workshop: Workbench, Agents,
   Tasks, Skills. The first start opens Rufus (the Workbench in a project
