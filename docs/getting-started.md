@@ -83,20 +83,18 @@ from the files themselves, so a pack is always complete; a project created
 before packs existed has everything already, and `vaf examples update
 <pack>` lists its files that differ from the template.
 
-## Step by step: forge, temper, unleash
+## The sidebar: what you work with, and the forge
 
-The sidebar is the way into VAF, in the order you will need it. The
-**Dashboard** on top shows what runs and what waits for you; below it:
+The sidebar is the way into VAF. The **Dashboard** on top shows what runs
+and what waits for you; below it:
 
-| Stage | Views | What you do |
+| Part | Views | What you do |
 |---|---|---|
-| **Forge the Agents** | Workbench, [Agents](concepts/agents.md), [Tasks](concepts/tasks.md) | Chat with an agent, shape your own, turn a recurring request into a task |
-| **Temper the Engine** | [Skills](concepts/skills.md), [Knowledge](concepts/knowledge.md) | Give agents procedures and your documents |
-| **Unleash the Crew** | [Flows](concepts/flows.md) | Let several agents work together, step by step, also on a schedule |
+| What you work with | Rufus, [Knowledge](concepts/knowledge.md), [Flows](concepts/flows.md) | Talk with Rufus, ask your documents, let flows do the work (and build new ones with the flow *Build a flow*) |
+| **The Forge** | Workbench, [Agents](concepts/agents.md), [Tasks](concepts/tasks.md), [Skills](concepts/skills.md) | The workshop: try any agent, shape your own, turn a recurring request into a task, give agents procedures |
 
-Start with the Workbench — it opens when you start VAF, later the view you
-used last (except the dashboard) — and come back
-to the next stage when you need it. Agents, Tasks and Skills work alike:
+The Workbench opens when you start VAF the first time, later the view you
+used last (except the dashboard). Agents, Tasks and Skills work alike:
 **Run** uses the thing (try an agent, run a task), **Edit** lets the
 builder agent `vaf_builder` write it with you; **→ … inspector** takes its
 answer into the inspector, where you save it.

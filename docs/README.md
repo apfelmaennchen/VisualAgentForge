@@ -34,6 +34,11 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-30**
+- **Sidebar** with a focus: first what you work with, Rufus, Knowledge and
+  Flows; below a line **The Forge**, the workshop: Workbench, Agents,
+  Tasks, Skills. See [getting started](getting-started.md#the-sidebar-what-you-work-with-and-the-forge).
+
 **2026-10-29**
 - The agents VAF ships start with `vaf_` like `vaf_builder`: `vaf_default`,
   `vaf_slim`, `vaf_max`, `vaf_image_analyzer`, `vaf_session_summarizer`,
@@ -1014,7 +1019,7 @@ Newest first. Details are in the pages above and in the git log.
 - Sidebar as a way in, step by step: Dashboard on top, then **Forge the
   Agents** (Workbench, Agents, Tasks), **Temper the Engine** (Skills,
   Knowledge), **Unleash the Crew** (Flows). The very first start opens
-  the Workbench. See [getting started](getting-started.md#step-by-step-forge-temper-unleash).
+  the Workbench. (Changed 2026-10-30, see above.)
 - Agents, Tasks and Skills views: **Run / Edit** on the left like in Flows.
   Run uses the thing (run a task, try an agent or skill); Edit talks to a
   *Builder* (`vaf_builder` unless chosen otherwise) that writes it; in

@@ -55,21 +55,20 @@ KNOWN_VIEWS = ("dashboard", "rufus", "workbench", "flows", "agents", "tasks", "s
 # the Workbench it was easy to go on in his session with another agent).
 # Shown when the project has the agent.
 COMPANION = "rufus"
-# Below the dashboard, the sidebar in the order users grow into it: chat with
-# an agent and shape it, give it skills and knowledge, then let agents work
-# together in flows. (title, tooltip, [(label, icon, view)])
+# Below the dashboard, the sidebar: first what you work with (Rufus, when
+# the project has him, then your documents and your flows), below a line
+# the forge, the workshop where agents, tasks and skills are tried and
+# shaped. (title or None, tooltip, [(label, icon, view)])
 SIDEBAR_GROUPS = (
-    ("Forge the Agents", "Talk to agents, shape your own and give them reusable tasks", (
+    (None, "Your documents, and the flows that do the work (also a flow that builds flows)", (
+        ("Knowledge", "menu_book", "knowledge"),
+        ("Flows", "account_tree", "flows"),
+    )),
+    ("The Forge", "The workshop: talk to agents, shape them, give them tasks and skills", (
         ("Workbench", "build", "workbench"),
         ("Agents", "smart_toy", "agents"),
         ("Tasks", "assignment", "tasks"),
-    )),
-    ("Temper the Engine", "Give your agents procedures (skills) and documents (knowledge)", (
         ("Skills", "extension", "skills"),
-        ("Knowledge", "menu_book", "knowledge"),
-    )),
-    ("Unleash the Crew", "Let several agents work together, step by step, also on a schedule", (
-        ("Flows", "account_tree", "flows"),
     )),
 )
 # The very first start: just chat. Later the view used last opens again
@@ -318,18 +317,19 @@ async def main_dashboard():
                     'flat align=left color=grey-9'
                 ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-            # The companion first: the friendliest way in, apart from the work below
-            if has_companion:
-                nav(COMPANION.capitalize(), 'face', COMPANION).tooltip(
-                    'Talk with Rufus: he gets to know you and remembers you, one ongoing conversation'
-                )
-
-            # The way into AI step by step: forge an agent, temper it, unleash the crew
-            for title, hint, entries in SIDEBAR_GROUPS:
+            for index, (title, hint, entries) in enumerate(SIDEBAR_GROUPS):
+                if index:
+                    ui.separator()
                 with ui.column().classes('w-full gap-1'):
-                    ui.label(title.upper()).classes(
-                        'text-[10px] font-bold text-slate-400 tracking-wider pl-3'
-                    ).tooltip(hint)
+                    if title:
+                        ui.label(title.upper()).classes(
+                            'text-[10px] font-bold text-slate-400 tracking-wider pl-3'
+                        ).tooltip(hint)
+                    # The companion first: the friendliest way in
+                    if index == 0 and has_companion:
+                        nav(COMPANION.capitalize(), 'face', COMPANION).tooltip(
+                            'Talk with Rufus: he gets to know you and remembers you, one ongoing conversation'
+                        )
                     for label, icon, view in entries:
                         nav(label, icon, view)
 

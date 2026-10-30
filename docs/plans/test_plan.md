@@ -1423,6 +1423,13 @@ review names sentences that still have another grade than the target
       "grade many items, the agent only for the unsure ones": a loop with
       decision and condition before the agent step.
 
+## 38. Sidebar with a focus (2026-10-30; not tested yet)
+
+- [ ] Rufus, Knowledge, Flows on top (Rufus only when the project has
+      him), a line, then *The Forge* with Workbench, Agents, Tasks, Skills;
+      the tooltip of *The Forge* says what it is for. Does a newcomer find
+      the way in?
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
