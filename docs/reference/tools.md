@@ -71,7 +71,7 @@ Deletes emails (a list of IDs, up to 50): moves them to the trash folder if the 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `email_ids` | list of text or text | yes |  | One or more email IDs as returned by imap_read_emails, e.g. ["4711", "4712"] |
-| `folder` | text |  | `INBOX` | Folder of the email |
+| `folder` | text |  | `INBOX` | Folder the emails are in now (not the trash: they are moved there) |
 
 ### `imap_list_folders`
 

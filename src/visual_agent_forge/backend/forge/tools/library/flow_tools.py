@@ -244,6 +244,16 @@ def check_flow_draft(
     return report
 
 
+def _default(value: Any) -> str:
+    """'="INBOX"' for a short default: what an argument means (the folder
+    the mail is in, not the trash) shows in its default."""
+    if isinstance(value, (bool, int, float)):
+        return f"={value}"
+    if isinstance(value, str) and value and len(value) <= 20:
+        return f'="{value}"'
+    return ""
+
+
 # Tools for writing flows, not for a flow's work
 _AUTHORING_TOOLS = {"check_flow_draft", "flow_building_blocks"}
 
@@ -289,7 +299,7 @@ def flow_building_blocks(_project: ProjectContext) -> str:
             continue
         model = getattr(tool, "args_model", None)
         fields = {n: f for n, f in (model.model_fields.items() if model else []) if not n.startswith("_")}
-        args = ", ".join(n + ("*" if f.is_required() else "") for n, f in fields.items())
+        args = ", ".join(n + ("*" if f.is_required() else _default(f.default)) for n, f in fields.items())
         data = f" -> {tool.data_note}" if getattr(tool, "data_note", None) else ""
         approval = " [needs approve: true]" if getattr(tool, "requires_approval", False) else ""
         lines.append(f"- {name}({args}){approval}: {tool.get_summary(max_len=90)}{data}")

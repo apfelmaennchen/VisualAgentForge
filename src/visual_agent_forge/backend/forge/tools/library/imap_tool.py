@@ -555,7 +555,9 @@ def imap_delete_email(
         list[str] | str,
         Field(description="One or more email IDs as returned by imap_read_emails, e.g. [\"4711\", \"4712\"]"),
     ],
-    folder: Annotated[str, Field(default="INBOX", description="Folder of the email")] = "INBOX",
+    folder: Annotated[str, Field(
+        default="INBOX", description="Folder the emails are in now (not the trash: they are moved there)",
+    )] = "INBOX",
 ) -> str:
     uids = check_uids(email_ids)
     with imap_connection(_project) as imap:

@@ -1385,6 +1385,15 @@ review names sentences that still have another grade than the target
       mail, category pre-selected) and qwen (one for all, scripts to group,
       folders created); 12b and 26b moved and deleted unasked (now an
       error), 26b deleted from folder `Trash` instead of the mail's folder.
+- [x] *Build a flow*, gemma4:26b again with the review rule (2026-10-30):
+      112 s, a review before acting in the first draft; `len(...)` in three
+      conditions (now an error) and `folder: Trash` on deleting again (the
+      building blocks now show `folder="INBOX"`).
+- [ ] Other requests than mail (2026-10-30 proposal): summarize the PDFs
+      of a folder (compare with *Summarize a document*), overdue invoices
+      from a CSV (script for dates and grouping, no sending), customer
+      feedback with a decision (only unsure cases to a person); each vague
+      and precise, gemma4:26b first.
 - [ ] *Build a flow* after the quoting fix: the result's hints name the
       quoted values, the files have the quotes, one round less?
 - [ ] *Build a flow*, mail triage: does the builder now write an agent

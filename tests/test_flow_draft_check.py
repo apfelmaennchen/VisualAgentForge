@@ -238,7 +238,7 @@ def test_the_building_blocks_name_what_the_project_has(project):
     text = run_tool(flow_building_blocks, project)
     assert "- zeugnis_pruefer (no tools: text in, text out)" in text
     assert "- satz_bewerten(satz, bereich) -> text" in text
-    assert "- imap_move_email(email_ids*, target_folder*, source_folder):" in text
+    assert "- imap_move_email(email_ids*, target_folder*, source_folder=\"INBOX\"):" in text
     assert "-> {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}" in text
     assert "smtp_send_email(to_addresses*, subject*, body*" in text and "[needs approve: true]" in text
     # Built-in agents and the tools for writing flows are not building blocks of a flow
@@ -501,3 +501,37 @@ def test_approve_without_a_review_before_it_is_an_error(project):
     assert check_text(APPROVE.format(review=REVIEW), project) == []
     before_loop = APPROVE.format(review="").replace("  - id: each\n", "  - id: ok\n    type: hitl\n    message: Go?\n  - id: each\n")
     assert check_text(before_loop, project) == []
+
+
+def test_python_functions_in_a_condition_are_errors_with_the_jinja_way(project):
+    """gemma4:26b wrote condition: len(steps.classify.todo) > 0; Jinja has
+    no len, the run would fail there; the message said 'use inputs.len'."""
+    flow = """---
+name: f
+steps:
+  - id: parts
+    type: tool
+    tool: split_text
+    inputs:
+      text: "a. b."
+  - id: some
+    type: condition
+    condition: "len(steps.parts.parts) > 0 and str(steps.parts.words) != ''"
+    then:
+      - id: ok
+        type: hitl
+        message: "{{ steps.parts.parts | length }} parts"
+---
+"""
+    messages = [p.message for p in check_text(flow, project)]
+    assert messages == ["'len(...)' is Python; templates and conditions are Jinja: use 'x | length'.",
+                        "'str(...)' is Python; templates and conditions are Jinja: use 'x | string'."]
+
+
+def test_the_building_blocks_show_short_defaults(project):
+    from visual_agent_forge.backend.forge.tools.library.flow_tools import flow_building_blocks
+
+    text = run_tool(flow_building_blocks, project)
+    # The folder the mail is in, not the trash (gemma4:26b wrote folder: Trash)
+    assert '- imap_delete_email(email_ids*, folder="INBOX") [needs approve: true]' in text
+    assert "imap_read_emails(folder=\"INBOX\", search_criteria=\"ALL\", limit=10, include_body=False)" in text

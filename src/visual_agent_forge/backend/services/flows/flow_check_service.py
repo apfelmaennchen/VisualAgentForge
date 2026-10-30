@@ -633,6 +633,11 @@ class FlowChecker:
                 continue
             if self.inputs is not None and name in self.inputs:
                 continue
+            if name in _PYTHON_FUNCTIONS and re.search(rf"\b{name}\s*\(", value):
+                # Python in a template (len(x)): fails at run time, whatever the inputs
+                self._add("error", f"'{name}(...)' is Python; templates and conditions are Jinja: use "
+                          f"{_PYTHON_FUNCTIONS[name]}.", step, path, field_name)
+                continue
             severity = "error" if self.inputs is not None else "warning"
             self._add(
                 severity,
@@ -683,6 +688,13 @@ class FlowChecker:
 
 
 _DICT_METHODS = {"items", "keys", "values", "get"}
+# Python functions models write into Jinja, with what Jinja has instead
+_PYTHON_FUNCTIONS = {
+    "len": "'x | length'", "str": "'x | string'", "int": "'x | int'", "float": "'x | float'",
+    "list": "'x | list'", "sorted": "'x | sort'", "sum": "'x | sum'", "min": "'x | min'", "max": "'x | max'",
+    "round": "'x | round'", "abs": "'x | abs'", "bool": "'x' itself (empty is false)",
+    "any": "'x | select | list | length > 0'", "all": "'x | reject | list | length == 0'",
+}
 _LIST_REF = re.compile(r"^\s*\{\{\s*steps\.(\w+)\.(\w+)\s*\}\}\s*$")
 # Where a step's result fields come from, for the warning about an unknown one
 _RESULT_OF = {"hitl": "form", "decision": "questions"}

@@ -52,6 +52,11 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- Python in a template or condition (`len(x) > 0`, `str(x)`) is an error
+  naming the Jinja way (`x | length`); it said "unknown variable, use
+  inputs.len" before. `flow_building_blocks` shows short defaults
+  (`folder="INBOX"`), so an argument's meaning shows (the folder the mail
+  is in, not the trash).
 - `approve: true` with no review step before it is an error: the tool
   would run unasked (in a comparison of four builder models, two deleted
   and moved mail this way). `imap_create_folder` on a folder that exists
