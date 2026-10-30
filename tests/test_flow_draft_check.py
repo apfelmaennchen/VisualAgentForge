@@ -609,3 +609,93 @@ def test_the_outline_shows_what_runs_on_a_model(project):
         "    - `send`: tool `smtp_send_email`, no model, runs without asking (approve: true)",
     ]
     assert outline("no flow", project) == []
+
+
+# gemma4:26b's reminders flow (0 errors, 94 s): the script returns the list
+# itself, the loop's results are a list; both fields would fail the run
+REMINDERS = '''---
+name: reminders_flow
+steps:
+  - id: read_csv
+    type: tool
+    tool: analyze_tabular_file
+    inputs:
+      file_path: rechnungen.csv
+  - id: filter_overdue
+    type: script
+    script: filter_overdue
+    inputs:
+      rows: "{{ steps.read_csv.rows }}"
+  - id: loop_overdue
+    type: loop
+    over: "{{ steps.filter_overdue.overdue_list }}"
+    item_var: invoice
+    steps:
+      - id: totals
+        type: script
+        script: totals
+        inputs:
+          row: "{{ invoice }}"
+  - id: merge_all_drafts
+    type: script
+    script: merge_drafts
+    inputs:
+      drafts: "{{ steps.loop_overdue.results }}"
+      sum: "{{ steps.counts.sum }}"
+      count: "{{ steps.counts.cnt }}"
+  - id: counts
+    type: script
+    script: counts
+    inputs:
+      rows: "{{ steps.read_csv.rows }}"
+---
+
+```python
+def filter_overdue(rows):
+    overdue_list = []
+    for row in rows:
+        if row.get("bezahlt") == "nein":
+            overdue_list.append(row)
+    return overdue_list
+
+
+def totals(row):
+    if not row:
+        return {"sum": 0, "count": 0}
+    return {"sum": float(row["betrag"]), "count": 1}
+
+
+def counts(rows):
+    return {"sum": len(rows), "count": len(rows)}
+
+
+def merge_drafts(drafts, sum, count):
+    return "\\n".join(drafts)
+```
+'''
+
+
+def test_the_results_of_loops_and_scripts_are_checked(project):
+    from visual_agent_forge.backend.services.flows import result_shapes
+
+    messages = sorted(p.message for p in check_text(REMINDERS, project) if p.severity == "error")
+    assert "'steps.filter_overdue.overdue_list': the result of step 'filter_overdue' is what function " \
+           "'filter_overdue' returns: a list, without fields; use '{{ steps.filter_overdue }}' itself." in messages
+    assert "'steps.loop_overdue.results': the result of step 'loop_overdue' is a list, one result per item, " \
+           "without fields; use '{{ steps.loop_overdue }}' itself." in messages
+    # A script's dict: its keys are its fields (counts comes later: not available there, says the check)
+    assert result_shapes.script_shape("def f(x):\n    return {'sum': 1, 'count': 2}\n", "f") == {"sum": None, "count": None}
+    assert result_shapes.script_shape("def f(x):\n    if x:\n        return {'a': 1}\n    return {'b': 2}\n", "f") == \
+        {"a": None, "b": None}
+    # Unclear returns stay unknown: no guess
+    assert result_shapes.script_shape("def f(x):\n    return x\n", "f") is None
+    assert result_shapes.script_shape("def f(x):\n    y = []\n    y = x\n    return y\n", "f") is None
+
+
+def test_a_script_dict_field_that_is_not_returned_is_an_error(project):
+    flow = REMINDERS.replace("  - id: merge_all_drafts", "  - id: counts_first\n    type: script\n    script: counts\n"
+                             "    inputs:\n      rows: \"{{ steps.read_csv.rows }}\"\n  - id: merge_all_drafts") \
+        .replace("steps.counts.cnt", "steps.counts_first.cnt").replace("steps.counts.sum", "steps.counts_first.sum")
+    messages = [p.message for p in check_text(flow, project) if "counts_first" in p.message]
+    assert messages == ["'cnt' is not in the dict function 'counts' returns of step 'counts_first' (fields: count, sum). "
+                        "Did you mean 'count'?"]

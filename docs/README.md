@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-30**
+- The flow check knows what loops and inline scripts return: a loop's
+  result is a list, a script returning a list or a dict with fixed keys
+  has those fields (gemma4:26b's reminder flow passed with
+  `steps.filter_overdue.overdue_list` and `steps.loop_overdue.results`,
+  both of which would have failed the run).
 - The project **README** puts flows first: a flow that builds flows,
   blocks, run records; new screenshots of *Build a flow* beside the block
   editor and of Rufus's panel.

@@ -372,7 +372,10 @@ the same every time, no tokens. The inputs are the tool's arguments.
   without `approve`. It also knows the fields of a tool's data (from the
   reference's **Data**): `{{ steps.mails.matchs }}` is an error, and in a
   loop over `{{ steps.mails.emails }}` so is `{{ email.id }}` (the records
-  have `email_id`), with the closest field named.
+  have `email_id`), with the closest field named. It knows what loops and
+  inline scripts return, too: a loop's result is a list (`steps.each.results`
+  is an error: use `steps.each`), and a function whose returns are plainly
+  a list or a dict with fixed keys has those fields, no others.
 - In the editor, the tool list offers only tools for flows; choosing one
   shows what it does and maps its required arguments to flow inputs
   (change them to fixed values where they are).

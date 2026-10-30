@@ -601,10 +601,17 @@ class FlowChecker:
                 )
             elif attr:
                 shape = self._shape(target)
-                if result_shapes.unknown_field(shape, attr) and attr not in _DICT_METHODS:
-                    # A tool's result is fixed by its code: a wrong field fails the run
-                    is_tool = target.type.value == "tool"
-                    source = f"result of tool '{target.tool}'" if is_tool else \
+                if shape == result_shapes.LIST_SHAPE:
+                    # A loop's results, a script's list: no fields, the run fails there
+                    what = "a list, one result per item" if target.type.value == "loop" else \
+                        f"what function '{target.script}' returns: a list"
+                    self._add("error", f"'steps.{step_id}.{attr}': the result of step '{step_id}' is {what}, "
+                              f"without fields; use '{{{{ steps.{step_id} }}}}' itself.", step, path, field_name)
+                elif result_shapes.unknown_field(shape, attr) and attr not in _DICT_METHODS:
+                    # A result fixed by code (a tool's, a script's): a wrong field fails the run
+                    is_tool = target.type.value in ("tool", "script")
+                    source = (f"result of tool '{target.tool}'" if target.type.value == "tool" else
+                              f"dict function '{target.script}' returns") if is_tool else \
                         f"{_RESULT_OF.get(target.type.value, 'output_schema')}"
                     known = [n for n in shape if n != result_shapes.OPEN]
                     self._add(
@@ -681,6 +688,11 @@ class FlowChecker:
             return {name: None for name in step.questions or {}}
         if step.type.value == "tool":
             return result_shapes.tool_shape(get_all_tools_map().get(step.tool or ""))
+        if step.type.value == "loop":
+            return result_shapes.LIST_SHAPE
+        if step.type.value == "script":
+            code = self.flow.inline_scripts.get(step.script or "")
+            return result_shapes.script_shape(code, step.script or "") if code else None
         if step.type.value != "agent":
             return None
         task = self._task(step.task_id)

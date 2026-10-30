@@ -3,7 +3,8 @@ Visual Agent Forge - Result shapes
 ==================================
 What fields a step's result has, for the flow check: a tool's `data_note`
 (`{emails: [{email_id, date, sender}], matches}; body only with ...`) read
-as a shape, and a task's `output_schema`. A shape is a dict of field name
+as a shape, a task's `output_schema`, an inline script's return statements
+(a list, or a dict with fixed keys), and a loop's (a list). A shape is a dict of field name
 to the shape of a list's records (or None for a plain value); `None` as a
 whole means unknown, and a record written with `...` (any column of a
 table) is open: every field passes.
@@ -16,12 +17,16 @@ than wrong.
 
 from __future__ import annotations
 
+import ast
 import re
 from typing import Any
 
 # A shape: field -> record shape of a list field (or None); OPEN accepts any field
 Shape = dict[str, Any]
 OPEN = "..."
+# A result that is a list: no fields at all (a loop's results, a script's list)
+LIST = "[]"
+LIST_SHAPE: Shape = {LIST: None}
 _NAME = re.compile(r"[A-Za-z_]\w*")
 
 
@@ -107,10 +112,63 @@ def tool_shape(tool: Any) -> Shape | None:
     return parse_note(getattr(tool, "data_note", None))
 
 
+def script_shape(code: str, function: str) -> Shape | None:
+    """What an inline function returns, when every return says so plainly:
+    a list (a list literal or comprehension, list()/sorted(), or a name
+    only ever bound to a list), or a dict literal with string keys (its
+    keys). Anything else: unknown."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return None
+    node = next((n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == function), None)
+    if node is None:
+        return None
+    lists = _list_names(node)
+    shapes = [_returned(r.value, lists) for r in ast.walk(node) if isinstance(r, ast.Return) and r.value is not None]
+    if not shapes or any(s is None for s in shapes):
+        return None
+    if all(s == LIST_SHAPE for s in shapes):
+        return LIST_SHAPE
+    if any(s == LIST_SHAPE for s in shapes):
+        return None
+    keys: Shape = {}
+    for found in shapes:
+        keys.update(found)
+    return keys
+
+
+def _list_names(function: ast.FunctionDef) -> set[str]:
+    """Names every assignment in the function binds to a list."""
+    bound: dict[str, bool] = {}
+    for node in ast.walk(function):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    bound[target.id] = bound.get(target.id, True) and _is_list(node.value)
+    return {name for name, is_list in bound.items() if is_list}
+
+
+def _is_list(value: ast.AST) -> bool:
+    if isinstance(value, (ast.List, ast.ListComp)):
+        return True
+    return (isinstance(value, ast.Call) and isinstance(value.func, ast.Name)
+            and value.func.id in ("list", "sorted"))
+
+
+def _returned(value: ast.AST, lists: set[str]) -> Shape | None:
+    if _is_list(value) or (isinstance(value, ast.Name) and value.id in lists):
+        return LIST_SHAPE
+    if isinstance(value, ast.Dict) and value.keys and all(
+            isinstance(k, ast.Constant) and isinstance(k.value, str) for k in value.keys):
+        return {k.value: None for k in value.keys}
+    return None
+
+
 def unknown_field(shape: Shape | None, name: str) -> bool:
     """True when the shape is known, closed and has no field `name`."""
     return shape is not None and OPEN not in shape and name not in shape
 
 
 def fields_text(shape: Shape) -> str:
-    return ", ".join(name for name in shape if name != OPEN) or "-"
+    return ", ".join(name for name in shape if name not in (OPEN, LIST)) or "-"

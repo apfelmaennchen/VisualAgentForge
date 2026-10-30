@@ -1403,6 +1403,11 @@ review names sentences that still have another grade than the target
 - [ ] *Build a flow*'s design checklist: with the invoice request, do the
       facts show the problem (the date filter on an agent with a tool, one
       reminder per invoice)? Which question was missing, which never helps?
+- [x] *Build a flow*, overdue invoices, gemma4:26b after the checklist
+      (2026-10-30): 94 s, 0 errors, a good design (tool reads, script
+      filters by date, agent without tools writes); two fields of a list
+      result (`.overdue_list`, `.results`) passed (now errors). Still one
+      reminder per invoice, not per customer.
 - [ ] Other requests than mail (2026-10-30 proposal): summarize the PDFs
       of a folder (compare with *Summarize a document*), overdue invoices
       from a CSV (script for dates and grouping, no sending), customer
