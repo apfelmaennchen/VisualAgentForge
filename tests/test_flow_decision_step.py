@@ -147,7 +147,7 @@ def test_the_check_knows_the_answers(project):
         "steps": [{**TRIAGE, "state": "{{ inputs.tiket }}"}, route],
     })
     problems = [(p.severity, p.message) for p in check_flow(flow, project)]
-    assert ("warning", "'tem' is not in the questions of step 'triage' (fields: impact, team, urgent).") in problems
+    assert ("warning", "'tem' is not in the questions of step 'triage' (fields: impact, team, urgent). Did you mean 'team'?") in problems
     assert any(sev == "error" and "'tiket' is not declared" in msg for sev, msg in problems)
 
 

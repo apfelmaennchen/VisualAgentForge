@@ -1347,6 +1347,13 @@ review names sentences that still have another grade than the target
       With *Flow to change*: a change keeps the rest of the flow.
 - [ ] The run record of *Build a flow*: can you follow how the flow came
       about (draft, problems, correction)?
+- [ ] *Build a flow* again with the mail triage request (2026-10-30: 11
+      errors in the draft, 0 after one correction, 81 s + 47 s): with
+      `flow_building_blocks` fewer errors in the draft (no `email_manager`
+      unless the mail pack is there, `email_ids`/`target_folder`,
+      `email.email_id`)? How much longer does the draft take?
+- [ ] Editor: a loop over `steps.<mails>.emails` with `{{ email.id }}` is
+      an error naming `email_id`.
 - [ ] Real Ollama: ask the builder for "sort incoming messages by team,
       only when sure, else let me choose": a decision step with a `choice`
       question, a condition on `.confidence`, a review with the guess

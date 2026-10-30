@@ -230,4 +230,4 @@ def test_hitl_form_fields_are_output_fields(project):
     # route's result is not typed (last branch result); hitl field names are
     hitl = flow.steps[1].then_steps[0]
     from visual_agent_forge.backend.services.flows.flow_check_service import FlowChecker
-    assert FlowChecker(flow, project, None)._output_fields(hitl) == {"decision"}
+    assert FlowChecker(flow, project, None)._shape(hitl) == {"decision": None}

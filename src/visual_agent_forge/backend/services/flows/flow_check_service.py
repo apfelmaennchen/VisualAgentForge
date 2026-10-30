@@ -52,7 +52,7 @@ from jinja2.sandbox import SandboxedEnvironment
 
 from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
-from visual_agent_forge.backend.services.flows import trigger_schedule
+from visual_agent_forge.backend.services.flows import result_shapes, trigger_schedule
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
 from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep, validate_form_values
@@ -115,6 +115,8 @@ def _approval_needed(flag: Any, inputs: dict[str, Any]) -> bool | None:
 class _Scope:
     earlier_steps: dict[str, FlowStep] = field(default_factory=dict)
     loop_vars: set[str] = field(default_factory=set)
+    # A loop's item variable -> the shape of the records it goes over
+    item_fields: dict[str, Any] = field(default_factory=dict)
 
 
 class FlowChecker:
@@ -318,7 +320,8 @@ class FlowChecker:
         visible = dict(scope.earlier_steps)
         for index, step in enumerate(steps):
             path = prefix + (index,)
-            step_scope = _Scope(earlier_steps=dict(visible), loop_vars=set(scope.loop_vars))
+            step_scope = _Scope(earlier_steps=dict(visible), loop_vars=set(scope.loop_vars),
+                                item_fields=dict(scope.item_fields))
 
             for key, value in (step.inputs or {}).items():
                 self._check_value(value, step, path, f"inputs.{key}", step_scope)
@@ -341,25 +344,31 @@ class FlowChecker:
                     inner = _Scope(
                         earlier_steps=dict(visible),
                         loop_vars=set(scope.loop_vars) | {step.item_var or "item", "loop"},
+                        item_fields=dict(scope.item_fields),
                     )
+                    items = self._items_shape(target, visible)
+                    inner.item_fields.pop(step.item_var or "item", None)
+                    if items is not None:
+                        inner.item_fields[step.item_var or "item"] = (items, target)
                     # Loop inputs are part of every iteration's variables
                     inner.loop_vars |= set((step.inputs or {}).keys())
                     self._check_steps(step.steps, path, inner)
             elif step.type.value == "condition":
-                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}))
+                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}), step_scope.item_fields)
                 self._check_value(_as_expression(step.condition), step, path, "condition", own)
                 # Branch steps: [i, "then", j] / [i, "else", j]
                 for marker, branch in (("then", step.then_steps), ("else", step.else_steps)):
                     if branch:
-                        inner = _Scope(earlier_steps=dict(visible), loop_vars=set(own.loop_vars))
+                        inner = _Scope(earlier_steps=dict(visible), loop_vars=set(own.loop_vars),
+                                       item_fields=dict(own.item_fields))
                         self._check_steps(branch, path + (marker,), inner)
             elif step.type.value == "decision":
-                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}))
+                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}), step_scope.item_fields)
                 self._check_value(step.state, step, path, "state", own)
                 for name, question in (step.questions or {}).items():
                     self._check_value(question.instructions, step, path, f"questions.{name}.instructions", own)
             elif step.type.value == "hitl":
-                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}))
+                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}), step_scope.item_fields)
                 self._check_value(step.message, step, path, "message", own)
                 self._check_value(step.show, step, path, "show", own)
                 for form_field in step.form or []:
@@ -545,12 +554,28 @@ class FlowChecker:
                     step, path, field_name,
                 )
             elif attr:
-                fields = self._output_fields(target)
-                if fields is not None and attr not in fields and attr not in _DICT_METHODS:
+                shape = self._shape(target)
+                if result_shapes.unknown_field(shape, attr) and attr not in _DICT_METHODS:
+                    # A tool's result is fixed by its code: a wrong field fails the run
+                    is_tool = target.type.value == "tool"
+                    source = f"result of tool '{target.tool}'" if is_tool else \
+                        f"{_RESULT_OF.get(target.type.value, 'output_schema')}"
+                    known = [n for n in shape if n != result_shapes.OPEN]
                     self._add(
-                        "warning",
-                        f"'{attr}' is not in the {_RESULT_OF.get(target.type.value, 'output_schema')} of step '{step_id}' "
-                        f"(fields: {', '.join(sorted(fields)) or '-'}).",
+                        "error" if is_tool else "warning",
+                        f"'{attr}' is not in the {source} of step '{step_id}' "
+                        f"(fields: {', '.join(sorted(known)) or '-'}).{_hint(attr, known, show_all=False)}",
+                        step, path, field_name,
+                    )
+
+        for var, (items, over) in scope.item_fields.items():
+            for attr in re.findall(rf"(?<![\w.]){re.escape(var)}\.(\w+)", value):
+                if result_shapes.unknown_field(items, attr) and attr not in _DICT_METHODS:
+                    known = [n for n in items if n != result_shapes.OPEN]
+                    self._add(
+                        "error",
+                        f"'{var}.{attr}': the items of {over.strip()} have no field '{attr}' "
+                        f"(fields: {result_shapes.fields_text(items)}).{_hint(attr, known, show_all=False)}",
                         step, path, field_name,
                     )
 
@@ -593,23 +618,35 @@ class FlowChecker:
                 self._tasks[task_id] = None
         return self._tasks[task_id]
 
-    def _output_fields(self, step: FlowStep) -> set[str] | None:
-        """Fields of a step's structured result, if known (agent task with an
-        object output_schema, or a HITL form)."""
+    def _shape(self, step: FlowStep) -> result_shapes.Shape | None:
+        """The fields of a step's structured result, if known: an agent
+        task's object output_schema, a tool's data (its data_note), a HITL
+        form, a decision's questions."""
+        from visual_agent_forge.backend.forge.tools import get_all_tools_map
+
         if step.type.value == "hitl":
-            return {f.name for f in step.form or []}
+            return {f.name: None for f in step.form or []}
         if step.type.value == "decision":
-            return set(step.questions or {})
+            return {name: None for name in step.questions or {}}
+        if step.type.value == "tool":
+            return result_shapes.tool_shape(get_all_tools_map().get(step.tool or ""))
         if step.type.value != "agent":
             return None
         task = self._task(step.task_id)
-        schema = task.output_schema if task else None
-        if isinstance(schema, dict) and isinstance(schema.get("properties"), dict):
-            return set(schema["properties"])
-        return None
+        return result_shapes.schema_shape(task.output_schema if task else None)
+
+    def _items_shape(self, target: Any, visible: dict[str, FlowStep]) -> result_shapes.Shape | None:
+        """The record shape of what a loop goes over, when it is a list field
+        of an earlier result (`{{ steps.mails.emails }}`)."""
+        found = _LIST_REF.match(target) if isinstance(target, str) else None
+        step = visible.get(found.group(1)) if found else None
+        shape = self._shape(step) if step else None
+        items = shape.get(found.group(2)) if shape else None
+        return items if isinstance(items, dict) else None
 
 
 _DICT_METHODS = {"items", "keys", "values", "get"}
+_LIST_REF = re.compile(r"^\s*\{\{\s*steps\.(\w+)\.(\w+)\s*\}\}\s*$")
 # Where a step's result fields come from, for the warning about an unknown one
 _RESULT_OF = {"hitl": "form", "decision": "questions"}
 

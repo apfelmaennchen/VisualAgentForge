@@ -6,7 +6,9 @@ flows there are and what they need (list_flows), start one (start_flow,
 with the user's approval) and read a run's state (get_flow_run); and
 checks a flow draft (check_flow_draft): an agent before it answers, or the
 flow vaf_build_flow after each draft and correction (in flows it returns
-data: the error count decides on another round).
+data: the error count decides on another round); and lists what a flow of
+the project can use (flow_building_blocks), so a builder takes names and
+arguments instead of guessing them.
 
 - A run is started, not awaited: flows have reviews that wait for the
   user, and their agent steps need the model the caller is using. The run
@@ -233,3 +235,55 @@ def check_flow_draft(
     if last and errors > last[1]:
         return f"{report}\n\n{WORSE.format(before=last[1], now=errors)}"
     return report
+
+
+# Tools for writing flows, not for a flow's work
+_AUTHORING_TOOLS = {"check_flow_draft", "flow_building_blocks"}
+
+
+@ollama_tool(
+    category=ToolCategory.AGENT,
+    read_only=True,
+    description=(
+        "What a flow of this project can use, before you write one: its agents, its tasks with their "
+        "variables and answer fields, its flows with their inputs, and every tool for a tool step with its "
+        "arguments (* = required) and the fields of its data. Use only these names."
+    ),
+)
+def flow_building_blocks(_project: ProjectContext) -> str:
+    from visual_agent_forge.backend.core import agent_loader, task_loader
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map
+
+    builtin = set(agent_loader.builtin_agent_ids())
+    lines = ["Agents of this project (agent_id):"]
+    for agent_id in agent_loader.agent_ids(_project.agents_dir):
+        if agent_id in builtin:
+            continue
+        try:
+            agent = agent_loader.load_from_file(agent_loader.agent_file(_project, agent_id)[1])
+            tools = f"{len(agent.tools)} tool(s)" if agent.tools else "no tools: text in, text out"
+        except Exception:
+            tools = "file does not load"
+        lines.append(f"- {agent_id} ({tools})")
+    lines.append("\nTasks of this project (task_id(variables) -> answer fields):")
+    for task in task_loader.list_tasks(_project.tasks_dir):
+        schema = task.config.output_schema
+        fields = sorted(schema["properties"]) if isinstance(schema, dict) and isinstance(schema.get("properties"), dict) else []
+        answer = f" -> {{{', '.join(fields)}}}" if fields else f" -> {task.config.output_format}"
+        about = f": {task.config.description.strip()}" if task.config.description else ""
+        lines.append(f"- {task.task_id}({', '.join(task.config.input_variables)}){answer}{about}")
+    lines.append("\nFlows of this project (flow_ref: inputs):")
+    for info in _manager().executor.flow_loader.list_flow_infos(Path(_project.path)):
+        inputs = ", ".join(f.name + ("*" if f.required and f.default in (None, "", []) else "") for f in info.config.inputs)
+        lines.append(f"- {info.id}: {inputs or '-'}")
+    lines.append("\nTools for tool steps (tool(arguments, * = required) -> data):")
+    for name, tool in get_all_tools_map().items():
+        if not getattr(tool, "in_flows", True) or name in _AUTHORING_TOOLS:
+            continue
+        model = getattr(tool, "args_model", None)
+        fields = {n: f for n, f in (model.model_fields.items() if model else []) if not n.startswith("_")}
+        args = ", ".join(n + ("*" if f.is_required() else "") for n, f in fields.items())
+        data = f" -> {tool.data_note}" if getattr(tool, "data_note", None) else ""
+        approval = " [needs approve: true]" if getattr(tool, "requires_approval", False) else ""
+        lines.append(f"- {name}({args}){approval}: {tool.get_summary(max_len=90)}{data}")
+    return "\n".join(lines)

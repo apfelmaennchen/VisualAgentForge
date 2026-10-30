@@ -156,8 +156,12 @@ still offered to the task inspector, and the check says what is wrong
 instead of reporting the task missing.
 
 **Build a flow** (`vaf_build_flow`, in every new project) does the same as a
-flow, without relying on the model to call the check: `vaf_builder` writes
-a draft (task `vaf_draft_flow`), a tool step `check_flow_draft` checks it,
+flow, without relying on the model to call the check: a tool step
+`flow_building_blocks` lists what the project has (its agents, its tasks
+with their variables and answer fields, its flows with their inputs, and
+every tool with its arguments and data fields), so `vaf_builder` takes
+names instead of guessing them when it writes a draft (task
+`vaf_draft_flow`); a tool step `check_flow_draft` checks it,
 and with errors a correction (task `vaf_correct_flow`) gets only that draft
 and its problems, up to two times; then the check again. Every round is a
 step you can open, and the run record shows how the flow came about. The
@@ -332,7 +336,10 @@ the same every time, no tokens. The inputs are the tool's arguments.
   **Flows**.
 - The consistency check reports an unknown tool or one not for flows,
   arguments that are missing or unknown, and a tool that needs approval
-  without `approve`.
+  without `approve`. It also knows the fields of a tool's data (from the
+  reference's **Data**): `{{ steps.mails.matchs }}` is an error, and in a
+  loop over `{{ steps.mails.emails }}` so is `{{ email.id }}` (the records
+  have `email_id`), with the closest field named.
 - In the editor, the tool list offers only tools for flows; choosing one
   shows what it does and maps its required arguments to flow inputs
   (change them to fixed values where they are).

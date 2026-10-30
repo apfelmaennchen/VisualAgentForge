@@ -1228,6 +1228,8 @@ def test_build_a_flow_corrects_its_draft_until_the_check_passes(project, answers
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
     assert [task for task, _ in agent.calls] == ["vaf_draft_flow"] + ["vaf_correct_flow"] * corrections
+    # Every call gets the project's building blocks: names and arguments to take, not to guess
+    assert all("imap_move_email(email_ids*, target_folder*" in sent["building_blocks"] for _, sent in agent.calls)
     if corrections:
         # A correction gets only the last draft and its problems
         _, sent = agent.calls[1]

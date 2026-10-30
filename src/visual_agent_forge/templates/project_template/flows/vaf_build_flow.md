@@ -1,6 +1,6 @@
 ---
 name: Build a flow
-description: vaf_builder writes a flow from your description (or changes one), the flow check checks it, and the builder corrects what it finds, up to two times.
+description: vaf_builder writes a flow from your description (or changes one) with the project's agents, tasks and tools, the flow check checks it, and the builder corrects what it finds, up to two times.
 session_history: false
 inputs:
   - name: request
@@ -15,6 +15,10 @@ inputs:
     default: ""
 output: result
 steps:
+  # What the builder may use: so it takes names and arguments instead of guessing them
+  - id: blocks
+    type: tool
+    tool: flow_building_blocks
   - id: draft
     type: agent
     agent_id: vaf_builder
@@ -22,6 +26,7 @@ steps:
     inputs:
       request: "{{ inputs.request }}"
       current_flow: "{{ inputs.current_flow }}"
+      building_blocks: "{{ steps.blocks }}"
   - id: check_1
     type: tool
     tool: check_flow_draft
@@ -41,6 +46,7 @@ steps:
           request: "{{ inputs.request }}"
           draft: "{{ steps.check_1.answer }}"
           problems: "{{ steps.check_1.report }}"
+          building_blocks: "{{ steps.blocks }}"
       - id: check_2
         type: tool
         tool: check_flow_draft
@@ -58,6 +64,7 @@ steps:
               request: "{{ inputs.request }}"
               draft: "{{ steps.check_2.answer }}"
               problems: "{{ steps.check_2.report }}"
+              building_blocks: "{{ steps.blocks }}"
           - id: check_3
             type: tool
             tool: check_flow_draft
@@ -80,6 +87,7 @@ problems, which correction).
 
 | Step | What happens |
 |---|---|
+| `blocks` | `flow_building_blocks`: the project's agents, tasks, flows, and the tools with their arguments and data fields |
 | `draft` | `vaf_builder` writes the flow (and a new task, if it needs one) |
 | `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file |
 | `round_2` | With errors: a correction with only these problems, then the check again |

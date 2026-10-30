@@ -5,6 +5,7 @@ input_variables:
   - request
   - draft
   - problems
+  - building_blocks
 output_format: text
 ---
 You wrote this flow for the request below. The flow check finds problems in it.
@@ -21,6 +22,12 @@ You wrote this flow for the request below. The flow check finds problems in it.
 {{ problems }}
 </problems>
 
+What this project has (agents, tasks, flows, tools with their argument and field names):
+
+<building_blocks>
+{{ building_blocks }}
+</building_blocks>
+
 Fix these problems by changing only the places they name; copy everything else unchanged. A name the check does not know: take the one it suggests or one it lists. A task file that does not load: put values with ": " in quotes.
 
-Answer with the complete flow file in one code block and, if the flow needs a new task, the complete task file in a second code block. Do not call check_flow_draft: the next step checks your correction.
+Answer with the complete flow file in one code block and, if the flow needs a new task, the complete task file in a second code block. Do not call check_flow_draft or flow_building_blocks: the next step checks your correction.

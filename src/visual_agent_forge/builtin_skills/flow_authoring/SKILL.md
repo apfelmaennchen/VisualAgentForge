@@ -97,17 +97,18 @@ steps:
 
 - Every step has a unique `id` (lower case, underscores).
 - `agent_id` and `task_id` are file names without `.md`, also for files
-  in sub-folders (`tasks/hr/check.md` is `task_id: check`). Use agents and
-  tasks the user names. Otherwise, in the example project: `vaf_default`
-  (everyday tools), `data_extractor` (no tools: text in, data out),
-  `text_summarizer` (no tools: summarizes the text it gets),
-  `email_manager` (mail). An agent step always needs a task; if no task
-  fits, write it (see "Output format").
+  in sub-folders (`tasks/hr/check.md` is `task_id: check`). Use only
+  agents, tasks and flows this project has: `flow_building_blocks` lists
+  them (and the tools with their arguments and data fields); never take a
+  name from an example. An agent with no tools suits a step that only
+  reads and writes text; `vaf_default` is in every project. An agent step
+  always needs a task; if no task fits, write it (see "Output format").
 - A task with `output_format: json` and an `output_schema` gives the next
   steps fields to use (`steps.draft.body`); prefer it whenever a later step
   reads the answer.
-- Tools: use only tool names from the tool reference (`reference/tools.md`
-  of `vaf_help`), with the argument names written there. Not in flows:
+- Tools: use only the tools `flow_building_blocks` lists, with exactly
+  its argument names; a loop over a tool's list takes the field names of
+  its records from there (`{{ email.email_id }}`, not `email.id`). Not in flows:
   `load_skill_profile`, `load_skill_resource`, `run_sub_agent`,
   `start_flow` (use an agent or flow step instead).
 - A decision step sorts into fixed options with probabilities (see

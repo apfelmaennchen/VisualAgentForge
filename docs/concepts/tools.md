@@ -249,6 +249,10 @@ drafted (or a whole answer with the flow and its task in code blocks) as
 the Flows editor does and names the closest known name for an unknown
 one; it reads only. `vaf_builder` may use it before it answers, the flow
 *Build a flow* after each draft (see [Flows](flows.md)).
+`flow_building_blocks` lists what a flow of the project can use: its
+agents, tasks (variables, answer fields), flows (inputs), and every tool
+for flows with its arguments and data fields; the builder takes names from
+it instead of guessing them.
 
 ## Under the hood
 

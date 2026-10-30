@@ -184,3 +184,61 @@ def test_a_rewrite_that_breaks_more_says_go_back(project):
     worse = run_tool(check_flow_draft, project, session_id="w", task_text=task,
                      flow_text=TRIAGE.replace('email_ids: ["{{ email.email_id }}"]', 'email_id: "{{ email.email_id }}"'))
     assert worse.startswith("3 error(s)") and worse.endswith(WORSE.format(before=1, now=3))
+
+
+# The draft of a real 'Build a flow' run: a loop over the mails that takes
+# 'email.id' (the records have 'email_id') and the old argument names
+INBOX = """---
+name: Inbox Sorter
+steps:
+  - id: fetch_emails
+    type: tool
+    tool: imap_read_emails
+    inputs:
+      limit: 10
+  - id: loop_emails
+    type: loop
+    over: "{{ steps.fetch_emails.emails }}"
+    item_var: email
+    steps:
+      - id: move_todo
+        type: tool
+        tool: imap_move_email
+        inputs:
+          email_ids: ["{{ email.id }}"]
+          target_folder: "{{ email.subject }}"
+  - id: count
+    type: script
+    script: count
+    inputs:
+      found: "{{ steps.fetch_emails.matchs }}"
+---
+
+```python #count
+def count(found):
+    return found
+```
+"""
+
+
+def test_the_fields_of_a_tools_data_are_checked(project):
+    messages = [(p.step_id, p.severity, p.message) for p in check_text(INBOX, project)]
+    assert ("move_todo", "error", "'email.id': the items of {{ steps.fetch_emails.emails }} have no field 'id' "
+            "(fields: email_id, date, sender, to, subject, has_attachments, body).") in messages
+    assert ("count", "error", "'matchs' is not in the result of tool 'imap_read_emails' of step 'fetch_emails' "
+            "(fields: emails, matches). Did you mean 'matches'?") in messages
+    # email.subject is a field: no problem with it
+    assert len(messages) == 2, messages
+
+
+def test_the_building_blocks_name_what_the_project_has(project):
+    from visual_agent_forge.backend.forge.tools.library.flow_tools import flow_building_blocks
+
+    text = run_tool(flow_building_blocks, project)
+    assert "- zeugnis_pruefer (no tools: text in, text out)" in text
+    assert "- satz_bewerten(satz, bereich) -> text" in text
+    assert "- imap_move_email(email_ids*, target_folder*, source_folder):" in text
+    assert "-> {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}" in text
+    assert "smtp_send_email(to_addresses*, subject*, body*" in text and "[needs approve: true]" in text
+    # Built-in agents and the tools for writing flows are not building blocks of a flow
+    assert "vaf_builder" not in text and "check_flow_draft" not in text and "load_skill_profile" not in text

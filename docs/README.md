@@ -52,6 +52,14 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- **Build a flow** takes the project's names instead of guessing them (a
+  real run had 11 errors: an agent of a pack not installed, made-up tool
+  arguments): its first step, the new tool `flow_building_blocks`, lists the
+  project's agents, tasks, flows and tools with arguments and data fields
+  for the draft and each correction; `flow_authoring` names no example
+  agents any more. The flow check knows the fields of a tool's data: a loop
+  over `steps.mails.emails` that takes `email.id` (not `email_id`) is an
+  error, also in the editor.
 - **Build a flow** (`vaf_build_flow`, in every new project): the builder's
   self-correction as a flow, because models like gemma4:26b do not call
   `check_flow_draft` on their own. Draft, check, up to two corrections that
