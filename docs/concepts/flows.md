@@ -169,7 +169,10 @@ result is the flow and its new task as code blocks with what the last
 check found; **→ Flow editor** and **→ Task inspector** under it take them
 into their editors, unsaved. Give it *Flow to change* (a flow's complete
 file) to change a flow. In a flow, `check_flow_draft` returns data:
-`{errors, warnings, report, answer, flow, task_files}`.
+`{errors, warnings, report, answer, flow, task_files}`. A task the draft
+brings counts under the file name the task inspector gives it
+(`name: Categorize Emails` → `categorize_emails`), and invalid header fields
+(`inputs`, `output`) do not hide the steps' problems.
 
 **A big job in small steps:** a local model does better with several
 small, focused steps than with one long prompt. The template flow

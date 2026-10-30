@@ -12,7 +12,6 @@ tab (``client``) reload their selectors.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
 
@@ -21,6 +20,7 @@ from nicegui import ui
 from visual_agent_forge.config import settings
 from visual_agent_forge.frontend.components.definition_text import extract_definitions, name_of, take_over_label
 from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.schemas.files import definition_slug  # the views import it from here
 
 DEFINITIONS_CHANGED = "definitions_changed"
 
@@ -29,7 +29,6 @@ PROTECTED = {("agents", "vaf_default")}
 
 LABELS = {"agents": "agent", "tasks": "task", "flows": "flow"}
 
-_SLUG = re.compile(r"[^a-z0-9_]+")
 
 
 def open_definition(kind: str, text: str) -> None:
@@ -76,11 +75,6 @@ def grouped_options(labels: dict[str, str], paths: dict[str, str]) -> dict[str, 
 
     ordered = sorted(labels, key=lambda key: (folder(key), str(labels[key]).lower()))
     return {key: f"{folder(key)} › {labels[key]}" if folder(key) else labels[key] for key in ordered}
-
-
-def definition_slug(name: str) -> str:
-    """File name stem for a display name: 'Invoice Check' -> 'invoice_check'."""
-    return _SLUG.sub("_", (name or "").strip().lower()).strip("_")
 
 
 def _yaml_string(value: str) -> str:

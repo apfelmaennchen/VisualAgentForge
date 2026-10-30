@@ -55,6 +55,7 @@ from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLo
 from visual_agent_forge.backend.services.flows import result_shapes, trigger_schedule
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
+from visual_agent_forge.schemas.files import definition_slug
 from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep, validate_form_values
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed, is_cloud_model
 
@@ -725,13 +726,24 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
             problems.append(FlowProblem(severity="error", message=f"The task file '{name or '?'}' of the "
                                         f"draft does not load: {exc}", field="task file"))
             if name:
-                new_tasks = (new_tasks or set()) | {name}
+                new_tasks = (new_tasks or set()) | {name, definition_slug(name)}
             continue
-        drafted[task.name] = task
+        # Saved by the task inspector as <slug>.md: 'Categorize Emails' is categorize_emails
+        drafted[task.name] = drafted[definition_slug(task.name)] = task
+    loader = FlowLoaderService()
     try:
-        config = FlowLoaderService().load_flow_from_text(text, flow_id or "flow")
+        config = loader.load_flow_from_text(text, flow_id or "flow")
     except ValidationError as exc:
-        return problems + [_schema_problem(error) for error in exc.errors()]
+        problems += [_schema_problem(error) for error in exc.errors()]
+        # Invalid header fields only (inputs, output, ...): check the steps
+        # without them, so the next problems do not wait for the next round
+        header = {e["loc"][0] for e in exc.errors() if e["loc"] and e["loc"][0] != "steps"}
+        if len(header) != len({e["loc"][0] for e in exc.errors() if e["loc"]}):
+            return problems
+        try:
+            config = loader.load_flow_from_text(text, flow_id or "flow", leave_out=header)
+        except Exception:
+            return problems
     except Exception as exc:
         return problems + [FlowProblem(severity="error", message=str(exc))]
     checker = FlowChecker(config, project, None, new_tasks)

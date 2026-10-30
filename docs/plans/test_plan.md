@@ -1354,6 +1354,11 @@ review names sentences that still have another grade than the target
       `email.email_id`)? How much longer does the draft take?
 - [ ] Editor: a loop over `steps.<mails>.emails` with `{{ email.id }}` is
       an error naming `email_id`.
+- [ ] *Build a flow* (2026-10-30 second run: 2 → 2 → 1 errors, 94 + 140 +
+      76 s; the last one our false report of a missing task): now ends with
+      0 errors after one correction? A task named `Categorize Emails` is
+      taken over and saved as `categorize_emails.md`, the flow then checks
+      clean.
 - [ ] Real Ollama: ask the builder for "sort incoming messages by team,
       only when sure, else let me choose": a decision step with a `choice`
       question, a condition on `.confidence`, a review with the guess

@@ -7,10 +7,21 @@ Shared by the backend endpoint and the frontend FilesClient (pydantic +
 stdlib only, see visual_agent_forge.schemas).
 """
 
+import re
 from datetime import datetime
 from enum import Enum
 
 from pydantic import BaseModel, Field
+
+
+_SLUG = re.compile(r"[^a-z0-9_]+")
+
+
+def definition_slug(name: str) -> str:
+    """File name stem for a display name: 'Invoice Check' -> 'invoice_check'.
+    The inspector saves a new agent or task under it, and the flow check
+    knows a task a draft brings by it."""
+    return _SLUG.sub("_", (name or "").strip().lower()).strip("_")
 
 
 class FileType(str, Enum):

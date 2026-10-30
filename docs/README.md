@@ -52,6 +52,12 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- Flow check of a draft, after the next real run (2 → 2 → 1 errors): a task
+  the draft brings counts under the file name the task inspector saves it
+  as (`name: Categorize Emails` is `categorize_emails`; it was reported
+  missing in every round, a fix the model could not make), and invalid
+  header fields (`inputs`, `output`) no longer hide the steps' problems
+  until the next round.
 - **Build a flow** takes the project's names instead of guessing them (a
   real run had 11 errors: an agent of a pack not installed, made-up tool
   arguments): its first step, the new tool `flow_building_blocks`, lists the

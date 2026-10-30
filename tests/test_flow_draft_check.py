@@ -242,3 +242,69 @@ def test_the_building_blocks_name_what_the_project_has(project):
     assert "smtp_send_email(to_addresses*, subject*, body*" in text and "[needs approve: true]" in text
     # Built-in agents and the tools for writing flows are not building blocks of a flow
     assert "vaf_builder" not in text and "check_flow_draft" not in text and "load_skill_profile" not in text
+
+
+# check_1 of a real run: invalid inputs and output hid the next problems,
+# and the task the draft brought ('Categorize Emails') counted as missing
+# until the end, although the inspector saves it as categorize_emails
+TRIAGE_2 = """---
+name: Email Triage Flow
+inputs:
+  - name: none
+  - type: none
+output: none
+steps:
+  - id: fetch_emails
+    type: tool
+    tool: imap_read_emails
+    inputs:
+      include_body: true
+  - id: triage
+    type: agent
+    agent_id: vaf_default
+    task_id: categorize_emails
+    inputs:
+      emails: "{{ steps.fetch_emails.emails }}"
+  - id: process
+    type: loop
+    over: "{{ steps.triage.actions }}"
+    item_var: action_item
+    steps:
+      - id: move_email
+        type: tool
+        tool: imap_move_email
+        inputs:
+          email_ids: ["{{ action_item.email_id }}"]
+          target_folder: "{{ action_item.folder }}"
+---
+"""
+TASK_2 = """---
+name: Categorize Emails
+input_variables: [emails]
+output_format: json
+output_schema:
+  type: object
+  properties:
+    actions:
+      type: array
+      items:
+        type: object
+        properties:
+          email_id: {type: string}
+          target_folder: {type: string}
+---
+Sort {{ emails }}
+"""
+
+
+def test_header_errors_do_not_hide_the_steps_problems_and_a_task_counts_by_its_file_name(project):
+    (project.agents_dir / "vaf_default.md").write_text("---\nname: vaf_default\nmodel: m\n---\nHi\n")
+    problems = [(p.field, p.message) for p in check_text(TRIAGE_2, project, task_files=[TASK_2])]
+    fields = [field for field, _ in problems]
+    # The header's schema errors, and in the same round what the steps have
+    assert fields[:2] == ["inputs.1.name", "inputs.1.type"]
+    assert ("output", "output: 'none' is not a top-level step (fetch_emails, triage, process).") in problems
+    # The new task's answer fields reach the loop: 'folder' is not one of them
+    assert any("'action_item.folder'" in message and "target_folder" in message for _, message in problems)
+    assert not [m for _, m in problems if "categorize_emails" in m], problems
+    assert len(problems) == 4, problems
