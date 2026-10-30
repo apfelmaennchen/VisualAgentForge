@@ -699,3 +699,23 @@ def test_a_script_dict_field_that_is_not_returned_is_an_error(project):
     messages = [p.message for p in check_text(flow, project) if "counts_first" in p.message]
     assert messages == ["'cnt' is not in the dict function 'counts' returns of step 'counts_first' (fields: count, sum). "
                         "Did you mean 'count'?"]
+
+
+def test_a_block_closed_at_the_end_of_a_line_does_not_swallow_the_next_file():
+    """gemma4:26b ended a task file with '</code>````': the agent file after
+    it was read into the task, and the check reported the agent missing."""
+    from visual_agent_forge.backend.services.flows.flow_check_service import draft_parts
+
+    fence = "`" * 4
+    answer = (f"{fence}markdown\n---\nname: f\nsteps: []\n---\n{fence}\n\n"
+              f"{fence}markdown\n---\nname: write_reminder\ninput_variables: [a]\n---\nWrite {{{{ a }}}}.\n</code>{fence}\n\n"
+              f"{fence}markdown\n---\nname: reminder_writer\nmodel: default\n---\nYou write.\n{fence}")
+    parts = draft_parts(answer)
+    assert len(parts.tasks) == 1 and parts.tasks[0].rstrip().endswith("</code>")
+    assert parts.agents == ["---\nname: reminder_writer\nmodel: default\n---\nYou write.\n"]
+    # Not closed at all, the next file's opening fence ends it
+    unclosed = answer.replace(f"</code>{fence}", "")
+    assert len(draft_parts(unclosed).agents) == 1 and len(draft_parts(unclosed).tasks) == 1
+    # A flow in four backticks keeps its python block inside
+    flow = f"{fence}markdown\n---\nname: f\nsteps: []\n---\n```python\ndef g():\n    return 1\n```\n{fence}"
+    assert "def g():" in draft_parts(flow).flow

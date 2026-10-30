@@ -839,13 +839,17 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
 # Top-level keys of a frontmatter, to tell flow, task and agent files apart
 _TOP_KEY = re.compile(r"^([A-Za-z_]\w*):", re.MULTILINE)
 _FENCE_LINE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+_NEXT_FILE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*(?:markdown|md|yaml)[ \t]*$")
 
 
 def _code_blocks(answer: str) -> list[str]:
     """The contents of an answer's code blocks. A block closes at a line
     with just its own fence (a flow in four backticks keeps its ```python
     blocks inside); one the model did not close runs to the end, as the
-    chat reads it."""
+    chat reads it. Models also close a block at the end of a text line
+    (`</code>````), or open the next file without closing: a line ending in
+    the fence closes, and the same fence opening a markdown or yaml block
+    ends the one before."""
     lines, blocks, index = answer.split("\n"), [], 0
     while index < len(lines):
         opening = _FENCE_LINE.match(lines[index])
@@ -853,9 +857,21 @@ def _code_blocks(answer: str) -> list[str]:
             index += 1
             continue
         fence = opening.group(1)
-        end = next((i for i in range(index + 1, len(lines)) if lines[i].strip() == fence), len(lines))
-        blocks.append("\n".join(lines[index + 1:end]).strip())
-        index = end + 1
+        body, index = [], index + 1
+        while index < len(lines):
+            line = lines[index]
+            if line.strip() == fence:
+                index += 1
+                break
+            if _NEXT_FILE.match(line) and _NEXT_FILE.match(line).group(1) == fence:
+                break  # the next file's opening line: read it as such
+            if line.rstrip().endswith(fence) and not line.rstrip().endswith(fence + fence[0]):
+                body.append(line.rstrip()[: -len(fence)])
+                index += 1
+                break
+            body.append(line)
+            index += 1
+        blocks.append("\n".join(body).strip())
     return blocks
 
 
@@ -983,7 +999,8 @@ def outline(text: str, project: ProjectContext, agent_files: list[str] | None = 
                 if step.approve:
                     text += ", runs without asking (approve: true)" + ("" if reviewed else ", NO review before it")
             elif kind == "script":
-                text = f"script `{step.script}`, no model"
+                text = (f"script `{step.script}`, no model" if "\n" not in (step.script or "").strip()
+                        else "script with its code in `script:` (it belongs in a python block), no model")
             elif kind == "hitl":
                 text = "a person reviews" + (f" ({', '.join(f.name for f in step.form)})" if step.form else "")
             elif kind == "decision":

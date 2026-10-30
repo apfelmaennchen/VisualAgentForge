@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-30**
+- The draft check reads a code block closed at the end of a text line
+  (`</code>````) or not closed before the next file's block; it took the
+  next file (an agent) into the task before and reported the agent missing.
 - The flow check knows what loops and inline scripts return: a loop's
   result is a list, a script returning a list or a dict with fixed keys
   has those fields (gemma4:26b's reminder flow passed with

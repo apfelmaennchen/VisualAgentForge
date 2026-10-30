@@ -1408,6 +1408,9 @@ review names sentences that still have another grade than the target
       filters by date, agent without tools writes); two fields of a list
       result (`.overdue_list`, `.results`) passed (now errors). Still one
       reminder per invoice, not per customer.
+- [x] *Build a flow*, overdue invoices, gemma4:26b with the result checks
+      (2026-10-30): 143 + 72 + 58 s, 3 → 1 → 0 errors (one ours: a task
+      closed with `</code>````, fixed). Still per invoice, not per customer.
 - [ ] Other requests than mail (2026-10-30 proposal): summarize the PDFs
       of a folder (compare with *Summarize a document*), overdue invoices
       from a CSV (script for dates and grouping, no sending), customer
