@@ -94,7 +94,9 @@ class FlowResultView:
         on_open_session: Callable[[str], Awaitable[None]],
         on_retry: Callable[[], Awaitable[None]] | None = None,
         on_record: Callable[[], Awaitable[None]] | None = None,
+        api_client: Any = None,
     ) -> None:
+        self.api_client = api_client  # for "Take over all" under a built flow
         container.clear()
         with container:
             self._header(container, run, flow_name)
@@ -183,7 +185,7 @@ class FlowResultView:
             )
             if isinstance(output, str):
                 # A flow that writes a flow or task (vaf_build_flow): into its editor
-                take_over_buttons(output)
+                take_over_buttons(output, api_client=self.api_client)
         else:
             ui.code(text, language="json").classes("w-full text-xs")
 

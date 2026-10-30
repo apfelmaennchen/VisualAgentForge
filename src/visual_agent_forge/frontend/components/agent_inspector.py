@@ -225,7 +225,7 @@ class AgentInspectorEditor:
             md_content = self._get_default_content(agent_id)
         notes = []
         if content is not None:
-            notes.append("Taken over from the chat, not saved yet.")
+            notes.append("Taken over (from a chat or a build), not saved yet.")
         if not agent_file:
             notes.append(f"New agent: saving creates agents/{filename}.")
 

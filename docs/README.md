@@ -35,6 +35,14 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-30**
+- **Take over all** under a build's result (builder panel and *Run*): saves
+  the new task and agent files, never over an existing one, and puts the
+  flow into the editor, unsaved; one click instead of three trips through
+  the inspectors.
+- `analyze_tabular_file` with `rows: 500` (meant as a count) selected row
+  500 and returned no rows, so a built flow found nothing; a single row
+  number past the end is an error now that says `rows` selects row numbers
+  (a range past the end stays empty, for paging).
 - `output:` naming a field of a step's result (`output: result` for a
   script returning `{"result": ...}`) says which step has it and how to
   write it (`"{{ steps.final_result.result }}"`).

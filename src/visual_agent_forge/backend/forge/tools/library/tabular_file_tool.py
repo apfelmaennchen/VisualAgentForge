@@ -317,7 +317,8 @@ def analyze_tabular_file(
     ] = None,
     rows: Annotated[
         list[int] | int | str | None,
-        Field(default=None, description="Rows to show (0-based), e.g. '0-20' or [5, 10]"),
+        Field(default=None, description=f"Row numbers to show (0-based), e.g. '0-20' or [5, 10]; not a count: "
+                                        f"without it you get all rows (up to {MAX_FETCH_ROWS})"),
     ] = None,
     delimiter: DelimiterArg = None,
     encoding: EncodingArg = None,
@@ -344,7 +345,15 @@ def analyze_tabular_file(
     view = df[selected]
     explicit = rows is not None or columns is not None or _json_output
     if rows is not None:
-        view = view.iloc[parse_rows(rows, total_rows)]
+        numbers = parse_rows(rows, total_rows)
+        single = isinstance(rows, int) or (isinstance(rows, str) and rows.strip().isdigit())
+        if single and not numbers and total_rows:
+            # rows: 500 meant as "up to 500 rows" selects row 500: say so instead of an empty table
+            # (a range past the end stays empty: flows read long tables in pages, '100-199')
+            raise ValueError(f"There is no row {rows} in '{table.path.name}': it has {total_rows} rows, numbered "
+                             f"0-{total_rows - 1}. 'rows' selects row numbers ('0-20'), it is not a count; leave it "
+                             f"out for all rows (up to {MAX_FETCH_ROWS}).")
+        view = view.iloc[numbers]
     limit = MAX_FETCH_ROWS if explicit else DEFAULT_PREVIEW_ROWS
     note = ""
     if len(view) > limit:

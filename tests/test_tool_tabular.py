@@ -164,3 +164,17 @@ def test_search_rows_gives_flows_records(files):
     data = run_tool(search_tabular_file_rows, files.project, json_output=True, file_path="kunden.csv",
                     column="Name", search_value="Müller").data
     assert data["matches"] == 1 and data["rows"][0]["Name"] == "Müller" and "_row" in data["rows"][0]
+
+
+def test_rows_as_a_count_is_an_error_not_an_empty_table(files):
+    """gemma4:26b wrote rows: 500 for 'up to 500 rows'; the tool selected row
+    500 of a short table and returned no rows, so the flow found nothing."""
+    result = run_tool(analyze_tabular_file, files.project, file_path="kunden.csv", rows=500, json_output=True)
+    assert result.is_error and "'rows' selects row numbers ('0-20'), it is not a count" in result
+    whole = run_tool(analyze_tabular_file, files.project, file_path="kunden.csv", json_output=True).data
+    assert whole["rows"] and len(whole["rows"]) == whole["total_rows"]
+
+
+def test_a_range_past_the_end_stays_empty_for_paging(files):
+    page = run_tool(analyze_tabular_file, files.project, file_path="kunden.csv", rows="100-199", json_output=True)
+    assert not page.is_error and page.data["rows"] == []

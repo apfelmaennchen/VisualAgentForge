@@ -146,7 +146,7 @@ class BuilderPanel:
                 ui.label(f"The build stopped: {run.error}").classes("text-xs text-rose-700")
             if run.status is FlowRunStatus.COMPLETED and isinstance(run.output, str):
                 with ui.column().classes("w-full gap-1"):
-                    take_over_buttons(run.output, on_flow=self.take_flow)
+                    take_over_buttons(run.output, on_flow=self.take_flow, api_client=self.api_client)
                 ui.markdown(run.output).classes(
                     "w-full text-sm text-slate-800 bg-white border border-slate-200 rounded-md p-3 "
                     "break-words overflow-x-auto")

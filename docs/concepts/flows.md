@@ -141,10 +141,13 @@ Describe what the flow should do or what to change and click *Build*;
 once the flow has steps, it goes along as it is in the editor (unsaved
 changes too). The panel shows the rounds as they run (draft, each check
 with its errors, each correction, with seconds and model), and at the end
-the result with the design checklist. **→ Flow editor** under it puts the
-flow into the open editor, unsaved: the blocks show it at once, *Revert*
-undoes it; **→ Task inspector** / **→ Agent inspector** take the new files
-(save them first). Reopening the panel shows the flow's last build. The
+the result with the design checklist. **Take over all** saves the new
+task and agent files (an existing file is kept and named, open it to
+compare) and puts the flow into the open editor, unsaved: its check then
+finds them, *Revert* undoes the flow. **→ Flow editor**, **→ Task
+inspector** and **→ Agent inspector** take one file each; the *Builder*
+button brings the panel back with the last build. The result of a *Build a
+flow* run in *Run* has the same buttons. Reopening the panel shows the flow's last build. The
 chat with `vaf_builder` stays in the Workbench, for questions.
 
 **The builder checks its own flows:** before it answers, `vaf_builder`

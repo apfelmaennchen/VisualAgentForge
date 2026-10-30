@@ -80,7 +80,7 @@ class TaskInspectorEditor:
                 return
             notes = []
             if content is not saved:
-                notes.append("Taken over from the chat, not saved yet.")
+                notes.append("Taken over (from a chat or a build), not saved yet.")
             if not self.exists:
                 notes.append(f"New task: saving creates tasks/{filename}.")
             self._notes = None

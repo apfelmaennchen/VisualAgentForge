@@ -119,7 +119,7 @@ Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder.
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name or path of the table |
 | `columns` | list of text or text |  |  | Columns to show, e.g. ['Name', 'Email'] or 'Name, Email' |
-| `rows` | list of integer or integer or text |  |  | Rows to show (0-based), e.g. '0-20' or [5, 10] |
+| `rows` | list of integer or integer or text |  |  | Row numbers to show (0-based), e.g. '0-20' or [5, 10]; not a count: without it you get all rows (up to 100) |
 | `delimiter` | text |  |  | CSV delimiter (',', ';', '\t', '\|'); detected if omitted |
 | `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
 | `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |

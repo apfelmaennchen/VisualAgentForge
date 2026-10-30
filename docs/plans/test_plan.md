@@ -1415,6 +1415,12 @@ review names sentences that still have another grade than the target
       155 + 58 s, 1 → 0 errors (`output: result`); the best design so far:
       grouped per customer in a script, one agent without tools, an
       editable review. Next: run it with the test CSV.
+- [ ] *Take over all* (builder panel and the result in *Run*): task and
+      agent saved, an existing one kept and named; the flow in the blocks
+      with *No problems*; the *Builder* button brings the last build back.
+- [ ] The overdue invoices flow with the test CSV for real: Krume (R-1001
+      and R-1002 in one), Weiß (R-1005), Bohne (R-1007); not Pinsel, Grün,
+      R-1004, R-1008.
 - [ ] Other requests than mail (2026-10-30 proposal): summarize the PDFs
       of a folder (compare with *Summarize a document*), overdue invoices
       from a CSV (script for dates and grouping, no sending), customer

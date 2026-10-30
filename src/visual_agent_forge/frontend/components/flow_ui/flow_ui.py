@@ -934,7 +934,8 @@ class FlowUI:
         retry = self.toggle_pause if run.status.can_resume else None
         result = FlowResultView(container, run, info.name if info else run.flow_id,
                                 on_open_session=self._open_session, on_retry=retry,
-                                on_record=lambda: self._show_record(run.execution_id))
+                                on_record=lambda: self._show_record(run.execution_id),
+                                api_client=self.api_client)
         await result.show_documents(self.api_client, run)
 
     async def _show_record(self, execution_id: str) -> None:
