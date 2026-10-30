@@ -73,7 +73,8 @@ SIDEBAR_GROUPS = (
 )
 # The very first start: just chat. Later the view used last opens again
 # (except the dashboard, reached from its icon).
-FIRST_VIEW = "workbench"
+FIRST_VIEW = COMPANION  # a chat is what most people expect first
+FIRST_VIEW_WITHOUT_COMPANION = "workbench"
 
 # Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
 # API client and job/flow-run store per project
@@ -512,7 +513,8 @@ async def main_dashboard():
     last_view = recall("last_view", bundle.project.id) if bundle else None
     # The dashboard is a look at the project, not a place to come back to
     usable = last_view in KNOWN_VIEWS and last_view != "dashboard" and (last_view != COMPANION or has_companion)
-    await switch_view(last_view if usable else FIRST_VIEW)
+    first = FIRST_VIEW if has_companion else FIRST_VIEW_WITHOUT_COMPANION
+    await switch_view(last_view if usable else first)
 
 
 # NiceGUI reloads a page whose connection was gone longer than this. While

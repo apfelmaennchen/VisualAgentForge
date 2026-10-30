@@ -1429,6 +1429,8 @@ review names sentences that still have another grade than the target
       him), a line, then *The Forge* with Workbench, Agents, Tasks, Skills;
       the tooltip of *The Forge* says what it is for. Does a newcomer find
       the way in?
+- [ ] A new VAF home (first start): Rufus opens; a project without him
+      opens the Workbench; later the view used last.
 
 ## Worth writing down while testing
 

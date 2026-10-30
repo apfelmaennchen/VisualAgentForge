@@ -37,7 +37,8 @@ Newest first. Details are in the pages above and in the git log.
 **2026-10-30**
 - **Sidebar** with a focus: first what you work with, Rufus, Knowledge and
   Flows; below a line **The Forge**, the workshop: Workbench, Agents,
-  Tasks, Skills. See [getting started](getting-started.md#the-sidebar-what-you-work-with-and-the-forge).
+  Tasks, Skills. The first start opens Rufus (the Workbench in a project
+  without him). See [getting started](getting-started.md#the-sidebar-what-you-work-with-and-the-forge).
 
 **2026-10-29**
 - The agents VAF ships start with `vaf_` like `vaf_builder`: `vaf_default`,

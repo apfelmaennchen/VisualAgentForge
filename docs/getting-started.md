@@ -93,8 +93,8 @@ and what waits for you; below it:
 | What you work with | Rufus, [Knowledge](concepts/knowledge.md), [Flows](concepts/flows.md) | Talk with Rufus, ask your documents, let flows do the work (and build new ones with the flow *Build a flow*) |
 | **The Forge** | Workbench, [Agents](concepts/agents.md), [Tasks](concepts/tasks.md), [Skills](concepts/skills.md) | The workshop: try any agent, shape your own, turn a recurring request into a task, give agents procedures |
 
-The Workbench opens when you start VAF the first time, later the view you
-used last (except the dashboard). Agents, Tasks and Skills work alike:
+Rufus opens when you start VAF the first time (the Workbench in a project
+without him), later the view you used last (except the dashboard). Agents, Tasks and Skills work alike:
 **Run** uses the thing (try an agent, run a task), **Edit** lets the
 builder agent `vaf_builder` write it with you; **→ … inspector** takes its
 answer into the inspector, where you save it.
