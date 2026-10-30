@@ -478,6 +478,15 @@ class FlowChecker:
             )
 
     def _check_script(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
+        source = step.script or ""
+        if "\n" in source.strip() or re.match(r"\s*(def|import|from)\s", source):
+            # Code written into the YAML would run as a shell command
+            name = re.search(r"\bdef\s+(\w+)", source)
+            function = name.group(1) if name else "my_function"
+            self._add("error", "The code of a script step goes into a ```python block in the flow file's body "
+                      f"(below the frontmatter), and 'script' names its function: `script: {function}`.",
+                      step, path, "script")
+            return
         if step.execution_mode == "cli":
             return
         code = self.flow.inline_scripts.get(step.script or "")

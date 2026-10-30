@@ -1389,6 +1389,12 @@ review names sentences that still have another grade than the target
       112 s, a review before acting in the first draft; `len(...)` in three
       conditions (now an error) and `folder: Trash` on deleting again (the
       building blocks now show `folder="INBOX"`).
+- [x] *Build a flow*, overdue invoices from a CSV with one example line in
+      the request, gemma4:26b (2026-10-30): 114 s, 0 errors, but the date
+      filter was given to an agent with `analyze_tabular_file` (not a
+      script), the reminders went per invoice (not per customer), and the
+      script's code stood in `script: |` (would run as a shell command; now
+      an error).
 - [ ] Other requests than mail (2026-10-30 proposal): summarize the PDFs
       of a folder (compare with *Summarize a document*), overdue invoices
       from a CSV (script for dates and grouping, no sending), customer

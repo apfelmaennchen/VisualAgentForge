@@ -523,7 +523,7 @@ steps:
         message: "{{ steps.parts.parts | length }} parts"
 ---
 """
-    messages = [p.message for p in check_text(flow, project)]
+    messages = sorted(p.message for p in check_text(flow, project))
     assert messages == ["'len(...)' is Python; templates and conditions are Jinja: use 'x | length'.",
                         "'str(...)' is Python; templates and conditions are Jinja: use 'x | string'."]
 
@@ -535,3 +535,23 @@ def test_the_building_blocks_show_short_defaults(project):
     # The folder the mail is in, not the trash (gemma4:26b wrote folder: Trash)
     assert '- imap_delete_email(email_ids*, folder="INBOX") [needs approve: true]' in text
     assert "imap_read_emails(folder=\"INBOX\", search_criteria=\"ALL\", limit=10, include_body=False)" in text
+
+
+def test_code_written_into_the_script_field_is_an_error(project):
+    """gemma4:26b wrote the function into 'script: |'; with execution_mode
+    auto it would run as a shell command."""
+    flow = """---
+name: f
+steps:
+  - id: summarize
+    type: script
+    script: |
+      def format_drafts(drafts):
+          return str(drafts)
+    inputs:
+      drafts: x
+---
+"""
+    assert [p.message for p in check_text(flow, project)] == [
+        "The code of a script step goes into a ```python block in the flow file's body (below the frontmatter), "
+        "and 'script' names its function: `script: format_drafts`."]

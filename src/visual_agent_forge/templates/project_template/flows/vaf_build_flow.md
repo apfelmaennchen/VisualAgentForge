@@ -6,7 +6,7 @@ inputs:
   - name: request
     type: textarea
     label: What should the flow do?
-    description: "The work, step by step if you know it: what comes in, what the flow does with it, where you want to check something, what comes out."
+    description: "The work, step by step if you know it: what comes in, what the flow does with it, where you want to check something, what comes out. A few lines of example data (the head of a CSV, a sample mail) show the builder column names and formats."
   - name: current_flow
     type: textarea
     label: Flow to change (optional)

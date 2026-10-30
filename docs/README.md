@@ -52,6 +52,10 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- Code written into a script step's `script:` field (it would run as a
+  shell command) is an error naming the fix: a ```` ```python ```` block in
+  the body, `script: <function>`. *Build a flow*'s request field says that
+  a few lines of example data show the builder columns and formats.
 - Python in a template or condition (`len(x) > 0`, `str(x)`) is an error
   naming the Jinja way (`x | length`); it said "unknown variable, use
   inputs.len" before. `flow_building_blocks` shows short defaults
