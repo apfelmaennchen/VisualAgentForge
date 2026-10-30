@@ -1411,6 +1411,10 @@ review names sentences that still have another grade than the target
 - [x] *Build a flow*, overdue invoices, gemma4:26b with the result checks
       (2026-10-30): 143 + 72 + 58 s, 3 → 1 → 0 errors (one ours: a task
       closed with `</code>````, fixed). Still per invoice, not per customer.
+- [x] *Build a flow*, overdue invoices, gemma4:26b (2026-10-30, third):
+      155 + 58 s, 1 → 0 errors (`output: result`); the best design so far:
+      grouped per customer in a script, one agent without tools, an
+      editable review. Next: run it with the test CSV.
 - [ ] Other requests than mail (2026-10-30 proposal): summarize the PDFs
       of a folder (compare with *Summarize a document*), overdue invoices
       from a CSV (script for dates and grouping, no sending), customer

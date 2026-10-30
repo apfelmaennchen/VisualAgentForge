@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-30**
+- `output:` naming a field of a step's result (`output: result` for a
+  script returning `{"result": ...}`) says which step has it and how to
+  write it (`"{{ steps.final_result.result }}"`).
 - The draft check reads a code block closed at the end of a text line
   (`</code>````) or not closed before the next file's block; it took the
   next file (an agent) into the task before and reported the agent missing.

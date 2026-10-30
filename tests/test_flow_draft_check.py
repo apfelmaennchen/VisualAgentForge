@@ -719,3 +719,28 @@ def test_a_block_closed_at_the_end_of_a_line_does_not_swallow_the_next_file():
     # A flow in four backticks keeps its python block inside
     flow = f"{fence}markdown\n---\nname: f\nsteps: []\n---\n```python\ndef g():\n    return 1\n```\n{fence}"
     assert "def g():" in draft_parts(flow).flow
+
+
+def test_an_output_that_names_a_field_says_which_step_has_it(project):
+    """gemma4:26b wrote output: result for the field of its last script's
+    dict ({'result': ...}); the message only listed the steps."""
+    flow = """---
+name: f
+output: result
+steps:
+  - id: final_result
+    type: script
+    script: finalize
+    inputs:
+      text: x
+---
+
+```python
+def finalize(text):
+    return {"result": text}
+```
+"""
+    [problem] = check_text(flow, project)
+    assert problem.message == (
+        "output: 'result' is not a top-level step (final_result). 'result' is a field of the result of step "
+        "'final_result': write output: \"{{ steps.final_result.result }}\" (or output: final_result).")

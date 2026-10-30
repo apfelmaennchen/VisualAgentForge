@@ -166,10 +166,16 @@ class FlowChecker:
         top_level = {step.id: step for step in self.flow.steps}
         if "{{" not in declared and re.fullmatch(r"[A-Za-z_][\w-]*", declared):
             if declared not in top_level:
+                # A field of a step's result is what models usually mean
+                owners = [sid for sid, step in top_level.items()
+                          if (self._shape(step) or {}).get(declared, "absent") != "absent"]
+                hint = (f" '{declared}' is a field of the result of step '{owners[-1]}': write "
+                        f"output: \"{{{{ steps.{owners[-1]}.{declared} }}}}\" (or output: {owners[-1]})."
+                        if owners else _hint(declared, list(top_level), show_all=False))
                 self._add(
                     "error",
                     f"output: '{declared}' is not a top-level step "
-                    f"({', '.join(top_level) or 'no steps'}).",
+                    f"({', '.join(top_level) or 'no steps'}).{hint}",
                     field_name="output",
                 )
             return
