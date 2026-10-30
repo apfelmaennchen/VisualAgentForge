@@ -189,13 +189,13 @@ WORSE = ("Your change made it worse ({before} -> {now} errors). Take your previo
 @ollama_tool(
     category=ToolCategory.AGENT,
     read_only=True,
-    data_note="{errors, warnings, report, answer, flow, task_files}: answer is the text checked, flow the "
-              "flow file found in it, task_files the task files it brings",
+    data_note="{errors, warnings, report, answer, flow, task_files, agent_files}: answer is the text checked, "
+              "flow the flow file found in it, task_files and agent_files the new files it brings",
     description=(
         "Checks a flow file you drafted, as the Flows editor would, before you give it to the user: "
         "YAML and schema errors, unknown agents, tasks, tools and arguments (with the closest known "
         "name), unmapped task variables, references to steps that are not available. Pass the complete "
-        "file (or your whole answer with the flow and its new task in code blocks). Fix the errors by "
+        "file (or your whole answer with the flow and its new task and agent in code blocks). Fix the errors by "
         "changing only the places they name, and check again; warnings are hints."
     ),
 )
@@ -215,17 +215,18 @@ def check_flow_draft(
 ) -> str | dict[str, Any]:
     from visual_agent_forge.backend.services.flows.flow_check_service import check_text, draft_parts
 
-    flow, task_files = draft_parts(flow_text)
+    parts = draft_parts(flow_text)
+    flow, task_files = parts.flow, parts.tasks
     if task_text.strip():
-        task_files = draft_parts(task_text)[1] or [task_text.strip()]
+        task_files = draft_parts(task_text).tasks or [task_text.strip()]
     tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}
-    problems = check_text(flow, _project, "draft", tasks, task_files)
+    problems = check_text(flow, _project, "draft", tasks, task_files, parts.agents)
     report = problems_text(problems)
     errors = sum(p.severity == "error" for p in problems)
     if _json_output:
         # A flow decides on another round itself: no advice for a chat
         return {"errors": errors, "warnings": len(problems) - errors, "report": report, "answer": flow_text,
-                "flow": flow, "task_files": task_files}
+                "flow": flow, "task_files": task_files, "agent_files": parts.agents}
     last = _last_report.pop(_session_id, None)
     if not problems:
         return report

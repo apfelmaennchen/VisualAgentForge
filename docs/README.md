@@ -52,6 +52,10 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- The builder writes a **new agent** along when none of the project fits a
+  step (text work: an agent without tools), as the third file of its answer
+  next to flow and task; the check takes it as existing and checks its
+  tools, *Build a flow* and the chat offer it to the agent inspector.
 - Flow check of a draft, after the next real run (2 → 2 → 1 errors): a task
   the draft brings counts under the file name the task inspector saves it
   as (`name: Categorize Emails` is `categorize_emails`; it was reported

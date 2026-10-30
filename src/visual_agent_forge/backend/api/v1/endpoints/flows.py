@@ -120,7 +120,7 @@ async def check_flow_text(req: FlowCheckRequest, project: CurrentProject) -> Flo
     mapping problems. With `inputs`, referenced flow inputs must be present."""
     if req.whole:
         problems = await asyncio.to_thread(check_text, req.text, project, req.flow_id or "flow",
-                                           set(req.new_tasks), req.task_files)
+                                           set(req.new_tasks), req.task_files, req.agent_files)
         return FlowCheckResponse(problems=problems)
     loader = manager.executor.flow_loader
     try:

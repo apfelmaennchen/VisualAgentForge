@@ -28,6 +28,6 @@ What this project has (agents, tasks, flows, tools with their argument and field
 {{ building_blocks }}
 </building_blocks>
 
-Fix these problems by changing only the places they name; copy everything else unchanged. A name the check does not know: take the one it suggests or one it lists. A task file that does not load: put values with ": " in quotes.
+Fix these problems by changing only the places they name; copy everything else unchanged. A name the check does not know: take the one it suggests or one it lists. A task or agent file that does not load: put values with ": " in quotes.
 
-Answer with the complete flow file in one code block and, if the flow needs a new task, the complete task file in a second code block. Do not call check_flow_draft or flow_building_blocks: the next step checks your correction.
+Answer with the complete flow file in one code block, and each new task or agent file of your draft again in a code block of its own. Do not call check_flow_draft or flow_building_blocks: the next step checks your correction.

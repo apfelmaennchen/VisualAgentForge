@@ -100,9 +100,17 @@ steps:
   in sub-folders (`tasks/hr/check.md` is `task_id: check`). Use only
   agents, tasks and flows this project has: `flow_building_blocks` lists
   them (and the tools with their arguments and data fields); never take a
-  name from an example. An agent with no tools suits a step that only
-  reads and writes text; `vaf_default` is in every project. An agent step
-  always needs a task; if no task fits, write it (see "Output format").
+  name from an example. An agent step always needs a task; if no task
+  fits, write it (see "Output format").
+- **The agent fits the step.** A step that only reads and writes text
+  (classify, extract, summarize, rewrite) runs best on an agent with **no
+  tools**: faster, and a small model cannot wander off. A step that must
+  look something up gets an agent with just those tools. If the project
+  has no fitting agent, write one: a short file, `max_tool_turns: 0` and
+  no tools for text work, a system prompt of a few lines saying its job
+  (see the agent authoring skill). Its name says the job
+  (`mail_classifier`); `vaf_default` (about 30 tools) only for steps that
+  need its tools.
 - A task with `output_format: json` and an `output_schema` gives the next
   steps fields to use (`steps.draft.body`); prefer it whenever a later step
   reads the answer.
@@ -239,9 +247,10 @@ What it does, step by step, in a few lines.
 ````
 `````
 
-If the flow needs a new task, give the task file in a second block of
-its own, after the flow (see the task authoring skill). The chat offers
-each file to its editor; nothing is saved until the user clicks Save, and
+If the flow needs a new task, give the task file in a block of its own
+after the flow (see the task authoring skill), and a new agent in a block
+after that (see the agent authoring skill). The chat offers each file to
+its editor; nothing is saved until the user clicks Save, and
 the editor's check shows what is still wrong. Explain the flow in two or
 three sentences outside the blocks: what it asks for, where it waits for
 the user, what it changes.

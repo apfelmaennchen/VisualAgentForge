@@ -88,14 +88,15 @@ problems, which correction).
 | Step | What happens |
 |---|---|
 | `blocks` | `flow_building_blocks`: the project's agents, tasks, flows, and the tools with their arguments and data fields |
-| `draft` | `vaf_builder` writes the flow (and a new task, if it needs one) |
+| `draft` | `vaf_builder` writes the flow (and a new task or agent, if it needs one) |
 | `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file |
 | `round_2` | With errors: a correction with only these problems, then the check again |
 | `round_3` | Still errors: a second correction and a last check |
-| `result` | The flow and task as code blocks, and what the last check found |
+| `result` | The flow, task and agent as code blocks, and what the last check found |
 
-Nothing is saved: **→ Flow editor** and **→ Task inspector** under the
-result take the files into their editors, where you check and save them.
+Nothing is saved: **→ Flow editor**, **→ Task inspector** and **→ Agent
+inspector** under the result take the files into their editors, where you
+check and save them (agent and task first, then the flow).
 More rounds are one more `then` block; fewer, delete `round_3`.
 
 ```python #result
@@ -111,6 +112,6 @@ def result(check):
         found = f"The check finds no errors, {check['warnings']} hint(s):\n\n{report}"
     else:
         found = "The check finds no problems."
-    blocks = [check["flow"]] + check["task_files"]
+    blocks = [check["flow"]] + check["task_files"] + check.get("agent_files", [])
     return "\n\n".join(f"{OUTER}markdown\n{block.strip()}\n{OUTER}" for block in blocks) + "\n\n" + found
 ```

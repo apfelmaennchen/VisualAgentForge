@@ -33,8 +33,8 @@ Unknown names (agent, task, tool, argument, step) come with the closest
 known one or the list, so whoever fixes the flow (a person, or the builder
 agent through check_flow_draft) does not have to look them up.
 check_text also reports what the editor shows on its own (YAML and schema
-errors) and takes the tasks a draft brings along as existing: their files
-are checked too, and the steps' inputs against them.
+errors) and takes the tasks and agents a draft brings along as existing:
+their files are checked too, and the steps' inputs against the tasks.
 """
 
 from __future__ import annotations
@@ -122,11 +122,12 @@ class _Scope:
 
 class FlowChecker:
     def __init__(self, flow: FlowConfig, project: ProjectContext, inputs: dict[str, Any] | None,
-                 new_tasks: set[str] | None = None):
+                 new_tasks: set[str] | None = None, new_agents: set[str] | None = None):
         self.flow = flow
         # Tasks a draft brings along (not saved yet): they exist, their
         # variables are checked once they are saved
         self.new_tasks = new_tasks or set()
+        self.new_agents = new_agents or set()
         self.project = project
         self.project_dir = Path(project.path)
         self.inputs = inputs
@@ -380,6 +381,13 @@ class FlowChecker:
             visible[step.id] = step
 
     def _check_agent(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
+        if step.agent_id in self.new_agents:
+            pass  # the draft brings it; its file was checked on its own
+        else:
+            self._check_agent_file(step, path)
+        self._check_agent_task(step, path)
+
+    def _check_agent_file(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
         try:
             _, agent_file = agent_loader.agent_file(self.project, step.agent_id or "vaf_default")
         except Exception:
@@ -389,6 +397,7 @@ class FlowChecker:
         else:
             self._check_cloud_model(step, path, agent_file)
 
+    def _check_agent_task(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
         task = self._task(step.task_id)
         if task is None:
             if step.task_id and step.task_id not in self.new_tasks:
@@ -710,13 +719,27 @@ def check_flow(
 
 
 def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
-               new_tasks: set[str] | None = None, task_files: list[str] | None = None) -> list[FlowProblem]:
+               new_tasks: set[str] | None = None, task_files: list[str] | None = None,
+               agent_files: list[str] | None = None) -> list[FlowProblem]:
     """Checks flow file content as a whole: a file that does not parse or
     fit the flow schema gets those errors (the mapping check needs a valid
-    flow), otherwise the problems of check_flow. `task_files` are task files
-    a draft brings along: one that does not load is an error of its own (and
-    not also a missing task), the others are checked against the steps."""
+    flow), otherwise the problems of check_flow. `task_files` and
+    `agent_files` are files a draft brings along: one that does not load is
+    an error of its own (and not also a missing task or agent), the tasks
+    are checked against the steps."""
     problems: list[FlowProblem] = []
+    new_agents: set[str] = set()
+    for agent_text in agent_files or []:
+        name = _name_in(agent_text)
+        try:
+            agent = agent_loader.load_from_text(agent_text, name or "agent")
+            name = agent.name
+            problems += _agent_problems(agent)
+        except Exception as exc:
+            problems.append(FlowProblem(severity="error", message=f"The agent file '{name or '?'}' of the "
+                                        f"draft does not load: {exc}", field="agent file"))
+        if name:
+            new_agents |= {name, definition_slug(name)}
     drafted: dict[str, TaskConfig] = {}
     for task_text in task_files or []:
         name = _name_in(task_text)
@@ -746,7 +769,7 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
             return problems
     except Exception as exc:
         return problems + [FlowProblem(severity="error", message=str(exc))]
-    checker = FlowChecker(config, project, None, new_tasks)
+    checker = FlowChecker(config, project, None, new_tasks, new_agents)
     checker._tasks.update(drafted)
     return problems + checker.run()
 
@@ -758,11 +781,19 @@ _TOP_KEY = re.compile(r"^([A-Za-z_]\w*):", re.MULTILINE)
 _TASK_KEYS = {"input_variables", "output_format", "output_schema"}
 
 
-def draft_parts(answer: str) -> tuple[str, list[str]]:
-    """(flow file, task files) of an answer that gives them in code blocks,
-    told apart by their top-level keys (also when the YAML does not load);
-    without a flow block the whole text is taken as the flow file."""
-    flow, tasks = None, []
+@dataclass
+class DraftParts:
+    flow: str
+    tasks: list[str] = field(default_factory=list)
+    agents: list[str] = field(default_factory=list)
+
+
+def draft_parts(answer: str) -> DraftParts:
+    """The flow, task and agent files of an answer that gives them in code
+    blocks, told apart by their top-level keys like the chat does (also
+    when the YAML does not load); without a flow block the whole text is
+    taken as the flow file."""
+    flow, parts = None, DraftParts("")
     for block in _BLOCK.finditer(answer or ""):
         body = block.group(2).strip()
         if not body.startswith("---") or body.count("---") < 2:
@@ -770,12 +801,26 @@ def draft_parts(answer: str) -> tuple[str, list[str]]:
         keys = set(_TOP_KEY.findall(body.split("---", 2)[1]))
         if "steps" in keys and flow is None:
             flow = body + "\n"
+        elif "model" in keys and "steps" not in keys:
+            parts.agents.append(body + "\n")
         elif keys & _TASK_KEYS:
-            tasks.append(body + "\n")
-    return (flow if flow is not None else (answer or "").strip()), tasks
+            parts.tasks.append(body + "\n")
+    parts.flow = flow if flow is not None else (answer or "").strip()
+    return parts
 
 
-_NAME_LINE = re.compile(r"^name:[ \t]*[\"']?([\w.-]+)", re.MULTILINE)
+def _agent_problems(agent: Any) -> list[FlowProblem]:
+    """Tools a new agent names that VAF does not have."""
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map
+
+    known = list(get_all_tools_map())
+    return [FlowProblem(severity="error", field="agent file",
+                        message=f"The agent '{agent.name}' of the draft names the tool '{tool}', which VAF does not "
+                                f"have.{_hint(tool, known, show_all=False)}")
+            for tool in agent.tools if tool != "*" and tool not in known]
+
+
+_NAME_LINE = re.compile(r"^name:[ \t]*[\"']?([^\"'\n#]*?)[\"']?[ \t]*$", re.MULTILINE)
 
 
 def _name_in(text: str) -> str | None:

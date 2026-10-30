@@ -786,6 +786,7 @@ class FlowCheckRequest(BaseModel):
         default_factory=list,
         description="Task files a draft brings along: checked themselves and against the steps",
     )
+    agent_files: list[str] = Field(default_factory=list, description="Agent files a draft brings along")
 
 
 class FlowCheckResponse(BaseModel):

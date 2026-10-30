@@ -19,7 +19,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from visual_agent_forge.backend.core import definition_paths
-from visual_agent_forge.backend.core.frontmatter import read_frontmatter
+from visual_agent_forge.backend.core.frontmatter import split_frontmatter
 from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.config import PACKAGE_DIR
@@ -28,8 +28,14 @@ BUILTIN_AGENTS_DIR = PACKAGE_DIR / "builtin_agents"
 
 
 def load_from_file(file_path: Path) -> AgentConfig:
-    frontmatter, body = read_frontmatter(file_path)
-    frontmatter.setdefault("name", file_path.stem)
+    return load_from_text(file_path.read_text(encoding="utf-8"), file_path)
+
+
+def load_from_text(text: str, source: Path | str) -> AgentConfig:
+    """An agent file's content, e.g. one a builder answer brings along;
+    ValueError / ValidationError name `source`."""
+    frontmatter, body = split_frontmatter(text, source)
+    frontmatter.setdefault("name", Path(str(source)).stem)
     return AgentConfig(**frontmatter, system_prompt=body.strip())
 
 

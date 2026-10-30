@@ -1242,3 +1242,26 @@ def test_build_a_flow_corrects_its_draft_until_the_check_passes(project, answers
         assert f"After two corrections the check still finds {still} error(s)" in result
     else:
         assert result.endswith("The check finds no problems.")
+
+
+class AgentWritingBuilder(BaseStepHandler):
+    """vaf_builder that writes a text-only agent for the sorting step."""
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        flow = BUILT_FLOW.format(tool="split_text").replace("agent_id: vaf_default", "agent_id: part_sorter")
+        agent = "---\nname: part_sorter\nmodel: default\nmax_tool_turns: 0\n---\nYou sort one part of a text.\n"
+        return (f"````markdown\n{flow}````\n\n```markdown\n{BUILT_TASK.format(description='Sorts')}```\n\n"
+                f"```markdown\n{agent}```\n")
+
+
+def test_build_a_flow_brings_a_new_agent_along(project):
+    flow = load(project, "vaf_build_flow")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.AGENT, AgentWritingBuilder())
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs={"request": "Split a text and sort each part", "current_flow": ""})
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert run.results["check_1"]["errors"] == 0  # the new agent counts: no correction
+    result = run.results["result"]
+    assert "name: part_sorter" in result and result.endswith("The check finds no problems.")

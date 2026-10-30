@@ -96,17 +96,17 @@ class FlowsClient:
 
     async def check(
         self, text: str, flow_id: str | None = None, inputs: dict[str, Any] | None = None,
-        whole: bool = False, task_files: list[str] | None = None,
+        whole: bool = False, task_files: list[str] | None = None, agent_files: list[str] | None = None,
     ) -> Result[list[FlowProblem]]:
         """Consistency check of (possibly unsaved) flow file content; `whole`
         adds YAML and schema errors (for a flow not in the editor yet), and
-        checks the `task_files` it brings along."""
+        checks the `task_files` and `agent_files` it brings along."""
         response, err = await self._call(
             "POST",
             "/check",
             FlowCheckResponse.model_validate,
             json=FlowCheckRequest(text=text, flow_id=flow_id, inputs=inputs, whole=whole,
-                                  task_files=task_files or []),
+                                  task_files=task_files or [], agent_files=agent_files or []),
         )
         return (response.problems if response else None), err
 

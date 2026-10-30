@@ -172,7 +172,11 @@ file) to change a flow. In a flow, `check_flow_draft` returns data:
 `{errors, warnings, report, answer, flow, task_files}`. A task the draft
 brings counts under the file name the task inspector gives it
 (`name: Categorize Emails` → `categorize_emails`), and invalid header fields
-(`inputs`, `output`) do not hide the steps' problems.
+(`inputs`, `output`) do not hide the steps' problems. When no agent of the
+project fits a step, the builder writes one along (text work: an agent
+without tools, `max_tool_turns: 0`); the check takes it as existing and
+reports a tool it names that VAF does not have, and **→ Agent inspector**
+takes it over. Save agent and task first, then the flow.
 
 **A big job in small steps:** a local model does better with several
 small, focused steps than with one long prompt. The template flow

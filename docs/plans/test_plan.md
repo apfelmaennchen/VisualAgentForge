@@ -1359,6 +1359,17 @@ review names sentences that still have another grade than the target
       0 errors after one correction? A task named `Categorize Emails` is
       taken over and saved as `categorize_emails.md`, the flow then checks
       clean.
+- [x] *Build a flow* with gemma4:12b (2026-10-30): draft 90 s with 1 error
+      (task `description` with `: ` unquoted, again), one correction 92 s,
+      0 errors; a good flow (a loop with one small call per mail, right
+      argument and field names). The mail folders were assumed to exist,
+      by every model: left to a review step before moving.
+- [ ] *Build a flow*, mail triage: does the builder now write an agent
+      without tools for the classifying step (instead of `vaf_default`)?
+      **→ Agent inspector** under the result; save agent, task, flow.
+- [ ] The same request with gemma4:12b, gemma4:26b and qwen3.8:27b, two or
+      three runs each: errors per round, seconds per step, does the flow
+      run?
 - [ ] Real Ollama: ask the builder for "sort incoming messages by team,
       only when sure, else let me choose": a decision step with a `choice`
       question, a condition on `.confidence`, a review with the guess

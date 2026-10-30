@@ -308,3 +308,26 @@ def test_header_errors_do_not_hide_the_steps_problems_and_a_task_counts_by_its_f
     assert any("'action_item.folder'" in message and "target_folder" in message for _, message in problems)
     assert not [m for _, m in problems if "categorize_emails" in m], problems
     assert len(problems) == 4, problems
+
+
+def test_an_agent_the_draft_brings_counts_and_its_file_is_checked(project):
+    """Text work on a new agent without tools: the builder writes it along
+    (educate by doing), and the check takes it as existing."""
+    from visual_agent_forge.backend.services.flows.flow_check_service import draft_parts
+
+    flow = DRAFT.replace("zeugnis_pruefr", "satz_bewerter").replace("teilenn", "teilen") \
+        .replace("split_txt", "split_text").replace("    inputs:\n      satz:", "    inputs:\n      bereich: x\n      satz:")
+    agent = "---\nname: Satz Bewerter\nmodel: default\nmax_tool_turns: 0\n---\nDu bewertest einen Satz.\n"
+    answer = f"Flow:\n\n````markdown\n{flow}````\n\nAgent:\n\n```markdown\n{agent}```\n"
+    parts = draft_parts(answer)
+    assert parts.agents == [agent] and parts.tasks == [] and parts.flow.startswith("---\nname: Zeugnis kurz")
+    # Saved by the agent inspector as satz_bewerter.md: no 'not found'
+    assert check_text(parts.flow, project, agent_files=parts.agents) == []
+    assert "not found in agents/" in problems_text(check_text(parts.flow, project))
+    # Its own file: a tool VAF does not have, a description that breaks the YAML
+    wrong = agent.replace("max_tool_turns: 0\n", "tools: [split_txt]\n")
+    assert ["The agent 'Satz Bewerter' of the draft names the tool 'split_txt', which VAF does not have. "
+            "Did you mean 'split_text'?"] == [p.message for p in check_text(parts.flow, project, agent_files=[wrong])]
+    broken = agent.replace("model: default", "model: default\ndescription: Bewertet: einen Satz")
+    [problem] = check_text(parts.flow, project, agent_files=[broken])
+    assert problem.message.startswith("The agent file 'Satz Bewerter' of the draft does not load")
