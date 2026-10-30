@@ -331,3 +331,51 @@ def test_an_agent_the_draft_brings_counts_and_its_file_is_checked(project):
     broken = agent.replace("model: default", "model: default\ndescription: Bewertet: einen Satz")
     [problem] = check_text(parts.flow, project, agent_files=[broken])
     assert problem.message.startswith("The agent file 'Satz Bewerter' of the draft does not load")
+
+
+# The draft of a gemma4:12b run: a ': ' in two descriptions broke flow and
+# task, which hid 'output: route' until the next round
+COLONS = """Der Flow:
+
+```markdown
+---
+name: Mail Triage Flow
+inputs:
+  - name: search_criteria
+    type: text
+    description: Optional. Beispiel: FROM "newsletter" oder "Unread"
+output: route
+steps:
+  - id: read_emails
+    type: tool
+    tool: imap_read_emails
+    inputs:
+      search_criteria: "{{ inputs.search_criteria }}"
+---
+```
+
+```markdown
+---
+name: Triage Email
+description: Klassifiziert eine E-Mail in eine von drei Kategorien: delete, todo oder later.
+input_variables: [subject]
+---
+Kategorien: delete, todo: later
+{{ subject }}
+```
+"""
+
+
+def test_in_a_flow_a_colon_in_a_value_is_quoted_and_the_rest_checked_at_once(project):
+    data = run_tool(check_flow_draft, project, flow_text=COLONS, json_output=True).data
+    assert data["errors"] == 1 and data["warnings"] == 2, data["report"]
+    assert "output: 'route' is not a top-level step (read_emails)." in data["report"]
+    assert "Put the value of 'description' in the file 'Triage Email' in quotes" in data["report"]
+    assert '    description: "Optional. Beispiel: FROM \\"newsletter\\" oder \\"Unread\\""' in data["flow"]
+    assert 'description: "Klassifiziert eine E-Mail in eine von drei Kategorien: delete, todo oder later."' \
+        in data["task_files"][0]
+    # The prompt below the frontmatter stays as written; the next step gets the repaired answer
+    assert "Kategorien: delete, todo: later" in data["task_files"][0] and data["answer"].count('"Optional.') == 1
+    # In a chat the model fixes its own answer: the errors stay errors
+    chat = run_tool(check_flow_draft, project, session_id="c", flow_text=COLONS)
+    assert chat.startswith("2 error(s)") and "must be in quotes" in chat

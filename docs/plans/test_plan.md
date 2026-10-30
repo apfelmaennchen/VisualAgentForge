@@ -1364,6 +1364,11 @@ review names sentences that still have another grade than the target
       0 errors; a good flow (a loop with one small call per mail, right
       argument and field names). The mail folders were assumed to exist,
       by every model: left to a review step before moving.
+- [x] *Build a flow* with gemma4:12b, with the new agent (2026-10-30): it
+      wrote `mail_triage` without tools; draft 85 s (2 errors: `: ` in two
+      descriptions, which hid `output: route`), 98 s, 84 s, then 0 errors.
+- [ ] *Build a flow* after the quoting fix: the result's hints name the
+      quoted values, the files have the quotes, one round less?
 - [ ] *Build a flow*, mail triage: does the builder now write an agent
       without tools for the classifying step (instead of `vaf_default`)?
       **→ Agent inspector** under the result; save agent, task, flow.

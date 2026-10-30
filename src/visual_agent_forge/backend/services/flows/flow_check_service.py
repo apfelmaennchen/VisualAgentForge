@@ -51,6 +51,7 @@ from pydantic import ValidationError
 from jinja2.sandbox import SandboxedEnvironment
 
 from visual_agent_forge.backend.core import agent_loader, task_loader
+from visual_agent_forge.backend.core.frontmatter import repair_colon_values
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.backend.services.flows import result_shapes, trigger_schedule
 from visual_agent_forge.backend.schemas.project import ProjectContext
@@ -807,6 +808,29 @@ def draft_parts(answer: str) -> DraftParts:
             parts.tasks.append(body + "\n")
     parts.flow = flow if flow is not None else (answer or "").strip()
     return parts
+
+
+_FRONTMATTER_OF = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
+
+
+def repair_draft(answer: str) -> tuple[str, list[FlowProblem]]:
+    """The answer with the one YAML mistake repaired that has an unambiguous
+    fix (a plain value with ': ', quoted) in each file's frontmatter, and a
+    warning per file that says what was quoted: the next step gets a draft
+    that loads, and its other problems in the same round."""
+    notes: list[FlowProblem] = []
+    files = [block.group(2).strip() for block in _BLOCK.finditer(answer or "")] or [(answer or "").strip()]
+    for body in files:
+        found = _FRONTMATTER_OF.match(body)
+        repaired = repair_colon_values(found.group(1)) if found else None
+        if not repaired:
+            continue
+        answer = answer.replace(found.group(1), repaired[0], 1)
+        keys = ", ".join(f"'{key}'" for key in dict.fromkeys(repaired[1]))
+        notes.append(FlowProblem(severity="warning", field="yaml", message=(
+            f"Put the value of {keys} in the file '{_name_in(body) or '?'}' in quotes (it contains ': ', which "
+            "YAML reads as a new key); done, the files below have it. Quote such values yourself next time.")))
+    return answer, notes
 
 
 def _agent_problems(agent: Any) -> list[FlowProblem]:

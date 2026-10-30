@@ -176,7 +176,12 @@ brings counts under the file name the task inspector gives it
 project fits a step, the builder writes one along (text work: an agent
 without tools, `max_tool_turns: 0`); the check takes it as existing and
 reports a tool it names that VAF does not have, and **→ Agent inspector**
-takes it over. Save agent and task first, then the flow.
+takes it over. Save agent and task first, then the flow. One mistake every
+model made in every run, a value with `: ` in it (`description: Sorts
+mail: todo or later`, which YAML reads as a new key), the flow quotes
+itself and reports as a hint: the files in the result have the quotes,
+and the draft's other problems come in the same round. In a chat the check
+reports it as an error, so the file you take over is the one that loads.
 
 **A big job in small steps:** a local model does better with several
 small, focused steps than with one long prompt. The template flow

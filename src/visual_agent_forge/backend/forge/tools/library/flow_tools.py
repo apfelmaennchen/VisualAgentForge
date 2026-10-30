@@ -213,14 +213,20 @@ def check_flow_draft(
     )] = "",
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
-    from visual_agent_forge.backend.services.flows.flow_check_service import check_text, draft_parts
+    from visual_agent_forge.backend.services.flows.flow_check_service import check_text, draft_parts, repair_draft
 
+    # In a flow the next step takes the files from this result: a value with
+    # ': ' that breaks the YAML is quoted here (and reported), not a round
+    # later by the model. In a chat the answer stays the model's to fix.
+    repaired: list = []
+    if _json_output:
+        flow_text, repaired = repair_draft(flow_text)
     parts = draft_parts(flow_text)
     flow, task_files = parts.flow, parts.tasks
     if task_text.strip():
         task_files = draft_parts(task_text).tasks or [task_text.strip()]
     tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}
-    problems = check_text(flow, _project, "draft", tasks, task_files, parts.agents)
+    problems = repaired + check_text(flow, _project, "draft", tasks, task_files, parts.agents)
     report = problems_text(problems)
     errors = sum(p.severity == "error" for p in problems)
     if _json_output:

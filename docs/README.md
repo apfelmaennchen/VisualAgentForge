@@ -52,6 +52,9 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- *Build a flow* quotes a value with `: ` that breaks a file's YAML itself
+  (every model did this in every run, and it hid the other problems for a
+  round) and reports it as a hint; in a chat it stays an error.
 - The builder writes a **new agent** along when none of the project fits a
   step (text work: an agent without tools), as the third file of its answer
   next to flow and task; the check takes it as existing and checks its
