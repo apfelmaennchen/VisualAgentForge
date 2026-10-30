@@ -131,12 +131,16 @@ unknown tool argument), and *Revert* goes back to the saved file. **→ Task
 inspector** next to it takes the task.
 
 **The builder beside the editor:** *Builder* in the edit bar opens the
-same assistant in the inspector, next to the open flow (its own chat per
-flow). Describe what the flow should do or what to change; once the flow
-has steps, your message takes the flow as the editor shows it along
-(unsaved changes too, only when it changed since). **→ Flow editor** under
-its answer puts the flow into the open editor, unsaved: the blocks show it
-at once, *Revert* undoes it.
+flow *Build a flow* (below) in the inspector, next to the open flow.
+Describe what the flow should do or what to change and click *Build*;
+once the flow has steps, it goes along as it is in the editor (unsaved
+changes too). The panel shows the rounds as they run (draft, each check
+with its errors, each correction, with seconds and model), and at the end
+the result with the design checklist. **→ Flow editor** under it puts the
+flow into the open editor, unsaved: the blocks show it at once, *Revert*
+undoes it; **→ Task inspector** / **→ Agent inspector** take the new files
+(save them first). Reopening the panel shows the flow's last build. The
+chat with `vaf_builder` stays in the Workbench, for questions.
 
 **The builder checks its own flows:** before it answers, `vaf_builder`
 checks its draft with the tool `check_flow_draft`, the same check as the

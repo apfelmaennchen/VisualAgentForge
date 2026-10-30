@@ -1279,7 +1279,7 @@ def test_build_a_flow_ends_with_the_design_checklist(project):
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
                        inputs={"request": "Split a text and sort each part", "current_flow": ""})
     asyncio.run(executor.execute(run, flow, project))
-    review = run.results["result"].split("### Before you save: the design")[1]
+    review = run.results["result"].split("**Before you save: the design**")[1]
     # The steps as facts: what runs on a model and with how many tools
     assert "- `parts`: tool `split_text`, no model" in review
     assert "- `sort`: model: agent `part_sorter` (no tools), task `sort_part`" in review

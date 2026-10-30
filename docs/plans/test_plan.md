@@ -1395,6 +1395,11 @@ review names sentences that still have another grade than the target
       script), the reminders went per invoice (not per customer), and the
       script's code stood in `script: |` (would run as a shell command; now
       an error).
+- [ ] *Edit › Builder* (the panel, real Ollama): describe a flow, *Build*;
+      the rounds show as they run (seconds, model, errors per check);
+      *Stop* stops it; **→ Flow editor** puts it into the blocks; close and
+      reopen the panel: the last build is there. On a flow with steps,
+      "add a review before sending" changes that flow, not a new one.
 - [ ] *Build a flow*'s design checklist: with the invoice request, do the
       facts show the problem (the date filter on an agent with a tool, one
       reminder per invoice)? Which question was missing, which never helps?

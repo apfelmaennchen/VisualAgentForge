@@ -52,6 +52,11 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- The **builder panel** in the flow editor (*Edit › Builder*) runs *Build
+  a flow* instead of a chat: describe, *Build*, watch the rounds (draft,
+  checks with their errors, corrections, seconds, model), then take the
+  result into the blocks; the open flow goes along when it has steps. The
+  chat with `vaf_builder` stays in the Workbench.
 - *Build a flow* ends with a **design checklist**: the draft's steps as
   facts (what runs on a model with how many tools, what a loop goes over,
   where a person reviews) and questions to check them against (a model

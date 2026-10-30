@@ -192,9 +192,9 @@ makes sense, and the steps can be opened and read.
 - [ ] A flow: Workbench, agent `vaf_builder`, describe a small job with a
       check in the middle → **→ Flow editor** opens it in *Flows › Edit*
       unsaved; fix what the check reports, save, run it.
-- [ ] The same from *Flows › Edit › Builder* (the assistant beside the
-      blocks): the answer lands in the blocks; a follow-up change starts
-      from the flow as edited.
+- [ ] *Flows › Edit › Builder* (Build a flow beside the blocks): the rounds
+      show as they run, the result lands in the blocks; a change request on
+      the edited flow starts from it.
 - [ ] *Flows › Build a flow* in a new project: describe a small job → the run
       drafts, checks, corrects; the result's **→ Flow editor** and **→ Task
       inspector** take flow and task; save both, run the flow.

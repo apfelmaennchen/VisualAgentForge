@@ -126,7 +126,7 @@ def result(check):
         found = "The check finds no problems."
     blocks = [check["flow"]] + check["task_files"] + check.get("agent_files", [])
     files = "\n\n".join(f"{OUTER}markdown\n{block.strip()}\n{OUTER}" for block in blocks)
-    review = "### Before you save: the design\n\n"
+    review = "**Before you save: the design**\n\n"
     if check.get("outline"):
         review += "What the flow does, step by step:\n\n" + "\n".join(check["outline"]) + "\n\n"
     review += "Check it against these questions:\n\n" + "\n".join(f"- {q}" for q in DESIGN_CHECKLIST)

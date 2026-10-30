@@ -115,7 +115,6 @@ class FlowUI:
         execution_id: str | None = None,
         on_state_change: Callable[[dict[str, str]], None] | None = None,
         draft: str | None = None,
-        job_store: Any = None,
     ):
         """`flow_id` / `execution_id` open that flow and run (from the
         dashboard, or the ones open last) instead of the first flow and its
@@ -130,10 +129,9 @@ class FlowUI:
         self._open_run: str | None = execution_id
         self.on_state_change = on_state_change
         self._draft = draft
-        # The builder chat of the block editor (vaf_builder), one session per flow
-        self.job_store = job_store
-        self._builder_chat: Any = None
-        self._builder_sent: str | None = None  # the flow text the builder saw last
+        # The builder panel beside the editor (flow Build a flow); its last run per flow
+        self._builder: Any = None
+        self._builder_runs: dict[str, str] = {}
         self.execution_id: str | None = None
         self.inputs: dict[str, str] = {}
         self.declared_inputs: list[dict[str, Any]] = []
@@ -826,9 +824,8 @@ class FlowUI:
     async def _open_editor(self) -> None:
         if not self.edit_box:
             return
-        # Another flow (or the same anew): its own builder session
+        # Another flow (or the same anew): its own builder panel
         self._dispose_builder()
-        self._builder_sent = None
         self.edit_box.clear()
         if self.edit_controls:
             self.edit_controls.clear()
@@ -848,10 +845,10 @@ class FlowUI:
             self.editor.render(toolbar=self.edit_controls)
         if self.edit_controls:
             with self.edit_controls:
-                if self.job_store is not None:
-                    ui.button("Builder", icon="auto_awesome", on_click=self._open_builder).props(
-                        "dense flat no-caps color=primary").classes("flex-none text-xs").tooltip(
-                        "Describe the flow, vaf_builder writes it into the blocks (in the inspector)")
+                ui.button("Builder", icon="auto_awesome", on_click=self._open_builder).props(
+                    "dense flat no-caps color=primary").classes("flex-none text-xs").tooltip(
+                    "Describe the flow: Build a flow drafts, checks and corrects it, then it goes into "
+                    "the blocks (in the inspector)")
                 ui.toggle({"blocks": "Blocks", "cards": "Cards"}, value=self.editor_style,
                           on_change=lambda e: self._switch_editor_style(e.value)).props(
                     "dense no-caps size=sm toggle-color=primary").classes("flex-none").tooltip(
@@ -864,54 +861,27 @@ class FlowUI:
         bus.emit("open_inspector", {"mode": "flow_builder", "flow_id": self.flow_id, "controller": self})
 
     async def render_builder(self, container: Any) -> None:
-        """Called by the page's inspector handler for mode "flow_builder":
-        vaf_builder beside the blocks; describe the flow, it writes it, the
-        answer goes into the blocks (unsaved). One session per flow."""
-        from visual_agent_forge.frontend.components.builder import BUILDER
-        from visual_agent_forge.frontend.components.chat_ui import ChatUI
+        """Called by the page's inspector handler for mode "flow_builder": the
+        flow Build a flow beside the blocks (see flow_builder_panel)."""
+        from visual_agent_forge.frontend.components.flow_ui.flow_builder_panel import BuilderPanel
 
         self._dispose_builder()
-        flow_id = self.flow_id or "new"
-        container.clear()
-        with container:
-            with ui.row().classes("w-full items-center justify-between pb-2 border-b border-slate-200 flex-none"):
-                with ui.row().classes("items-center gap-2"):
-                    ui.label("BUILDER").classes("text-xs font-bold text-slate-400 tracking-wider")
-                    ui.label(f"{BUILDER} · flows/{flow_id}.md").classes("text-[10px] font-mono text-slate-400")
-                with ui.row().classes("items-center gap-0"):
-                    ui.button(icon="description", on_click=self._open_flow_inspector).props(
-                        "flat round dense color=grey-7").tooltip("The flow file instead")
-                    ui.button(icon="close", on_click=lambda: container.set_visibility(False)).props(
-                        "flat round dense color=grey-7").tooltip("Close panel")
-            ui.label("Describe what the flow should do, or what to change. The flow as the blocks show it "
-                     "goes along; the answer goes into the blocks, unsaved.").classes("text-[11px] text-slate-500")
-            self._builder_chat = ChatUI(
-                api_client=self.api_client, job_store=self.job_store, agent_id=BUILDER,
-                session_id=f"flow-builder-{flow_id}", fixed=True, task_button=False,
-                header=lambda: None,
-                prepare_prompt=self._with_current_flow, on_take_flow=self._take_from_builder,
-            )
-            with ui.column().classes("w-full flex-1 min-h-0 gap-0"):
-                self._builder_chat.render()
-                # Loads the session's history; a timer keeps it in this container's context
-                ui.timer(0.05, self._builder_chat.initialize, once=True)
+        self._builder = BuilderPanel(self.api_client, self.flow_id or "new", self._flow_for_builder,
+                                     self._take_from_builder, self._builder_runs)
+        await self._builder.render(container, on_close=lambda: container.set_visibility(False),
+                                   on_file=self._open_flow_inspector)
 
     def _dispose_builder(self) -> None:
-        if self._builder_chat is not None:
-            self._builder_chat.dispose()
-            self._builder_chat = None
+        if self._builder is not None:
+            self._builder.dispose()
+            self._builder = None
 
-    async def _with_current_flow(self, prompt: str) -> str:
-        """The flow as the blocks show it goes along whenever it changed since
-        the builder last saw it: it revises what you see, not an old draft."""
-        from visual_agent_forge.frontend.components.definition_files import with_definition
-
-        text = self.editor.doc.text if self.editor else None
-        steps = self.editor.doc.get(["steps"]) if self.editor else None
-        if not text or not steps or text == self._builder_sent:
-            return prompt
-        self._builder_sent = text
-        return with_definition(prompt, f"The flow as it is now (flows/{self.flow_id}.md)", text)
+    def _flow_for_builder(self) -> str:
+        """The flow as the blocks show it (unsaved changes too), when it has
+        steps: the builder changes what you see. Empty for a new flow."""
+        if not self.editor or not self.editor.doc.get(["steps"]):
+            return ""
+        return self.editor.doc.text
 
     async def _take_from_builder(self, text: str) -> None:
         if not self.editor:
@@ -919,7 +889,6 @@ class FlowUI:
             return
         # Into the open flow (unsaved), whatever name the builder gave it
         self.editor.apply_text_now(text)
-        self._builder_sent = text
         ui.notify("The builder's flow is in the blocks, not saved yet: check it, then Save (or Revert).",
                   color="info")
 

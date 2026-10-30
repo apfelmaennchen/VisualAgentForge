@@ -221,7 +221,6 @@ async def main_dashboard():
                 flow = FlowUI(
                     api_client=api_client,
                     run_store=bundle.flow_run_store,
-                    job_store=bundle.job_store,
                     flow_id=target.get("flow_id"),
                     execution_id=target.get("execution_id"),
                     on_state_change=lambda state, pid=project_id: remember("flows", pid, state),
