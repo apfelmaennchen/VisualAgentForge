@@ -52,6 +52,11 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- Two more of our own, from a gemma4:26b run: the check now reads a code
+  block the model did not close up to the end (as the chat does; it took
+  the whole answer as the flow before), and form `options: [yes, no]`,
+  which YAML reads as true and false, are the words, as with a decision's
+  criteria.
 - *Build a flow* quotes a value with `: ` that breaks a file's YAML itself
   (every model did this in every run, and it hid the other problems for a
   round) and reports it as a hint; in a chat it stays an error.

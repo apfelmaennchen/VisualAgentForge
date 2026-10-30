@@ -68,6 +68,16 @@ class FormField(BaseModel):
     )
     description: str | None = Field(default=None, description="Help text shown with the field")
 
+    @field_validator("options", mode="before")
+    @classmethod
+    def yaml_words(cls, value: Any) -> Any:
+        """YAML reads `[yes, no]` as true and false and `[1, 2]` as numbers:
+        options are meant as the words written (like a decision's criteria)."""
+        if isinstance(value, list):
+            return [("yes" if item is True else "no" if item is False else
+                     str(item) if isinstance(item, (int, float)) else item) for item in value]
+        return value
+
     @model_validator(mode="after")
     def validate_choice(self) -> FormField:
         if self.type in (FormFieldType.CHOICE, FormFieldType.BUTTONS) and not self.options:

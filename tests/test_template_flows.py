@@ -1214,8 +1214,8 @@ class BuilderAgent(BaseStepHandler):
 
 @pytest.mark.parametrize("answers, corrections, still", [
     ([("split_text", '"Sorts a part"')], 0, 0),
-    ([("split_txt", "Sorts a part: todo or later"), ("split_text", "Sorts a part: todo or later"),
-      ("split_text", '"Sorts a part: todo or later"')], 2, 0),
+    # The ': ' in the description the flow quotes itself: one correction for the tool name
+    ([("split_txt", "Sorts a part: todo or later"), ("split_text", "Sorts a part: todo or later")], 1, 0),
     ([("split_txt", '"x"')] * 3, 2, 1),
 ])
 def test_build_a_flow_corrects_its_draft_until_the_check_passes(project, answers, corrections, still):
@@ -1235,13 +1235,18 @@ def test_build_a_flow_corrects_its_draft_until_the_check_passes(project, answers
         _, sent = agent.calls[1]
         assert "split_txt" in sent["draft"] and "Did you mean 'split_text'?" in sent["problems"]
         if not answers[0][1].startswith('"'):
-            assert "does not load" in sent["problems"] and "must be in quotes" in sent["problems"]
+            assert "does not load" not in sent["problems"]
+            assert "Put the value of 'description' in the file 'sort_part' in quotes" in sent["problems"]
+            assert 'description: "Sorts a part: todo or later"' in sent["draft"]
     result = run.results["result"]
     assert result.startswith("````markdown\n---\nname: Split and sort") and "name: sort_part" in result
     if still:
         assert f"After two corrections the check still finds {still} error(s)" in result
-    else:
+    elif answers[-1][1].startswith('"'):
         assert result.endswith("The check finds no problems.")
+    else:
+        # The quotes the flow put in are named as a hint, and the files have them
+        assert "The check finds no errors, 1 hint(s)" in result and 'description: "Sorts a part: todo' in result
 
 
 class AgentWritingBuilder(BaseStepHandler):

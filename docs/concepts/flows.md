@@ -587,7 +587,8 @@ A decision the reviewer makes with a click is a `buttons` field: each of
 its `options` becomes a button that sends the form, and the step's result
 holds the option clicked, so there is no separate *Submit* (the first
 option is the highlighted one). One `buttons` field per form; not for flow
-inputs, whose form has its own Start button.
+inputs, whose form has its own Start button. `options: [yes, no]` are the words
+(YAML would read them as true and false), numbers too.
 
 ```yaml
 form:

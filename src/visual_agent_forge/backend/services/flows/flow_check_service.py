@@ -775,10 +775,29 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
     return problems + checker.run()
 
 
-# Code blocks of an answer: the closing fence is the opening one (a flow in
-# four backticks keeps its ```python blocks inside)
-_BLOCK = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n(.*?)\n[ \t]*\1[ \t]*$", re.MULTILINE | re.DOTALL)
+# Top-level keys of a frontmatter, to tell flow, task and agent files apart
 _TOP_KEY = re.compile(r"^([A-Za-z_]\w*):", re.MULTILINE)
+_FENCE_LINE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+
+
+def _code_blocks(answer: str) -> list[str]:
+    """The contents of an answer's code blocks. A block closes at a line
+    with just its own fence (a flow in four backticks keeps its ```python
+    blocks inside); one the model did not close runs to the end, as the
+    chat reads it."""
+    lines, blocks, index = answer.split("\n"), [], 0
+    while index < len(lines):
+        opening = _FENCE_LINE.match(lines[index])
+        if not opening:
+            index += 1
+            continue
+        fence = opening.group(1)
+        end = next((i for i in range(index + 1, len(lines)) if lines[i].strip() == fence), len(lines))
+        blocks.append("\n".join(lines[index + 1:end]).strip())
+        index = end + 1
+    return blocks
+
+
 _TASK_KEYS = {"input_variables", "output_format", "output_schema"}
 
 
@@ -795,8 +814,7 @@ def draft_parts(answer: str) -> DraftParts:
     when the YAML does not load); without a flow block the whole text is
     taken as the flow file."""
     flow, parts = None, DraftParts("")
-    for block in _BLOCK.finditer(answer or ""):
-        body = block.group(2).strip()
+    for body in _code_blocks(answer or ""):
         if not body.startswith("---") or body.count("---") < 2:
             continue
         keys = set(_TOP_KEY.findall(body.split("---", 2)[1]))
@@ -819,7 +837,7 @@ def repair_draft(answer: str) -> tuple[str, list[FlowProblem]]:
     warning per file that says what was quoted: the next step gets a draft
     that loads, and its other problems in the same round."""
     notes: list[FlowProblem] = []
-    files = [block.group(2).strip() for block in _BLOCK.finditer(answer or "")] or [(answer or "").strip()]
+    files = _code_blocks(answer or "") or [(answer or "").strip()]
     for body in files:
         found = _FRONTMATTER_OF.match(body)
         repaired = repair_colon_values(found.group(1)) if found else None

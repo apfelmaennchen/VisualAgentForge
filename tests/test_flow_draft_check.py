@@ -13,6 +13,7 @@ from visual_agent_forge.backend.api.v1.endpoints import flows as flows_endpoint
 from visual_agent_forge.backend.core.project_loader import get_current_project
 from visual_agent_forge.backend.forge.tools.library.flow_tools import SAME_AGAIN, WORSE, check_flow_draft
 from visual_agent_forge.backend.services.flows.flow_check_service import check_text
+from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.schemas.flows import FlowProblem, problems_text, step_location
 
 DRAFT = """---
@@ -379,3 +380,71 @@ def test_in_a_flow_a_colon_in_a_value_is_quoted_and_the_rest_checked_at_once(pro
     # In a chat the model fixes its own answer: the errors stay errors
     chat = run_tool(check_flow_draft, project, session_id="c", flow_text=COLONS)
     assert chat.startswith("2 error(s)") and "must be in quotes" in chat
+
+
+# A gemma4:26b draft: task, agent, then the flow, whose closing fence the
+# model left out; its review buttons [yes, no] YAML reads as true and false
+UNCLOSED = """Hier ist ein Flow.
+
+````markdown
+---
+name: classify_email
+input_variables: [subject]
+output_format: json
+output_schema:
+  type: object
+  properties:
+    category: {type: string}
+---
+Classify {{ subject }}
+````
+
+````markdown
+---
+name: mail_triage_agent
+model: default
+max_tool_turns: 0
+---
+You sort mail.
+````
+
+````markdown
+---
+name: email_triage_flow
+steps:
+  - id: get_emails
+    type: tool
+    tool: imap_read_emails
+  - id: process_emails
+    type: loop
+    over: "{{ steps.get_emails.emails }}"
+    item_var: mail
+    steps:
+      - id: classify
+        type: agent
+        agent_id: mail_triage_agent
+        task_id: classify_email
+        inputs:
+          subject: "{{ mail.subject }}"
+      - id: confirm
+        type: hitl
+        message: "{{ mail.subject }}: {{ steps.classify.category }}. Move it?"
+        form:
+          - name: decision
+            type: buttons
+            options: [yes, no]
+---
+# Email Triage Flow
+
+Sorts mail."""
+
+
+def test_an_unclosed_last_block_and_yes_no_buttons_pass(project):
+    from visual_agent_forge.backend.services.flows.flow_check_service import draft_parts
+
+    parts = draft_parts(UNCLOSED)
+    assert parts.flow.startswith("---\nname: email_triage_flow") and parts.flow.rstrip().endswith("Sorts mail.")
+    assert len(parts.tasks) == 1 and len(parts.agents) == 1
+    assert check_text(parts.flow, project, task_files=parts.tasks, agent_files=parts.agents) == []
+    flow = FlowLoaderService().load_flow_from_text(parts.flow, "f")
+    assert flow.steps[1].steps[1].form[0].options == ["yes", "no"]
