@@ -1378,6 +1378,13 @@ review names sentences that still have another grade than the target
       a review before moving), but 3 rounds on one error: the task named
       like a title (`Mails einsortieren`) and the step `classify_mails`;
       the message did not say so (fixed).
+- [x] *Build a flow*, mail triage, one run each after all fixes
+      (2026-10-30): every model 0 errors in the draft, no correction.
+      gemma4:12b 105 s, gemma4:26b 102 s, gemma4:31b 192 s, qwen3.8:27b
+      484 s; context under 50 % of 32k. A review before acting: 31b (per
+      mail, category pre-selected) and qwen (one for all, scripts to group,
+      folders created); 12b and 26b moved and deleted unasked (now an
+      error), 26b deleted from folder `Trash` instead of the mail's folder.
 - [ ] *Build a flow* after the quoting fix: the result's hints name the
       quoted values, the files have the quotes, one round less?
 - [ ] *Build a flow*, mail triage: does the builder now write an agent

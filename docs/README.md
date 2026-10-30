@@ -52,6 +52,10 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- `approve: true` with no review step before it is an error: the tool
+  would run unasked (in a comparison of four builder models, two deleted
+  and moved mail this way). `imap_create_folder` on a folder that exists
+  is fine, so a flow can create its folders on every run.
 - When a step names a task or agent that the draft's own file calls
   differently (qwen3.8:27b: `name: Mails einsortieren`, step
   `task_id: classify_mails`, three rounds of the same answer), the check

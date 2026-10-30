@@ -337,7 +337,7 @@ class FlowChecker:
             elif step.type.value == "script":
                 self._check_script(step, path)
             elif step.type.value == "tool":
-                self._check_tool(step, path)
+                self._check_tool(step, path, step_scope)
             elif step.type.value == "flow":
                 self._check_sub_flow(step, path, set((step.inputs or {}).keys()))
             elif step.type.value == "loop":
@@ -505,10 +505,11 @@ class FlowChecker:
                     step, path, f"inputs.{name}",
                 )
 
-    def _check_tool(self, step: FlowStep, path: tuple[int | str, ...]) -> None:
+    def _check_tool(self, step: FlowStep, path: tuple[int | str, ...], scope: _Scope) -> None:
         """The tool exists and is one for flows (its flow_note otherwise, as
         a warning when it runs but rarely helps), its required arguments are
-        mapped, no unknown ones; a tool that needs approval has 'approve: true'."""
+        mapped, no unknown ones; a tool that needs approval has 'approve: true'
+        and a review step before it (approve: true alone runs it unasked)."""
         from visual_agent_forge.backend.forge.tools import get_all_tools_map
 
         tool = get_all_tools_map().get(step.tool or "")
@@ -546,6 +547,15 @@ class FlowChecker:
                 "error" if needs else "warning",
                 f"Tool '{step.tool}' needs a person's approval{'' if needs else f' ({note})' if note else ' for some calls'}: "
                 "set 'approve: true' on the step and put a review step before it.",
+                step, path, "approve",
+            )
+        elif flag and _approval_needed(flag, step.inputs or {}) is not False and \
+                not any(s.type.value == "hitl" for s in scope.earlier_steps.values()):
+            self._add(
+                "error",
+                f"Tool '{step.tool}' runs without asking ('approve: true') and no review step comes before it: "
+                "nobody sees what it will do. Put a 'hitl' step before it (or before the loop it is in) that "
+                "shows what will happen.",
                 step, path, "approve",
             )
 

@@ -451,6 +451,9 @@ def imap_create_folder(
         raise ValueError("Folder name is empty.")
     with imap_connection(_project) as imap:
         status, data = imap.create(encode_folder(folder_name.strip()))
+        # A flow creates its folders on every run: one that is there is fine
+        if status != "OK" and "exist" in str(data).lower():
+            return f"Folder '{folder_name.strip()}' already exists."
         _ok(status, data, f"Creating folder '{folder_name}'")
     return f"Folder '{folder_name.strip()}' created."
 

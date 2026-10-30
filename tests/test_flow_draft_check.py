@@ -463,3 +463,41 @@ def test_a_task_named_like_a_title_gets_a_message_that_says_how_to_match(project
         "Task 'classify_mails' not found in tasks/. The draft's task file is named 'Mails einsortieren' (saved as "
         "'mails_einsortieren'): a task's name is its id. Give the task file `name: classify_mails`, or this step "
         "`task_id: mails_einsortieren`.")
+
+
+# What models of a real comparison wrote: approve: true on deleting and
+# moving mail, with a review before it or without one
+APPROVE = """---
+name: Sort
+steps:
+  - id: fetch
+    type: tool
+    tool: imap_read_emails
+  - id: each
+    type: loop
+    over: "{{ steps.fetch.emails }}"
+    item_var: mail
+    steps:
+{review}      - id: delete_mail
+        type: tool
+        tool: imap_delete_email
+        approve: true
+        inputs:
+          email_ids: ["{{ mail.email_id }}"]
+---
+"""
+REVIEW = """      - id: confirm
+        type: hitl
+        message: "Delete {{ mail.subject }}?"
+"""
+
+
+def test_approve_without_a_review_before_it_is_an_error(project):
+    unasked = [p.message for p in check_text(APPROVE.format(review=""), project)]
+    assert unasked == ["Tool 'imap_delete_email' runs without asking ('approve: true') and no review step comes "
+                       "before it: nobody sees what it will do. Put a 'hitl' step before it (or before the loop it "
+                       "is in) that shows what will happen."]
+    # A review in the loop before it (gemma4:31b), or one before the loop (qwen3.8:27b)
+    assert check_text(APPROVE.format(review=REVIEW), project) == []
+    before_loop = APPROVE.format(review="").replace("  - id: each\n", "  - id: ok\n    type: hitl\n    message: Go?\n  - id: each\n")
+    assert check_text(before_loop, project) == []

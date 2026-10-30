@@ -13,6 +13,7 @@ from visual_agent_forge.backend.forge.tools.library.imap_tool import (
     clean_criteria,
     decode_folder,
     encode_folder,
+    imap_create_folder,
     imap_delete_email,
     imap_download_attachments,
     imap_list_folders,
@@ -79,6 +80,8 @@ class FakeIMAP:
         return "OK", [str(len(self.folders[name])).encode()]
 
     def create(self, mailbox):
+        if self._name(mailbox) in self.folders:
+            return "NO", [b"[ALREADYEXISTS] Mailbox already exists"]
         self.folders[self._name(mailbox)] = {}
         return "OK", [b"created"]
 
@@ -184,6 +187,15 @@ def test_read_emails_newest_first_with_body_and_attachment_hint(workbench, imap)
 def test_unknown_folder_is_a_clear_error(workbench, imap):
     result = run_tool(imap_read_emails, workbench.project, folder="Nope")
     assert result.is_error and "imap_list_folders" in result
+
+
+def test_creating_a_folder_that_exists_is_fine(workbench, imap):
+    """A flow creates its folders on every run (qwen3.8:27b's mail triage
+    did): the second run must not fail on a folder the first created."""
+    first = run_tool(imap_create_folder, workbench.project, folder_name="VAF/ToDo")
+    again = run_tool(imap_create_folder, workbench.project, folder_name="VAF/ToDo")
+    assert first == "Folder 'VAF/ToDo' created." and not again.is_error
+    assert again == "Folder 'VAF/ToDo' already exists."
 
 
 def test_list_folders_shows_special_use(workbench, imap):

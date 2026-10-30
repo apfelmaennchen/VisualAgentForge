@@ -318,7 +318,10 @@ the same every time, no tokens. The inputs are the tool's arguments.
 - **Approval:** there is no approval card in a tool step. A tool that needs
   a person's approval (sending or deleting mail, API calls other than GET)
   runs only with `approve: true` on the step; the call is written in the
-  flow. Put a review step before it, so a person sees what will be sent.
+  flow. Put a review step before it, so a person sees what will be sent:
+  `approve: true` with no review step before it (in its block, or before
+  the loop it is in) is an error of the check, since the tool would run
+  unasked.
   Where a tool asks only for some calls (`imap_set_flags` for `\Deleted`,
   `generic_api_request` for methods other than GET), the check looks at
   the arguments written into the step: `flag: \Answered` needs nothing,
