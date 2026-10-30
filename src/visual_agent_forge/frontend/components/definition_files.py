@@ -1,8 +1,9 @@
 """
 Visual Agent Forge - Create and delete definition files
 =======================================================
-Shared "new" and "delete" actions for agents/*.md, tasks/*.md and
-flows/*.md, used by the chat UI, the flow editor and the inspectors.
+Shared "new", "delete" and "take over" actions for agents/*.md, tasks/*.md
+and flows/*.md, used by the chat UI, a flow run's result, the flow editor
+and the inspectors.
 
 After a change, the event ``definitions_changed`` is emitted on the bus
 with ``{"kind", "name", "action", "client"}``; views of the same browser
@@ -18,6 +19,7 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.config import settings
+from visual_agent_forge.frontend.components.definition_text import extract_definitions, name_of, take_over_label
 from visual_agent_forge.frontend.components.event_bus import bus
 
 DEFINITIONS_CHANGED = "definitions_changed"
@@ -28,6 +30,32 @@ PROTECTED = {("agents", "vaf_default")}
 LABELS = {"agents": "agent", "tasks": "task", "flows": "flow"}
 
 _SLUG = re.compile(r"[^a-z0-9_]+")
+
+
+def open_definition(kind: str, text: str) -> None:
+    """An agent, task, skill or flow file (from a chat answer or a flow's
+    result) into its editor, unsaved."""
+    if kind == "flow":
+        # The Flows view opens it in Edit mode, unsaved
+        bus.emit("switch_view", {"view": "flows", "draft": text})
+    elif kind == "skill":
+        bus.emit("open_inspector", {"mode": "skill_config", "skill_id": name_of(text), "content": text})
+    elif kind == "task":
+        bus.emit("open_inspector", {"mode": "task_config", "task_id": definition_slug(name_of(text)), "content": text})
+    else:
+        bus.emit("open_inspector", {"mode": "agent_config", "agent_id": definition_slug(name_of(text)), "content": text})
+
+
+def take_over_buttons(text: str, on_flow: Callable[[str], Any] | None = None) -> None:
+    """A "→ Flow editor" / "→ Task inspector" … button per definition file
+    in `text`; `on_flow` takes a flow instead of the Flows view."""
+    found = extract_definitions(text)
+    for kind, file_text in found:
+        label, tip = take_over_label(kind, name_of(file_text), several=len(found) > 1)
+        action = (lambda t=file_text: on_flow(t)) if kind == "flow" and on_flow else \
+            (lambda k=kind, t=file_text: open_definition(k, t))
+        ui.button(label, icon="east", on_click=action).props(
+            "dense flat no-caps color=primary").classes("self-end").tooltip(tip)
 
 
 async def definition_path(api_client: Any, kind: str, name: str) -> str:

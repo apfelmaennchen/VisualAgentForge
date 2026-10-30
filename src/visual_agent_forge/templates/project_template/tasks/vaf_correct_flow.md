@@ -1,0 +1,26 @@
+---
+name: vaf_correct_flow
+description: "vaf_builder corrects the problems the flow check found in a flow draft (flow Build a flow)."
+input_variables:
+  - request
+  - draft
+  - problems
+output_format: text
+---
+You wrote this flow for the request below. The flow check finds problems in it.
+
+<request>
+{{ request }}
+</request>
+
+<draft>
+{{ draft }}
+</draft>
+
+<problems>
+{{ problems }}
+</problems>
+
+Fix these problems by changing only the places they name; copy everything else unchanged. A name the check does not know: take the one it suggests or one it lists. A task file that does not load: put values with ": " in quotes.
+
+Answer with the complete flow file in one code block and, if the flow needs a new task, the complete task file in a second code block. Do not call check_flow_draft: the next step checks your correction.

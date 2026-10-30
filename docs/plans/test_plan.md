@@ -1340,6 +1340,13 @@ review names sentences that still have another grade than the target
       as a missing task; after *Send the problems* the next answer changes
       only those places (no `email_ids` → `email_id`); does the model call
       `check_flow_draft` on its own now?
+- [ ] *Build a flow* (real Ollama, gemma4:26b): the mail triage request;
+      how many rounds, how long each, does the result pass? A correction
+      changes only the named places? **→ Flow editor** and **→ Task
+      inspector** under the result; save both, the flow's check is clean.
+      With *Flow to change*: a change keeps the rest of the flow.
+- [ ] The run record of *Build a flow*: can you follow how the flow came
+      about (draft, problems, correction)?
 - [ ] Real Ollama: ask the builder for "sort incoming messages by team,
       only when sure, else let me choose": a decision step with a `choice`
       question, a condition on `.confidence`, a review with the guess

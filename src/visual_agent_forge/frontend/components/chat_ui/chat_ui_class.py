@@ -12,16 +12,16 @@ from visual_agent_forge.frontend.components.chat_ui.file_staging import FileStag
 from visual_agent_forge.schemas.flows import problems_text
 from visual_agent_forge.schemas.models import is_cloud_model
 from visual_agent_forge.frontend.components.render_message_step import render_message_step
-from visual_agent_forge.frontend.components.definition_text import extract_definitions, name_of, take_over_label
+from visual_agent_forge.frontend.components.definition_text import extract_definitions
 from visual_agent_forge.frontend.components.chat_ui.render_telemetry import render_extended_telemetry
 from visual_agent_forge.frontend.components.definition_files import (
     grouped_options,
     DEFINITIONS_CHANGED,
-    definition_slug,
     add_button,
     create_definition,
     delete_button,
     is_own_event,
+    take_over_buttons,
 )
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.file_preview import find_documents, render_document_chips
@@ -247,19 +247,6 @@ class ChatUI:
 
         bus.emit("open_inspector", event_data)
 
-    def _take_definition(self, kind: str, text: str) -> Any:
-        """An agent, task, skill or flow file from an answer into its editor."""
-        if kind == "flow" and self.on_take_flow is not None:
-            return self.on_take_flow(text)
-        if kind == "flow":
-            # The Flows view opens it in Edit mode, unsaved
-            bus.emit("switch_view", {"view": "flows", "draft": text})
-        elif kind == "skill":
-            bus.emit("open_inspector", {"mode": "skill_config", "skill_id": name_of(text), "content": text})
-        elif kind == "task":
-            bus.emit("open_inspector", {"mode": "task_config", "task_id": definition_slug(name_of(text)), "content": text})
-        else:
-            bus.emit("open_inspector", {"mode": "agent_config", "agent_id": definition_slug(name_of(text)), "content": text})
 
     async def _offer_flow_check(self, row: ui.row, flow_text: str, task_files: list[str]) -> None:
         """Checks the flow of the newest answer with the task files it brings;
@@ -579,13 +566,8 @@ class ChatUI:
                                     "w-full min-w-0 text-sm leading-relaxed "
                                     "text-slate-800 break-words whitespace-pre-wrap overflow-wrap-anywhere"
                                 )
+                                take_over_buttons(content, self.on_take_flow)
                                 found = extract_definitions(content)
-                                for kind, text in found:
-                                    label, tip = take_over_label(kind, name_of(text), several=len(found) > 1)
-                                    ui.button(
-                                        label, icon="east",
-                                        on_click=lambda k=kind, t=text: self._take_definition(k, t),
-                                    ).props("dense flat no-caps color=primary").classes("self-end").tooltip(tip)
                                 flows = [text for kind, text in found if kind == "flow"]
                                 if flows and msg is newest and status == "completed" and not job_is_live:
                                     tasks = [t for k, t in found if k == "task"]

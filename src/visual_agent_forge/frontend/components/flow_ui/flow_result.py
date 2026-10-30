@@ -4,7 +4,8 @@ Visual Agent Forge - Flow result
 The result of a finished flow run in the inspector column: the flow's output
 (`output:` in the flow file, else the last step with a result), rendered as
 Markdown, a table or JSON, with copy, download and "open the session in the
-Workbench" and the run record (what happened, as Markdown); below it the
+Workbench" and the run record (what happened, as Markdown), and for a flow
+or task file in a text output the buttons to its editor; below it the
 results of all steps. A failed run shows its error and the step to retry.
 """
 
@@ -16,6 +17,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.definition_files import take_over_buttons
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.file_preview import find_documents, render_thumbnails
 from visual_agent_forge.frontend.components.flow_ui.readable import readable
@@ -179,6 +181,9 @@ class FlowResultView:
                 "w-full text-sm text-slate-800 bg-white border border-slate-200 rounded-md p-3 "
                 "break-words overflow-x-auto"
             )
+            if isinstance(output, str):
+                # A flow that writes a flow or task (vaf_build_flow): into its editor
+                take_over_buttons(output)
         else:
             ui.code(text, language="json").classes("w-full text-xs")
 

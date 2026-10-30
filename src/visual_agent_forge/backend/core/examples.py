@@ -31,7 +31,7 @@ from typing import Any
 
 import yaml
 
-from visual_agent_forge.backend.core import definition_paths
+from visual_agent_forge.backend.core import agent_loader, definition_paths
 from visual_agent_forge.config import settings
 
 MANIFEST = settings.TEMPLATES_DIR.parent / "examples.yaml"
@@ -113,6 +113,8 @@ def resolve(entry: dict[str, Any]) -> Selection:
                     if path.is_file():
                         selection.files.add(path.relative_to(root).as_posix())
                     continue
+                if kind == "agents" and agent_loader.is_builtin(name):
+                    continue  # ships with VAF (vaf_builder, rufus), not a project file
                 folder = {"agents": settings.AGENTS_DIRNAME, "tasks": "tasks", "flows": "flows"}[kind]
                 path = definition_paths.find(root / folder, name)
                 if not path:

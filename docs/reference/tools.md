@@ -618,12 +618,12 @@ The state of a flow run started with start_flow: running, waiting for the user's
 
 ### `check_flow_draft`
 
-Checks a flow file you drafted, as the Flows editor would, before you give it to the user: YAML and schema errors, unknown agents, tasks, tools and arguments (with the closest known name), unmapped task variables, references to steps that are not available. Pass the complete file, and a new task file your answer brings along. Fix the errors by changing only the places they name, and check again; warnings are hints.
+Checks a flow file you drafted, as the Flows editor would, before you give it to the user: YAML and schema errors, unknown agents, tasks, tools and arguments (with the closest known name), unmapped task variables, references to steps that are not available. Pass the complete file (or your whole answer with the flow and its new task in code blocks). Fix the errors by changing only the places they name, and check again; warnings are hints.
 
-**Flows:** not in a tool step. It helps an agent write a flow; every flow is checked before it runs. · **Read-only:** usable in watch triggers
+**Data in flows:** {errors, warnings, report, answer, flow, task_files}: answer is the text checked, flow the flow file found in it, task_files the task files it brings · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `flow_text` | text | yes |  | The complete flow file: frontmatter between --- lines and the body |
+| `flow_text` | text | yes |  | The complete flow file, or a whole answer with the flow (and a new task) in code blocks |
 | `task_text` | text |  | `` | The complete new task file your answer brings along (frontmatter and prompt), if any |
 | `new_tasks` | text |  | `` | Ids of further new tasks your answer brings, comma-separated; they count as existing |

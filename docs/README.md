@@ -52,6 +52,12 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- **Build a flow** (`vaf_build_flow`, in every new project): the builder's
+  self-correction as a flow, because models like gemma4:26b do not call
+  `check_flow_draft` on their own. Draft, check, up to two corrections that
+  get only the last draft and its problems, a result with the flow and its
+  task; **→ Flow editor** / **→ Task inspector** under a flow run's result.
+  `check_flow_draft` works in flows (data) and takes a whole answer.
 - `vaf_builder` knows decision steps: its skill `flow_authoring` has a
   section with an example (the three kinds of question), how to refer to an
   answer (`steps.triage.team.confidence`), routing by confidence with a
@@ -115,7 +121,7 @@ Newest first. Details are in the pages above and in the git log.
   `zeugnis_pruefer`. Both use the default model; give the writer a larger
   one if a fast model writes poorly.
 - **Example packs:** a new project gets only the core (the agents for chat
-  and Rufus); the examples come as packs you tick in the new-project dialog
+  and Rufus, and the flow *Build a flow*); the examples come as packs you tick in the new-project dialog
   or add later with `vaf examples add` (Mail, Arbeitszeugnis, Dokumente,
   Tabellen, Text, Entscheidungen, Ausflug, Code-Review). What a pack needs
   is found from the files. `vaf examples update` brings them up to date and

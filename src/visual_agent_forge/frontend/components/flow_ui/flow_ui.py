@@ -211,7 +211,7 @@ class FlowUI:
         self._open_flow_inspector()
         if self.editor:
             self.editor.apply_text_now(text)
-            ui.notify(f"flows/{slug}.md from the chat: not saved yet. Check it, then Save (or Revert).",
+            ui.notify(f"flows/{slug}.md taken over: not saved yet. Check it, then Save (or Revert).",
                       color="info")
 
     async def _refresh_sessions(self, select: str | None = None) -> None:

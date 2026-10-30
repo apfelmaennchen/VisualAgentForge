@@ -155,6 +155,18 @@ does not load (often a `description` with `: ` in it, without quotes) is
 still offered to the task inspector, and the check says what is wrong
 instead of reporting the task missing.
 
+**Build a flow** (`vaf_build_flow`, in every new project) does the same as a
+flow, without relying on the model to call the check: `vaf_builder` writes
+a draft (task `vaf_draft_flow`), a tool step `check_flow_draft` checks it,
+and with errors a correction (task `vaf_correct_flow`) gets only that draft
+and its problems, up to two times; then the check again. Every round is a
+step you can open, and the run record shows how the flow came about. The
+result is the flow and its new task as code blocks with what the last
+check found; **→ Flow editor** and **→ Task inspector** under it take them
+into their editors, unsaved. Give it *Flow to change* (a flow's complete
+file) to change a flow. In a flow, `check_flow_draft` returns data:
+`{errors, warnings, report, answer, flow, task_files}`.
+
 **A big job in small steps:** a local model does better with several
 small, focused steps than with one long prompt. The template flow
 *Arbeitszeugnis prüfen* shows the pattern: four agent steps check one

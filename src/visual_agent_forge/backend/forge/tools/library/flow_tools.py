@@ -3,8 +3,10 @@ Visual Agent Forge - Flow Tools
 ===============================
 Lets an agent (e.g. Rufus) hand a job to a flow of the project: see which
 flows there are and what they need (list_flows), start one (start_flow,
-with the user's approval) and read a run's state (get_flow_run); and lets
-the builder check a flow it drafts before it answers (check_flow_draft).
+with the user's approval) and read a run's state (get_flow_run); and
+checks a flow draft (check_flow_draft): an agent before it answers, or the
+flow vaf_build_flow after each draft and correction (in flows it returns
+data: the error count decides on another round).
 
 - A run is started, not awaited: flows have reviews that wait for the
   user, and their agent steps need the model the caller is using. The run
@@ -23,7 +25,6 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 import asyncio
-import re
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -31,6 +32,7 @@ from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.schemas.flows import problems_text
 from visual_agent_forge.schemas.tools import ToolCategory
 
 TIMEOUT_S = 60
@@ -171,8 +173,6 @@ def get_flow_run(
     return flow_report.describe(run, name)
 
 
-# A fenced block around the draft (the answer's format) is taken off
-_FENCE = re.compile(r"^\s*(`{3,}|~{3,})[^\n]*\n(.*)\n\1\s*$", re.DOTALL)
 # The last report and its error count per chat session: the same problems
 # twice mean the agent is going round in circles, more errors than before
 # that its rewrite broke what was right; the tool says so (small models
@@ -186,36 +186,44 @@ WORSE = ("Your change made it worse ({before} -> {now} errors). Take your previo
 
 @ollama_tool(
     category=ToolCategory.AGENT,
-    in_flows=False,
-    flow_note="It helps an agent write a flow; every flow is checked before it runs.",
     read_only=True,
+    data_note="{errors, warnings, report, answer, flow, task_files}: answer is the text checked, flow the "
+              "flow file found in it, task_files the task files it brings",
     description=(
         "Checks a flow file you drafted, as the Flows editor would, before you give it to the user: "
         "YAML and schema errors, unknown agents, tasks, tools and arguments (with the closest known "
         "name), unmapped task variables, references to steps that are not available. Pass the complete "
-        "file, and a new task file your answer brings along. Fix the errors by changing only the places "
-        "they name, and check again; warnings are hints."
+        "file (or your whole answer with the flow and its new task in code blocks). Fix the errors by "
+        "changing only the places they name, and check again; warnings are hints."
     ),
 )
 def check_flow_draft(
     _project: ProjectContext,
     _session_id: str,
-    flow_text: Annotated[str, Field(description="The complete flow file: frontmatter between --- lines and the body")],
+    flow_text: Annotated[str, Field(
+        description="The complete flow file, or a whole answer with the flow (and a new task) in code blocks"
+    )],
     task_text: Annotated[str, Field(
         description="The complete new task file your answer brings along (frontmatter and prompt), if any"
     )] = "",
     new_tasks: Annotated[str, Field(
         description="Ids of further new tasks your answer brings, comma-separated; they count as existing"
     )] = "",
-) -> str:
-    from visual_agent_forge.backend.services.flows.flow_check_service import check_text
-    from visual_agent_forge.schemas.flows import problems_text
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
+    from visual_agent_forge.backend.services.flows.flow_check_service import check_text, draft_parts
 
+    flow, task_files = draft_parts(flow_text)
+    if task_text.strip():
+        task_files = draft_parts(task_text)[1] or [task_text.strip()]
     tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}
-    problems = check_text(_unfenced(flow_text), _project, "draft", tasks,
-                          [_unfenced(task_text)] if task_text.strip() else [])
+    problems = check_text(flow, _project, "draft", tasks, task_files)
     report = problems_text(problems)
     errors = sum(p.severity == "error" for p in problems)
+    if _json_output:
+        # A flow decides on another round itself: no advice for a chat
+        return {"errors": errors, "warnings": len(problems) - errors, "report": report, "answer": flow_text,
+                "flow": flow, "task_files": task_files}
     last = _last_report.pop(_session_id, None)
     if not problems:
         return report
@@ -225,8 +233,3 @@ def check_flow_draft(
     if last and errors > last[1]:
         return f"{report}\n\n{WORSE.format(before=last[1], now=errors)}"
     return report
-
-
-def _unfenced(text: str) -> str:
-    fenced = _FENCE.match(text)
-    return fenced.group(2) if fenced else text

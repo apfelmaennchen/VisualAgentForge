@@ -702,6 +702,30 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
     return problems + checker.run()
 
 
+# Code blocks of an answer: the closing fence is the opening one (a flow in
+# four backticks keeps its ```python blocks inside)
+_BLOCK = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n(.*?)\n[ \t]*\1[ \t]*$", re.MULTILINE | re.DOTALL)
+_TOP_KEY = re.compile(r"^([A-Za-z_]\w*):", re.MULTILINE)
+_TASK_KEYS = {"input_variables", "output_format", "output_schema"}
+
+
+def draft_parts(answer: str) -> tuple[str, list[str]]:
+    """(flow file, task files) of an answer that gives them in code blocks,
+    told apart by their top-level keys (also when the YAML does not load);
+    without a flow block the whole text is taken as the flow file."""
+    flow, tasks = None, []
+    for block in _BLOCK.finditer(answer or ""):
+        body = block.group(2).strip()
+        if not body.startswith("---") or body.count("---") < 2:
+            continue
+        keys = set(_TOP_KEY.findall(body.split("---", 2)[1]))
+        if "steps" in keys and flow is None:
+            flow = body + "\n"
+        elif keys & _TASK_KEYS:
+            tasks.append(body + "\n")
+    return (flow if flow is not None else (answer or "").strip()), tasks
+
+
 _NAME_LINE = re.compile(r"^name:[ \t]*[\"']?([\w.-]+)", re.MULTILINE)
 
 

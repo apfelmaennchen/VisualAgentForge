@@ -1167,3 +1167,76 @@ def test_flow_authoring_decision_example_passes_the_check(project):
     assert set(flow.steps[0].questions) == {"team", "urgent", "mood"}
     problems = [p.message for p in check_flow(flow, project)]
     assert not problems, problems
+
+
+# Answers of a builder that gets a tool name wrong first and a quoted
+# description only on the second try (as gemma4 did in a real session)
+BUILT_FLOW = """---
+name: Split and sort
+inputs:
+  - name: text
+    type: textarea
+steps:
+  - id: parts
+    type: tool
+    tool: {tool}
+    inputs:
+      text: "{{{{ inputs.text }}}}"
+  - id: sort
+    type: agent
+    agent_id: vaf_default
+    task_id: sort_part
+    inputs:
+      text: "{{{{ steps.parts.parts }}}}"
+---
+"""
+BUILT_TASK = """---
+name: sort_part
+description: {description}
+input_variables: [text]
+---
+Sort {{{{ text }}}}
+"""
+
+
+class BuilderAgent(BaseStepHandler):
+    """vaf_builder without a model: each answer from the list, in turn."""
+
+    def __init__(self, answers: list[tuple[str, str]]) -> None:
+        self.answers, self.calls = answers, []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append((step.task_id, resolved_inputs))
+        tool, description = self.answers[len(self.calls) - 1]
+        return (f"The flow:\n\n````markdown\n{BUILT_FLOW.format(tool=tool)}````\n\nIts task:\n\n"
+                f"```markdown\n{BUILT_TASK.format(description=description)}```\n")
+
+
+@pytest.mark.parametrize("answers, corrections, still", [
+    ([("split_text", '"Sorts a part"')], 0, 0),
+    ([("split_txt", "Sorts a part: todo or later"), ("split_text", "Sorts a part: todo or later"),
+      ("split_text", '"Sorts a part: todo or later"')], 2, 0),
+    ([("split_txt", '"x"')] * 3, 2, 1),
+])
+def test_build_a_flow_corrects_its_draft_until_the_check_passes(project, answers, corrections, still):
+    flow = load(project, "vaf_build_flow")
+    executor, agent = FlowExecutorService(), BuilderAgent(answers)
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs={"request": "Split a text and sort each part", "current_flow": ""})
+
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert [task for task, _ in agent.calls] == ["vaf_draft_flow"] + ["vaf_correct_flow"] * corrections
+    if corrections:
+        # A correction gets only the last draft and its problems
+        _, sent = agent.calls[1]
+        assert "split_txt" in sent["draft"] and "Did you mean 'split_text'?" in sent["problems"]
+        if not answers[0][1].startswith('"'):
+            assert "does not load" in sent["problems"] and "must be in quotes" in sent["problems"]
+    result = run.results["result"]
+    assert result.startswith("````markdown\n---\nname: Split and sort") and "name: sort_part" in result
+    if still:
+        assert f"After two corrections the check still finds {still} error(s)" in result
+    else:
+        assert result.endswith("The check finds no problems.")
