@@ -189,8 +189,9 @@ WORSE = ("Your change made it worse ({before} -> {now} errors). Take your previo
 @ollama_tool(
     category=ToolCategory.AGENT,
     read_only=True,
-    data_note="{errors, warnings, report, answer, flow, task_files, agent_files}: answer is the text checked, "
-              "flow the flow file found in it, task_files and agent_files the new files it brings",
+    data_note="{errors, warnings, report, answer, flow, task_files, agent_files, outline}: answer is the text "
+              "checked, flow the flow file found in it, task_files and agent_files the new files it brings, "
+              "outline its steps as lines (what runs on a model, loops, reviews)",
     description=(
         "Checks a flow file you drafted, as the Flows editor would, before you give it to the user: "
         "YAML and schema errors, unknown agents, tasks, tools and arguments (with the closest known "
@@ -213,7 +214,12 @@ def check_flow_draft(
     )] = "",
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
-    from visual_agent_forge.backend.services.flows.flow_check_service import check_text, draft_parts, repair_draft
+    from visual_agent_forge.backend.services.flows.flow_check_service import (
+        check_text,
+        draft_parts,
+        outline,
+        repair_draft,
+    )
 
     # In a flow the next step takes the files from this result: a value with
     # ': ' that breaks the YAML is quoted here (and reported), not a round
@@ -232,7 +238,8 @@ def check_flow_draft(
     if _json_output:
         # A flow decides on another round itself: no advice for a chat
         return {"errors": errors, "warnings": len(problems) - errors, "report": report, "answer": flow_text,
-                "flow": flow, "task_files": task_files, "agent_files": parts.agents}
+                "flow": flow, "task_files": task_files, "agent_files": parts.agents,
+                "outline": outline(flow, _project, parts.agents)}
     last = _last_report.pop(_session_id, None)
     if not problems:
         return report

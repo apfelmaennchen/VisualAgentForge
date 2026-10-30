@@ -52,6 +52,12 @@ Newest first. Details are in the pages above and in the git log.
   task file whose YAML does not load is still offered to the inspector,
   and a correction with more errors than before is told to go back and
   change only what the first error names.
+- *Build a flow* ends with a **design checklist**: the draft's steps as
+  facts (what runs on a model with how many tools, what a loop goes over,
+  where a person reviews) and questions to check them against (a model
+  only where judgment is needed, the right loop, a review before changes,
+  the values); the questions are `DESIGN_CHECKLIST` in the flow, yours to
+  change. `check_flow_draft` returns the facts as `outline`.
 - Code written into a script step's `script:` field (it would run as a
   shell command) is an error naming the fix: a ```` ```python ```` block in
   the body, `script: <function>`. *Build a flow*'s request field says that

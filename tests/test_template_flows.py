@@ -1243,7 +1243,7 @@ def test_build_a_flow_corrects_its_draft_until_the_check_passes(project, answers
     if still:
         assert f"After two corrections the check still finds {still} error(s)" in result
     elif answers[-1][1].startswith('"'):
-        assert result.endswith("The check finds no problems.")
+        assert "The check finds no problems." in result
     else:
         # The quotes the flow put in are named as a hint, and the files have them
         assert "The check finds no errors, 1 hint(s)" in result and 'description: "Sorts a part: todo' in result
@@ -1269,4 +1269,18 @@ def test_build_a_flow_brings_a_new_agent_along(project):
     assert run.status is FlowRunStatus.COMPLETED, run.error
     assert run.results["check_1"]["errors"] == 0  # the new agent counts: no correction
     result = run.results["result"]
-    assert "name: part_sorter" in result and result.endswith("The check finds no problems.")
+    assert "name: part_sorter" in result and "The check finds no problems." in result
+
+
+def test_build_a_flow_ends_with_the_design_checklist(project):
+    flow = load(project, "vaf_build_flow")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.AGENT, AgentWritingBuilder())
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs={"request": "Split a text and sort each part", "current_flow": ""})
+    asyncio.run(executor.execute(run, flow, project))
+    review = run.results["result"].split("### Before you save: the design")[1]
+    # The steps as facts: what runs on a model and with how many tools
+    assert "- `parts`: tool `split_text`, no model" in review
+    assert "- `sort`: model: agent `part_sorter` (no tools), task `sort_part`" in review
+    assert "- A model only where judgment is needed" in review

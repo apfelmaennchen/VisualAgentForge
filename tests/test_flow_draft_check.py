@@ -555,3 +555,57 @@ steps:
     assert [p.message for p in check_text(flow, project)] == [
         "The code of a script step goes into a ```python block in the flow file's body (below the frontmatter), "
         "and 'script' names its function: `script: format_drafts`."]
+
+
+# gemma4:26b's invoice flow: the date filter on an agent with a tool, one
+# reminder per invoice, a script without a model
+INVOICES = """---
+name: Reminder Flow
+inputs:
+  - name: csv_path
+    type: text
+steps:
+  - id: analyze
+    type: agent
+    agent_id: reminder_agent
+    task_id: analyze_invoices
+    inputs:
+      csv_path: "{{ inputs.csv_path }}"
+  - id: loop_drafts
+    type: loop
+    over: "{{ steps.analyze.overdue_invoices }}"
+    item_var: invoice
+    steps:
+      - id: draft
+        type: agent
+        agent_id: reminder_agent
+        task_id: draft_reminder
+  - id: decide
+    type: condition
+    condition: "steps.analyze.overdue_invoices | length > 0"
+    then:
+      - id: ok
+        type: hitl
+        message: Send?
+      - id: send
+        type: tool
+        tool: smtp_send_email
+        approve: true
+---
+"""
+AGENT = "---\nname: reminder_agent\nmodel: default\ntools: [analyze_tabular_file]\n---\nYou read invoices.\n"
+
+
+def test_the_outline_shows_what_runs_on_a_model(project):
+    from visual_agent_forge.backend.services.flows.flow_check_service import outline
+
+    assert outline(INVOICES, project, [AGENT]) == [
+        "- `analyze`: model: agent `reminder_agent` (1 tool(s)), task `analyze_invoices`",
+        "- `loop_drafts`: repeats for each item of {{ steps.analyze.overdue_invoices }}",
+        "  - `draft`: model: agent `reminder_agent` (1 tool(s)), task `draft_reminder`",
+        "- `decide`: if steps.analyze.overdue_invoices | length > 0",
+        "  then:",
+        "    - `ok`: a person reviews",
+        "    - `send`: tool `smtp_send_email`, no model, runs without asking (approve: true)",
+    ]
+    assert outline("no flow", project) == []

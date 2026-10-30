@@ -169,7 +169,16 @@ result is the flow and its new task as code blocks with what the last
 check found; **→ Flow editor** and **→ Task inspector** under it take them
 into their editors, unsaved. Give it *Flow to change* (a flow's complete
 file) to change a flow. In a flow, `check_flow_draft` returns data:
-`{errors, warnings, report, answer, flow, task_files}`. A task the draft
+`{errors, warnings, report, answer, flow, task_files, agent_files, outline}`.
+
+The check finds what is wrong, not whether the design is good: a date
+filter on an agent instead of a script, reminders per invoice where the
+request said per customer. So the result ends with **Before you save: the
+design**: the steps as facts (what runs on a model and with how many
+tools, what a loop goes over, where a person reviews, what runs without
+asking) and a few questions to check them against. The questions are the
+list `DESIGN_CHECKLIST` in the flow's `result` script: change or add your
+own there. A task the draft
 brings counts under the file name the task inspector gives it
 (`name: Categorize Emails` → `categorize_emails`), and invalid header fields
 (`inputs`, `output`) do not hide the steps' problems. When no agent of the

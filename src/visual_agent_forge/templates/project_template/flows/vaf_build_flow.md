@@ -92,7 +92,7 @@ problems, which correction).
 | `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file |
 | `round_2` | With errors: a correction with only these problems, then the check again |
 | `round_3` | Still errors: a second correction and a last check |
-| `result` | The flow, task and agent as code blocks, and what the last check found |
+| `result` | The flow, task and agent as code blocks, what the last check found, and the design checklist: the steps as facts (what runs on a model, with how many tools; what a loop goes over; where a person reviews) and the questions in `DESIGN_CHECKLIST` |
 
 Nothing is saved: **→ Flow editor**, **→ Task inspector** and **→ Agent
 inspector** under the result take the files into their editors, where you
@@ -102,6 +102,18 @@ More rounds are one more `then` block; fewer, delete `round_3`.
 ```python #result
 # Code fences built from parts: three backticks in a line would end this block
 FENCE, OUTER = "`" * 3, "`" * 4
+
+# The check finds what is wrong; whether the design is good, you decide.
+# Change or add questions here: they are shown under every result.
+DESIGN_CHECKLIST = [
+    "A model only where judgment is needed: filtering, comparing dates or numbers, grouping and "
+    "counting belong in a script step, reading files in a tool step.",
+    "Each agent fits its step: no tools for text work, only the tools it needs otherwise.",
+    "The loops go over what the request means: 'per customer' is not 'per invoice'.",
+    "A review before anything that changes or sends, and it shows what will happen.",
+    "The values fit: folders, ids, which folder or file a tool reads from or writes to.",
+    "The flow's description says what it really does.",
+]
 
 
 def result(check):
@@ -113,5 +125,10 @@ def result(check):
     else:
         found = "The check finds no problems."
     blocks = [check["flow"]] + check["task_files"] + check.get("agent_files", [])
-    return "\n\n".join(f"{OUTER}markdown\n{block.strip()}\n{OUTER}" for block in blocks) + "\n\n" + found
+    files = "\n\n".join(f"{OUTER}markdown\n{block.strip()}\n{OUTER}" for block in blocks)
+    review = "### Before you save: the design\n\n"
+    if check.get("outline"):
+        review += "What the flow does, step by step:\n\n" + "\n".join(check["outline"]) + "\n\n"
+    review += "Check it against these questions:\n\n" + "\n".join(f"- {q}" for q in DESIGN_CHECKLIST)
+    return f"{files}\n\n{found}\n\n{review}"
 ```

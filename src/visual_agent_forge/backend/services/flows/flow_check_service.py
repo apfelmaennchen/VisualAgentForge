@@ -932,3 +932,65 @@ def _schema_problem(error: Any) -> FlowProblem:
     field_name = ".".join(str(part) for part in loc) or None
     message = error["msg"].removeprefix("Value error, ")
     return FlowProblem(severity="error", message=message, step_path=path, field=field_name)
+
+
+def outline(text: str, project: ProjectContext, agent_files: list[str] | None = None) -> list[str]:
+    """The draft's steps as facts a reviewer checks the design against: what
+    runs on a model (and with how many tools), what a loop goes over, where
+    a person reviews, what needs approval. Empty when the flow does not load."""
+    try:
+        flow = FlowLoaderService().load_flow_from_text(text, "draft")
+    except Exception:
+        return []
+    tools_of: dict[str, int] = {}
+    for agent_text in agent_files or []:
+        try:
+            agent = agent_loader.load_from_text(agent_text, _name_in(agent_text) or "agent")
+            tools_of[agent.name] = tools_of[definition_slug(agent.name)] = len(agent.tools)
+        except Exception:
+            continue
+    lines: list[str] = []
+
+    def agent_tools(agent_id: str | None) -> str:
+        if agent_id not in tools_of:
+            try:
+                tools_of[agent_id] = len(agent_loader.load_from_file(agent_loader.agent_file(project, agent_id)[1]).tools)
+            except Exception:
+                return "unknown agent"
+        count = tools_of[agent_id]
+        return "no tools" if count == 0 else f"{count} tool(s)"
+
+    def walk(steps: list[FlowStep], depth: int, reviewed: bool) -> None:
+        indent = "  " * depth
+        for step in steps:
+            kind = step.type.value
+            if kind == "agent":
+                text = f"model: agent `{step.agent_id}` ({agent_tools(step.agent_id)}), task `{step.task_id}`"
+            elif kind == "tool":
+                text = f"tool `{step.tool}`, no model"
+                if step.approve:
+                    text += ", runs without asking (approve: true)" + ("" if reviewed else ", NO review before it")
+            elif kind == "script":
+                text = f"script `{step.script}`, no model"
+            elif kind == "hitl":
+                text = "a person reviews" + (f" ({', '.join(f.name for f in step.form)})" if step.form else "")
+            elif kind == "decision":
+                text = f"decision model: {', '.join(step.questions or {})}"
+            elif kind == "loop":
+                target = step.loop_over if step.loop_over is not None else (step.over or step.items)
+                text = f"repeats for each item of {str(target).strip()}"
+            elif kind == "condition":
+                text = f"if {step.condition}"
+            else:
+                text = f"runs flow `{step.flow_ref}`"
+            lines.append(f"{indent}- `{step.id}`: {text}")
+            reviewed = reviewed or kind == "hitl"
+            if kind == "loop" and step.steps:
+                walk(step.steps, depth + 1, reviewed)
+            for marker, branch in (("then", step.then_steps), ("else", step.else_steps)):
+                if branch:
+                    lines.append(f"{indent}  {marker}:")
+                    walk(branch, depth + 2, reviewed)
+
+    walk(flow.steps, 0, False)
+    return lines

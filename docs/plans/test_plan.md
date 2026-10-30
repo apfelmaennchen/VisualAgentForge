@@ -1395,6 +1395,9 @@ review names sentences that still have another grade than the target
       script), the reminders went per invoice (not per customer), and the
       script's code stood in `script: |` (would run as a shell command; now
       an error).
+- [ ] *Build a flow*'s design checklist: with the invoice request, do the
+      facts show the problem (the date filter on an agent with a tool, one
+      reminder per invoice)? Which question was missing, which never helps?
 - [ ] Other requests than mail (2026-10-30 proposal): summarize the PDFs
       of a folder (compare with *Summarize a document*), overdue invoices
       from a CSV (script for dates and grouping, no sending), customer
