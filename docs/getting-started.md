@@ -103,7 +103,11 @@ answer into the inspector, where you save it.
 
 **Rufus**, at the top of the sidebar, is the easiest start: a chat of its
 own with the agent `rufus`, one ongoing conversation (he looks up earlier
-turns and remembers what matters), no selectors to get wrong.
+turns and remembers what matters), no selectors to get wrong. Beside him
+the panel says what he can do (a click puts a question into the message
+field) and where the project stands (documents, flows, what waits for
+you). A document he makes or the knowledge file he answers from then
+shows there by itself; his file is behind the 📄 icon.
 
 *Workbench* is the chat with any agent and any session. Pick an agent and
 ask, e.g. `vaf_default` for work with all tools. Picking Rufus there opens

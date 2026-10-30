@@ -37,6 +37,7 @@ from visual_agent_forge.frontend.components.view_memory import recall, remember
 from visual_agent_forge.frontend.components.dashboard import DashboardUI
 from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI, render_source
 from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.rufus_welcome import render_welcome
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
 from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
 from visual_agent_forge.frontend.components.task_inspector import TaskInspectorEditor
@@ -139,6 +140,11 @@ async def main_dashboard():
 
     editors: dict[str, Any] = {}
 
+    def prefill_companion(text: str) -> None:
+        component = active_view.get("component")
+        if isinstance(component, ChatUI):
+            component.prefill(text)
+
     async def set_inspector(view_name: str) -> None:
         """The dashboard (system information, statistics) and the knowledge
         view (chunks of a file) fill the inspector column themselves; leaving
@@ -147,8 +153,12 @@ async def main_dashboard():
         # it): Rufus's had the full width, and a file he showed in the
         # inspector pushed the page sideways. Beside him: his own file.
         if view_name == COMPANION:
-            await editors["agent"].render(agent_id=COMPANION)
-            inspector_state["open"] = ("agent_config", COMPANION)
+            # What he can do and where the project stands, until he shows
+            # something there; his file is one click away
+            await render_welcome(inspector_panel, api_client, on_prompt=prefill_companion,
+                                 on_file=lambda: bus.emit("open_inspector", {"mode": "agent_config",
+                                                                             "agent_id": COMPANION}))
+            inspector_state["open"] = ("rufus_welcome", None)
             inspector_panel.set_visibility(True)
         elif view_name in VIEWS_WITH_OWN_INSPECTOR:
             inspector_panel.clear()
@@ -156,7 +166,8 @@ async def main_dashboard():
             inspector_panel.set_visibility(True)
         elif view_name == "flows":
             pass  # the view shows its flow or a run's result once it has loaded
-        elif (inspector_state.get("open") in (("system", None), ("agent_config", COMPANION), None)
+        elif (inspector_state.get("open") in (("system", None), ("agent_config", COMPANION),
+                                              ("rufus_welcome", None), None)
               # The Flows view's panels belong to it (and its controller is gone)
               or inspector_state["open"][0] in ("flow_result", "flow_config", "flow_builder")):
             await editors["agent"].render(agent_id="vaf_default")
@@ -237,7 +248,7 @@ async def main_dashboard():
                 chat = ChatUI(
                     api_client=api_client, job_store=bundle.job_store,
                     agent_id=COMPANION, session_id=(config.session if config else None) or COMPANION,
-                    fixed=True, task_button=False, header=companion_header,
+                    fixed=True, task_button=False, header=companion_header, show_beside=True,
                 )
                 active_view["component"] = chat
                 chat.render()

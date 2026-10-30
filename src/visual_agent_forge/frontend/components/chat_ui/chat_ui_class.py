@@ -73,6 +73,7 @@ class ChatUI:
         above_feed: Callable[[], None] | None = None,
         task_button: bool = True,
         fresh_runs: bool = False,
+        show_beside: bool = False,
     ):
         """`on_session_change` and `on_agent_change` are told the session and
         agent shown (e.g. to open them again next time). A detail view (e.g. Skills) passes `fixed=True`:
@@ -85,7 +86,9 @@ class ChatUI:
         `fresh_runs`: every message starts in an empty session (the history
         is cleared, attached files stay), so a test run of an agent always
         starts from the same point; `run_task(fresh=True)` does the same
-        for one task run."""
+        for one task run. `show_beside`: an answer that has just come in
+        shows its first document (or source) in the inspector by itself,
+        unless the user opened something there (Rufus's view)."""
         self.api_client: BackendApiClient = api_client
         self.job_store: SessionJobStore = job_store
         self.app = app_instance
@@ -100,6 +103,8 @@ class ChatUI:
         self.above_feed = above_feed
         self.task_button = task_button  # 📋 task as prompt: the Workbench only
         self.fresh_runs = fresh_runs
+        self.show_beside = show_beside
+        self._show_next = False  # set when a turn ends here: its answer may show beside
 
         self.messages: list[dict[str, Any]] = []
 
@@ -574,9 +579,14 @@ class ChatUI:
                                             r, f, b["task"], b["agent"]), once=True)
 
                         # Documents the turn created: shown in the inspector on click
-                        render_document_chips(find_documents([turn_sequence, content]))
+                        documents = find_documents([turn_sequence, content])
+                        render_document_chips(documents)
                         # Knowledge files the answer drew on: their chunks in the inspector
-                        render_source_chips(find_sources(turn_sequence))
+                        sources = find_sources(turn_sequence)
+                        render_source_chips(sources)
+                        if msg is newest and self._show_next:
+                            self._show_next = False
+                            self._show_beside(documents, sources)
 
                         if telemetry and status == "completed" and "phases" in telemetry:
                             # Unfinished turns only carry their job's ids
@@ -615,6 +625,7 @@ class ChatUI:
                     # Only clean up/render if no newer job has taken over the
                     # live area in the meantime.
                     if self._live_job_id == finished_job_id:
+                        self._show_next = self.show_beside
                         # Live area first: a turn still saved as running is
                         # only drawn from the history once it is gone
                         self._reset_live_job()
@@ -685,6 +696,22 @@ class ChatUI:
         # The store keeps the answer apart from the steps (it arrives with the stop event)
         self._live_view.update(active_job.steps, answer=active_job.final_answer or None)
         self._scroll_to_bottom(follow=True)
+
+    def prefill(self, text: str) -> None:
+        """Puts a question into the message field (a start from the inspector)."""
+        if self.input_field:
+            self.input_field.set_value(text)
+            self.input_field.run_method("focus")
+
+    @staticmethod
+    def _show_beside(documents: list[tuple[str, str]], sources: list[Any]) -> None:
+        # auto: never over a file the user opened in the inspector
+        if documents:
+            folder, path = documents[0]
+            bus.emit("open_inspector", {"mode": "file_preview", "folder": folder, "path": path, "auto": True})
+        elif sources:
+            bus.emit("open_inspector", {"mode": "knowledge_source", "path": sources[0].path,
+                                        "chunk_id": sources[0].chunk_id, "auto": True})
 
     async def _load_task(self) -> None:
         # Imported here: the dialog uses the flow form widgets, which import the chat's step rendering

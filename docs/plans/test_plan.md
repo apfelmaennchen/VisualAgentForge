@@ -1433,6 +1433,12 @@ review names sentences that still have another grade than the target
       with one the result; another flow: its file; a task taken over from
       the builder stays until you close it. Workbench afterwards: the file
       of `vaf_default`. *New flow*: the builder opens beside it.
+- [ ] Rufus's panel: abilities and project lines on a new project; a
+      click on an ability puts its question into the field. Real Ollama:
+      ask a question Knowledge answers: its source shows beside the chat by
+      itself; ask for an invoice (pack dokumente): the PDF shows there; a
+      file you opened yourself stays. "I want to automate X": does he point
+      to *Build a flow*?
 - [ ] A new VAF home (first start): Rufus opens; a project without him
       opens the Workbench; later the view used last.
 

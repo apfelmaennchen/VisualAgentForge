@@ -39,6 +39,11 @@ Newest first. Details are in the pages above and in the git log.
   Flows; below a line **The Forge**, the workshop: Workbench, Agents,
   Tasks, Skills. The first start opens Rufus (the Workbench in a project
   without him). See [getting started](getting-started.md#the-sidebar-what-you-work-with-and-the-forge).
+- **Beside Rufus** a panel says what he can do (following his file; a
+  click puts a question into the message field) and where the project
+  stands (documents, own flows, what waits); a document he makes or the
+  knowledge file he answers from replaces it by itself. Rufus knows the
+  panel and points users to *Build a flow* for jobs no flow does yet.
 - Flows: the inspector beside a flow shows that flow (or the shown run's
   result) instead of the file of `vaf_default`; a new, empty flow opens the
   builder there.
