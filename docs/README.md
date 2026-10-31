@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-31**
+- *Build a flow*: a new task or agent named like one the project has is an
+  error (Take over all would keep the old one); the skill `flow_authoring`
+  says what the example *Summarize a document* does right (titles through
+  to the result, `on_error: collect`, a summarizer that keeps to the text).
 - *Build a flow* has a **trial run**: with example inputs (a field in the
   builder panel) a draft without check errors runs on them, reading tools
   and its Python scripts for real, agents, sending and reviews as samples;

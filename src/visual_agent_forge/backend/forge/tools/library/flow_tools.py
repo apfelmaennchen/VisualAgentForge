@@ -224,6 +224,7 @@ def check_flow_draft(
         draft_parts,
         outline,
         repair_draft,
+        taken_names,
     )
 
     # In a flow the next step takes the files from this result: a value with
@@ -238,6 +239,10 @@ def check_flow_draft(
         task_files = draft_parts(task_text).tasks or [task_text.strip()]
     tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}
     problems = repaired + check_text(flow, _project, "draft", tasks, task_files, parts.agents)
+    if _json_output:
+        # Build a flow's "Take over all" never overwrites; in a chat the person may
+        # mean to change a file (the inspector saves over it)
+        problems += taken_names(_project, task_files, parts.agents)
     if example_inputs and not any(p.severity == "error" for p in problems):
         problems += _trial(flow, _project, _session_id, example_inputs, task_files)
     report = problems_text(problems)

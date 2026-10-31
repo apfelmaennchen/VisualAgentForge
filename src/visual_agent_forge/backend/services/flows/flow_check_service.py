@@ -967,6 +967,34 @@ def _agent_problems(agent: Any) -> list[FlowProblem]:
 _NAME_LINE = re.compile(r"^name:[ \t]*[\"']?([^\"'\n#]*?)[\"']?[ \t]*$", re.MULTILINE)
 
 
+def taken_names(project: ProjectContext, task_files: list[str], agent_files: list[str]) -> list[FlowProblem]:
+    """New files of a draft named like files the project has. Taking a
+    draft over never overwrites, so the old file would stay and the flow
+    would run with it (a task with other inputs fails the run)."""
+    problems = []
+    for kind, texts, exists in (
+            ("task", task_files, lambda name: _exists(lambda: task_loader.task_file(project.tasks_dir, name))),
+            ("agent", agent_files, lambda name: _exists(lambda: agent_loader.agent_file(project, name)))):
+        for text in texts:
+            name = _name_in(text)
+            taken = next((n for n in dict.fromkeys([name, definition_slug(name or "")]) if n and exists(n)), None)
+            if taken:
+                problems.append(FlowProblem(
+                    severity="error", field=f"{kind} file",
+                    message=f"The project has {'an' if kind == 'agent' else 'a'} {kind} '{taken}' already, and the draft's new {kind} file has its "
+                            f"name: taking the draft over would keep the old one. Use the existing {kind} as it is "
+                            f"(leave its file out), or give the new one another name."))
+    return problems
+
+
+def _exists(find: Any) -> bool:
+    try:
+        find()
+        return True
+    except (FileNotFoundError, ValueError):
+        return False
+
+
 def _name_in(text: str) -> str | None:
     """The name of a definition file, also when its YAML does not parse."""
     found = _NAME_LINE.search(text)

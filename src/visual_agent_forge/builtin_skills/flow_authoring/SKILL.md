@@ -51,13 +51,24 @@ data (a table, a mailbox, a long document):
 **A document in Knowledge** (a report, a book): the person names it as an
 input (its path; no search for it). `knowledge_file_outline` plans the
 reading portions (`windows`, at most `max_chunks` chunks of about 260
-tokens: size it to the reading agent's context; small chapters share a
-window, a long one comes in parts; loop over `sections` when every chapter
-must have its own summary and each fits), a loop reads each with `knowledge_fetch_chunks` (text: pass
+tokens: size it to the reading agent's context, e.g. 18 for 32k, or make it
+an input; small chapters share a window, a long one comes in parts; loop
+over `sections` when every chapter must have its own summary and each
+fits). A loop reads each with `knowledge_fetch_chunks` (text: pass
 `{{ steps.read }}` itself) and summarizes it, a script joins them in order,
 one agent writes the overview from the summaries. The example flow
 `summarize_document` does this: when the building blocks list it, call it
-(`type: flow`) or start from it.
+(`type: flow`) or start from it. Three things it does right:
+
+- The titles go along: the window's `title` (or section's `header`) into
+  the summarizing task, and the script puts each summary under its title,
+  so the overview and the reader know which chapter is which.
+- `on_error: collect` on a long loop: one part that fails is named in the
+  result instead of failing a run of thirty model calls.
+- The summarizing agent keeps to the text (in its prompt: only what the
+  text says, no outside knowledge; names and numbers as written): a model
+  knows famous books and fills in from memory unnoticed.
+
 `knowledge_search` and `knowledge_fetch_context_window` are for finding a
 passage, not for reading a whole chapter.
 

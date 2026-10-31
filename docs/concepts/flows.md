@@ -195,6 +195,11 @@ asking) and a few questions to check them against. The questions are the
 list `DESIGN_CHECKLIST` in the flow's `result` script: change or add your
 own there.
 
+A new task or agent of the draft named like a file the project has is an
+error in *Build a flow*: **Take over all** never overwrites, so the old
+file would stay and the flow would run with it. The builder then uses the
+existing one or names the new one differently.
+
 **Trial run:** with *Example inputs* (`name: value` lines such as
 `file: rechnungen.csv`, or just the value when the flow has one input
 without a default; a field in the builder panel) the builder names

@@ -1544,6 +1544,11 @@ task `vaf_review_flow` and the new version of *Build a flow*).
 - [ ] The book case with `file_path: <the book in Knowledge>`: does the
       trial read the outline and two windows, and catch `.text` or a
       missing `windows`? How long does the check take with the trial?
+- [ ] The book case in a project with the pack *text*: does the draft use
+      `summarize_document` or its task `summarize_section` as it is, or
+      name its own task differently (no "already" error left after the
+      corrections)? Do chapter titles reach the result, is there
+      `on_error: collect`, and does the summarizer keep to the text?
 - [ ] Example inputs with a name the draft does not declare: a hint "not
       started", no error.
 - [ ] A flow that sends or moves mail: nothing is sent or moved in the
