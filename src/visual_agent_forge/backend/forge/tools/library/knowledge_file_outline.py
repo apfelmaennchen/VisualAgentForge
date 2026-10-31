@@ -30,13 +30,13 @@ MAX_WINDOW = 50
     category=ToolCategory.KNOWLEDGE,
     name="knowledge_file_outline",
     description=(
-        "Returns the outline of an indexed knowledge file as JSON: total chunks and its sections "
-        "(header, first_chunk, last_chunk, chunk_count). With max_chunks also 'windows': reading "
-        "portions of at most that many chunks, each to read with one knowledge_fetch_chunks call."
+        "Returns the outline of an indexed knowledge file as JSON: total chunks, its sections "
+        "(header, first_chunk, last_chunk, chunk_count) and 'windows': reading portions of at most "
+        f"max_chunks chunks (default {MAX_WINDOW}), each to read with one knowledge_fetch_chunks call."
     ),
     data_note="{file_path, total_chunks, sections: [{header, first_chunk, last_chunk, chunk_count}], "
-              "windows: [{title, headers, first_chunk, last_chunk, chunk_count}]}; windows only with max_chunks, "
-              "a section larger than max_chunks split into parts",
+              "windows: [{title, headers, first_chunk, last_chunk, chunk_count}]}; small sections share a window, "
+              "one larger than max_chunks comes in parts",
     read_only=True,
 )
 def knowledge_file_outline(
@@ -44,7 +44,9 @@ def knowledge_file_outline(
     file_path: Annotated[str, Field(description="Relative path of the file in knowledge/, e.g. 'contracts/vendor.pdf'")],
     max_chunks: Annotated[
         int | None,
-        Field(default=None, description=f"Plan reading portions of at most this many chunks (1-{MAX_WINDOW}), e.g. 12"),
+        Field(default=None, description=f"Reading portions of at most this many chunks (1-{MAX_WINDOW}, about 260 "
+                                        f"tokens each; default {MAX_WINDOW}): size them to the context of the "
+                                        "agent that reads them, e.g. 18 for 32k"),
     ] = None,
 ) -> str:
     relative = knowledge_service.normalize_sub_path(str(file_path or "").strip()).rstrip("/")
@@ -68,7 +70,7 @@ def knowledge_file_outline(
             for s in sections
         ],
     }
-    if max_chunks:
-        size = min(max(int(max_chunks), 1), MAX_WINDOW)
-        result["windows"] = knowledge_service.reading_windows(sections, size)
+    # Always there: a flow that loops over the windows without max_chunks still runs
+    size = min(max(int(max_chunks or MAX_WINDOW), 1), MAX_WINDOW)
+    result["windows"] = knowledge_service.reading_windows(sections, size)
     return json.dumps(result, indent=2, ensure_ascii=False)

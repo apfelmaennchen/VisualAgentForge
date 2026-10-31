@@ -49,9 +49,11 @@ data (a table, a mailbox, a long document):
    the short results, not on the raw data.
 
 **A document in Knowledge** (a report, a book): the person names it as an
-input (its path; no search for it). `knowledge_file_outline` with
-`max_chunks` plans the reading portions (`windows`; a long chapter comes in
-parts), a loop reads each with `knowledge_fetch_chunks` (text: pass
+input (its path; no search for it). `knowledge_file_outline` plans the
+reading portions (`windows`, at most `max_chunks` chunks of about 260
+tokens: size it to the reading agent's context; small chapters share a
+window, a long one comes in parts; loop over `sections` when every chapter
+must have its own summary and each fits), a loop reads each with `knowledge_fetch_chunks` (text: pass
 `{{ steps.read }}` itself) and summarizes it, a script joins them in order,
 one agent writes the overview from the summaries. The example flow
 `summarize_document` does this: when the building blocks list it, call it

@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-31**
+- `knowledge_file_outline` always gives `windows` (without `max_chunks` in
+  portions of up to 50 chunks): a flow looping over them without it failed.
 - Knowledge tools in flows: `knowledge_file_outline` names its fields
   (sections, windows), `knowledge_fetch_chunks` and
   `knowledge_fetch_context_window` say they give text, so the check

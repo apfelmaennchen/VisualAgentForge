@@ -368,14 +368,14 @@ Reads the text around a search hit: the chunk (chunk_id from knowledge_search) w
 
 ### `knowledge_file_outline`
 
-Returns the outline of an indexed knowledge file as JSON: total chunks and its sections (header, first_chunk, last_chunk, chunk_count). With max_chunks also 'windows': reading portions of at most that many chunks, each to read with one knowledge_fetch_chunks call.
+Returns the outline of an indexed knowledge file as JSON: total chunks, its sections (header, first_chunk, last_chunk, chunk_count) and 'windows': reading portions of at most max_chunks chunks (default 50), each to read with one knowledge_fetch_chunks call.
 
-**Data in flows:** {file_path, total_chunks, sections: [{header, first_chunk, last_chunk, chunk_count}], windows: [{title, headers, first_chunk, last_chunk, chunk_count}]}; windows only with max_chunks, a section larger than max_chunks split into parts · **Read-only:** usable in watch triggers
+**Data in flows:** {file_path, total_chunks, sections: [{header, first_chunk, last_chunk, chunk_count}], windows: [{title, headers, first_chunk, last_chunk, chunk_count}]}; small sections share a window, one larger than max_chunks comes in parts · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | Relative path of the file in knowledge/, e.g. 'contracts/vendor.pdf' |
-| `max_chunks` | integer |  |  | Plan reading portions of at most this many chunks (1-50), e.g. 12 |
+| `max_chunks` | integer |  |  | Reading portions of at most this many chunks (1-50, about 260 tokens each; default 50): size them to the context of the agent that reads them, e.g. 18 for 32k |
 
 ### `knowledge_fetch_chunks`
 

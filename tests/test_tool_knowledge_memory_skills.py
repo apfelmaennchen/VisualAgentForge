@@ -191,7 +191,9 @@ def test_outline_windows_and_reading_a_range(knowledge):
 
     outline = json.loads(run_tool(knowledge_file_outline, knowledge, file_path="docs/a.md", max_chunks=2))
     assert [(w["first_chunk"], w["last_chunk"]) for w in outline["windows"]] == [(1, 2), (3, 3)]
-    assert "windows" not in json.loads(run_tool(knowledge_file_outline, knowledge, file_path="docs/a.md"))
+    # Without max_chunks the windows are still there (a flow loops over them): portions of up to 50
+    assert json.loads(run_tool(knowledge_file_outline, knowledge, file_path="docs/a.md"))["windows"] == [
+        {"title": "Intro", "headers": ["Intro"], "first_chunk": 1, "last_chunk": 3, "chunk_count": 3}]
 
     text = run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=3)
     assert text.startswith("=== docs/a.md: chunks 1-3 (3) ===") and text.count("## Intro") == 1

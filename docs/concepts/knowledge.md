@@ -242,8 +242,8 @@ name them).
 - Agents use five tools, each for one purpose: `knowledge_list_structure`
   (folders), `knowledge_search` (where is something), `knowledge_fetch_context_window`
   (the text around a hit; 0/0 for the chunk alone), `knowledge_file_outline`
-  (a file's sections with their chunk ranges; with `max_chunks` also reading
-  portions, `windows`) and `knowledge_fetch_chunks` (a section or window in
+  (a file's sections with their chunk ranges, and reading portions,
+  `windows`, of at most `max_chunks` chunks, default 50) and `knowledge_fetch_chunks` (a section or window in
   one call),
   see the [tool reference](../reference/tools.md). The example flow
   *Summarize a document* reads a file part by part with them, without a

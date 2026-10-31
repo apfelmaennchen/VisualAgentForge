@@ -1519,6 +1519,10 @@ task `vaf_review_flow` and the new version of *Build a flow*).
       `knowledge_fetch_chunks`, and pass `{{ steps.read }}` itself? Does it
       call `summarize_document` when the project has the pack *text*?
       Does the run go through, and how full is the context per window?
+- [ ] A draft looping over `steps.<outline>.windows` without `max_chunks`
+      runs (portions of up to 50 chunks); with `max_chunks: 18` smaller
+      ones. Per chapter: does the draft loop over `sections` when the
+      request says "chapter by chapter"?
 - [ ] An old draft with `steps.fetch_section.text` or
       `knowledge_fetch_context_window` and `after: 40`: the check names the
       first, the run the second (step error, not a short chapter).
