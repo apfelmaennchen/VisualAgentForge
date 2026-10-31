@@ -102,7 +102,14 @@ def test_a_loop_over_nothing_and_missing_inputs_are_hints(invoices):
     result = check(invoices.project, empty)
     assert result["errors"] == 0 and "loop 'each' had nothing to go over" in result["report"]
     result = check(invoices.project, DRAFT.format(column="bezahlt"), inputs="document: rechnungen.csv")
-    assert result["errors"] == 0 and "not started" in result["report"] and "document" in result["report"]
+    assert result["errors"] == 0 and "not started" in result["report"] and "file" in result["report"]
+
+
+def test_just_the_value_when_the_flow_asks_for_one_thing(invoices):
+    # Written as the person thinks of it: the file, not "file: ..."
+    assert check(invoices.project, DRAFT.format(column="paid"), inputs="rechnungen.csv")["errors"] == 1
+    assert check(invoices.project, DRAFT.format(column="bezahlt"), inputs="rechnungen.csv")["report"] == \
+        "No problems found."
 
 
 def test_no_trial_without_example_inputs_or_with_check_errors(invoices):

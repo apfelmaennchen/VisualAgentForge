@@ -79,16 +79,24 @@ class Placeholder(str):
         return 0.0
 
 
-def parse_inputs(text: str | dict[str, Any] | None) -> dict[str, Any]:
-    """Example inputs as the person writes them: YAML `name: value` lines."""
+def parse_inputs(text: str | dict[str, Any] | None, fields: list[Any] | None = None) -> dict[str, Any]:
+    """Example inputs as the person writes them: YAML `name: value` lines,
+    or just the value when the flow asks for one thing (a path, a text)."""
     if isinstance(text, dict):
         return {str(k): v for k, v in text.items()}
     if not (text or "").strip():
         return {}
-    data = yaml.safe_load(text)
-    if not isinstance(data, dict):
-        raise ValueError("Write the example inputs as 'name: value' lines.")
-    return {str(k): v for k, v in data.items()}
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        data = None
+    if isinstance(data, dict):
+        return {str(k): v for k, v in data.items()}
+    needed = [f.name for f in fields or [] if f.default is None]
+    if len(needed) == 1:
+        return {needed[0]: text.strip()}
+    raise ValueError("write the example inputs as 'name: value' lines, one per input of the flow "
+                     f"({', '.join(f.name for f in fields or []) or 'it has none'})")
 
 
 def sample_of_schema(schema: Any, label: str) -> Any:
@@ -246,13 +254,14 @@ async def try_draft(config: FlowConfig, project: ProjectContext, session_id: str
     from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
 
     try:
-        given = parse_inputs(example_inputs)
+        given = parse_inputs(example_inputs, config.inputs)
         declared = {f.name for f in config.inputs or []}
         inputs = validate_form_values(config.inputs or [], {k: v for k, v in given.items() if k in declared},
                                       use_defaults=True)
     except Exception as exc:
-        return [FlowProblem(severity="warning", message=f"{PREFIX}not started: {exc} (example inputs: "
-                            f"{', '.join(sorted(parse_inputs_safe(example_inputs))) or '-'})", field="inputs")]
+        shown = str(example_inputs).strip().replace("\n", " / ")[:120]
+        return [FlowProblem(severity="warning", message=f"{PREFIX}not started: {exc} (given: '{shown}')",
+                            field="inputs")]
 
     trial = _Trial(tasks, project)
     executor = FlowExecutorService()
@@ -274,13 +283,6 @@ async def try_draft(config: FlowConfig, project: ProjectContext, session_id: str
         logger.warning(f"Trial run of '{config.id}' crashed: {exc}", exc_info=True)
         return [FlowProblem(severity="warning", message=f"{PREFIX}could not run: {exc}")]
     return _problems(run, trial)
-
-
-def parse_inputs_safe(text: str | dict[str, Any]) -> dict[str, Any]:
-    try:
-        return parse_inputs(text)
-    except Exception:
-        return {}
 
 
 def _problems(run: FlowRunState, trial: _Trial) -> list[FlowProblem]:

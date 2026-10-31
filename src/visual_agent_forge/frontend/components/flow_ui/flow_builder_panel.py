@@ -86,7 +86,8 @@ class BuilderPanel:
                 label="Example inputs for a trial run (optional)",
                 placeholder="file: rechnungen.csv",
             ).props("outlined dense autogrow").classes("w-full text-sm font-mono")
-            self.example_inputs.tooltip("name: value lines. The flow's inputs get these names, and a draft without "
+            self.example_inputs.tooltip("name: value lines, or just the value when the flow asks for one thing. "
+                                        "The flow's inputs get these names, and a draft without "
                                         "errors runs on them: reading tools and its Python scripts for real, "
                                         "agents, sending and reviews as samples")
             self.design_review = ui.checkbox("Design review by a model (experimental)").props("dense").classes(

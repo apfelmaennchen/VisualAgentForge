@@ -196,7 +196,8 @@ list `DESIGN_CHECKLIST` in the flow's `result` script: change or add your
 own there.
 
 **Trial run:** with *Example inputs* (`name: value` lines such as
-`file: rechnungen.csv`; a field in the builder panel) the builder names
+`file: rechnungen.csv`, or just the value when the flow has one input
+without a default; a field in the builder panel) the builder names
 the flow's inputs after them, and a draft without check errors runs on
 them. Really run: tools marked read-only (reading files, the knowledge
 base, the inbox) and the draft's Python scripts; loops on their first two
