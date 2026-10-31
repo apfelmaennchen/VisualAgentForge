@@ -358,9 +358,16 @@ the same every time, no tokens. The inputs are the tool's arguments.
   `get_current_datetime` `{date, weekday, week, ..., saturday, sunday}`;
   the editor and the [tool reference](../reference/tools.md) show it as
   *Data in flows*.
-  So a loop goes over `{{ steps.mails.emails }}`. Other tools give their
-  text (JSON text like `knowledge_file_outline`'s is read as data). A tool
-  error fails the step (in a loop: see `on_error`).
+  So a loop goes over `{{ steps.mails.emails }}`. `knowledge_file_outline`
+  gives `{sections: [...], windows: [...]}` (its JSON text is read as data).
+  Other tools give their text; where it matters the reference says so
+  (`knowledge_fetch_chunks`: *text: the chunks in order*), and the check
+  reports a field of it (`steps.read.text`) as an error: pass
+  `{{ steps.read }}` itself. A tool error fails the step (in a loop: see
+  `on_error`). `knowledge_fetch_context_window` reads at most 10 chunks
+  before and after a hit; in a flow more is an error (a chat model gets the
+  10), since a chapter cut short would go unnoticed: read sections with
+  `knowledge_file_outline` and `knowledge_fetch_chunks`.
 - **Approval:** there is no approval card in a tool step. A tool that needs
   a person's approval (sending or deleting mail, API calls other than GET)
   runs only with `approve: true` on the step; the call is written in the

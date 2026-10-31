@@ -48,6 +48,17 @@ data (a table, a mailbox, a long document):
    an agent step only when the summary itself needs judgment, and then on
    the short results, not on the raw data.
 
+**A document in Knowledge** (a report, a book): the person names it as an
+input (its path; no search for it). `knowledge_file_outline` with
+`max_chunks` plans the reading portions (`windows`; a long chapter comes in
+parts), a loop reads each with `knowledge_fetch_chunks` (text: pass
+`{{ steps.read }}` itself) and summarizes it, a script joins them in order,
+one agent writes the overview from the summaries. The example flow
+`summarize_document` does this: when the building blocks list it, call it
+(`type: flow`) or start from it.
+`knowledge_search` and `knowledge_fetch_context_window` are for finding a
+passage, not for reading a whole chapter.
+
 An agent step gets only what it needs for its judgment: never a whole
 table or mailbox in one prompt. As a rule of thumb its prompt plus answer
 stays below half of its context; tool results count too.

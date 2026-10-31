@@ -31,6 +31,7 @@ MAX_TOTAL_CHARS = 20000
         "'before' and 'after' chunks of the same document; 0 and 0 for the chunk alone. To read a "
         "whole section or a file part by part: knowledge_file_outline, then knowledge_fetch_chunks."
     ),
+    data_note="text: the chunks around the hit; pass it on as {{ steps.<id> }}",
     read_only=True,
 )
 def knowledge_fetch_context_window(
@@ -38,7 +39,13 @@ def knowledge_fetch_context_window(
     chunk_id: Annotated[int, Field(description="Chunk ID of the hit, from knowledge_search")],
     before: Annotated[int, Field(default=1, description=f"Chunks before it (0-{MAX_NEIGHBOURS})")] = 1,
     after: Annotated[int, Field(default=1, description=f"Chunks after it (0-{MAX_NEIGHBOURS})")] = 1,
+    _json_output: bool = False,
 ) -> str:
+    if _json_output and max(int(before), int(after)) > MAX_NEIGHBOURS:
+        # A chat model reads on; in a flow a cut-off window would lose text unseen
+        raise ValueError(f"'before' and 'after' are at most {MAX_NEIGHBOURS} (here {before} and {after}). To read "
+                         "a whole section or chapter: knowledge_fetch_chunks with first_chunk and last_chunk from "
+                         "knowledge_file_outline.")
     data = with_knowledge(
         _project,
         lambda db: knowledge_service.fetch_context_window(

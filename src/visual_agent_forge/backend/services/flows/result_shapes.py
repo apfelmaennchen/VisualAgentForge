@@ -4,7 +4,8 @@ Visual Agent Forge - Result shapes
 What fields a step's result has, for the flow check: a tool's `data_note`
 (`{emails: [{email_id, date, sender}], matches}; body only with ...`) read
 as a shape, a task's `output_schema`, an inline script's return statements
-(a list, or a dict with fixed keys), and a loop's (a list). A shape is a dict of field name
+(a list, or a dict with fixed keys), and a loop's (a list). A tool
+whose note starts with `text` gives text: no fields at all. A shape is a dict of field name
 to the shape of a list's records (or None for a plain value); `None` as a
 whole means unknown, and a record written with `...` (any column of a
 table) is open: every field passes.
@@ -27,12 +28,17 @@ OPEN = "..."
 # A result that is a list: no fields at all (a loop's results, a script's list)
 LIST = "[]"
 LIST_SHAPE: Shape = {LIST: None}
+# A result that is text: a note starting with "text" (`text: the chunks in order`)
+TEXT = "text"
+TEXT_SHAPE: Shape = {TEXT: None}
 _NAME = re.compile(r"[A-Za-z_]\w*")
 
 
 def parse_note(note: str | None) -> Shape | None:
     """The shape of a data_note's leading `{...}`, or None."""
     text = (note or "").strip()
+    if text.lower().startswith("text") and not text[4:5].isalnum() and text[4:5] != "_":
+        return TEXT_SHAPE
     if not text.startswith("{"):
         return None
     end = _closing(text, 0)
@@ -171,4 +177,4 @@ def unknown_field(shape: Shape | None, name: str) -> bool:
 
 
 def fields_text(shape: Shape) -> str:
-    return ", ".join(name for name in shape if name not in (OPEN, LIST)) or "-"
+    return ", ".join(name for name in shape if name not in (OPEN, LIST, TEXT)) or "-"

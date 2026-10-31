@@ -1513,6 +1513,15 @@ task `vaf_review_flow` and the new version of *Build a flow*).
       book), and what does the review say? Compare with the example flow.
 - [ ] `vaf_flow_reviewer` and `vaf_review_flow` cannot be deleted in the
       UI; the reviewer's model can be changed (project copy).
+- [ ] The book case again (after `vaf examples update`): does the draft
+      take the path as an input (no search), read with
+      `knowledge_file_outline` (`max_chunks`) → loop over `windows` →
+      `knowledge_fetch_chunks`, and pass `{{ steps.read }}` itself? Does it
+      call `summarize_document` when the project has the pack *text*?
+      Does the run go through, and how full is the context per window?
+- [ ] An old draft with `steps.fetch_section.text` or
+      `knowledge_fetch_context_window` and `after: 40`: the check names the
+      first, the run the second (step error, not a short chapter).
 
 ## Worth writing down while testing
 

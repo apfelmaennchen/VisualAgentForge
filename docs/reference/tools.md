@@ -358,7 +358,7 @@ Searches the project's knowledge base (hybrid: meaning + keywords). Returns matc
 
 Reads the text around a search hit: the chunk (chunk_id from knowledge_search) with 'before' and 'after' chunks of the same document; 0 and 0 for the chunk alone. To read a whole section or a file part by part: knowledge_file_outline, then knowledge_fetch_chunks.
 
-**Read-only:** usable in watch triggers
+**Data in flows:** text: the chunks around the hit; pass it on as {{ steps.<id> }} · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -370,7 +370,7 @@ Reads the text around a search hit: the chunk (chunk_id from knowledge_search) w
 
 Returns the outline of an indexed knowledge file as JSON: total chunks and its sections (header, first_chunk, last_chunk, chunk_count). With max_chunks also 'windows': reading portions of at most that many chunks, each to read with one knowledge_fetch_chunks call.
 
-**Read-only:** usable in watch triggers
+**Data in flows:** {file_path, total_chunks, sections: [{header, first_chunk, last_chunk, chunk_count}], windows: [{title, headers, first_chunk, last_chunk, chunk_count}]}; windows only with max_chunks, a section larger than max_chunks split into parts · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -381,7 +381,7 @@ Returns the outline of an indexed knowledge file as JSON: total chunks and its s
 
 Reads a section or a reading window of a knowledge file: from first_chunk to last_chunk as knowledge_file_outline gives them, up to 50 chunks, in order, with their headings. For the text around a search hit use knowledge_fetch_context_window.
 
-**Read-only:** usable in watch triggers
+**Data in flows:** text: the chunks in order, each section under its heading; pass it on as {{ steps.<id> }} · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

@@ -140,6 +140,9 @@ def test_fetch_chunk_and_window(knowledge):
 
     window = run_tool(knowledge_fetch_context_window, knowledge, chunk_id=2, before=50, after=50)
     assert window.count("--- Chunk ID") == 3 and "[ANCHOR]" in window  # same document only
+    # In a flow a window beyond 10 would lose text unseen: an error naming the tool for a chapter
+    error = run_tool(knowledge_fetch_context_window, knowledge, chunk_id=2, before=0, after=40, json_output=True)
+    assert "at most 10 (here 0 and 40)" in error and "knowledge_fetch_chunks" in error
 
 
 def test_file_outline_and_its_paths(knowledge):

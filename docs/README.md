@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-31**
+- Knowledge tools in flows: `knowledge_file_outline` names its fields
+  (sections, windows), `knowledge_fetch_chunks` and
+  `knowledge_fetch_context_window` say they give text, so the check
+  reports `steps.read.text`; a context window beyond 10 chunks is an error
+  in a flow instead of a cut-off chapter. The skill `flow_authoring` says
+  how to read a document part by part (outline, windows, fetch_chunks).
 - *Build a flow* has an optional **design review** (experimental): a
   checkbox in the builder panel (start option `design_review`); the new
   built-in agent `vaf_flow_reviewer` answers the design checklist (✓ ⚠ ?

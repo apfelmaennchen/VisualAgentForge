@@ -770,3 +770,60 @@ def test_the_building_blocks_give_each_agents_context(project):
     (project.agents_dir / "leser.md").write_text(
         "---\nname: leser\nmodel: m\ntools: [analyze_tabular_file]\noptions:\n  num_ctx: 16384\n---\nHi\n")
     assert "- leser (1 tool(s); context 16,384 tokens)" in run_tool(flow_building_blocks, project)
+
+
+# The book summary of a real run (0 errors, but it did not run): the chapter's
+# text read as a field of text, and a window of up to 10 chunks for a chapter
+BOOK = '''---
+name: summarize_large_document
+inputs:
+  - name: file_path
+    type: text
+steps:
+  - id: outline
+    type: tool
+    tool: knowledge_file_outline
+    inputs:
+      file_path: "{{ inputs.file_path }}"
+  - id: chapter_loop
+    type: loop
+    over: "{{ steps.outline.sections }}"
+    item_var: section
+    steps:
+      - id: fetch_section
+        type: tool
+        tool: knowledge_fetch_context_window
+        inputs:
+          chunk_id: "{{ section.first_chunk }}"
+          before: 0
+          after: "{{ section.last_chunk - section.first_chunk }}"
+      - id: read
+        type: tool
+        tool: knowledge_fetch_chunks
+        inputs:
+          first_chunk: "{{ section.first_chunk }}"
+          last_chunk: "{{ section.last_chunk }}"
+      - id: merge
+        type: tool
+        tool: merge_texts
+        inputs:
+          parts: ["{{ steps.fetch_section.text }}", "{{ steps.read }}", "{{ section.titel }}"]
+---
+'''
+
+
+def test_the_text_of_a_knowledge_tool_has_no_fields(project):
+    messages = [(p.severity, p.message) for p in check_text(BOOK, project)]
+    assert ("error", "'steps.fetch_section.text': tool 'knowledge_fetch_context_window' gives text, without "
+            "fields; use '{{ steps.fetch_section }}' itself.") in messages
+    # The outline's sections are records: a wrong field of one is named
+    assert any("titel" in text and "header, first_chunk, last_chunk, chunk_count" in text for _, text in messages)
+    assert not any("steps.read" in text for _, text in messages)
+
+
+def test_the_building_blocks_say_a_knowledge_read_is_text(project):
+    from visual_agent_forge.backend.forge.tools.library.flow_tools import flow_building_blocks
+
+    text = run_tool(flow_building_blocks, project)
+    assert "knowledge_fetch_chunks(first_chunk*, last_chunk*)" in text and "-> text: the chunks in order" in text
+    assert "sections: [{header, first_chunk, last_chunk, chunk_count}]" in text

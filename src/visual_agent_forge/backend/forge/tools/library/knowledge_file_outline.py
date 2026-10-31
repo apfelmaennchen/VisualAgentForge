@@ -34,6 +34,9 @@ MAX_WINDOW = 50
         "(header, first_chunk, last_chunk, chunk_count). With max_chunks also 'windows': reading "
         "portions of at most that many chunks, each to read with one knowledge_fetch_chunks call."
     ),
+    data_note="{file_path, total_chunks, sections: [{header, first_chunk, last_chunk, chunk_count}], "
+              "windows: [{title, headers, first_chunk, last_chunk, chunk_count}]}; windows only with max_chunks, "
+              "a section larger than max_chunks split into parts",
     read_only=True,
 )
 def knowledge_file_outline(

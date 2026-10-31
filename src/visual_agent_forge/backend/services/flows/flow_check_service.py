@@ -615,7 +615,10 @@ class FlowChecker:
                 )
             elif attr:
                 shape = self._shape(target)
-                if shape == result_shapes.LIST_SHAPE:
+                if shape == result_shapes.TEXT_SHAPE:
+                    self._add("error", f"'steps.{step_id}.{attr}': tool '{target.tool}' gives text, without "
+                              f"fields; use '{{{{ steps.{step_id} }}}}' itself.", step, path, field_name)
+                elif shape == result_shapes.LIST_SHAPE:
                     # A loop's results, a script's list: no fields, the run fails there
                     what = "a list, one result per item" if target.type.value == "loop" else \
                         f"what function '{target.script}' returns: a list"
