@@ -195,6 +195,20 @@ asking) and a few questions to check them against. The questions are the
 list `DESIGN_CHECKLIST` in the flow's `result` script: change or add your
 own there.
 
+**Trial run:** with *Example inputs* (`name: value` lines such as
+`file: rechnungen.csv`; a field in the builder panel) the builder names
+the flow's inputs after them, and a draft without check errors runs on
+them. Really run: tools marked read-only (reading files, the knowledge
+base, the inbox) and the draft's Python scripts; loops on their first two
+items. Not run: agent steps (a sample in the shape of the task's
+`output_schema`, or a text), tools that change something (a sample of
+their data), review steps (the form's defaults) and decisions (the first
+option). What fails there (a column the file does not have, a script that
+trips over a record) is an error for the next correction round; a loop with
+nothing to go over is a hint. After a sample of unknown shape (a sub-flow)
+a failure is only a hint, since it may be the sample's. The check reads
+contracts, the trial meets the data.
+
 **Design review (experimental):** with the start option *Design review by
 a model* (a checkbox in the builder panel) the agent `vaf_flow_reviewer`
 answers these questions after the check, from the request, the outline and

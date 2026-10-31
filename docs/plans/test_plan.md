@@ -1537,6 +1537,17 @@ task `vaf_review_flow` and the new version of *Build a flow*).
       `{{ email.body }}` in a loop: the check names it before the start.
 - [ ] *Build a flow* on a mail or table request: does the builder take the
       new notes (text, only with, ranges) without a correction round?
+- [ ] Trial run (after `vaf examples update`): the reminders case with
+      *Example inputs* `file: rechnungen.csv`: are the flow's inputs named
+      `file`, does *Check 1* show trial problems (a wrong column, a script
+      error) and does the correction fix them from the real data?
+- [ ] The book case with `file_path: <the book in Knowledge>`: does the
+      trial read the outline and two windows, and catch `.text` or a
+      missing `windows`? How long does the check take with the trial?
+- [ ] Example inputs with a name the draft does not declare: a hint "not
+      started", no error.
+- [ ] A flow that sends or moves mail: nothing is sent or moved in the
+      trial (the tool call log shows only reading tools).
 
 ## Worth writing down while testing
 

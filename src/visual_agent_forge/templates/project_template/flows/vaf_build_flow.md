@@ -13,6 +13,12 @@ inputs:
     description: The complete file of a flow this one should change; empty for a new flow.
     required: false
     default: ""
+  - name: example_inputs
+    type: textarea
+    label: Example inputs for a trial run (optional)
+    description: "Values to try the flow on, as 'name: value' lines (file: rechnungen.csv). The builder names the flow's inputs after them, and a draft without errors runs on them: reading tools and its Python scripts for real (loops on their first two items), agents, sending and reviews as samples. What fails there goes into the next correction."
+    required: false
+    default: ""
   - name: design_review
     type: bool
     label: Design review by a model (experimental)
@@ -33,11 +39,13 @@ steps:
       request: "{{ inputs.request }}"
       current_flow: "{{ inputs.current_flow }}"
       building_blocks: "{{ steps.blocks }}"
+      example_inputs: "{{ inputs.example_inputs }}"
   - id: check_1
     type: tool
     tool: check_flow_draft
     inputs:
       flow_text: "{{ steps.draft }}"
+      example_inputs: "{{ inputs.example_inputs }}"
   # Each correction gets only the last draft and its problems, not the
   # rounds before: a small model then changes those places and keeps the rest
   - id: round_2
@@ -53,11 +61,13 @@ steps:
           draft: "{{ steps.check_1.answer }}"
           problems: "{{ steps.check_1.report }}"
           building_blocks: "{{ steps.blocks }}"
+          example_inputs: "{{ inputs.example_inputs }}"
       - id: check_2
         type: tool
         tool: check_flow_draft
         inputs:
           flow_text: "{{ steps.correction_1 }}"
+          example_inputs: "{{ inputs.example_inputs }}"
       - id: round_3
         type: condition
         condition: steps.check_2.errors > 0
@@ -71,16 +81,18 @@ steps:
               draft: "{{ steps.check_2.answer }}"
               problems: "{{ steps.check_2.report }}"
               building_blocks: "{{ steps.blocks }}"
+              example_inputs: "{{ inputs.example_inputs }}"
           - id: check_3
             type: tool
             tool: check_flow_draft
             inputs:
               flow_text: "{{ steps.correction_2 }}"
+              example_inputs: "{{ inputs.example_inputs }}"
   # Optional: a second model answers the design checklist; the facts it
   # judges (outline, files) come from the last check that ran
   - id: review
     type: condition
-    condition: inputs.design_review | default(false)
+    condition: inputs.design_review
     then:
       - id: review_input
         type: script
@@ -117,7 +129,7 @@ problems, which correction).
 |---|---|
 | `blocks` | `flow_building_blocks`: the project's agents, tasks, flows, and the tools with their arguments and data fields |
 | `draft` | `vaf_builder` writes the flow (and a new task or agent, if it needs one) |
-| `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file |
+| `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file; with *Example inputs* and no errors also a trial run on them |
 | `round_2` | With errors: a correction with only these problems, then the check again |
 | `round_3` | Still errors: a second correction and a last check |
 | `review` | Only with *Design review*: `vaf_flow_reviewer` answers the questions of `DESIGN_CHECKLIST` from the request, the outline and the files (task `vaf_review_flow`) |

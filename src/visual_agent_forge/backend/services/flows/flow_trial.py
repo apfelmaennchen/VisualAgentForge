@@ -1,0 +1,308 @@
+"""
+Visual Agent Forge - Trial run of a flow draft
+==============================================
+The flow check reads contracts; a trial run meets the data. Build a flow
+runs a draft that passed the check with example inputs, so what only shows
+at run time (a field the real data does not have, a script that trips over
+a record, a loop with nothing to go over) comes back as a problem and goes
+into the next correction round.
+
+What really runs: tools marked read_only (they read files, the knowledge
+base, the inbox) and the draft's inline Python scripts; conditions and
+loops (a loop only its first items). What does not: agent steps (no model
+time: their answer is a sample in the shape of the task's output_schema, or
+a text), tools that change something (a sample in the shape of their
+data_note), review steps (the form's defaults), decisions (the first
+option) and sub-flows.
+
+A sample whose shape is unknown stands in as a Placeholder; an error after
+one may be the placeholder's, so it is a warning there, never a round of
+corrections on a guess.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from typing import Any
+
+import yaml
+
+from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.flows import result_shapes
+from visual_agent_forge.backend.services.flows.step_handlers.base import BaseStepHandler, FlowExecutionContext
+from visual_agent_forge.backend.services.flows.step_handlers.loop_handler import LoopStepHandler
+from visual_agent_forge.backend.services.flows.step_handlers.script_handler import ScriptStepHandler
+from visual_agent_forge.backend.services.flows.step_handlers.tool_handler import ToolStepHandler
+from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunStatus
+from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep, StepType, validate_form_values
+
+LOOP_ITEMS = 2
+TIMEOUT_SECONDS = 120
+PREFIX = "Trial run with the example inputs: "
+
+
+class Placeholder(str):
+    """A sample of unknown shape: any field, item or comparison works (a
+    condition takes its else branch), so only the draft's own errors
+    stop the trial."""
+
+    def __getattr__(self, name: str) -> Placeholder:
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return Placeholder(f"{self}.{name}")
+
+    def __getitem__(self, key: Any) -> Placeholder:  # type: ignore[override]
+        return Placeholder(f"{self}[{key}]")
+
+    def __iter__(self):  # type: ignore[override]
+        return iter([Placeholder(f"{self}[0]")])
+
+    def __len__(self) -> int:
+        return 1
+
+    def __lt__(self, other: Any) -> bool:
+        return False
+
+    __gt__ = __le__ = __ge__ = __lt__
+    __hash__ = str.__hash__
+
+    def strip(self, *chars: Any) -> Placeholder:  # type: ignore[override]
+        # The input resolver strips results: stay a placeholder
+        return self
+
+    def __int__(self) -> int:
+        return 0
+
+    def __float__(self) -> float:
+        return 0.0
+
+
+def parse_inputs(text: str | dict[str, Any] | None) -> dict[str, Any]:
+    """Example inputs as the person writes them: YAML `name: value` lines."""
+    if isinstance(text, dict):
+        return {str(k): v for k, v in text.items()}
+    if not (text or "").strip():
+        return {}
+    data = yaml.safe_load(text)
+    if not isinstance(data, dict):
+        raise ValueError("Write the example inputs as 'name: value' lines.")
+    return {str(k): v for k, v in data.items()}
+
+
+def sample_of_schema(schema: Any, label: str) -> Any:
+    """A value in the shape of a JSON schema: numbers 0, booleans false,
+    one item per array, texts saying whose sample they are."""
+    kind = schema.get("type") if isinstance(schema, dict) else None
+    if kind == "object" and isinstance(schema.get("properties"), dict):
+        return {name: sample_of_schema(prop, f"{label}.{name}") for name, prop in schema["properties"].items()}
+    if kind == "array":
+        return [sample_of_schema(schema.get("items"), f"{label}[0]")]
+    if kind in ("number", "integer"):
+        return 0
+    if kind == "boolean":
+        return False
+    if isinstance(schema, dict) and schema.get("enum"):
+        return schema["enum"][0]
+    return f"({label})" if kind == "string" else Placeholder(f"({label})")
+
+
+def sample_of_shape(shape: result_shapes.Shape | None, label: str) -> Any:
+    """A value in the shape of a data_note; None when it is unknown."""
+    if shape is None:
+        return None
+    if shape == result_shapes.TEXT_SHAPE:
+        return f"({label})"
+    if shape == result_shapes.LIST_SHAPE:
+        return [Placeholder(f"({label}[0])")]
+    sample: dict[str, Any] = {}
+    for name, items in shape.items():
+        if name == result_shapes.OPEN or name.startswith("?"):
+            continue
+        sample[name] = [sample_of_shape(items, f"{label}.{name}[0]")] if isinstance(items, dict) \
+            else Placeholder(f"({label}.{name})")
+    return sample
+
+
+class _Trial:
+    """What the trial's handlers share: the drafted tasks, and the steps a
+    sample of unknown shape stood in for."""
+
+    def __init__(self, tasks: dict[str, Any], project: ProjectContext) -> None:
+        self.tasks, self.project = tasks, project
+        self.guessed: list[str] = []
+        self.empty_loops: list[str] = []
+
+    def task(self, task_id: str | None) -> Any:
+        from visual_agent_forge.backend.core import task_loader
+
+        if task_id in self.tasks:
+            return self.tasks[task_id]
+        try:
+            return task_loader.load_from_file(task_loader.task_file(self.project.tasks_dir, task_id or ""))
+        except Exception:
+            return None
+
+    def guess(self, step: FlowStep, value: Any) -> Any:
+        if value is None:
+            self.guessed.append(step.id)
+            return Placeholder(f"(result of step '{step.id}')")
+        return value
+
+
+class _Sample(BaseStepHandler):
+    def __init__(self, trial: _Trial) -> None:
+        self.trial = trial
+
+    async def execute(self, step: FlowStep, step_index: int, context: FlowExecutionContext,
+                      resolved_inputs: dict[str, Any]) -> Any:
+        return self.trial.guess(step, self.sample(step))
+
+    def sample(self, step: FlowStep) -> Any:
+        label = f"sample of step '{step.id}'"
+        if step.type is StepType.AGENT:
+            task = self.trial.task(step.task_id)
+            schema = getattr(task, "output_schema", None)
+            if isinstance(schema, dict) and schema.get("type") == "object":
+                return sample_of_schema(schema, label)
+            return f"(answer of agent step '{step.id}')"
+        if step.type is StepType.HITL:
+            return {f.name: _form_sample(f) for f in step.form or []}
+        if step.type is StepType.DECISION:
+            return {name: _decision_sample(q) for name, q in (step.questions or {}).items()}
+        return None  # a sub-flow: unknown
+
+
+class _Tool(_Sample):
+    """Read-only tools run; the others give a sample of their data_note."""
+
+    def __init__(self, trial: _Trial) -> None:
+        super().__init__(trial)
+        self.real = ToolStepHandler()
+
+    async def execute(self, step: FlowStep, step_index: int, context: FlowExecutionContext,
+                      resolved_inputs: dict[str, Any]) -> Any:
+        from visual_agent_forge.backend.forge.tools import get_all_tools_map
+
+        tool = get_all_tools_map().get(step.tool or "")
+        if tool is not None and getattr(tool, "read_only", False):
+            return await self.real.execute(step, step_index, context, resolved_inputs)
+        shape = result_shapes.tool_shape(tool, step.inputs or {})
+        return self.trial.guess(step, sample_of_shape(shape, f"what '{step.tool}' would give"))
+
+
+class _Script(_Sample):
+    """The draft's inline Python runs; a command or a file in scripts/ does not."""
+
+    def __init__(self, trial: _Trial) -> None:
+        super().__init__(trial)
+        self.real = ScriptStepHandler()
+
+    async def execute(self, step: FlowStep, step_index: int, context: FlowExecutionContext,
+                      resolved_inputs: dict[str, Any]) -> Any:
+        if (step.script or "") in (context.flow_config.inline_scripts or {}):
+            return await self.real.execute(step, step_index, context, resolved_inputs)
+        return self.trial.guess(step, None)
+
+
+class _Loop(LoopStepHandler):
+    """Only the first items: the trial is about the shape of the data."""
+
+    def __init__(self, trial: _Trial, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.trial = trial
+
+    def _resolve_items(self, step: FlowStep, context: FlowExecutionContext,
+                       resolved_inputs: dict[str, Any]) -> list[Any]:
+        items = super()._resolve_items(step, context, resolved_inputs)
+        if not items:
+            self.trial.empty_loops.append(context.path_for(step.id))
+        return items[:LOOP_ITEMS]
+
+
+def _form_sample(field: Any) -> Any:
+    if field.default is not None:
+        return field.default
+    if field.options:
+        return field.options[0]
+    return {"bool": False, "number": 0, "list": []}.get(field.type, f"(answer to '{field.name}')")
+
+
+def _decision_sample(question: Any) -> dict[str, Any]:
+    criteria = question.criteria or []
+    options = list(criteria) if criteria else ["(option)"]
+    if question.type == "yes_no":
+        return {"yes": True, "probability": 1.0, "confidence": 1.0}
+    if question.type == "score":
+        return {"score": 0, "level": options[0], "confidence": 1.0, "probabilities": {options[0]: 1.0}}
+    return {"choice": options[0], "probability": 1.0, "confidence": 1.0, "probabilities": {options[0]: 1.0}}
+
+
+async def try_draft(config: FlowConfig, project: ProjectContext, session_id: str,
+                    example_inputs: str | dict[str, Any],
+                    tasks: dict[str, Any]) -> list[FlowProblem]:
+    """Runs the draft with the example inputs; its failures as problems."""
+    from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
+
+    try:
+        given = parse_inputs(example_inputs)
+        declared = {f.name for f in config.inputs or []}
+        inputs = validate_form_values(config.inputs or [], {k: v for k, v in given.items() if k in declared},
+                                      use_defaults=True)
+    except Exception as exc:
+        return [FlowProblem(severity="warning", message=f"{PREFIX}not started: {exc} (example inputs: "
+                            f"{', '.join(sorted(parse_inputs_safe(example_inputs))) or '-'})", field="inputs")]
+
+    trial = _Trial(tasks, project)
+    executor = FlowExecutorService()
+    sample = _Sample(trial)
+    for kind in (StepType.AGENT, StepType.HITL, StepType.DECISION, StepType.FLOW):
+        executor.register_custom_handler(kind, sample)
+    executor.register_custom_handler(StepType.TOOL, _Tool(trial))
+    executor.register_custom_handler(StepType.SCRIPT, _Script(trial))
+    executor.register_custom_handler(StepType.LOOP, _Loop(
+        trial, dispatcher=executor.dispatcher, input_resolver=executor.input_resolver))
+    run = FlowRunState(execution_id=f"trial-{uuid.uuid4().hex[:8]}", flow_id=config.id,
+                       session_id=session_id, inputs=inputs)
+    try:
+        await asyncio.wait_for(executor.execute(run, config, project), TIMEOUT_SECONDS)
+    except asyncio.TimeoutError:
+        return [FlowProblem(severity="warning", message=f"{PREFIX}stopped after {TIMEOUT_SECONDS} s; "
+                            "the steps up to there ran without errors.")]
+    except Exception as exc:  # defensive: the check must not fail with the trial
+        logger.warning(f"Trial run of '{config.id}' crashed: {exc}", exc_info=True)
+        return [FlowProblem(severity="warning", message=f"{PREFIX}could not run: {exc}")]
+    return _problems(run, trial)
+
+
+def parse_inputs_safe(text: str | dict[str, Any]) -> dict[str, Any]:
+    try:
+        return parse_inputs(text)
+    except Exception:
+        return {}
+
+
+def _problems(run: FlowRunState, trial: _Trial) -> list[FlowProblem]:
+    # An error after a sample of unknown shape may be the sample's
+    severity = "warning" if trial.guessed else "error"
+    guessed = (f" Samples stood in for {', '.join(repr(s) for s in trial.guessed)} (not run in a trial): "
+               "if the error comes from them, a real run will tell.") if trial.guessed else ""
+    problems = []
+    for state in run.steps.values():
+        if state.status is StepRunStatus.FAILED and state.error and not _has_failed_child(run, state.path):
+            problems.append(FlowProblem(
+                severity=severity, step_id=state.step_id,
+                message=f"{PREFIX}step '{state.path}' failed: {state.error.splitlines()[0][:400]}{guessed}"))
+    for path in trial.empty_loops:
+        problems.append(FlowProblem(
+            severity="warning", step_id=path.split("[")[0].split(".")[-1],
+            message=f"{PREFIX}loop '{path}' had nothing to go over, so its steps were not tried: is that "
+                    "right for these inputs, or does it go over the wrong list?"))
+    return problems
+
+
+def _has_failed_child(run: FlowRunState, path: str) -> bool:
+    """A loop or condition fails with its step: name the innermost one."""
+    return any(other.path != path and other.path.startswith(path) and other.status is StepRunStatus.FAILED
+               for other in run.steps.values())

@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-31**
+- *Build a flow* has a **trial run**: with example inputs (a field in the
+  builder panel) a draft without check errors runs on them, reading tools
+  and its Python scripts for real, agents, sending and reviews as samples;
+  what fails goes into the next correction. `check_flow_draft` takes them
+  as `example_inputs`.
 - Every tool for flows says what it gives (*text: …* or its fields; a
   test keeps it so), fields that need an argument say which (the check
   reports `email.body` without `include_body: true`), and tables are no

@@ -212,6 +212,11 @@ def check_flow_draft(
     new_tasks: Annotated[str, Field(
         description="Ids of further new tasks your answer brings, comma-separated; they count as existing"
     )] = "",
+    example_inputs: Annotated[str | dict[str, Any] | None, Field(
+        description="Values for the flow's inputs as 'name: value' lines: a flow without errors then runs on "
+                    "them as a trial (reading tools and its Python scripts; agents, sending and reviews as "
+                    "samples), and what fails there counts as an error"
+    )] = None,
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
     from visual_agent_forge.backend.services.flows.flow_check_service import (
@@ -233,6 +238,8 @@ def check_flow_draft(
         task_files = draft_parts(task_text).tasks or [task_text.strip()]
     tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}
     problems = repaired + check_text(flow, _project, "draft", tasks, task_files, parts.agents)
+    if example_inputs and not any(p.severity == "error" for p in problems):
+        problems += _trial(flow, _project, _session_id, example_inputs, task_files)
     report = problems_text(problems)
     errors = sum(p.severity == "error" for p in problems)
     if _json_output:
@@ -249,6 +256,26 @@ def check_flow_draft(
     if last and errors > last[1]:
         return f"{report}\n\n{WORSE.format(before=last[1], now=errors)}"
     return report
+
+
+def _trial(flow: str, project: ProjectContext, session_id: str, example_inputs: str | dict[str, Any],
+           task_files: list[str]) -> list:
+    """The draft run on the example inputs (see flow_trial). The tool runs
+    in a worker thread, so the trial gets an event loop of its own."""
+    from visual_agent_forge.backend.core import task_loader
+    from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
+    from visual_agent_forge.backend.services.flows.flow_trial import try_draft
+    from visual_agent_forge.schemas.files import definition_slug
+
+    tasks: dict[str, Any] = {}
+    for text in task_files:
+        try:
+            task = task_loader.load_from_text(text, "task")
+            tasks[task.name] = tasks[definition_slug(task.name)] = task
+        except Exception:
+            continue  # the check reported it
+    config = FlowLoaderService().load_flow_from_text(flow, "draft")
+    return asyncio.run(try_draft(config, project, session_id, example_inputs, tasks))
 
 
 def _default(value: Any) -> str:

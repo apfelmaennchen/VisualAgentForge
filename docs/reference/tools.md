@@ -643,6 +643,7 @@ Checks a flow file you drafted, as the Flows editor would, before you give it to
 | `flow_text` | text | yes |  | The complete flow file, or a whole answer with the flow (and a new task) in code blocks |
 | `task_text` | text |  | `` | The complete new task file your answer brings along (frontmatter and prompt), if any |
 | `new_tasks` | text |  | `` | Ids of further new tasks your answer brings, comma-separated; they count as existing |
+| `example_inputs` | text or object |  |  | Values for the flow's inputs as 'name: value' lines: a flow without errors then runs on them as a trial (reading tools and its Python scripts; agents, sending and reviews as samples), and what fails there counts as an error |
 
 ### `flow_building_blocks`
 

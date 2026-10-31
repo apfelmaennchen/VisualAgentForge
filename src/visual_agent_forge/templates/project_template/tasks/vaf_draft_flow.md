@@ -5,6 +5,7 @@ input_variables:
   - request
   - current_flow
   - building_blocks
+  - example_inputs
 output_format: text
 ---
 {% if current_flow %}Change this flow of Visual Agent Forge as described below. Keep everything the description does not ask to change.
@@ -17,6 +18,13 @@ output_format: text
 <request>
 {{ request }}
 </request>
+{% if example_inputs %}
+The person will try the flow on these values; declare its inputs with exactly these names:
+
+<example_inputs>
+{{ example_inputs }}
+</example_inputs>
+{% endif %}
 
 What this project has; use only these agents, tasks, flows and tools, with exactly these argument and field names (a new task or agent you write yourself):
 

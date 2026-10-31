@@ -53,6 +53,7 @@ class BuilderPanel:
         self.last_runs = last_runs
         self.execution_id: str | None = last_runs.get(flow_id)
         self.request: ui.textarea | None = None
+        self.example_inputs: ui.textarea | None = None
         self.design_review: ui.checkbox | None = None
         self.body: ui.column | None = None
         # The poll timer lives outside `body`, which every refresh clears
@@ -81,6 +82,13 @@ class BuilderPanel:
                 label="What should the flow do? Or what should change?",
                 placeholder="The work step by step if you know it; a few lines of example data help.",
             ).props("outlined dense autogrow").classes("w-full text-sm")
+            self.example_inputs = ui.textarea(
+                label="Example inputs for a trial run (optional)",
+                placeholder="file: rechnungen.csv",
+            ).props("outlined dense autogrow").classes("w-full text-sm font-mono")
+            self.example_inputs.tooltip("name: value lines. The flow's inputs get these names, and a draft without "
+                                        "errors runs on them: reading tools and its Python scripts for real, "
+                                        "agents, sending and reviews as samples")
             self.design_review = ui.checkbox("Design review by a model (experimental)").props("dense").classes(
                 "text-xs text-slate-600")
             self.design_review.tooltip("vaf_flow_reviewer answers the design checklist after the check: a second "
@@ -109,6 +117,7 @@ class BuilderPanel:
             ui.notify("Describe the flow first.", color="warning")
             return
         inputs = {"request": text, "current_flow": self.current_flow() or "",
+                  "example_inputs": (self.example_inputs.value or "") if self.example_inputs else "",
                   "design_review": bool(self.design_review and self.design_review.value)}
         response, err, _ = await self.api_client.flows.run(BUILD_FLOW, FlowRunRequest(inputs=inputs))
         if err or response is None:

@@ -1223,7 +1223,7 @@ def test_build_a_flow_corrects_its_draft_until_the_check_passes(project, answers
     executor, agent = FlowExecutorService(), BuilderAgent(answers)
     executor.register_custom_handler(StepType.AGENT, agent)
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
-                       inputs={"request": "Split a text and sort each part", "current_flow": ""})
+                       inputs=start_inputs(flow, {"request": "Split a text and sort each part"}))
 
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
@@ -1264,7 +1264,7 @@ def test_build_a_flow_brings_a_new_agent_along(project):
     executor = FlowExecutorService()
     executor.register_custom_handler(StepType.AGENT, AgentWritingBuilder())
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
-                       inputs={"request": "Split a text and sort each part", "current_flow": ""})
+                       inputs=start_inputs(flow, {"request": "Split a text and sort each part"}))
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
     assert run.results["check_1"]["errors"] == 0  # the new agent counts: no correction
@@ -1277,7 +1277,7 @@ def test_build_a_flow_ends_with_the_design_checklist(project):
     executor = FlowExecutorService()
     executor.register_custom_handler(StepType.AGENT, AgentWritingBuilder())
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
-                       inputs={"request": "Split a text and sort each part", "current_flow": ""})
+                       inputs=start_inputs(flow, {"request": "Split a text and sort each part"}))
     asyncio.run(executor.execute(run, flow, project))
     review = run.results["result"].split("**Before you save: the design**")[1]
     # The steps as facts: what runs on a model and with how many tools
@@ -1309,8 +1309,8 @@ def test_build_a_flow_with_the_design_review_as_an_option(project, on):
     executor, agent = FlowExecutorService(), ReviewingBuilder()
     executor.register_custom_handler(StepType.AGENT, agent)
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
-                       inputs={"request": "Split a text and sort each part", "current_flow": "",
-                               "design_review": on})
+                       inputs=start_inputs(flow, {"request": "Split a text and sort each part",
+                                                 "design_review": on}))
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
     review = run.results["result"].split("**Before you save: the design**")[1]
@@ -1326,3 +1326,32 @@ def test_build_a_flow_with_the_design_review_as_an_option(project, on):
     assert "- A model only where judgment is needed" in review and "  ✓ *Splitting is a tool step.*" in review
     assert "  ⚠ *`sort` runs per part; the request says per text.*" in review
     assert "broken" not in review
+
+
+def test_build_a_flow_tries_the_draft_on_example_inputs(project):
+    """The builder names the inputs after the example, and the check runs
+    the draft on it: a script that trips over the real data is a problem
+    for the correction, which gets the example too."""
+    script = ("\n```python\ndef first(parts):\n    return parts[0]['missing']\n```\n")
+
+    class TrippingBuilder(BuilderAgent):
+        async def execute(self, step, step_index, context, resolved_inputs):
+            self.calls.append((step.task_id, resolved_inputs))
+            flow = BUILT_FLOW.format(tool="split_text").replace(
+                "  - id: sort\n", "  - id: pick\n    type: script\n    script: first\n    inputs:\n"
+                "      parts: \"{{ steps.parts.parts }}\"\n  - id: sort\n").replace("---\n", "", 1)
+            flow = "---\n" + flow.rstrip().removesuffix("---") + "---\n" + script
+            return (f"````markdown\n{flow}````\n\n```markdown\n{BUILT_TASK.format(description='Sorts')}```\n")
+
+    flow = load(project, "vaf_build_flow")
+    executor, agent = FlowExecutorService(), TrippingBuilder([])
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=start_inputs(flow, {
+        "request": "Split a text and sort each part", "example_inputs": "text: One. Two."}))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert agent.calls[0][1]["example_inputs"] == "text: One. Two."
+    check = run.results["check_1"]
+    assert check["errors"] == 1 and "Trial run with the example inputs: step 'pick' failed" in check["report"]
+    task, sent = agent.calls[1]
+    assert task == "vaf_correct_flow" and "missing" in sent["problems"] and sent["example_inputs"]

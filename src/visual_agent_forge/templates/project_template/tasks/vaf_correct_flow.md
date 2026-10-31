@@ -6,6 +6,7 @@ input_variables:
   - draft
   - problems
   - building_blocks
+  - example_inputs
 output_format: text
 ---
 You wrote this flow for the request below. The flow check finds problems in it.
@@ -13,6 +14,13 @@ You wrote this flow for the request below. The flow check finds problems in it.
 <request>
 {{ request }}
 </request>
+{% if example_inputs %}
+The person will try the flow on these values; declare its inputs with exactly these names:
+
+<example_inputs>
+{{ example_inputs }}
+</example_inputs>
+{% endif %}
 
 <draft>
 {{ draft }}
@@ -28,6 +36,6 @@ What this project has (agents, tasks, flows, tools with their argument and field
 {{ building_blocks }}
 </building_blocks>
 
-Fix these problems by changing only the places they name; copy everything else unchanged. A name the check does not know: take the one it suggests or one it lists. A task or agent file that does not load: put values with ": " in quotes.
+Fix these problems by changing only the places they name; copy everything else unchanged. A name the check does not know: take the one it suggests or one it lists. A task or agent file that does not load: put values with ": " in quotes. A problem of the trial run comes from the real data of the example inputs: fit the flow to that data (its fields, columns, lists).
 
 Answer with the complete flow file in one code block, and each new task or agent file of your draft again in a code block of its own. Do not call check_flow_draft or flow_building_blocks: the next step checks your correction.
