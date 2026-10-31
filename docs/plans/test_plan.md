@@ -1492,6 +1492,9 @@ review names sentences that still have another grade than the target
 Real Ollama; `vaf examples update` first in an existing project (the new
 task `vaf_review_flow` and the new version of *Build a flow*).
 
+- [ ] A project whose *Build a flow* is older (no `design_review` input,
+      before `vaf examples update`): the panel shows a hint instead of the
+      checkbox, *Build* starts as before.
 - [ ] Builder panel: *Design review by a model* off: the run as before, no
       *Design review* line. On: the lines *Facts for the review* and
       *Design review*, and in the result ✓/⚠/? with a sentence under the
