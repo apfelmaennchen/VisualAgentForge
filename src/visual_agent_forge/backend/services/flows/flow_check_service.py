@@ -548,6 +548,14 @@ class FlowChecker:
                 if info.is_required() and name not in mapped:
                     self._add("error", f"Tool '{step.tool}' requires argument '{name}', but it is not mapped.",
                               step, path, f"inputs.{name}")
+            for name, info in fields.items():
+                value = (step.inputs or {}).get(name)
+                # An argument that selects numbers ('rows: 0-20') read as a count:
+                # 'rows: 100' meant as "up to 100 rows" selects row 100 alone
+                if "not a count" in (info.description or "") and _plain_number(value):
+                    self._add("error", f"'{name}: {value}' on tool '{step.tool}' selects number {value} alone: "
+                              f"{info.description}. Leave '{name}' out, or write a range such as '0-99'.",
+                              step, path, f"inputs.{name}")
             for name in sorted(mapped - set(fields)):
                 self._add("error", f"Tool '{step.tool}' has no argument '{name}' "
                           f"(arguments: {', '.join(fields) or '-'}).{_hint(name, list(fields), show_all=False)}",
@@ -728,6 +736,12 @@ _RESULT_OF = {"hitl": "form", "decision": "questions"}
 
 
 MAX_LISTED = 12
+
+
+def _plain_number(value: Any) -> bool:
+    """A literal number (100 or '100'), not a range or a reference."""
+    return (isinstance(value, int) and not isinstance(value, bool)) or (
+        isinstance(value, str) and value.strip().isdigit())
 
 
 def _hint(name: str | None, known: list[str], show_all: bool = True, what: str = "Known") -> str:

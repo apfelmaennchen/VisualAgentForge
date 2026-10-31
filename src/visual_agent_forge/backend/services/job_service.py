@@ -310,6 +310,7 @@ class AgentJobRun:
             if hasattr(telemetry, "options"):
                 telemetry.options = self.options
             self.sequencer.set_telemetry(telemetry)
+            self.ctx.telemetry = telemetry
         complete_turn_history(
             db=self.db, turn_id=self.turn_id, final_steps=final_steps, telemetry=telemetry,
             message_id=self.message_id,

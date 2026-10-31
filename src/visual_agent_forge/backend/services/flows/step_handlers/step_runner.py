@@ -88,6 +88,7 @@ async def run_step(
     state.session_id = context.session_id
     state.inputs = None
     state.result = None
+    state.telemetry = None
     state.error = None
     state.request = None
     state.started_at = utc_now()

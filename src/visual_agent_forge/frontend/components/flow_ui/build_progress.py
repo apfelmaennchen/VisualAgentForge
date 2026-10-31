@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from visual_agent_forge.frontend.components.flow_ui import step_telemetry
 from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunStatus
 
 BUILD_FLOW = "vaf_build_flow"
@@ -44,6 +45,8 @@ def progress(run: FlowRunState) -> list[ProgressLine]:
             details.append(f"{state.duration:.0f} s")
         if state.step_type == "agent" and state.model:
             details.append(state.model)
+        if step_telemetry.short(state.telemetry):
+            details.append(step_telemetry.short(state.telemetry))
         result = state.result if isinstance(state.result, dict) else {}
         if state.step_id.startswith("check") and "errors" in result:
             details.append("no errors" if not result["errors"] else f"{result['errors']} error(s)")

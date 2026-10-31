@@ -34,6 +34,13 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-10-31**
+- Agent steps in a flow show what they cost: the card's header how full
+  the context got (`ctx 22 % of 32,768`, ⚠ from 85 %), opened the tokens,
+  model calls and where the time went; *Build a flow* shows it per round.
+- The flow check flags `rows: 100` on `analyze_tabular_file`: `rows` picks
+  row numbers (`0-99`), a single number reads that one row.
+
 **2026-10-30**
 - *Build a flow* is protected: the builder panel beside it makes a new flow
   (its result went into *Build a flow* itself before, and one *Save* lost

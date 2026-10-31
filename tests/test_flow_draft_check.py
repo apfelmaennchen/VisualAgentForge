@@ -744,3 +744,21 @@ def finalize(text):
     assert problem.message == (
         "output: 'result' is not a top-level step (final_result). 'result' is a field of the result of step "
         "'final_result': write output: \"{{ steps.final_result.result }}\" (or output: final_result).")
+
+
+# The user's reminders run: 'rows: 100' meant "up to 100 rows" and read row 100
+# alone, an empty table; the check says so before the run
+@pytest.mark.parametrize("rows", ["100", "'100'"])
+def test_a_count_for_rows_is_an_error_before_the_run(project, rows):
+    flow = (f"---\nname: r\nsteps:\n  - id: read\n    type: tool\n    tool: analyze_tabular_file\n"
+            f"    inputs:\n      file_path: rechnungen.csv\n      rows: {rows}\n---\n")
+    problems = [p for p in check_text(flow, project) if p.severity == "error"]
+    assert len(problems) == 1 and problems[0].step_id == "read"
+    assert "'rows: 100' on tool 'analyze_tabular_file' selects number 100 alone" in problems[0].message
+    assert "not a count" in problems[0].message and "'0-99'" in problems[0].message
+
+
+def test_a_range_for_rows_passes(project):
+    flow = ("---\nname: r\nsteps:\n  - id: read\n    type: tool\n    tool: analyze_tabular_file\n"
+            "    inputs:\n      file_path: rechnungen.csv\n      rows: 0-99\n---\n")
+    assert [p for p in check_text(flow, project) if p.severity == "error"] == []

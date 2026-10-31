@@ -20,6 +20,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.flow_ui import step_telemetry
 from visual_agent_forge.frontend.components.flow_ui.readable import readable
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.approval_card import Decider
@@ -311,6 +312,8 @@ class StepCard:
             parts.append(f"→ {state.inputs['branch']}")
         if state.duration is not None:
             parts.append(f"{state.duration:.1f}s")
+        if step_telemetry.short(state.telemetry):
+            parts.append(step_telemetry.short(state.telemetry))
         if state.attempt > 1:
             parts.append(f"attempt {state.attempt}")
         return " · ".join(parts)
@@ -334,6 +337,11 @@ class StepCard:
             if state.status.value == "completed" and self.step_type not in ("loop", "condition"):
                 label = "Answer" if self.step_type == "hitl" else "Result"
                 render_value(label, state.result, tone="emerald")
+            telemetry = step_telemetry.lines(state.telemetry)
+            if telemetry:
+                with ui.column().classes("w-full gap-0 bg-slate-50 border border-slate-200 rounded-md px-2 py-1"):
+                    for line in telemetry:
+                        ui.label(line).classes("text-[11px] text-slate-600")
             if state.job_id and self.step_type == "agent":
                 ui.label(f"job {state.job_id} · session {state.session_id}").classes(
                     "text-[10px] font-mono text-slate-400"

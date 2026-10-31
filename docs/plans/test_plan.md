@@ -1463,6 +1463,22 @@ review names sentences that still have another grade than the target
 - [ ] A new VAF home (first start): Rufus opens; a project without him
       opens the Workbench; later the view used last.
 
+## 39. Step telemetry in flows; rows as a count (2026-10-31; not tested yet)
+
+- [ ] Run a flow with an agent step (real Ollama): the card's header shows
+      model · seconds · `ctx N % of <num_ctx>`; opened, the lines for
+      context, tokens in/out, model calls and time. An agent without
+      `num_ctx` shows tokens instead of a share.
+- [ ] A step with much data (a big CSV into one agent, a small `num_ctx`):
+      ⚠ and the hint to split the step; does the share match what the
+      chat's telemetry says for the same job (open its session)?
+- [ ] Retry a step: the card shows the new attempt's numbers, not the old.
+- [ ] *Build a flow*: the Draft and Correction rounds show `ctx …` beside
+      the model.
+- [ ] A flow with `rows: 100` on `analyze_tabular_file`: the editor's
+      check shows the error before the start; *Build a flow* corrects it
+      in its next round (or the draft leaves `rows` out from the start).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

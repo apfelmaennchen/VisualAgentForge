@@ -51,6 +51,8 @@ class JobContext:
     # A sub-agent: runs in its caller's job slot, since the caller only waits
     # for it (see job_slots)
     nested: bool = False
+    # The turn's telemetry once the job completed: a flow step keeps a summary
+    telemetry: Any = None
 
 
 def render_task_prompt(task_config: TaskConfig, inputs: dict[str, Any]) -> str:

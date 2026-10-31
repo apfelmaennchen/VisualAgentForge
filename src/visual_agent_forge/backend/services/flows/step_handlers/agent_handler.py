@@ -12,7 +12,31 @@ from visual_agent_forge.backend.services.flows.step_handlers.base import (
     FlowExecutionContext,
 )
 from visual_agent_forge.backend.services.job_service import run_agent_worker
+from visual_agent_forge.schemas.flow_runs import StepTelemetry
 from visual_agent_forge.schemas.flows import FlowConfig, FlowStep
+
+
+def step_telemetry(telemetry: Any) -> StepTelemetry | None:
+    """A turn's telemetry in short, for the step's card: the fullest context
+    (each model call sees the whole conversation so far, so the largest one
+    decides whether the step fits), tokens and where the time went."""
+    phases = getattr(telemetry, "phases", None)
+    if telemetry is None or phases is None:
+        return None
+    calls = [p for p in phases if str(getattr(p.phase_type, "value", p.phase_type)) != "tool_execution"]
+    tools = [p for p in phases if p not in calls]
+    return StepTelemetry(
+        model=getattr(telemetry, "model", None),
+        num_ctx=int(getattr(telemetry, "context_limit", 0) or 0),
+        context_tokens=max((p.prompt_tokens + p.eval_tokens for p in calls), default=0),
+        tokens_in=sum(p.prompt_tokens for p in calls),
+        tokens_out=sum(p.eval_tokens for p in calls),
+        model_calls=len(calls),
+        model_seconds=round(sum(p.wall_duration for p in calls), 2),
+        tool_seconds=round(sum(p.wall_duration for p in tools), 2),
+        load_seconds=round(sum(p.gpu_load_sec for p in calls), 2),
+        cut_off=any(p.done_reason == "length" for p in calls),
+    )
 
 
 def uses_session_history(step: FlowStep, flow: FlowConfig) -> bool:
@@ -63,4 +87,6 @@ class AgentStepHandler(BaseStepHandler):
             f"Executing flow step '{context.path_for(step.id)}' "
             f"(flow: {job_ctx.flow_id}, run: {job_ctx.flow_exec_id}, job: {job_id})"
         )
-        return await run_agent_worker(job_ctx)
+        result = await run_agent_worker(job_ctx)
+        context.step_state(step).telemetry = step_telemetry(job_ctx.telemetry)
+        return result

@@ -327,7 +327,9 @@ the same every time, no tokens. The inputs are the tool's arguments.
   in the tool call log.
 - **Result:** in a flow, tools that offer data return data instead of the
   text a model reads: `imap_read_emails` gives `{emails: [...], matches}`,
-  `analyze_tabular_file` `{rows: [...]}` (up to 100 rows), `websearch`
+  `analyze_tabular_file` `{rows: [...]}` (up to 100 rows; its `rows`
+  argument picks row numbers such as `0-99`, so `rows: 100` reads row 100
+  alone, and the check says so), `websearch`
   `{results: [...]}`, `render_typst`, `download_file` and
   `imap_download_attachments` `{files: [...]}`, `imap_list_folders`
   `{folders: [...]}`, `search_tabular_file_rows` `{rows: [...], matches}`,
@@ -710,6 +712,13 @@ mail. The consistency check reports an `output` that names an unknown step.
   a later loop.
 - **Pause / step mode:** pause after the current step, or after every step.
 - **Restart from a step:** earlier results are kept, later steps run again.
+- **What an agent step cost:** its card's header shows the model, the
+  seconds and how full the context got (`ctx 22 % of 32,768`, with ⚠ from
+  85 %); opened, it shows the tokens in and out, the model calls and where
+  the time went (model, tools, loading the model). A flow is there to give a
+  local model one piece of work at a time: a step near its `num_ctx` does
+  too much at once, so split it, give it less data (a script before it),
+  fewer tools, or more `num_ctx`. *Build a flow* shows the same per round.
 - **Consistency check:** runs before every start and in the editor; errors
   block the start (you can start anyway).
 - **Approvals:** a tool that needs approval (sending mail, …) shows an

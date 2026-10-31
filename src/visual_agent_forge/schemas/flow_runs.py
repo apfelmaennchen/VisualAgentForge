@@ -66,6 +66,27 @@ class StepRunStatus(str, Enum):
 # ---------------------------------------------------------------------------
 
 
+class StepTelemetry(BaseModel):
+    """What an agent step cost, in short: the point of a flow is to give a
+    local model one piece of work at a time, so its card shows how full the
+    context got and where the time went (the chat shows the same per turn)."""
+
+    model: str | None = None
+    num_ctx: int = Field(default=0, description="The agent's num_ctx; 0: Ollama's default (VAF does not know it)")
+    context_tokens: int = Field(default=0, description="Fullest context of any model call (prompt + answer)")
+    tokens_in: int = Field(default=0, description="Prompt tokens of all model calls together")
+    tokens_out: int = Field(default=0, description="Generated tokens of all model calls together")
+    model_calls: int = 0
+    model_seconds: float = 0.0
+    tool_seconds: float = 0.0
+    load_seconds: float = Field(default=0.0, description="Loading the model into memory (a cold start)")
+    cut_off: bool = Field(default=False, description="A model call stopped at its length limit")
+
+    @property
+    def context_share(self) -> float | None:
+        return self.context_tokens / self.num_ctx if self.num_ctx else None
+
+
 class StepRunState(BaseModel):
     """Execution state of one step (or one loop-iteration sub-step)."""
 
@@ -84,6 +105,9 @@ class StepRunState(BaseModel):
     )
     model: str | None = Field(
         default=None, description="Agent steps: model of the agent (cloud models end in '-cloud')"
+    )
+    telemetry: StepTelemetry | None = Field(
+        default=None, description="Agent steps: tokens, context and time of the last attempt"
     )
     inputs: dict[str, Any] | None = Field(
         default=None, description="Resolved inputs of the last attempt"
