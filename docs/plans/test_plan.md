@@ -1487,6 +1487,33 @@ review names sentences that still have another grade than the target
       step; the building blocks (step *Building blocks*, result) show each
       agent's context.
 
+## 40. Design review in Build a flow (2026-10-31; not tested yet)
+
+Real Ollama; `vaf examples update` first in an existing project (the new
+task `vaf_review_flow` and the new version of *Build a flow*).
+
+- [ ] Builder panel: *Design review by a model* off: the run as before, no
+      *Design review* line. On: the lines *Facts for the review* and
+      *Design review*, and in the result ✓/⚠/? with a sentence under the
+      questions.
+- [ ] Known cases, does the review find them? (one run each, write down
+      model, verdict, seconds)
+      - reminders per invoice where the request says per customer (⚠ on
+        the loop question)
+      - a date filter or grouping on an agent instead of a script (⚠ on
+        question 1)
+      - one agent with the whole CSV (⚠ on "one piece per agent step")
+      - a good design (the latest gemma4:26b per-customer flow): mostly ✓,
+        no invented concerns?
+- [ ] Same model as `vaf_builder` vs. another one for `vaf_flow_reviewer`
+      (set it in the Agents view): does the other one find more?
+- [ ] Test case "Summarize large documents (e.g. a whole book) in the
+      knowledge base …": does the draft divide and conquer (chapters in a
+      loop, executive summary from the chapter summaries, not from the
+      book), and what does the review say? Compare with the example flow.
+- [ ] `vaf_flow_reviewer` and `vaf_review_flow` cannot be deleted in the
+      UI; the reviewer's model can be changed (project copy).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

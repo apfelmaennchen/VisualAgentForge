@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-31**
+- *Build a flow* has an optional **design review** (experimental): a
+  checkbox in the builder panel (start option `design_review`); the new
+  built-in agent `vaf_flow_reviewer` answers the design checklist (✓ ⚠ ?
+  with a reason) beside the questions in the result. Existing projects get
+  it with `vaf examples update`.
 - *Build a flow* knows divide and conquer: the skill `flow_authoring` names
   it (prepare in a script, one agent call per item in a loop, join in a
   script) with a rule of thumb for the context; the building blocks give

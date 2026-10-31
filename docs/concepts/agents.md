@@ -153,8 +153,9 @@ several turns belong in the Workbench.
 
 ### Built-in agents
 
-`rufus` and `vaf_builder` (the assistant that writes agents, tasks,
-skills and flows) ship with VAF, like the built-in skills: every project has them,
+`rufus`, `vaf_builder` (the assistant that writes agents, tasks,
+skills and flows) and `vaf_flow_reviewer` (answers the design checklist of
+*Build a flow* when you ask for a design review) ship with VAF, like the built-in skills: every project has them,
 and they improve with every update. The inspector marks them *built-in*.
 Saving one there (e.g. with another model) writes a **project copy**
 (`agents/rufus.md`) that replaces the built-in agent in this project; the

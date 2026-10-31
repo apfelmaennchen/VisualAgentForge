@@ -32,6 +32,7 @@ PROTECTED = {
     ("flows", "vaf_build_flow"): "the flow that builds flows",
     ("tasks", "vaf_draft_flow"): "a task of Build a flow",
     ("tasks", "vaf_correct_flow"): "a task of Build a flow",
+    ("tasks", "vaf_review_flow"): "a task of Build a flow",
 }
 
 LABELS = {"agents": "agent", "tasks": "task", "flows": "flow"}

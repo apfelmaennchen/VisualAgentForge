@@ -13,6 +13,12 @@ inputs:
     description: The complete file of a flow this one should change; empty for a new flow.
     required: false
     default: ""
+  - name: design_review
+    type: bool
+    label: Design review by a model (experimental)
+    description: "After the check, the agent vaf_flow_reviewer answers the design checklist (ok, concern, unsure, with why); its answers stand beside the questions in the result. Slower, and a second opinion, not a verdict: give vaf_flow_reviewer another model than vaf_builder's."
+    required: false
+    default: false
 output: result
 steps:
   # What the builder may use: so it takes names and arguments instead of guessing them
@@ -70,6 +76,27 @@ steps:
             tool: check_flow_draft
             inputs:
               flow_text: "{{ steps.correction_2 }}"
+  # Optional: a second model answers the design checklist; the facts it
+  # judges (outline, files) come from the last check that ran
+  - id: review
+    type: condition
+    condition: inputs.design_review | default(false)
+    then:
+      - id: review_input
+        type: script
+        script: review_input
+        execution_mode: python
+        inputs:
+          check: "{{ steps.round_2 or steps.check_1 }}"
+      - id: design_review
+        type: agent
+        agent_id: vaf_flow_reviewer
+        task_id: vaf_review_flow
+        inputs:
+          request: "{{ inputs.request }}"
+          outline: "{{ steps.review_input.outline }}"
+          files: "{{ steps.review_input.files }}"
+          questions: "{{ steps.review_input.questions }}"
   # The last check that ran: a condition's result is that of its branch
   - id: result
     type: script
@@ -77,6 +104,7 @@ steps:
     execution_mode: python
     inputs:
       check: "{{ steps.round_2 or steps.check_1 }}"
+      review: "{{ steps.review }}"
 ---
 
 # Build a flow
@@ -92,14 +120,15 @@ problems, which correction).
 | `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file |
 | `round_2` | With errors: a correction with only these problems, then the check again |
 | `round_3` | Still errors: a second correction and a last check |
-| `result` | The flow, task and agent as code blocks, what the last check found, and the design checklist: the steps as facts (what runs on a model, with how many tools; what a loop goes over; where a person reviews) and the questions in `DESIGN_CHECKLIST` |
+| `review` | Only with *Design review*: `vaf_flow_reviewer` answers the questions of `DESIGN_CHECKLIST` from the request, the outline and the files (task `vaf_review_flow`) |
+| `result` | The flow, task and agent as code blocks, what the last check found, and the design checklist: the steps as facts (what runs on a model, with how many tools; what a loop goes over; where a person reviews) and the questions in `DESIGN_CHECKLIST`, with the review's answers beside them |
 
 Nothing is saved: **→ Flow editor**, **→ Task inspector** and **→ Agent
 inspector** under the result take the files into their editors, where you
 check and save them (agent and task first, then the flow).
 More rounds are one more `then` block; fewer, delete `round_3`.
 
-```python #result
+```python
 # Code fences built from parts: three backticks in a line would end this block
 FENCE, OUTER = "`" * 3, "`" * 4
 
@@ -119,7 +148,32 @@ DESIGN_CHECKLIST = [
 ]
 
 
-def result(check):
+MARKS = {"ok": "✓", "concern": "⚠", "unsure": "?"}
+
+
+def _files(check):
+    return [check["flow"]] + check["task_files"] + check.get("agent_files", [])
+
+
+def review_input(check):
+    """What the reviewer judges: the same facts and questions the result shows."""
+    return {
+        "outline": "\n".join(check.get("outline") or []),
+        "files": "\n\n".join(f"{FENCE}markdown\n{block.strip()}\n{FENCE}" for block in _files(check)),
+        "questions": "\n".join(f"{n}. {q}" for n, q in enumerate(DESIGN_CHECKLIST, 1)),
+    }
+
+
+def _answers(review):
+    """The reviewer's answers by question number; a broken answer counts as none."""
+    found = {}
+    for answer in (review or {}).get("answers", []) if isinstance(review, dict) else []:
+        if isinstance(answer, dict) and isinstance(answer.get("question"), int):
+            found[answer["question"]] = answer
+    return found
+
+
+def result(check, review=None):
     report = f"{FENCE}text\n{check['report']}\n{FENCE}"
     if check["errors"]:
         found = f"After two corrections the check still finds {check['errors']} error(s); fix them in the editor:\n\n{report}"
@@ -127,11 +181,21 @@ def result(check):
         found = f"The check finds no errors, {check['warnings']} hint(s):\n\n{report}"
     else:
         found = "The check finds no problems."
-    blocks = [check["flow"]] + check["task_files"] + check.get("agent_files", [])
-    files = "\n\n".join(f"{OUTER}markdown\n{block.strip()}\n{OUTER}" for block in blocks)
-    review = "**Before you save: the design**\n\n"
+    files = "\n\n".join(f"{OUTER}markdown\n{block.strip()}\n{OUTER}" for block in _files(check))
+    review_text = "**Before you save: the design**\n\n"
     if check.get("outline"):
-        review += "What the flow does, step by step:\n\n" + "\n".join(check["outline"]) + "\n\n"
-    review += "Check it against these questions:\n\n" + "\n".join(f"- {q}" for q in DESIGN_CHECKLIST)
-    return f"{files}\n\n{found}\n\n{review}"
+        review_text += "What the flow does, step by step:\n\n" + "\n".join(check["outline"]) + "\n\n"
+    answers = _answers(review)
+    if not answers:
+        review_text += "Check it against these questions:\n\n" + "\n".join(f"- {q}" for q in DESIGN_CHECKLIST)
+        return f"{files}\n\n{found}\n\n{review_text}"
+    review_text += ("Check it against these questions; beside them the design review of vaf_flow_reviewer "
+                    "(✓ ok, ⚠ concern, ? unsure), a second opinion, not a verdict:\n\n")
+    for number, question in enumerate(DESIGN_CHECKLIST, 1):
+        answer = answers.get(number)
+        review_text += f"- {question}\n"
+        if answer:
+            mark = MARKS.get(str(answer.get("verdict")), "?")
+            review_text += f"  {mark} *{answer.get('reason', '').strip()}*\n"
+    return f"{files}\n\n{found}\n\n{review_text}"
 ```

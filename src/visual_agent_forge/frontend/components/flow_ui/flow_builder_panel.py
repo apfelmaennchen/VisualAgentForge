@@ -53,6 +53,7 @@ class BuilderPanel:
         self.last_runs = last_runs
         self.execution_id: str | None = last_runs.get(flow_id)
         self.request: ui.textarea | None = None
+        self.design_review: ui.checkbox | None = None
         self.body: ui.column | None = None
         # The poll timer lives outside `body`, which every refresh clears
         self.ticker: ui.element | None = None
@@ -80,6 +81,11 @@ class BuilderPanel:
                 label="What should the flow do? Or what should change?",
                 placeholder="The work step by step if you know it; a few lines of example data help.",
             ).props("outlined dense autogrow").classes("w-full text-sm")
+            self.design_review = ui.checkbox("Design review by a model (experimental)").props("dense").classes(
+                "text-xs text-slate-600")
+            self.design_review.tooltip("vaf_flow_reviewer answers the design checklist after the check: a second "
+                                       "opinion beside the questions, slower; best with another model than "
+                                       "vaf_builder's")
             with ui.row().classes("w-full items-center gap-2"):
                 ui.button("Build", icon="auto_awesome", on_click=self.start).props(
                     "unelevated no-caps color=primary dense")
@@ -102,7 +108,8 @@ class BuilderPanel:
         if not text:
             ui.notify("Describe the flow first.", color="warning")
             return
-        inputs = {"request": text, "current_flow": self.current_flow() or ""}
+        inputs = {"request": text, "current_flow": self.current_flow() or "",
+                  "design_review": bool(self.design_review and self.design_review.value)}
         response, err, _ = await self.api_client.flows.run(BUILD_FLOW, FlowRunRequest(inputs=inputs))
         if err or response is None:
             ui.notify(f"Cannot start the builder: {err}", color="negative")

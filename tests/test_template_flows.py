@@ -1284,3 +1284,45 @@ def test_build_a_flow_ends_with_the_design_checklist(project):
     assert "- `parts`: tool `split_text`, no model" in review
     assert "- `sort`: model: agent `part_sorter` (no tools), task `sort_part`" in review
     assert "- A model only where judgment is needed" in review
+
+
+class ReviewingBuilder(AgentWritingBuilder):
+    """The builder as above; vaf_flow_reviewer answers two of the questions."""
+
+    def __init__(self) -> None:
+        self.review_inputs = None
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        if step.task_id != "vaf_review_flow":
+            return await super().execute(step, step_index, context, resolved_inputs)
+        self.review_inputs = resolved_inputs
+        return {"answers": [
+            {"question": 1, "verdict": "ok", "reason": "Splitting is a tool step."},
+            {"question": 3, "verdict": "concern", "reason": "`sort` runs per part; the request says per text."},
+            {"question": "x", "verdict": "ok", "reason": "a broken answer is left out"},
+        ]}
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_build_a_flow_with_the_design_review_as_an_option(project, on):
+    flow = load(project, "vaf_build_flow")
+    executor, agent = FlowExecutorService(), ReviewingBuilder()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs={"request": "Split a text and sort each part", "current_flow": "",
+                               "design_review": on})
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    review = run.results["result"].split("**Before you save: the design**")[1]
+    if not on:
+        assert agent.review_inputs is None and "vaf_flow_reviewer" not in review
+        return
+    # The reviewer sees what the person sees: the request, the outline, the files, the numbered questions
+    sent = agent.review_inputs
+    assert sent["request"] == "Split a text and sort each part"
+    assert "- `sort`: model: agent `part_sorter` (no tools), task `sort_part`" in sent["outline"]
+    assert "name: part_sorter" in sent["files"] and "name: sort_part" in sent["files"]
+    assert sent["questions"].startswith("1. A model only where judgment is needed")
+    assert "- A model only where judgment is needed" in review and "  ✓ *Splitting is a tool step.*" in review
+    assert "  ⚠ *`sort` runs per part; the request says per text.*" in review
+    assert "broken" not in review

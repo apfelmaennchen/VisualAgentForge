@@ -195,6 +195,8 @@ makes sense, and the steps can be opened and read.
 - [ ] *Flows › Edit › Builder* (Build a flow beside the blocks): the rounds
       show as they run, the result lands in the blocks; a change request on
       the edited flow starts from it.
+- [ ] *Builder* with *Design review by a model* ticked: *Design review*
+      runs after the check, its ✓/⚠/? stand under the checklist questions.
 - [ ] *Flows › Build a flow* in a new project: describe a small job → the run
       drafts, checks, corrects; the result's **→ Flow editor** and **→ Task
       inspector** take flow and task; save both, run the flow.

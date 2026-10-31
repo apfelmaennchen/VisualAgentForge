@@ -19,7 +19,8 @@ from visual_agent_forge.frontend.components.flow_ui import step_telemetry
 from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunStatus
 
 BUILD_FLOW = "vaf_build_flow"
-_LABELS = {"blocks": "Building blocks", "draft": "Draft", "result": "Result"}
+_LABELS = {"blocks": "Building blocks", "draft": "Draft", "review_input": "Facts for the review",
+           "design_review": "Design review", "result": "Result"}
 _NUMBERED = re.compile(r"^(check|correction)_(\d+)$")
 
 

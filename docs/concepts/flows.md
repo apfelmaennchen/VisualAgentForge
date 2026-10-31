@@ -195,6 +195,17 @@ asking) and a few questions to check them against. The questions are the
 list `DESIGN_CHECKLIST` in the flow's `result` script: change or add your
 own there.
 
+**Design review (experimental):** with the start option *Design review by
+a model* (a checkbox in the builder panel) the agent `vaf_flow_reviewer`
+answers these questions after the check, from the request, the outline and
+the files (task `vaf_review_flow`): ✓ ok, ⚠ concern or ? unsure, each with
+a sentence naming the step, beside the question in the result. It is a
+second opinion, not a verdict, and it does not start a correction: you
+decide. A model rarely finds fault with its own draft, so give
+`vaf_flow_reviewer` another model than `vaf_builder`'s (its file in the
+Agents view). Questions it cannot judge from the files (does the folder
+exist, how large is the file) it should answer with ?.
+
 For many items or much data the builder's skill (`flow_authoring`) names
 one pattern, divide and conquer (map-reduce): prepare without a model (a
 tool reads, a script filters and groups), a loop with one agent call per
