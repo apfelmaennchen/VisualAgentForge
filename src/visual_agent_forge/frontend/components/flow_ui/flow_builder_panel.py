@@ -72,8 +72,8 @@ class BuilderPanel:
                         "flat round dense color=grey-7").tooltip("The flow file instead")
                     ui.button(icon="close", on_click=on_close).props(
                         "flat round dense color=grey-7").tooltip("Close panel")
-            info, err = await self.api_client.flows.get(BUILD_FLOW)
-            if err or info is None:
+            _, err = await self.api_client.flows.get(BUILD_FLOW)
+            if err:
                 ui.label(f"This project has no flow '{BUILD_FLOW}' (Build a flow). `vaf examples update` adds it; "
                          "vaf_builder also answers in the Workbench.").classes("text-xs text-amber-800 py-2")
                 return
@@ -81,16 +81,11 @@ class BuilderPanel:
                 label="What should the flow do? Or what should change?",
                 placeholder="The work step by step if you know it; a few lines of example data help.",
             ).props("outlined dense autogrow").classes("w-full text-sm")
-            # A project's copy of Build a flow from before the option has no such input
-            if any(i.name == "design_review" for i in info.config.inputs or []):
-                self.design_review = ui.checkbox("Design review by a model (experimental)").props(
-                    "dense").classes("text-xs text-slate-600")
-                self.design_review.tooltip("vaf_flow_reviewer answers the design checklist after the check: a "
-                                           "second opinion beside the questions, slower; best with another model "
-                                           "than vaf_builder's")
-            else:
-                ui.label("Design review: vaf examples update brings the newer Build a flow that has it.").classes(
-                    "text-[11px] text-slate-400")
+            self.design_review = ui.checkbox("Design review by a model (experimental)").props("dense").classes(
+                "text-xs text-slate-600")
+            self.design_review.tooltip("vaf_flow_reviewer answers the design checklist after the check: a second "
+                                       "opinion beside the questions, slower; best with another model than "
+                                       "vaf_builder's")
             with ui.row().classes("w-full items-center gap-2"):
                 ui.button("Build", icon="auto_awesome", on_click=self.start).props(
                     "unelevated no-caps color=primary dense")
@@ -113,9 +108,8 @@ class BuilderPanel:
         if not text:
             ui.notify("Describe the flow first.", color="warning")
             return
-        inputs = {"request": text, "current_flow": self.current_flow() or ""}
-        if self.design_review is not None:
-            inputs["design_review"] = bool(self.design_review.value)
+        inputs = {"request": text, "current_flow": self.current_flow() or "",
+                  "design_review": bool(self.design_review and self.design_review.value)}
         response, err, _ = await self.api_client.flows.run(BUILD_FLOW, FlowRunRequest(inputs=inputs))
         if err or response is None:
             ui.notify(f"Cannot start the builder: {err}", color="negative")
