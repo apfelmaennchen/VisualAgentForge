@@ -22,7 +22,7 @@ def client(files=0, flows=("vaf_build_flow",), waiting=0):
 
 def test_a_new_project_says_what_to_do_first():
     lines = asyncio.run(rufus_welcome.project_lines(client()))
-    assert lines == ["📚 No documents yet: add some in *Knowledge*, then ask him about them",
+    assert lines == ["📚 No documents yet: add some in *Knowledge*, or give him a link to keep",
                      "🔀 No flows of your own yet: *Flows › Build a flow* writes one with you"]
 
 

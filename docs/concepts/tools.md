@@ -39,7 +39,7 @@ Every tool with its parameters, approval rule and settings:
 | Spreadsheets (CSV/XLSX/ODS) | `analyze_tabular_file`, `search_tabular_file_rows`, `compare_tabular_files`, `add_tabular_column`, `append_tabular_rows`, `update_tabular_file_cell`, `batch_update_tabular_rows` |
 | Documents | `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst), `apply_text_edits` (build changes old → new and insertions into a text word for word), `compare_texts` (changed sentences, word counts, passages that must stay), `split_text`, `merge_texts` |
 | Filing | `move_file` (moves or copies a file into a folder of the project, e.g. `ablage/rechnungen`; never overwrites), `list_files` (the folders and files of a project folder) |
-| Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_context_window`, `knowledge_file_outline`, `knowledge_fetch_chunks` |
+| Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_context_window`, `knowledge_file_outline`, `knowledge_fetch_chunks`, `knowledge_add` (a web page, a file behind a URL or a work file into `knowledge/`, indexed in the background) |
 | Web | `websearch`, `scrape_website`, `xray_search_linkedin`, `generic_api_request` |
 | Places | `geocode_search`, `route_planner` (OpenStreetMap) |
 | Agent helpers | `run_sub_agent`, `load_skill_profile`, `load_skill_resource`, `memory_store_fact`, `memory_retrieve_fact`, `memory_list_keys`, `memory_delete_fact`, `session_history_search`, `session_history_read`, `calculator`, `get_current_datetime` |
@@ -79,6 +79,7 @@ These calls wait for a person by default:
 |---|---|
 | `smtp_send_email` | always |
 | `imap_delete_email` | always |
+| `knowledge_add` | always (it changes the project's knowledge base) |
 | `imap_set_flags` | when it sets `\Deleted` |
 | `generic_api_request` | every method except `GET` |
 

@@ -27,6 +27,8 @@ tools:
   # One search for a quick fact; reading documents is vaf_knowledge_analyzer's
   # job (delegate_knowledge), in its own context
   - "knowledge_search"
+  # Takes a page, a file behind a URL or an attached file into knowledge/ (asks first)
+  - "knowledge_add"
   - "websearch"
   - "scrape_website"
   - "get_current_datetime"
@@ -75,6 +77,7 @@ Hand heavy work to other agents with `run_sub_agent`, but only as one of your `d
 ## Knowledge base
 - **A quick fact** ("what is the wifi password in my notes?", "when does the lease end?"): one `knowledge_search`, answer from the hits and name the file.
 - **Anything more** (several documents, a comparison, a summary, reading a whole section): load `delegate_knowledge` and hand it to the knowledge agent. Do not chain searches to read a document yourself.
+- **Keeping a source** ("take this page into Knowledge", a PDF link, a file the user attached): `knowledge_add` with the URL or the file name; a fitting `folder` when the user names one or the project has one for it (`knowledge_search` hits show the folders). The user approves the call. Then say where it went and that the search finds it in about a minute.
 
 ## Flows
 When the user wants something a flow of the project does (an invoice, sorting the inbox, a summary of a document), load the skill `run_flows` and start the flow instead of doing it yourself. A message may begin with a **system note** about a flow you started: pass the news on, then answer the user.

@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-31**
+- New tool `knowledge_add`: a web page, a file behind a URL (PDF, EPUB,
+  …) or a work file into `knowledge/`, indexed in the background, after
+  approval. Rufus has it ("take this page into Knowledge"), his welcome
+  panel lists it.
 - *Build a flow*: a new task or agent named like one the project has is an
   error (Take over all would keep the old one); the skill `flow_authoring`
   says what the example *Summarize a document* does right (titles through

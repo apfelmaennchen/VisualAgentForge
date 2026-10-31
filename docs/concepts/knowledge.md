@@ -24,6 +24,10 @@ knowledge/
   the attached file: a copy goes into `knowledge/` and is indexed in the
   background (the file browser does the same for any work file). Search
   finds it once it is indexed; the chat that attached it does not wait.
+- Or ask Rufus: "take this page into Knowledge" (a URL, a PDF link, a
+  file you attached). His tool `knowledge_add` does what the globe and
+  book icons do, after you approve the call; a flow can use it too (with
+  `approve: true` and a review step before it).
 
 The knowledge folder is part of the project, so it is versioned with git
 like everything else (large binaries may belong into `.gitignore`).

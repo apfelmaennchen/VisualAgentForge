@@ -1554,6 +1554,19 @@ task `vaf_review_flow` and the new version of *Build a flow*).
 - [ ] A flow that sends or moves mail: nothing is sent or moved in the
       trial (the tool call log shows only reading tools).
 
+## 42. Rufus takes sources into Knowledge (2026-10-31; not tested yet)
+
+- [ ] "Nimm diese Seite in Knowledge auf: <a Wikipedia URL>": an approval
+      card for `knowledge_add`; after it the file in `knowledge/web/` with
+      headings and infobox, *Knowledge* shows it indexed a minute later,
+      and Rufus finds a fact from it with `knowledge_search`.
+- [ ] A PDF link (`…/paper.pdf`) and "in den Ordner papers": the PDF in
+      `knowledge/papers/` (folder created), indexed.
+- [ ] A PDF attached in the chat, "behalte das in Knowledge": the same
+      file in `knowledge/`; the same name again replaces it (he says so).
+- [ ] Rejecting the card: nothing saved, Rufus does not retry.
+- [ ] The welcome panel lists "Takes web pages and files into Knowledge".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -105,5 +105,6 @@ def test_rufus_searches_the_knowledge_base_but_delegates_reading():
 
     rufus = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "rufus.md")
     knowledge = {t for t in rufus.tools if t.startswith("knowledge_")}
-    assert knowledge == {"knowledge_search"} and "delegate_knowledge" in rufus.skills
+    # knowledge_add files a source (after approval), it reads nothing
+    assert knowledge == {"knowledge_search", "knowledge_add"} and "delegate_knowledge" in rufus.skills
     assert "run_sub_agent" in rufus.tools

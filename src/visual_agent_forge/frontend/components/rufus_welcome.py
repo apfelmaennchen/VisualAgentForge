@@ -22,6 +22,8 @@ from nicegui import ui
 ABILITIES = (
     ("knowledge_search", "menu_book", "Answers from your documents in Knowledge, naming the file",
      "What do my documents say about "),
+    ("knowledge_add", "library_add", "Takes web pages and files into Knowledge, after you approve",
+     "Take this page into Knowledge: "),
     ("run_flows", "account_tree", "Finds a flow for a job, starts it and tells you how it went",
      "Which flows do I have, and what do they do?"),
     ("run_flows", "auto_awesome", "Points you to *Build a flow* when a job should run as a flow",
@@ -73,7 +75,7 @@ async def project_lines(api_client: Any) -> list[str]:
     if not err and knowledge is not None:
         files = knowledge.counts.files
         lines.append(f"📚 {files} document(s) in Knowledge" if files else
-                     "📚 No documents yet: add some in *Knowledge*, then ask him about them")
+                     "📚 No documents yet: add some in *Knowledge*, or give him a link to keep")
     flows, err = await api_client.flows.list()
     if not err and flows is not None:
         own = [f for f in flows if not f.id.startswith("vaf_")]
