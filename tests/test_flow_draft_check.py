@@ -236,7 +236,7 @@ def test_the_building_blocks_name_what_the_project_has(project):
     from visual_agent_forge.backend.forge.tools.library.flow_tools import flow_building_blocks
 
     text = run_tool(flow_building_blocks, project)
-    assert "- zeugnis_pruefer (no tools: text in, text out)" in text
+    assert "- zeugnis_pruefer (no tools: text in, text out; context: Ollama's default)" in text
     assert "- satz_bewerten(satz, bereich) -> text" in text
     assert "- imap_move_email(email_ids*, target_folder*, source_folder=\"INBOX\"):" in text
     assert "-> {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}" in text
@@ -762,3 +762,11 @@ def test_a_range_for_rows_passes(project):
     flow = ("---\nname: r\nsteps:\n  - id: read\n    type: tool\n    tool: analyze_tabular_file\n"
             "    inputs:\n      file_path: rechnungen.csv\n      rows: 0-99\n---\n")
     assert [p for p in check_text(flow, project) if p.severity == "error"] == []
+
+
+def test_the_building_blocks_give_each_agents_context(project):
+    from visual_agent_forge.backend.forge.tools.library.flow_tools import flow_building_blocks
+
+    (project.agents_dir / "leser.md").write_text(
+        "---\nname: leser\nmodel: m\ntools: [analyze_tabular_file]\noptions:\n  num_ctx: 16384\n---\nHi\n")
+    assert "- leser (1 tool(s); context 16,384 tokens)" in run_tool(flow_building_blocks, project)

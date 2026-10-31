@@ -1478,6 +1478,14 @@ review names sentences that still have another grade than the target
 - [ ] A flow with `rows: 100` on `analyze_tabular_file`: the editor's
       check shows the error before the start; *Build a flow* corrects it
       in its next round (or the draft leaves `rows` out from the start).
+- [ ] *Build a flow* with much data ("reminders per customer from this
+      CSV", "summarize every mail in INBOX"): does the draft prepare in a
+      script, loop with one agent call per item or group and join in a
+      script, instead of one agent with all rows? The run's cards: ctx
+      share per step well below 50 %?
+- [ ] The design checklist has the question about one piece per agent
+      step; the building blocks (step *Building blocks*, result) show each
+      agent's context.
 
 ## Worth writing down while testing
 

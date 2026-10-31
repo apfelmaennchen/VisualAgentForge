@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-31**
+- *Build a flow* knows divide and conquer: the skill `flow_authoring` names
+  it (prepare in a script, one agent call per item in a loop, join in a
+  script) with a rule of thumb for the context; the building blocks give
+  each agent's `num_ctx`, and the design checklist asks whether each agent
+  step gets one piece rather than all the data.
 - Agent steps in a flow show what they cost: the card's header how full
   the context got (`ctx 22 % of 32,768`, ⚠ from 85 %), opened the tokens,
   model calls and where the time went; *Build a flow* shows it per round.

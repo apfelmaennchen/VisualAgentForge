@@ -110,6 +110,9 @@ DESIGN_CHECKLIST = [
     "counting belong in a script step, reading files in a tool step.",
     "Each agent fits its step: no tools for text work, only the tools it needs otherwise.",
     "The loops go over what the request means: 'per customer' is not 'per invoice'.",
+    "Each agent step gets one piece (an item, a group, a short summary), not all the data: "
+    "prepare in a script, one agent call per item in a loop, join in a script; its card shows "
+    "how full the context got.",
     "A review before anything that changes or sends, and it shows what will happen.",
     "The values fit: folders, ids, which folder or file a tool reads from or writes to.",
     "The flow's description says what it really does.",

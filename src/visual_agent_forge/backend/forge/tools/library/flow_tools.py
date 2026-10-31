@@ -286,6 +286,9 @@ def flow_building_blocks(_project: ProjectContext) -> str:
         try:
             agent = agent_loader.load_from_file(agent_loader.agent_file(_project, agent_id)[1])
             tools = f"{len(agent.tools)} tool(s)" if agent.tools else "no tools: text in, text out"
+            # How much one call may hold: the builder sizes a step's data by it
+            num_ctx = agent.options.num_ctx if agent.options else None
+            tools += f"; context {num_ctx:,} tokens" if num_ctx else "; context: Ollama's default"
         except Exception:
             tools = "file does not load"
         lines.append(f"- {agent_id} ({tools})")

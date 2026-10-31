@@ -193,7 +193,16 @@ design**: the steps as facts (what runs on a model and with how many
 tools, what a loop goes over, where a person reviews, what runs without
 asking) and a few questions to check them against. The questions are the
 list `DESIGN_CHECKLIST` in the flow's `result` script: change or add your
-own there. A task the draft
+own there.
+
+For many items or much data the builder's skill (`flow_authoring`) names
+one pattern, divide and conquer (map-reduce): prepare without a model (a
+tool reads, a script filters and groups), a loop with one agent call per
+item or group, a script that joins the results. An agent step gets only
+what it needs for its judgment, its prompt and answer below about half of
+its context; the building blocks give each agent's `num_ctx` so the
+builder can size a step, and the step's card shows afterwards how full
+the context got. A task the draft
 brings counts under the file name the task inspector gives it
 (`name: Categorize Emails` → `categorize_emails`), and invalid header fields
 (`inputs`, `output`) do not hide the steps' problems. When no agent of the

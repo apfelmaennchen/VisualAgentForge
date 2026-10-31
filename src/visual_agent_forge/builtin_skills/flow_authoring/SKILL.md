@@ -32,6 +32,26 @@ detail this page does not have).
 4. Keep it short: 3-7 top-level steps. Small steps with one job each are
    easier for local models and easier to restart.
 
+## Divide and conquer (map-reduce)
+
+A local model works well on one piece at a time and badly on everything
+at once: what does not fit its context (the `context` of each agent in the
+building blocks) is cut off without an error. So, for many items or much
+data (a table, a mailbox, a long document):
+
+1. **Prepare** without a model: a tool step reads, a script step filters,
+   groups and keeps only the fields the model needs (one record per
+   customer, not the whole table).
+2. **Map:** a `loop` over the prepared list; inside it one agent step per
+   item or group, with a small prompt.
+3. **Reduce:** a script joins the loop's results (a list, a sum, a table);
+   an agent step only when the summary itself needs judgment, and then on
+   the short results, not on the raw data.
+
+An agent step gets only what it needs for its judgment: never a whole
+table or mailbox in one prompt. As a rule of thumb its prompt plus answer
+stays below half of its context; tool results count too.
+
 ## Frontmatter
 
 ```yaml
