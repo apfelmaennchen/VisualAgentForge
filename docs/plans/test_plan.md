@@ -1527,6 +1527,17 @@ task `vaf_review_flow` and the new version of *Build a flow*).
       `knowledge_fetch_context_window` and `after: 40`: the check names the
       first, the run the second (step error, not a short chapter).
 
+## 41. Tool contracts for flows; trial run in Build a flow (2026-10-31; not tested yet)
+
+- [ ] A flow with `analyze_tabular_file` on a table of more than 100 rows
+      and no `rows`: the step fails with how to read it in ranges (before:
+      the first 100 rows, unseen). The same for `search_tabular_file_rows`
+      with more than 100 matches.
+- [ ] A flow with `imap_read_emails` without `include_body` and
+      `{{ email.body }}` in a loop: the check names it before the start.
+- [ ] *Build a flow* on a mail or table request: does the builder take the
+      new notes (text, only with, ranges) without a correction round?
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

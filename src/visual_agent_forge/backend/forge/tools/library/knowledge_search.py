@@ -54,6 +54,7 @@ def clamp(value: int | None, low: int, high: int, default: int) -> int:
 @ollama_tool(
     category=ToolCategory.KNOWLEDGE,
     name="knowledge_list_structure",
+    data_note='text: the folders of the knowledge base',
     description=(
         "Lists the folders of the project's knowledge base. Use it before searching to "
         "pass a precise 'sub_path' to knowledge_search."

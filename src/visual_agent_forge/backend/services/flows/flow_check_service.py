@@ -630,22 +630,24 @@ class FlowChecker:
                     source = (f"result of tool '{target.tool}'" if target.type.value == "tool" else
                               f"dict function '{target.script}' returns") if is_tool else \
                         f"{_RESULT_OF.get(target.type.value, 'output_schema')}"
-                    known = [n for n in shape if n != result_shapes.OPEN]
+                    known = result_shapes.field_names(shape)
                     self._add(
                         "error" if is_tool else "warning",
                         f"'{attr}' is not in the {source} of step '{step_id}' "
-                        f"(fields: {', '.join(sorted(known)) or '-'}).{_hint(attr, known, show_all=False)}",
+                        f"(fields: {', '.join(sorted(known)) or '-'}).{_hint(attr, known, show_all=False)}"
+                        f"{result_shapes.only_with(shape, attr)}",
                         step, path, field_name,
                     )
 
         for var, (items, over) in scope.item_fields.items():
             for attr in re.findall(rf"(?<![\w.]){re.escape(var)}\.(\w+)", value):
                 if result_shapes.unknown_field(items, attr) and attr not in _DICT_METHODS:
-                    known = [n for n in items if n != result_shapes.OPEN]
+                    known = result_shapes.field_names(items)
                     self._add(
                         "error",
                         f"'{var}.{attr}': the items of {over.strip()} have no field '{attr}' "
-                        f"(fields: {result_shapes.fields_text(items)}).{_hint(attr, known, show_all=False)}",
+                        f"(fields: {result_shapes.fields_text(items)}).{_hint(attr, known, show_all=False)}"
+                        f"{result_shapes.only_with(items, attr)}",
                         step, path, field_name,
                     )
 
@@ -704,7 +706,7 @@ class FlowChecker:
         if step.type.value == "decision":
             return {name: None for name in step.questions or {}}
         if step.type.value == "tool":
-            return result_shapes.tool_shape(get_all_tools_map().get(step.tool or ""))
+            return result_shapes.tool_shape(get_all_tools_map().get(step.tool or ""), step.inputs or {})
         if step.type.value == "loop":
             return result_shapes.LIST_SHAPE
         if step.type.value == "script":

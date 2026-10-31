@@ -87,6 +87,7 @@ def check_addresses(addresses: list[str] | None, label: str) -> list[str]:
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="smtp_send_email",
+    data_note='text: a confirmation (to whom, which subject)',
     description=(
         "Sends an email to one or more recipients, as plain text or HTML, optionally with "
         "attachments (file names from the session's work folder or the knowledge folder). "

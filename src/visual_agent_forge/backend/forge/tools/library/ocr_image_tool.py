@@ -31,6 +31,7 @@ MAX_OUTPUT_CHARS = 20_000
 @ollama_tool(
     category=ToolCategory.DOCUMENTS,
     name="ocr_image_file",
+    data_note='text: the text found in the image',
     description=(
         "Extracts the text from an image file (.png, .jpg, .jpeg, .bmp, .webp) in the "
         "session's work folder or the knowledge folder, e.g. screenshots, scanned "

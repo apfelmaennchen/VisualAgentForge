@@ -178,3 +178,19 @@ def test_rows_as_a_count_is_an_error_not_an_empty_table(files):
 def test_a_range_past_the_end_stays_empty_for_paging(files):
     page = run_tool(analyze_tabular_file, files.project, file_path="kunden.csv", rows="100-199", json_output=True)
     assert not page.is_error and page.data["rows"] == []
+
+
+def test_a_flow_never_gets_a_table_cut_short(files):
+    """In a chat the model reads on; a flow would go on with the first 100
+    rows unseen: more than 100 is an error that says how to read it all."""
+    (own(files, "big.csv")).write_text("nr,status\n" + "".join(f"{i},open\n" for i in range(250)), encoding="utf-8")
+    whole = run_tool(analyze_tabular_file, files.project, file_path="big.csv", json_output=True)
+    assert whole.is_error and "has 250 rows to give, a flow gets at most 100 at once" in whole
+    assert "'rows: 0-99', then '100-199'" in whole
+    page = run_tool(analyze_tabular_file, files.project, file_path="big.csv", rows="200-299", json_output=True)
+    assert not page.is_error and len(page.data["rows"]) == 50
+    found = run_tool(search_tabular_file_rows, files.project, json_output=True, file_path="big.csv",
+                     column="status", search_value="open")
+    assert found.is_error and "250 rows in 'big.csv' match, a flow gets at most 100" in found
+    # The chat keeps its preview
+    assert "Rows: 250" in run_tool(analyze_tabular_file, files.project, file_path="big.csv")

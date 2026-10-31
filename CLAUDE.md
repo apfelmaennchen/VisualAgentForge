@@ -32,6 +32,12 @@
 - App settings only in `config.py` (`VAF_*`), project settings via `project.get_env()` and documented
   in `templates/project_template/.env.example` (`tests/test_config.py` enforces both).
 - Tools touch files only through `path_resolver`, URLs only through `http_utils`.
+- Tools in flows (the builder and the flow check read their contract):
+  - a `data_note` (a test enforces it): `{fields, list: [{fields}]}` for data, `text: …` for text;
+    a field that needs an argument is written `<field> only with <argument>`;
+  - the same shape every time (a field there or marked `only with`, never "sometimes");
+  - in a flow (`_json_output`) an error instead of a silent cut or clamp (a chat model reads on,
+    a flow would go on with part of the data unseen).
 - Shared contracts in `schemas/` (every endpoint's request and response model; pydantic and the
   standard library only); `backend/schemas/` holds backend-only models (parsed agent, task and
   skill files, `ProjectContext`, telemetry). The frontend talks to the backend through the REST

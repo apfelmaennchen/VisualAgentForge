@@ -123,6 +123,7 @@ def format_number(value: int | float) -> str:
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="calculator",
+    data_note="text: 'Result: <number>'",
     description=(
         "Evaluates a math expression exactly. Use it for every calculation instead of "
         "mental arithmetic (percentages, sums, unit conversions, multi-step math).\n"

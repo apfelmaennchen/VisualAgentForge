@@ -347,9 +347,10 @@ the same every time, no tokens. The inputs are the tool's arguments.
   in the tool call log.
 - **Result:** in a flow, tools that offer data return data instead of the
   text a model reads: `imap_read_emails` gives `{emails: [...], matches}`,
-  `analyze_tabular_file` `{rows: [...]}` (up to 100 rows; its `rows`
-  argument picks row numbers such as `0-99`, so `rows: 100` reads row 100
-  alone, and the check says so), `websearch`
+  `analyze_tabular_file` `{rows: [...]}` (at most 100 rows at once; a
+  longer table is an error, read it in ranges `0-99`, `100-199`, …; its
+  `rows` argument picks row numbers, so `rows: 100` reads row 100 alone,
+  and the check says so), `websearch`
   `{results: [...]}`, `render_typst`, `download_file` and
   `imap_download_attachments` `{files: [...]}`, `imap_list_folders`
   `{folders: [...]}`, `search_tabular_file_rows` `{rows: [...], matches}`,
@@ -360,10 +361,13 @@ the same every time, no tokens. The inputs are the tool's arguments.
   *Data in flows*.
   So a loop goes over `{{ steps.mails.emails }}`. `knowledge_file_outline`
   gives `{sections: [...], windows: [...]}` (its JSON text is read as data).
-  Other tools give their text; where it matters the reference says so
-  (`knowledge_fetch_chunks`: *text: the chunks in order*), and the check
-  reports a field of it (`steps.read.text`) as an error: pass
-  `{{ steps.read }}` itself. A tool error fails the step (in a loop: see
+  Other tools give their text, and the reference says so (*text: …*); the
+  check reports a field of it (`steps.read.text`) as an error: pass
+  `{{ steps.read }}` itself. Every tool for flows says what it gives. A
+  field that needs an argument says so too (`imap_read_emails`: *body
+  only with include_body*): without `include_body: true` the check reports
+  `email.body`. In a flow a tool does not cut data short unseen: more rows
+  or matches than it gives at once is an error that says how to read it all. A tool error fails the step (in a loop: see
   `on_error`). `knowledge_fetch_context_window` reads at most 10 chunks
   before and after a hit; in a flow more is an error (a chat model gets the
   10), since a chapter cut short would go unnoticed: read sections with

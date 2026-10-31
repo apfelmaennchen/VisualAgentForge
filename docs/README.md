@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-10-31**
+- Every tool for flows says what it gives (*text: …* or its fields; a
+  test keeps it so), fields that need an argument say which (the check
+  reports `email.body` without `include_body: true`), and tables are no
+  longer cut at 100 rows in a flow: more is an error that says how to read
+  them in ranges.
 - `knowledge_file_outline` always gives `windows` (without `max_chunks` in
   portions of up to 50 chunks): a flow looping over them without it failed.
 - Knowledge tools in flows: `knowledge_file_outline` names its fields

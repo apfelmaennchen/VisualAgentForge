@@ -225,7 +225,7 @@ def count(found):
 def test_the_fields_of_a_tools_data_are_checked(project):
     messages = [(p.step_id, p.severity, p.message) for p in check_text(INBOX, project)]
     assert ("move_todo", "error", "'email.id': the items of {{ steps.fetch_emails.emails }} have no field 'id' "
-            "(fields: email_id, date, sender, to, subject, has_attachments, body).") in messages
+            "(fields: email_id, date, sender, to, subject, has_attachments).") in messages
     assert ("count", "error", "'matchs' is not in the result of tool 'imap_read_emails' of step 'fetch_emails' "
             "(fields: emails, matches). Did you mean 'matches'?") in messages
     # email.subject is a field: no problem with it
@@ -827,3 +827,39 @@ def test_the_building_blocks_say_a_knowledge_read_is_text(project):
     text = run_tool(flow_building_blocks, project)
     assert "knowledge_fetch_chunks(first_chunk*, last_chunk*)" in text and "-> text: the chunks in order" in text
     assert "sections: [{header, first_chunk, last_chunk, chunk_count}]" in text
+
+
+MAILS = '''---
+name: m
+steps:
+  - id: mails
+    type: tool
+    tool: imap_read_emails
+    inputs:
+      search_criteria: UNSEEN{extra}
+  - id: each
+    type: loop
+    over: "{{{{ steps.mails.emails }}}}"
+    item_var: email
+    steps:
+      - id: show
+        type: tool
+        tool: merge_texts
+        inputs:
+          parts: ["{{{{ email.subject }}}}", "{{{{ email.body }}}}"]
+---
+'''
+
+
+@pytest.mark.parametrize("extra, error", [("", True), ("\n      include_body: false", True),
+                                          ("\n      include_body: true", False),
+                                          ('\n      include_body: "{{ inputs.full }}"', False)])
+def test_a_field_only_with_an_argument_needs_it(project, extra, error):
+    messages = [p.message for p in check_text(MAILS.format(extra=extra), project) if p.severity == "error"
+                and "body" in p.message]
+    if not error:
+        assert messages == []
+        return
+    assert len(messages) == 1
+    assert "have no field 'body'" in messages[0] and "body" not in messages[0].split("fields: ")[1].split(")")[0]
+    assert messages[0].endswith("'body' comes only with 'include_body: true' on the tool step.")

@@ -57,6 +57,7 @@ def _clean_key(key: str) -> str:
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="memory_store_fact",
+    data_note='text: a confirmation',
     description=(
         "Remembers a fact under a short key, for all later conversations too (the user's name, "
         "preferences, lasting decisions); overwrites the old value. Shared facts are visible to "
@@ -85,6 +86,7 @@ def memory_store_fact(
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="memory_retrieve_fact",
+    data_note='the stored value: JSON is read as data, otherwise text',
     description=(
         "Reads remembered facts by their keys (your private value first, then the shared one): "
         "one key, or several at once, e.g. [\"user_name\", \"user_interests\"]. Pick the keys "
@@ -138,6 +140,7 @@ def _keys(value: list[str] | str) -> list[str]:
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="memory_list_keys",
+    data_note='text: the stored keys',
     description="Lists the keys of all facts you can read (shared and your private ones).",
     read_only=True,
 )
@@ -156,6 +159,7 @@ def memory_list_keys(
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="memory_delete_fact",
+    data_note='text: a confirmation',
     description=(
         "Forgets a remembered fact, e.g. when the user asks you to forget something."
     ),

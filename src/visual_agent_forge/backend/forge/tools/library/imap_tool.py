@@ -441,6 +441,7 @@ def imap_download_attachments(
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_create_folder",
+    data_note='text: created, or that it already exists',
     description="Creates a new mail folder on the IMAP server.",
 )
 def imap_create_folder(
@@ -480,6 +481,7 @@ def _move(imap: imaplib.IMAP4, uid: bytes, target: str) -> None:
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_move_email",
+    data_note='text: which emails were moved and which were not found',
     description=(
         "Moves emails (a list of IDs, up to 50) from a source folder to a target folder "
         "in one go."
@@ -506,6 +508,7 @@ def imap_move_email(
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_set_flags",
+    data_note='text: which emails were flagged and which were not found',
     description=(
         "Adds or removes an IMAP flag (\\Seen, \\Answered, \\Flagged, \\Draft, \\Deleted) "
         "on emails (a list of IDs, up to 50). Setting \\Deleted needs a person's approval."
@@ -542,6 +545,7 @@ def imap_set_flags(
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_delete_email",
+    data_note='text: which emails were deleted and which were not found',
     description=(
         "Deletes emails (a list of IDs, up to 50): moves them to the trash folder if the "
         "server has one, otherwise marks them as deleted. A person approves each call "

@@ -5,7 +5,9 @@ What fields a step's result has, for the flow check: a tool's `data_note`
 (`{emails: [{email_id, date, sender}], matches}; body only with ...`) read
 as a shape, a task's `output_schema`, an inline script's return statements
 (a list, or a dict with fixed keys), and a loop's (a list). A tool
-whose note starts with `text` gives text: no fields at all. A shape is a dict of field name
+whose note starts with `text` gives text: no fields at all. A field the
+note gives `only with <argument>` is left out when the step does not set
+that argument (marked, so the check can say why). A shape is a dict of field name
 to the shape of a list's records (or None for a plain value); `None` as a
 whole means unknown, and a record written with `...` (any column of a
 table) is open: every field passes.
@@ -31,18 +33,55 @@ LIST_SHAPE: Shape = {LIST: None}
 # A result that is text: a note starting with "text" (`text: the chunks in order`)
 TEXT = "text"
 TEXT_SHAPE: Shape = {TEXT: None}
+# A field left out since an argument is not set: "?body" -> "include_body"
+_ONLY = "?"
+_ONLY_WITH = re.compile(r"(\w+) only with (\w+)")
 _NAME = re.compile(r"[A-Za-z_]\w*")
 
 
-def parse_note(note: str | None) -> Shape | None:
-    """The shape of a data_note's leading `{...}`, or None."""
+def parse_note(note: str | None, inputs: dict[str, Any] | None = None) -> Shape | None:
+    """The shape of a data_note's leading `{...}`, or None. With the step's
+    inputs, fields `only with` an argument it does not set are left out."""
     text = (note or "").strip()
     if text.lower().startswith("text") and not text[4:5].isalnum() and text[4:5] != "_":
         return TEXT_SHAPE
     if not text.startswith("{"):
         return None
     end = _closing(text, 0)
-    return _record(text[1:end]) if end else None
+    if not end:
+        return None
+    shape = _record(text[1:end])
+    if inputs is not None:
+        for field, argument in _ONLY_WITH.findall(text[end + 1:]):
+            if not _is_set(inputs.get(argument)):
+                _leave_out(shape, field, argument)
+    return shape
+
+
+def _is_set(value: Any) -> bool:
+    if isinstance(value, str):
+        # A template decides at run time: count it as set
+        return "{{" in value or value.strip().lower() not in ("", "false", "no", "0")
+    return bool(value)
+
+
+def _leave_out(shape: Shape, field: str, argument: str) -> None:
+    if field in shape:
+        del shape[field]
+        shape[_ONLY + field] = argument
+    for value in shape.values():
+        if isinstance(value, dict):
+            _leave_out(value, field, argument)
+
+
+def field_names(shape: Shape) -> list[str]:
+    return [name for name in shape if name not in (OPEN, LIST, TEXT) and not name.startswith(_ONLY)]
+
+
+def only_with(shape: Shape | None, name: str) -> str:
+    """Why a field is missing, when an argument would bring it."""
+    argument = (shape or {}).get(_ONLY + name)
+    return f" '{name}' comes only with '{argument}: true' on the tool step." if argument else ""
 
 
 def _closing(text: str, start: int) -> int | None:
@@ -114,8 +153,8 @@ def schema_shape(schema: Any) -> Shape | None:
     return shape
 
 
-def tool_shape(tool: Any) -> Shape | None:
-    return parse_note(getattr(tool, "data_note", None))
+def tool_shape(tool: Any, inputs: dict[str, Any] | None = None) -> Shape | None:
+    return parse_note(getattr(tool, "data_note", None), inputs)
 
 
 def script_shape(code: str, function: str) -> Shape | None:
@@ -177,4 +216,4 @@ def unknown_field(shape: Shape | None, name: str) -> bool:
 
 
 def fields_text(shape: Shape) -> str:
-    return ", ".join(name for name in shape if name not in (OPEN, LIST, TEXT)) or "-"
+    return ", ".join(field_names(shape)) or "-"

@@ -115,6 +115,7 @@ def _open(path: Path) -> pymupdf.Document:
 @ollama_tool(
     category=ToolCategory.DOCUMENTS,
     name="analyze_pdf_file",
+    data_note="text: the PDF's text, page by page",
     description=(
         "Reads a PDF file from the session's work folder or the knowledge folder. "
         "Without 'pages' it returns an overview (page count, title, author) and the "

@@ -31,7 +31,7 @@ DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another 
 
 Adds or removes an IMAP flag (\Seen, \Answered, \Flagged, \Draft, \Deleted) on emails (a list of IDs, up to 50). Setting \Deleted needs a person's approval.
 
-**Approval:** when it sets the \Deleted flag · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Approval:** when it sets the \Deleted flag · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** text: which emails were flagged and which were not found
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -44,7 +44,7 @@ Adds or removes an IMAP flag (\Seen, \Answered, \Flagged, \Draft, \Deleted) on e
 
 Moves emails (a list of IDs, up to 50) from a source folder to a target folder in one go.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** text: which emails were moved and which were not found
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -56,7 +56,7 @@ Moves emails (a list of IDs, up to 50) from a source folder to a target folder i
 
 Creates a new mail folder on the IMAP server.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** text: created, or that it already exists
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -66,7 +66,7 @@ Creates a new mail folder on the IMAP server.
 
 Deletes emails (a list of IDs, up to 50): moves them to the trash folder if the server has one, otherwise marks them as deleted. A person approves each call (one approval for the whole list).
 
-**Approval:** always · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Approval:** always · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** text: which emails were deleted and which were not found
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -96,7 +96,7 @@ Saves the attachments of one email into the session's work folder and returns th
 
 Sends an email to one or more recipients, as plain text or HTML, optionally with attachments (file names from the session's work folder or the knowledge folder). A person approves every email before it is sent.
 
-**Approval:** always · **Settings:** `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_SENDER_EMAIL`, `SMTP_SERVER`, `SMTP_USER`, `SMTP_USE_SSL`, `SMTP_USE_TLS`
+**Approval:** always · **Settings:** `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_SENDER_EMAIL`, `SMTP_SERVER`, `SMTP_USER`, `SMTP_USE_SSL`, `SMTP_USE_TLS` · **Data in flows:** text: a confirmation (to whom, which subject)
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -113,7 +113,7 @@ Sends an email to one or more recipients, as plain text or HTML, optionally with
 
 Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call).
 
-**Data in flows:** {rows: [{'_row': n, column: value, ...}], total_rows, file, note}; up to 100 rows (or 'rows'), empty cells "" · **Read-only:** usable in watch triggers
+**Data in flows:** {rows: [{'_row': n, column: value, ...}], total_rows, file, note}; all rows or those of 'rows', at most 100 (more is an error: read in ranges), empty cells "" · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -127,6 +127,8 @@ Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder.
 ### `add_tabular_column`
 
 Adds a column to a table file, optionally with a value for all rows and at a position (0 = first). Shared files are changed as a copy in the session folder.
+
+**Data in flows:** text: what changed, with the first rows
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -142,6 +144,8 @@ Adds a column to a table file, optionally with a value for all rows and at a pos
 
 Appends rows to a table file. 'rows' is a list of dicts mapping column names to values, e.g. [{'Name': 'Alice', 'Email': 'alice@example.com'}]. Unknown column names are reported, not added.
 
+**Data in flows:** text: how many rows were added, with the last rows
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name or path of the table |
@@ -153,6 +157,8 @@ Appends rows to a table file. 'rows' is a list of dicts mapping column names to 
 ### `compare_tabular_files`
 
 Finds matching records in two table files by a key column, exactly or fuzzy (similar spelling). Optionally saves all matches as a new file in the session folder.
+
+**Data in flows:** text: the rows only in one file and the differences
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -168,6 +174,8 @@ Finds matching records in two table files by a key column, exactly or fuzzy (sim
 
 Changes one cell of a table file (row number from analyze_tabular_file, column name or index). Shared files are changed as a copy in the session folder.
 
+**Data in flows:** text: the old and new value, with the rows around it
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name or path of the table |
@@ -182,7 +190,7 @@ Changes one cell of a table file (row number from analyze_tabular_file, column n
 
 Returns the rows of a table file whose column matches a value: 'exact' (ignoring case), 'contains' or 'fuzzy' (similar spelling).
 
-**Data in flows:** {rows: [{'_row': n, column: value, ...}], matches}; up to 100 rows · **Read-only:** usable in watch triggers
+**Data in flows:** {rows: [{'_row': n, column: value, ...}], matches}; at most 100 matches (more is an error: narrow the search) · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -198,6 +206,8 @@ Returns the rows of a table file whose column matches a value: 'exact' (ignoring
 ### `batch_update_tabular_rows`
 
 Changes several cells of a table file in one call. 'updates' is a list of flat dicts with 'row_index' plus column: value pairs, e.g. [{'row_index': 0, 'Status': 'Active', 'Score': 90}, {'row_index': 2, 'Status': 'Pending'}].
+
+**Data in flows:** text: how many cells changed, with the changed rows
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -224,7 +234,7 @@ Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into th
 
 Reads a PDF file from the session's work folder or the knowledge folder. Without 'pages' it returns an overview (page count, title, author) and the first pages; with 'pages' it returns those pages (max. 10 per call). Pages come as Markdown: headings as #, tables as Markdown tables.
 
-**Read-only:** usable in watch triggers
+**Data in flows:** text: the PDF's text, page by page · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -323,7 +333,7 @@ Lists the sub-folders and files of a folder of the project ('.' for the project'
 
 Extracts the text from an image file (.png, .jpg, .jpeg, .bmp, .webp) in the session's work folder or the knowledge folder, e.g. screenshots, scanned documents or receipts. Returns only the recognised text, not a description of the picture.
 
-**Read-only:** usable in watch triggers
+**Data in flows:** text: the text found in the image · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -335,7 +345,7 @@ Extracts the text from an image file (.png, .jpg, .jpeg, .bmp, .webp) in the ses
 
 Lists the folders of the project's knowledge base. Use it before searching to pass a precise 'sub_path' to knowledge_search.
 
-**Read-only:** usable in watch triggers
+**Data in flows:** text: the folders of the knowledge base · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -405,7 +415,7 @@ Searches the public internet (DuckDuckGo) for current or external information: n
 
 Reads the main text of a web page (http/https) as Markdown, without menus and ads. Use it after websearch to read a result in full.
 
-**Settings:** `ALLOW_PRIVATE_HOSTS` · **Read-only:** usable in watch triggers
+**Settings:** `ALLOW_PRIVATE_HOSTS` · **Data in flows:** text: the page's main text (cut at max_chars, with a note) · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -415,6 +425,8 @@ Reads the main text of a web page (http/https) as Markdown, without menus and ad
 ### `xray_search_linkedin`
 
 Finds public LinkedIn profiles by role, company or industry and location (X-ray search via DuckDuckGo, no login), e.g. for lead generation or finding the right contact person.
+
+**Data in flows:** text: the profiles found, one per line
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -427,7 +439,7 @@ Finds public LinkedIn profiles by role, company or industry and location (X-ray 
 
 Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns the response (JSON pretty-printed). An API key from the project configuration can be attached by naming its variable; it is only sent to the hosts configured for it. Requests other than GET are approved by a person first.
 
-**Approval:** every method except GET · **Settings:** `<NAME> + <NAME>_HOSTS (API keys)`, `ALLOW_PRIVATE_HOSTS` · **Read-only:** usable in watch triggers
+**Approval:** every method except GET · **Settings:** `<NAME> + <NAME>_HOSTS (API keys)`, `ALLOW_PRIVATE_HOSTS` · **Data in flows:** the response body: JSON is read as data (fields as the API gives them), other bodies as text · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -485,7 +497,7 @@ Rules: one Python-style expression; '.' for decimals (16.5, not 16,5); operators
 Functions: round(x, digits), sqrt, abs, min, max, sum, log, log10, exp, sin, cos, tan, ceil, floor; constants pi, e.
 Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1, 2)'
 
-**Read-only:** usable in watch triggers
+**Data in flows:** text: 'Result: <number>' · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -516,6 +528,8 @@ Reads one file of a skill (template, reference, schema, example) as listed by lo
 
 Remembers a fact under a short key, for all later conversations too (the user's name, preferences, lasting decisions); overwrites the old value. Shared facts are visible to all agents, private ones only to you. Never store passwords or other secrets.
 
+**Data in flows:** text: a confirmation
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `key` | text | yes |  | Short descriptive key, e.g. 'customer_name' |
@@ -526,7 +540,7 @@ Remembers a fact under a short key, for all later conversations too (the user's 
 
 Reads remembered facts by their keys (your private value first, then the shared one): one key, or several at once, e.g. ["user_name", "user_interests"]. Pick the keys that matter from memory_list_keys.
 
-**Read-only:** usable in watch triggers
+**Data in flows:** the stored value: JSON is read as data, otherwise text · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -536,13 +550,15 @@ Reads remembered facts by their keys (your private value first, then the shared 
 
 Lists the keys of all facts you can read (shared and your private ones).
 
-**Read-only:** usable in watch triggers
+**Data in flows:** text: the stored keys · **Read-only:** usable in watch triggers
 
 No parameters.
 
 ### `memory_delete_fact`
 
 Forgets a remembered fact, e.g. when the user asks you to forget something.
+
+**Data in flows:** text: a confirmation
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -552,7 +568,7 @@ Forgets a remembered fact, e.g. when the user asks you to forget something.
 
 Searches the earlier turns of this conversation, also those no longer in your context: by words ('query'), turn numbers ('first_turn', 'last_turn') or date ('since', 'until': 'today', 'yesterday', '2026-09-24'). Without a query it lists the turns of that range, the newest last; without anything the last 'limit' turns. Each turn comes compressed: the request, the tools used, the answer, shortened. Read one in full with session_history_read.
 
-**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run.
+**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run. · **Data in flows:** text: the matching turns, one line each
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -567,7 +583,7 @@ Searches the earlier turns of this conversation, also those no longer in your co
 
 Reads an earlier turn of this conversation in full: the request, every tool call with its result and the whole answer. 'before'/'after' add the neighbouring turns.
 
-**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run.
+**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run. · **Data in flows:** text: the turns, with their messages
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -632,6 +648,6 @@ Checks a flow file you drafted, as the Flows editor would, before you give it to
 
 What a flow of this project can use, before you write one: its agents, its tasks with their variables and answer fields, its flows with their inputs, and every tool for a tool step with its arguments (* = required) and the fields of its data. Use only these names.
 
-**Read-only:** usable in watch triggers
+**Data in flows:** text: the project's agents, tasks, flows and tools, for a flow draft · **Read-only:** usable in watch triggers
 
 No parameters.

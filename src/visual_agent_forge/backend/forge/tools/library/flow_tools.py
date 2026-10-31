@@ -268,6 +268,7 @@ _AUTHORING_TOOLS = {"check_flow_draft", "flow_building_blocks"}
 @ollama_tool(
     category=ToolCategory.AGENT,
     read_only=True,
+    data_note="text: the project's agents, tasks, flows and tools, for a flow draft",
     description=(
         "What a flow of this project can use, before you write one: its agents, its tasks with their "
         "variables and answer fields, its flows with their inputs, and every tool for a tool step with its "

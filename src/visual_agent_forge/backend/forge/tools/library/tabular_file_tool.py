@@ -304,7 +304,7 @@ def _records(view: pd.DataFrame) -> list[dict[str, Any]]:
         "Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. "
         "With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call)."
     ),
-    data_note="{rows: [{'_row': n, column: value, ...}], total_rows, file, note}; up to 100 rows (or 'rows'), empty cells \"\"",
+    data_note="{rows: [{'_row': n, column: value, ...}], total_rows, file, note}; all rows or those of 'rows', at most 100 (more is an error: read in ranges), empty cells \"\"",
     read_only=True,
 )
 def analyze_tabular_file(
@@ -356,6 +356,11 @@ def analyze_tabular_file(
         view = view.iloc[numbers]
     limit = MAX_FETCH_ROWS if explicit else DEFAULT_PREVIEW_ROWS
     note = ""
+    if len(view) > limit and _json_output:
+        # A flow would go on with the first rows only, unseen: say how to read it all
+        raise ValueError(f"'{table.path.name}' has {len(view)} rows to give, a flow gets at most {limit} at once: "
+                         f"read them in ranges ('rows: 0-{limit - 1}', then '{limit}-{2 * limit - 1}', ...) or "
+                         "select the rows you need with search_tabular_file_rows.")
     if len(view) > limit:
         view = view.head(limit)
         if explicit:
@@ -390,6 +395,7 @@ def analyze_tabular_file(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="compare_tabular_files",
+    data_note='text: the rows only in one file and the differences',
     description=(
         "Finds matching records in two table files by a key column, exactly or fuzzy "
         "(similar spelling). Optionally saves all matches as a new file in the session folder."
@@ -471,6 +477,7 @@ def compare_tabular_files(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="update_tabular_file_cell",
+    data_note='text: the old and new value, with the rows around it',
     description=(
         "Changes one cell of a table file (row number from analyze_tabular_file, column "
         "name or index). Shared files are changed as a copy in the session folder."
@@ -507,6 +514,7 @@ def update_tabular_file_cell(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="batch_update_tabular_rows",
+    data_note='text: how many cells changed, with the changed rows',
     description=(
         "Changes several cells of a table file in one call. 'updates' is a list of flat "
         "dicts with 'row_index' plus column: value pairs, e.g. "
@@ -577,7 +585,7 @@ def batch_update_tabular_rows(
         "Returns the rows of a table file whose column matches a value: 'exact' "
         "(ignoring case), 'contains' or 'fuzzy' (similar spelling)."
     ),
-    data_note="{rows: [{'_row': n, column: value, ...}], matches}; up to 100 rows",
+    data_note="{rows: [{'_row': n, column: value, ...}], matches}; at most 100 matches (more is an error: narrow the search)",
     read_only=True,
 )
 def search_tabular_file_rows(
@@ -616,7 +624,10 @@ def search_tabular_file_rows(
         raise ValueError("match_mode must be 'exact', 'contains' or 'fuzzy'.")
 
     if _json_output:
-        return {"rows": _records(found.head(MAX_FETCH_ROWS)), "matches": len(found)}
+        if len(found) > MAX_FETCH_ROWS:
+            raise ValueError(f"{len(found)} rows in '{table.path.name}' match, a flow gets at most {MAX_FETCH_ROWS} "
+                             "at once: narrow the search, or read the table in ranges with analyze_tabular_file.")
+        return {"rows": _records(found), "matches": len(found)}
     if found.empty:
         return f"No rows in '{table.path.name}' where '{target_column}' matches '{search_value}' ({mode})."
     note = ""
@@ -631,6 +642,7 @@ def search_tabular_file_rows(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="add_tabular_column",
+    data_note='text: what changed, with the first rows',
     description=(
         "Adds a column to a table file, optionally with a value for all rows and at a "
         "position (0 = first). Shared files are changed as a copy in the session folder."
@@ -678,6 +690,7 @@ def add_tabular_column(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="append_tabular_rows",
+    data_note='text: how many rows were added, with the last rows',
     description=(
         "Appends rows to a table file. 'rows' is a list of dicts mapping column names to "
         "values, e.g. [{'Name': 'Alice', 'Email': 'alice@example.com'}]. Unknown column "

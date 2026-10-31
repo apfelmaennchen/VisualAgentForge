@@ -76,3 +76,12 @@ def test_tools_with_data_for_flows_say_what_it_holds():
     for tool in offering:
         assert getattr(tool, "data_note", None), get_tool_name(tool)
         assert "_json_output" not in json.dumps(tool.ollama_schema), get_tool_name(tool)
+
+
+def test_every_tool_for_flows_says_what_it_gives():
+    """The builder and the flow check read a step's result from data_note:
+    without one, a wrong field (steps.read.text) only fails the run. Text
+    results say so ("text: ..."), data their fields ("{rows: [...]}")."""
+    missing = [get_tool_name(t) for t in get_all_tools_map().values()
+               if getattr(t, "in_flows", True) and not getattr(t, "data_note", None)]
+    assert not missing, f"Add data_note=... to @ollama_tool of: {missing}"
