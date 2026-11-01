@@ -988,14 +988,24 @@ def repair_draft(answer: str) -> tuple[str, list[FlowProblem]]:
 
 
 def _agent_problems(agent: Any) -> list[FlowProblem]:
-    """Tools a new agent names that VAF does not have."""
+    """Tools a new agent names that VAF does not have; a prompt with the
+    task's placeholders (an agent's prompt is no template)."""
     from visual_agent_forge.backend.forge.tools import get_all_tools_map
 
     known = list(get_all_tools_map())
-    return [FlowProblem(severity="error", field="agent file",
-                        message=f"The agent '{agent.name}' of the draft names the tool '{tool}', which VAF does not "
-                                f"have.{_hint(tool, known, show_all=False)}")
-            for tool in agent.tools if tool != "*" and tool not in known]
+    problems = [FlowProblem(severity="error", field="agent file",
+                            message=f"The agent '{agent.name}' of the draft names the tool '{tool}', which VAF does "
+                                    f"not have.{_hint(tool, known, show_all=False)}")
+                for tool in agent.tools if tool != "*" and tool not in known]
+    placeholders = sorted(set(re.findall(r"\{\{\s*([\w.]+)\s*\}\}", agent.system_prompt or "")))
+    if placeholders:
+        problems.append(FlowProblem(
+            severity="warning", field="agent file",
+            message=f"The prompt of the agent '{agent.name}' has {', '.join('{{ ' + p + ' }}' for p in placeholders)}: "
+                    "an agent's prompt is not filled with values, the model reads them as written. The values "
+                    "go into the task's prompt (its input_variables); the agent's prompt says who it is and "
+                    "how it works."))
+    return problems
 
 
 _NAME_LINE = re.compile(r"^name:[ \t]*[\"']?([^\"'\n#]*?)[\"']?[ \t]*$", re.MULTILINE)
@@ -1075,6 +1085,30 @@ def _schema_problem(error: Any) -> FlowProblem:
     field_name = ".".join(str(part) for part in loc) or None
     message = error["msg"].removeprefix("Value error, ")
     return FlowProblem(severity="error", message=message, step_path=path, field=field_name)
+
+
+def tool_notes(text: str) -> list[str]:
+    """'websearch: {results: [{title, url, snippet}]}' for every tool the
+    flow's steps call: what each gives in a flow, for a reader of the draft."""
+    from visual_agent_forge.backend.forge.tools import get_all_tools_map
+
+    try:
+        flow = FlowLoaderService().load_flow_from_text(text, "draft")
+    except Exception:
+        return []
+    names: dict[str, None] = {}
+
+    def walk(steps: list[FlowStep] | None) -> None:
+        for step in steps or []:
+            if step.type.value == "tool" and step.tool:
+                names[step.tool] = None
+            walk(step.steps)
+            walk(step.then_steps)
+            walk(step.else_steps)
+
+    walk(flow.steps)
+    tools = get_all_tools_map()
+    return [f"{name}: {getattr(tools[name], 'data_note', '') or '-'}" for name in names if name in tools]
 
 
 def outline(text: str, project: ProjectContext, agent_files: list[str] | None = None) -> list[str]:

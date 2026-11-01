@@ -223,13 +223,17 @@ their data), review steps (the form's defaults) and decisions (the first
 option). What fails there (a column the file does not have, a script that
 trips over a record) is an error for the next correction round; a loop with
 nothing to go over is a hint. After a sample of unknown shape (a sub-flow)
-a failure is only a hint, since it may be the sample's. The check reads
+a failure is only a hint, since it may be the sample's. The result names
+what the trial did ("ran for real: websearch × 3, scrape_website × 2, script
+dedupe; samples for: evaluate × 2, review; loops on their first 2 items"),
+also when it found nothing: a quiet trial looked like none. The check reads
 contracts, the trial meets the data.
 
 **Design review (experimental):** with the start option *Design review by
 a model* (a checkbox in the builder panel) the agent `vaf_flow_reviewer`
-answers these questions after the check, from the request, the outline and
-the files (task `vaf_review_flow`): ✓ ok, ⚠ concern or ? unsure, each with
+answers these questions after the check, from the request, the outline,
+the files and what the flow's tools give (their data notes: without them
+it guessed that `scrape_website` gives a dict) (task `vaf_review_flow`): ✓ ok, ⚠ concern or ? unsure, each with
 a sentence naming the step, beside the question in the result. It is a
 second opinion, not a verdict, and it does not start a correction: you
 decide. A model rarely finds fault with its own draft, so give

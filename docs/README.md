@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- *Build a flow*: the result names what the trial run did (what ran for
+  real, what as a sample); the design review sees what the flow's tools
+  give; the check hints at `{{ … }}` in a new agent's prompt (agent prompts
+  are not filled with values). `websearch` without hits gives an empty
+  list instead of an error (the search library raised).
 - *Build a flow* and its tasks are **built in**, like `vaf_builder` and
   Rufus: every project has them and they improve with every update, no
   `vaf examples update` needed. Saving one makes a project copy (marked in

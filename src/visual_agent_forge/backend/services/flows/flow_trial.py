@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections import Counter
 from typing import Any
 
 import yaml
@@ -141,6 +142,10 @@ class _Trial:
         self.tasks, self.project = tasks, project
         self.guessed: list[str] = []
         self.empty_loops: list[str] = []
+        # What ran for real and what a sample stood in for, for the summary
+        self.ran: Counter[str] = Counter()
+        self.sampled: Counter[str] = Counter()
+        self.cut_loops = 0
 
     def task(self, task_id: str | None) -> Any:
         from visual_agent_forge.backend.core import task_loader
@@ -165,6 +170,7 @@ class _Sample(BaseStepHandler):
 
     async def execute(self, step: FlowStep, step_index: int, context: FlowExecutionContext,
                       resolved_inputs: dict[str, Any]) -> Any:
+        self.trial.sampled[step.id] += 1
         return self.trial.guess(step, self.sample(step))
 
     def sample(self, step: FlowStep) -> Any:
@@ -195,7 +201,9 @@ class _Tool(_Sample):
 
         tool = get_all_tools_map().get(step.tool or "")
         if tool is not None and getattr(tool, "read_only", False):
+            self.trial.ran[str(step.tool)] += 1
             return await self.real.execute(step, step_index, context, resolved_inputs)
+        self.trial.sampled[step.id] += 1
         shape = result_shapes.tool_shape(tool, step.inputs or {})
         return self.trial.guess(step, sample_of_shape(shape, f"what '{step.tool}' would give"))
 
@@ -210,7 +218,9 @@ class _Script(_Sample):
     async def execute(self, step: FlowStep, step_index: int, context: FlowExecutionContext,
                       resolved_inputs: dict[str, Any]) -> Any:
         if (step.script or "") in (context.flow_config.inline_scripts or {}):
+            self.trial.ran[f"script {step.script}"] += 1
             return await self.real.execute(step, step_index, context, resolved_inputs)
+        self.trial.sampled[step.id] += 1
         return self.trial.guess(step, None)
 
 
@@ -226,6 +236,8 @@ class _Loop(LoopStepHandler):
         items = super()._resolve_items(step, context, resolved_inputs)
         if not items:
             self.trial.empty_loops.append(context.path_for(step.id))
+        if len(items) > LOOP_ITEMS:
+            self.trial.cut_loops += 1
         return items[:LOOP_ITEMS]
 
 
@@ -249,8 +261,10 @@ def _decision_sample(question: Any) -> dict[str, Any]:
 
 async def try_draft(config: FlowConfig, project: ProjectContext, session_id: str,
                     example_inputs: str | dict[str, Any],
-                    tasks: dict[str, Any]) -> list[FlowProblem]:
-    """Runs the draft with the example inputs; its failures as problems."""
+                    tasks: dict[str, Any], summary: list[str] | None = None) -> list[FlowProblem]:
+    """Runs the draft with the example inputs; its failures as problems.
+    `summary` gets one line on what ran (a trial without problems says
+    nothing otherwise, and one cannot tell it ran)."""
     from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
 
     try:
@@ -282,7 +296,21 @@ async def try_draft(config: FlowConfig, project: ProjectContext, session_id: str
     except Exception as exc:  # defensive: the check must not fail with the trial
         logger.warning(f"Trial run of '{config.id}' crashed: {exc}", exc_info=True)
         return [FlowProblem(severity="warning", message=f"{PREFIX}could not run: {exc}")]
+    if summary is not None:
+        summary.append(summary_line(trial))
     return _problems(run, trial)
+
+
+def summary_line(trial: _Trial) -> str:
+    def counted(counter: Counter[str]) -> str:
+        return ", ".join(f"{name} × {n}" if n > 1 else name for name, n in counter.items())
+
+    parts = [f"ran for real: {counted(trial.ran)}" if trial.ran else "nothing ran for real"]
+    if trial.sampled:
+        parts.append(f"samples for: {counted(trial.sampled)}")
+    if trial.cut_loops:
+        parts.append(f"loops on their first {LOOP_ITEMS} items")
+    return "Trial run with the example inputs: " + "; ".join(parts) + "."
 
 
 def _problems(run: FlowRunState, trial: _Trial) -> list[FlowProblem]:

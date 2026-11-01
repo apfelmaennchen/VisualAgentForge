@@ -236,3 +236,22 @@ def test_flows_get_data(monkeypatch):
     assert route == {"distance_km": 12.3, "duration_min": 67, "duration": "1 h 7 min", "mode": "driving"}
     mock_http(monkeypatch, lambda r: httpx.Response(200, json={"code": "NoRoute", "routes": []}))
     assert call(route_planner, json_output=True, origin_coords="1,1", destination_coords="2,2").is_error  # a flow step fails
+
+
+def test_websearch_without_hits_is_an_empty_list(monkeypatch):
+    """The ddgs library raises when it finds nothing: a flow's search loop
+    failed on a query without hits (qwen3.8:27b's trial run). Nothing found
+    is an answer; a rate limit stays an error."""
+    from ddgs.exceptions import DDGSException, RatelimitException
+
+    class Raising(FakeDDGS):
+        error: Exception = DDGSException("No results found.")
+
+        def text(self, query, max_results=None):
+            raise Raising.error
+
+    monkeypatch.setattr(ddgs_websearch_tool, "DDGS", Raising)
+    assert call(ddgs_websearch_tool.websearch, json_output=True, query="nichts").data == {"results": []}
+    assert "No web results for 'nichts'" in call(ddgs_websearch_tool.websearch, query="nichts")
+    Raising.error = RatelimitException("202 Ratelimit")
+    assert "Ratelimit" in str(call(ddgs_websearch_tool.websearch, json_output=True, query="x"))

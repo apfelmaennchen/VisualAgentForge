@@ -5,6 +5,7 @@ input_variables:
   - request
   - outline
   - files
+  - tools
   - questions
 output_format: json
 output_schema:
@@ -44,6 +45,12 @@ Its files (the flow, and the tasks and agents it brings along):
 <files>
 {{ files }}
 </files>
+
+What the flow's tools give in a flow (a tool step's result has exactly this shape: text, or these fields):
+
+<tools>
+{{ tools }}
+</tools>
 
 Answer each of these questions about the design, by its number:
 

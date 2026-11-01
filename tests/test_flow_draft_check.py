@@ -1016,3 +1016,13 @@ def test_a_table_in_a_message_does_not_end_the_frontmatter(project):
     assert any("'steps.evaluate_loop.items'" in m and "is a list" in m for m in messages), messages
     assert draft_parts(f"````markdown\n{TABLE}````\n").flow.startswith("---\nname: collect")
     assert outline(TABLE, project)[-1] == "  - `add_one`: tool `knowledge_add`, no model, runs without asking (approve: true)"
+
+
+def test_an_agent_prompt_with_placeholders_is_a_hint(project):
+    """gemma4:26b wrote the task's {{ topic }} into the agent's prompt."""
+    agent = "---\nname: evaluator\nmodel: m\n---\nYou judge sources.\nTopic: {{ topic }}\nText: {{ text }}\n"
+    flow = ("---\nname: f\nsteps:\n  - id: a\n    type: agent\n    agent_id: evaluator\n    task_id: satz_bewerten\n"
+            "    inputs:\n      satz: x\n      bereich: y\n---\n")
+    hints = [p.message for p in check_text(flow, project, agent_files=[agent]) if p.severity == "warning"]
+    assert any(m.startswith("The prompt of the agent 'evaluator' has {{ text }}, {{ topic }}: an agent's prompt is "
+                            "not filled with values") for m in hints), hints

@@ -108,6 +108,7 @@ steps:
           request: "{{ inputs.request }}"
           outline: "{{ steps.review_input.outline }}"
           files: "{{ steps.review_input.files }}"
+          tools: "{{ steps.review_input.tools }}"
           questions: "{{ steps.review_input.questions }}"
   # The last check that ran: a condition's result is that of its branch
   - id: result
@@ -129,10 +130,10 @@ problems, which correction).
 |---|---|
 | `blocks` | `flow_building_blocks`: the project's agents, tasks, flows, and the tools with their arguments and data fields |
 | `draft` | `vaf_builder` writes the flow (and a new task or agent, if it needs one) |
-| `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file; with *Example inputs* and no errors also a trial run on them |
+| `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file; with *Example inputs* and no errors also a trial run on them (the result names what ran) |
 | `round_2` | With errors: a correction with only these problems, then the check again |
 | `round_3` | Still errors: a second correction and a last check |
-| `review` | Only with *Design review*: `vaf_flow_reviewer` answers the questions of `DESIGN_CHECKLIST` from the request, the outline and the files (task `vaf_review_flow`) |
+| `review` | Only with *Design review*: `vaf_flow_reviewer` answers the questions of `DESIGN_CHECKLIST` from the request, the outline, the files and what the flow's tools give (task `vaf_review_flow`) |
 | `result` | The flow, task and agent as code blocks, what the last check found, and the design checklist: the steps as facts (what runs on a model, with how many tools; what a loop goes over; where a person reviews) and the questions in `DESIGN_CHECKLIST`, with the review's answers beside them |
 
 Nothing is saved: **→ Flow editor**, **→ Task inspector** and **→ Agent
@@ -174,6 +175,8 @@ def review_input(check):
     return {
         "outline": "\n".join(check.get("outline") or []),
         "files": "\n\n".join(f"{FENCE}markdown\n{block.strip()}\n{FENCE}" for block in _files(check)),
+        # What each tool gives in a flow: the reviewer would guess it otherwise
+        "tools": "\n".join(check.get("tool_notes") or []) or "-",
         "questions": "\n".join(f"{n}. {q}" for n, q in enumerate(DESIGN_CHECKLIST, 1)),
     }
 
@@ -195,6 +198,8 @@ def result(check, review=None):
         found = f"The check finds no errors, {check['warnings']} hint(s):\n\n{report}"
     else:
         found = "The check finds no problems."
+    if check.get("trial"):
+        found += f"\n\n{check['trial']}"
     files = "\n\n".join(f"{OUTER}markdown\n{block.strip()}\n{OUTER}" for block in _files(check))
     review_text = "**Before you save: the design**\n\n"
     if check.get("outline"):

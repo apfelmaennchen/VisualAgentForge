@@ -1744,6 +1744,19 @@ true` only after the review. The trial runs `websearch` and
 - [ ] The building blocks (step *blocks*) list neither *Build a flow* nor
       its tasks.
 
+## 46. Trial line, tool notes for the review, websearch without hits (2026-11-01; not tested yet)
+
+- [ ] *Build a flow* with example inputs: the result shows "Trial run with
+      the example inputs: ran for real: …; samples for: …" also without
+      problems; without example inputs no such line.
+- [ ] *Collect sources* with *Design review*: no concern that
+      `scrape_website` gives a dict (the reviewer sees "scrape_website:
+      text: …").
+- [ ] A draft whose new agent has `{{ topic }}` in its prompt: a hint.
+- [ ] A flow with `websearch` on a query that finds nothing (e.g. random
+      letters): the step gives `{results: []}`, no error; a rate limit
+      still fails the step.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

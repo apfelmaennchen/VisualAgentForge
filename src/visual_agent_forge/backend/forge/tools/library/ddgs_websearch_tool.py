@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from ddgs import DDGS
+from ddgs.exceptions import DDGSException, RatelimitException, TimeoutException
 from pydantic import Field
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
@@ -40,8 +41,15 @@ def websearch(
     if not text:
         raise ValueError("The search query is empty.")
     count = min(max(int(max_results or 4), 1), MAX_RESULTS)
-    with DDGS() as ddgs:
-        results = list(ddgs.text(text, max_results=count) or [])
+    try:
+        with DDGS() as ddgs:
+            results = list(ddgs.text(text, max_results=count) or [])
+    except DDGSException as err:
+        # The library raises when nothing is found: that is an answer (an
+        # empty list), not an error; a rate limit or timeout stays one
+        if isinstance(err, (RatelimitException, TimeoutException)) or "no results" not in str(err).lower():
+            raise
+        results = []
     if _json_output:
         return {"results": [{"title": r.get("title"), "url": r.get("href"), "snippet": r.get("body")}
                             for r in results[:count]]}

@@ -225,6 +225,7 @@ def check_flow_draft(
         outline,
         repair_draft,
         taken_names,
+        tool_notes,
     )
 
     # In a flow the next step takes the files from this result: a value with
@@ -243,16 +244,23 @@ def check_flow_draft(
         # Build a flow's "Take over all" never overwrites; in a chat the person may
         # mean to change a file (the inspector saves over it)
         problems += taken_names(_project, task_files, parts.agents)
+    trial: list[str] = []
     if example_inputs and not any(p.severity == "error" for p in problems):
-        problems += _trial(flow, _project, _session_id, example_inputs, task_files)
+        problems += _trial(flow, _project, _session_id, example_inputs, task_files, trial)
     report = problems_text(problems)
     errors = sum(p.severity == "error" for p in problems)
     if _json_output:
         # A flow decides on another round itself: no advice for a chat
         return {"errors": errors, "warnings": len(problems) - errors, "report": report, "answer": flow_text,
                 "flow": flow, "task_files": task_files, "agent_files": parts.agents,
-                "outline": outline(flow, _project, parts.agents)}
+                "outline": outline(flow, _project, parts.agents),
+                # One line on what the trial ran ("" without a trial)
+                "trial": trial[0] if trial else "",
+                # What the flow's tools give: a reviewer judges data it does not see otherwise
+                "tool_notes": tool_notes(flow)}
     last = _last_report.pop(_session_id, None)
+    if trial:
+        report = f"{report}\n{trial[0]}"
     if not problems:
         return report
     _last_report[_session_id] = (report, errors)
@@ -264,7 +272,7 @@ def check_flow_draft(
 
 
 def _trial(flow: str, project: ProjectContext, session_id: str, example_inputs: str | dict[str, Any],
-           task_files: list[str]) -> list:
+           task_files: list[str], summary: list[str]) -> list:
     """The draft run on the example inputs (see flow_trial). The tool runs
     in a worker thread, so the trial gets an event loop of its own."""
     from visual_agent_forge.backend.core import task_loader
@@ -280,7 +288,7 @@ def _trial(flow: str, project: ProjectContext, session_id: str, example_inputs: 
         except Exception:
             continue  # the check reported it
     config = FlowLoaderService().load_flow_from_text(flow, "draft")
-    return asyncio.run(try_draft(config, project, session_id, example_inputs, tasks))
+    return asyncio.run(try_draft(config, project, session_id, example_inputs, tasks, summary))
 
 
 def _default(value: Any) -> str:

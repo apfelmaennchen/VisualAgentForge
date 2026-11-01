@@ -1323,6 +1323,8 @@ def test_build_a_flow_with_the_design_review_as_an_option(project, on):
     assert "- `sort`: model: agent `part_sorter` (no tools), task `sort_part`" in sent["outline"]
     assert "name: part_sorter" in sent["files"] and "name: sort_part" in sent["files"]
     assert sent["questions"].startswith("1. A model only where judgment is needed")
+    # What the flow's tools give, so the reviewer does not guess it
+    assert sent["tools"].startswith("split_text: {parts: [{nr, text, words}]")
     assert "- A model only where judgment is needed" in review and "  ✓ *Splitting is a tool step.*" in review
     assert "  ⚠ *`sort` runs per part; the request says per text.*" in review
     assert "unnumbered" not in review

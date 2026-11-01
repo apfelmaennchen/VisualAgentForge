@@ -88,6 +88,12 @@ def check(project, draft, inputs="file: rechnungen.csv"):
 def test_a_draft_that_runs_on_the_example_has_no_problems(invoices):
     result = check(invoices.project, DRAFT.format(column="bezahlt"))
     assert result["errors"] == 0 and result["report"] == "No problems found.", result["report"]
+    # It says that it ran, and what for real (a quiet trial looked like none)
+    assert result["trial"] == ("Trial run with the example inputs: ran for real: analyze_tabular_file, script "
+                               "open_ones; samples for: draft × 2, ok × 2, send × 2; loops on their first 2 items.")
+    assert result["tool_notes"][0].startswith("analyze_tabular_file: {rows: [{'_row': n")
+    assert result["tool_notes"][1] == "smtp_send_email: text: a confirmation (to whom, which subject)"
+    assert check(invoices.project, DRAFT.format(column="bezahlt"), inputs="")["trial"] == ""
 
 
 def test_what_only_the_data_shows_is_an_error_for_the_next_round(invoices):
