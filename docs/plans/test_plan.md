@@ -1567,6 +1567,21 @@ task `vaf_review_flow` and the new version of *Build a flow*).
 - [ ] Rejecting the card: nothing saved, Rufus does not retry.
 - [ ] The welcome panel lists "Takes web pages and files into Knowledge".
 
+## 43. Rufus says only what he did (2026-11-01; not tested yet)
+
+- [ ] "Suche mir frei verfügbare Volltext-Artikel zu <Thema>": every link
+      comes from a `websearch` hit (compare with the tool steps), links he
+      calls "geprüft" were opened with `scrape_website`.
+- [ ] "Merk dir: Quellen bitte als URLs oder PDFs": a `memory_store_fact`
+      call before he confirms it.
+- [ ] "Gibt es einen Flow dafür?": he calls `list_flows` before he says no.
+- [ ] "Wie funktionieren Flows mit vielen Dokumenten?": he loads
+      `vaf_help`; no intermediate storage in Knowledge, no "the sub-agent
+      has a larger context".
+- [ ] Tone: no "Du hast vollkommen recht", answers start with the answer,
+      at most one question at the end. (With `temperature: 1.0`; try 0.7
+      in the agent's file if it still rambles.)
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

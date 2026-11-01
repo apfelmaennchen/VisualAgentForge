@@ -34,6 +34,13 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+**2026-11-01**
+- Rufus says only what he did (a search, a checked link, a remembered
+  fact is a tool call in the same turn), gives links only from tool
+  results, answers first without praise or sprint plans, and knows why
+  flows, not delegation, make data fit a local model (`list_flows` before
+  "there is no flow", `vaf_help` for how VAF works).
+
 **2026-10-31**
 - New tool `knowledge_add`: a web page, a file behind a URL (PDF, EPUB,
   …) or a work file into `knowledge/`, indexed in the background, after
