@@ -1575,6 +1575,8 @@ task `vaf_review_flow` and the new version of *Build a flow*).
 - [ ] "Merk dir: Quellen bitte als URLs oder PDFs": a `memory_store_fact`
       call before he confirms it.
 - [ ] "Gibt es einen Flow dafür?": he calls `list_flows` before he says no.
+- [ ] *Collect sources* again with gemma4:12b (prompt C): the trial runs
+      `dedupe_urls` for real now (no "Samples stood in for 'dedupe_urls'").
 - [ ] "Wie funktionieren Flows mit vielen Dokumenten?": he loads
       `vaf_help`; no intermediate storage in Knowledge, no "the sub-agent
       has a larger context".

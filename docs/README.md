@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- *Build a flow* reads a flow in three backticks with its ```python block
+  inside (the inner block's fence no longer ends the flow, which lost its
+  scripts), and the check reports a `python` script step whose function
+  no block and no `scripts/<name>.py` defines.
 - Rufus says only what he did (a search, a checked link, a remembered
   fact is a tool call in the same turn), gives links only from tool
   results, answers first without praise or sprint plans, and knows why

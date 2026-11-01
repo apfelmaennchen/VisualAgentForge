@@ -3,6 +3,8 @@ mapping problems with the closest known names, tasks the draft brings
 along count as existing (their files checked too), the same problems
 twice say stop, more errors than before say go back."""
 
+from pathlib import Path
+
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -879,3 +881,32 @@ def test_a_new_file_named_like_one_the_project_has_is_an_error_in_build_a_flow(p
     assert "The project has an agent 'zeugnis_pruefer' already" in data["report"]
     # In a chat the person may mean to change the file: no such error
     assert "already" not in run_tool(check_flow_draft, project, flow_text=answer)
+
+
+def test_a_python_block_inside_a_flow_in_three_backticks(project):
+    """gemma4:12b's Collect sources: the flow in ```markdown, its ```python
+    block inside, the task in the next ```markdown block, the flow block
+    never closed. The python block's fence is not the flow's end: before,
+    the flow lost its script (and the trial ran a sample for it)."""
+    from visual_agent_forge.backend.services.flows.flow_check_service import draft_parts
+
+    flow = ("---\nname: f\nsteps:\n  - id: s\n    type: script\n    script: double\n    execution_mode: python\n"
+            "    inputs:\n      n: 2\n---\n")
+    task = "---\nname: t\ninput_variables: [x]\n---\nDo {{ x }}\n"
+    answer = (f"Here it is.\n\n```markdown\n{flow}\n```python\ndef double(n):\n    return n * 2\n```\n\n"
+              f"```markdown\n{task}```\n")
+    parts = draft_parts(answer)
+    assert parts.flow.rstrip().endswith("return n * 2\n```") and [t.strip() for t in parts.tasks] == [task.strip()]
+    loaded = FlowLoaderService().load_flow_from_text(parts.flow, "f")
+    assert list(loaded.inline_scripts) == ["double"]
+
+
+def test_a_python_script_without_its_function_is_an_error(project):
+    flow = ("---\nname: f\nsteps:\n  - id: s\n    type: script\n    script: double\n    execution_mode: python\n"
+            "    inputs:\n      n: 2\n---\n\n```python\ndef double(n):\n    return n * 2\n")  # never closed
+    messages = [p.message for p in check_text(flow, project) if p.severity == "error"]
+    assert messages == ["There is no Python function 'double': no ```python block of the flow defines it (a block "
+                        "needs its closing ```), and there is no scripts/double.py."]
+    (Path(project.path) / "scripts").mkdir(exist_ok=True)
+    (Path(project.path) / "scripts" / "double.py").write_text("def double(n):\n    return n * 2\n")
+    assert [p for p in check_text(flow, project) if p.severity == "error"] == []

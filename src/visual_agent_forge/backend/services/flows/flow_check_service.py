@@ -56,6 +56,7 @@ from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLo
 from visual_agent_forge.backend.services.flows import result_shapes, trigger_schedule
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
+from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.files import definition_slug
 from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep, validate_form_values
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed, is_cloud_model
@@ -497,6 +498,11 @@ class FlowChecker:
             return
         code = self.flow.inline_scripts.get(step.script or "")
         if code is None:
+            # python mode runs no command: without a function the run fails there
+            if step.execution_mode == "python" and not self._disk_script(source):
+                self._add("error", f"There is no Python function '{source}': no ```python block of the flow "
+                          f"defines it (a block needs its closing ```), and there is no "
+                          f"{settings.SCRIPTS_DIRNAME}/{source}.py.", step, path, "script")
             return  # disk script or CLI command: not analysed
         function = _find_function(code, step.script or "")
         if function is None:
@@ -519,6 +525,11 @@ class FlowChecker:
                     f"(parameters: {', '.join(params) or '-'}).",
                     step, path, f"inputs.{name}",
                 )
+
+    def _disk_script(self, name: str) -> bool:
+        scripts = Path(self.project.path) / settings.SCRIPTS_DIRNAME
+        candidate = scripts / name
+        return candidate.is_file() or candidate.with_suffix(".py").is_file()
 
     def _check_tool(self, step: FlowStep, path: tuple[int | str, ...], scope: _Scope) -> None:
         """The tool exists and is one for flows (its flow_note otherwise, as
@@ -865,6 +876,8 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
 _TOP_KEY = re.compile(r"^([A-Za-z_]\w*):", re.MULTILINE)
 _FENCE_LINE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
 _NEXT_FILE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*(?:markdown|md|yaml)[ \t]*$")
+# A code block opened inside a file's block: ```python (any language but a file's)
+_INNER_OPEN = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*(?!markdown\b|md\b|yaml\b)[A-Za-z][\w+-]*[ \t]*(?:#\S*)?[ \t]*$")
 
 
 def _code_blocks(answer: str) -> list[str]:
@@ -874,7 +887,9 @@ def _code_blocks(answer: str) -> list[str]:
     chat reads it. Models also close a block at the end of a text line
     (`</code>````), or open the next file without closing: a line ending in
     the fence closes, and the same fence opening a markdown or yaml block
-    ends the one before."""
+    ends the one before. A flow in three backticks with a ```python block
+    inside: the inner block opens and closes within it (its closing fence
+    is not the flow's end)."""
     lines, blocks, index = answer.split("\n"), [], 0
     while index < len(lines):
         opening = _FENCE_LINE.match(lines[index])
@@ -882,15 +897,24 @@ def _code_blocks(answer: str) -> list[str]:
             index += 1
             continue
         fence = opening.group(1)
-        body, index = [], index + 1
+        body, index, inner = [], index + 1, 0
         while index < len(lines):
             line = lines[index]
             if line.strip() == fence:
                 index += 1
+                if inner:
+                    inner -= 1
+                    body.append(line)
+                    continue
                 break
             if _NEXT_FILE.match(line) and _NEXT_FILE.match(line).group(1) == fence:
                 break  # the next file's opening line: read it as such
-            if line.rstrip().endswith(fence) and not line.rstrip().endswith(fence + fence[0]):
+            if _INNER_OPEN.match(line) and _INNER_OPEN.match(line).group(1) == fence:
+                inner += 1
+                body.append(line)
+                index += 1
+                continue
+            if not inner and line.rstrip().endswith(fence) and not line.rstrip().endswith(fence + fence[0]):
                 body.append(line.rstrip()[: -len(fence)])
                 index += 1
                 break
