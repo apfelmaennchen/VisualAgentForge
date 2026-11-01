@@ -10,10 +10,13 @@ input_variables:
 Below are summaries of the parts of **{{ document }}**, in document order.
 Write an overview of the whole document with a focus on {{ focus }}:
 
-1. **In short:** 3 to 5 sentences.
+1. **In short:** 3 to 5 sentences. If the document says nothing on part
+   of the focus, one sentence here says which part.
 2. **Key points:** the 5 to 10 most important statements across all parts,
    each with the part it comes from in brackets.
-3. **Open questions or gaps:** what the parts leave unclear, if anything.
+3. **Open questions or gaps:** what the document leaves open or only hints
+   at in what it covers (e.g. a result it does not explain), if anything;
+   not again that it does not treat part of the focus.
 
 Use only what the summaries say.
 

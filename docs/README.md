@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- *Summarize a document*: the overview's open questions are about what the
+  document covers; that it says nothing on part of the focus is one
+  sentence in its short form (a run spent every overview's open questions
+  on it).
 - New example flow *Synthesize documents* (pack *text*): a dossier on one
   question from all documents of a knowledge folder. A loop runs
   *Summarize a document* per document (overview only), an agent without

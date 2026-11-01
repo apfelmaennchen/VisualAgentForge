@@ -1909,6 +1909,10 @@ the four papers indexed in a knowledge folder.
       is English since 2026-11-01).
 - [ ] A folder with one document that is not indexed: the run completes,
       the dossier does not quote it, `sources` names it.
+- [ ] `combine_summaries` sharpened (2026-11-01): the overviews' open
+      questions no longer say "the text does not address the focus"; a
+      paper without anything on part of the question says so once, in its
+      short form.
 
 ## Worth writing down while testing
 
