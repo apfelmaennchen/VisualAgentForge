@@ -1724,7 +1724,8 @@ true` only after the review. The trial runs `websearch` and
 - [x] qwen3.8:27b after the fixes (2026-11-01): Ollama failed once in
       *Correction 1* ("no user query found in messages", status 500);
       *Restart from here* went through with the same input (context 63 %
-      draft, 66 % correction: not the context). 0 errors after the
+      draft, 66 % correction: not the context). Almost 20 min in all,
+      with the restart and the round our false report cost. 0 errors after the
       corrections, the most robust design so far: `on_error: collect` on
       all three loops (search, fetch, evaluate), scripts that pair by
       position and name what was dropped and why, a table in the review
