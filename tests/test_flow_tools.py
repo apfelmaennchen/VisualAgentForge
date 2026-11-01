@@ -150,7 +150,7 @@ def test_mistakes_come_back_to_the_model(project, loop):
     missing = start_flow(_project=project, _session_id="chat", _event_loop=loop, flow_id="greeting", inputs={})
     assert missing.startswith("Error:") and "who" in missing and "list_flows" in missing
     unknown = start_flow(_project=project, _session_id="chat", _event_loop=loop, flow_id="invoice")
-    assert unknown == "Error: there is no flow 'invoice'. Flows: greeting, reviewed."
+    assert unknown == "Error: there is no flow 'invoice'. Flows: greeting, reviewed, vaf_build_flow."
     assert "no flow run 'nope'" in get_flow_run(_project=project, _event_loop=loop, execution_id="nope")
 
 

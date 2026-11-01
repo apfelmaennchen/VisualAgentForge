@@ -148,9 +148,20 @@ finds them, *Revert* undoes the flow. **→ Flow editor**, **→ Task
 inspector** and **→ Agent inspector** take one file each; the *Builder*
 button brings the panel back with the last build. The result of a *Build a
 flow* run in *Run* has the same buttons. Beside *Build a flow* itself the
-builder makes a new flow and never puts its result into that file; *Build
-a flow* and its tasks `vaf_draft_flow` and `vaf_correct_flow` cannot be
-deleted in the UI (`vaf examples update` restores one changed by mistake). Reopening the panel shows the flow's last build. The
+builder makes a new flow and never puts its result into that file.
+
+*Build a flow* and its tasks (`vaf_draft_flow`, `vaf_correct_flow`,
+`vaf_review_flow`) are **built in**, like the agents `vaf_builder` and
+Rufus: every project has them, they improve with every update of VAF, and
+the Flows view and the task inspector mark them *built-in*. They are
+files you can read like any other (the flow in the editor, the tasks in
+the task inspector). Saving one, e.g. with a question of your own in the
+`DESIGN_CHECKLIST`, writes a **project copy** (`flows/vaf_build_flow.md`)
+that replaces the built-in one in this project, marked *project copy*;
+deleting the copy (*Reset to built-in*) brings the built-in one back. The
+built-in one itself cannot be deleted. Projects from before this have
+copies from the example pack: they count as project copies, reset them
+to get the current version. Reopening the panel shows the flow's last build. The
 chat with `vaf_builder` stays in the Workbench, for questions.
 
 **The builder checks its own flows:** before it answers, `vaf_builder`

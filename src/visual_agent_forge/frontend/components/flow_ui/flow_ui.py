@@ -21,6 +21,7 @@ from nicegui import Client, background_tasks, ui
 
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
+    builtin_badge,
     grouped_options,
     delete_definition,
     is_own_event,
@@ -529,7 +530,10 @@ class FlowUI:
                     ui.label(info.name).classes("text-sm font-bold text-slate-800")
                     if info.config.description:
                         ui.label(info.config.description).classes("text-xs text-slate-600")
-                    ui.label(info.file_name).classes("text-[10px] font-mono text-slate-400")
+                    with ui.row().classes("items-center gap-2"):
+                        ui.label(info.file_name).classes("text-[10px] font-mono text-slate-400")
+                        if info.builtin:
+                            builtin_badge(info.overridden, "flow")
                     if info.config.documentation:
                         with ui.expansion("Documentation", icon="menu_book").classes(
                             "w-full text-xs"
@@ -999,6 +1003,8 @@ class FlowUI:
         if flow_id == self.flow_id and view and view.run.status is FlowRunStatus.RUNNING:
             ui.notify("Cancel the running run before deleting its flow.", color="warning")
             return
+        # A built-in flow's copy: deleting it brings the built-in one back, which stays selected
+        builtin = bool(self.flows.get(flow_id) and self.flows[flow_id].builtin)
         if not await delete_definition(self.api_client, "flows", file_name.removesuffix(".md")):
             return
         if self._inspector:
@@ -1007,7 +1013,7 @@ class FlowUI:
             self._inspector = None
         if self.editor and self.editor.flow.id == flow_id:
             self.editor = None  # nothing left to save
-        if self.flow_id == flow_id:
+        if self.flow_id == flow_id and not builtin:
             self.flow_id = None
         await self.refresh_flows()
         if self.mode == "edit":

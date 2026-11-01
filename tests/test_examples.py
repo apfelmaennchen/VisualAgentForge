@@ -96,10 +96,9 @@ def test_a_new_project_gets_the_core_and_the_packs_asked_for(vaf_home):
     assert not (folder / "flows" / "arbeitszeugnis").exists() and not (folder / "agents" / "lektor.md").exists()
     assert json.loads((folder / ".forge" / "examples.json").read_text())["packs"] == ["mail"]
     project_loader.create_new_project(CreateProjectRequest(name="B", slug="b"))
-    # The core has one flow: the builder's, with its two tasks
-    assert [p.name for p in (vaf_home / "projects" / "b" / "flows").rglob("*.md")] == ["vaf_build_flow.md"]
-    assert (vaf_home / "projects" / "b" / "tasks" / "vaf_correct_flow.md").is_file()
-    assert (vaf_home / "projects" / "b" / "tasks" / "vaf_review_flow.md").is_file()
+    # No flows of its own: Build a flow and its tasks are built in, not copied
+    assert [p.name for p in (vaf_home / "projects" / "b" / "flows").rglob("*.md")] == []
+    assert not (vaf_home / "projects" / "b" / "tasks" / "vaf_correct_flow.md").exists()
     with pytest.raises(ValueError, match="Unknown example pack"):
         project_loader.create_new_project(CreateProjectRequest(name="C", slug="c", examples=["nope"]))
     assert not (vaf_home / "projects" / "c").exists()  # nothing left behind

@@ -56,9 +56,9 @@ for chat and Rufus and the packs you ticked:
 └── .forge/                            # sessions, runs, index, work files
 ```
 
-Every project has the flow *Build a flow*: describe a flow, `vaf_builder`
-writes it, the flow check checks it and the builder corrects what it finds
-(see [Flows](concepts/flows.md)).
+Every project has the flow *Build a flow*, built into VAF: describe a
+flow, `vaf_builder` writes it, the flow check checks it and the builder
+corrects what it finds (see [Flows](concepts/flows.md)).
 
 **Example packs** bring agents, tasks, skills and flows for one subject;
 add them when you need them, also later:

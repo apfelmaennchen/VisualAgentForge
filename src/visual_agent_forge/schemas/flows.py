@@ -736,6 +736,9 @@ class FlowInfo(BaseModel):
     file_name: str
     file_path: str
     config: FlowConfig
+    builtin: bool = Field(default=False, description="A flow that ships with VAF (Build a flow)")
+    overridden: bool = Field(default=False, description="Built in, and the project has its own copy that "
+                             "replaces it (deleting the copy brings the built-in one back)")
 
 
 # --- Consistency check (see backend flow_check_service) ---

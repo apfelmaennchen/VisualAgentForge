@@ -370,6 +370,5 @@ def test_a_build_beside_build_a_flow_never_replaces_it(monkeypatch):
     assert view._flow_for_builder() == ""
     asyncio.run(view._take_from_builder("---\nname: Reminders\nsteps: []\n---\n"))
     assert taken and view.editor.doc.get(["steps", 0, "id"]) == "blocks" and not view.editor.dirty
-    # Neither it nor its tasks can be deleted
-    assert {("flows", "vaf_build_flow"), ("tasks", "vaf_draft_flow"), ("tasks", "vaf_correct_flow"),
-            ("tasks", "vaf_review_flow")} <= set(PROTECTED)
+    # It and its tasks are built in (not project files): no entry in PROTECTED needed
+    assert ("flows", "vaf_build_flow") not in PROTECTED

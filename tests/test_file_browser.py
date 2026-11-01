@@ -133,7 +133,10 @@ def test_definition_paths_by_id_reach_sub_folders(project):
         return paths, err, text, save_err, knowledge
 
     paths, err, text, save_err, knowledge = call(project, work)
-    assert err is None and paths == {"check": "hr/check.task.md", "mail": "mail.md"}
+    # The built-in tasks of Build a flow too, where a project copy would go
+    assert err is None and paths == {"check": "hr/check.task.md", "mail": "mail.md",
+                                     "vaf_correct_flow": "vaf_correct_flow.md", "vaf_draft_flow": "vaf_draft_flow.md",
+                                     "vaf_review_flow": "vaf_review_flow.md"}
     assert text.endswith("Check.") and save_err is None
     assert (project.tasks_dir / "hr" / "check.task.md").read_text().endswith("Changed.")
     assert not (project.tasks_dir / "check.md").exists()

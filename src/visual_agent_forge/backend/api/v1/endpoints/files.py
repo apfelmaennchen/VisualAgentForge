@@ -77,6 +77,19 @@ def _get_target_file_path(
     return target_path, Path(project.path).resolve()
 
 
+def _builtin_file(file_type: FileType, filename: str) -> Path | None:
+    """The built-in flow or task of that name, if VAF ships one (read when
+    the project has no copy of it; saving writes the copy)."""
+    from visual_agent_forge.backend.core import task_loader
+    from visual_agent_forge.backend.services.flows.flow_loader_service import BUILTIN_FLOWS_DIR
+
+    folder = {FileType.FLOWS: BUILTIN_FLOWS_DIR, FileType.TASKS: task_loader.BUILTIN_TASKS_DIR}.get(file_type)
+    if folder is None or Path(filename).name != filename:
+        return None
+    path = folder / filename
+    return path if path.is_file() else None
+
+
 def _log_change(file_type: FileType, project: ProjectContext, path: Path, action: str) -> None:
     """Agents, tasks, flows and skills: which file changed when (git has
     the change itself). Work files of sessions are content, not logged."""
@@ -285,7 +298,13 @@ async def definition_files_by_id(file_type: FileType, project: CurrentProject) -
                             detail="Ids are for agents, tasks and flows.")
     base_dir = Path(getattr(project, f"{file_type.value}_dir"))
     found = await asyncio.to_thread(definition_paths.files_by_id, base_dir, _DEFINITION_SUFFIXES[file_type])
-    return {key: definition_paths.relative_name(base_dir, path) for key, path in found.items()}
+    ids = {key: definition_paths.relative_name(base_dir, path) for key, path in found.items()}
+    # Built-in flows and tasks the project has no copy of (their copy would go to the top)
+    from visual_agent_forge.backend.core import task_loader
+    from visual_agent_forge.backend.services.flows.flow_loader_service import builtin_flow_files
+
+    shipped = {FileType.FLOWS: list(builtin_flow_files()), FileType.TASKS: task_loader.builtin_task_ids()}
+    return {**{key: f"{key}.md" for key in shipped.get(file_type, [])}, **ids}
 
 
 # --- files ------------------------------------------------------------------------
@@ -385,6 +404,8 @@ async def download_file(
         session_id=session_id,
     )
 
+    if not target_path.is_file() and not sub_path:
+        target_path = _builtin_file(file_type, actual_filename) or target_path
     if not target_path.is_file():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

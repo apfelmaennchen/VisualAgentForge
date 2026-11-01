@@ -18,6 +18,8 @@ class TaskSummary(BaseModel):
     description: str = ""
     input_variables: list[str] = Field(default_factory=list)
     output_format: str = "text"
+    builtin: bool = Field(False, description="Ships with VAF; saving it makes a project copy that replaces it")
+    overridden: bool = Field(False, description="Built in, and the project has its own copy")
 
 
 class TaskSummaryListResponse(BaseModel):

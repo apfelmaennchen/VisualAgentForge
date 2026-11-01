@@ -22,6 +22,20 @@ from yaml.error import YAMLError
 from visual_agent_forge.backend.core import definition_paths
 from visual_agent_forge.backend.core.frontmatter import frontmatter_parts, yaml_hint
 from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.config import PACKAGE_DIR
+
+# Flows that ship with VAF (Build a flow), as built-in agents and tasks do:
+# every project has them and they improve with updates; a project file of
+# the same id is a project copy that replaces one
+BUILTIN_FLOWS_DIR = PACKAGE_DIR / "builtin_flows"
+
+
+def builtin_flow_files() -> dict[str, Path]:
+    return definition_paths.files_by_id(BUILTIN_FLOWS_DIR, (".flow",))
+
+
+def is_builtin_flow(flow_id: str) -> bool:
+    return flow_id in builtin_flow_files()
 from visual_agent_forge.schemas.flows import FlowConfig, FlowInfo
 
 
@@ -202,9 +216,10 @@ class FlowLoaderService:
         """Resolves a flow id/name to its file inside the project's flows dir."""
         flows_dir = project_dir / "flows"
         # By id, in any sub-folder (definition_paths); "../x" finds nothing
-        found = definition_paths.find(flows_dir, flow_name, (".flow",))
-        if found is not None:
-            return found
+        for folder in (flows_dir, BUILTIN_FLOWS_DIR):
+            found = definition_paths.find(folder, flow_name, (".flow",))
+            if found is not None:
+                return found
         raise FlowNotFoundError(f"Flow '{flow_name}' not found in '{flows_dir}'.")
 
     def load_flow_by_id(self, flow_id: str, project_dir: Path) -> FlowConfig:
@@ -223,14 +238,12 @@ class FlowLoaderService:
         return file_path.name.removesuffix(".flow.md").removesuffix(".md")
 
     def list_flow_infos(self, project_dir: Path) -> list[FlowInfo]:
-        """Lists all valid flows of a project with their addressable id.
-        Files that fail to parse are skipped (and logged)."""
+        """Lists all valid flows of a project with their addressable id, the
+        built-in ones it has no copy of too. Files that fail to parse are
+        skipped (and logged)."""
         flows_dir = project_dir / "flows"
-        if not flows_dir.is_dir():
-            return []
-
         infos: list[FlowInfo] = []
-        for file_path in sorted(definition_paths.files_by_id(flows_dir, (".flow",)).values()):
+        for file_path in self._flow_files(flows_dir):
             try:
                 config = self.load_flow_from_file(file_path)
             except Exception as exc:
@@ -243,26 +256,35 @@ class FlowLoaderService:
         file_path = self.find_flow_file(project_dir, flow_ref)
         return self._info(file_path, self.load_flow_from_file(file_path), project_dir / "flows")
 
+    @staticmethod
+    def _flow_files(flows_dir: Path) -> list[Path]:
+        """The project's flow files and the built-in ones it has no copy of."""
+        own = definition_paths.files_by_id(flows_dir, (".flow",)) if flows_dir.is_dir() else {}
+        builtin = {k: v for k, v in builtin_flow_files().items() if k not in own}
+        return [path for _, path in sorted({**own, **builtin}.items())]
+
     def _info(self, file_path: Path, config: FlowConfig, flows_dir: Path) -> FlowInfo:
+        flow_id = self.flow_ref_for(file_path)
+        shipped = file_path.resolve().is_relative_to(BUILTIN_FLOWS_DIR.resolve())
+        builtin = is_builtin_flow(flow_id)
         return FlowInfo(
-            id=self.flow_ref_for(file_path),
+            id=flow_id,
             name=config.name,
-            # The path below flows/, as the file API takes it
-            file_name=definition_paths.relative_name(flows_dir, file_path),
+            # The path below flows/, as the file API takes it (a built-in
+            # flow's: where its project copy goes)
+            file_name=file_path.name if shipped else definition_paths.relative_name(flows_dir, file_path),
             file_path=str(file_path),
             config=config,
+            builtin=builtin,
+            overridden=builtin and not shipped,
         )
 
     def list_flows_in_project(self, project_dir: Path) -> list[FlowConfig]:
         """
         Scans the project's 'flows' directory for all markdown flow definitions.
         """
-        flows_dir = project_dir / "flows"
-        if not flows_dir.exists() or not flows_dir.is_dir():
-            return []
-
         flows: list[FlowConfig] = []
-        for file_path in sorted(definition_paths.files_by_id(flows_dir, (".flow",)).values()):
+        for file_path in self._flow_files(project_dir / "flows"):
             try:
                 flows.append(self.load_flow_from_file(file_path))
             except Exception as exc:

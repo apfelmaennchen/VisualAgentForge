@@ -327,6 +327,8 @@ def flow_building_blocks(_project: ProjectContext) -> str:
         lines.append(f"- {agent_id} ({tools})")
     lines.append("\nTasks of this project (task_id(variables) -> answer fields):")
     for task in task_loader.list_tasks(_project.tasks_dir):
+        if task.builtin or task_loader.is_builtin(task.task_id):
+            continue  # Build a flow's own tasks: not building blocks of other flows
         schema = task.config.output_schema
         fields = sorted(schema["properties"]) if isinstance(schema, dict) and isinstance(schema.get("properties"), dict) else []
         answer = f" -> {{{', '.join(fields)}}}" if fields else f" -> {task.config.output_format}"
@@ -334,6 +336,8 @@ def flow_building_blocks(_project: ProjectContext) -> str:
         lines.append(f"- {task.task_id}({', '.join(task.config.input_variables)}){answer}{about}")
     lines.append("\nFlows of this project (flow_ref: inputs):")
     for info in _manager().executor.flow_loader.list_flow_infos(Path(_project.path)):
+        if info.builtin:
+            continue  # Build a flow itself
         inputs = ", ".join(f.name + ("*" if f.required and f.default in (None, "", []) else "") for f in info.config.inputs)
         lines.append(f"- {info.id}: {inputs or '-'}")
     lines.append("\nTools for tool steps (tool(arguments, * = required) -> data):")

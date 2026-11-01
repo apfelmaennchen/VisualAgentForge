@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- *Build a flow* and its tasks are **built in**, like `vaf_builder` and
+  Rufus: every project has them and they improve with every update, no
+  `vaf examples update` needed. Saving one makes a project copy (marked in
+  the Flows view and the task inspector); deleting the copy resets it.
+  Older projects' copies count as project copies: reset them.
 - A flow's frontmatter ends at a line that is just `---`: a Markdown table
   (`| --- |`) in a review message cut it before, and the steps after it
   became documentation (they never ran, the check never saw them).

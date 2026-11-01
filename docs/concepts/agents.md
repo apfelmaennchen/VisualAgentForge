@@ -162,7 +162,8 @@ Saving one there (e.g. with another model) writes a **project copy**
 inspector marks it *project copy*, and ↺ *Reset to built-in* deletes the
 copy. Projects from before this had their own `agents/rufus.md` and
 `agents/vaf_builder.md`: those count as project copies; reset them to get
-the current versions.
+the current versions. The flow *Build a flow* and its tasks are built in
+the same way (see [Flows](flows.md)).
 
 Rufus can also start the project's flows for you (after your approval)
 and hears back when they stop; see [flows from the chat](tools.md#flows-from-the-chat).

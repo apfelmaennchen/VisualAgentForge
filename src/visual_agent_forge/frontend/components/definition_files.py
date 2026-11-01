@@ -25,14 +25,10 @@ from visual_agent_forge.schemas.files import definition_slug  # the views import
 DEFINITIONS_CHANGED = "definitions_changed"
 
 # Files VAF needs, with why: they cannot be deleted from the UI (the chat
-# and new flows fall back to vaf_default; Build a flow and its tasks build
-# every flow)
+# and new flows fall back to vaf_default). Built-in flows and tasks (Build a
+# flow) need no entry: they are not project files, only their copies are
 PROTECTED = {
     ("agents", "vaf_default"): "the fallback agent",
-    ("flows", "vaf_build_flow"): "the flow that builds flows",
-    ("tasks", "vaf_draft_flow"): "a task of Build a flow",
-    ("tasks", "vaf_correct_flow"): "a task of Build a flow",
-    ("tasks", "vaf_review_flow"): "a task of Build a flow",
 }
 
 LABELS = {"agents": "agent", "tasks": "task", "flows": "flow"}
@@ -242,6 +238,13 @@ async def delete_definition(api_client: Any, kind: str, name: str) -> bool:
         ui.notify(f"'{name}' is {PROTECTED[(kind, name)]} and cannot be deleted ({label} files VAF needs; "
                   "`vaf examples update` restores one changed by mistake).", color="warning")
         return False
+    builtin, copy = await builtin_state(api_client, kind, name)
+    if builtin and not copy:
+        ui.notify(f"'{name}' is built into VAF and cannot be deleted; saving it makes a project copy, "
+                  "which you can delete again.", color="warning")
+        return False
+    if copy:
+        return await _reset_copy(api_client, kind, name)
 
     used_in: list[str] = []
     if kind in ("agents", "tasks"):
@@ -280,6 +283,50 @@ async def delete_definition(api_client: Any, kind: str, name: str) -> bool:
     ui.notify(f"Deleted {kind}/{path}", color="positive")
     notify_changed(kind, name, "deleted")
     return True
+
+
+async def builtin_state(api_client: Any, kind: str, name: str) -> tuple[bool, bool]:
+    """(built into VAF, the project has its own copy) for a flow or task."""
+    if kind == "flows":
+        info, err = await api_client.flows.get(name)
+        return (bool(info.builtin), bool(info.overridden)) if info and not err else (False, False)
+    if kind == "tasks":
+        tasks, err = await api_client.tasks.list()
+        found = next((t for t in tasks or [] if t.task_id == name), None) if not err else None
+        return (found.builtin, found.overridden) if found else (False, False)
+    return False, False
+
+
+async def _reset_copy(api_client: Any, kind: str, name: str) -> bool:
+    """Deleting the project copy of a built-in flow or task: the built-in
+    one, current with VAF, takes its place."""
+    with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[400px]"):
+        ui.label(f"Reset {kind}/{name}.md to built-in?").classes("text-sm font-bold")
+        ui.label(f"Deletes the project's copy; the built-in {LABELS[kind]}, current with VAF, takes its place. "
+                 "Your changes in the copy are gone (git can restore a committed one).").classes(
+            "text-xs text-slate-500")
+        with ui.row().classes("w-full justify-end gap-2"):
+            ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
+            ui.button("Reset", on_click=lambda: dialog.submit(True)).props("color=negative")
+    confirmed = await dialog
+    dialog.delete()
+    if not confirmed:
+        return False
+    path = await definition_path(api_client, kind, name)
+    _, err = await api_client.files.delete_file(kind, path)
+    if err:
+        ui.notify(f"Could not delete {kind}/{path}: {err}", color="negative")
+        return False
+    ui.notify(f"{kind}/{name}.md is the built-in one again", color="positive")
+    notify_changed(kind, name, "reset")
+    return True
+
+
+def builtin_badge(copy: bool, label: str) -> None:
+    """The mark agents have in their inspector: built in, or a project copy of it."""
+    ui.badge("project copy" if copy else "built-in", color="grey-6").props("outline").tooltip(
+        f"This project's copy of a built-in {label}; deleting it brings the built-in one back"
+        if copy else f"Ships with VAF and improves with its updates; saving creates a project copy")
 
 
 def delete_button(on_click: Any, tooltip: str) -> ui.button:

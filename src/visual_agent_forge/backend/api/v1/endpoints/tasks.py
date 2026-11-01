@@ -43,6 +43,8 @@ def list_tasks(project: CurrentProject) -> TaskSummaryListResponse:
             description=info.config.description or "",
             input_variables=[str(v) for v in info.config.input_variables],
             output_format=info.config.output_format,
+            builtin=info.builtin or task_loader.is_builtin(info.task_id),
+            overridden=not info.builtin and task_loader.is_builtin(info.task_id),
         )
         for info in task_loader.list_tasks(project.tasks_dir)
     ])

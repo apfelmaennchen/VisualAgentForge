@@ -60,3 +60,4 @@ class TaskInfo(BaseModel):
     file_name: str
     file_path: str
     config: TaskConfig
+    builtin: bool = Field(default=False, description="Ships with VAF (the project has no file of that id)")

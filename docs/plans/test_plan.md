@@ -1512,8 +1512,8 @@ task `vaf_review_flow` and the new version of *Build a flow*).
       knowledge base …": does the draft divide and conquer (chapters in a
       loop, executive summary from the chapter summaries, not from the
       book), and what does the review say? Compare with the example flow.
-- [ ] `vaf_flow_reviewer` and `vaf_review_flow` cannot be deleted in the
-      UI; the reviewer's model can be changed (project copy).
+- [ ] `vaf_flow_reviewer` and `vaf_review_flow` are built in; the
+      reviewer's model can be changed (project copy).
 - [ ] The book case again (after `vaf examples update`): does the draft
       take the path as an input (no search), read with
       `knowledge_file_outline` (`max_chunks`) → loop over `windows` →
@@ -1705,6 +1705,24 @@ true` only after the review. The trial runs `websearch` and
       does 26b get to 0 errors in one correction, does the review flag a
       missing `on_error`? Then run the flow on the example inputs: how
       many URLs survive the 2000-character filter, how many are useful?
+
+## 45. Build a flow built in (2026-11-01; not tested yet)
+
+- [ ] A new project: no `flows/` or `tasks/` files of Build a flow, yet
+      *Flows* lists *Build a flow* with the mark *built-in*; the builder
+      panel works; the Tasks view lists `vaf_draft_flow` & co., the task
+      inspector marks them *built-in*.
+- [ ] Your project with the old copies: *project copy* on the flow and its
+      tasks; delete the flow's copy (*Reset*): *Build a flow* stays
+      selected, now *built-in*, with the current checklist (the question
+      about loops over outside data). The same for the three tasks.
+- [ ] Add a question to `DESIGN_CHECKLIST` and save: *project copy*; the
+      next build shows the question; *Reset* removes it again.
+- [ ] Deleting the built-in flow or a built-in task (no copy): refused
+      with "built into VAF".
+- [ ] `vaf flow run vaf_build_flow` from a terminal finds the built-in flow.
+- [ ] The building blocks (step *blocks*) list neither *Build a flow* nor
+      its tasks.
 
 ## Worth writing down while testing
 

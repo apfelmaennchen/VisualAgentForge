@@ -200,6 +200,8 @@ makes sense, and the steps can be opened and read.
       and nothing is sent or moved by it.
 - [ ] *Builder* with *Design review by a model* ticked: *Design review*
       runs after the check, its ✓/⚠/? stand under the checklist questions.
+- [ ] *Flows* in a new project lists *Build a flow* as *built-in* (no file in
+      `flows/`); saving it makes a *project copy*, deleting the copy resets it.
 - [ ] *Flows › Build a flow* in a new project: describe a small job → the run
       drafts, checks, corrects; the result's **→ Flow editor** and **→ Task
       inspector** take flow and task; save both, run the flow.

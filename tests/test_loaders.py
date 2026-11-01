@@ -64,7 +64,10 @@ def test_agent_file_and_system_prompt(project):
 def test_tasks_list_what_can_run(project):
     tasks = task_loader.list_tasks(project.tasks_dir)
     # The broken one skipped; the one in a sub-folder by its name, with its path
-    assert [(t.task_id, t.file_name) for t in tasks] == [("mail", "mail.md"), ("nested", "sub/nested.md")]
+    assert [(t.task_id, t.file_name) for t in tasks if not t.builtin] == [("mail", "mail.md"), ("nested", "sub/nested.md")]
+    # Build a flow's tasks are built in: listed, marked, found by id
+    assert {t.task_id for t in tasks if t.builtin} == {"vaf_draft_flow", "vaf_correct_flow", "vaf_review_flow"}
+    assert task_loader.task_file(project.tasks_dir, "vaf_draft_flow").parent == task_loader.BUILTIN_TASKS_DIR
     config = tasks[0].config
     assert config.name == "mail" and config.input_variables == ["text"]
     assert task_loader.task_file(project.tasks_dir, "mail.md").name == "mail.md"
@@ -150,4 +153,4 @@ def test_flows_in_sub_folders(tmp_path):
     loader = FlowLoaderService()
     info = loader.get_flow_info("check", tmp_path)
     assert info.id == "check" and info.file_name == "hr/check.md"
-    assert [i.file_name for i in loader.list_flow_infos(tmp_path)] == ["hr/check.md"]
+    assert [i.file_name for i in loader.list_flow_infos(tmp_path)] == ["hr/check.md", "vaf_build_flow.md"]
