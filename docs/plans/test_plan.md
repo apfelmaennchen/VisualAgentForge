@@ -1701,6 +1701,16 @@ true` only after the review. The trial runs `websearch` and
       "folder is not used" hint, the outline ended at the review), and
       `steps.evaluate_loop.items` in its `{% for %}` went unseen. Fixed: the
       frontmatter ends at a line `---` only. Design review: 7 × ok.
+- [x] qwen3.8:27b (2026-11-01, before the frontmatter and built-in
+      changes): 9:44 min, 0 errors, the best design of the three: titles
+      carried from the search, `on_error: collect` on the loading loop and,
+      after the trial run, on the search loop too (a query failed in the
+      trial: "Der Trial-Lauf zeigt …"; the first correction that came from
+      real data), scripts that pair results by position and skip error
+      entries, a faithful evaluator ("nur nach dem Text"), the table in
+      `show`, a German description of every step. Design review: 7 × ok,
+      this time right. The failing query: `websearch` raised when
+      DuckDuckGo found nothing (the library's "No results found").
 - [ ] Both models again after the fixes: does the trial run the scripts,
       does 26b get to 0 errors in one correction, does the review flag a
       missing `on_error`? Then run the flow on the example inputs: how
