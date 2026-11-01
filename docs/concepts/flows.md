@@ -223,7 +223,10 @@ failures, and a few paywalls should not leave the steps after it untried). Not r
 their data), review steps (the form's defaults) and decisions (the first
 option). What fails there (a column the file does not have, a script that
 trips over a record) is an error for the next correction round; a loop with
-nothing to go over is a hint. A failure inside a loop whose `on_error` keeps
+nothing to go over is a hint. When an example value names something that
+is not there (a folder, a file), the correction keeps the flow: the example
+is wrong, and the tool's message names what is there (`Folders in
+'knowledge': …`). A failure inside a loop whose `on_error` keeps
 it is the flow working as written: the summary counts it, it is no problem. After a sample of unknown shape (a sub-flow)
 a failure is only a hint, since it may be the sample's. The result names
 what the trial did ("ran for real: websearch × 3, scrape_website × 2, script
@@ -238,7 +241,11 @@ the files and what the flow's tools give (their data notes: without them
 it guessed that `scrape_website` gives a dict) (task `vaf_review_flow`): ✓ ok, ⚠ concern or ? unsure, each with
 a sentence naming the step, beside the question in the result. It is a
 second opinion, not a verdict, and it does not start a correction: you
-decide. A model rarely finds fault with its own draft, so give
+decide; its concerns stand on top of the result, under the check's.
+`vaf_flow_reviewer` runs without its thinking phase (`think: false` in
+its file): it judges, it does not plan, and with thinking a review took as
+long as the whole build. The checklist leaves out what the check already
+reports (a review before `approve: true`). A model rarely finds fault with its own draft, so give
 `vaf_flow_reviewer` another model than `vaf_builder`'s (its file in the
 Agents view). Questions it cannot judge from the files (does the folder
 exist, how large is the file) it should answer with ?.

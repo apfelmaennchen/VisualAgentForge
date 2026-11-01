@@ -1327,6 +1327,9 @@ def test_build_a_flow_with_the_design_review_as_an_option(project, on):
     assert sent["tools"].startswith("split_text: {parts: [{nr, text, words}]")
     assert "- A model only where judgment is needed" in review and "  ✓ *Splitting is a tool step.*" in review
     assert "  ⚠ *`sort` runs per part; the request says per text.*" in review
+    # The concerns stand on top too, under the check's result
+    top = run.results["result"].split("**Before you save: the design**")[0]
+    assert "**Design review: 1 concern(s)**" in top and "- ⚠ `sort` runs per part" in top
     assert "unnumbered" not in review
 
 

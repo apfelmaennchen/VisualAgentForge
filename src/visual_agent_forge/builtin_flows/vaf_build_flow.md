@@ -146,7 +146,9 @@ More rounds are one more `then` block; fewer, delete `round_3`.
 FENCE, OUTER = "`" * 3, "`" * 4
 
 # The check finds what is wrong; whether the design is good, you decide.
-# Change or add questions here: they are shown under every result.
+# Change or add questions here: they are shown under every result. What the
+# check already reports (a review before approve: true, unknown tools) is
+# not asked here: fewer questions, a faster and more careful review.
 DESIGN_CHECKLIST = [
     "A model only where judgment is needed: filtering, comparing dates or numbers, grouping and "
     "counting belong in a script step, reading files in a tool step.",
@@ -155,10 +157,10 @@ DESIGN_CHECKLIST = [
     "Each agent step gets one piece (an item, a group, a short summary), not all the data: "
     "prepare in a script, one agent call per item in a loop, join in a script; its card shows "
     "how full the context got.",
-    "A review before anything that changes or sends, and it shows what will happen.",
     "A loop over data from outside (web pages, mails, files) survives one broken item: "
     "on_error: collect, and the steps after it can handle the error entries.",
-    "The values fit: folders, ids, which folder or file a tool reads from or writes to.",
+    "The values fit: folders, ids, which folder or file a tool reads from or writes to; a review "
+    "before a change shows what will happen.",
     "The flow's description says what it really does.",
 ]
 
@@ -200,6 +202,13 @@ def result(check, review=None):
         found = "The check finds no problems."
     if check.get("trial"):
         found += f"\n\n{check['trial']}"
+    # Concerns of the design review up here: below the checklist they were easy to miss
+    concerns = [(n, a) for n, a in sorted(_answers(review).items()) if a.get("verdict") == "concern"]
+    if concerns:
+        found += f"\n\n**Design review: {len(concerns)} concern(s)** (see the checklist below):\n\n" + "\n".join(
+            f"- ⚠ {str(a.get('reason', '')).strip()}" for _, a in concerns)
+    elif _answers(review):
+        found += "\n\nDesign review: no concerns."
     files = "\n\n".join(f"{OUTER}markdown\n{block.strip()}\n{OUTER}" for block in _files(check))
     review_text = "**Before you save: the design**\n\n"
     if check.get("outline"):

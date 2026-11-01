@@ -301,8 +301,25 @@ def project_folder(project: ProjectContext, folder: str, create: bool = False) -
     if create and resolved != root:
         resolved.mkdir(parents=True, exist_ok=True)
     if not resolved.is_dir():
-        raise FileNotFoundError(f"Folder '{folder}' not found in the project.")
+        raise FileNotFoundError(f"Folder '{folder}' not found in the project.{_folders_near(project, resolved)}")
     return resolved
+
+
+def _folders_near(project: ProjectContext, missing: Path) -> str:
+    """The folders of the nearest parent that exists: a wrong example value
+    ('knowledge/berufung' for 'knowledge/Berufung') is fixed by reading them."""
+    root = project_root(project)
+    parent = missing.parent
+    while parent != root and not parent.is_dir() and root in parent.parents:
+        parent = parent.parent
+    if not parent.is_dir():
+        return ""
+    names = sorted(p.name for p in parent.iterdir() if p.is_dir() and filing_relative(project, p) is not None)
+    if not names:
+        return ""
+    where = "the project" if parent == root else f"'{filing_display(project, parent)}'"
+    more = f" and {len(names) - 12} more" if len(names) > 12 else ""
+    return f" Folders in {where}: {', '.join(names[:12])}{more}."
 
 
 def resolve_filing_source(project: ProjectContext, session_id: str, file_path: str) -> tuple[Path, bool]:

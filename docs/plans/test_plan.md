@@ -1809,6 +1809,17 @@ true` only after the review. The trial runs `websearch` and
       letters): the step gives `{results: []}`, no error; a rate limit
       still fails the step.
 
+## 47. Faster review, concerns on top, wrong examples (2026-11-01; not tested yet)
+
+- [ ] *Build a flow* with *Design review*: how long does the review take now
+      (`think: false`; it was 540-640 s with qwen)? Are its concerns as
+      good? A concern stands on top of the result ("Design review: N
+      concern(s)").
+- [ ] B with a wrong example folder: the trial's message lists the folders
+      there, and the correction keeps `list_files` on the input folder.
+- [ ] `list_files` from the chat on a folder that is not there: the
+      message names the folders of its parent.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -4,6 +4,9 @@ model: "default"
 include_thinking_history: false
 options:
   num_ctx: default
+  # Judging, not planning: without the thinking phase a review takes a
+  # fraction of the time (qwen took 540-640 s with it)
+  think: false
 ---
 You review the design of flows for Visual Agent Forge: a flow runs steps one after the other, and only agent steps use a language model. You did not write the flow you review; judge it as a colleague who will have to run it.
 

@@ -101,3 +101,14 @@ def test_list_files_shows_the_projects_own_folders_only(project):
     assert run_tool(list_files, project.project, folder="fehlt").is_error
     text = str(run_tool(list_files, project.project, folder="inbox"))
     assert "inbox/scan.pdf" in text
+
+
+def test_a_missing_folder_names_the_folders_there(project):
+    """B's trial: list_files on 'knowledge/berufung', a folder the project
+    has under another name; the correction then rebuilt the flow. The
+    message names the folders, so the example is fixed instead."""
+    knowledge = Path(project.project.path) / "knowledge"
+    (knowledge / "quellen").mkdir(parents=True, exist_ok=True)
+    missing = run_tool(list_files, project.project, json_output=True, folder="knowledge/berufung")
+    assert "Folder 'knowledge/berufung' not found in the project. Folders in 'knowledge': " in missing
+    assert "quellen" in str(missing)

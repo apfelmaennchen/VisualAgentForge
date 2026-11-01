@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- *Build a flow*: the design review's concerns stand on top of the result;
+  `vaf_flow_reviewer` runs without thinking (it took 540-640 s); the
+  checklist no longer asks what the check reports. A correction keeps the
+  flow when an example value names a folder or file that is not there,
+  and file tools name the folders where one is missing.
 - *Build a flow* repairs a flow whose frontmatter lacks its closing `---`
   (it adds the line before the ```python block and says so); the whole
   answer was taken as the flow before, with a YAML message no model could
