@@ -114,7 +114,8 @@ def test_summarize_document_reads_every_part(project):
     executor, agent = FlowExecutorService(), SummaryAgent()
     executor.register_custom_handler(StepType.AGENT, agent)
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
-                       inputs={"file": "contracts/terms.md", "focus": "the main points", "portion": 2})
+                       inputs=start_inputs(flow, {"file": "contracts/terms.md", "focus": "the main points",
+                                                  "portion": 2}))
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
 
@@ -132,7 +133,7 @@ def test_summarize_document_says_when_the_file_is_not_indexed(project):
     executor = FlowExecutorService()
     executor.register_custom_handler(StepType.AGENT, SummaryAgent())
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
-                       inputs={"file": "missing.pdf", "focus": "x", "portion": 12})
+                       inputs=start_inputs(flow, {"file": "missing.pdf", "focus": "x", "portion": 12}))
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.FAILED and "Step 'plan' failed" in run.error
     assert "index the file in Knowledge first" in run.error
@@ -1360,3 +1361,26 @@ def test_build_a_flow_tries_the_draft_on_example_inputs(project):
     assert check["errors"] == 1 and "Trial run with the example inputs: step 'pick' failed" in check["report"]
     task, sent = agent.calls[1]
     assert task == "vaf_correct_flow" and "missing" in sent["problems"] and sent["example_inputs"]
+
+
+def test_summarize_document_skips_reference_lists_and_can_leave_out_the_parts(project):
+    """The real run of Synthesize documents: 3 of 13 parts of a paper were
+    its reference list, and the dossier got every document's part by part
+    as well (fine for 4 PDFs, too much for 15)."""
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.models import ChunkModel
+
+    with get_session_by_path(project.db_path) as db:
+        for index, header in enumerate(["Paper > Intro", "Paper > Results", "Paper > References", "Paper > References"]):
+            db.add(ChunkModel(file_path="paper.pdf", chunk_index=index, header_path=header, content=f"Text {index}."))
+        db.commit()
+    flow = load(project, "summarize_document")
+    executor, agent = FlowExecutorService(), SummaryAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=start_inputs(flow, {
+        "file": "paper.pdf", "focus": "x", "portion": 1, "with_parts": False}))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    sections = [c["section"] for c in agent.calls if "section" in c]
+    assert sections == ["Paper > Intro", "Paper > Results"]
+    assert run.results["report"] == "# paper.pdf\n\nIn short: a test document."

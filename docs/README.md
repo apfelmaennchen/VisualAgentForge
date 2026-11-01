@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- The example flow *Summarize a document* leaves out reference lists
+  (References, Literaturverzeichnis, …: model calls that say nothing about
+  the focus) and has the input `with_parts`: off, the report is the
+  overview alone, for a flow that combines several documents.
 - The check knows when a script returns text (a string, f-string, `str()`,
   `"…".join()`) and reports a field of it; *Build a flow* repairs a field
   of a list or text result (`steps.paths.results` → `{{ steps.paths }}`)

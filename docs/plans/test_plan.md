@@ -1853,6 +1853,16 @@ true` only after the review. The trial runs `websearch` and
 - [ ] A draft whose script returns `"\n".join(...)` and a later step reads
       `.results` of it: repaired the same way.
 
+## 49. Summarize a document without reference lists, overview only (2026-11-01; not tested yet)
+
+- [ ] *Summarize a document* on one of the four papers: the parts that are
+      its reference list are not summarized (fewer model calls); the
+      report as before.
+- [ ] *Synthesize documents* with `with_parts: false` on the sub-flow (by
+      hand or by *Build a flow* with the hint below): the dossier agent
+      gets the overviews only (tokens in on its card: 9,707 before), is the
+      dossier as good?
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
