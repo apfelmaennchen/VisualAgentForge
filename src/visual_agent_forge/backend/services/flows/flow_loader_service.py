@@ -134,17 +134,22 @@ class FlowLoaderService:
 
         return frontmatter, inline_scripts, documentation
 
-    def load_flow_from_text(self, text: str, flow_ref: str, leave_out: set[str] | None = None) -> FlowConfig:
+    def load_flow_from_text(self, text: str, flow_ref: str,
+                            leave_out: set[str | tuple[Any, ...]] | None = None) -> FlowConfig:
         """Parses flow file content that is not (yet) saved, e.g. from the
         editor. Raises pydantic.ValidationError / FlowLoaderError.
-        `leave_out`: top-level keys to drop (the check's second try when
-        only they are invalid)."""
+        `leave_out`: keys to drop, top-level ones by name, a step's field by
+        its error location ('steps', 2, 'steps', 0, 'on_error'): the check's
+        second try when only they are invalid."""
         pseudo_path = Path(f"{flow_ref}.md")
         raw_data, inline_scripts, documentation = self._extract_yaml_frontmatter_and_scripts(
             text, pseudo_path
         )
         for key in leave_out or ():
-            raw_data.pop(key, None)
+            if isinstance(key, tuple):
+                _pop_path(raw_data, key)
+            else:
+                raw_data.pop(key, None)
         if "id" not in raw_data and "flow_id" not in raw_data:
             raw_data["id"] = flow_ref
         raw_data.setdefault("name", raw_data["id"])
@@ -264,3 +269,13 @@ class FlowLoaderService:
                     f"Skipping invalid flow file '{file_path.name}': {exc}"
                 )
         return flows
+
+def _pop_path(data: Any, path: tuple[Any, ...]) -> None:
+    """Removes the value at an error location from parsed YAML, if it is there."""
+    for part in path[:-1]:
+        try:
+            data = data[part]
+        except (KeyError, IndexError, TypeError):
+            return
+    if isinstance(data, dict):
+        data.pop(path[-1], None)

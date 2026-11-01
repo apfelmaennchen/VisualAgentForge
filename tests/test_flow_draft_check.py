@@ -910,3 +910,52 @@ def test_a_python_script_without_its_function_is_an_error(project):
     (Path(project.path) / "scripts").mkdir(exist_ok=True)
     (Path(project.path) / "scripts" / "double.py").write_text("def double(n):\n    return n * 2\n")
     assert [p for p in check_text(flow, project) if p.severity == "error"] == []
+
+
+# gemma4:26b's Collect sources: on_error on the tool step instead of its loop
+# (two corrections did not move it), and loop results read as '.items'
+SOURCES = '''---
+name: collect
+inputs:
+  - name: queries
+    type: list
+steps:
+  - id: search_loop
+    type: loop
+    over: "{{ inputs.queries }}"
+    item_var: query
+    steps:
+      - id: websearch
+        type: tool
+        tool: websearch
+        inputs:
+          query: "{{ query }}"
+  - id: scrape_loop
+    type: loop
+    over: "{{ steps.search_loop.items }}"
+    item_var: url
+    steps:
+      - id: scrape
+        type: tool
+        tool: scrape_website
+        inputs:
+          url: "{{ url }}"
+        on_error: collect
+---
+'''
+
+
+def test_a_misplaced_field_does_not_hide_the_rest(project):
+    messages = [(p.step_id, p.message) for p in check_text(SOURCES, project) if p.severity == "error"]
+    assert any(m.startswith("Step 'scrape': on_error is only available for loop steps. It belongs to the loop "
+                            "'scrape_loop' around this step: move it there (on_error: collect)") for _, m in messages)
+    # Checked in the same round: the loop's result has no field 'items'
+    assert any("'steps.search_loop.items'" in m and "is a list" in m for _, m in messages), messages
+    outside = SOURCES.replace("    over: \"{{ steps.search_loop.items }}\"", "    over: \"{{ steps.search_loop }}\"")
+    outside = outside.replace("        on_error: collect\n", "").replace(
+        "    item_var: query\n", "    item_var: query\n    on_error: collect\n")
+    assert [p for p in check_text(outside, project) if p.severity == "error"] == []
+    alone = "---\nname: a\nsteps:\n  - id: s\n    type: tool\n    tool: get_current_datetime\n    on_error: collect\n---\n"
+    assert [p.message for p in check_text(alone, project)] == [
+        "Step 's': on_error is only available for loop steps. Only a loop can go on past a failed item; "
+        "a failing step outside a loop stops the run."]

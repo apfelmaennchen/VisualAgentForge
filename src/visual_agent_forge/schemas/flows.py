@@ -282,6 +282,18 @@ class FlowStep(BaseModel):
         description="Unified input parameters passed to node execution",
     )
 
+    @field_validator("on_error")
+    @classmethod
+    def _on_error_on_loops(cls, value: str, info: Any) -> str:
+        # A field error (not the step's): the flow check can leave the field
+        # out and check the rest of the flow in the same round
+        step = info.data.get("id", "?")
+        if value not in ON_ERROR_MODES:
+            raise ValueError(f"Step '{step}': on_error must be one of {', '.join(ON_ERROR_MODES)}.")
+        if value != "fail" and info.data.get("type") not in (StepType.LOOP, None):
+            raise ValueError(f"Step '{step}': on_error is only available for loop steps.")
+        return value
+
     @model_validator(mode="before")
     @classmethod
     def consolidate_inputs_and_loop_aliases(cls, data: Any) -> Any:
@@ -371,12 +383,6 @@ class FlowStep(BaseModel):
                     f"Loop step '{self.id}' requires either nested 'steps' or a 'flow_ref'."
                 )
 
-        if self.on_error not in ON_ERROR_MODES:
-            raise ValueError(
-                f"Step '{self.id}': on_error must be one of {', '.join(ON_ERROR_MODES)}."
-            )
-        if self.on_error != "fail" and self.type != StepType.LOOP:
-            raise ValueError(f"Step '{self.id}': on_error is only available for loop steps.")
 
         return self
 

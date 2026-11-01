@@ -854,15 +854,24 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
         config = loader.load_flow_from_text(text, flow_id or "flow")
     except ValidationError as exc:
         problems += [_schema_problem(error) for error in exc.errors()]
-        # Invalid header fields only (inputs, output, ...): check the steps
-        # without them, so the next problems do not wait for the next round
-        header = {e["loc"][0] for e in exc.errors() if e["loc"] and e["loc"][0] != "steps"}
-        if len(header) != len({e["loc"][0] for e in exc.errors() if e["loc"]}):
-            return problems
+        # Invalid fields only (in the header: inputs, output, ...; in a step:
+        # on_error on a tool step): check the flow without them, so the next
+        # problems do not wait for the next round. A step that is wrong as a
+        # whole (a loop without 'over') stops the check here.
+        leave_out: set[Any] = set()
+        for error in exc.errors():
+            loc = tuple(error["loc"])
+            if loc and loc[0] != "steps":
+                leave_out.add(loc[0])
+            elif len(loc) > 2 and isinstance(loc[-1], str) and loc[-1] not in _STEP_LISTS:
+                leave_out.add(loc)
+            else:
+                return problems
         try:
-            config = loader.load_flow_from_text(text, flow_id or "flow", leave_out=header)
+            config = loader.load_flow_from_text(text, flow_id or "flow", leave_out=leave_out)
         except Exception:
             return problems
+        problems = [_on_error_hint(p, config) for p in problems]
     except Exception as exc:
         return problems + [FlowProblem(severity="error", message=str(exc))]
     checker = FlowChecker(config, project, None, new_tasks, new_agents)
@@ -1023,6 +1032,34 @@ def _name_in(text: str) -> str | None:
     """The name of a definition file, also when its YAML does not parse."""
     found = _NAME_LINE.search(text)
     return found.group(1) if found else None
+
+
+# Keys under which a step holds further steps (an error location goes through them)
+_STEP_LISTS = {"steps", "then", "else", "then_steps", "else_steps"}
+
+
+def _on_error_hint(problem: FlowProblem, config: FlowConfig) -> FlowProblem:
+    """on_error on a step: say where it belongs. Inside a loop that is the
+    loop; elsewhere nothing goes on past a failed step."""
+    if problem.field != "on_error" or "only available for loop steps" not in problem.message:
+        return problem
+    parent: Any = None
+    loop: Any = None  # the innermost loop around the step (a condition may be between)
+    steps: list[FlowStep] | None = config.steps
+    for part in problem.step_path[:-1]:
+        if isinstance(part, str):
+            steps = parent.then_steps if part == "then" else parent.else_steps
+        elif steps is not None and part < len(steps):
+            parent = steps[part]
+            steps = parent.steps
+            if parent.type.value == "loop":
+                loop = parent
+    if loop is not None:
+        hint = (f" It belongs to the loop '{loop.id}' around this step: move it there (on_error: collect), "
+                "so a failed item is kept as an error entry and the loop goes on.")
+    else:
+        hint = " Only a loop can go on past a failed item; a failing step outside a loop stops the run."
+    return problem.model_copy(update={"message": problem.message + hint})
 
 
 def _schema_problem(error: Any) -> FlowProblem:

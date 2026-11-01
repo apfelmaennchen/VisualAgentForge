@@ -1575,6 +1575,9 @@ task `vaf_review_flow` and the new version of *Build a flow*).
 - [ ] "Merk dir: Quellen bitte als URLs oder PDFs": a `memory_store_fact`
       call before he confirms it.
 - [ ] "Gibt es einen Flow dafür?": he calls `list_flows` before he says no.
+- [ ] *Collect sources* with gemma4:26b (prompt C): if `on_error` lands on
+      the tool step again, *Check 1* names the loop and also reports the
+      `.items` fields; is it fixed after one correction?
 - [ ] *Collect sources* again with gemma4:12b (prompt C): the trial runs
       `dedupe_urls` for real now (no "Samples stood in for 'dedupe_urls'").
 - [ ] "Wie funktionieren Flows mit vielen Dokumenten?": he loads
