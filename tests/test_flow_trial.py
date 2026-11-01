@@ -180,3 +180,18 @@ def good(texts):
     assert result["errors"] == 0, result["report"]
     assert "failed and kept as error entries by the loop's on_error: page × 3" in result["trial"], result["trial"]
     assert "loops on their first 2 items (5 where on_error keeps failures)" in result["trial"]
+
+
+def test_a_list_for_a_text_input_and_an_explicit_string():
+    """gemma4:12b declared queries as textarea and got the example list as
+    "['a', 'b']", which '{{ q | string }}' turned back into a list: the
+    search tool refused it three rounds in a row."""
+    from visual_agent_forge.backend.services.flows.input_resolver_service import InputResolverService
+    from visual_agent_forge.schemas.flows import FormField, validate_form_values
+
+    values = validate_form_values([FormField(name="q", type="textarea")], {"q": ["calling", "job crafting"]},
+                                  use_defaults=True)
+    assert values == {"q": "calling\njob crafting"}
+    resolver = InputResolverService()
+    assert resolver.resolve_value("{{ q | string }}", {"q": "['a', 'b']"}) == "['a', 'b']"
+    assert resolver.resolve_value("{{ q }}", {"q": "['a', 'b']"}) == ["a", "b"]  # agent JSON stays data

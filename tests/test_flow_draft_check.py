@@ -1026,3 +1026,50 @@ def test_an_agent_prompt_with_placeholders_is_a_hint(project):
     hints = [p.message for p in check_text(flow, project, agent_files=[agent]) if p.severity == "warning"]
     assert any(m.startswith("The prompt of the agent 'evaluator' has {{ text }}, {{ topic }}: an agent's prompt is "
                             "not filled with values") for m in hints), hints
+
+
+# gemma4:12b's Collect sources: the review's table read '.evaluate' of each
+# result of the evaluation loop; each item is the task's answer itself
+EVAL = '''---
+name: e
+steps:
+  - id: rate
+    type: loop
+    over: ["a", "b"]
+    item_var: text
+    steps:
+      - id: evaluate
+        type: agent
+        agent_id: zeugnis_pruefer
+        task_id: judge
+        inputs:
+          text: "{{ text }}"
+  - id: review
+    type: hitl
+    message: |
+      {% for res in steps.rate -%}
+      | {{ res.evaluate.title }} | {{ res.url }} |
+      {% endfor %}
+  - id: again
+    type: loop
+    over: "{{ steps.rate }}"
+    item_var: row
+    steps:
+      - id: show
+        type: tool
+        tool: merge_texts
+        inputs:
+          parts: ["{{ row.title }}", "{{ row.useful }}", "{{ row.titel }}"]
+---
+'''
+
+
+def test_the_items_of_a_loops_results_have_the_tasks_fields(project):
+    (project.tasks_dir / "judge.md").write_text(
+        "---\nname: judge\ninput_variables: [text]\noutput_format: json\noutput_schema:\n  type: object\n"
+        "  properties:\n    useful: {type: boolean}\n    title: {type: string}\n    url: {type: string}\n---\nJudge {{ text }}\n")
+    messages = [p.message for p in check_text(EVAL, project) if p.severity == "error"]
+    assert any(m.startswith("'res.evaluate': the items of steps.rate have no field 'evaluate' (fields: useful, "
+                            "title, url)") for m in messages), messages
+    assert any(m.startswith("'row.titel': the items of {{ steps.rate }} have no field 'titel'") for m in messages)
+    assert not any("res.url" in m or "row.title'" in m or "row.useful" in m for m in messages)

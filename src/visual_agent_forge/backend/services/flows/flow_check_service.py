@@ -650,7 +650,14 @@ class FlowChecker:
                         step, path, field_name,
                     )
 
-        for var, (items, over) in scope.item_fields.items():
+        # Item fields: of a loop's item_var, and of a Jinja for loop in this
+        # value ({% for row in steps.evaluate_loop %} ... {{ row.title }})
+        item_fields = dict(scope.item_fields)
+        for var, target in _JINJA_FOR.findall(value):
+            items = self._items_shape("{{ " + target + " }}", scope.earlier_steps)
+            if items is not None:
+                item_fields[var] = (items, target)
+        for var, (items, over) in item_fields.items():
             for attr in re.findall(rf"(?<![\w.]){re.escape(var)}\.(\w+)", value):
                 if result_shapes.unknown_field(items, attr) and attr not in _DICT_METHODS:
                     known = result_shapes.field_names(items)
@@ -730,7 +737,14 @@ class FlowChecker:
 
     def _items_shape(self, target: Any, visible: dict[str, FlowStep]) -> result_shapes.Shape | None:
         """The record shape of what a loop goes over, when it is a list field
-        of an earlier result (`{{ steps.mails.emails }}`)."""
+        of an earlier result (`{{ steps.mails.emails }}`), or an earlier
+        loop's results (`{{ steps.rate }}`: each item is what its last step
+        gives, the task's answer itself, not keyed by the step)."""
+        whole = _STEP_REF.match(target) if isinstance(target, str) else None
+        loop = visible.get(whole.group(1)) if whole else None
+        if loop is not None and loop.type.value == "loop" and loop.steps:
+            items = self._shape(loop.steps[-1])
+            return items if isinstance(items, dict) and items != result_shapes.LIST_SHAPE else None
         found = _LIST_REF.match(target) if isinstance(target, str) else None
         step = visible.get(found.group(1)) if found else None
         shape = self._shape(step) if step else None
@@ -747,6 +761,9 @@ _PYTHON_FUNCTIONS = {
     "any": "'x | select | list | length > 0'", "all": "'x | reject | list | length == 0'",
 }
 _LIST_REF = re.compile(r"^\s*\{\{\s*steps\.(\w+)\.(\w+)\s*\}\}\s*$")
+_STEP_REF = re.compile(r"^\s*\{\{\s*steps\.(\w+)\s*\}\}\s*$")
+# {% for row in steps.x %} or {% for row in steps.x.rows if ... %}
+_JINJA_FOR = re.compile(r"\{%-?\s*for\s+(\w+)\s+in\s+(steps\.\w+(?:\.\w+)?)")
 # Where a step's result fields come from, for the warning about an unknown one
 _RESULT_OF = {"hitl": "form", "decision": "questions"}
 

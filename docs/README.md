@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- A list given to a text input (a start form, example inputs) becomes one
+  item per line (it was `"['a', 'b']"`), and `{{ x | string }}` stays text
+  (a list-like text was read back as a list). The check knows the fields
+  of a loop's results: `{% for r in steps.rate %}` and `over: "{{
+  steps.rate }}"` get the fields of the loop's last step (`r.evaluate.title`
+  is an error: each item is the task's answer itself).
 - Trial run of *Build a flow*: a failure inside a loop with `on_error:
   collect` (a paywall) is counted in the summary, not reported as an error
   (it cost qwen3.8:27b a correction round), and such loops are tried on

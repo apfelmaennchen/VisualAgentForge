@@ -1736,6 +1736,19 @@ true` only after the review. The trial runs `websearch` and
       per loop the evaluation was never tried. Fixed: collected failures
       are counted, not reported; such loops get five items. Design review:
       8 × ok, right.
+- [x] "gemma4:12b" (2026-11-01), in fact gemma4:31b-cloud drafting (the
+      project's `vaf_builder` had that model) with gemma4:12b reviewing:
+      3 rounds, ~3 min, 1 error left: the trial's `websearch` got a list as
+      `query`, every round. Ours: `queries` declared `textarea` turned the
+      example list into "['a', 'b']", and `{{ query | string }}` read it
+      back as a list. Not seen: `{{ res.evaluate.title }}` over the loop's
+      results (each item is the answer itself). All fixed (text inputs
+      join lists, `| string` stays text, item fields of loop results and
+      Jinja for loops are checked). Design review: 8 × ok.
+- [ ] Note for every run of this section so far: the design review ran on
+      gemma4:12b (`vaf_flow_reviewer` is an agent of its own, on the
+      default model), whichever model drafted. Check the model per round
+      in the builder panel before comparing models.
 - [ ] Both models again after the fixes: does the trial run the scripts,
       does 26b get to 0 errors in one correction, does the review flag a
       missing `on_error`? Then run the flow on the example inputs: how

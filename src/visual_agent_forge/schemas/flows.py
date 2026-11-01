@@ -894,6 +894,10 @@ def validate_form_values(
             if not items and field.required:
                 raise ValueError(f"'{label}' needs at least one item.")
             result[field.name] = items
+        elif isinstance(value, (list, tuple)):
+            # A list for a text field: one item per line, as a person types it
+            # (str() would give "['a', 'b']", which a template reads back as a list)
+            result[field.name] = "\n".join(str(item) for item in value)
         else:
             result[field.name] = value if isinstance(value, str) else str(value)
     return result
