@@ -1711,6 +1711,16 @@ true` only after the review. The trial runs `websearch` and
       `show`, a German description of every step. Design review: 7 × ok,
       this time right. The failing query: `websearch` raised when
       DuckDuckGo found nothing (the library's "No results found").
+- [x] gemma4:26b after all fixes (2026-11-01): 2 rounds, 8 min, 0 errors;
+      the first round showed the `.items` on loop results, the correction
+      fixed all three. `on_error: collect` on the loading loop (not on the
+      search loop), titles carried, a review with `keep` and keep/discard
+      buttons, a condition before `knowledge_add`. The agent file has the
+      task's `{{ topic }}`/`{{ text }}` in its prompt (an agent prompt is no
+      template). No sign whether the trial ran (a trial without problems
+      says nothing). Design review (8 questions): one false concern, that
+      `scrape_website` "likely returns a dictionary" (it gives text): the
+      reviewer does not see the tools' data notes.
 - [ ] Both models again after the fixes: does the trial run the scripts,
       does 26b get to 0 errors in one correction, does the review flag a
       missing `on_error`? Then run the flow on the example inputs: how
