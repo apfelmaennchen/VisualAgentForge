@@ -1671,6 +1671,18 @@ context share in the run.
       folder input, a sub-flow per document with `on_error: collect`, a
       faithful dossier task. Review: one muddled concern, in effect
       "unsure" whether `summarize_document` takes a path (it does).
+- [x] The flow qwen3.8:27b drafted, run for real on the four PDFs with
+      gemma4:12b (2026-11-01): 8 min, 99 steps, 40 agent calls (1-3 min per
+      document, the dossier 47 s with 9,707 tokens in, ~30 % of 32k). A good
+      dossier: Job/Career/Calling from two sources, classic/modern/
+      neoclassic calling, calling → career commitment → job crafting with
+      its moderators, calling and workaholism with a number from the source
+      (r = 0.724 with enjoyment), every statement with its file. Weak:
+      "Open questions" only says which document lacks what. Waste: many
+      parts answer "the text does not contain …" (the focus is narrow), the
+      reference lists get summarized too (3 of 13 parts of one paper), and
+      the dossier gets each document's whole report including part by part
+      (fine for 4 PDFs, too much for 15).
 - [ ] gemma4:12b and qwen3.8:27b, one run each, with the example folder
       as it really is in Knowledge: errors per round, seconds, does the
       flow run on the four PDFs?
