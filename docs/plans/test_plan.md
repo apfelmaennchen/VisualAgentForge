@@ -1892,8 +1892,19 @@ the four papers indexed in a knowledge folder.
       only), the dossier with the file name on every statement,
       contradictions and open questions about content. Time and the
       dossier's tokens in on its card (about 7 min, 2,933 with gemma4:12b).
-- [ ] The same with gemma4:26b as `text_summarizer`: a better dossier,
-      how much slower? Write down which model the example should suggest.
+- [x] The same with gemma4:26b as `text_summarizer` (2026-11-01, the MoE
+      `gemma4:26b-a4b` QAT build; the project's German `write_dossier`):
+      **3 min 44 s instead of 7 min** (35 model calls: 30 parts, 4
+      overviews, the dossier with 2,374 tokens in, 843 out). For the
+      first time all four papers are cited (fpsyg-10-01584 as well), with
+      exact numbers (r = 0.16, β = 0.779), the moderators (self-efficacy,
+      job autonomy) and the mediation by career orientation; one open
+      question about content (job crafting and workaholism: no source
+      examines it). Lost again: classic/modern/neoclassic calling,
+      although its overview lists them. The overviews spend their "open
+      questions" on "the text does not address the focus" (the dossier
+      leaves that out, as its task says). Suggest gemma4:26b where it
+      fits: faster and better than the 12B.
 - [ ] A German question: the dossier is German, headings included (the task
       is English since 2026-11-01).
 - [ ] A folder with one document that is not indexed: the run completes,

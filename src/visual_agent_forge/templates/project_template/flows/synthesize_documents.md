@@ -84,7 +84,8 @@ Divide and conquer over several documents: no model decides what to read.
 
 Index the folder first (*Knowledge*), then *Flows › Run*: the folder and
 your question. Every document costs one model call per part plus one,
-the dossier one more: 4 papers took about 7 minutes with a 12B model.
+the dossier one more: 4 papers took about 7 minutes with gemma4:12b,
+under 4 with gemma4:26b (a mixture of experts: faster, and the better dossier).
 
 ```python
 def file_paths(files):
