@@ -1649,31 +1649,12 @@ Needs the pack *text* (`summarize_document`). Watch: a loop with
 and the path script, the sub-flow only as a sample. The dossier agent's
 context share in the run.
 
-- [x] gemma4:26b, review qwen3.5:27b (2026-11-01): 18 min, of which the
-      review 640 s; 0 errors. A loop with a `flow` step on
-      `summarize_document` (a sub-flow per document, `on_error: collect`),
-      a combine script that names failed documents, a faithful dossier task.
-      The trial's `list_files` on `knowledge/berufung` failed (a new project
-      without the PDFs), and the correction "fixed" the flow
-      instead of the example: it lists all of `knowledge/` and filters by
-      the prefix, so the loop had nothing to go over (a hint). The review's
-      one concern was right: the folder input is not used by `list_files`.
-- [x] qwen3.8:27b drafting, gemma4:26b reviewing (2026-11-01): the draft
-      overflowed (2 model calls, 41,419 tokens in, ctx 100 %, cut off,
-      empty answer): qwen called a tool of `vaf_builder` although the task
-      says not to, most likely a `vaf_help` page. Check 1: "steps: Field
-      required". Correction 1 wrote the flow anew from the request and
-      rescued the build. Then, as with 26b, the trial could not find
-      `knowledge/berufung` and the correction listed the whole project and
-      filtered by prefix (empty loop). Otherwise a clean design (sub-flow
-      per document, `on_error: collect`, a combine script naming failures,
-      a faithful dossier task). Review (gemma4:26b): the one right concern,
-      `list_files` ignores the folder input. Both B runs so far were in a
-      new project without the PDFs: `knowledge/berufung` really was not
-      there, the trial was right, the corrections answered it wrongly.
-- [x] qwen3.8:27b drafting, gemma4:26b reviewing, second try with the
-      PDFs in the project (2026-11-01): 11 min, review 72 s (`think:
-      false`; 640 s before). The draft's task was cut off ("expected a
+- [x] qwen3.8:27b drafting, gemma4:26b reviewing, with the PDFs in the
+      project (2026-11-01): 11 min, review 72 s (gemma4:26b with thinking;
+      qwen3.5:27b took 640 s as reviewer of an earlier run). Two earlier
+      runs were in a project without the PDFs and are left out; one of
+      them overflowed in the draft (ctx 100 %, an empty answer: qwen
+      called a tool of `vaf_builder` although the task says not to). The draft's task was cut off ("expected a
       single document" in check 1), one correction completed it, 0 errors.
       The best B so far: `list_files` on the folder input, a script for the
       paths, a loop with the sub-flow per document (`on_error: collect`),
