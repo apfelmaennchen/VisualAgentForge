@@ -24,7 +24,7 @@ developer's.
 | Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
 | **Guides** (task recipes, e.g. "process invoices from the inbox") | planned |
 | **Developer** (architecture, flow engine, writing tools) | planned |
-| [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md), [triggers roadmap](plans/triggers_roadmap.md), [manual test plan](plans/test_plan.md), [release test plan](plans/release_test_plan.md) | kept current |
+| [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md), [triggers roadmap](plans/triggers_roadmap.md), [manual test plan](plans/test_plan.md), [Build a flow: what we learned](plans/builder_journey.md), [release test plan](plans/release_test_plan.md) | kept current |
 
 Each page follows the same order: a one-sentence pitch with an example,
 when to use it, a walkthrough, the reference, and "under the hood" for
@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- New page [Build a flow with small models: what we learned](plans/builder_journey.md):
+  the test runs of *Build a flow*, what each failure changed, models per
+  role, and how *Synthesize documents* went from a draft to an example.
 - *Summarize a document*: the overview's open questions are about what the
   document covers; that it says nothing on part of the focus is one
   sentence in its short form (a run spent every overview's open questions

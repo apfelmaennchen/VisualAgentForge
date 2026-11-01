@@ -46,4 +46,5 @@ the user is running.
 | Plans and status of the flow engine | `plans/flows_roadmap.md` |
 | Plans for flow triggers (schedule, folder, mail, watch, webhook): what is planned, in which order | `plans/triggers_roadmap.md` |
 | Manual tests with a real Ollama: what to check by hand for the latest changes | `plans/test_plan.md` |
+| Build a flow with small models: what went wrong in real runs, what changed, which model for which role, from a draft to an example flow | `plans/builder_journey.md` |
 | Testing a release: the whole product along the ways a user takes (install, first steps, template flows, safety, failures, long runs), for testers new to VAF | `plans/release_test_plan.md` |

@@ -675,6 +675,12 @@ user perspective first, developer perspective last. Examples should run
 end-to-end on a typical laptop model (e.g. proposal from a tender, weekly
 client report, research brief, mail triage).
 
+A tutorial in the getting started guide that leads through building
+*Synthesize documents* with *Build a flow* (request, check and trial, the
+run record, a change request, a step by hand), next to or instead of some
+example flows: a user gets the example and learns how to get there. Its
+material: [builder_journey.md](builder_journey.md).
+
 Before the release (decided 2026-11-01): few examples, in English except
 the German *Arbeitszeugnis* pack. Still German: the flow and task
 `text_korrigieren` and agent `lektor` (pack *text*), and the pack titles and
