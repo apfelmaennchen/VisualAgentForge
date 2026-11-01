@@ -1689,6 +1689,17 @@ context share in the run.
       (and its line in the description), the rest identical. The check
       knew the new input (the project had the updated example). Review:
       7 × ok.
+- [x] Again for real with `with_parts: false`, reference lists skipped and
+      sharper "open questions" in `write_dossier`, gemma4:12b (2026-11-01):
+      7:06 min (8:06), 35 agent calls (40), 30 parts read; the dossier got
+      2,933 tokens (9,707: 70 % less). As good, partly better: all three
+      sources on Job/Career/Calling, calling → career commitment → job
+      crafting, workaholism with "52.4 % of the variance of enjoyment"
+      (the r = 0.724 of the first run, squared), the "enthusiastic addict";
+      the open question is real now (no source studies job crafting and
+      workaholism together). Lost against the first run: the classic/
+      modern/neoclassic forms and the moderators of job crafting. The
+      fourth paper (fpsyg-10-01584, newcomers) is cited in neither run.
 - [ ] gemma4:12b and qwen3.8:27b, one run each, with the example folder
       as it really is in Knowledge: errors per round, seconds, does the
       flow run on the four PDFs?
