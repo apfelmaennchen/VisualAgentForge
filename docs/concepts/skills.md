@@ -59,6 +59,14 @@ two skills: it costs tokens in every call, and it needs a list of skills
 (not `["*"]`, then it is ignored). The skills' files are still read with
 `load_skill_resource`.
 
+A Markdown file longer than about 4,000 tokens comes as its **outline**:
+its headings, each with its size, and the text before the first one. The
+agent then loads the section it needs (`section`: a heading, or a part of
+one that only one heading has); a section that is still too long comes as
+its own outline. A long file without headings is refused: give it some.
+That keeps a 32k context free for the agent's prompt and the conversation:
+the page on flows alone has about 16,000 tokens.
+
 Skills may be grouped in folders too (`skills/arbeitszeugnis/zeugnis_leistung/SKILL.md`):
 a skill is found by its name, wherever its folder is.
 
@@ -221,7 +229,7 @@ this documentation), `skill_authoring` (how to write a skill),
 `task_authoring` (how to write a task, see [tasks](tasks.md)),
 `agent_authoring` (how to write an agent, see [agents](agents.md)),
 `flow_authoring` (how to write a flow, see
-[flows](flows.md#walkthrough)) and `run_flows` (how Rufus starts flows). A
+[flows](flows.md#writing-flows-with-the-assistant)) and `run_flows` (how Rufus starts flows). A
 project skill with the same name replaces a built-in one.
 
 ## Walkthrough: writing a skill with an assistant

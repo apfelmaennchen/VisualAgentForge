@@ -681,6 +681,11 @@ run record, a change request, a step by hand), next to or instead of some
 example flows: a user gets the example and learns how to get there. Its
 material: [builder_journey.md](builder_journey.md).
 
+Shorter pages before the release: *Recent changes* keeps the last weeks,
+older days move to a changelog page; the triggers get a page of their own
+next to flows. Agents read long pages by section already (2026-11-01), so
+this is for people reading them.
+
 Before the release (decided 2026-11-01): few examples, in English except
 the German *Arbeitszeugnis* pack. Still German: the flow and task
 `text_korrigieren` and agent `lektor` (pack *text*), and the pack titles and

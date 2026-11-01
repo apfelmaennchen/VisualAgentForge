@@ -17,13 +17,15 @@
   - flows → `docs/concepts/flows.md`; tools, approvals, safety rules → `docs/concepts/tools.md`
   - a tool added or changed → regenerate `docs/reference/tools.md` with
     `uv run vaf tools --markdown > docs/reference/tools.md` (a test checks it)
-  - a dated line under "Recent changes" in `docs/README.md`
+  - a line under the day's `### date` in "Recent changes" in `docs/README.md`
   - its manual checks (what needs a real Ollama, real files or real time) in a dated section of
     `docs/plans/test_plan.md`; a change to a way users take (install, first run, a template flow,
     safety) also updates `docs/plans/release_test_plan.md`
 - The docs pages are also the agents' help (built-in skill `vaf_help`): a new page needs a row in the
   page map of `src/visual_agent_forge/builtin_skills/vaf_help/SKILL.md`, a new top-level docs folder a
   `force-include` entry in `pyproject.toml` (`tests/test_vaf_help_skill.py` checks both).
+  Agents read long pages section by section: no section's own text over 16,000 characters (same test;
+  "Recent changes" has a `### date` heading per day).
 - Roadmaps in `docs/plans/` mark finished items with ✅.
 
 ## Conventions

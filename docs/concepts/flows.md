@@ -118,8 +118,22 @@ changes come along:
 
 Or edit the `.md` file in any editor — it's the same file.
 
-**Writing a flow with the assistant:** in the Workbench, pick the agent
-`vaf_builder` and describe the work ("read the newest invoice PDF, let me
+**Beside the flow** the inspector shows the flow itself (its file: what it
+does, its inputs), or the result of the run shown when it has one; a new,
+empty flow opens the builder there. What you opened yourself (a task taken
+over, the builder) stays.
+
+## Writing flows with the assistant
+
+Two ways, the same rules (built-in skill `flow_authoring`): a chat with the
+agent `vaf_builder`, or the flow *Build a flow*, which drafts, checks, runs
+a trial and corrects in fixed steps. What went wrong in real runs with
+small models, and which model suits which role:
+[Build a flow with small models](../plans/builder_journey.md).
+
+### In the Workbench: `vaf_builder`
+
+In the Workbench, pick the agent `vaf_builder` and describe the work ("read the newest invoice PDF, let me
 check the amounts, then file it"), or, after doing the work once in a chat,
 ask it to write that as a flow. It answers with the flow file (built-in
 skill `flow_authoring`) and, if the flow needs one, the task file in a
@@ -130,12 +144,9 @@ check shows what is still wrong (an agent or task the project lacks, an
 unknown tool argument), and *Revert* goes back to the saved file. **→ Task
 inspector** next to it takes the task.
 
-**Beside the flow** the inspector shows the flow itself (its file: what it
-does, its inputs), or the result of the run shown when it has one; a new,
-empty flow opens the builder there. What you opened yourself (a task taken
-over, the builder) stays.
+### The builder beside the editor
 
-**The builder beside the editor:** *Builder* in the edit bar opens the
+*Builder* in the edit bar opens the
 flow *Build a flow* (below) in the inspector, next to the open flow.
 Describe what the flow should do or what to change and click *Build*;
 once the flow has steps, it goes along as it is in the editor (unsaved
@@ -164,7 +175,9 @@ copies from the example pack: they count as project copies, reset them
 to get the current version. Reopening the panel shows the flow's last build. The
 chat with `vaf_builder` stays in the Workbench, for questions.
 
-**The builder checks its own flows:** before it answers, `vaf_builder`
+### The builder checks its own flows
+
+Before it answers, `vaf_builder`
 checks its draft with the tool `check_flow_draft`, the same check as the
 editor's (plus YAML and schema errors), fixes what it reports and checks
 again, at most three times (its skill `flow_authoring` says how; the calls
@@ -181,7 +194,9 @@ does not load (often a `description` with `: ` in it, without quotes) is
 still offered to the task inspector, and the check says what is wrong
 instead of reporting the task missing.
 
-**Build a flow** (`vaf_build_flow`, in every new project) does the same as a
+### Build a flow
+
+**Build a flow** (`vaf_build_flow`, built into VAF) does the same as a
 flow, without relying on the model to call the check: a tool step
 `flow_building_blocks` lists what the project has (its agents, its tasks
 with their variables and answer fields, its flows with their inputs, and
@@ -219,7 +234,9 @@ error in *Build a flow*: **Take over all** never overwrites, so the old
 file would stay and the flow would run with it. The builder then uses the
 existing one or names the new one differently.
 
-**Trial run:** with *Example inputs* (`name: value` lines such as
+### Trial run
+
+With *Example inputs* (`name: value` lines such as
 `file: rechnungen.csv`, or just the value when the flow has one input
 without a default; a field in the builder panel) the builder names
 the flow's inputs after them, and a draft without check errors runs on
@@ -242,7 +259,9 @@ dedupe; samples for: evaluate × 2, review; loops on their first 2 items"),
 also when it found nothing: a quiet trial looked like none. The check reads
 contracts, the trial meets the data.
 
-**Design review (experimental):** with the start option *Design review by
+### Design review (experimental)
+
+With the start option *Design review by
 a model* (a checkbox in the builder panel) the agent `vaf_flow_reviewer`
 answers these questions after the check, from the request, the outline,
 the files and what the flow's tools give (their data notes: without them
@@ -279,7 +298,9 @@ itself and reports as a hint: the files in the result have the quotes,
 and the draft's other problems come in the same round. In a chat the check
 reports it as an error, so the file you take over is the one that loads.
 
-**A big job in small steps:** a local model does better with several
+### A big job in small steps
+
+A local model does better with several
 small, focused steps than with one long prompt. The template flow
 *Arbeitszeugnis prüfen* shows the pattern: four agent steps check one
 aspect each with a small skill, a script step adds them up, a review step

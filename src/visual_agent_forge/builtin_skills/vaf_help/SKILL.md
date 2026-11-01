@@ -19,7 +19,10 @@ the user is running.
 
 1. Choose the page from the map below and load it with
    `load_skill_resource` (skill_name `vaf_help`, resource_path as listed).
-   Load a second page only if the first does not answer the question.
+   A long page comes as its outline (headings with their size): load the
+   one section that answers (`section`: its heading), not the next and
+   the next. Load a second page only if the first does not answer the
+   question.
 2. Answer from the page. Copy commands, file fields, setting names, exit
    codes and defaults exactly as written; never invent options or settings.
 3. Keep it short and practical: the steps or the snippet the user needs,
@@ -32,8 +35,8 @@ the user is running.
 | Questions about | Page |
 |---|---|
 | Installing, first start, the sidebar (forge, temper, unleash), the log file and log view, first chat (tasks as prompt, multi-line input) and flow, the dashboard (what runs, what waits, model usage), choosing models, troubleshooting | `getting-started.md` |
-| Overview of all pages, what changed recently | `README.md` |
-| Flows: writing one with the assistant (`vaf_builder`, → Flow editor), sub-folders for agents, tasks and flows, steps, templates, inputs and the start form, review steps, conditions, loops (errors: `on_error`), sub-flows (`flow` steps), the result (`output`), sessions, restarting runs, triggers (`triggers:` schedule, every, folder, mail, watch a read-only tool, webhook URL, after another flow and error flows, documents indexed; switching on, Fire now, catch-up) | `concepts/flows.md` |
+| Overview of all pages, what changed recently (section *Recent changes*, one `###` per day) | `README.md` |
+| Flows: writing one with the assistant (two ways: the agent `vaf_builder` in a chat, or the built-in flow *Build a flow* (`vaf_build_flow`, *Builder* in the flow editor) that drafts, checks, runs a trial with example inputs, corrects and optionally has the design reviewed), sub-folders for agents, tasks and flows, steps, templates, inputs and the start form, review steps, conditions, loops (errors: `on_error`), sub-flows (`flow` steps), the result (`output`), sessions, restarting runs, triggers (`triggers:` schedule, every, folder, mail, watch a read-only tool, webhook URL, after another flow and error flows, documents indexed; switching on, Fire now, catch-up) | `concepts/flows.md` |
 | The knowledge base: which files, upload/delete, web pages (Wikipedia), folders, indexing (update, rebuild), file status, chunks, how the search works, the Knowledge view | `concepts/knowledge.md` |
 | Agents: agent files (model, tools, skills, preload, approvals, prompt), the Agents view (try an agent, write one with the assistant, → Agent inspector) | `concepts/agents.md` |
 | Tasks: task files (inputs, answer format, output schema), the Tasks view (run a task like a flow step), writing a task with the assistant (→ Task inspector), a task as prompt in the Workbench | `concepts/tasks.md` |

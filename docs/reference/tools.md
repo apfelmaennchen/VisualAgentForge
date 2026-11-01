@@ -526,7 +526,7 @@ Loads the instructions of one of your skills (see 'Available skills') and lists 
 
 ### `load_skill_resource`
 
-Reads one file of a skill (template, reference, schema, example) as listed by load_skill_profile.
+Reads one file of a skill (template, reference, schema, example) as listed by load_skill_profile. A long Markdown file comes as its outline (headings with their size): then load the section that answers.
 
 **Flows:** not in a tool step. Skills are instructions for a model: use an agent step whose agent has the skill.
 
@@ -534,6 +534,7 @@ Reads one file of a skill (template, reference, schema, example) as listed by lo
 |---|---|---|---|---|
 | `skill_name` | text | yes |  | Skill name, e.g. 'tabular_file_operations' |
 | `resource_path` | text | yes |  | Path inside the skill folder, e.g. 'templates/report.json' |
+| `section` | text |  |  | A heading of the file, as its outline lists it: only that section, with its sub-sections |
 
 ### `memory_store_fact`
 

@@ -108,3 +108,57 @@ def test_rufus_searches_the_knowledge_base_but_delegates_reading():
     # knowledge_add files a source (after approval), it reads nothing
     assert knowledge == {"knowledge_search", "knowledge_add"} and "delegate_knowledge" in rufus.skills
     assert "run_sub_agent" in rufus.tools
+
+
+def test_every_section_fits_one_read():
+    """A local model reads a long page by its outline, then one section: a
+    section whose own text (before its first sub-heading) is longer than
+    one read cannot be read at all. Rufus overflowed a 32k context with the
+    whole page on flows."""
+    too_long = []
+    for page in sorted(DOCS.rglob("*.md")):
+        lines = page.read_text(encoding="utf-8").splitlines()
+        headings = skill_loader._headings(lines)
+        for position, (line, _, title) in enumerate(headings):
+            end = skill_loader._end(headings, position, len(lines))
+            own_end = next((h[0] for h in headings[position + 1:] if h[0] < end), end)
+            size = len("\n".join(lines[line:own_end]))
+            if size > skill_loader.MAX_READ_CHARS:
+                too_long.append(f"{page.relative_to(DOCS)} § {title}: {size:,} characters")
+    assert not too_long, f"Give these sections ### headings: {too_long}"
+
+
+def test_a_long_page_comes_as_its_outline_then_by_section(skills_dir):
+    outline = skill_loader.load_skill_resource("vaf_help", "concepts/flows.md", skills_dir)
+    assert outline.startswith("Outline of [vaf_help -> concepts/flows.md]")
+    assert len(outline) < skill_loader.MAX_READ_CHARS
+    assert "    - Build a flow (~" in outline  # with its size, under its parent
+    assert "Its beginning:\n\n# Flows" in outline  # the intro is in no section
+    assert "def " not in outline  # '#' comments in code blocks are no headings
+
+    section = skill_loader.load_skill_resource("vaf_help", "concepts/flows.md", skills_dir, section="build a FLOW")
+    assert section.startswith("Loaded Skill Resource [vaf_help -> concepts/flows.md § Build a flow]:\n\n### Build a flow")
+    assert "### Trial run" not in section  # ends at the next heading of its level
+    # A part of a title is enough when only one title has it
+    assert "## Inputs" in skill_loader.load_skill_resource("vaf_help", "concepts/flows.md", skills_dir, section="inputs")
+
+
+def test_a_section_that_is_too_long_comes_as_its_outline(skills_dir):
+    part = skill_loader.load_skill_resource("vaf_help", "README.md", skills_dir, section="Recent changes")
+    assert part.startswith("Outline of [vaf_help -> README.md § Recent changes]")
+    assert re.search(r"\n- 20\d\d-\d\d-\d\d \(~", part)
+
+
+@pytest.mark.parametrize("section, message, offered", [
+    ("Nowhere", "is no section", "Walkthrough"),  # all sections to choose from
+    ("Flow", "matches several", "Build a flow"),  # the ones it matches
+])
+def test_a_section_must_name_one_heading(skills_dir, section, message, offered):
+    with pytest.raises(ValueError, match=message) as error:
+        skill_loader.load_skill_resource("vaf_help", "concepts/flows.md", skills_dir, section=section)
+    assert offered in str(error.value)
+
+
+def test_headings_in_nested_code_blocks_are_none():
+    lines = ["# Page", "````markdown", "```python", "# a comment", "```", "# not a heading", "````", "## Real"]
+    assert [title for _, _, title in skill_loader._headings(lines)] == ["Page", "Real"]

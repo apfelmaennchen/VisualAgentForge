@@ -34,7 +34,14 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
-**2026-11-01**
+### 2026-11-01
+- `load_skill_resource` reads long Markdown files by section: over about
+  4,000 tokens it gives the outline (headings with their size), `section`
+  loads one. Rufus asked "what is Build a flow?" loaded the whole page on
+  flows (16,000 tokens) and overflowed his 32k context. The docs have
+  headings where they lacked them (*Writing flows with the assistant* with
+  one per way, one per day under *Recent changes*); a test keeps every
+  section under one read. The help's page map names *Build a flow*.
 - New page [Build a flow with small models: what we learned](plans/builder_journey.md):
   the test runs of *Build a flow*, what each failure changed, models per
   role, and how *Synthesize documents* went from a draft to an example.
@@ -106,7 +113,7 @@ Newest first. Details are in the pages above and in the git log.
   flows, not delegation, make data fit a local model (`list_flows` before
   "there is no flow", `vaf_help` for how VAF works).
 
-**2026-10-31**
+### 2026-10-31
 - New tool `knowledge_add`: a web page, a file behind a URL (PDF, EPUB,
   …) or a work file into `knowledge/`, indexed in the background, after
   approval. Rufus has it ("take this page into Knowledge"), his welcome
@@ -149,7 +156,7 @@ Newest first. Details are in the pages above and in the git log.
 - The flow check flags `rows: 100` on `analyze_tabular_file`: `rows` picks
   row numbers (`0-99`), a single number reads that one row.
 
-**2026-10-30**
+### 2026-10-30
 - *Build a flow* is protected: the builder panel beside it makes a new flow
   (its result went into *Build a flow* itself before, and one *Save* lost
   it), and it and its two tasks cannot be deleted in the UI.
@@ -188,7 +195,7 @@ Newest first. Details are in the pages above and in the git log.
   result) instead of the file of `vaf_default`; a new, empty flow opens the
   builder there.
 
-**2026-10-29**
+### 2026-10-29
 - The agents VAF ships start with `vaf_` like `vaf_builder`: `vaf_default`,
   `vaf_slim`, `vaf_max`, `vaf_image_analyzer`, `vaf_session_summarizer`,
   `vaf_knowledge_analyzer` (were `default_agent`, `default_slim`, …). A
@@ -272,7 +279,7 @@ Newest first. Details are in the pages above and in the git log.
   answer (`steps.triage.team.confidence`), routing by confidence with a
   review for the unsure ones, and sorting first.
 
-**2026-10-28**
+### 2026-10-28
 - **Block editor for flows** (*Edit › Blocks*, after Apple's Automator):
   each step a block with a title, its settings, and IN → OUT columns of
   pills (where each input comes from → what the step calls it; the result
@@ -303,7 +310,7 @@ Newest first. Details are in the pages above and in the git log.
   *Testsatz messen* now shows the decision model's hits per confidence band
   and, with the agent, what each threshold would give.
 
-**2026-10-26**
+### 2026-10-26
 - *Arbeitszeugnis prüfen* grades sentence by sentence, in the new sub-flow
   *Arbeitszeugnis – prüfen (Sätze)*: the model labels each sentence's area,
   then grades one sentence per call with a whole grade 1-6 (the overall
@@ -349,7 +356,7 @@ Newest first. Details are in the pages above and in the git log.
   own mistakes. `merge_texts` takes `by` (as `split_text` cut the text)
   instead of a separator.
 
-**2026-10-16**
+### 2026-10-16
 - `think` goes to Ollama once (as its parameter, no longer also among the
   options); the texts the model gets at the tool limit and for a repeated
   call are quoted in [agents](concepts/agents.md).
@@ -366,7 +373,7 @@ Newest first. Details are in the pages above and in the git log.
   Ollama reads as a schema of an unknown type. Tasks with a schema send
   the schema, as before.
 
-**2026-10-13**
+### 2026-10-13
 - *Arbeitszeugnis prüfen* adjusts sentence by sentence: the new sub-flow
   **Arbeitszeugnis – anpassen** finds each graded sentence off the target
   grade by code (whole sentence from the text, lift or lower), one small
@@ -472,7 +479,7 @@ Newest first. Details are in the pages above and in the git log.
   script shows every changed sentence, counts words and warns when a
   grading wording changed.
 
-**2026-10-12**
+### 2026-10-12
 - *Arbeitszeugnis prüfen*: the script step only computes (overall grade,
   second opinion) and passes the findings on as data; the review shows
   them as tables, the rewrite task formats them with its own template.
@@ -493,7 +500,7 @@ Newest first. Details are in the pages above and in the git log.
   the report marks where it and the agent disagree. See
   [skills](concepts/skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis).
 
-**2026-10-09**
+### 2026-10-09
 - The assistant writes flows: `vaf_builder` has the new built-in skill
   `flow_authoring` (design, step types, templates, reviews, triggers, and
   turning work done in a chat into a flow). **→ Flow editor** under its
@@ -506,7 +513,7 @@ Newest first. Details are in the pages above and in the git log.
   knowledge base's search measurement moved to
   [knowledge](concepts/knowledge.md#measuring-the-search).
 
-**2026-10-05**
+### 2026-10-05
 - `vaf bench --thinking-history` (or `--no-thinking-history`): measures
   agents with `include_thinking_history: true`, e.g. for qwen3; the report
   says which was used.
@@ -578,13 +585,13 @@ Newest first. Details are in the pages above and in the git log.
   `bvassie/gemma4:26b-a4b-it-qat-mtp` as alternatives (README, getting
   started, configuration, `.env.example`), with measured times.
 
-**2026-10-04**
+### 2026-10-04
 - `~/VisualAgentForge/.env.example`: every app setting with its default,
   grouped by topic (models, knowledge indexing, search, reranking, agents,
   server), with measured alternatives below; VAF writes it at each start.
   Copy a line into `.env` and remove the `#`.
 
-**2026-10-03**
+### 2026-10-03
 - Rerankings read the search's best 10 hits instead of 20
   (`VAF_RERANK_CANDIDATES`): half the time, nearly the same places
   (Qwen3-Reranker 0.6B on the Raumfahrt set: 44/68 on place 1 in 1.2 s
@@ -694,7 +701,7 @@ Newest first. Details are in the pages above and in the git log.
   `score`; a condition routes on the answer and on how sure it is. Editor
   card with a questions editor. The `ollama` package is now 0.6.3.
 
-**2026-10-02**
+### 2026-10-02
 - `vaf knowledge eval` measures the knowledge search with questions whose
   answer you know (`knowledge_eval.yaml`, `--init` writes an example):
   where the right chunk lands in the search, on the meaning and keyword
@@ -721,7 +728,7 @@ Newest first. Details are in the pages above and in the git log.
   Rerank reads the part of a long chunk with the question's words instead
   of only its start. No rebuild needed.
 
-**2026-10-01**
+### 2026-10-01
 - Roadmap D5 *Chat commands*: the planned commands with their order
   (`/flow`, `/new`, `/search`, `/reindex`/`/rebuild`, `/remember`/`/memory`,
   `/tool`, `/help` first).
@@ -750,7 +757,7 @@ Newest first. Details are in the pages above and in the git log.
   attachments in the run's work folder; `move_to`/`mark_read` once the
   run started. Moving a mail into the folder is the command.
 
-**2026-09-30**
+### 2026-09-30
 - Folder triggers: `folder: inbox/scans` in a flow's `triggers:` starts a
   run for every new file dropped there, with the file (copied, or moved
   with `move: true`) in the run's work folder as input `file`; one run
@@ -776,7 +783,7 @@ Newest first. Details are in the pages above and in the git log.
   schedule, folder, mail, a generic `watch` trigger (a read-only tool plus
   a condition), webhooks, flow events; planned, not built yet.
 
-**2026-09-29**
+### 2026-09-29
 - Add to the knowledge base from the chat (book icon on an attached file)
   and from the file browser: a copy in `knowledge/`, indexed in the
   background; the chat reads the attached file directly meanwhile
@@ -910,7 +917,7 @@ Newest first. Details are in the pages above and in the git log.
   that name (was `skills/meteo_weather_forecast/`); a test keeps name and
   folder of template skills the same.
 
-**2026-09-28**
+### 2026-09-28
 - Tools say whether they are for flows: skill loading and `run_sub_agent`
   help a model think and are not for tool steps (the check reports them,
   the editor does not offer them, the step refuses them); the session
@@ -961,7 +968,7 @@ Newest first. Details are in the pages above and in the git log.
   `vaf_session_summarizer`, `vaf_image_analyzer`); only the tools he was given.
   Temperature 1.0 (gemma4's recommendation).
 
-**2026-09-25**
+### 2026-09-25
 - `memory_retrieve_fact` reads several keys in one call (a list, up to
   20): an agent picks what matters from `memory_list_keys` and reads it at
   once, whether the facts are stored in one key or in many small ones.
@@ -1008,7 +1015,7 @@ Newest first. Details are in the pages above and in the git log.
   models allowed on request; saved in `~/VisualAgentForge/.env`. `vaf setup
   --models` asks again.
 
-**2026-09-24**
+### 2026-09-24
 - Windows: the check whether a job's process still runs no longer uses
   `os.kill(pid, 0)`, which sends Ctrl+C there; the example flow gets its
   date from Python (`date` is no program on Windows).
@@ -1128,6 +1135,9 @@ Newest first. Details are in the pages above and in the git log.
 - Launcher: listens on the port of `VAF_API_URL`; with `VAF_ENV=development`
   it reloads only on changes to VAF's code (it watched the folder VAF was
   started from, so saving a flow script could restart the server).
+
+### 2026-09-24 (continued)
+
 - Review of the REST API and its clients: the files API keeps every path
   inside its folder (`agents/../.env` was accepted, as anything inside the
   project); pausing a flow run needs the project's key, and a run or a
@@ -1246,7 +1256,7 @@ Newest first. Details are in the pages above and in the git log.
   and settings; the [tool reference](reference/tools.md) lists the tools of
   a category in registry order.
 
-**2026-09-23**
+### 2026-09-23
 - Knowledge view: the files of `knowledge/` with their index status,
   *Update index* (only new and changed files; deleted ones leave the index)
   and *Rebuild* with progress, the chunks of a file, and a search
@@ -1301,4 +1311,7 @@ These pages are also the agents' help: the built-in `vaf_help` skill
 and the wheel ships them. So updating a page updates the help. A **new**
 page needs a row in the skill's page map, and a new top-level folder an
 entry in `pyproject.toml` (`force-include`); `tests/test_vaf_help_skill.py`
-fails until both are there.
+fails until both are there. An agent reads a long page by its outline, one
+section at a time: no section may hold more than about 4,000 tokens of its
+own text before its first sub-heading (the same test), so a long part gets
+`###` headings (here: one per date).

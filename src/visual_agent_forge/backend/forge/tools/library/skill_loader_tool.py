@@ -48,7 +48,8 @@ def load_skill_profile(
     flow_note="Skills are instructions for a model: use an agent step whose agent has the skill.",
     description=(
         "Reads one file of a skill (template, reference, schema, example) as listed by "
-        "load_skill_profile."
+        "load_skill_profile. A long Markdown file comes as its outline (headings with their size): "
+        "then load the section that answers."
     ),
 )
 def load_skill_resource(
@@ -58,6 +59,11 @@ def load_skill_resource(
         str,
         Field(description="Path inside the skill folder, e.g. 'templates/report.json'"),
     ],
+    section: Annotated[
+        str | None,
+        Field(default=None, description="A heading of the file, as its outline lists it: only that "
+                                        "section, with its sub-sections"),
+    ] = None,
     _allowed_skills: list[str] | None = None,
 ) -> str:
     return skill_loader.load_skill_resource(
@@ -65,4 +71,5 @@ def load_skill_resource(
         resource_path=resource_path,
         skills_dir=Path(_project.skills_dir).resolve(),
         allowed=_allowed_skills,
+        section=section,
     )

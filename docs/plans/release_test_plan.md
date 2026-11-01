@@ -174,7 +174,9 @@ makes sense, and the steps can be opened and read.
 - [ ] Reload the page during an answer → the answer goes on and is shown
       when it ends.
 - [ ] Ask him about VAF itself ("how do I start a flow every Monday?") →
-      he answers from the documentation and names the page.
+      he answers from the documentation and names the page; he loads
+      a section of a long page, not all of it (his context bar stays
+      under half).
 - [ ] A session with 30+ turns → older turns are still found when you
       refer to them ("what did I say about X at the start?").
 - [ ] The three general agents in the Workbench: ask `vaf_slim`,

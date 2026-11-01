@@ -1918,6 +1918,20 @@ the four papers indexed in a knowledge folder.
       paper without anything on part of the question says so once, in its
       short form.
 
+## 51. Help pages by section (2026-11-01; not tested yet)
+
+- [ ] Rufus on gemma4:12b, a new conversation: "Was kannst Du mir zu Build
+      a flow sagen?" Its steps: `load_skill_profile`, then
+      `load_skill_resource` gives the outline of `concepts/flows.md`, then
+      `section: Build a flow` (or *Writing flows with the assistant*). The
+      context stays under 50 % (was 106 %); the answer tells *Build a
+      flow* (built-in flow, Builder panel, check, trial, review) from the
+      agent `vaf_builder`.
+- [ ] "Was ist neu?": the outline of `README.md`, then *Recent changes*
+      as its outline of days, then the newest day.
+- [ ] A question two sections answer (e.g. a trigger that starts a flow
+      with a review step): does he load both, or stop at the first?
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
