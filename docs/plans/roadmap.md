@@ -675,6 +675,13 @@ user perspective first, developer perspective last. Examples should run
 end-to-end on a typical laptop model (e.g. proposal from a tender, weekly
 client report, research brief, mail triage).
 
+Before the release (decided 2026-11-01): few examples, in English except
+the German *Arbeitszeugnis* pack. Still German: the flow and task
+`text_korrigieren` and agent `lektor` (pack *text*), the task
+`write_dossier` (*Synthesize documents*), and the pack titles and
+descriptions in `templates/examples.yaml`. Choose the packs that go into
+the release first, then translate only those.
+
 Launch polish: a version number that is shown and released, CI running the
 tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 
