@@ -22,6 +22,14 @@ import yaml
 _FRONTMATTER = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)(.*)\Z", re.DOTALL)
 
 
+def frontmatter_parts(text: str) -> tuple[str, str] | None:
+    """(YAML text, body) of a file, or None without frontmatter. The
+    frontmatter ends at a line that is just `---`: a `---` inside a line (a
+    Markdown table `| --- |` in a flow's review message) does not end it."""
+    match = _FRONTMATTER.match(text)
+    return (match.group(1), match.group(2)) if match else None
+
+
 def split_frontmatter(text: str, source: Path | str) -> tuple[dict[str, Any], str]:
     """(frontmatter, body); ValueError names `source` if there is none or
     it is not a mapping."""

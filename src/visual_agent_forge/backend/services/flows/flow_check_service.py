@@ -51,7 +51,7 @@ from pydantic import ValidationError
 from jinja2.sandbox import SandboxedEnvironment
 
 from visual_agent_forge.backend.core import agent_loader, task_loader
-from visual_agent_forge.backend.core.frontmatter import repair_colon_values
+from visual_agent_forge.backend.core.frontmatter import frontmatter_parts, repair_colon_values
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.backend.services.flows import result_shapes, trigger_schedule
 from visual_agent_forge.backend.schemas.project import ProjectContext
@@ -950,9 +950,10 @@ def draft_parts(answer: str) -> DraftParts:
     taken as the flow file."""
     flow, parts = None, DraftParts("")
     for body in _code_blocks(answer or ""):
-        if not body.startswith("---") or body.count("---") < 2:
+        found = frontmatter_parts(body + "\n")
+        if found is None:
             continue
-        keys = set(_TOP_KEY.findall(body.split("---", 2)[1]))
+        keys = set(_TOP_KEY.findall(found[0]))
         if "steps" in keys and flow is None:
             flow = body + "\n"
         elif "model" in keys and "steps" not in keys:

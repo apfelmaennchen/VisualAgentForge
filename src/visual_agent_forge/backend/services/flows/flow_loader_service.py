@@ -20,7 +20,7 @@ import yaml
 from yaml.error import YAMLError
 
 from visual_agent_forge.backend.core import definition_paths
-from visual_agent_forge.backend.core.frontmatter import yaml_hint
+from visual_agent_forge.backend.core.frontmatter import frontmatter_parts, yaml_hint
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.schemas.flows import FlowConfig, FlowInfo
 
@@ -100,18 +100,19 @@ class FlowLoaderService:
             raw_data = yaml.safe_load(text) or {}
             return raw_data, {}, text
 
-        parts = text.split("---", 2)
-        if len(parts) < 3:
-            raise FlowLoaderError(f"Invalid FLOW.md structure in {file_path}")
+        parts = frontmatter_parts(text)
+        if parts is None:
+            raise FlowLoaderError(f"Invalid FLOW.md structure in {file_path}: the frontmatter needs a "
+                                  "line '---' before and after it")
 
         try:
-            frontmatter = yaml.safe_load(parts[1]) or {}
+            frontmatter = yaml.safe_load(parts[0]) or {}
         except YAMLError as e:
             raise FlowLoaderError(
                 f"Invalid YAML frontmatter syntax in {file_path}:\n{e}{yaml_hint(e)}"
             ) from e
 
-        documentation = parts[2].strip()
+        documentation = parts[1].strip()
         inline_scripts: dict[str, str] = {}
 
         # 1. First Pass: Extract explicitly tagged code blocks (e.g. ```python #pdate)

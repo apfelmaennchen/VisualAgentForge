@@ -959,3 +959,60 @@ def test_a_misplaced_field_does_not_hide_the_rest(project):
     assert [p.message for p in check_text(alone, project)] == [
         "Step 's': on_error is only available for loop steps. Only a loop can go on past a failed item; "
         "a failing step outside a loop stops the run."]
+
+
+# gemma4:26b's Collect sources after three rounds (2026-11-01): a Markdown
+# table in the review message cut the frontmatter at its '| --- |', so the
+# steps after it (knowledge_add) became documentation, unseen by the check
+TABLE = '''---
+name: collect
+inputs:
+  - name: folder
+    type: text
+    default: quellen
+steps:
+  - id: evaluate_loop
+    type: loop
+    over: ["https://a.example"]
+    item_var: url
+    steps:
+      - id: evaluate
+        type: tool
+        tool: get_current_datetime
+  - id: user_review
+    type: hitl
+    message: |
+      | Title | URL |
+      | --- | --- |
+      {% for item in steps.evaluate_loop.items %}
+      | {{ item.title }} | {{ item.url }} |
+      {% endfor %}
+    form:
+      - name: keep
+        type: list
+  - id: add
+    type: loop
+    over: "{{ steps.user_review.keep }}"
+    item_var: url
+    steps:
+      - id: add_one
+        type: tool
+        tool: knowledge_add
+        approve: true
+        inputs:
+          source: "{{ url }}"
+          folder: "{{ inputs.folder }}"
+---
+'''
+
+
+def test_a_table_in_a_message_does_not_end_the_frontmatter(project):
+    from visual_agent_forge.backend.services.flows.flow_check_service import draft_parts, outline
+
+    loaded = FlowLoaderService().load_flow_from_text(TABLE, "c")
+    assert [s.id for s in loaded.steps] == ["evaluate_loop", "user_review", "add"]
+    messages = [p.message for p in check_text(TABLE, project)]
+    assert not any("declared but no step uses it" in m for m in messages)
+    assert any("'steps.evaluate_loop.items'" in m and "is a list" in m for m in messages), messages
+    assert draft_parts(f"````markdown\n{TABLE}````\n").flow.startswith("---\nname: collect")
+    assert outline(TABLE, project)[-1] == "  - `add_one`: tool `knowledge_add`, no model, runs without asking (approve: true)"

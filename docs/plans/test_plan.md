@@ -1694,6 +1694,13 @@ true` only after the review. The trial runs `websearch` and
       carried along, `keep` pre-filled with a Jinja filter, its own agent
       `evaluator`. Led to: invalid step fields no longer hide the rest,
       the message names the loop. Design review: 7 × ok.
+- [x] gemma4:26b after the fixes (2026-11-01): 3 rounds, 7 min (14 min
+      before), 0 errors, `on_error: collect` on the loop now. But a
+      Markdown table in the review message (`| --- |`) ended the flow's
+      frontmatter: the `knowledge_add` loop became documentation (a false
+      "folder is not used" hint, the outline ended at the review), and
+      `steps.evaluate_loop.items` in its `{% for %}` went unseen. Fixed: the
+      frontmatter ends at a line `---` only. Design review: 7 × ok.
 - [ ] Both models again after the fixes: does the trial run the scripts,
       does 26b get to 0 errors in one correction, does the review flag a
       missing `on_error`? Then run the flow on the example inputs: how

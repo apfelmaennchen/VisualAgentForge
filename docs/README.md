@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- A flow's frontmatter ends at a line that is just `---`: a Markdown table
+  (`| --- |`) in a review message cut it before, and the steps after it
+  became documentation (they never ran, the check never saw them).
 - The flow check reports a field in the wrong step (`on_error: collect`
   on a tool step) and goes on checking the rest of the flow in the same
   round; for `on_error` it names the loop the field belongs to.

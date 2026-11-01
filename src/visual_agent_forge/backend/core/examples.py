@@ -32,6 +32,7 @@ from typing import Any
 import yaml
 
 from visual_agent_forge.backend.core import agent_loader, definition_paths
+from visual_agent_forge.backend.core.frontmatter import frontmatter_parts
 from visual_agent_forge.config import settings
 
 MANIFEST = settings.TEMPLATES_DIR.parent / "examples.yaml"
@@ -48,10 +49,8 @@ def packs() -> dict[str, dict[str, Any]]:
 
 
 def _frontmatter(path: Path) -> dict[str, Any]:
-    text = path.read_text(encoding="utf-8")
-    if not text.startswith("---"):
-        return {}
-    return yaml.safe_load(text.split("---", 2)[1]) or {}
+    parts = frontmatter_parts(path.read_text(encoding="utf-8"))
+    return (yaml.safe_load(parts[0]) or {}) if parts else {}
 
 
 def _skill_dir(name: str) -> Path | None:
