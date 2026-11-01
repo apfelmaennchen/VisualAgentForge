@@ -1424,7 +1424,8 @@ review names sentences that still have another grade than the target
 - [ ] The overdue invoices flow with the test CSV for real: Krume (R-1001
       and R-1002 in one), Weiß (R-1005), Bohne (R-1007); not Pinsel, Grün,
       R-1004, R-1008.
-- [ ] Other requests than mail (2026-10-30 proposal): summarize the PDFs
+- [ ] Other requests than mail (2026-10-30 proposal; the document and
+      source requests are in section 44): summarize the PDFs
       of a folder (compare with *Summarize a document*), overdue invoices
       from a CSV (script for dates and grouping, no sending), customer
       feedback with a decision (only unsure cases to a person); each vague
@@ -1586,6 +1587,117 @@ task `vaf_review_flow` and the new version of *Build a flow*).
 - [ ] Tone: no "Du hast vollkommen recht", answers start with the answer,
       at most one question at the end. (With `temperature: 1.0`; try 0.7
       in the agent's file if it still rambles.)
+
+## 44. Build a flow: test requests for documents and sources (2026-11-01)
+
+Requests to try *Build a flow* with, written so they name what a model
+would otherwise guess (tool and field names, divide and conquer) and
+leave the rest to the builder. Paste the request into the builder panel,
+the example inputs into *Example inputs for a trial run*, tick *Design
+review* to measure it. Results below, newest last.
+
+### Book summary (one large document)
+
+Request (2026-10-31): "Summarize large documents (e.g. a whole book) in
+the knowledge base. Provide an executive summary (main characters and
+their role, key messages etc.), and a very short chapter by chapter
+summary." Example input: the book's path in Knowledge (the value alone
+will do). Compare with the example flow *Summarize a document*.
+
+- [x] gemma4:26b, before the knowledge tools had data notes (2026-10-31):
+      it searched for the path with `knowledge_search`, then read chapters
+      with `knowledge_fetch_context_window` (`after` beyond 10, `.text` of a
+      text result); 0 errors, but the run failed. Led to: data notes for
+      every flow tool, `text` results, an error instead of a cut-off window,
+      the skill's paragraph on documents.
+- [x] gemma4:26b after it (2026-10-31): outline → loop over `windows` →
+      `knowledge_fetch_chunks` → agent → script → report; failed on
+      `windows` without `max_chunks` (now always there). Design review:
+      all ok, also "chapter by chapter" over windows (not the same).
+- [x] gemma4:26b, third (2026-10-31): runs. `max_chunks: 100` (clamped to
+      50), chapter titles lost, no `on_error`, no "keep to the text";
+      compared with *Summarize a document* in the chat of 2026-10-31.
+      Led to: the skill names titles, `on_error: collect` and faithful
+      summarizers; a new file named like an existing one is an error. The
+      trial did not start: the example input was the path alone (now
+      accepted). Design review: "unsure" on chapters vs windows.
+
+### B: Synthesize documents (several documents, one dossier)
+
+Request:
+```text
+Ein Flow "Synthesize documents": aus allen Dokumenten eines Knowledge-Ordners ein Dossier zu einer Fragestellung.
+
+Inputs: folder (ein Ordner in knowledge/, z.B. "knowledge/berufung") und focus (die Fragestellung, textarea).
+
+Ablauf, Teile und Herrsche, kein Agent bekommt ganze Dokumente:
+1. list_files mit dem Ordner und pattern "*.pdf" listet die Dokumente.
+2. Ein Script macht daraus die Liste der Pfade (path jeder Datei).
+3. Ein Loop über die Pfade ruft pro Dokument den vorhandenen Flow summarize_document als Sub-Flow auf (flow_ref), mit file = Pfad und focus = inputs.focus. on_error: collect, damit ein kaputtes Dokument nicht alles abbricht.
+4. Ein Script setzt die Zusammenfassungen unter dem Dateinamen als Überschrift zusammen; ein gescheitertes Dokument wird genannt, nicht weggelassen.
+5. Ein Agent ohne Tools schreibt aus diesen Zusammenfassungen das Dossier: Einleitung, Abschnitte nach Themen quer über die Quellen (jede Aussage mit Dateiname), Widersprüche zwischen den Quellen, offene Fragen. Nur was in den Zusammenfassungen steht, kein Wissen von außen.
+
+Ergebnis des Flows (output): das Dossier als Markdown.
+```
+Example inputs:
+```text
+folder: knowledge/berufung
+focus: Was unterscheidet Calling, Career und Job, und wie hängen Calling, Job Crafting und Workaholismus zusammen?
+```
+Needs the pack *text* (`summarize_document`). Watch: a loop with
+`flow_ref` (or the reading rebuilt by hand)? The trial runs `list_files`
+and the path script, the sub-flow only as a sample. The dossier agent's
+context share in the run.
+
+- [ ] gemma4:12b and gemma4:26b, one run each: errors per round, seconds,
+      does the flow run on the four PDFs of 2026-11-01?
+
+### C: Collect sources (find, check, choose, add to Knowledge)
+
+Request:
+```text
+Ein Flow "Collect sources": frei lesbare, inhaltsstarke Artikel zu einem Thema finden, prüfen und nach meiner Auswahl in Knowledge aufnehmen.
+
+Inputs: topic (das Thema), queries (list: Suchanfragen, eine pro Zeile), folder (Zielordner in knowledge/, Default "quellen").
+
+Ablauf:
+1. Ein Loop über queries: websearch mit query und max_results 8.
+2. Ein Script fasst alle Treffer zusammen und entfernt doppelte URLs.
+3. Ein Loop über die Treffer: scrape_website mit url und max_chars 8000. on_error: collect, denn Paywalls und tote Links scheitern hier.
+4. Ein Script verbindet Treffer und gelesenen Text und sortiert aus, was gescheitert ist oder weniger als 2000 Zeichen hat (Abstract- und Landing-Pages).
+5. Ein Loop über die übrigen: ein Agent ohne Tools bewertet jeden Text zum Thema. Antwort als JSON: useful (true/false), kind (article, paper, landing, other), title, reason (ein Satz).
+6. Ein Review-Schritt zeigt mir eine Tabelle (Titel, URL, kind, reason) und ein Formularfeld keep vom Typ list, vorbelegt mit den URLs der nützlichen Quellen, eine pro Zeile. Ich lösche, was ich nicht will.
+7. Ein Loop über keep: knowledge_add mit source = URL und folder = inputs.folder, approve: true (der Review davor zeigt, was aufgenommen wird).
+```
+Example inputs:
+```text
+topic: Berufung (Calling), Job Crafting und Arbeitswerte
+queries: ["calling career job open access full text", "job crafting calling frontiersin", "generational differences work values open access"]
+folder: quellen/berufung
+```
+Watch: `on_error: collect` on the loading loop (not on its tool step),
+loop results passed as lists (no `.items`), `keep` pre-filled, `approve:
+true` only after the review. The trial runs `websearch` and
+`scrape_website` for real, never `knowledge_add`.
+
+- [x] gemma4:12b (2026-11-01): 0 errors, a clean design (search per query,
+      dedupe script, load per URL, filter script, one agent per text, table
+      script, review with `keep` pre-filled, `knowledge_add` after it), but
+      without `on_error: collect`: the first paywall would stop the run.
+      Our trial ran samples for the scripts: the ```python block inside a
+      flow in three backticks ended the flow (fixed; a missing python
+      function is now an error). Design review: 7 × ok, the missing
+      `on_error` not seen (the checklist now asks).
+- [x] gemma4:26b, same day, before those fixes: 1 error after two
+      corrections: `on_error: collect` on the tool step `scrape` instead of
+      the loop; the schema error hid three `.items` on loop results. Titles
+      carried along, `keep` pre-filled with a Jinja filter, its own agent
+      `evaluator`. Led to: invalid step fields no longer hide the rest,
+      the message names the loop. Design review: 7 × ok.
+- [ ] Both models again after the fixes: does the trial run the scripts,
+      does 26b get to 0 errors in one correction, does the review flag a
+      missing `on_error`? Then run the flow on the example inputs: how
+      many URLs survive the 2000-character filter, how many are useful?
 
 ## Worth writing down while testing
 
