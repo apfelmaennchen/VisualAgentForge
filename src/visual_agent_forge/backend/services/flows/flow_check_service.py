@@ -968,6 +968,10 @@ def draft_parts(answer: str) -> DraftParts:
     flow, parts = None, DraftParts("")
     for body in _code_blocks(answer or ""):
         found = frontmatter_parts(body + "\n")
+        if found is None and _unclosed_flow(body):
+            # A flow whose frontmatter lacks its closing '---': still the flow
+            # (the loader then says what is missing), not the whole answer
+            found = (body, "")
         if found is None:
             continue
         keys = set(_TOP_KEY.findall(found[0]))
@@ -990,6 +994,14 @@ def repair_draft(answer: str) -> tuple[str, list[FlowProblem]]:
     warning per file that says what was quoted: the next step gets a draft
     that loads, and its other problems in the same round."""
     notes: list[FlowProblem] = []
+    for body in _code_blocks(answer or ""):
+        if _unclosed_flow(body):
+            # The other unambiguous fix: the frontmatter's closing line, before
+            # the first code block (or at the end)
+            answer = answer.replace(body, _close_frontmatter(body), 1)
+            notes.append(FlowProblem(severity="warning", field="yaml", message=(
+                "The flow's frontmatter had no closing '---' line after its last step; added it (before the "
+                "```python block). Write it yourself next time: '---' alone on a line ends the frontmatter.")))
     files = _code_blocks(answer or "") or [(answer or "").strip()]
     for body in files:
         found = _FRONTMATTER_OF.match(body)
@@ -1002,6 +1014,21 @@ def repair_draft(answer: str) -> tuple[str, list[FlowProblem]]:
             f"Put the value of {keys} in the file '{_name_in(body) or '?'}' in quotes (it contains ': ', which "
             "YAML reads as a new key); done, the files below have it. Quote such values yourself next time.")))
     return answer, notes
+
+
+def _unclosed_flow(body: str) -> bool:
+    """A flow file whose frontmatter opens but never closes."""
+    lines = body.split("\n")
+    return (bool(lines) and lines[0].strip() == "---" and any(line.startswith("steps:") for line in lines)
+            and not any(line.strip() == "---" for line in lines[1:]))
+
+
+def _close_frontmatter(body: str) -> str:
+    lines = body.split("\n")
+    at = next((i for i, line in enumerate(lines[1:], 1) if line.startswith(("```", "~~~"))), len(lines))
+    while at > 1 and not lines[at - 1].strip():
+        at -= 1  # after the last step, not after the blank lines
+    return "\n".join(lines[:at] + ["---"] + lines[at:])
 
 
 def _agent_problems(agent: Any) -> list[FlowProblem]:

@@ -1745,6 +1745,17 @@ true` only after the review. The trial runs `websearch` and
       results (each item is the answer itself). All fixed (text inputs
       join lists, `| string` stays text, item fields of loop results and
       Jinja for loops are checked). Design review: 8 × ok.
+- [x] Control run C, gemma4:26b (`bvassie/gemma4:26b-a4b-it-qat-mtp`),
+      review qwen3.5:27b (2026-11-01): draft 196 s (ctx 71 %), two
+      corrections of 107 + 104 s (59 %), 1 → 2 → 1 errors. The last
+      correction left out the frontmatter's closing `---`: the whole answer
+      was taken as the flow, "expected a single document in the stream",
+      no outline, no trial (fixed: repaired with a hint). In it, not seen
+      for that: `.results` on three loop results again, `output: route`
+      (no such step), `{{ item }}` in a loop whose `item_var` is `url`.
+      Design review 540 s: the first right concern of the series (`item`
+      vs `url`), the rest ok. A reviewer of qwen's size takes as long as
+      the whole build.
 - [ ] Note for every run of this section so far: the design review ran on
       gemma4:12b (`vaf_flow_reviewer` is an agent of its own, on the
       default model), whichever model drafted. Check the model per round

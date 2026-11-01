@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- *Build a flow* repairs a flow whose frontmatter lacks its closing `---`
+  (it adds the line before the ```python block and says so); the whole
+  answer was taken as the flow before, with a YAML message no model could
+  act on.
 - A list given to a text input (a start form, example inputs) becomes one
   item per line (it was `"['a', 'b']"`), and `{{ x | string }}` stays text
   (a list-like text was read back as a list). The check knows the fields

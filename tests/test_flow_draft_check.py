@@ -1073,3 +1073,20 @@ def test_the_items_of_a_loops_results_have_the_tasks_fields(project):
                             "title, url)") for m in messages), messages
     assert any(m.startswith("'row.titel': the items of {{ steps.rate }} have no field 'titel'") for m in messages)
     assert not any("res.url" in m or "row.title'" in m or "row.useful" in m for m in messages)
+
+
+def test_a_flow_without_its_closing_frontmatter_line_is_repaired(project):
+    """gemma4:26b's last correction of Collect sources left out the '---'
+    after the last step: the whole answer was taken as the flow, and the
+    check said 'expected a single document in the stream'."""
+    flow = ("---\nname: f\nsteps:\n  - id: s\n    type: script\n    script: double\n    execution_mode: python\n"
+            "    inputs:\n      n: 2\n\n```python\ndef double(n):\n    return n * 2\n```\n")
+    answer = f"I have fixed the errors.\n\n````markdown\n{flow}````\n"
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
+    assert data["errors"] == 0, data["report"]
+    assert "had no closing '---' line after its last step; added it" in data["report"]
+    assert data["flow"].startswith("---\nname: f") and "      n: 2\n---\n" in data["flow"]
+    assert data["outline"] == ["- `s`: script `double`, no model"]
+    # In a chat it stays the model's to fix, with a message that says what is missing
+    text = run_tool(check_flow_draft, project, flow_text=answer)
+    assert "needs a line '---' before and after it" in text and "single document" not in text
