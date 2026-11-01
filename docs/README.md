@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- The design checklist of *Build a flow* asks whether a loop over data
+  from outside survives one broken item (`on_error: collect`); existing
+  projects get it with `vaf examples update`.
 - *Build a flow* reads a flow in three backticks with its ```python block
   inside (the inner block's fence no longer ends the flow, which lost its
   scripts), and the check reports a `python` script step whose function

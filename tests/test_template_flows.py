@@ -1299,7 +1299,7 @@ class ReviewingBuilder(AgentWritingBuilder):
         return {"answers": [
             {"question": 1, "verdict": "ok", "reason": "Splitting is a tool step."},
             {"question": 3, "verdict": "concern", "reason": "`sort` runs per part; the request says per text."},
-            {"question": "x", "verdict": "ok", "reason": "a broken answer is left out"},
+            {"question": "x", "verdict": "ok", "reason": "an unnumbered answer is left out"},
         ]}
 
 
@@ -1325,7 +1325,7 @@ def test_build_a_flow_with_the_design_review_as_an_option(project, on):
     assert sent["questions"].startswith("1. A model only where judgment is needed")
     assert "- A model only where judgment is needed" in review and "  ✓ *Splitting is a tool step.*" in review
     assert "  ⚠ *`sort` runs per part; the request says per text.*" in review
-    assert "broken" not in review
+    assert "unnumbered" not in review
 
 
 def test_build_a_flow_tries_the_draft_on_example_inputs(project):

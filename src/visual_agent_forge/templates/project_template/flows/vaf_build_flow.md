@@ -155,6 +155,8 @@ DESIGN_CHECKLIST = [
     "prepare in a script, one agent call per item in a loop, join in a script; its card shows "
     "how full the context got.",
     "A review before anything that changes or sends, and it shows what will happen.",
+    "A loop over data from outside (web pages, mails, files) survives one broken item: "
+    "on_error: collect, and the steps after it can handle the error entries.",
     "The values fit: folders, ids, which folder or file a tool reads from or writes to.",
     "The flow's description says what it really does.",
 ]
