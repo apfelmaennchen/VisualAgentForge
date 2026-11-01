@@ -1894,6 +1894,8 @@ the four papers indexed in a knowledge folder.
       dossier's tokens in on its card (about 7 min, 2,933 with gemma4:12b).
 - [ ] The same with gemma4:26b as `text_summarizer`: a better dossier,
       how much slower? Write down which model the example should suggest.
+- [ ] A German question: the dossier is German, headings included (the task
+      is English since 2026-11-01).
 - [ ] A folder with one document that is not indexed: the run completes,
       the dossier does not quote it, `sources` names it.
 

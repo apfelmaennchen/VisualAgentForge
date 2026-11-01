@@ -677,8 +677,7 @@ client report, research brief, mail triage).
 
 Before the release (decided 2026-11-01): few examples, in English except
 the German *Arbeitszeugnis* pack. Still German: the flow and task
-`text_korrigieren` and agent `lektor` (pack *text*), the task
-`write_dossier` (*Synthesize documents*), and the pack titles and
+`text_korrigieren` and agent `lektor` (pack *text*), and the pack titles and
 descriptions in `templates/examples.yaml`. Choose the packs that go into
 the release first, then translate only those.
 

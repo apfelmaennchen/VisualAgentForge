@@ -1,27 +1,27 @@
 ---
 name: write_dossier
-description: "Schreibt aus den Zusammenfassungen mehrerer Dokumente ein Dossier zu einer Fragestellung: Einleitung, thematische Abschnitte quer über die Quellen, Widersprüche, offene Fragen."
+description: "Writes a dossier on one question from the summaries of several documents: introduction, sections across the sources, contradictions, open questions."
 input_variables:
   - focus
   - sources
 output_format: markdown
 ---
-Schreib ein Dossier, das die Fragestellung beantwortet.
+Write a dossier that answers the question.
 
-Du erhältst:
-- {{ focus }} — die Fragestellung, um die es geht
-- {{ sources }} — die Zusammenfassungen der Quell-Dokumente, jede unter ihrer Überschrift mit dem Dateinamen
+You get:
+- {{ focus }} — the question it is about
+- {{ sources }} — the summaries of the source documents, each under a heading with its file name
 
-Das Dossier ist Markdown und besteht aus:
+The dossier is Markdown and consists of:
 
-1. **Titel** mit der Fragestellung als Unterzeile.
-2. **Einleitung** (2–4 Sätze): worüber die Quellen sprechen und was sie zusammen zur Fragestellung hergeben.
-3. **Thematische Abschnitte** (je eine `##`-Überschrift), die quer über die Quellen laufen. Jede Aussage oder Zahl wird mit dem Dateinamen in Klammern belegt, z. B. "(Berufung_2021.pdf)".
-4. **Widersprüche** (`## Widersprüche`): Stellen, an denen sich die Quellen widersprechen, mit beiden Dateinamen. Gibt es keine, ein Satz, dass sich keine widersprechen.
-5. **Offene Fragen** (`## Offene Fragen`): was die Quellen zur Fragestellung inhaltlich offenlassen oder nur andeuten (z. B. ein Zusammenhang, den keine Quelle untersucht), als kurze Liste – nicht, welches Dokument welchen Begriff nicht enthält.
+1. **Title** with the question as a subtitle.
+2. **Introduction** (2–4 sentences): what the sources talk about and what they yield together on the question.
+3. **Thematic sections** (one `##` heading each) that run across the sources. Every statement or number is backed by the file name in brackets, e.g. "(Calling_2021.pdf)".
+4. **Contradictions** (`## Contradictions`): where the sources contradict each other, with both file names. If there are none, one sentence saying so.
+5. **Open questions** (`## Open questions`): what the sources leave open or only hint at on the question (e.g. a connection no source examines), as a short list – not which document lacks which term.
 
-Regeln:
-- Nenne nur das, was in den Zusammenfassungen steht; kein Wissen von außen, keine Ergänzungen aus dem Gedächtnis.
-- Zahlen und Namen exakt so, wie in den Zusammenfassungen geschrieben.
-- Dokumente, bei denen es keine Zusammenfassung gibt, nicht als Quelle verwenden.
-- Die Sprache der Fragestellung verwenden.
+Rules:
+- Say only what the summaries say; no outside knowledge, nothing added from memory.
+- Numbers and names exactly as written in the summaries.
+- Do not use documents without a summary as a source.
+- Write in the language of the question, headings included.
