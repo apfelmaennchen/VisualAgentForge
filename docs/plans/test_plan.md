@@ -1833,6 +1833,14 @@ true` only after the review. The trial runs `websearch` and
 - [ ] `list_files` from the chat on a folder that is not there: the
       message names the folders of its parent.
 
+## 48. Field repairs and text scripts (2026-11-01; not tested yet)
+
+- [ ] *Build a flow* with gemma4:26b on B or C: a `.results`/`.items` on a
+      list comes back as a hint "… became '{{ steps.x }}'", not an error;
+      fewer correction rounds than before (2026-11-01: 2 errors left).
+- [ ] A draft whose script returns `"\n".join(...)` and a later step reads
+      `.results` of it: repaired the same way.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

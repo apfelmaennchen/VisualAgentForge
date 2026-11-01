@@ -1090,3 +1090,57 @@ def test_a_flow_without_its_closing_frontmatter_line_is_repaired(project):
     # In a chat it stays the model's to fix, with a message that says what is missing
     text = run_tool(check_flow_draft, project, flow_text=answer)
     assert "needs a line '---' before and after it" in text and "single document" not in text
+
+
+def test_a_field_of_a_list_or_text_is_repaired_in_build_a_flow(project):
+    """gemma4:26b kept 'steps.get_paths.results' through two corrections,
+    and read '.results' of a script that returns text: the fix is always
+    the step itself, done with a hint."""
+    flow = '''---
+name: s
+steps:
+  - id: get_paths
+    type: script
+    script: get_paths
+    inputs:
+      files: [a, b]
+  - id: each
+    type: loop
+    over: "{{ steps.get_paths.results }}"
+    item_var: doc
+    steps:
+      - id: echo
+        type: tool
+        tool: merge_texts
+        inputs:
+          parts: ["{{ doc }}"]
+  - id: joined
+    type: script
+    script: join_all
+    inputs:
+      parts: "{{ steps.each }}"
+  - id: show
+    type: tool
+    tool: merge_texts
+    inputs:
+      parts: ["{{ steps.joined.results }}", "{{ steps.get_paths.results | length }}"]
+---
+
+```python
+def get_paths(files):
+    return [f for f in files]
+
+
+def join_all(parts):
+    return "\\n".join(str(p) for p in parts)
+```
+'''
+    # In the editor and the chat: errors, the text script's field among them
+    errors = [p.message for p in check_text(flow, project) if p.severity == "error"]
+    assert any("'steps.joined.results': script 'join_all' gives text, without fields" in m for m in errors), errors
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=f"````markdown\n{flow}````\n").data
+    assert data["errors"] == 0, data["report"]
+    assert "'steps.get_paths.results' became '{{ steps.get_paths }}'" in data["report"]
+    assert "'steps.joined.results' became '{{ steps.joined }}'" in data["report"]
+    assert '"{{ steps.get_paths }}"' in data["flow"] and "{{ steps.get_paths | length }}" in data["flow"]
+    assert ".results" not in data["answer"]

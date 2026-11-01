@@ -160,8 +160,9 @@ def tool_shape(tool: Any, inputs: dict[str, Any] | None = None) -> Shape | None:
 def script_shape(code: str, function: str) -> Shape | None:
     """What an inline function returns, when every return says so plainly:
     a list (a list literal or comprehension, list()/sorted(), or a name
-    only ever bound to a list), or a dict literal with string keys (its
-    keys). Anything else: unknown."""
+    only ever bound to a list), text (a string, an f-string, str() or
+    "...".join()), or a dict literal with string keys (its keys).
+    Anything else: unknown."""
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -173,14 +174,28 @@ def script_shape(code: str, function: str) -> Shape | None:
     shapes = [_returned(r.value, lists) for r in ast.walk(node) if isinstance(r, ast.Return) and r.value is not None]
     if not shapes or any(s is None for s in shapes):
         return None
-    if all(s == LIST_SHAPE for s in shapes):
-        return LIST_SHAPE
-    if any(s == LIST_SHAPE for s in shapes):
+    for whole in (LIST_SHAPE, TEXT_SHAPE):
+        if all(s == whole for s in shapes):
+            return whole
+    if any(s in (LIST_SHAPE, TEXT_SHAPE) for s in shapes):
         return None
     keys: Shape = {}
     for found in shapes:
         keys.update(found)
     return keys
+
+
+def _is_text(value: ast.AST) -> bool:
+    """'a', f'...', str(x), '...'.join(...), 'a' + b with a text on the left."""
+    if isinstance(value, ast.JoinedStr) or (isinstance(value, ast.Constant) and isinstance(value.value, str)):
+        return True
+    if isinstance(value, ast.Call):
+        func = value.func
+        if isinstance(func, ast.Name) and func.id == "str":
+            return True
+        if isinstance(func, ast.Attribute) and func.attr in ("join", "format", "strip") and _is_text(func.value):
+            return True
+    return isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add) and _is_text(value.left)
 
 
 def _list_names(function: ast.FunctionDef) -> set[str]:
@@ -204,6 +219,8 @@ def _is_list(value: ast.AST) -> bool:
 def _returned(value: ast.AST, lists: set[str]) -> Shape | None:
     if _is_list(value) or (isinstance(value, ast.Name) and value.id in lists):
         return LIST_SHAPE
+    if _is_text(value):
+        return TEXT_SHAPE
     if isinstance(value, ast.Dict) and value.keys and all(
             isinstance(k, ast.Constant) and isinstance(k.value, str) for k in value.keys):
         return {k.value: None for k in value.keys}

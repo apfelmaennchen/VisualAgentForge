@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- The check knows when a script returns text (a string, f-string, `str()`,
+  `"…".join()`) and reports a field of it; *Build a flow* repairs a field
+  of a list or text result (`steps.paths.results` → `{{ steps.paths }}`)
+  with a hint, the mistake gemma4 kept through two corrections.
 - *Build a flow*: the design review's concerns stand on top of the result;
   `vaf_flow_reviewer` runs without thinking (it took 540-640 s); the
   checklist no longer asks what the check reports. A correction keeps the

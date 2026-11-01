@@ -627,7 +627,8 @@ class FlowChecker:
             elif attr:
                 shape = self._shape(target)
                 if shape == result_shapes.TEXT_SHAPE:
-                    self._add("error", f"'steps.{step_id}.{attr}': tool '{target.tool}' gives text, without "
+                    source = f"tool '{target.tool}'" if target.type.value == "tool" else f"script '{target.script}'"
+                    self._add("error", f"'steps.{step_id}.{attr}': {source} gives text, without "
                               f"fields; use '{{{{ steps.{step_id} }}}}' itself.", step, path, field_name)
                 elif shape == result_shapes.LIST_SHAPE:
                     # A loop's results, a script's list: no fields, the run fails there
@@ -1014,6 +1015,27 @@ def repair_draft(answer: str) -> tuple[str, list[FlowProblem]]:
             f"Put the value of {keys} in the file '{_name_in(body) or '?'}' in quotes (it contains ': ', which "
             "YAML reads as a new key); done, the files below have it. Quote such values yourself next time.")))
     return answer, notes
+
+
+# "'steps.x.results': the result of step 'x' is ... a list, without fields; use '{{ steps.x }}' itself."
+_NO_FIELDS = re.compile(r"^'steps\.(\w+)\.(\w+)': .*without fields; use '\{\{ steps\.\1 \}\}' itself")
+
+
+def repair_field_refs(flow: str, problems: list[FlowProblem]) -> tuple[str, list[FlowProblem]]:
+    """A field of a result that is a list or text ('steps.paths.results'),
+    which the check reported: the one fix is the step itself. Done in the
+    flow, with a hint per reference, so a round goes to the other problems
+    (gemma4 kept writing '.items' and '.results' through two corrections)."""
+    pairs = sorted({(m.group(1), m.group(2)) for p in problems
+                    if p.severity == "error" and (m := _NO_FIELDS.match(p.message))})
+    notes = []
+    for step_id, attr in pairs:
+        flow = re.sub(rf"\bsteps\.{step_id}\.{attr}\b", f"steps.{step_id}", flow)
+        notes.append(FlowProblem(severity="warning", step_id=step_id, message=(
+            f"'steps.{step_id}.{attr}' became '{{{{ steps.{step_id} }}}}': the result of '{step_id}' is a list "
+            f"or text without fields; done in the flow below. A loop's, a list script's or a text tool's "
+            "result is the value itself, with no field around it.")))
+    return flow, notes
 
 
 def _unclosed_flow(body: str) -> bool:

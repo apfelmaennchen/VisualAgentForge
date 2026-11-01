@@ -224,6 +224,7 @@ def check_flow_draft(
         draft_parts,
         outline,
         repair_draft,
+        repair_field_refs,
         taken_names,
         tool_notes,
     )
@@ -240,6 +241,13 @@ def check_flow_draft(
         task_files = draft_parts(task_text).tasks or [task_text.strip()]
     tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}
     problems = repaired + check_text(flow, _project, "draft", tasks, task_files, parts.agents)
+    if _json_output:
+        # The unambiguous field fixes ('.results' on a list), then the check again
+        fixed, notes = repair_field_refs(flow, problems)
+        if notes:
+            flow_text = flow_text.replace(flow.strip(), fixed.strip(), 1)
+            flow = fixed
+            problems = repaired + notes + check_text(flow, _project, "draft", tasks, task_files, parts.agents)
     if _json_output:
         # Build a flow's "Take over all" never overwrites; in a chat the person may
         # mean to change a file (the inspector saves over it)
