@@ -1649,8 +1649,18 @@ Needs the pack *text* (`summarize_document`). Watch: a loop with
 and the path script, the sub-flow only as a sample. The dossier agent's
 context share in the run.
 
-- [ ] gemma4:12b and gemma4:26b, one run each: errors per round, seconds,
-      does the flow run on the four PDFs of 2026-11-01?
+- [x] gemma4:26b, review qwen3.5:27b (2026-11-01): 18 min, of which the
+      review 640 s; 0 errors. A loop with a `flow` step on
+      `summarize_document` (a sub-flow per document, `on_error: collect`),
+      a combine script that names failed documents, a faithful dossier task.
+      The trial's `list_files` on `knowledge/berufung` failed (the folder is
+      not there under that name), and the correction "fixed" the flow
+      instead of the example: it lists all of `knowledge/` and filters by
+      the prefix, so the loop had nothing to go over (a hint). The review's
+      one concern was right: the folder input is not used by `list_files`.
+- [ ] gemma4:12b and qwen3.8:27b, one run each, with the example folder
+      as it really is in Knowledge: errors per round, seconds, does the
+      flow run on the four PDFs?
 
 ### C: Collect sources (find, check, choose, add to Knowledge)
 
