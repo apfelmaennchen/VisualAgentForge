@@ -44,7 +44,9 @@ Newest first. Details are in the pages above and in the git log.
   *Summarize a document* per document (overview only), an agent without
   tools writes the dossier (task `write_dossier`: sections across the
   sources with the file name on every statement, contradictions, open
-  questions). Built with *Build a flow* in the tests of 2026-11-01.
+  questions). At the end code checks the dossier: numbers that are in no
+  summary, file names that are no source, sources it never cites. Designed
+  with *Build a flow* (qwen3.8:27b), extended by hand.
 - The example flow *Summarize a document* leaves out reference lists
   (References, Literaturverzeichnis, …: model calls that say nothing about
   the focus) and has the input `with_parts`: off, the report is the

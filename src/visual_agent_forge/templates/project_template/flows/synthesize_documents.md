@@ -17,7 +17,7 @@ inputs:
     description: Which files of the folder, e.g. '*.pdf' or '*.*'
     required: false
     default: "*.pdf"
-output: dossier
+output: report
 steps:
   # 1. A tool step, no model: the documents of the folder
   - id: list_docs
@@ -68,6 +68,18 @@ steps:
     inputs:
       focus: "{{ inputs.focus }}"
       sources: "{{ steps.sources }}"
+
+  # 5. Code checks the dossier against the sources: what a model cannot
+  #    vouch for itself
+  - id: report
+    type: script
+    script: check_dossier
+    execution_mode: python
+    inputs:
+      dossier: "{{ steps.dossier }}"
+      sources: "{{ steps.sources }}"
+      paths: "{{ steps.paths }}"
+      results: "{{ steps.summarize }}"
 ---
 
 ### Synthesize documents
@@ -81,6 +93,13 @@ Divide and conquer over several documents: no model decides what to read.
 | `summarize` | a loop runs the flow **Summarize a document** per document (`flow_ref`), with `with_parts: false`: only its overview comes back. `on_error: collect` keeps going past a document that fails |
 | `sources` | inline Python puts the overviews under their file names; a failed document is named, not left out |
 | `dossier` | an agent without tools writes the dossier (task `write_dossier`): introduction, sections across the sources with the file name on every statement, contradictions, open questions |
+| `report` | inline Python checks the dossier and adds a *Check* section: numbers that are in no summary, file names that are no source, sources it never cites, documents that could not be summarized |
+
+Designed with *Build a flow* (qwen3.8:27b drafted it from a request of a
+few lines), extended by hand: `with_parts: false` on the sub-flow, the
+`write_dossier` wording on open questions, the check, the clean headings in
+`sources`. A draft from a small model is a start: run it, read the run
+record, ask for a change.
 
 Index the folder first (*Knowledge*), then *Flows › Run*: the folder and
 your question. Every document costs one model call per part plus one,
@@ -88,6 +107,9 @@ the dossier one more: 4 papers took about 7 minutes with gemma4:12b,
 under 4 with gemma4:26b (a mixture of experts: faster, and the better dossier).
 
 ```python
+import re
+
+
 def file_paths(files):
     return [f["path"] for f in files]
 
@@ -100,6 +122,53 @@ def assemble_sources(paths, results):
         name = path.rsplit("/", 1)[-1]
         if isinstance(result, dict) and result.get("error"):
             result = f"_(Not summarized: {result['error']})_"
-        parts.append(f"## {name}\n\n{str(result).strip()}")
+        text = str(result).strip()
+        if text.startswith("# "):
+            # The report's own title (the path) under the file name: one heading is enough
+            text = text.partition("\n")[2].strip()
+        parts.append(f"## {name}\n\n{text}")
     return "\n\n".join(parts)
+
+
+# Numbers, with a decimal point or comma (0.16, 0,16, 52.4); minus signs
+# and percent signs do not matter for "is it in the sources"
+NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+FILE = re.compile(r"[\w.-]+\.(?:pdf|docx?|epub|md|txt|html?|pptx|xlsx|csv)\b", re.IGNORECASE)
+
+
+def _numbers(text):
+    # Single digits are list numbers and counts ("3 studies"), not findings
+    found = set()
+    for n in NUMBER.findall(FILE.sub(" ", text)):
+        n = n.replace(",", ".")
+        if len(n.replace(".", "")) > 1:
+            found.add(n[1:] if n.startswith("0.") else n)
+    return found
+
+
+def check_dossier(dossier, sources, paths, results):
+    """What code can check and a model cannot vouch for: every number in
+    the dossier is in a summary, every file it cites is a source, every
+    source is cited. A finding is a place to look, not a proof of an error
+    (a number may be written differently)."""
+    names = [p.rsplit("/", 1)[-1] for p in paths]
+    failed = [n for n, r in zip(names, results) if isinstance(r, dict) and r.get("error")]
+    cited = {f.lower() for f in FILE.findall(dossier)}
+    known = {n.lower() for n in names}
+    unknown = sorted({f for f in FILE.findall(dossier) if f.lower() not in known})
+    uncited = [n for n in names if n.lower() not in cited and n not in failed]
+    numbers = _numbers(dossier)
+    unseen = sorted(numbers - _numbers(sources))
+
+    lines = []
+    lines.append(f"- Not cited: {', '.join(uncited)}" if uncited else "- Every summarized source is cited.")
+    if failed:
+        lines.append(f"- Not summarized, so not in the dossier: {', '.join(failed)}")
+    if unknown:
+        lines.append(f"- Cited, but no source of this run: {', '.join(unknown)}")
+    if unseen:
+        lines.append(f"- Numbers in no summary (check them): {', '.join(unseen)}")
+    else:
+        lines.append(f"- All {len(numbers)} numbers are in the summaries.")
+    return f"{str(dossier).strip()}\n\n---\n\n## Check (by code, no model)\n\n" + "\n".join(lines)
 ```

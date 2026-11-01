@@ -1386,9 +1386,23 @@ def test_summarize_document_skips_reference_lists_and_can_leave_out_the_parts(pr
     assert run.results["report"] == "# paper.pdf\n\nIn short: a test document."
 
 
-def test_synthesize_documents_writes_the_dossier_from_every_overview(project):
+class DossierAgent(SummaryAgent):
+    """The dossier cites a number of the summaries, one that is in none, and
+    a file that is no source."""
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        if step.task_id == "summarize_section":
+            return await super().execute(step, step_index, context, resolved_inputs)
+        self.calls.append(resolved_inputs)
+        if step.task_id == "combine_summaries":
+            return "In short: calling and job crafting, r = 0.16 in 2 studies."
+        return "# Dossier\n\n- r = 0,16 (a.pdf)\n- 52.4 % (a.pdf, c.pdf)"
+
+
+def test_synthesize_documents_writes_and_checks_the_dossier(project):
     """A sub-flow per document, only its overview back; a document that
-    is not indexed is named in the sources, not left out silently."""
+    is not indexed is named in the sources, not left out silently; code
+    checks the dossier's numbers and citations."""
     from pathlib import Path
 
     from visual_agent_forge.backend.core.database import get_session_by_path
@@ -1404,7 +1418,7 @@ def test_synthesize_documents_writes_the_dossier_from_every_overview(project):
         db.commit()
 
     flow = load(project, "synthesize_documents")
-    executor, agent = FlowExecutorService(), SummaryAgent()
+    executor, agent = FlowExecutorService(), DossierAgent()
     executor.register_custom_handler(StepType.AGENT, agent)
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=start_inputs(flow, {
         "folder": "knowledge/papers", "focus": "What do they find?"}))
@@ -1412,8 +1426,17 @@ def test_synthesize_documents_writes_the_dossier_from_every_overview(project):
     assert run.status is FlowRunStatus.COMPLETED, run.error
 
     sources = run.results["sources"]
-    assert sources.startswith("## a.pdf\n\n# knowledge/papers/a.pdf\n\nIn short: a test document.")
-    assert "Part by part" not in sources  # with_parts: false
+    # The file name is the only heading above the overview
+    assert sources.startswith("## a.pdf\n\nIn short: calling and job crafting")
+    assert "Part by part" not in sources and "knowledge/papers" not in sources  # with_parts: false
     assert "## b.pdf\n\n_(Not summarized:" in sources and "notes.txt" not in sources
-    dossier_call = agent.calls[-1]
-    assert dossier_call == {"focus": "What do they find?", "sources": sources}
+    assert agent.calls[-1] == {"focus": "What do they find?", "sources": sources}
+
+    report = run.results["report"]
+    check = report.split("## Check (by code, no model)")[1]
+    assert report.startswith("# Dossier\n\n- r = 0,16 (a.pdf)")
+    assert "Every summarized source is cited." in check
+    assert "Not summarized, so not in the dossier: b.pdf" in check
+    assert "Cited, but no source of this run: c.pdf" in check
+    # 0,16 is the summary's 0.16; 52.4 is in none
+    assert "Numbers in no summary (check them): 52.4" in check
