@@ -131,3 +131,52 @@ def test_samples_follow_the_shapes():
     unknown = Placeholder("(x)")
     assert unknown.anything.deeper == "(x).anything.deeper" and list(unknown) == ["(x)[0]"]
     assert not unknown > 3 and int(unknown) == 0
+
+
+def test_failures_a_loop_collects_are_no_problems(workbench, monkeypatch):  # noqa: F811
+    """qwen3.8:27b's Collect sources: two paywalls failed in the trial, inside
+    a loop with on_error: collect, and came back as errors; it took a round
+    to say they were fine. Now they are counted in the summary, and such a
+    loop is tried on more items, so the steps after it get some data."""
+    from visual_agent_forge.backend.forge.tools.library import trafilatura_tool
+
+    # The first three are paywalls (nothing loads), the rest readable
+    pages = {f"https://p.example/{i}": (b"x" * 2500 if i >= 3 else None) for i in range(6)}
+    monkeypatch.setattr(trafilatura_tool, "validate_public_url", lambda url, project: None)
+    monkeypatch.setattr(trafilatura_tool, "fetch_page", lambda url, project: pages[url])
+    monkeypatch.setattr(trafilatura_tool.trafilatura, "extract", lambda page, **kwargs: page.decode())
+    draft = """---
+name: pages
+inputs:
+  - name: urls
+    type: list
+steps:
+  - id: fetch
+    type: loop
+    over: "{{ inputs.urls }}"
+    item_var: url
+    on_error: collect
+    steps:
+      - id: page
+        type: tool
+        tool: scrape_website
+        inputs:
+          url: "{{ url }}"
+  - id: good
+    type: script
+    script: good
+    inputs:
+      texts: "{{ steps.fetch }}"
+---
+
+```python
+def good(texts):
+    return [t for t in texts if isinstance(t, str)]
+```
+"""
+    urls = ", ".join(f'"{u}"' for u in pages)
+    result = run_tool(check_flow_draft, workbench.project, json_output=True, flow_text=f"````markdown\n{draft}````\n",
+                      example_inputs=f"urls: [{urls}]").data
+    assert result["errors"] == 0, result["report"]
+    assert "failed and kept as error entries by the loop's on_error: page × 3" in result["trial"], result["trial"]
+    assert "loops on their first 2 items (5 where on_error keeps failures)" in result["trial"]

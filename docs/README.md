@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- Trial run of *Build a flow*: a failure inside a loop with `on_error:
+  collect` (a paywall) is counted in the summary, not reported as an error
+  (it cost qwen3.8:27b a correction round), and such loops are tried on
+  five items instead of two.
 - *Build a flow*: the result names what the trial run did (what ran for
   real, what as a sample); the design review sees what the flow's tools
   give; the check hints at `{{ … }}` in a new agent's prompt (agent prompts

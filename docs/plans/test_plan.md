@@ -1721,6 +1721,20 @@ true` only after the review. The trial runs `websearch` and
       says nothing). Design review (8 questions): one false concern, that
       `scrape_website` "likely returns a dictionary" (it gives text): the
       reviewer does not see the tools' data notes.
+- [x] qwen3.8:27b after the fixes (2026-11-01): Ollama failed once in
+      *Correction 1* ("no user query found in messages", status 500);
+      *Restart from here* went through with the same input (context 63 %
+      draft, 66 % correction: not the context). 0 errors after the
+      corrections, the most robust design so far: `on_error: collect` on
+      all three loops (search, fetch, evaluate), scripts that pair by
+      position and name what was dropped and why, a table in the review
+      message, `keep` pre-filled by a Jinja filter, a faithful evaluator.
+      One round went to a false report of ours: the trial gave two
+      paywalls inside the `on_error: collect` loop as errors (qwen: "the
+      checker is simply reporting what it observed"), and with two items
+      per loop the evaluation was never tried. Fixed: collected failures
+      are counted, not reported; such loops get five items. Design review:
+      8 × ok, right.
 - [ ] Both models again after the fixes: does the trial run the scripts,
       does 26b get to 0 errors in one correction, does the review flag a
       missing `on_error`? Then run the flow on the example inputs: how
@@ -1753,6 +1767,9 @@ true` only after the review. The trial runs `websearch` and
       `scrape_website` gives a dict (the reviewer sees "scrape_website:
       text: …").
 - [ ] A draft whose new agent has `{{ topic }}` in its prompt: a hint.
+- [ ] *Collect sources* with paywalled results: the trial line says
+      "failed and kept as error entries by the loop's on_error: page × N",
+      no error; the evaluation step was tried on the readable pages.
 - [ ] A flow with `websearch` on a query that finds nothing (e.g. random
       letters): the step gives `{results: []}`, no error; a rate limit
       still fails the step.

@@ -217,12 +217,14 @@ without a default; a field in the builder panel) the builder names
 the flow's inputs after them, and a draft without check errors runs on
 them. Really run: tools marked read-only (reading files, the knowledge
 base, the inbox) and the draft's Python scripts; loops on their first two
-items. Not run: agent steps (a sample in the shape of the task's
+items (five when the loop has `on_error: collect` or `continue`: it expects
+failures, and a few paywalls should not leave the steps after it untried). Not run: agent steps (a sample in the shape of the task's
 `output_schema`, or a text), tools that change something (a sample of
 their data), review steps (the form's defaults) and decisions (the first
 option). What fails there (a column the file does not have, a script that
 trips over a record) is an error for the next correction round; a loop with
-nothing to go over is a hint. After a sample of unknown shape (a sub-flow)
+nothing to go over is a hint. A failure inside a loop whose `on_error` keeps
+it is the flow working as written: the summary counts it, it is no problem. After a sample of unknown shape (a sub-flow)
 a failure is only a hint, since it may be the sample's. The result names
 what the trial did ("ran for real: websearch × 3, scrape_website × 2, script
 dedupe; samples for: evaluate × 2, review; loops on their first 2 items"),

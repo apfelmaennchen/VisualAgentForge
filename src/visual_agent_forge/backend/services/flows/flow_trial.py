@@ -40,6 +40,9 @@ from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunStatus
 from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep, StepType, validate_form_values
 
 LOOP_ITEMS = 2
+# A loop that keeps going past failures (on_error: collect/continue) expects
+# some: more items, so a few paywalls do not leave the steps after it untried
+LOOP_ITEMS_CATCHING = 5
 TIMEOUT_SECONDS = 120
 PREFIX = "Trial run with the example inputs: "
 
@@ -146,6 +149,10 @@ class _Trial:
         self.ran: Counter[str] = Counter()
         self.sampled: Counter[str] = Counter()
         self.cut_loops = 0
+        # Loops (by path) whose on_error keeps failed items; failures inside
+        # them are the flow working as written, not problems
+        self.catching: set[str] = set()
+        self.collected: Counter[str] = Counter()
 
     def task(self, task_id: str | None) -> Any:
         from visual_agent_forge.backend.core import task_loader
@@ -234,11 +241,16 @@ class _Loop(LoopStepHandler):
     def _resolve_items(self, step: FlowStep, context: FlowExecutionContext,
                        resolved_inputs: dict[str, Any]) -> list[Any]:
         items = super()._resolve_items(step, context, resolved_inputs)
+        path = context.path_for(step.id)
         if not items:
-            self.trial.empty_loops.append(context.path_for(step.id))
-        if len(items) > LOOP_ITEMS:
+            self.trial.empty_loops.append(path)
+        limit = LOOP_ITEMS
+        if step.on_error != "fail":
+            self.trial.catching.add(path)
+            limit = LOOP_ITEMS_CATCHING
+        if len(items) > limit:
             self.trial.cut_loops += 1
-        return items[:LOOP_ITEMS]
+        return items[:limit]
 
 
 def _form_sample(field: Any) -> Any:
@@ -296,9 +308,10 @@ async def try_draft(config: FlowConfig, project: ProjectContext, session_id: str
     except Exception as exc:  # defensive: the check must not fail with the trial
         logger.warning(f"Trial run of '{config.id}' crashed: {exc}", exc_info=True)
         return [FlowProblem(severity="warning", message=f"{PREFIX}could not run: {exc}")]
+    problems = _problems(run, trial)
     if summary is not None:
         summary.append(summary_line(trial))
-    return _problems(run, trial)
+    return problems
 
 
 def summary_line(trial: _Trial) -> str:
@@ -308,8 +321,11 @@ def summary_line(trial: _Trial) -> str:
     parts = [f"ran for real: {counted(trial.ran)}" if trial.ran else "nothing ran for real"]
     if trial.sampled:
         parts.append(f"samples for: {counted(trial.sampled)}")
+    if trial.collected:
+        parts.append(f"failed and kept as error entries by the loop's on_error: {counted(trial.collected)}")
     if trial.cut_loops:
-        parts.append(f"loops on their first {LOOP_ITEMS} items")
+        parts.append(f"loops on their first {LOOP_ITEMS} items ({LOOP_ITEMS_CATCHING} where on_error keeps "
+                     "failures)" if trial.catching else f"loops on their first {LOOP_ITEMS} items")
     return "Trial run with the example inputs: " + "; ".join(parts) + "."
 
 
@@ -321,6 +337,10 @@ def _problems(run: FlowRunState, trial: _Trial) -> list[FlowProblem]:
     problems = []
     for state in run.steps.values():
         if state.status is StepRunStatus.FAILED and state.error and not _has_failed_child(run, state.path):
+            if any(state.path.startswith(f"{loop}[") for loop in trial.catching):
+                # A paywall in a loop with on_error: collect: handled as written
+                trial.collected[state.step_id] += 1
+                continue
             problems.append(FlowProblem(
                 severity=severity, step_id=state.step_id,
                 message=f"{PREFIX}step '{state.path}' failed: {state.error.splitlines()[0][:400]}{guessed}"))
