@@ -1671,6 +1671,16 @@ context share in the run.
       `list_files` ignores the folder input. Both B runs so far were in a
       new project without the PDFs: `knowledge/berufung` really was not
       there, the trial was right, the corrections answered it wrongly.
+- [x] qwen3.8:27b drafting, gemma4:26b reviewing, second try with the
+      PDFs in the project (2026-11-01): 11 min, review 72 s (`think:
+      false`; 640 s before). The draft's task was cut off ("expected a
+      single document" in check 1), one correction completed it, 0 errors.
+      The best B so far: `list_files` on the folder input, a script for the
+      paths, a loop with the sub-flow per document (`on_error: collect`),
+      a script that names failed documents, a faithful dossier task. The
+      trial ran `list_files` and both scripts for real and found the four
+      PDFs (`one × 4` as samples). Review: one false concern (`rsplit('/')`
+      not portable: `list_files` gives paths with '/' on every system).
 - [ ] gemma4:12b and qwen3.8:27b, one run each, with the example folder
       as it really is in Knowledge: errors per round, seconds, does the
       flow run on the four PDFs?
