@@ -1662,6 +1662,15 @@ context share in the run.
       trial ran `list_files` and both scripts for real and found the four
       PDFs (`one × 4` as samples). Review: one false concern (`rsplit('/')`
       not portable: `list_files` gives paths with '/' on every system).
+- [x] gemma4:26b drafting, qwen3.8:27b reviewing with `think: false`
+      (2026-11-01): 6:28 min, review 38 s (540-640 s with thinking). 2
+      errors left after two corrections: `steps.get_paths.results` twice on
+      a script's list (the same habit as `.items`); not seen:
+      `steps.format_summaries.results` on a script that returns text (a
+      `join`: its shape was unknown to the check). Otherwise right: the
+      folder input, a sub-flow per document with `on_error: collect`, a
+      faithful dossier task. Review: one muddled concern, in effect
+      "unsure" whether `summarize_document` takes a path (it does).
 - [ ] gemma4:12b and qwen3.8:27b, one run each, with the example folder
       as it really is in Knowledge: errors per round, seconds, does the
       flow run on the four PDFs?
