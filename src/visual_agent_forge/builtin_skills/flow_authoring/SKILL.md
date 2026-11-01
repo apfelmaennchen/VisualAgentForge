@@ -60,7 +60,8 @@ one agent writes the overview from the summaries. The example flow
 `summarize_document` does this: when the building blocks list it, call it
 (`type: flow`) or start from it. A flow that combines several documents
 calls it with `with_parts: false`: each report is then the overview alone,
-and all of them fit the agent that combines them. Three things it does right:
+and all of them fit the agent that combines them (the example flow
+`synthesize_documents` does this for a folder). Three things it does right:
 
 - The titles go along: the window's `title` (or section's `header`) into
   the summarizing task, and the script puts each summary under its title,

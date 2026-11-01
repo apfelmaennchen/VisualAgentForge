@@ -140,6 +140,9 @@ makes sense, and the steps can be opened and read.
       the condition picks the next step after your decision.
 - [ ] **Summarize a document**: a long PDF (50+ pages) → finishes; the
       overview covers the whole document, not only its start.
+- [ ] **Synthesize documents**: a folder with 3–4 indexed papers and a
+      question → a dossier citing every paper by file name; the
+      contradictions and open questions are about the content.
 - [ ] **Weekend trip planner**: places far apart and one that does not
       exist → the unknown place is reported, not invented.
 - [ ] **Triage a message** and **Compare decision and agent**: three

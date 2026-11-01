@@ -1384,3 +1384,36 @@ def test_summarize_document_skips_reference_lists_and_can_leave_out_the_parts(pr
     sections = [c["section"] for c in agent.calls if "section" in c]
     assert sections == ["Paper > Intro", "Paper > Results"]
     assert run.results["report"] == "# paper.pdf\n\nIn short: a test document."
+
+
+def test_synthesize_documents_writes_the_dossier_from_every_overview(project):
+    """A sub-flow per document, only its overview back; a document that
+    is not indexed is named in the sources, not left out silently."""
+    from pathlib import Path
+
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.models import ChunkModel
+
+    folder = Path(project.knowledge_dir) / "papers"
+    folder.mkdir(parents=True)
+    for name in ("a.pdf", "b.pdf", "notes.txt"):
+        (folder / name).write_bytes(b"%PDF")
+    with get_session_by_path(project.db_path) as db:
+        for index, header in enumerate(["A > Intro", "A > Results"]):
+            db.add(ChunkModel(file_path="papers/a.pdf", chunk_index=index, header_path=header, content="Text."))
+        db.commit()
+
+    flow = load(project, "synthesize_documents")
+    executor, agent = FlowExecutorService(), SummaryAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=start_inputs(flow, {
+        "folder": "knowledge/papers", "focus": "What do they find?"}))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+
+    sources = run.results["sources"]
+    assert sources.startswith("## a.pdf\n\n# knowledge/papers/a.pdf\n\nIn short: a test document.")
+    assert "Part by part" not in sources  # with_parts: false
+    assert "## b.pdf\n\n_(Not summarized:" in sources and "notes.txt" not in sources
+    dossier_call = agent.calls[-1]
+    assert dossier_call == {"focus": "What do they find?", "sources": sources}

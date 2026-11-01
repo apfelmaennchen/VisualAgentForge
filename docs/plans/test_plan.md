@@ -1880,6 +1880,23 @@ true` only after the review. The trial runs `websearch` and
       gets the overviews only (tokens in on its card: 9,707 before), is the
       dossier as good?
 
+## 50. Example flow Synthesize documents (2026-11-01; not tested yet)
+
+Needs a project with the pack *text* (new, or `vaf examples update`) and
+the four papers indexed in a knowledge folder.
+
+- [ ] The pack adds `synthesize_documents` and the task `write_dossier`;
+      *Flows* lists it with the inputs folder, question and files
+      (`*.pdf`).
+- [ ] A run on the folder: one *Summarize a document* per paper (overview
+      only), the dossier with the file name on every statement,
+      contradictions and open questions about content. Time and the
+      dossier's tokens in on its card (about 7 min, 2,933 with gemma4:12b).
+- [ ] The same with gemma4:26b as `text_summarizer`: a better dossier,
+      how much slower? Write down which model the example should suggest.
+- [ ] A folder with one document that is not indexed: the run completes,
+      the dossier does not quote it, `sources` names it.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

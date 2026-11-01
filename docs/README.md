@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 **2026-11-01**
+- New example flow *Synthesize documents* (pack *text*): a dossier on one
+  question from all documents of a knowledge folder. A loop runs
+  *Summarize a document* per document (overview only), an agent without
+  tools writes the dossier (task `write_dossier`: sections across the
+  sources with the file name on every statement, contradictions, open
+  questions). Built with *Build a flow* in the tests of 2026-11-01.
 - The example flow *Summarize a document* leaves out reference lists
   (References, Literaturverzeichnis, …: model calls that say nothing about
   the focus) and has the input `with_parts`: off, the report is the

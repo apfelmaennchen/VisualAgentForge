@@ -251,7 +251,8 @@ name them).
   one call),
   see the [tool reference](../reference/tools.md). The example flow
   *Summarize a document* reads a file part by part with them, without a
-  model deciding what to read.
+  model deciding what to read; *Synthesize documents* runs it for every
+  document of a folder and writes a dossier on one question.
 
 Settings: [configuration](../reference/configuration.md#app-settings).
 
