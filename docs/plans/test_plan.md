@@ -1683,6 +1683,12 @@ context share in the run.
       reference lists get summarized too (3 of 13 parts of one paper), and
       the dossier gets each document's whole report including part by part
       (fine for 4 PDFs, too much for 15).
+- [x] *Build a flow* changing the flow (2026-11-01), "Ruf summarize_document
+      mit with_parts: false auf … Sonst nichts ändern": one round, 0
+      errors; the only change is `with_parts: false` on the sub-flow call
+      (and its line in the description), the rest identical. The check
+      knew the new input (the project had the updated example). Review:
+      7 × ok.
 - [ ] gemma4:12b and qwen3.8:27b, one run each, with the example folder
       as it really is in Knowledge: errors per round, seconds, does the
       flow run on the four PDFs?
