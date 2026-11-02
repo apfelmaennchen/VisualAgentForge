@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- Task `write_dossier`: the parts on contradictions and open questions
+  get a heading in the language of the question (gemma4:12b copied the
+  English names), contradictions include different definitions, and open
+  questions come with an example of what not to write and what to write
+  ("report_2023.pdf says nothing about costs" is none; examples
+  from another field, so a test question is not answered by them).
 - *Synthesize documents*: an overview's headings go below its file name in
   the sources (`### Key points` under `## a.pdf`), and the check says "No
   numbers in the dossier." instead of "All 0 numbers".

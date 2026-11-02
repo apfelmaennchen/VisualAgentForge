@@ -1965,6 +1965,18 @@ the four papers indexed in a knowledge folder.
 - [ ] A turn without a tool: one call, no such line, the same value as
       before.
 
+## 53. write_dossier: headings in the question's language, open questions by example (2026-11-02; not tested yet)
+
+`vaf examples update` first (the task changed). The same folder and
+question as in section 50.
+
+- [ ] gemma4:12b: the headings of the contradictions and open questions
+      are German; the open questions are about the content (no "X.pdf has
+      nothing on Y"); does it name a difference in definition (calling as
+      "transcendent summons" vs. "meaningful passion") as a contradiction?
+- [ ] gemma4:26b, the same: better or as good as the run of 2026-11-01?
+      Time, tokens, what the check finds.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

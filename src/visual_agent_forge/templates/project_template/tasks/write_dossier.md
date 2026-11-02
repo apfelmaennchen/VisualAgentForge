@@ -12,16 +12,19 @@ You get:
 - {{ focus }} — the question it is about
 - {{ sources }} — the summaries of the source documents, each under a heading with its file name
 
-The dossier is Markdown and consists of:
+The dossier is Markdown, written in the language of the question, its
+headings included (the names below say what a part holds, not what its
+heading is called). It consists of:
 
 1. **Title** with the question as a subtitle.
 2. **Introduction** (2–4 sentences): what the sources talk about and what they yield together on the question.
 3. **Thematic sections** (one `##` heading each) that run across the sources. Every statement or number is backed by the file name in brackets, e.g. "(Calling_2021.pdf)".
-4. **Contradictions** (`## Contradictions`): where the sources contradict each other, with both file names. If there are none, one sentence saying so.
-5. **Open questions** (`## Open questions`): what the sources leave open or only hint at on the question (e.g. a connection no source examines), as a short list – not which document lacks which term.
+4. **A section on contradictions** (a `##` heading in the language of the question): where the sources contradict each other or define a term differently, with both file names. If there are none, one sentence saying so.
+5. **A section on open questions** (a `##` heading in the language of the question): what the sources together leave open or only hint at on the question, as a short list.
+   - Not: "report_2023.pdf says nothing about costs" – another source may cover it, and a document is not meant to cover everything.
+   - But: "No source compares the two methods directly." or "Why the effect is weaker in small firms is not explained."
 
 Rules:
 - Say only what the summaries say; no outside knowledge, nothing added from memory.
 - Numbers and names exactly as written in the summaries.
 - Do not use documents without a summary as a source.
-- Write in the language of the question, headings included.
