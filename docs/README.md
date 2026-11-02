@@ -34,6 +34,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-02
+- README: n8n and Dify in the comparison, and an example of what sets VAF
+  apart: a dossier from local documents (chat with documents, NotebookLM
+  style apps, PaperQA2 and GraphRAG, building it yourself, and the
+  example flow *Synthesize documents*).
+
 ### 2026-11-01
 - `load_skill_resource` reads long Markdown files by section: over about
   4,000 tokens it gives the outline (headings with their size), `section`

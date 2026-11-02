@@ -39,13 +39,40 @@ VAF turns a description of your work into a **flow**: a readable sequence of ste
 
 ## 💡 How VAF compares
 
-| | **Open WebUI / chat apps** | **Flowise / Langflow / n8n** | **CrewAI / LangGraph** | **Visual Agent Forge** |
+| | **Open WebUI / chat apps** | **Flowise / Langflow / n8n / Dify** | **CrewAI / LangGraph** | **Visual Agent Forge** |
 | :--- | :--- | :--- | :--- | :--- |
 | **Made for** | Interactive chat | Visual graph automation | Writing agents in Python | **Workflows of local agents, tools and people** |
-| **Building a workflow** | – | Drag nodes, wire them | Write code | **Describe it: a flow drafts, checks and corrects it; blocks to adjust** |
+| **Building a workflow** | – | Drag nodes, wire them (n8n Cloud: an AI builder) | Write code | **Describe it: a flow drafts, checks and corrects it, with a local model; blocks to adjust** |
 | **Your setup lives in** | The app's database | Graph JSON in the app | Python code | **Markdown and YAML in git** |
 | **What happened** | The chat | Execution logs | Your own logging | **A run record per run, every step open** |
 | **Human in the loop** | You read each answer | Limited | Interrupts in code | **Review steps and approval cards in the UI** |
+
+**An example: a dossier from your documents.** Ask "what do my sources say
+about X, and where do they disagree?" over a folder of papers, locally:
+
+- **Chat with documents** (Open WebUI, AnythingLLM, LM Studio, GPT4All):
+  the model sees the 5 to 20 passages most similar to the question
+  (retrieval, RAG). Fine for a fact; a synthesis misses whatever does not
+  sound like the question.
+- **NotebookLM-style apps** (Open Notebook): sources, notes and summaries
+  per source, then a chat over them.
+- **Research tools:** [PaperQA2](https://github.com/Future-House/paper-qa)
+  answers from scientific papers with citations (local models through
+  LiteLLM, with some setup); [GraphRAG](https://github.com/microsoft/graphrag)
+  answers questions about a whole collection, after the model has read every
+  passage to build its graph.
+- **Build the pipeline yourself:** n8n or Dify with an Ollama node and a
+  loop, or a Python script with LlamaIndex or LangChain (map-reduce
+  summaries).
+
+VAF ships that pipeline as the example flow *Synthesize documents*: every
+document is read in full, part by part (no passage left to a search), one
+agent writes the dossier from the summaries with the file name on every
+statement, and a last step checks it by code: numbers that are in no
+summary, sources it never cites. *Build a flow* drafted it from a request
+of a few lines with qwen3.8:27b; four papers take under four minutes with
+gemma4:26b. The run record shows each document's summary and what the
+dossier agent got.
 
 ---
 
@@ -54,6 +81,7 @@ VAF turns a description of your work into a **flow**: a readable sequence of ste
 - **Inbox triage:** an agent reads new mail and suggests where it goes as a table; you review, and the moves run after your OK.
 - **Payment reminders** (the flow in the picture above, built with *Build a flow*): a script finds what is overdue in a CSV, you check the list, an agent drafts one friendly reminder per customer.
 - **From notes to invoice:** type the items as you would say them, check the table, get a PDF rendered with Typst and a drafted email.
+- **A dossier from your documents:** every paper in a folder read in full, one dossier on your question with sources, contradictions and open questions, its numbers and citations checked by code.
 - **Reviewing documents:** an employment reference graded sentence by sentence, with a decision model sorting first and an agent only for the unsure ones.
 
 ![Rufus beside his welcome panel](docs/img/rufus.png)
