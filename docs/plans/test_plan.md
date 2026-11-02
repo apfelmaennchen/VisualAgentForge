@@ -2220,6 +2220,9 @@ question as in section 50.
       headings half translated ("Contradiktionen", "Open Fragen"), open
       questions of the old kind. One run each, but no reason to leave
       0.3 for the summarizer.
+- [ ] After the language line at the end of `write_dossier` (with
+      `vaf examples update`): gemma4:e2b at 0.3 writes the dossier in
+      German, headings included?
 - [x] `vaf bench gemma4:e4b` (2026-11-02): 24.5/32.1 s, 64–67 tokens/s,
       all right, draft head (1.0 GB in `ollama ps`).
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?

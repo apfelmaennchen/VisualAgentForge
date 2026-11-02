@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- Task `write_dossier`: the question and the rule on its language come
+  again at the end, after the sources. Small models (gemma4:e2b, e4b)
+  wrote in the language of the English summaries they had just read, not
+  of the German question at the top.
 - Task `write_dossier`: no example file name and no labels a model can
   copy. gemma4:e2b cited the example "(Calling_2021.pdf)" as a source and
   put "— the question it is about" into its title; the check caught the

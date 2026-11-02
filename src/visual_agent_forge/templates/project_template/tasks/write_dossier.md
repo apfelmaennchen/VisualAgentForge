@@ -30,3 +30,7 @@ Rules:
 - Say only what the summaries say; no outside knowledge, nothing added from memory.
 - Numbers and names exactly as written in the summaries.
 - Do not use documents without a summary as a source.
+
+Last, and most important for the language: write the whole dossier, every heading and sentence, in the language of the question below, also where the summaries are in another language. Keep only technical terms and quotes as they are.
+
+The question: {{ focus }}
