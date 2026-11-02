@@ -2150,6 +2150,13 @@ question as in section 50.
 - [ ] `vaf bench mistral-nemo:12b-instruct-2407-q5_K_M`: a note on calls
       that read the whole prompt again; none for gemma4, qwen3.5:9b or
       qwen3.8:27b.
+- [x] `vaf bench gemma4:31b qwen2.5-coder:32b` (2026-11-02): gemma4:31b
+      right, 106–111 s (dense, about 170 new tokens/s reading, 19–20
+      writing with a draft head). qwen2.5-coder:32b 0/2: the tools were
+      in its prompt (5,369 tokens), it wrote 52 tokens and stopped; now a
+      third note shows the start of such an answer.
+- [ ] `vaf bench qwen2.5-coder:32b` again: the note shows what it wrote
+      (a tool call as text?).
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
 ## Worth writing down while testing

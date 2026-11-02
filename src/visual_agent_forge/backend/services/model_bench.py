@@ -521,7 +521,18 @@ def notes_section(bench: Bench) -> list[str]:
     notes = []
     for result in bench.results:
         first = next((p.rounds[0][0] for p in result.prompts if p.rounds), 0)
-        if result.expected_prompt and first and first < result.expected_prompt:
+        tools_left_out = bool(result.expected_prompt and first and first < result.expected_prompt)
+        no_calls = bool(result.prompts) and all(
+            p.places_called == 0 and not p.other_tools and not p.error for p in result.prompts)
+        if no_calls and not tools_left_out:
+            answer = " ".join((result.prompts[0].answer or "").split())
+            as_text = bool(re.search(r'<tool_call>|"name"\s*:|"arguments"\s*:|\bget_weather\w*\(', answer))
+            notes.append(
+                f"- {result.model}: no tool call in any prompt, though the tools were in its prompt. "
+                + ("It wrote the call as text, which Ollama did not take as a tool call (the model's template "
+                   "or its tool format)" if as_text else "It answered without them")
+                + f"; its first answer began: \"{answer[:160]}{'…' if len(answer) > 160 else ''}\"")
+        if tools_left_out:
             notes.append(
                 f"- {result.model}: its first prompt had {first:,} tokens, where the agent's system prompt and "
                 f"tools alone make at least about {result.expected_prompt:,}: its chat template leaves the tools "

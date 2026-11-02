@@ -26,7 +26,9 @@ stand-in's numbers).
 | `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
 | `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
 | `qwen3.8:27b` | 107.9 / 80.8 s | 23–24 tok/s | 350–540 tok/s | ✔ | ✔ | 17.4 GB |
+| `gemma4:31b` | 111.3 / 106.2 s | 19–20 tok/s | 270–400 tok/s | ✔ | ✔ | ~19 GB |
 | `deepseek-r1:32b` | 51.4 / 56.6 s | 11 tok/s | – | ✘ none | – | 28.8 GB |
+| `qwen2.5-coder:32b` | 40.4 / 8.0 s | 10.5 tok/s | – | ✘ none | – | 28.8 GB |
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
@@ -51,6 +53,10 @@ read again, so it is a comparison, not a pace.
   in `ollama show`, but its first prompt had 1,225 tokens where the
   agent's system prompt and tools make 5,850: its chat template leaves
   them out. It never called a tool. The bench notes this by itself now.
+  `qwen2.5-coder:32b` had the tools in its prompt (5,369 tokens) and still
+  called none: 52 tokens, then it stopped (its fast times are answers
+  without work). The bench now shows the start of such an answer and says
+  when the model wrote its call as text.
 - **The cache decides what a tool round costs.** Each tool round sends
   the whole conversation again; Ollama reads only the new part when the
   start is unchanged. gemma4 and qwen use it; `mistral-nemo` read 12,146
@@ -58,7 +64,8 @@ read again, so it is a comparison, not a pace.
   last message, so the start changes every round). The bench notes such
   calls now.
 - **Big and dense is slow to read.** `qwen3.8:27b` reads about 220 new
-  tokens per second, `gemma4:26b` about 850: a flow build with qwen takes
+  tokens per second, `gemma4:31b` about 170 (and writes 19–20 tokens/s
+  even with its draft head), `gemma4:26b` about 850: a flow build with qwen takes
   10–20 minutes, though its drafts were the most reliable
   ([Build a flow with small models](../plans/builder_journey.md)).
 - **Finding the data is not reasoning on it.** Every model with working
@@ -71,4 +78,5 @@ read again, so it is a comparison, not a pace.
 |---|---|
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default |
 | Drafting flows (*Build a flow*) | `qwen3.8:27b` for the most reliable drafts, `gemma4:26b` for speed |
-| Not as agents | `deepseek-r1:32b` (no tools in its template) |
+| Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` (no tool calls) |
+| Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |

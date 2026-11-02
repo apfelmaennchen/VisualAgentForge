@@ -252,8 +252,9 @@ def test_notes_name_a_model_without_tools_and_one_without_cache():
     its template drops them. mistral-nemo read 5,682 tokens again for 75
     new ones. gemma4 and qwen took the start from the cache."""
     def result(model, rounds, expected=5_000):
-        return model_bench.ModelResult(model=model, expected_prompt=expected,
-                                       prompts=[model_bench.PromptResult(prompt=1, rounds=rounds)])
+        called = 0 if model.startswith("deepseek") else 2
+        return model_bench.ModelResult(model=model, expected_prompt=expected, prompts=[
+            model_bench.PromptResult(prompt=1, rounds=rounds, places_called=called)])
 
     bench = model_bench.Bench(started="t", ollama_version="v", system="s", note="", results=[
         result("deepseek-r1:32b", [(1_225, 5.7, 419)]),
@@ -274,3 +275,14 @@ def test_the_expected_prompt_comes_from_the_agents_files(tmp_path):
     path = model_bench.write_agent(project, model_bench.DEFAULT_AGENT, "m", {})
     expected = model_bench._expected_prompt(project, agent_loader.load_from_file(path))
     assert 1_500 < expected < 5_850  # below what gemma4 got for vaf_default (5,850)
+
+
+def test_a_model_that_writes_its_tool_call_as_text_is_named():
+    """qwen2.5-coder:32b had the tools in its prompt (5,369 tokens) and
+    called none: 52 tokens, then it stopped."""
+    prompt = model_bench.PromptResult(prompt=1, rounds=[(5_369, 27.4, 52)],
+                                      answer='{"name": "get_weather_forecast", "arguments": {"place": "Hamburg"}}')
+    result = model_bench.ModelResult(model="qwen2.5-coder:32b", expected_prompt=3_000, prompts=[prompt])
+    notes = "\n".join(model_bench.notes_section(model_bench.Bench("t", "v", "s", "", [result])))
+    assert "- qwen2.5-coder:32b: no tool call in any prompt, though the tools were in its prompt. It wrote the call as text" in notes
+    assert '"name": "get_weather_forecast"' in notes
