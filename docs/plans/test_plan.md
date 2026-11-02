@@ -2208,7 +2208,9 @@ question as in section 50.
       headings. The task has no example name or such labels now.
 - [ ] gemma4:e2b again with the new task (`vaf examples update`): its
       own file names only, the title without the label?
-- [ ] gemma4:e4b the same.
+- [x] `vaf bench gemma4:e4b` (2026-11-02): 24.5/32.1 s, 64–67 tokens/s,
+      all right, draft head (1.0 GB in `ollama ps`).
+- [ ] gemma4:e4b as `text_summarizer` with the new task.
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 

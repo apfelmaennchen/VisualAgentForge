@@ -27,6 +27,7 @@ stand-in's numbers).
 | `gemma4:12b` | 42.9–49.2 / 47.6–57.8 s | 41–46 tok/s | 700–1,560 tok/s | ✔ | ✔ | ~8 GB |
 | `bvassie/gemma4:12b-it-qat-mtp` | 38.4–44.1 / 44.2–47.3 s | 45–51 tok/s | 780–2,160 tok/s | ✔ | ✔ | ~8 GB |
 | `gemma4:12b-it-qat` | 57.6 / 72.1 s | 23 tok/s | 810–1,170 tok/s | ✔ | ✔ | 8.7 GB |
+| `gemma4:e4b` | 24.5 / 32.1 s | 64–67 tok/s | 1,800–2,500 tok/s | ✔ | ✔ | small (draft head) |
 | `gemma4:e2b` | 17.0 / 21.4 s | 96–105 tok/s | 2,800–3,800 tok/s | ✔ | ✔ | small (draft head) |
 | `qwen3.5:4b` | 30.6 / 32.1 s | 48–51 tok/s | 1,600–2,400 tok/s | ✔ | ✘ | 3.7 GB |
 | `nemotron-3-nano:4b` | 12.2 / 37.2 s | 61–65 tok/s | 2,450–5,570 tok/s | ✘ 1/2, then ✔ | ✔ | 3.2 GB |
@@ -68,8 +69,9 @@ read again, so it is a comparison, not a pace.
   times, three times as fast as the dense `qwen3.8:27b`. If it drafts as
   well as qwen3.8, it is the builder to take (`vaf bench-build`).
 - **`gemma4:e2b` is the small one that works:** about 2B effective
-  parameters with a draft head, 96–105 tokens/s writing, 17/21 s, and the
-  only model under 8B that also named the warmest city. `qwen3.5:4b` and
+  parameters with a draft head, 96–105 tokens/s writing, 17/21 s, and with
+  `gemma4:e4b` (about 4B effective, 64–67 tokens/s, 25/32 s) the only
+  models under 8B that also named the warmest city. `qwen3.5:4b` and
   `llama3.2:3b` looked up the cities and got the comparison wrong;
   `nemotron-3-nano:4b` stopped after one city in its first prompt;
   `phi4-mini:3.8b` called no tool at all.
@@ -161,7 +163,7 @@ names (`behavsci‑13‑00684`): the check now counts that as cited.
 
 | Role | Model |
 |---|---|
-| Small computers (8–16 GB) | `gemma4:e2b`, not yet tried in flows |
+| Small computers (8–16 GB) | `gemma4:e4b` or `gemma4:e2b` (in *Synthesize documents* fast, but with a small model's slips) |
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
 | Drafting flows (*Build a flow*) | `qwen3.8:27b` for the most reliable drafts, `gemma4:26b` for speed; `qwen3.6:35b` and `gpt-oss:20b` to try (`vaf bench-build`) |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |
