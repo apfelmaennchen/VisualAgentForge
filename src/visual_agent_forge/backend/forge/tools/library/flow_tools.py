@@ -225,7 +225,7 @@ def check_flow_draft(
         outline,
         repair_draft,
         repair_field_refs,
-        taken_names,
+        replaced_files,
         tool_notes,
     )
 
@@ -251,7 +251,7 @@ def check_flow_draft(
     if _json_output:
         # Build a flow's "Take over all" never overwrites; in a chat the person may
         # mean to change a file (the inspector saves over it)
-        problems += taken_names(_project, task_files, parts.agents)
+        problems += replaced_files(_project, task_files, parts.agents)
     trial: list[str] = []
     if example_inputs and not any(p.severity == "error" for p in problems):
         problems += _trial(flow, _project, _session_id, example_inputs, task_files, trial)
@@ -320,10 +320,15 @@ _AUTHORING_TOOLS = {"check_flow_draft", "flow_building_blocks"}
     description=(
         "What a flow of this project can use, before you write one: its agents, its tasks with their "
         "variables and answer fields, its flows with their inputs, and every tool for a tool step with its "
-        "arguments (* = required) and the fields of its data. Use only these names."
+        "arguments (* = required) and the fields of its data. Use only these names. With current_flow, also "
+        "the complete files of the project's agents and tasks that flow uses, to change them."
     ),
 )
-def flow_building_blocks(_project: ProjectContext) -> str:
+def flow_building_blocks(
+    _project: ProjectContext,
+    current_flow: Annotated[str | None, Field(
+        default=None, description="A flow's complete file that is to be changed: its agents' and tasks' files come along")] = None,
+) -> str:
     from visual_agent_forge.backend.core import agent_loader, task_loader
     from visual_agent_forge.backend.forge.tools import get_all_tools_map
 
@@ -366,4 +371,49 @@ def flow_building_blocks(_project: ProjectContext) -> str:
         data = f" -> {tool.data_note}" if getattr(tool, "data_note", None) else ""
         approval = " [needs approve: true]" if getattr(tool, "requires_approval", False) else ""
         lines.append(f"- {name}({args}){approval}: {tool.get_summary(max_len=90)}{data}")
+    used = _used_files(_project, current_flow) if current_flow and current_flow.strip() else []
+    if used:
+        lines.append("\nFiles of the agents and tasks the flow to change uses. To change one, answer with its "
+                     "complete file under the same name: it replaces the project's file. Leave out the ones "
+                     "you keep as they are.")
+        lines += [f"\n{path}:\n````markdown\n{text.strip()}\n````" for path, text in used]
     return "\n".join(lines)
+
+
+def _used_files(project: ProjectContext, flow_text: str) -> list[tuple[str, str]]:
+    """(path, text) of the project's own agent and task files a flow names,
+    nested steps too. A built-in one without a project copy is VAF's, not
+    the project's to change."""
+    from visual_agent_forge.backend.core import agent_loader, task_loader
+
+    try:
+        flow = _manager().executor.flow_loader.load_flow_from_text(flow_text, "flow")
+    except Exception:
+        return []  # a broken flow: the draft step sees it whole anyway
+    agents: dict[str, None] = {}
+    tasks: dict[str, None] = {}
+
+    def walk(steps: list[Any] | None) -> None:
+        for step in steps or []:
+            if step.agent_id:
+                agents[step.agent_id] = None
+            if step.task_id:
+                tasks[step.task_id] = None
+            for nested in (step.steps, step.then_steps, step.else_steps):
+                walk(nested)
+
+    walk(flow.steps)
+    paths = []
+    for agent_id in agents:
+        try:
+            paths.append(agent_loader.agent_file(project, agent_id)[1])
+        except Exception:
+            continue
+    for task_id in tasks:
+        try:
+            paths.append(task_loader.task_file(project.tasks_dir, task_id))
+        except Exception:
+            continue
+    root = Path(project.path).resolve()
+    own = [path.resolve() for path in paths if path.resolve().is_relative_to(root)]
+    return [(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8")) for path in own]

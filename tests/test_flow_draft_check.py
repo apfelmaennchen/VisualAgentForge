@@ -867,20 +867,44 @@ def test_a_field_only_with_an_argument_needs_it(project, extra, error):
     assert messages[0].endswith("'body' comes only with 'include_body: true' on the tool step.")
 
 
-def test_a_new_file_named_like_one_the_project_has_is_an_error_in_build_a_flow(project):
-    """The book draft brought a task 'summarize_section', the name of the
-    example's task with other inputs: taking it over keeps the old one."""
+def test_a_file_named_like_one_the_project_has_replaces_it(project):
+    """Build a flow changes the agents and tasks a flow uses (an agent's
+    think: false belongs in its file): a draft's file of an existing name
+    replaces the project's, with a warning that says which file."""
     task = "---\nname: satz_bewerten\ninput_variables: [text]\n---\nBewerte {{ text }}\n"
-    agent = "---\nname: Zeugnis Pruefer\nmodel: m\n---\nHi\n"
+    agent = "---\nname: Zeugnis Pruefer\nmodel: m\noptions:\n  think: false\n---\nHi\n"
     flow = ("---\nname: f\nsteps:\n  - id: a\n    type: agent\n    agent_id: zeugnis_pruefer\n"
             "    task_id: satz_bewerten\n    inputs:\n      text: x\n---\n")
     answer = f"````markdown\n{flow}````\n\n```markdown\n{task}```\n\n```markdown\n{agent}```\n"
     data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
-    assert data["errors"] == 2
-    assert "The project has a task 'satz_bewerten' already" in data["report"]
-    assert "The project has an agent 'zeugnis_pruefer' already" in data["report"]
-    # In a chat the person may mean to change the file: no such error
-    assert "already" not in run_tool(check_flow_draft, project, flow_text=answer)
+    assert data["errors"] == 0 and data["warnings"] == 2
+    assert "The draft's task file replaces tasks/satz_bewerten.md when it is taken over" in data["report"]
+    assert "The draft's agent file replaces agents/zeugnis_pruefer.md" in data["report"]
+
+
+def test_an_agent_built_into_vaf_is_not_a_flows_to_change(project):
+    agent = "---\nname: vaf_builder\nmodel: m\n---\nHi\n"
+    flow = "---\nname: f\nsteps:\n  - id: a\n    type: agent\n    agent_id: vaf_builder\n    task_id: t\n---\n"
+    answer = f"````markdown\n{flow}````\n\n```markdown\n{agent}```\n"
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
+    assert "'vaf_builder' is an agent built into VAF: a flow does not change it." in data["report"]
+
+
+def test_building_blocks_bring_the_files_of_the_flow_to_change(project):
+    """To change an agent or task the builder needs its file; only the
+    project's own (a built-in one is VAF's)."""
+    from visual_agent_forge.backend.forge.tools.library.flow_tools import flow_building_blocks
+
+    flow = ("---\nname: f\nsteps:\n  - id: l\n    type: loop\n    over: [1]\n    steps:\n"
+            "      - id: a\n        type: agent\n        agent_id: zeugnis_pruefer\n        task_id: satz_bewerten\n"
+            "  - id: b\n    type: agent\n    agent_id: vaf_builder\n    task_id: vaf_draft_flow\n---\n")
+    blocks = run_tool(flow_building_blocks, project, current_flow=flow)
+    assert "Files of the agents and tasks the flow to change uses" in blocks
+    # Nested in a loop too
+    assert "agents/zeugnis_pruefer.md:\n````markdown\n---\nname: zeugnis_pruefer" in blocks
+    assert "tasks/satz_bewerten.md:" in blocks
+    assert "vaf_builder.md:" not in blocks and "vaf_draft_flow.md:" not in blocks
+    assert "Files of the agents" not in run_tool(flow_building_blocks, project)
 
 
 def test_a_python_block_inside_a_flow_in_three_backticks(project):

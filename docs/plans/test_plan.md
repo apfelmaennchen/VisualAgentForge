@@ -2064,6 +2064,24 @@ question as in section 50.
 - [ ] *Run* the new flow from the first tab: its own session, not the
       builder's.
 
+## 58. Build a flow changes agents and tasks (2026-11-02; not tested yet)
+
+- [ ] *Collect sources* open, *Builder*: "Gib source_rater think: false.
+      Sonst nichts ändern." The draft brings `source_rater` as a complete
+      file with `options: think: false`, the rest as it was; the report:
+      a warning "replaces agents/source_rater.md", 0 errors; no
+      `think` on the step.
+- [ ] *Take over all*: "Replaced agents/source_rater.md (git has the old
+      version)."; the agent inspector shows the new file; `git diff`
+      shows just the option.
+- [ ] A change of a task's fields ("rate_source soll zusätzlich language
+      liefern"): the task file under its name, the flow's later steps use
+      the new field; the check knows it (the draft's task, not the old).
+- [ ] A draft that names an agent `vaf_builder`: the error "built into
+      VAF".
+- [ ] A correction round with errors and such a warning: the file keeps
+      its name.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -31,6 +31,8 @@ steps:
   - id: blocks
     type: tool
     tool: flow_building_blocks
+    inputs:
+      current_flow: "{{ inputs.current_flow }}"
   - id: draft
     type: agent
     agent_id: vaf_builder
@@ -128,7 +130,7 @@ problems, which correction).
 
 | Step | What happens |
 |---|---|
-| `blocks` | `flow_building_blocks`: the project's agents, tasks, flows, and the tools with their arguments and data fields |
+| `blocks` | `flow_building_blocks`: the project's agents, tasks, flows, and the tools with their arguments and data fields; with *Flow to change*, the files of the agents and tasks it uses, so the builder can change them too |
 | `draft` | `vaf_builder` writes the flow (and a new task or agent, if it needs one) |
 | `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file; with *Example inputs* and no errors also a trial run on them (the result names what ran) |
 | `round_2` | With errors: a correction with only these problems, then the check again |

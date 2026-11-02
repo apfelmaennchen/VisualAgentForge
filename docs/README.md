@@ -35,6 +35,13 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- *Build a flow* changes the agents and tasks a flow uses: with *Flow to
+  change* it gets their files, a changed one comes back under the same
+  name, the check names it with a warning ("replaces
+  agents/source_rater.md"), and **Take over all** saves over it (git keeps
+  the old version). Before, a file of an existing name was an error, so
+  "give source_rater think: false" could not be done (the builder put it
+  on the step instead). VAF's own agents and tasks stay out of reach.
 - Flows: a field no step has is an error (it was ignored). *Build a flow*,
   asked for `think: false` on the source rater, wrote it on the agent step;
   the check found nothing and the step changed nothing. Now the check says

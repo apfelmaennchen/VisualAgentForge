@@ -32,4 +32,4 @@ What this project has; use only these agents, tasks, flows and tools, with exact
 {{ building_blocks }}
 </building_blocks>
 
-Follow your skill flow_authoring. Answer with the complete flow file in one code block; if the flow needs a new task, the task file in a code block of its own; if no agent of the project fits a step (text work runs best on an agent without tools), a new agent file in a code block of its own. Do not call check_flow_draft or flow_building_blocks: you have the building blocks above, and the next step checks your draft.
+Follow your skill flow_authoring. Answer with the complete flow file in one code block; if the flow needs a new task, the task file in a code block of its own; if no agent of the project fits a step (text work runs best on an agent without tools), a new agent file in a code block of its own. To change an agent or task the flow uses (its model options, its prompt, its fields), answer with its complete file under the same name: it replaces the project's file; a new one gets a name of its own. Do not call check_flow_draft or flow_building_blocks: you have the building blocks above, and the next step checks your draft.

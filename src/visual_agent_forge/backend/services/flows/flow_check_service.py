@@ -1077,32 +1077,41 @@ def _agent_problems(agent: Any) -> list[FlowProblem]:
 _NAME_LINE = re.compile(r"^name:[ \t]*[\"']?([^\"'\n#]*?)[\"']?[ \t]*$", re.MULTILINE)
 
 
-def taken_names(project: ProjectContext, task_files: list[str], agent_files: list[str]) -> list[FlowProblem]:
-    """New files of a draft named like files the project has. Taking a
-    draft over never overwrites, so the old file would stay and the flow
-    would run with it (a task with other inputs fails the run)."""
+def replaced_files(project: ProjectContext, task_files: list[str], agent_files: list[str]) -> list[FlowProblem]:
+    """Files of a draft named like files the project has: they replace them
+    when the draft is taken over (a warning, so the person sees it; git
+    keeps the old one). Built into VAF is different: the builder's own
+    agents and tasks are not a flow's to change."""
     problems = []
-    for kind, texts, exists in (
-            ("task", task_files, lambda name: _exists(lambda: task_loader.task_file(project.tasks_dir, name))),
-            ("agent", agent_files, lambda name: _exists(lambda: agent_loader.agent_file(project, name)))):
+    for kind, texts, builtin, find in (
+            ("task", task_files, task_loader.is_builtin,
+             lambda name: task_loader.task_file(project.tasks_dir, name)),
+            ("agent", agent_files, agent_loader.is_builtin,
+             lambda name: agent_loader.agent_file(project, name)[1])):
         for text in texts:
             name = _name_in(text)
-            taken = next((n for n in dict.fromkeys([name, definition_slug(name or "")]) if n and exists(n)), None)
-            if taken:
+            names = [n for n in dict.fromkeys([name, definition_slug(name or "")]) if n]
+            if any(builtin(n) for n in names):
                 problems.append(FlowProblem(
                     severity="error", field=f"{kind} file",
-                    message=f"The project has {'an' if kind == 'agent' else 'a'} {kind} '{taken}' already, and the draft's new {kind} file has its "
-                            f"name: taking the draft over would keep the old one. Use the existing {kind} as it is "
-                            f"(leave its file out), or give the new one another name."))
+                    message=f"'{name}' is {'an' if kind == 'agent' else 'a'} {kind} built into VAF: a flow does not "
+                            f"change it. Use it as it is (leave its file out), or give the new {kind} another name."))
+                continue
+            path = next((p for p in (_found(lambda n=n: find(n)) for n in names) if p is not None), None)
+            if path is not None:
+                where = path.relative_to(Path(project.path)).as_posix() if path.is_relative_to(Path(project.path)) else path.name
+                problems.append(FlowProblem(
+                    severity="warning", field=f"{kind} file",
+                    message=f"The draft's {kind} file replaces {where} when it is taken over (Take over all "
+                            f"saves over it; git keeps the old one)."))
     return problems
 
 
-def _exists(find: Any) -> bool:
+def _found(find: Any) -> Path | None:
     try:
-        find()
-        return True
-    except (FileNotFoundError, ValueError):
-        return False
+        return find()
+    except Exception:
+        return None
 
 
 def _name_in(text: str) -> str | None:

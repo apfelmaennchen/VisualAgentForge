@@ -301,7 +301,10 @@ What it does, step by step, in a few lines.
 
 If the flow needs a new task, give the task file in a block of its own
 after the flow (see the task authoring skill), and a new agent in a block
-after that (see the agent authoring skill). The chat offers each file to
+after that (see the agent authoring skill). To change an agent or task
+the flow already uses (an option such as `think: false`, its prompt, its
+fields), give its complete file under the same name: it replaces the
+project's file. An agent's options are never fields of a step. The chat offers each file to
 its editor; nothing is saved until the user clicks Save, and
 the editor's check shows what is still wrong. Explain the flow in two or
 three sentences outside the blocks: what it asks for, where it waits for

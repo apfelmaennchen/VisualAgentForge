@@ -58,8 +58,8 @@ def take_over_buttons(text: str, on_flow: Callable[[str], Any] | None = None,
     if api_client is not None and len(found) > 1 and any(kind == "flow" for kind, _ in found):
         ui.button("Take over all", icon="done_all", on_click=lambda: take_over_all(api_client, found, on_flow)).props(
             "unelevated dense no-caps color=primary").classes("self-end").tooltip(
-            "Saves the new task and agent files (an existing one is kept), then the flow goes into the "
-            "editor, not saved yet: one click instead of three")
+            "Saves the task and agent files (one named like a file of the project replaces it; git keeps "
+            "the old one), then the flow goes into the editor, not saved yet: one click instead of three")
     for kind, file_text in found:
         label, tip = take_over_label(kind, name_of(file_text), several=len(found) > 1)
         action = (lambda t=file_text: on_flow(t)) if kind == "flow" and on_flow else \
@@ -70,30 +70,32 @@ def take_over_buttons(text: str, on_flow: Callable[[str], Any] | None = None,
 
 async def take_over_all(api_client: Any, found: list[tuple[str, str]],
                         on_flow: Callable[[str], Any] | None = None) -> None:
-    """Saves the new agents and tasks a build brings (never over an existing
-    file: that one is offered to its inspector instead) and takes the flow
-    into the editor, unsaved, where its check now finds them."""
-    saved, kept = [], []
+    """Saves the agents and tasks a build brings, a changed one over the
+    project's file (where it is, sub-folder too: the builder changes the
+    agent the flow uses, e.g. its options), and takes the flow into the
+    editor, unsaved, where its check now finds them."""
+    saved, replaced, kept = [], [], []
     for kind, file_text in found:
         if kind not in ("agent", "task"):
             continue
         folder = f"{kind}s"
         name = definition_slug(name_of(file_text))
+        if not name:
+            continue
         existing, _ = await api_client.files.definition_paths(folder)
-        if not name or name in (existing or {}):
-            kept.append((kind, file_text, f"{folder}/{name}.md"))
-            continue
-        _, err = await api_client.files.save_file_content(folder, f"{name}.md", file_text)
+        path = (existing or {}).get(name)
+        _, err = await api_client.files.save_file_content(folder, path or f"{name}.md", file_text)
         if err:
-            kept.append((kind, file_text, f"{folder}/{name}.md ({err})"))
+            kept.append((kind, file_text, f"{folder}/{path or name + '.md'} ({err})"))
             continue
-        saved.append(f"{folder}/{name}.md")
-        notify_changed(folder, name, "created")
+        (replaced if path else saved).append(f"{folder}/{path or name + '.md'}")
+        notify_changed(folder, name, "saved" if path else "created")
     flow = next((text for kind, text in found if kind == "flow"), None)
     # Message first: taking the flow over may rebuild what holds this button
-    parts = [f"Saved {', '.join(saved)}." if saved else ""]
+    parts = [f"Saved {', '.join(saved)}." if saved else "",
+             f"Replaced {', '.join(replaced)} (git has the old version)." if replaced else ""]
     if kept:
-        parts.append(f"Kept as they are: {', '.join(path for _, _, path in kept)} (open them to compare).")
+        parts.append(f"Not saved: {', '.join(path for _, _, path in kept)}.")
     if on_flow is None:
         parts.append("The flow opens in the editor, not saved yet: check it, then Save.")
     ui.notify(" ".join(p for p in parts if p), color="positive" if not kept else "warning", multi_line=True)

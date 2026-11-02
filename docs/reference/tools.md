@@ -659,8 +659,10 @@ Checks a flow file you drafted, as the Flows editor would, before you give it to
 
 ### `flow_building_blocks`
 
-What a flow of this project can use, before you write one: its agents, its tasks with their variables and answer fields, its flows with their inputs, and every tool for a tool step with its arguments (* = required) and the fields of its data. Use only these names.
+What a flow of this project can use, before you write one: its agents, its tasks with their variables and answer fields, its flows with their inputs, and every tool for a tool step with its arguments (* = required) and the fields of its data. Use only these names. With current_flow, also the complete files of the project's agents and tasks that flow uses, to change them.
 
 **Data in flows:** text: the project's agents, tasks, flows and tools, for a flow draft · **Read-only:** usable in watch triggers
 
-No parameters.
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `current_flow` | text |  |  | A flow's complete file that is to be changed: its agents' and tasks' files come along |

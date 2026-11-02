@@ -158,9 +158,9 @@ of *Build a flow* in a new browser tab: every step's card with what went
 in and came out, the model's instructions and answers, the run record.
 That tab changes nothing in this one (it remembers no view), so the
 editor stays as it is; any run opens that way with
-`/?flow=<flow id>&run=<run id>`. **Take over all** saves the new
-task and agent files (an existing file is kept and named, open it to
-compare) and puts the flow into the open editor, unsaved: its check then
+`/?flow=<flow id>&run=<run id>`. **Take over all** saves the
+task and agent files (a changed one over the project's file, where it is;
+the message names it, git keeps the old version) and puts the flow into the open editor, unsaved: its check then
 finds them, *Revert* undoes the flow. **→ Flow editor**, **→ Task
 inspector** and **→ Agent inspector** take one file each; the *Builder*
 button brings the panel back with the last build. The result of a *Build a
@@ -235,10 +235,15 @@ whose frontmatter lacks its closing `---`. The check knows a script's
 result is text when every `return` gives a string, an f-string, `str()`
 or `"…".join()`.
 
-A new task or agent of the draft named like a file the project has is an
-error in *Build a flow*: **Take over all** never overwrites, so the old
-file would stay and the flow would run with it. The builder then uses the
-existing one or names the new one differently.
+**Changing a flow changes its agents and tasks too.** With *Flow to
+change* the builder gets the files of the project's agents and tasks that
+flow uses (step `blocks`); to change one (an agent's `think: false`, a
+task's prompt or fields) it answers with the complete file under the same
+name. The check names each such file with a warning ("replaces
+agents/source_rater.md when it is taken over"), and **Take over all**
+saves over it: git keeps the old version. The agents and tasks built into
+VAF (`vaf_builder`, `vaf_draft_flow`, …) are not a flow's to change: a
+draft's file with such a name is an error.
 
 ### Trial run
 
