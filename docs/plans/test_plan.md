@@ -2200,8 +2200,15 @@ question as in section 50.
       works. qwen3.5:4b 30.6/32.1 s, the warmest city wrong.
       nemotron-3-nano:4b 1/2 cities in prompt 1 (14 tokens, then done),
       right in prompt 2.
-- [ ] gemma4:e2b as `text_summarizer` in *Synthesize documents*: good
-      enough for a small computer?
+- [x] gemma4:e2b as `text_summarizer` (2026-11-02): **2:05**, 113
+      tokens/s. Good on fpsyg-10 and the mediations; but it cited the
+      task's example name "Calling_2021.pdf" for behavsci, wrote
+      "socsci_12-…" with an underscore (both caught by the check), and
+      copied "— the question it is about" into the title; English
+      headings. The task has no example name or such labels now.
+- [ ] gemma4:e2b again with the new task (`vaf examples update`): its
+      own file names only, the title without the label?
+- [ ] gemma4:e4b the same.
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 

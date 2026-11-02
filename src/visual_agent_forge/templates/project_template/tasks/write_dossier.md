@@ -6,11 +6,13 @@ input_variables:
   - sources
 output_format: markdown
 ---
-Write a dossier that answers the question.
+Write a dossier that answers this question:
 
-You get:
-- {{ focus }} — the question it is about
-- {{ sources }} — the summaries of the source documents, each under a heading with its file name
+{{ focus }}
+
+The sources are summaries of documents, each under a `##` heading with the document's file name:
+
+{{ sources }}
 
 The dossier is Markdown, written in the language of the question, its
 headings included (the names below say what a part holds, not what its
@@ -18,7 +20,7 @@ heading is called). It consists of:
 
 1. **Title** with the question as a subtitle.
 2. **Introduction** (2–4 sentences): what the sources talk about and what they yield together on the question.
-3. **Thematic sections** (one `##` heading each) that run across the sources. Every statement or number is backed by the file name in brackets, e.g. "(Calling_2021.pdf)".
+3. **Thematic sections** (one `##` heading each) that run across the sources. Every statement or number is backed by the file name of its source in brackets, copied exactly from that source's heading (never a name of your own).
 4. **A section on contradictions** (a `##` heading in the language of the question): where the sources contradict each other or define a term differently, with both file names. If there are none, one sentence saying so.
 5. **A section on open questions** (a `##` heading in the language of the question): what the sources together leave open or only hint at on the question, as a short list.
    - Not: "report_2023.pdf says nothing about costs" – another source may cover it, and a document is not meant to cover everything.

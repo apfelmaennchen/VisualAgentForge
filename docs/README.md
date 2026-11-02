@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- Task `write_dossier`: no example file name and no labels a model can
+  copy. gemma4:e2b cited the example "(Calling_2021.pdf)" as a source and
+  put "— the question it is about" into its title; the check caught the
+  name.
 - *Synthesize documents*: the check reads file names written with other
   hyphens (gpt-oss:20b uses U+2011) or shortened (`behavsci-13-00684`
   for `behavsci-13-00684-with-cover.pdf`); before, it found none cited
