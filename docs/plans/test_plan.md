@@ -2164,6 +2164,11 @@ question as in section 50.
       warmest wrong; its second call of prompt 2 was smaller than the
       first (9,186 after 10,287 tokens): its template puts the tools into
       the last user message.
+- [x] `vaf bench bvassie/gemma4:31b-it-qat-mtp gemma4:31b` (2026-11-02):
+      107.5/105.4 s against 113.6/125.7 s, 21–22 against 18–20 tokens/s
+      writing, all right. The QAT build a little faster again, the 31B
+      three times slower than the 26B. gemma4:31b's two runs differ by up
+      to 15 % (126 against 106 s warm, one call more).
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 

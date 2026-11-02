@@ -27,7 +27,8 @@ stand-in's numbers).
 | `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
 | `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
 | `qwen3.8:27b` | 107.9 / 80.8 s | 23–24 tok/s | 350–540 tok/s | ✔ | ✔ | 17.4 GB |
-| `gemma4:31b` | 111.3 / 106.2 s | 19–20 tok/s | 270–400 tok/s | ✔ | ✔ | ~19 GB |
+| `gemma4:31b` | 111.3–113.6 / 106.2–125.7 s | 18–20 tok/s | 270–400 tok/s | ✔ | ✔ | ~19 GB |
+| `bvassie/gemma4:31b-it-qat-mtp` | 107.5 / 105.4 s | 21–22 tok/s | 300–435 tok/s | ✔ | ✔ | ~18 GB |
 | `deepseek-r1:32b` | 51.4 / 56.6 s | 11 tok/s | – | ✘ none | – | 28.8 GB |
 | `qwen2.5-coder:32b` | 40.4 / 8.0 s | 10.5 tok/s | – | ✘ none | – | 28.8 GB |
 | `llama3.3:70b` | did not start: not enough GPU memory with num_ctx 32,768 | | | | | ~43 GB weights |
@@ -47,7 +48,11 @@ read again, so it is a comparison, not a pace.
   `gemma4:26b` works with 4B of its 25B parameters per token and beat
   `gemma4:12b` (all 12B work) in every row; it needs the memory for all
   of them (~19 GB).
-- **Q4_0 (QAT) against Q4_K_M** makes a few percent: the community MTP
+- **The same model twice differs by up to 15 %:** `gemma4:31b` took
+  106 s and 126 s warm in two runs (the second with one call more). Read
+  differences below that as noise.
+- **Q4_0 (QAT) against Q4_K_M** makes a few percent (12B, 26B and 31B
+  alike): the community MTP
   builds on Google's quantization-aware weights write a little faster
   than Ollama's tags with the same draft head. Not worth a community
   model you cannot pull again (`ollama cp` keeps one under your own name).
