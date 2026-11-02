@@ -126,8 +126,17 @@ def assemble_sources(paths, results):
         if text.startswith("# "):
             # The report's own title (the path) under the file name: one heading is enough
             text = text.partition("\n")[2].strip()
-        parts.append(f"## {name}\n\n{text}")
+        parts.append(f"## {name}\n\n{below(text, 3)}")
     return "\n\n".join(parts)
+
+
+def below(text, level):
+    """The text's headings moved down so the highest is at `level`: an
+    overview's "## Key points" under "## a.pdf" would read as a source of
+    its own."""
+    found = [len(m) for m in re.findall(r"^(#{1,6}) ", text, re.MULTILINE)]
+    shift = max(0, level - min(found)) if found else 0
+    return re.sub(r"^(#{1,6}) ", lambda m: "#" * shift + m.group(0), text, flags=re.MULTILINE)
 
 
 # Numbers, with a decimal point or comma (0.16, 0,16, 52.4); minus signs
@@ -169,6 +178,7 @@ def check_dossier(dossier, sources, paths, results):
     if unseen:
         lines.append(f"- Numbers in no summary (check them): {', '.join(unseen)}")
     else:
-        lines.append(f"- All {len(numbers)} numbers are in the summaries.")
+        lines.append(f"- All {len(numbers)} numbers are in the summaries." if numbers
+                     else "- No numbers in the dossier.")
     return f"{str(dossier).strip()}\n\n---\n\n## Check (by code, no model)\n\n" + "\n".join(lines)
 ```

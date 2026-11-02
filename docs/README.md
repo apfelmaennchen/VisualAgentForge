@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- *Synthesize documents*: an overview's headings go below its file name in
+  the sources (`### Key points` under `## a.pdf`), and the check says "No
+  numbers in the dossier." instead of "All 0 numbers".
 - Chat telemetry: the context bar shows the fullest model call of the
   turn, as the flow steps do. It added up all calls, and every tool round
   sends the whole conversation again: "what is today's date?" showed 29 %

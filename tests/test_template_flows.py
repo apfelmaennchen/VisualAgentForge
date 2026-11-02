@@ -1395,7 +1395,7 @@ class DossierAgent(SummaryAgent):
             return await super().execute(step, step_index, context, resolved_inputs)
         self.calls.append(resolved_inputs)
         if step.task_id == "combine_summaries":
-            return "In short: calling and job crafting, r = 0.16 in 2 studies."
+            return "## In short\n\nCalling and job crafting, r = 0.16 in 2 studies."
         return "# Dossier\n\n- r = 0,16 (a.pdf)\n- 52.4 % (a.pdf, c.pdf)"
 
 
@@ -1427,7 +1427,8 @@ def test_synthesize_documents_writes_and_checks_the_dossier(project):
 
     sources = run.results["sources"]
     # The file name is the only heading above the overview
-    assert sources.startswith("## a.pdf\n\nIn short: calling and job crafting")
+    # The overview's headings under the file name's
+    assert sources.startswith("## a.pdf\n\n### In short\n\nCalling and job crafting")
     assert "Part by part" not in sources and "knowledge/papers" not in sources  # with_parts: false
     assert "## b.pdf\n\n_(Not summarized:" in sources and "notes.txt" not in sources
     assert agent.calls[-1] == {"focus": "What do they find?", "sources": sources}

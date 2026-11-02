@@ -1909,6 +1909,21 @@ the four papers indexed in a knowledge folder.
       is English since 2026-11-01).
 - [ ] A folder with one document that is not indexed: the run completes,
       the dossier does not quote it, `sources` names it.
+- [x] Run with the English task, the sharpened `combine_summaries` and
+      the check, gemma4:12b (2026-11-02): 8:01 min, 35 calls, the dossier
+      2,618 tokens in, 1,234 out. All four papers cited; Job/Career/
+      Calling from three sources, calling → career commitment → job
+      crafting with both moderators, workaholism with the "spark" and
+      the hybrid profile. But: no numbers at all (26b had r = 0.16 and
+      β = 0.779), classic/modern/neoclassic lost again although the
+      overview lists them, the section headings stayed English
+      (*Contradictions*, *Open questions*) under a German question, and
+      the open questions are back to "document X has nothing on Y". The
+      overviews keep it too ("Der Text enthält keine Informationen zum
+      Begriff Job Crafting") despite the new line: 12B does not follow
+      it, 26B did without it. Check: "All 0 numbers are in the summaries"
+      (now "No numbers in the dossier."). The overviews' `## Key points`
+      stood level with `## file.pdf` (now moved below it).
 - [ ] The *Check* section under the dossier (2026-11-01): on the four
       papers, does it flag numbers that really are in no summary, or
       mostly ones written differently (0.16 vs. .16, 38.7 % vs. 38,7 %
