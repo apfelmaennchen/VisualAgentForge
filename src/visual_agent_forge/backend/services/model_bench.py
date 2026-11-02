@@ -17,8 +17,9 @@ the ones the chat's telemetry shows.
 - Measured per prompt like the telemetry under a chat answer: load,
   prefill, generation, tools, overhead, total, context. What Ollama tells
   about the model (`ollama show`) and about its memory while loaded
-  (`ollama ps`) comes with it. Ollama reports the memory of the model it
-  loaded; models with a draft head (MTP) may load more than it says.
+  (`ollama ps`) comes with it. Ollama's number can be smaller than what the
+  model takes: on shared memory (an AMD APU with Vulkan) gemma4:12b showed
+  2.2 GB, with and without a draft head (MTP).
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -477,7 +478,7 @@ def markdown(bench: Bench) -> str:
     lines += [f"- {agent}: " + (", ".join(f"{k} {v}" for k, v in result.options.items()) or "no options")
               + f"; thinking of earlier turns {'kept' if result.thinking_history else 'left out'}"
               for agent, result in agents.items()]
-    lines += ["", "Models (Ollama's show and ps; with a draft head (MTP) the memory may be more than shown):", ""]
+    lines += ["", "Models (Ollama's show and ps; the memory Ollama names can be less than the model takes):", ""]
     for result in bench.results:
         info = result.info
         parts = [p for p in (info.family, info.parameters, info.quantization) if p]
@@ -488,7 +489,7 @@ def markdown(bench: Bench) -> str:
         if info.loaded_bytes:
             share = info.gpu_share
             parts.append(f"loaded {_gb(info.loaded_bytes)}"
-                         + (" (less than its weights: probably only part of it, e.g. a draft head)"
+                         + (" (less than its weights: Ollama counted only part of it; check with the system's tools)"
                             if _too_small(info) else "")
                          + (f", {share:.0%} on the GPU" if share is not None else ""))
         who = f"{result.model} as {result.agent}" if len(agents) > 1 else result.model
@@ -499,7 +500,7 @@ def markdown(bench: Bench) -> str:
 
 def _too_small(info: ModelInfo) -> bool:
     """Less memory than its weights could take at 4 bits: Ollama reported a
-    part (MTP models: the draft head)."""
+    part (on shared memory, e.g. an AMD APU with Vulkan; with a draft head)."""
     match = re.match(r"([\d.]+)\s*B", info.parameters or "")
     return bool(match and info.loaded_bytes and info.loaded_bytes < float(match.group(1)) * 1e9 * 0.4)
 

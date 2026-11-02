@@ -195,9 +195,10 @@ up the prompt's cities (and which other tools it called); *Warmest*
 whether the last line of its answer names the right city (known from the
 stand-in's numbers). Below the table, what Ollama says about each model
 (`ollama show`: size, quantization, capabilities) and its memory while
-loaded (`ollama ps`). For a model with a draft head (MTP) Ollama may report
-less memory than it uses (the report says so when the number is below
-what the weights take); check with your system's tools (`nvidia-smi`,
+loaded (`ollama ps`). Ollama may report less memory than the model uses
+(on shared memory, e.g. an AMD APU with Vulkan, with or without a draft
+head; the report says so when the number is below what the weights
+take); check with your system's tools (`nvidia-smi`,
 `amdgpu_top`, Activity Monitor) if it matters.
 
 Last, every model call of each prompt: the prompt's tokens as Ollama

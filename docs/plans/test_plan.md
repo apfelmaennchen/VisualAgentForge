@@ -2099,6 +2099,19 @@ question as in section 50.
 - [ ] A correction round with errors and such a warning: the file keeps
       its name.
 
+## 59. Ollama's gemma4:12b against the MTP build (2026-11-02)
+
+- [x] `vaf bench gemma4:12b bvassie/gemma4:12b-it-qat-mtp` on a Ryzen AI
+      Max 385, 64 GB, Vulkan, Ollama 0.40.11: practically the same.
+      Cold: 42.9 s against 44.1 s; warm: 47.6 s against 44.2 s
+      (bvassie made one call more, get_current_datetime, served from the
+      cache in 0.4 s). Generation 43–46 against 45–48 tokens/s, prefill
+      713–1,031 against 780–1,564 tokens/s; both answered right (2/2
+      cities, Munich warmest). So the docs recommend Ollama's own tags.
+      `ollama ps` named 2.2 and 2.0 GB for both: on this shared memory
+      Ollama counts only part of a model, the report's guess "a draft
+      head" was wrong (now: "Ollama counted only part of it").
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
