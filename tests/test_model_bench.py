@@ -223,8 +223,7 @@ def test_the_three_default_agents_grow_from_slim_to_max():
 
 
 def test_a_memory_smaller_than_the_weights_is_marked():
-    """ollama ps reported 0.9-2.2 GB for 12B parameters (an AMD APU with
-    Vulkan, with and without a draft head)."""
+    """MTP models: ollama ps reported 0.9-1.8 GB for 12B parameters (the draft head)."""
     small = model_bench.ModelInfo(parameters="11.9B", loaded_bytes=900_000_000)
     whole = model_bench.ModelInfo(parameters="11.9B", loaded_bytes=9_300_000_000)
     assert model_bench._too_small(small) and not model_bench._too_small(whole)
