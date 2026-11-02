@@ -2045,6 +2045,17 @@ question as in section 50.
       flow, *Run*: the session selector shows *New session per run*, the
       run gets `flow-<its id>-…`, not the builder's session.
 
+## 57. Open the build run (2026-11-02; not tested yet)
+
+- [ ] ＋ New flow, describe it in the builder beside it, *Build*: under the
+      rounds *Open the build run*; it opens a new tab with *Build a flow*
+      and this run (cards, result, run record), live while it runs.
+- [ ] Back in the first tab: the new flow in the editor as before; reload
+      it: still the new flow (the second tab did not change the
+      remembered view or flow).
+- [ ] *Run* the new flow from the first tab: its own session, not the
+      builder's.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

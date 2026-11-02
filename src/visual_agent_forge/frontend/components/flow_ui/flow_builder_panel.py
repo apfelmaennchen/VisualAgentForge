@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from typing import Any
+from urllib.parse import urlencode
 
 from nicegui import ui
 
@@ -148,6 +149,9 @@ class BuilderPanel:
         else:
             self.dispose()
 
+    def run_link(self) -> str:
+        return "/?" + urlencode({"flow": BUILD_FLOW, "run": self.execution_id or ""})
+
     def _draw(self, run: FlowRunState) -> None:
         self.body.clear()
         with self.body:
@@ -158,9 +162,17 @@ class BuilderPanel:
                         ui.icon(icon).classes(f"text-base {color}")
                         ui.label(line.label).classes("text-xs font-medium text-slate-700")
                         ui.label(line.detail).classes("text-[11px] text-slate-500 truncate")
-                if run.status is FlowRunStatus.RUNNING:
-                    ui.button("Stop", icon="stop", on_click=self.cancel).props(
-                        "flat dense no-caps color=negative size=sm").classes("self-end")
+                with ui.row().classes("w-full items-center justify-end gap-1 pt-1"):
+                    # Every card, the instructions and tool calls, the run record:
+                    # in a second tab, so the editor here stays as it is
+                    ui.button("Open the build run", icon="open_in_new",
+                              on_click=lambda: ui.navigate.to(self.run_link(), new_tab=True)).props(
+                        "flat dense no-caps color=primary size=sm").tooltip(
+                        "The run of Build a flow in Flows, in a new tab: each step with what went in and "
+                        "came out, the model's instructions and answers, the run record")
+                    if run.status is FlowRunStatus.RUNNING:
+                        ui.button("Stop", icon="stop", on_click=self.cancel).props(
+                            "flat dense no-caps color=negative size=sm")
             if run.status is FlowRunStatus.FAILED:
                 ui.label(f"The build stopped: {run.error}").classes("text-xs text-rose-700")
             if run.status is FlowRunStatus.COMPLETED and isinstance(run.output, str):

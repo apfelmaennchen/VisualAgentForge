@@ -115,7 +115,10 @@ async def health_check():
 
 
 @ui.page('/')
-async def main_dashboard():
+async def main_dashboard(flow: str | None = None, run: str | None = None):
+    """`?flow=<id>&run=<execution id>` opens that flow run in Flows, e.g. the
+    builder panel's build run in a second tab: that tab remembers nothing,
+    so the first one comes back where it was."""
     ui.colors(primary='#0284c7')
 
     bundle = await projects.active()
@@ -193,7 +196,8 @@ async def main_dashboard():
             return
 
         active_view["name"] = view_name
-        if bundle:
+        transient = bool(target.pop("transient", False))
+        if bundle and not transient:
             # After a reload (e.g. a restart with VAF_ENV=development) the
             # page opens this view again instead of the dashboard
             remember("last_view", bundle.project.id, view_name)
@@ -237,7 +241,8 @@ async def main_dashboard():
                     run_store=bundle.flow_run_store,
                     flow_id=target.get("flow_id"),
                     execution_id=target.get("execution_id"),
-                    on_state_change=lambda state, pid=project_id: remember("flows", pid, state),
+                    on_state_change=(lambda state: None) if transient else
+                    (lambda state, pid=project_id: remember("flows", pid, state)),
                     draft=target.get("draft"),
                 )
                 active_view["component"] = flow
@@ -540,7 +545,10 @@ async def main_dashboard():
     # The dashboard is a look at the project, not a place to come back to
     usable = last_view in KNOWN_VIEWS and last_view != "dashboard" and (last_view != COMPANION or has_companion)
     first = FIRST_VIEW if has_companion else FIRST_VIEW_WITHOUT_COMPANION
-    await switch_view(last_view if usable else first)
+    if flow and bundle:
+        await switch_view("flows", flow_id=flow, execution_id=run, transient=True)
+    else:
+        await switch_view(last_view if usable else first)
 
 
 # NiceGUI reloads a page whose connection was gone longer than this. While

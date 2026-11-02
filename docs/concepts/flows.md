@@ -147,12 +147,18 @@ inspector** next to it takes the task.
 ### The builder beside the editor
 
 *Builder* in the edit bar opens the
-flow *Build a flow* (below) in the inspector, next to the open flow.
+flow *Build a flow* (below) in the inspector, next to the open flow; a
+new flow (＋ beside the flow selector) opens it by itself.
 Describe what the flow should do or what to change and click *Build*;
 once the flow has steps, it goes along as it is in the editor (unsaved
 changes too). The panel shows the rounds as they run (draft, each check
 with its errors, each correction, with seconds and model), and at the end
-the result with the design checklist. **Take over all** saves the new
+the result with the design checklist. **Open the build run** shows the run
+of *Build a flow* in a new browser tab: every step's card with what went
+in and came out, the model's instructions and answers, the run record.
+That tab changes nothing in this one (it remembers no view), so the
+editor stays as it is; any run opens that way with
+`/?flow=<flow id>&run=<run id>`. **Take over all** saves the new
 task and agent files (an existing file is kept and named, open it to
 compare) and puts the flow into the open editor, unsaved: its check then
 finds them, *Revert* undoes the flow. **→ Flow editor**, **→ Task

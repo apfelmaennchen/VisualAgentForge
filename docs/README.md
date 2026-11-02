@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- Builder panel: **Open the build run** opens the run of *Build a flow* in
+  a new browser tab (`/?flow=vaf_build_flow&run=<id>`), every card and the
+  run record, while the editor with the new flow stays in the first tab.
 - New example flow *Collect sources* (pack *text*): search per query, read
   each hit, drop failures and short pages by code, one rating per page by
   an agent without tools (`source_rater`, task `rate_source`), a review
