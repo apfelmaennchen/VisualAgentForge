@@ -1499,3 +1499,19 @@ def test_collect_sources_rates_and_adds_only_what_you_keep(project):
 
     answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"]})
     assert tools.added == [{"source": "https://a.org/long", "folder": "sources"}]
+
+
+def test_check_dossier_reads_file_names_with_other_hyphens(project):
+    """gpt-oss:20b wrote every file name with U+2011: the check found none
+    cited and took parts of the names for numbers no summary has."""
+    import re as _re
+
+    text = (project.flows_dir / "synthesize_documents.md").read_text(encoding="utf-8")
+    code = text.split("```python", 1)[1].split("```", 1)[0]
+    scope: dict = {}
+    exec(compile(code, "synthesize_documents", "exec"), scope)
+    dossier = "- r = 0,16 (fpsyg\u201111\u2011552828.pdf)"
+    report = scope["check_dossier"](dossier, "## fpsyg-11-552828.pdf\n\nr = 0.16", ["k/fpsyg-11-552828.pdf"], ["x"])
+    assert report.startswith(dossier)  # shown as written
+    assert "Every summarized source is cited." in report and "All 1 numbers are in the summaries." in report
+    assert not _re.search("Cited, but no source|Numbers in no summary", report)

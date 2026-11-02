@@ -162,6 +162,10 @@ def check_dossier(dossier, sources, paths, results):
     (a number may be written differently)."""
     names = [p.rsplit("/", 1)[-1] for p in paths]
     failed = [n for n, r in zip(names, results) if isinstance(r, dict) and r.get("error")]
+    text = dossier
+    # gpt-oss writes "behavsci‑13‑00684" with non-breaking hyphens (U+2011):
+    # the same name to a reader, not to a pattern
+    dossier = re.sub(r"[\u2010-\u2015\u2212]", "-", str(dossier))
     cited = {f.lower() for f in FILE.findall(dossier)}
     known = {n.lower() for n in names}
     unknown = sorted({f for f in FILE.findall(dossier) if f.lower() not in known})
@@ -180,5 +184,5 @@ def check_dossier(dossier, sources, paths, results):
     else:
         lines.append(f"- All {len(numbers)} numbers are in the summaries." if numbers
                      else "- No numbers in the dossier.")
-    return f"{str(dossier).strip()}\n\n---\n\n## Check (by code, no model)\n\n" + "\n".join(lines)
+    return f"{str(text).strip()}\n\n---\n\n## Check (by code, no model)\n\n" + "\n".join(lines)
 ```

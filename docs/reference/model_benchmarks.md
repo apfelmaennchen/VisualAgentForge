@@ -108,6 +108,23 @@ read again, so it is a comparison, not a pace.
   now says what to try (`--num-ctx 8192`, a smaller quantization, a larger
   GPU share of the memory).
 
+### In a flow: *Synthesize documents*
+
+The same four papers and question, the model as `text_summarizer` (35
+calls: 30 parts, 4 overviews, the dossier); the runs of 2026-11-02:
+
+| Model | Time | Dossier: tokens out | Sources cited | Numbers | What stands out |
+|---|---|---|---|---|---|
+| `gemma4:26b` | 3:46 | 1,076 | 3 of 4 | 1, right | the first run to name a real contradiction (calling as a "transcendent summons" against "pro-self" modern calling) and the kinds of calling (religious, secular, modern) |
+| `qwen3.6:35b` | 4:01 | 1,507 | 3 of 4, under a wrong name | none | **invented a file name** (`fpsyg-11-552828-with-cover.pdf`) and put the workaholism findings of another paper under it; the check caught both; a section on what documents lack |
+| `gpt-oss:20b` | 9:04 | 3,176 | 4 of 4 | 11, all in the summaries | the most numbers (B, r, indirect effects, confidence interval), weaker definitions, an open question "why does this document say nothing"; it thinks although the agent says `think: false` |
+
+`gemma4:26b` wrote the best dossier in the shortest time. A wrong
+citation (qwen3.6:35b) is the worst kind of mistake in a dossier: it
+reads right. The check at the end of the flow found it; that is what it
+is for. gpt-oss:20b wrote its file names with non-breaking hyphens
+(U+2011): the check read none of them (fixed).
+
 ### For VAF on this machine
 
 | Role | Model |

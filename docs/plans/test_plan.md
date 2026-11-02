@@ -2200,6 +2200,19 @@ question as in section 50.
 - [ ] The results into a table "as builder" on the model benchmarks
       page.
 
+## 62. Synthesize documents with three models (2026-11-02)
+
+- [x] gemma4:26b 3:46, qwen3.6:35b 4:01, gpt-oss:20b 9:04 as
+      `text_summarizer`. gemma4:26b: the best dossier (the kinds of
+      calling, a real contradiction between two definitions, 0.724
+      checked). qwen3.6:35b: an invented file name with another paper's
+      findings under it, caught by the check. gpt-oss:20b: all four
+      cited, eleven numbers, all in the summaries, but 3,176 tokens for
+      the dossier (it thinks despite `think: false`) and its file names
+      with U+2011, which the check did not read (fixed).
+- [ ] The check on gpt-oss's dossier again: every source cited, no
+      parts of file names as numbers.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
