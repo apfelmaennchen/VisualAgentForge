@@ -2121,6 +2121,17 @@ question as in section 50.
       ps` about 1.1 and 1.3 GB, so Ollama's 26b has a draft head too.
       Both faster than any 12B (38–72 s): with about 19 GB to spare,
       `gemma4:26b` is the better and the faster choice.
+- [x] `vaf bench qwen3.8:27b deepseek-r1:32b`, same machine. qwen3.8:27b
+      (dense, 17.4 GB): right both times, but 108/81 s: prefill 350–540
+      tokens/s, generation 23–24, and no call took its start from the
+      cache (6,271 tokens in 26.3 s, then 11,929 in 26.0 s: the whole
+      prompt again each tool round; gemma4 reuses it). Likely its hybrid
+      architecture (qwen35); it explains why builds with qwen take 10–20
+      minutes. deepseek-r1:32b: 0/2, no tool call at all; its prompt had
+      1,225 tokens where the others had 5,850: its chat template leaves
+      the tools (and most of the system prompt) out, so as an agent it
+      cannot work; 11 tokens/s besides.
+
 
 ## Worth writing down while testing
 
