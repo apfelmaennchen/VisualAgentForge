@@ -2034,6 +2034,18 @@ question as in section 50.
       nothing else running: the rating loop much faster than 26 min (no
       thinking: tokens out per page about 60–100, not 500–1,200; the speed
       lines in the run record).
+- [x] The example from the repository with three specific queries and
+      gemma4:12b (2026-11-02): **1 min 56 s** in all (29 min before). 24
+      candidates, 10 scrapes failed (8 at once, 2 after 17–20 s, both
+      collected), 8 pages rated in 3–9 s each with 67–81 tokens out (no
+      thinking; speed lines: prefill about 570 tokens/s, generation about
+      50). One rated useful (a Frontiers paper on career calling); the
+      person kept a second one the rater turned down (work values among
+      nurses: "nothing on calling or job crafting"): it reads a topic of
+      three parts as all three at once. The searches bring noise
+      ("How to Say 'Calling' for an Interview", a video chat site): what
+      DuckDuckGo gives for these words. The tool table's times were an
+      hour early (fixed).
 - [ ] The same with three specific queries ("calling career job open
       access full text", …): more articles and papers, fewer blogs?
 - [x] *Build a flow* asked for the same two changes on the builder's own

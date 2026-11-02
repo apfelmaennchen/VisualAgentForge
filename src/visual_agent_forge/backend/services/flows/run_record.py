@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -123,7 +123,13 @@ def _agent_turn(row: SessionTurn, telemetry: dict[str, Any]) -> AgentTurn:
 
 
 def _local(moment: datetime | None) -> str:
-    return moment.astimezone().strftime("%Y-%m-%d %H:%M:%S") if moment else "–"
+    if not moment:
+        return "–"
+    if moment.tzinfo is None:
+        # SQLite gives the tool call log's UTC times back without their zone;
+        # astimezone() would take them as local time (an hour early in CET)
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _seconds(value: float | None) -> str:

@@ -3,6 +3,7 @@ the agent turns of its session history and the tool call log, written into
 the run's work folder when the run ends and on request."""
 
 import asyncio
+import time
 from datetime import datetime, timezone
 
 import httpx
@@ -189,3 +190,20 @@ def test_text_with_code_fences_stays_inside_its_block():
 def test_no_speed_without_durations():
     """A cloud model reports tokens but no durations: no speed to show."""
     assert run_record._speed([{"prompt_tokens": 900, "eval_tokens": 40}], 900, 40) == ""
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="the time zone is set with time.tzset (not on Windows)")
+def test_times_without_a_zone_are_utc(monkeypatch):
+    """SQLite returns the tool call log's times without their zone: they
+    were an hour early next to the steps' times (CET)."""
+    from datetime import datetime, timezone
+
+    monkeypatch.setenv("TZ", "Europe/Berlin")
+    time.tzset()
+    try:
+        aware = datetime(2026, 11, 2, 17, 3, 29, tzinfo=timezone.utc)
+        assert run_record._local(aware) == "2026-11-02 18:03:29"
+        assert run_record._local(aware.replace(tzinfo=None)) == "2026-11-02 18:03:29"
+    finally:
+        monkeypatch.undo()
+        time.tzset()
