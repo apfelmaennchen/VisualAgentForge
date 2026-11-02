@@ -2131,6 +2131,15 @@ question as in section 50.
       1,225 tokens where the others had 5,850: its chat template leaves
       the tools (and most of the system prompt) out, so as an agent it
       cannot work; 11 tokens/s besides.
+- [x] `vaf bench qwen3.5:9b mistral-nemo:12b-instruct-2407-q5_K_M`, same
+      machine. qwen3.5:9b: 42/45 s, generation 32–33 tokens/s, both cities
+      looked up, but the warmest city wrong (the last line did not name
+      Munich alone); again no cache between calls (6,271 tokens in 7.5 s,
+      11,974 in 7.8 s), like qwen3.8: the qwen35 architecture. mistral-nemo
+      (Q5_K_M, 14.3 GB): 64/75 s, 21–23 tokens/s, warmest city wrong too;
+      no cache either, though its second call grew by only 75 tokens
+      (11.1 s): its template puts the tools before the last message, so
+      the prompt's start changes every round. Neither beats gemma4.
 
 
 ## Worth writing down while testing
