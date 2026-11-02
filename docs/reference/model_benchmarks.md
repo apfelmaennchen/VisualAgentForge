@@ -131,6 +131,7 @@ calls: 30 parts, 4 overviews, the dossier); the runs of 2026-11-02:
 | `gemma4:26b` | 3:46 | 1,076 | 3 of 4 | 1, right | the first run to name a real contradiction (calling as a "transcendent summons" against "pro-self" modern calling) and the kinds of calling (religious, secular, modern) |
 | `qwen3.6:35b` | 4:01 | 1,507 | 3 of 4, under a wrong name | none | **invented a file name** (`fpsyg-11-552828-with-cover.pdf`) and put the workaholism findings of another paper under it; the check caught both; a section on what documents lack |
 | `gpt-oss:20b` | 9:04 | 3,176 | 4 of 4 | 11, all in the summaries | the most numbers (B, r, indirect effects, confidence interval), weaker definitions, an open question "why does this document say nothing"; it thinks although the agent says `think: false` |
+| `gpt-oss:20b`, `think: "medium"` | 7:46 | 1,935 | 4 of 4 (names shortened) | 5 correlations | the job orientation's negative correlations too, fpsyg-10's job crafting remark; no contradiction named, no kinds of calling; good open questions |
 | `gpt-oss:20b`, `think: "low"` | 3:43 | 963 | 2 of 4 | none | as fast as gemma4:26b, five good open questions; but half the sources, "contradictions" that are only differences of scope, and one sentence that contradicts the one before (no source on workaholism and calling, after citing one) |
 
 `gemma4:26b` wrote the best dossier in the shortest time. A wrong
@@ -139,7 +140,9 @@ reads right. The check at the end of the flow found it; that is what it
 is for. gpt-oss:20b wrote its file names with non-breaking hyphens
 (U+2011): the check read none of them (fixed). gpt-oss cannot switch its
 thinking off (`false` does nothing); with `think: "low"` it is as fast as
-gemma4:26b but loses what its thinking gave it: sources and numbers.
+gemma4:26b but loses what its thinking gave it: sources and numbers;
+`"medium"` keeps most of it at twice gemma4:26b's time. It shortens file
+names (`behavsci‑13‑00684`): the check now counts that as cited.
 
 ### For VAF on this machine
 

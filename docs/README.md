@@ -36,7 +36,9 @@ Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
 - *Synthesize documents*: the check reads file names written with other
-  hyphens (gpt-oss:20b uses U+2011); before, it found none cited. Three
+  hyphens (gpt-oss:20b uses U+2011) or shortened (`behavsci-13-00684`
+  for `behavsci-13-00684-with-cover.pdf`); before, it found none cited
+  and took the names' digits for numbers. Three
   models compared on the flow on the [model benchmarks](reference/model_benchmarks.md) page.
 - New command `vaf bench-build`: the same flow requests (*Collect sources*,
   payment reminders from a CSV) built with *Build a flow*, each model as

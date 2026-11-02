@@ -155,6 +155,17 @@ def _numbers(text):
     return found
 
 
+def core(name):
+    """The part of a file name a model keeps when it shortens it: up to
+    the last part with a digit ("behavsci-13-00684-with-cover.pdf" ->
+    "behavsci-13-00684"; gpt-oss cited that way), else the name without
+    its extension."""
+    stem = name.rsplit(".", 1)[0]
+    parts = stem.split("-")
+    last = max((i for i, part in enumerate(parts) if any(c.isdigit() for c in part)), default=len(parts) - 1)
+    return "-".join(parts[:last + 1]).lower()
+
+
 def check_dossier(dossier, sources, paths, results):
     """What code can check and a model cannot vouch for: every number in
     the dossier is in a summary, every file it cites is a source, every
@@ -166,11 +177,14 @@ def check_dossier(dossier, sources, paths, results):
     # gpt-oss writes "behavsci‑13‑00684" with non-breaking hyphens (U+2011):
     # the same name to a reader, not to a pattern
     dossier = re.sub(r"[\u2010-\u2015\u2212]", "-", str(dossier))
-    cited = {f.lower() for f in FILE.findall(dossier)}
+    lower = dossier.lower()
     known = {n.lower() for n in names}
     unknown = sorted({f for f in FILE.findall(dossier) if f.lower() not in known})
-    uncited = [n for n in names if n.lower() not in cited and n not in failed]
-    numbers = _numbers(dossier)
+    uncited = [n for n in names if not re.search(re.escape(core(n)) + r"(?!\d)", lower) and n not in failed]
+    # The names' digits are no findings
+    for name in sorted(names, key=len, reverse=True):
+        lower = lower.replace(name.lower(), " ").replace(core(name), " ")
+    numbers = _numbers(lower)
     unseen = sorted(numbers - _numbers(sources))
 
     lines = []

@@ -2222,7 +2222,13 @@ question as in section 50.
       tokens. But 2 of 4 sources cited, no numbers, the contradictions
       are differences of scope, one sentence contradicts the one before.
       Five good open questions. gemma4:26b stays ahead in the same time.
-- [ ] gpt-oss:20b with `think: "medium"`: between the two?
+- [x] gpt-oss:20b with `think: "medium"` (2026-11-02): 7:46, dossier
+      1,935 tokens, all four papers (names without "-with-cover.pdf",
+      which the check took for uncited: fixed), five correlations from
+      socsci, no contradiction, no kinds of calling. Close to "high" at
+      twice gemma4:26b's time.
+- [ ] qwen3.6:35b with `think: "low"` (its thinking on, short) against
+      `false`: the invented file name again?
 - [x] `vaf bench granite4.2:8b`, with and without `think=false`
       (2026-11-02): 71.7/78.0 s thinking, 45.9/34.2 s without; right
       both times; 27–31 tokens/s, 11.4 GB. Without thinking as fast as

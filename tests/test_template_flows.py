@@ -1515,3 +1515,8 @@ def test_check_dossier_reads_file_names_with_other_hyphens(project):
     assert report.startswith(dossier)  # shown as written
     assert "Every summarized source is cited." in report and "All 1 numbers are in the summaries." in report
     assert not _re.search("Cited, but no source|Numbers in no summary", report)
+    # With think: medium it left out the end of the names: still cited
+    short = scope["check_dossier"]("r = 0,16 (fpsyg\u201111\u2011552828), (behavsci\u201113\u201100684)",
+                                   "r = 0.16", ["k/fpsyg-11-552828.pdf", "k/behavsci-13-00684-with-cover.pdf"],
+                                   ["x", "y"])
+    assert "Every summarized source is cited." in short and "All 1 numbers are in the summaries." in short
