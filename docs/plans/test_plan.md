@@ -2206,11 +2206,16 @@ question as in section 50.
       "socsci_12-…" with an underscore (both caught by the check), and
       copied "— the question it is about" into the title; English
       headings. The task has no example name or such labels now.
-- [ ] gemma4:e2b again with the new task (`vaf examples update`): its
-      own file names only, the title without the label?
+- [x] gemma4:e2b again with the new task (2026-11-02): 1:15, all four
+      sources cited by their real names, no label in the title, the
+      kinds of calling and the "enthusiastic addict"; German and English
+      sentences mixed.
+- [x] gemma4:e4b with the new task: 3:37, all cited right, 9 numbers all
+      in the summaries; mostly English, copied definitions (some twice),
+      open questions of the old kind. The small models follow the
+      language of the (English) summaries, not of the question.
 - [x] `vaf bench gemma4:e4b` (2026-11-02): 24.5/32.1 s, 64–67 tokens/s,
       all right, draft head (1.0 GB in `ollama ps`).
-- [ ] gemma4:e4b as `text_summarizer` with the new task.
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
