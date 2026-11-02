@@ -2169,6 +2169,10 @@ question as in section 50.
       writing, all right. The QAT build a little faster again, the 31B
       three times slower than the 26B. gemma4:31b's two runs differ by up
       to 15 % (126 against 106 s warm, one call more).
+- [x] `vaf bench qwen3.6:27b` (2026-11-02): 82.5/84.0 s, 22–25 tokens/s,
+      all right: the pace of qwen3.8:27b (same qwen35 architecture; its
+      cold 107.9 s wrote twice as many tokens). As a builder: which
+      drafts better is for a *Build a flow* run to show.
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 

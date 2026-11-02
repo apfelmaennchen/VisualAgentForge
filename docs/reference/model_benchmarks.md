@@ -27,6 +27,7 @@ stand-in's numbers).
 | `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
 | `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
 | `qwen3.8:27b` | 107.9 / 80.8 s | 23–24 tok/s | 350–540 tok/s | ✔ | ✔ | 17.4 GB |
+| `qwen3.6:27b` | 82.5 / 84.0 s | 22–25 tok/s | 350–530 tok/s | ✔ | ✔ | 17.5 GB |
 | `gemma4:31b` | 111.3–113.6 / 106.2–125.7 s | 18–20 tok/s | 270–400 tok/s | ✔ | ✔ | ~19 GB |
 | `bvassie/gemma4:31b-it-qat-mtp` | 107.5 / 105.4 s | 21–22 tok/s | 300–435 tok/s | ✔ | ✔ | ~18 GB |
 | `deepseek-r1:32b` | 51.4 / 56.6 s | 11 tok/s | – | ✘ none | – | 28.8 GB |
@@ -73,7 +74,9 @@ read again, so it is a comparison, not a pace.
 - **Big and dense is slow to read.** `qwen3.8:27b` reads about 220 new
   tokens per second, `gemma4:31b` about 170 (and writes 19–20 tokens/s
   even with its draft head), `gemma4:26b` about 850: a flow build with qwen takes
-  10–20 minutes, though its drafts were the most reliable
+  10–20 minutes, though its drafts were the most reliable. `qwen3.6:27b`
+  reads and writes at the same pace (same architecture): between the
+  versions, pick by what they write, not by speed
   ([Build a flow with small models](../plans/builder_journey.md)).
 - **Finding the data is not reasoning on it.** Every model with working
   tools looked up all four cities; `qwen3.5:9b`, `mistral-nemo` and
