@@ -272,10 +272,12 @@ reads images, so one download serves all example agents. With about
 19 GB to spare, `gemma4:26b` writes better at nearly the same speed (a
 mixture of experts with 4B active parameters): pull it and set
 `VAF_DEFAULT_MODEL` to it (and `VAF_DEFAULT_VISION_MODEL` if it should
-analyze images too). Stay with Ollama's own tags and pull them again after
-an Ollama update: a current Ollama runs them as fast as the community builds
-with multi-token prediction did, and a community upload can disappear (copy
-one you depend on with `ollama cp` under a name of your own). Which one
+analyze images too). Ollama's `gemma4:12b` comes with multi-token
+prediction (a draft head that writes about twice as fast; the answers stay
+the same): pull it again after an Ollama update to get it. Not
+`gemma4:12b-it-qat`: without the draft head it writes half as fast.
+Community uploads can disappear; copy one you depend on with `ollama cp`
+under a name of your own. Which one
 suits your computer: `vaf bench gemma4:12b gemma4:26b` measures both as
 agents, with tool calls ([measuring models](reference/cli.md#measuring-models)).
 

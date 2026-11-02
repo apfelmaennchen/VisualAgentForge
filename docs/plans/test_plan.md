@@ -2099,6 +2099,18 @@ question as in section 50.
 - [ ] A correction round with errors and such a warning: the file keeps
       its name.
 
+## 59. Ollama's gemma4:12b has multi-token prediction (2026-11-02)
+
+- [x] `vaf bench gemma4:12b bvassie/gemma4:12b-it-qat-mtp
+      gemma4:12b-it-qat` on a Ryzen AI Max 385, 64 GB, Vulkan, Ollama
+      0.40.11. Generation: gemma4:12b 41–46 tokens/s, the MTP build
+      48–51, `gemma4:12b-it-qat` 23. Total: 49.2/57.8 s, 38.4/47.3 s,
+      57.6/72.1 s (cold/warm); all answered right. So Ollama's own
+      `gemma4:12b` has a draft head now, the QAT tag has none. `ollama
+      ps` named about 2 GB for both models with a draft head and 8.7 GB
+      for the one without: the bench's "probably a draft head" is right
+      (a first run without the QAT tag made it look wrong; reverted).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

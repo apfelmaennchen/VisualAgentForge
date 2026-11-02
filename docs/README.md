@@ -37,9 +37,10 @@ Newest first. Details are in the pages above and in the git log.
 ### 2026-11-02
 - Models: the docs recommend Ollama's own tags again (`gemma4:12b`, with
   about 19 GB to spare `gemma4:26b`). The community builds with
-  multi-token prediction (`bvassie/…-mtp`) can no longer be pulled, and a
-  freshly pulled `gemma4:12b` on a current Ollama writes as fast (41
-  tokens/s on a Ryzen AI Max 385).
+  multi-token prediction (`bvassie/…-mtp`) can no longer be pulled, and
+  Ollama's `gemma4:12b` has a draft head now: 41–46 tokens/s writing on a
+  Ryzen AI Max 385 like the MTP build (48–51), `gemma4:12b-it-qat` without
+  one 23.
 - Run record: the times in the tool call tables were an hour early (CET):
   SQLite gives the log's UTC times back without their zone.
 - *Build a flow* changes the agents and tasks a flow uses: with *Flow to
