@@ -1979,9 +1979,10 @@ question as in section 50.
       numbers, still no classic/modern/neoclassic. The check caught that
       fpsyg-10-01584 was not cited: what it is for. 23 min instead of 8:
       the same 35 calls and token counts, but a part of 500 tokens took
-      39 s where it took 3 s before; the slowdown grew over the run, so
-      the machine or Ollama (another model loaded? `ollama ps`), not the
-      flow.
+      39 s where it took 3 s before; the slowdown grew over the run: a
+      second flow ran on the same model (its *Pause* did not take effect
+      as expected; to look at). The run record now shows the speed of
+      every agent call (section 54).
 - [ ] gemma4:26b, the same: better or as good as the run of 2026-11-01?
       Time, tokens, what the check finds.
 
