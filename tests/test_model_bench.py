@@ -262,10 +262,16 @@ def test_notes_name_a_model_without_tools_and_one_without_cache():
         result("gemma4:12b", [(5_850, 11.2, 150), (8_759, 6.3, 41), (11_594, 6.8, 596)]),
         result("qwen3.5:9b", [(6_271, 7.5, 157), (11_974, 7.8, 688)]),
     ])
+    # granite4.2:30b: the second prompt's first call came mostly from the
+    # cache; the call after it read only its new part at the model's pace
+    granite = result("granite4.2:30b", [(6_220, 29.3, 177), (8_412, 12.1, 79), (10_626, 12.9, 1_817)])
+    granite.prompts.append(model_bench.PromptResult(
+        prompt=2, places_called=2, rounds=[(11_300, 4.3, 931), (13_482, 13.9, 62), (15_665, 14.6, 1_817)]))
+    bench.results.append(granite)
     notes = "\n".join(model_bench.notes_section(bench))
     assert "- deepseek-r1:32b: its first prompt had 1,225 tokens, where the agent's system prompt and tools" in notes
     assert "- mistral-nemo: 1 call(s) read the whole prompt again although it had only grown (e.g. +75 tokens in 11.1 s)" in notes
-    assert "gemma4" not in notes and "qwen" not in notes
+    assert "gemma4" not in notes and "qwen" not in notes and "granite" not in notes
 
 
 def test_the_expected_prompt_comes_from_the_agents_files(tmp_path):

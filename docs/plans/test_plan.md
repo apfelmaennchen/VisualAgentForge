@@ -2175,6 +2175,13 @@ question as in section 50.
       drafts better is for a *Build a flow* run to show.
 - [x] `vaf bench gpt-oss:20b` (2026-11-02): 31.0/22.1 s, 47–48 tokens/s,
       all right, 13.2 GB: as fast as gemma4:26b with less memory.
+- [x] `vaf bench qwen3.6:35b granite4.2:30b` (2026-11-02): qwen3.6:35b
+      (MoE) 34.5/30.7 s, 62–64 tokens/s, right, 22.2 GB. granite4.2:30b
+      right, but 261/314 s: 10 tokens/s and 1,800 tokens per final answer.
+      Its cache note was a false alarm: the second prompt's first call
+      came from the cache (11,300 tokens in 4.3 s), and its pace made the
+      next call look slow; the measure is now the model's first, cold
+      call.
 - [ ] gpt-oss:20b as `text_summarizer` and `source_rater` in *Synthesize
       documents* / *Collect sources*: the same quality as gemma4:26b?
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?

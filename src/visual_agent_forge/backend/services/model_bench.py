@@ -546,7 +546,9 @@ def notes_section(bench: Bench) -> list[str]:
                 f"tools alone make at least about {result.expected_prompt:,}: its chat template leaves the tools "
                 "(and part of the system prompt) out, so it cannot call tools as an agent, whatever `ollama "
                 "show` says.")
-        uncached = [n for p in result.prompts for n in uncached_calls(p.rounds)]
+        cold = next((p.rounds[0] for p in result.prompts if p.rounds), None)
+        pace = cold[0] / cold[1] if cold and cold[0] > 0 and cold[1] > 0 else None
+        uncached = [n for p in result.prompts for n in uncached_calls(p.rounds, pace)] if pace else []
         if uncached:
             notes.append(
                 f"- {result.model}: {len(uncached)} call(s) read the whole prompt again although it had only "
@@ -556,15 +558,20 @@ def notes_section(bench: Bench) -> list[str]:
     return ["", "Notes:", "", *notes] if notes else []
 
 
-def uncached_calls(rounds: list[tuple[int, float, int]]) -> list[tuple[int, float]]:
+def uncached_calls(rounds: list[tuple[int, float, int]], pace: float | None = None) -> list[tuple[int, float]]:
     """(tokens added, seconds) of the later calls of a turn that took about
-    as long as reading their whole prompt at the first call's pace: with the
-    cache only the added part is read. The pace comes from the first call,
-    which reads (nearly) all; a later call's seconds are no pace when it
-    was served from the cache."""
-    if len(rounds) < 2 or rounds[0][0] <= 0 or rounds[0][1] <= 0:
+    as long as reading their whole prompt at `pace` (tokens per second):
+    with the cache only the added part is read. The pace must come from a
+    call that read everything, the model's very first (cold) one: a later
+    turn's first call may itself come mostly from the cache (granite4.2:
+    11,300 tokens in 4.3 s), and its pace would make every call after it
+    look slow. Without `pace`, this turn's first call."""
+    if len(rounds) < 2:
         return []
-    pace = rounds[0][0] / rounds[0][1]
+    if pace is None:
+        if rounds[0][0] <= 0 or rounds[0][1] <= 0:
+            return []
+        pace = rounds[0][0] / rounds[0][1]
     found = []
     for (tokens, _, _), (next_tokens, next_seconds, _) in zip(rounds, rounds[1:]):
         if next_tokens > tokens and next_seconds > 1.0 and next_seconds >= 0.8 * next_tokens / pace:

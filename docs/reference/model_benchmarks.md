@@ -21,6 +21,7 @@ stand-in's numbers).
 | Model | Total cold / warm | Writing | Reading (prefill) | Cities | Warmest | Memory |
 |---|---|---|---|---|---|---|
 | `gemma4:26b` | 34.2 / 30.6 s | 53–60 tok/s | 1,400–2,000 tok/s | ✔ | ✔ | ~19 GB |
+| `qwen3.6:35b` | 34.5 / 30.7 s | 62–64 tok/s | 1,300–1,900 tok/s | ✔ | ✔ | 22.2 GB |
 | `gpt-oss:20b` | 31.0 / 22.1 s | 47–48 tok/s | 2,400–3,350 tok/s | ✔ | ✔ | 13.2 GB |
 | `bvassie/gemma4:26b-a4b-it-qat-mtp` | 31.2 / 22.5 s | 57–65 tok/s | 1,500–2,750 tok/s | ✔ | ✔ | ~19 GB |
 | `gemma4:12b` | 42.9–49.2 / 47.6–57.8 s | 41–46 tok/s | 700–1,560 tok/s | ✔ | ✔ | ~8 GB |
@@ -29,6 +30,7 @@ stand-in's numbers).
 | `llama3.2:3b` | 15.2 / 8.7 s | 63–72 tok/s | 2,000–3,100 tok/s | ✔ | ✘ | 6.4 GB |
 | `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
 | `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
+| `granite4.2:30b` | 261.3 / 314.0 s | 10–11 tok/s | 465–1,230 tok/s | ✔ | ✔ | 26.9 GB |
 | `qwen3.8:27b` | 107.9 / 80.8 s | 23–24 tok/s | 350–540 tok/s | ✔ | ✔ | 17.4 GB |
 | `qwen3.6:27b` | 82.5 / 84.0 s | 22–25 tok/s | 350–530 tok/s | ✔ | ✔ | 17.5 GB |
 | `gemma4:31b` | 111.3–113.6 / 106.2–125.7 s | 18–20 tok/s | 270–400 tok/s | ✔ | ✔ | ~19 GB |
@@ -54,6 +56,15 @@ read again, so it is a comparison, not a pace.
   call read its new 2,000–2,500 tokens in about 2.5 s). Its template
   writes the tools more compactly (4,808 prompt tokens against 5,850).
   It thinks by default; it was measured that way.
+- **`qwen3.6:35b` is qwen as a mixture of experts** (`qwen35moe`, about
+  3B active): the fastest writer measured (62–64 tokens/s), right both
+  times, three times as fast as the dense `qwen3.8:27b`. If it drafts as
+  well as qwen3.8, it is the builder to take (`vaf bench-build`).
+- **`granite4.2:30b` is right, but slow and wordy:** 10 tokens/s, and
+  1,800 tokens per final answer (it thinks at length): 4–5 minutes per
+  prompt. The bench first called its calls uncached; they were not (it
+  reads new tokens at 160–180 per second either way): the note's measure
+  now comes from the model's first, cold call only.
 - **A mixture of experts is faster than a dense model of half its size.**
   `gemma4:26b` works with 4B of its 25B parameters per token and beat
   `gemma4:12b` (all 12B work) in every row; it needs the memory for all
@@ -102,6 +113,6 @@ read again, so it is a comparison, not a pace.
 | Role | Model |
 |---|---|
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
-| Drafting flows (*Build a flow*) | `qwen3.8:27b` for the most reliable drafts, `gemma4:26b` for speed |
+| Drafting flows (*Build a flow*) | `qwen3.8:27b` for the most reliable drafts, `gemma4:26b` for speed; `qwen3.6:35b` and `gpt-oss:20b` to try (`vaf bench-build`) |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` (no tool calls) |
 | Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |
