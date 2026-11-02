@@ -2227,8 +2227,9 @@ question as in section 50.
       which the check took for uncited: fixed), five correlations from
       socsci, no contradiction, no kinds of calling. Close to "high" at
       twice gemma4:26b's time.
-- [ ] qwen3.6:35b with `think: "low"` (its thinking on, short) against
-      `false`: the invented file name again?
+- [x] qwen3.6:35b with `think: "low"` (2026-11-02): stopped, it thought
+      far too long. qwen knows no levels: "low" is on, at full length.
+      For qwen, `false` or `true`.
 - [x] `vaf bench granite4.2:8b`, with and without `think=false`
       (2026-11-02): 71.7/78.0 s thinking, 45.9/34.2 s without; right
       both times; 27–31 tokens/s, 11.4 GB. Without thinking as fast as

@@ -213,7 +213,9 @@ reasons before answering: `false` (off) or `true` (Rufus). gemma4 and
 qwen3 know only on/off; levels (`"low"`, `"medium"`, `"high"`) are for
 models that have them, such as gpt-oss, which cannot switch thinking off:
 `false` changes nothing there (measured: 9 minutes for *Synthesize
-documents* with `false`, 3:43 with `"low"`). His system prompt also tells him when to search
+documents* with `false`, 3:43 with `"low"`). The other way round, a level
+for an on/off model means *on*: qwen3.6:35b with `"low"` thought at full
+length, so long that the run was stopped. His system prompt also tells him when to search
 the session history and when to read a turn in full. For "summarize our
 conversation" he calls the sub-agent `vaf_session_summarizer`, which reads
 the turns in its own context (a sub-agent reads its caller's session
