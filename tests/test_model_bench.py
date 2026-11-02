@@ -313,3 +313,12 @@ def test_an_answer_that_runs_long_is_named():
     notes = "\n".join(model_bench.notes_section(model_bench.Bench("t", "v", "s", "", [result])))
     assert "- mistral-small3.2:24b, prompt 1: the final answer had 5,508 tokens" in notes
     assert "one line comes 40 times: it ran in a loop" in notes and "prompt 2" not in notes
+
+
+def test_a_model_that_only_announces_the_call_is_named():
+    """phi4-mini:3.8b: "I will use the `bench_weather_forecast` tool", 39 tokens, no call."""
+    answer = f"To provide the forecast I will use the `{model_bench.bench_weather_tool.NAME}` tool to retrieve the data."
+    result = model_bench.ModelResult(model="phi4-mini:3.8b", expected_prompt=3_000, prompts=[
+        model_bench.PromptResult(prompt=1, rounds=[(5_311, 3.3, 39)], answer=answer)])
+    notes = "\n".join(model_bench.notes_section(model_bench.Bench("t", "v", "s", "", [result])))
+    assert "It named the tool in its answer but did not call it" in notes

@@ -538,7 +538,9 @@ def notes_section(bench: Bench) -> list[str]:
             notes.append(
                 f"- {result.model}: no tool call in any prompt, though the tools were in its prompt. "
                 + ("It wrote the call as text, which Ollama did not take as a tool call (the model's template "
-                   "or its tool format)" if as_text else "It answered without them")
+                   "or its tool format)" if as_text else
+                   "It named the tool in its answer but did not call it (it says what it would do)"
+                   if bench_weather_tool.NAME in answer else "It answered without them")
                 + f"; its first answer began: \"{answer[:160]}{'…' if len(answer) > 160 else ''}\"")
         if tools_left_out:
             notes.append(

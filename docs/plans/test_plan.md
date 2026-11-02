@@ -2191,6 +2191,9 @@ question as in section 50.
       does it say "loop"?
 - [ ] gpt-oss:20b as `text_summarizer` and `source_rater` in *Synthesize
       documents* / *Collect sources*: the same quality as gemma4:26b?
+- [x] `vaf bench phi4-mini:3.8b` (2026-11-02): 0/2, no tool call: "I will
+      use the `bench_weather_forecast` tool …", 39 tokens, done. The note
+      now says it named the tool without calling it.
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 

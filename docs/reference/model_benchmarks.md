@@ -40,6 +40,7 @@ stand-in's numbers).
 | `bvassie/gemma4:31b-it-qat-mtp` | 107.5 / 105.4 s | 21–22 tok/s | 300–435 tok/s | ✔ | ✔ | ~18 GB |
 | `deepseek-r1:32b` | 51.4 / 56.6 s | 11 tok/s | – | ✘ none | – | 28.8 GB |
 | `qwen2.5-coder:32b` | 40.4 / 8.0 s | 10.5 tok/s | – | ✘ none | – | 28.8 GB |
+| `phi4-mini:3.8b` | 7.3 / 1.1 s | 57–60 tok/s | – | ✘ none | – | 7.5 GB |
 | `llama3.3:70b` | did not start: not enough GPU memory with num_ctx 32,768 | | | | | ~43 GB weights |
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
@@ -92,7 +93,9 @@ read again, so it is a comparison, not a pace.
   `qwen2.5-coder:32b` had the tools in its prompt (5,369 tokens) and still
   called none: 52 tokens, then it stopped (its fast times are answers
   without work). The bench now shows the start of such an answer and says
-  when the model wrote its call as text.
+  when the model wrote its call as text. `phi4-mini:3.8b` wrote "I will
+  use the `bench_weather_forecast` tool" and stopped there: it names the
+  tool and does not call it (the bench says so too).
 - **The cache decides what a tool round costs.** Each tool round sends
   the whole conversation again; Ollama reads only the new part when the
   start is unchanged. gemma4 and qwen use it; `mistral-nemo` read 12,146
@@ -150,5 +153,5 @@ names (`behavsci‑13‑00684`): the check now counts that as cited.
 |---|---|
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
 | Drafting flows (*Build a flow*) | `qwen3.8:27b` for the most reliable drafts, `gemma4:26b` for speed; `qwen3.6:35b` and `gpt-oss:20b` to try (`vaf bench-build`) |
-| Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |
+| Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |
 | Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |
