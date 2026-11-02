@@ -2217,8 +2217,12 @@ question as in section 50.
       cited, eleven numbers, all in the summaries, but 3,176 tokens for
       the dossier (it thinks despite `think: false`) and its file names
       with U+2011, which the check did not read (fixed).
-- [ ] The check on gpt-oss's dossier again: every source cited, no
-      parts of file names as numbers.
+- [x] gpt-oss:20b with `think: "low"` (2026-11-02): 3:43 instead of 9:04,
+      the dossier 963 tokens instead of 3,176, part summaries 30–400
+      tokens. But 2 of 4 sources cited, no numbers, the contradictions
+      are differences of scope, one sentence contradicts the one before.
+      Five good open questions. gemma4:26b stays ahead in the same time.
+- [ ] gpt-oss:20b with `think: "medium"`: between the two?
 
 ## Worth writing down while testing
 

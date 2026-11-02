@@ -211,7 +211,9 @@ humour, his own view.
 **Thinking:** `think` under `options` sets how much a thinking model
 reasons before answering: `false` (off) or `true` (Rufus). gemma4 and
 qwen3 know only on/off; levels (`"low"`, `"medium"`, `"high"`) are for
-models that have them, such as gpt-oss. His system prompt also tells him when to search
+models that have them, such as gpt-oss, which cannot switch thinking off:
+`false` changes nothing there (measured: 9 minutes for *Synthesize
+documents* with `false`, 3:43 with `"low"`). His system prompt also tells him when to search
 the session history and when to read a turn in full. For "summarize our
 conversation" he calls the sub-agent `vaf_session_summarizer`, which reads
 the turns in its own context (a sub-agent reads its caller's session
