@@ -1920,13 +1920,19 @@ the four papers indexed in a knowledge folder.
 
 ## 51. Help pages by section (2026-11-01; not tested yet)
 
-- [ ] Rufus on gemma4:12b, a new conversation: "Was kannst Du mir zu Build
-      a flow sagen?" Its steps: `load_skill_profile`, then
-      `load_skill_resource` gives the outline of `concepts/flows.md`, then
-      `section: Build a flow` (or *Writing flows with the assistant*). The
-      context stays under 50 % (was 106 %); the answer tells *Build a
-      flow* (built-in flow, Builder panel, check, trial, review) from the
-      agent `vaf_builder`.
+- [x] Rufus on gemma4:12b (2026-11-02): "Was kannst Du mir zu Build a flow
+      sagen?" `load_skill_profile`, the outline of `concepts/flows.md`,
+      then `section: Build a flow`: as meant, 45 s (96 s). The answer is
+      right now (built-in flow, building blocks, check, two corrections,
+      the design checklist; not mixed up with `vaf_builder`). Context
+      83.5 % (106.4 %): Rufus' prompt, skills and tools are about 5,000
+      tokens, this turn about 3,500; the rest is most likely the turn
+      before, the overflowing one, whose whole page stays in full as the
+      newest turn's tool result. The outline's `section='<a heading
+      below>'` showed as `section=''` in the chat (read as an HTML tag);
+      now written without angle brackets.
+- [ ] The same question once more: the turn before now carries an outline
+      and a section, so the context should be near half.
 - [ ] "Was ist neu?": the outline of `README.md`, then *Recent changes*
       as its outline of days, then the newest day.
 - [ ] A question two sections answer (e.g. a trigger that starts a flow

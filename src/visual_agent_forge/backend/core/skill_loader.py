@@ -336,7 +336,8 @@ def _outline(label: str, content: str, headings, begin: int, total: int, lines: 
     return (
         f"Outline of [{label}]: about {len(content) // 4:,} tokens, too long for one read. Load the "
         f"section that answers: load_skill_resource(skill_name='{skill_name}', "
-        f"resource_path='{resource_path}', section='<a heading below>').\n\n" + "\n".join(rows) + lead
+        f"resource_path='{resource_path}', section=...), with one of the headings below as it is "
+        f"written.\n\n" + "\n".join(rows) + lead
     )
 
 
