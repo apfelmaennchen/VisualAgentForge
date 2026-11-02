@@ -43,6 +43,7 @@ import json
 import os
 import sys
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -825,6 +826,21 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument("--no-save", action="store_true",
                        help=f"do not keep the report in {settings.DIR / settings.BENCH_DIRNAME}")
     bench.set_defaults(func=cmd_bench)
+
+    build = sub.add_parser("bench-build", help="measure models as flow builders: the same requests with Build a "
+                           "flow, each model as vaf_builder (unattended, takes hours)")
+    build.add_argument("models", nargs="+", metavar="model", help="Ollama models to build with, one after the other")
+    build.add_argument("--task", metavar="TASK,TASK",
+                       help="the requests to build (default all): sources (Collect sources: search, read, rate, "
+                       "review), reminders (payment reminders from a CSV)")
+    build.add_argument("--reviewer", metavar="MODEL",
+                       help="also a design review in each build, by this model as vaf_flow_reviewer")
+    build.add_argument("--num-ctx", type=int, metavar="N", help="context size for the builder (default its own)")
+    build.add_argument("--option", action="append", type=_option, metavar="KEY=VALUE",
+                       help="an Ollama option for the builder, e.g. think=false (repeatable)")
+    build.add_argument("--note", help="written into the report, e.g. 'Ryzen AI Max 385, 64 GB, Vulkan'")
+    build.add_argument("--json", action="store_true", help="the results as JSON")
+    build.set_defaults(func=cmd_bench_build)
     return parser
 
 
@@ -1012,6 +1028,42 @@ async def cmd_bench(args) -> int:
         if bench.path:
             print(f"Saved: {bench.path}")
     return EXIT_FAILED if any(r.error for r in bench.results) else EXIT_OK
+
+
+async def cmd_bench_build(args) -> int:
+    """The same flow requests built with Build a flow by each model."""
+    import tempfile
+
+    from visual_agent_forge.backend.core.database import close_all_engines
+    from visual_agent_forge.backend.services import build_bench
+
+    try:
+        tasks = build_bench.task_ids(args.task)
+    except ValueError as err:
+        raise CliError(str(err)) from None
+    options = dict(args.option or [])
+    if args.num_ctx:
+        options["num_ctx"] = args.num_ctx
+    install_approval_decider(False)  # a build runs no tool that asks
+    out = build_bench.output_folder()
+
+    def progress(text: str) -> None:
+        stamp = datetime.now().strftime("%H:%M")
+        print(f"  {stamp} {text}", file=sys.stderr, flush=True)
+
+    with tempfile.TemporaryDirectory(prefix="vaf-bench-build-", ignore_cleanup_errors=True) as folder:
+        try:
+            bench = await build_bench.run(args.models, Path(folder), out, tasks, reviewer=args.reviewer,
+                                          options=options, note=args.note or "", progress=progress)
+        finally:
+            close_all_engines()  # the database file is deleted with the folder (Windows: not while open)
+    build_bench.save(bench, out)
+    if args.json:
+        print(json.dumps(bench.to_json(), ensure_ascii=False, indent=2, default=str))
+    else:
+        print(build_bench.markdown(bench))
+        print(f"Saved: {bench.path} (the flows and run records next to it)")
+    return EXIT_FAILED if any(r.status != "completed" for r in bench.results) else EXIT_OK
 
 
 def _quiet_logging(verbose: bool) -> None:

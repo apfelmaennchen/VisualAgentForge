@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- New command `vaf bench-build`: the same flow requests (*Collect sources*,
+  payment reminders from a CSV) built with *Build a flow*, each model as
+  `vaf_builder`, unattended; a report with minutes and the errors per
+  check, and every built flow with its run record next to it. See
+  [measuring builders](reference/cli.md#measuring-builders).
 - `vaf bench` notes two things by itself: a model whose chat template
   leaves the tools out (deepseek-r1:32b got 1,225 prompt tokens where the
   tools alone make more, and never called one) and calls that read the

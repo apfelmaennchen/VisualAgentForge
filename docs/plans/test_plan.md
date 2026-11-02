@@ -2176,6 +2176,19 @@ question as in section 50.
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
+## 61. vaf bench-build (2026-11-02; not tested yet)
+
+- [ ] Overnight: `vaf bench-build qwen3.8:27b qwen3.6:35b gemma4:26b
+      gpt-oss:20b --note "…"`. In the morning: the report in
+      `~/VisualAgentForge/bench/<time>_build/`, a row per model and
+      request, every built flow and run record next to it.
+- [ ] The rows against what the run records show (rounds, errors, the
+      trial line); the flows read by hand: which model's would you take?
+- [ ] One model that cannot load (a typo): its rows *failed* with the
+      reason, the next model runs.
+- [ ] The results into a table "as builder" on the model benchmarks
+      page.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

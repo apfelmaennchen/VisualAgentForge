@@ -7,6 +7,8 @@ we measured. Add your own runs: the command, the hardware, the table.
 
 How the bench works (two prompts as a chat would send them, a weather
 stand-in, the agent's tools and options): [the vaf command](cli.md#measuring-models).
+As flow builders, `vaf bench-build` measures them:
+[measuring builders](cli.md#measuring-builders).
 
 ## Ryzen AI Max 385, 64 GB, Vulkan (2026-11-02)
 

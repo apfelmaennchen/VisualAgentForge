@@ -83,6 +83,7 @@ $ echo $?
 | `vaf knowledge eval` | Measures the knowledge search with the questions of the project's `knowledge_eval.yaml`: per question the place of the right chunk in the search, on the meaning side, on the keyword side (and after reranking), then top 1 / top 5 / MRR, compared with the previous run; see [measuring the search](../concepts/knowledge.md#measuring-the-search). Exit code 1 when the file is missing or invalid or a question failed |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones; `--models` chooses them |
 | `vaf bench [<model> …]` | Measures models as agents on this computer: the same two chat prompts with tool calls for each model, a report like the chat's telemetry; see [measuring models](#measuring-models). Exit code 1 when a model failed |
+| `vaf bench-build <model> …` | Measures models as flow builders: the same requests built with *Build a flow*, each model as `vaf_builder`; unattended, takes hours; see [measuring builders](#measuring-builders). Exit code 1 when a build did not complete |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
 | `vaf tool-calls` | The log of tool calls agents made, oldest of the newest N first: time, ✔ ran / ✘ failed or refused / – not run, tool, approval, arguments, agent, session; results of failed calls below. See [tools](../concepts/tools.md#what-happened-history-and-tool-call-log) |
 
@@ -225,6 +226,39 @@ all, but below what the agent needs Ollama shortens the prompt and the
 numbers mean little: the report's *Context* column shows how full it got.
 (Measured: a weather agent with four tools and one skill, two cities: 13.7k
 of 16k; `vaf_max` with every tool: about 33k.)
+
+### Measuring builders
+
+`vaf bench` measures a model as an agent; *Build a flow* asks more of it:
+a whole flow file from a request, then corrections of what the check
+finds. `vaf bench-build` builds the same requests with each model as
+`vaf_builder`, one after the other, in a copy of the project template
+(your project is not touched):
+
+```console
+$ vaf bench-build qwen3.8:27b qwen3.6:35b gemma4:26b gpt-oss:20b --note "Ryzen AI Max 385, 64 GB, Vulkan"
+$ vaf bench-build gemma4:26b --task reminders --reviewer gemma4:26b
+```
+
+The requests (`--task`, default all): `sources` (*Collect sources*:
+search, read, rate, a review, `knowledge_add`; its trial searches the
+web) and `reminders` (payment reminders from a CSV the bench puts into
+the work folder: a script, a review, one draft per customer). Each build
+gets the request's example inputs, so a draft without errors gets a
+trial. `--reviewer MODEL` adds a design review by that model to every
+build; `--option` and `--num-ctx` set the builder's Ollama options.
+Between models the last one is unloaded.
+
+The report has a row per build: status, minutes, the errors each check
+found (`3 → 1 → 0`: the draft, then each correction), the last check,
+whether the trial ran, the number of steps (and with a reviewer, its
+concerns); below it each round's seconds, tokens and fullest context.
+It is saved with every built flow and the run record of every build in
+`~/VisualAgentForge/bench/<time>_build/`: whether a flow is good is for
+you to read there. The bench does not run the flows it built (they wait
+for your reviews). Several models take hours (a dense 27B model about
+10 to 20 minutes per build): start it in the evening; the progress lines
+on stderr carry the time.
 
 ### Inputs
 
