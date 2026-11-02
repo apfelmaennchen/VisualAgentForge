@@ -148,6 +148,9 @@ class FlowUI:
         self._last_status: FlowRunStatus | None = None
         self.mode = "run"  # "run" | "edit"
         self.session_choice = NEW_SESSION
+        # The flow the session was chosen with: a session picked with another
+        # flow's run belongs to that flow (runs would land in its work folder)
+        self._session_flow: str | None = None
         self._run_sessions: dict[str, str] = {}  # execution_id -> session_id
         self._run_select_guard = False
         self.editor: FlowEditor | None = None
@@ -232,6 +235,10 @@ class FlowUI:
             options[wanted] = wanted  # e.g. a new named session not used yet
         self.session_select.set_options(options, value=wanted)
         self.session_choice = wanted
+        self._session_flow = self.flow_id
+
+    def _on_session_picked(self, e: Any) -> None:
+        self.session_choice, self._session_flow = e.value or NEW_SESSION, self.flow_id
 
     async def _new_session(self) -> None:
         with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[320px]"):
@@ -295,6 +302,12 @@ class FlowUI:
                                {f.id: f.file_name for f in self.flows.values()})
 
     async def _load_flow(self) -> None:
+        if self._session_flow != self.flow_id:
+            # Whatever opened this flow (the selector, a new flow, a flow
+            # taken over from the builder): a run of it starts in a session of
+            # its own, not in the one picked with the flow open before
+            self.session_choice, self._session_flow = NEW_SESSION, self.flow_id
+            await self._refresh_sessions(select=NEW_SESSION)
         self.execution_id = None
         self._result_key = None
         self._build_flow()
@@ -782,10 +795,6 @@ class FlowUI:
             return
         self.flow_id = e.value
         self.inputs = {}
-        # A session picked with another flow's run belongs to that flow: runs
-        # of this one would land in its session (and its work folder)
-        self.session_choice = NEW_SESSION
-        await self._refresh_sessions(select=NEW_SESSION)
         await self._load_flow()
         if self.mode == "edit":
             await self._open_editor()
@@ -1210,7 +1219,7 @@ class FlowUI:
                     options={NEW_SESSION: "New session per run"},
                     value=NEW_SESSION,
                     label="Session",
-                    on_change=lambda e: setattr(self, "session_choice", e.value or NEW_SESSION),
+                    on_change=self._on_session_picked,
                 ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[150px]")
                 with self.session_select.add_slot("append"):
                     ui.button(icon="add_circle", on_click=self._new_session).props(

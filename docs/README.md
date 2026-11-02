@@ -35,6 +35,16 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- New example flow *Collect sources* (pack *text*): search per query, read
+  each hit, drop failures and short pages by code, one rating per page by
+  an agent without tools (`source_rater`, task `rate_source`), a review
+  table where you choose, then `knowledge_add` for what you kept. Drafted
+  by *Build a flow* (qwen3.8:27b), extended by hand: `think: false` on the
+  rater, `on_error: collect` on the rating loop.
+- Flows view: a flow opened by any way (a new flow, one taken over from
+  the builder, the selector) starts its runs in a session of its own. A
+  session picked with another flow's run stayed selected: a flow built
+  with *Build a flow* ran in the builder's session and work folder.
 - Skills `flow_authoring` and `agent_authoring`: a tool-free agent that
   judges one item per loop pass gets `think: false`. The source rater
   *Build a flow* wrote for *Collect sources* thought 500 to 1,200 tokens

@@ -40,8 +40,8 @@ packs:
     skills: [tabular_file_operations]
   text:
     title: Text
-    description: Texte korrigieren (Agent lektor), zusammenfassen und mehrere zu einem Dossier verdichten
-    flows: [text_korrigieren, summarize_document, synthesize_documents]
+    description: Texte korrigieren (Agent lektor), zusammenfassen, Quellen sammeln und mehrere zu einem Dossier verdichten
+    flows: [text_korrigieren, summarize_document, synthesize_documents, collect_sources]
   entscheidungen:
     title: Entscheidungen
     description: Nachrichten einordnen mit dem Decision-Modell, im Vergleich mit einem Agenten

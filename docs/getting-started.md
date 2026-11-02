@@ -69,7 +69,7 @@ add them when you need them, also later:
 | `arbeitszeugnis` | Check German employment references, bring them to a target grade, revise them; a test set to measure |
 | `dokumente` | `document_designer` (Typst PDFs), *Write an invoice*, *Serial letters* |
 | `tabellen` | `tabular_file_agent`: read, compare and change CSV and Excel files |
-| `text` | *Text korrigieren* (agent `lektor`), *Summarize a document*, *Synthesize documents* |
+| `text` | *Text korrigieren* (agent `lektor`), *Summarize a document*, *Synthesize documents*, *Collect sources* |
 | `entscheidungen` | *Triage a message*, *Compare decision and agent* (decision model) |
 | `ausflug` | `trip_planner`, *Weekend trip* (weather, travel time) |
 | `code_review` | `code_review_agent` and a review flow that asks you back |
@@ -158,7 +158,8 @@ from `scripts/`, a review step and a condition. *Research with review*
 knowledge file part by part with tool steps (no model deciding what to
 read), summarizes each part and writes an overview; *Synthesize
 documents* runs it for every document of a folder and writes a dossier
-on one question from the overviews. From a
+on one question from the overviews; *Collect sources* finds web pages on
+a topic, rates them and adds the ones you keep to the knowledge base. From a
 terminal: `vaf flow run weekend_trip -i home=Hamburg -i destinations="Lübeck, Bremen"`.
 
 ## Files in the browser

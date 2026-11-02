@@ -1441,3 +1441,61 @@ def test_synthesize_documents_writes_and_checks_the_dossier(project):
     assert "Cited, but no source of this run: c.pdf" in check
     # 0,16 is the summary's 0.16; 52.4 is in none
     assert "Numbers in no summary (check them): 52.4" in check
+
+
+class SourceTools(BaseStepHandler):
+    """websearch, scrape_website and knowledge_add without the network."""
+
+    PAGES = {"https://a.org/long": "A" * 2500, "https://b.org/short": "abstract only",
+             "https://c.org/off": "C" * 3000}
+
+    def __init__(self) -> None:
+        self.added: list[dict] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        if step.tool == "websearch":
+            urls = ["https://a.org/long", "https://b.org/short", "https://dead.org"]
+            if resolved_inputs["query"] == "second":
+                urls = ["https://a.org/long", "https://c.org/off"]  # a.org twice: one candidate
+            return {"results": [{"title": u.split("/")[2], "url": u, "snippet": ""} for u in urls]}
+        if step.tool == "scrape_website":
+            if resolved_inputs["url"] not in self.PAGES:
+                raise RuntimeError("404")
+            return self.PAGES[resolved_inputs["url"]]
+        self.added.append(resolved_inputs)  # knowledge_add
+        return {"path": f"sources/{len(self.added)}.md", "title": None, "replaced": False, "indexing": True}
+
+
+class Rater(BaseStepHandler):
+    async def execute(self, step, step_index, context, resolved_inputs):
+        if resolved_inputs["url"] == "https://c.org/off":
+            raise RuntimeError("no JSON in the answer")
+        return {"useful": True, "kind": "article", "title": "Long A", "reason": "On the topic."}
+
+
+def test_collect_sources_rates_and_adds_only_what_you_keep(project):
+    """Duplicates merged, a dead link and a short page dropped, a failed
+    rating shown (not useful) instead of ending the run, the review's keep
+    pre-filled with the useful pages, only kept URLs added."""
+    flow = load(project, "collect_sources")
+    executor, tools = FlowExecutorService(), SourceTools()
+    executor.register_custom_handler(StepType.TOOL, tools)
+    executor.register_custom_handler(StepType.AGENT, Rater())
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=start_inputs(flow, {
+        "topic": "calling", "queries": ["first", "second"]}))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+
+    assert [c["url"] for c in run.results["candidates"]] == [
+        "https://a.org/long", "https://b.org/short", "https://dead.org", "https://c.org/off"]
+    assert [s["url"] for s in run.results["sources"]] == ["https://a.org/long", "https://c.org/off"]
+    rows = run.results["rows"]
+    assert rows[0] == {"url": "https://a.org/long", "title": "Long A", "kind": "article",
+                       "reason": "On the topic.", "useful": True}
+    assert rows[1]["useful"] is False and rows[1]["reason"].startswith("(not rated:")
+    request = run.steps["review"].request
+    assert "| Long A | https://a.org/long | article |" in request["message"]
+    assert [f for f in request["form"] if f["name"] == "keep"][0]["default"] == ["https://a.org/long"]
+
+    answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"]})
+    assert tools.added == [{"source": "https://a.org/long", "folder": "sources"}]

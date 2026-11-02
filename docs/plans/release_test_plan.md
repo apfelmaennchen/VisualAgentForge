@@ -140,6 +140,9 @@ makes sense, and the steps can be opened and read.
       the condition picks the next step after your decision.
 - [ ] **Summarize a document**: a long PDF (50+ pages) → finishes; the
       overview covers the whole document, not only its start.
+- [ ] **Collect sources**: a topic and three specific queries → a review
+      table with title, kind and reason per page; keep two, they are in
+      `knowledge/<folder>/` and found by a search a minute later.
 - [ ] **Synthesize documents**: a folder with 3–4 indexed papers and a
       question → a dossier citing every paper by file name; the
       contradictions and open questions are about the content.

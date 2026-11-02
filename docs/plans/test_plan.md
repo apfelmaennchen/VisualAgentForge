@@ -2025,6 +2025,26 @@ question as in section 50.
 - [ ] The tooltip of the pause button: "Pause after the step running now
       (also inside a loop)".
 
+## 56. Example flow Collect sources; a session per flow (2026-11-02; not tested yet)
+
+`vaf examples update` first (flow, task `rate_source`, agent
+`source_rater`).
+
+- [ ] *Collect sources* with the queries of 2026-11-02 and gemma4:12b,
+      nothing else running: the rating loop much faster than 26 min (no
+      thinking: tokens out per page about 60–100, not 500–1,200; the speed
+      lines in the run record).
+- [ ] The same with three specific queries ("calling career job open
+      access full text", …): more articles and papers, fewer blogs?
+- [ ] *Build a flow* asked for the same two changes on the builder's own
+      version ("Gib source_rater think: false und der Schleife rated
+      on_error: collect. Sonst nichts ändern."): exactly these, nothing
+      else?
+- [ ] Session: open *Build a flow*, pick its last run (its session is
+      selected), take a drafted flow over (→ Flow editor) or create a new
+      flow, *Run*: the session selector shows *New session per run*, the
+      run gets `flow-<its id>-…`, not the builder's session.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
