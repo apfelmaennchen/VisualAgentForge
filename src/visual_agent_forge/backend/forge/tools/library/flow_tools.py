@@ -251,7 +251,7 @@ def check_flow_draft(
     if _json_output:
         # Build a flow's "Take over all" never overwrites; in a chat the person may
         # mean to change a file (the inspector saves over it)
-        problems += replaced_files(_project, task_files, parts.agents)
+        problems += replaced_files(_project, task_files, parts.agents, flow)
     trial: list[str] = []
     if example_inputs and not any(p.severity == "error" for p in problems):
         problems += _trial(flow, _project, _session_id, example_inputs, task_files, trial)
@@ -373,18 +373,25 @@ def flow_building_blocks(
         lines.append(f"- {name}({args}){approval}: {tool.get_summary(max_len=90)}{data}")
     used = _used_files(_project, current_flow) if current_flow and current_flow.strip() else []
     if used:
-        lines.append("\nFiles of the agents and tasks the flow to change uses. To change one, answer with its "
-                     "complete file under the same name: it replaces the project's file. Leave out the ones "
-                     "you keep as they are.")
-        lines += [f"\n{path}:\n````markdown\n{text.strip()}\n````" for path, text in used]
+        lines.append("\nFiles of the agents and tasks the flow to change uses. Leave out the ones you keep as "
+                     "they are. To change one only this flow uses, answer with its complete file under the same "
+                     "name: it replaces the project's file. One another flow uses too stays as it is: answer "
+                     "with the changed file under the name given for it, and use that name in this flow.")
+        lines += [f"\n{path} ({note}):\n````markdown\n{text.strip()}\n````" for path, note, text in used]
     return "\n".join(lines)
 
 
-def _used_files(project: ProjectContext, flow_text: str) -> list[tuple[str, str]]:
-    """(path, text) of the project's own agent and task files a flow names,
-    nested steps too. A built-in one without a project copy is VAF's, not
-    the project's to change."""
+def _used_files(project: ProjectContext, flow_text: str) -> list[tuple[str, str, str]]:
+    """(path, note, text) of the project's own agent and task files a flow
+    names, nested steps too; the note says whether another flow uses it
+    (then a change goes into a copy, name_v2). A built-in one without a
+    project copy is VAF's, not the project's to change."""
     from visual_agent_forge.backend.core import agent_loader, task_loader
+    from visual_agent_forge.backend.services.flows.flow_check_service import (
+        _own_flow_ids,
+        next_version,
+        users_of,
+    )
 
     try:
         flow = _manager().executor.flow_loader.load_flow_from_text(flow_text, "flow")
@@ -406,14 +413,37 @@ def _used_files(project: ProjectContext, flow_text: str) -> list[tuple[str, str]
     paths = []
     for agent_id in agents:
         try:
-            paths.append(agent_loader.agent_file(project, agent_id)[1])
+            paths.append(("agent", agent_loader.agent_file(project, agent_id)[1]))
         except Exception:
             continue
     for task_id in tasks:
         try:
-            paths.append(task_loader.task_file(project.tasks_dir, task_id))
+            paths.append(("task", task_loader.task_file(project.tasks_dir, task_id)))
         except Exception:
             continue
     root = Path(project.path).resolve()
-    own = [path.resolve() for path in paths if path.resolve().is_relative_to(root)]
-    return [(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8")) for path in own]
+    this_flow = _own_flow_ids(project, flow_text)
+    found = []
+    for kind, path in paths:
+        path = path.resolve()
+        if not path.is_relative_to(root):
+            continue
+        others = [f for f in users_of(project, kind, path.stem) if f not in this_flow]
+        exists = (lambda n: _defined(project, kind, n))
+        note = (f"also used by flow {', '.join(others)}: a change goes into a copy named "
+                f"{next_version(path.stem, exists)}" if others else "only this flow uses it")
+        found.append((path.relative_to(root).as_posix(), note, path.read_text(encoding="utf-8")))
+    return found
+
+
+def _defined(project: ProjectContext, kind: str, name: str) -> bool:
+    from visual_agent_forge.backend.core import agent_loader, task_loader
+
+    try:
+        if kind == "agent":
+            agent_loader.agent_file(project, name)
+        else:
+            task_loader.task_file(project.tasks_dir, name)
+        return True
+    except Exception:
+        return False

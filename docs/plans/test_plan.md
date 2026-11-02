@@ -2079,6 +2079,11 @@ question as in section 50.
       the new field; the check knows it (the draft's task, not the old).
 - [ ] A draft that names an agent `vaf_builder`: the error "built into
       VAF".
+- [ ] A task two flows use (e.g. `text_summarizer` in *Summarize a
+      document* and *Synthesize documents*): asked to change it for one,
+      the builder writes `text_summarizer_v2` and uses it there; the other
+      flow is unchanged. If it writes the old name anyway: the error names
+      the other flow and the copy's name, the correction takes it.
 - [ ] A correction round with errors and such a warning: the file keeps
       its name.
 

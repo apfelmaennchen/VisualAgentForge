@@ -901,8 +901,8 @@ def test_building_blocks_bring_the_files_of_the_flow_to_change(project):
     blocks = run_tool(flow_building_blocks, project, current_flow=flow)
     assert "Files of the agents and tasks the flow to change uses" in blocks
     # Nested in a loop too
-    assert "agents/zeugnis_pruefer.md:\n````markdown\n---\nname: zeugnis_pruefer" in blocks
-    assert "tasks/satz_bewerten.md:" in blocks
+    assert "agents/zeugnis_pruefer.md (only this flow uses it):\n````markdown\n---\nname: zeugnis_pruefer" in blocks
+    assert "tasks/satz_bewerten.md (only this flow uses it):" in blocks
     assert "vaf_builder.md:" not in blocks and "vaf_draft_flow.md:" not in blocks
     assert "Files of the agents" not in run_tool(flow_building_blocks, project)
 
@@ -1168,3 +1168,37 @@ def join_all(parts):
     assert "'steps.joined.results' became '{{ steps.joined }}'" in data["report"]
     assert '"{{ steps.get_paths }}"' in data["flow"] and "{{ steps.get_paths | length }}" in data["flow"]
     assert ".results" not in data["answer"]
+
+
+OTHER_FLOW = ("---\nname: Other\nsteps:\n  - id: a\n    type: agent\n    agent_id: zeugnis_pruefer\n"
+              "    task_id: satz_bewerten\n---\n")
+
+
+def test_a_file_another_flow_uses_is_changed_in_a_copy(project):
+    """Rather two files than a broken flow: the person merges them later,
+    after comparing; not a model's call."""
+    from visual_agent_forge.backend.forge.tools.library.flow_tools import flow_building_blocks
+
+    (project.flows_dir).mkdir(parents=True, exist_ok=True)
+    (project.flows_dir / "other.md").write_text(OTHER_FLOW, encoding="utf-8")
+    (project.tasks_dir / "satz_bewerten_v2.md").write_text("---\nname: satz_bewerten_v2\n---\nAlt\n")
+    flow = ("---\nname: Mine\nsteps:\n  - id: a\n    type: agent\n    agent_id: zeugnis_pruefer\n"
+            "    task_id: satz_bewerten\n---\n")
+    blocks = run_tool(flow_building_blocks, project, current_flow=flow)
+    # The next free number: _v2 is taken
+    assert "tasks/satz_bewerten.md (also used by flow other: a change goes into a copy named satz_bewerten_v3)" in blocks
+
+    task = "---\nname: satz_bewerten\ninput_variables: [text]\n---\nBewerte {{ text }}\n"
+    answer = f"````markdown\n{flow}````\n\n```markdown\n{task}```\n"
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
+    assert ("tasks/satz_bewerten.md is also used by flow 'other': changing it would change that flow too. "
+            "Give the changed task a name of its own, 'satz_bewerten_v3'") in data["report"]
+
+
+def test_the_flow_being_changed_is_not_another_flow(project):
+    (project.flows_dir).mkdir(parents=True, exist_ok=True)
+    (project.flows_dir / "other.md").write_text(OTHER_FLOW, encoding="utf-8")
+    task = "---\nname: satz_bewerten\ninput_variables: [text]\n---\nBewerte {{ text }}\n"
+    answer = f"````markdown\n{OTHER_FLOW}````\n\n```markdown\n{task}```\n"
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
+    assert "also used by" not in data["report"] and "replaces tasks/satz_bewerten.md" in data["report"]

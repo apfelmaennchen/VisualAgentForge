@@ -303,8 +303,12 @@ If the flow needs a new task, give the task file in a block of its own
 after the flow (see the task authoring skill), and a new agent in a block
 after that (see the agent authoring skill). To change an agent or task
 the flow already uses (an option such as `think: false`, its prompt, its
-fields), give its complete file under the same name: it replaces the
-project's file. An agent's options are never fields of a step. The chat offers each file to
+fields), give its complete file: under the same name if only this flow
+uses it (it replaces the project's file); if another flow uses it too,
+as a copy named `<name>_v2` (the next number free) that this flow uses,
+so the other flow stays as it is: rather two files than a broken flow,
+the person merges them later. An agent's options are never fields of a
+step. The chat offers each file to
 its editor; nothing is saved until the user clicks Save, and
 the editor's check shows what is still wrong. Explain the flow in two or
 three sentences outside the blocks: what it asks for, where it waits for

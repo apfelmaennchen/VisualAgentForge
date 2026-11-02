@@ -41,7 +41,9 @@ Newest first. Details are in the pages above and in the git log.
   agents/source_rater.md"), and **Take over all** saves over it (git keeps
   the old version). Before, a file of an existing name was an error, so
   "give source_rater think: false" could not be done (the builder put it
-  on the step instead). VAF's own agents and tasks stay out of reach.
+  on the step instead). A file another flow uses too is not changed: the
+  change goes into a copy (`rate_source_v2`) that this flow uses; merging
+  is yours, after comparing. VAF's own agents and tasks stay out of reach.
 - Flows: a field no step has is an error (it was ignored). *Build a flow*,
   asked for `think: false` on the source rater, wrote it on the agent step;
   the check found nothing and the step changed nothing. Now the check says

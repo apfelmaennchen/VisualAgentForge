@@ -241,7 +241,13 @@ flow uses (step `blocks`); to change one (an agent's `think: false`, a
 task's prompt or fields) it answers with the complete file under the same
 name. The check names each such file with a warning ("replaces
 agents/source_rater.md when it is taken over"), and **Take over all**
-saves over it: git keeps the old version. The agents and tasks built into
+saves over it: git keeps the old version. A file **another flow uses
+too** is not changed: the change goes into a copy, `rate_source_v2` (the
+next number free), which this flow uses, so the other flow runs as
+before. The building blocks say for each file which flows use it; a
+draft that changes a shared file anyway is an error naming the copy.
+Rather two files than a broken flow: you merge them later, after
+comparing them, if you want. The agents and tasks built into
 VAF (`vaf_builder`, `vaf_draft_flow`, …) are not a flow's to change: a
 draft's file with such a name is an error.
 

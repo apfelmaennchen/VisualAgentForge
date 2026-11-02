@@ -1077,11 +1077,15 @@ def _agent_problems(agent: Any) -> list[FlowProblem]:
 _NAME_LINE = re.compile(r"^name:[ \t]*[\"']?([^\"'\n#]*?)[\"']?[ \t]*$", re.MULTILINE)
 
 
-def replaced_files(project: ProjectContext, task_files: list[str], agent_files: list[str]) -> list[FlowProblem]:
-    """Files of a draft named like files the project has: they replace them
-    when the draft is taken over (a warning, so the person sees it; git
-    keeps the old one). Built into VAF is different: the builder's own
-    agents and tasks are not a flow's to change."""
+def replaced_files(project: ProjectContext, task_files: list[str], agent_files: list[str],
+                   flow_text: str = "") -> list[FlowProblem]:
+    """Files of a draft named like files the project has. Used by this flow
+    only: they replace them when the draft is taken over (a warning, so the
+    person sees it; git keeps the old one). Used by another flow too: an
+    error, the change goes into a copy of its own (name_v2); merging the
+    two is the person's call after comparing, not a model's. Built into VAF:
+    not a flow's to change."""
+    own = _own_flow_ids(project, flow_text)
     problems = []
     for kind, texts, builtin, find in (
             ("task", task_files, task_loader.is_builtin,
@@ -1098,13 +1102,57 @@ def replaced_files(project: ProjectContext, task_files: list[str], agent_files: 
                             f"change it. Use it as it is (leave its file out), or give the new {kind} another name."))
                 continue
             path = next((p for p in (_found(lambda n=n: find(n)) for n in names) if p is not None), None)
-            if path is not None:
-                where = path.relative_to(Path(project.path)).as_posix() if path.is_relative_to(Path(project.path)) else path.name
+            if path is None:
+                continue
+            where = path.relative_to(Path(project.path)).as_posix() if path.is_relative_to(Path(project.path)) else path.name
+            others = [flow for flow in users_of(project, kind, path.stem) if flow not in own]
+            if others:
+                copy = next_version(path.stem, lambda n: _found(lambda: find(n)) is not None)
+                problems.append(FlowProblem(
+                    severity="error", field=f"{kind} file",
+                    message=f"{where} is also used by flow {', '.join(repr(f) for f in others)}: changing it would "
+                            f"change that flow too. Give the changed {kind} a name of its own, '{copy}' (its file's "
+                            f"name: {copy}), and use that in this flow; the person merges them later if they want."))
+            else:
                 problems.append(FlowProblem(
                     severity="warning", field=f"{kind} file",
                     message=f"The draft's {kind} file replaces {where} when it is taken over (Take over all "
                             f"saves over it; git keeps the old one)."))
     return problems
+
+
+def users_of(project: ProjectContext, kind: str, name: str) -> list[str]:
+    """The project's flows whose steps (nested ones too) name this agent or
+    task; Build a flow's own are VAF's and not counted."""
+    field_name = "agent_id" if kind == "agent" else "task_id"
+    found = []
+
+    def uses(steps: list[FlowStep] | None) -> bool:
+        return any(getattr(step, field_name) == name or uses(step.steps) or uses(step.then_steps)
+                   or uses(step.else_steps) for step in steps or [])
+
+    for info in FlowLoaderService().list_flow_infos(Path(project.path)):
+        if not info.builtin and uses(info.config.steps):
+            found.append(info.id)
+    return found
+
+
+def next_version(name: str, taken: Any) -> str:
+    """rate_source -> rate_source_v2 (the first one free); rate_source_v2 -> _v3."""
+    match = re.fullmatch(r"(.+)_v(\d+)", name)
+    base, number = (match.group(1), int(match.group(2)) + 1) if match else (name, 2)
+    while taken(f"{base}_v{number}"):
+        number += 1
+    return f"{base}_v{number}"
+
+
+def _own_flow_ids(project: ProjectContext, flow_text: str) -> set[str]:
+    """The flow a draft changes: the project's flow of the draft's name."""
+    name = _name_in(flow_text or "")
+    if not name:
+        return set()
+    return {info.id for info in FlowLoaderService().list_flow_infos(Path(project.path))
+            if info.config.name == name or info.id == definition_slug(name)}
 
 
 def _found(find: Any) -> Path | None:
