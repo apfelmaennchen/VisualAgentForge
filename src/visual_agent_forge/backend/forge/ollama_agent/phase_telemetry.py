@@ -130,7 +130,7 @@ class AgentTurnTelemetry(BaseModel):
     @computed_field
     @property
     def current_context_tokens(self) -> int:
-        """Echter Füllstand des Kontextfensters im aktuellsten/letzten LLM-Call."""
+        """How full the context is in the newest model call (prompt and answer)."""
         if not self.phases:
             return 0
         for p in reversed(self.phases):

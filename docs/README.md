@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- Chat telemetry: the context bar shows the fullest model call of the
+  turn, as the flow steps do. It added up all calls, and every tool round
+  sends the whole conversation again: "what is today's date?" showed 29 %
+  where the context held about 15 %, Rufus on *Build a flow* (four calls)
+  82 %. A line says how many calls the turn made.
 - README: n8n and Dify in the comparison, and an example of what sets VAF
   apart: a dossier from local documents (chat with documents, NotebookLM
   style apps, PaperQA2 and GraphRAG, building it yourself, and the
@@ -44,7 +49,8 @@ Newest first. Details are in the pages above and in the git log.
 - `load_skill_resource` reads long Markdown files by section: over about
   4,000 tokens it gives the outline (headings with their size), `section`
   loads one. Rufus asked "what is Build a flow?" loaded the whole page on
-  flows (16,000 tokens) and overflowed his 32k context. The docs have
+  flows (16,000 tokens) for an answer from 600 of them (52 s of prefill
+  on gemma4:12b; the 106 % the chat showed was a sum, see 2026-11-02). The docs have
   headings where they lacked them (*Writing flows with the assistant* with
   one per way, one per day under *Recent changes*); a test keeps every
   section under one read. The help's page map names *Build a flow*.

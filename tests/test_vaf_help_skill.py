@@ -113,8 +113,8 @@ def test_rufus_searches_the_knowledge_base_but_delegates_reading():
 def test_every_section_fits_one_read():
     """A local model reads a long page by its outline, then one section: a
     section whose own text (before its first sub-heading) is longer than
-    one read cannot be read at all. Rufus overflowed a 32k context with the
-    whole page on flows."""
+    one read cannot be read at all. Rufus loaded the whole page on flows
+    (16,000 tokens) to answer from 600 of them."""
     too_long = []
     for page in sorted(DOCS.rglob("*.md")):
         lines = page.read_text(encoding="utf-8").splitlines()

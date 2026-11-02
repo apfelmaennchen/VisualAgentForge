@@ -1925,18 +1925,30 @@ the four papers indexed in a knowledge folder.
       then `section: Build a flow`: as meant, 45 s (96 s). The answer is
       right now (built-in flow, building blocks, check, two corrections,
       the design checklist; not mixed up with `vaf_builder`). Context
-      83.5 % (106.4 %): Rufus' prompt, skills and tools are about 5,000
-      tokens, this turn about 3,500; the rest is most likely the turn
-      before, the overflowing one, whose whole page stays in full as the
-      newest turn's tool result. The outline's `section='<a heading
+      83.5 % (106.4 %); 81.8 % again in an emptied session, gemma4:31b
+      82.8 %, gemma3:26b 59.2 % with one call less (and a vague answer).
+      Not the turn before, as first thought: the chat's bar added up the
+      prompts of all model calls (four here), and each tool round sends
+      the whole conversation again; "what is today's date?" showed 29.1 %.
+      Fixed in section 52. So the 106.4 % of the first run was a sum
+      too: no call overflowed, its fullest was about 22,000 tokens. The outline's `section='<a heading
       below>'` showed as `section=''` in the chat (read as an HTML tag);
       now written without angle brackets.
-- [ ] The same question once more: the turn before now carries an outline
-      and a section, so the context should be near half.
 - [ ] "Was ist neu?": the outline of `README.md`, then *Recent changes*
       as its outline of days, then the newest day.
 - [ ] A question two sections answer (e.g. a trigger that starts a flow
       with a review step): does he load both, or stop at the first?
+
+## 52. Context bar in the chat: the fullest call (2026-11-02; not tested yet)
+
+- [ ] Rufus, a new conversation: "Wie lautet das heutige Datum?" The bar
+      shows about half of the 29 % before; the line "The fullest of 2 model
+      calls" under it; the prefill tokens as before (both calls).
+- [ ] Rufus on *Build a flow* again (four calls): the bar near the size of
+      the last call (prompt about 5,000 tokens plus profile, outline and
+      section), not 82 %.
+- [ ] A turn without a tool: one call, no such line, the same value as
+      before.
 
 ## Worth writing down while testing
 

@@ -57,7 +57,11 @@ measured, 6,774 estimated). The tool picker shows each tool's estimate
 (≈ tok). All of it is prefilled again in every new chat and fills the
 context before any tool result: fewer tools, faster first answers. What
 the turn adds (tool results, thinking) usually costs more: the telemetry
-under an answer shows the whole.
+under an answer shows the whole. Its context bar is the fullest single
+model call of the turn: every tool round is a new call that sends the
+whole conversation again, so the prefill tokens under it count the same
+prompt once per round (a question with three tool calls: four calls),
+while the context holds it once.
 
 What the smaller two lack, they hand to the specialized agents through
 the `delegate_*` skills (mail, documents, images, knowledge base, long
