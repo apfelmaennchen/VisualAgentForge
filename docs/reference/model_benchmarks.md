@@ -23,12 +23,14 @@ stand-in's numbers).
 | `gemma4:12b` | 42.9–49.2 / 47.6–57.8 s | 41–46 tok/s | 700–1,560 tok/s | ✔ | ✔ | ~8 GB |
 | `bvassie/gemma4:12b-it-qat-mtp` | 38.4–44.1 / 44.2–47.3 s | 45–51 tok/s | 780–2,160 tok/s | ✔ | ✔ | ~8 GB |
 | `gemma4:12b-it-qat` | 57.6 / 72.1 s | 23 tok/s | 810–1,170 tok/s | ✔ | ✔ | 8.7 GB |
+| `llama3.2:3b` | 15.2 / 8.7 s | 63–72 tok/s | 2,000–3,100 tok/s | ✔ | ✘ | 6.4 GB |
 | `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
 | `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
 | `qwen3.8:27b` | 107.9 / 80.8 s | 23–24 tok/s | 350–540 tok/s | ✔ | ✔ | 17.4 GB |
 | `gemma4:31b` | 111.3 / 106.2 s | 19–20 tok/s | 270–400 tok/s | ✔ | ✔ | ~19 GB |
 | `deepseek-r1:32b` | 51.4 / 56.6 s | 11 tok/s | – | ✘ none | – | 28.8 GB |
 | `qwen2.5-coder:32b` | 40.4 / 8.0 s | 10.5 tok/s | – | ✘ none | – | 28.8 GB |
+| `llama3.3:70b` | did not start: not enough GPU memory with num_ctx 32,768 | | | | | ~43 GB weights |
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
@@ -69,8 +71,14 @@ read again, so it is a comparison, not a pace.
   10–20 minutes, though its drafts were the most reliable
   ([Build a flow with small models](../plans/builder_journey.md)).
 - **Finding the data is not reasoning on it.** Every model with working
-  tools looked up all four cities; `qwen3.5:9b` and `mistral-nemo` then
-  named the wrong city as the warmest.
+  tools looked up all four cities; `qwen3.5:9b`, `mistral-nemo` and
+  `llama3.2:3b` then named the wrong city as the warmest. The 3B model is
+  by far the fastest (9–15 s) and fine for a lookup, not for a comparison.
+- **The memory a model needs is its weights plus the context's cache.**
+  `llama3.3:70b` (about 43 GB at Q4_K_M) did not start with a 32k context
+  on 64 GB of shared memory: "radv/amdgpu: Not enough memory". The bench
+  now says what to try (`--num-ctx 8192`, a smaller quantization, a larger
+  GPU share of the memory).
 
 ### For VAF on this machine
 

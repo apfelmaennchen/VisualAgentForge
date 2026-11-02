@@ -520,6 +520,14 @@ def notes_section(bench: Bench) -> list[str]:
     found in them, so a reader does not have to."""
     notes = []
     for result in bench.results:
+        if result.error and re.search(r"memory|out of memory|OOM", result.error, re.IGNORECASE):
+            ctx = result.options.get("num_ctx")
+            notes.append(
+                f"- {result.model}: did not fit into the memory the GPU may use"
+                + (f" with num_ctx {ctx:,}" if isinstance(ctx, int) else "")
+                + ": the weights plus the context's cache. Try `--num-ctx 8192`, a smaller quantization, or "
+                "(shared memory, e.g. an AMD APU) a larger share of the memory for the GPU (BIOS, or the "
+                "kernel's GTT limit).")
         first = next((p.rounds[0][0] for p in result.prompts if p.rounds), 0)
         tools_left_out = bool(result.expected_prompt and first and first < result.expected_prompt)
         no_calls = bool(result.prompts) and all(

@@ -2157,6 +2157,14 @@ question as in section 50.
       third note shows the start of such an answer.
 - [ ] `vaf bench qwen2.5-coder:32b` again: the note shows what it wrote
       (a tool call as text?).
+- [x] `vaf bench llama3.3:70b llama3.2:3b` (2026-11-02): the 70B did not
+      start ("radv/amdgpu: Not enough memory for command submission" with
+      num_ctx 32,768 on 64 GB shared memory; now a note with what to
+      try). llama3.2:3b: 15.2/8.7 s, 63–72 tokens/s, both cities, the
+      warmest wrong; its second call of prompt 2 was smaller than the
+      first (9,186 after 10,287 tokens): its template puts the tools into
+      the last user message.
+- [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
 ## Worth writing down while testing

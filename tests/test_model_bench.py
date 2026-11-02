@@ -286,3 +286,13 @@ def test_a_model_that_writes_its_tool_call_as_text_is_named():
     notes = "\n".join(model_bench.notes_section(model_bench.Bench("t", "v", "s", "", [result])))
     assert "- qwen2.5-coder:32b: no tool call in any prompt, though the tools were in its prompt. It wrote the call as text" in notes
     assert '"name": "get_weather_forecast"' in notes
+
+
+def test_a_model_too_big_for_the_gpu_gets_advice():
+    """llama3.3:70b on 64 GB shared memory: radv/amdgpu: Not enough memory."""
+    result = model_bench.ModelResult(model="llama3.3:70b", options={"num_ctx": 32768},
+                                     error="llama-server process has terminated: radv/amdgpu: Not enough memory "
+                                           "for command submission.")
+    notes = "\n".join(model_bench.notes_section(model_bench.Bench("t", "v", "s", "", [result])))
+    assert "- llama3.3:70b: did not fit into the memory the GPU may use with num_ctx 32,768" in notes
+    assert "--num-ctx 8192" in notes
