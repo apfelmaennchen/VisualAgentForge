@@ -152,6 +152,9 @@ class ModelResult:
     info: ModelInfo = field(default_factory=ModelInfo)
     prompts: list[PromptResult] = field(default_factory=list)
     error: str | None = None
+    # The least the first call's prompt holds if the model gets the agent's
+    # system prompt and tool descriptions (a text-length estimate, halved)
+    expected_prompt: int = 0
 
 
 @dataclass
@@ -368,7 +371,9 @@ async def bench_model(project: ProjectContext, agent: str, model: str, index: in
     result = ModelResult(model=model, agent=agent, info=show(client, model))
     path = write_agent(project, agent, model, options, thinking_history)
     result.options = agent_options(project)
-    result.thinking_history = agent_loader.load_from_file(path).include_thinking_history
+    config = agent_loader.load_from_file(path)
+    result.thinking_history = config.include_thinking_history
+    result.expected_prompt = _expected_prompt(project, config)
     if cold and not is_cloud_model(model):
         unload(client, model)
     session_id = f"bench-{index}"
@@ -394,6 +399,18 @@ async def bench_model(project: ProjectContext, agent: str, model: str, index: in
     if cold and not is_cloud_model(model):
         unload(client, model)  # its memory free for the next model's cold start
     return result
+
+
+def _expected_prompt(project: ProjectContext, config: Any) -> int:
+    """About half the tokens the agent's system prompt and tool descriptions
+    make by text length: a first prompt below it did not get them."""
+    from visual_agent_forge.backend.services import agent_context
+
+    try:
+        _, system, schemas = agent_context.prompt_parts(project, config)
+    except Exception:
+        return 0
+    return (len(system) + sum(len(json.dumps(schema)) for schema in schemas)) // 8
 
 
 def _places_of_session(project: ProjectContext, session_id: str) -> list[str]:
@@ -494,8 +511,46 @@ def markdown(bench: Bench) -> str:
         who = f"{result.model} as {result.agent}" if len(agents) > 1 else result.model
         lines.append(f"- {who}: " + ("; ".join(parts) or "no details from Ollama"))
     lines += rounds_section(bench)
+    lines += notes_section(bench)
     return "\n".join(lines) + "\n"
 
+
+def notes_section(bench: Bench) -> list[str]:
+    """What the numbers mean when a model works differently from the rest:
+    found in them, so a reader does not have to."""
+    notes = []
+    for result in bench.results:
+        first = next((p.rounds[0][0] for p in result.prompts if p.rounds), 0)
+        if result.expected_prompt and first and first < result.expected_prompt:
+            notes.append(
+                f"- {result.model}: its first prompt had {first:,} tokens, where the agent's system prompt and "
+                f"tools alone make at least about {result.expected_prompt:,}: its chat template leaves the tools "
+                "(and part of the system prompt) out, so it cannot call tools as an agent, whatever `ollama "
+                "show` says.")
+        uncached = [n for p in result.prompts for n in uncached_calls(p.rounds)]
+        if uncached:
+            notes.append(
+                f"- {result.model}: {len(uncached)} call(s) read the whole prompt again although it had only "
+                f"grown (e.g. +{uncached[0][0]:,} tokens in {uncached[0][1]:.1f} s): Ollama did not take its "
+                "start from the cache, so every tool round costs a full prefill (often the chat template puts "
+                "something before the last message that changes every round).")
+    return ["", "Notes:", "", *notes] if notes else []
+
+
+def uncached_calls(rounds: list[tuple[int, float, int]]) -> list[tuple[int, float]]:
+    """(tokens added, seconds) of the later calls of a turn that took about
+    as long as reading their whole prompt at the first call's pace: with the
+    cache only the added part is read. The pace comes from the first call,
+    which reads (nearly) all; a later call's seconds are no pace when it
+    was served from the cache."""
+    if len(rounds) < 2 or rounds[0][0] <= 0 or rounds[0][1] <= 0:
+        return []
+    pace = rounds[0][0] / rounds[0][1]
+    found = []
+    for (tokens, _, _), (next_tokens, next_seconds, _) in zip(rounds, rounds[1:]):
+        if next_tokens > tokens and next_seconds > 1.0 and next_seconds >= 0.8 * next_tokens / pace:
+            found.append((next_tokens - tokens, next_seconds))
+    return found
 
 def _too_small(info: ModelInfo) -> bool:
     """Less memory than its weights could take at 4 bits: Ollama reported a

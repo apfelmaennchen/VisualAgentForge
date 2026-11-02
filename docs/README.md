@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- `vaf bench` notes two things by itself: a model whose chat template
+  leaves the tools out (deepseek-r1:32b got 1,225 prompt tokens where the
+  tools alone make more, and never called one) and calls that read the
+  whole prompt again instead of taking its start from the cache
+  (mistral-nemo). New page [model benchmarks](reference/model_benchmarks.md):
+  nine models on a Ryzen AI Max 385, and what the numbers show.
 - *Collect sources*: the rater counts a source on one part of a topic of
   several parts as useful and names the part ("Berufung, Job Crafting und
   Arbeitswerte": a paper on work values alone was turned down).

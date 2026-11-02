@@ -245,3 +245,32 @@ def test_thinking_history_can_be_switched_on_for_models_that_want_it(monkeypatch
     assert "thinking of earlier turns kept" in capsys.readouterr().out
     second_prompt = next(m for m in seen if any("Berlin" in str(x.get("content")) for x in m if x["role"] == "user"))
     assert any(x.get("tool_calls") and len(x["tool_calls"]) == 2 for x in second_prompt)  # turn 1's round, whole
+
+
+def test_notes_name_a_model_without_tools_and_one_without_cache():
+    """deepseek-r1:32b got 1,225 tokens where the tools alone make more:
+    its template drops them. mistral-nemo read 5,682 tokens again for 75
+    new ones. gemma4 and qwen took the start from the cache."""
+    def result(model, rounds, expected=5_000):
+        return model_bench.ModelResult(model=model, expected_prompt=expected,
+                                       prompts=[model_bench.PromptResult(prompt=1, rounds=rounds)])
+
+    bench = model_bench.Bench(started="t", ollama_version="v", system="s", note="", results=[
+        result("deepseek-r1:32b", [(1_225, 5.7, 419)]),
+        result("mistral-nemo", [(5_607, 10.6, 48), (5_682, 11.1, 829)]),
+        result("gemma4:12b", [(5_850, 11.2, 150), (8_759, 6.3, 41), (11_594, 6.8, 596)]),
+        result("qwen3.5:9b", [(6_271, 7.5, 157), (11_974, 7.8, 688)]),
+    ])
+    notes = "\n".join(model_bench.notes_section(bench))
+    assert "- deepseek-r1:32b: its first prompt had 1,225 tokens, where the agent's system prompt and tools" in notes
+    assert "- mistral-nemo: 1 call(s) read the whole prompt again although it had only grown (e.g. +75 tokens in 11.1 s)" in notes
+    assert "gemma4" not in notes and "qwen" not in notes
+
+
+def test_the_expected_prompt_comes_from_the_agents_files(tmp_path):
+    from visual_agent_forge.backend.core import agent_loader
+
+    project = model_bench.make_project(tmp_path)
+    path = model_bench.write_agent(project, model_bench.DEFAULT_AGENT, "m", {})
+    expected = model_bench._expected_prompt(project, agent_loader.load_from_file(path))
+    assert 1_500 < expected < 5_850  # below what gemma4 got for vaf_default (5,850)

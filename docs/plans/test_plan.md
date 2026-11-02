@@ -2123,24 +2123,34 @@ question as in section 50.
       `gemma4:26b` is the better and the faster choice.
 - [x] `vaf bench qwen3.8:27b deepseek-r1:32b`, same machine. qwen3.8:27b
       (dense, 17.4 GB): right both times, but 108/81 s: prefill 350–540
-      tokens/s, generation 23–24, and no call took its start from the
-      cache (6,271 tokens in 26.3 s, then 11,929 in 26.0 s: the whole
-      prompt again each tool round; gemma4 reuses it). Likely its hybrid
-      architecture (qwen35); it explains why builds with qwen take 10–20
-      minutes. deepseek-r1:32b: 0/2, no tool call at all; its prompt had
+      tokens/s, generation 23–24 (6,271 tokens in 26.3 s, then 11,929
+      in 26.0 s: first read as "no cache", but whole it would have taken
+      about 50 s; it reads about 220 new tokens per second, a slow dense
+      model, the cache works). It explains why builds with qwen take
+      10–20 minutes. deepseek-r1:32b: 0/2, no tool call at all; its prompt had
       1,225 tokens where the others had 5,850: its chat template leaves
       the tools (and most of the system prompt) out, so as an agent it
       cannot work; 11 tokens/s besides.
 - [x] `vaf bench qwen3.5:9b mistral-nemo:12b-instruct-2407-q5_K_M`, same
       machine. qwen3.5:9b: 42/45 s, generation 32–33 tokens/s, both cities
       looked up, but the warmest city wrong (the last line did not name
-      Munich alone); again no cache between calls (6,271 tokens in 7.5 s,
-      11,974 in 7.8 s), like qwen3.8: the qwen35 architecture. mistral-nemo
+      Munich alone); the cache works (11,974 tokens in 7.8 s after 6,271
+      in 7.5 s: only the new part read). mistral-nemo
       (Q5_K_M, 14.3 GB): 64/75 s, 21–23 tokens/s, warmest city wrong too;
       no cache either, though its second call grew by only 75 tokens
       (11.1 s): its template puts the tools before the last message, so
       the prompt's start changes every round. Neither beats gemma4.
 
+
+## 60. Bench notes: tools left out, no cache (2026-11-02; not tested yet)
+
+- [ ] `vaf bench deepseek-r1:32b gemma4:12b`: under the report *Notes*
+      with deepseek-r1's first prompt against the least the agent's
+      prompt and tools make; none for gemma4.
+- [ ] `vaf bench mistral-nemo:12b-instruct-2407-q5_K_M`: a note on calls
+      that read the whole prompt again; none for gemma4, qwen3.5:9b or
+      qwen3.8:27b.
+- [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
 ## Worth writing down while testing
 

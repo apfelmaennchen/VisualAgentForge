@@ -1,0 +1,74 @@
+# Which models work: measured
+
+**What local models really do as VAF agents, measured with `vaf bench`
+on real hardware: speed, tool calls, the right answer, and why a model
+is fast or slow.** Much is written about models; this page keeps what
+we measured. Add your own runs: the command, the hardware, the table.
+
+How the bench works (two prompts as a chat would send them, a weather
+stand-in, the agent's tools and options): [the vaf command](cli.md#measuring-models).
+
+## Ryzen AI Max 385, 64 GB, Vulkan (2026-11-02)
+
+Linux, Ollama 0.40.11, agent `vaf_default` (`num_ctx` 32768,
+`num_gpu` 99, `draft_num_predict` 4). Prompt 1 after unloading the model
+(cold), prompt 2 in the same session. *Cities*: all four looked up;
+*warmest*: the last line names the warmest city (known from the
+stand-in's numbers).
+
+| Model | Total cold / warm | Writing | Reading (prefill) | Cities | Warmest | Memory |
+|---|---|---|---|---|---|---|
+| `gemma4:26b` | 34.2 / 30.6 s | 53–60 tok/s | 1,400–2,000 tok/s | ✔ | ✔ | ~19 GB |
+| `bvassie/gemma4:26b-a4b-it-qat-mtp` | 31.2 / 22.5 s | 57–65 tok/s | 1,500–2,750 tok/s | ✔ | ✔ | ~19 GB |
+| `gemma4:12b` | 42.9–49.2 / 47.6–57.8 s | 41–46 tok/s | 700–1,560 tok/s | ✔ | ✔ | ~8 GB |
+| `bvassie/gemma4:12b-it-qat-mtp` | 38.4–44.1 / 44.2–47.3 s | 45–51 tok/s | 780–2,160 tok/s | ✔ | ✔ | ~8 GB |
+| `gemma4:12b-it-qat` | 57.6 / 72.1 s | 23 tok/s | 810–1,170 tok/s | ✔ | ✔ | 8.7 GB |
+| `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
+| `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
+| `qwen3.8:27b` | 107.9 / 80.8 s | 23–24 tok/s | 350–540 tok/s | ✔ | ✔ | 17.4 GB |
+| `deepseek-r1:32b` | 51.4 / 56.6 s | 11 tok/s | – | ✘ none | – | 28.8 GB |
+
+Ranges where a model ran twice. *Reading* is the reported prompt tokens
+over the prefill seconds: with the cache it counts tokens that were not
+read again, so it is a comparison, not a pace.
+
+### What it shows
+
+- **Multi-token prediction (MTP) doubles the writing.** A small draft
+  head guesses several tokens, the model checks them at once; the answers
+  stay the same. Ollama's own `gemma4:12b` and `gemma4:26b` have one now;
+  `gemma4:12b-it-qat` has none and writes half as fast (23 against 41–46
+  tokens/s). Pull Ollama's tags again after an Ollama update.
+- **A mixture of experts is faster than a dense model of half its size.**
+  `gemma4:26b` works with 4B of its 25B parameters per token and beat
+  `gemma4:12b` (all 12B work) in every row; it needs the memory for all
+  of them (~19 GB).
+- **Q4_0 (QAT) against Q4_K_M** makes a few percent: the community MTP
+  builds on Google's quantization-aware weights write a little faster
+  than Ollama's tags with the same draft head. Not worth a community
+  model you cannot pull again (`ollama cp` keeps one under your own name).
+- **A model that cannot see the tools.** `deepseek-r1:32b` lists *tools*
+  in `ollama show`, but its first prompt had 1,225 tokens where the
+  agent's system prompt and tools make 5,850: its chat template leaves
+  them out. It never called a tool. The bench notes this by itself now.
+- **The cache decides what a tool round costs.** Each tool round sends
+  the whole conversation again; Ollama reads only the new part when the
+  start is unchanged. gemma4 and qwen use it; `mistral-nemo` read 12,146
+  tokens again for 17 new ones (its template puts the tools before the
+  last message, so the start changes every round). The bench notes such
+  calls now.
+- **Big and dense is slow to read.** `qwen3.8:27b` reads about 220 new
+  tokens per second, `gemma4:26b` about 850: a flow build with qwen takes
+  10–20 minutes, though its drafts were the most reliable
+  ([Build a flow with small models](../plans/builder_journey.md)).
+- **Finding the data is not reasoning on it.** Every model with working
+  tools looked up all four cities; `qwen3.5:9b` and `mistral-nemo` then
+  named the wrong city as the warmest.
+
+### For VAF on this machine
+
+| Role | Model |
+|---|---|
+| Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default |
+| Drafting flows (*Build a flow*) | `qwen3.8:27b` for the most reliable drafts, `gemma4:26b` for speed |
+| Not as agents | `deepseek-r1:32b` (no tools in its template) |

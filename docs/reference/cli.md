@@ -207,6 +207,13 @@ so the *Prefill* column's tokens can add up to more than the context; the
 seconds tell whether the cache served the call (a call that only added a
 tool result to the last one should take a fraction of a second).
 
+**Notes** under it say what the numbers mean when a model differs: a
+first prompt smaller than the agent's system prompt and tools make (its
+chat template leaves the tools out: it cannot call them, whatever `ollama
+show` says), and calls that read their whole prompt again although it had
+only grown (no cache: every tool round costs a full prefill). What we
+measured so far, with what it shows: [model benchmarks](model_benchmarks.md).
+
 The report is saved as Markdown and JSON in `~/VisualAgentForge/bench/`;
 the Markdown is ready to paste into an issue. Cloud models (`…-cloud`) run
 too (only their total time is known). Measure with the options you will
