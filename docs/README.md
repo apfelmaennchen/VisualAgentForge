@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- *Collect sources*: the rater counts a source on one part of a topic of
+  several parts as useful and names the part ("Berufung, Job Crafting und
+  Arbeitswerte": a paper on work values alone was turned down).
 - Models: the docs recommend Ollama's own tags again (`gemma4:12b`, with
   about 19 GB to spare `gemma4:26b`). The community builds with
   multi-token prediction (`bvassie/…-mtp`) can no longer be pulled, and

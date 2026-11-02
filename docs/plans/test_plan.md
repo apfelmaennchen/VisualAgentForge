@@ -2046,6 +2046,10 @@ question as in section 50.
       ("How to Say 'Calling' for an Interview", a video chat site): what
       DuckDuckGo gives for these words. The tool table's times were an
       hour early (fixed).
+- [ ] The run of 2026-11-02 again after the rater's new line (a topic of
+      several parts): the paper on work values among nurses rated
+      useful, its reason naming *Arbeitswerte*; the hospital, the legal
+      *Berufung* and the video chat site still not.
 - [ ] The same with three specific queries ("calling career job open
       access full text", …): more articles and papers, fewer blogs?
 - [x] *Build a flow* asked for the same two changes on the builder's own
