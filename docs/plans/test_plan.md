@@ -2223,6 +2223,13 @@ question as in section 50.
       are differences of scope, one sentence contradicts the one before.
       Five good open questions. gemma4:26b stays ahead in the same time.
 - [ ] gpt-oss:20b with `think: "medium"`: between the two?
+- [x] `vaf bench granite4.2:8b`, with and without `think=false`
+      (2026-11-02): 71.7/78.0 s thinking, 45.9/34.2 s without; right
+      both times; 27–31 tokens/s, 11.4 GB. Without thinking as fast as
+      gemma4:12b (fewer tokens, slower writing). The cache note on
+      prompt 2 came from a version before the fix (its first call came
+      from the cache: 11,335 tokens in 0.2 s); with the model's cold pace
+      it is not raised.
 
 ## Worth writing down while testing
 

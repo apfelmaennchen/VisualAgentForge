@@ -28,6 +28,8 @@ stand-in's numbers).
 | `bvassie/gemma4:12b-it-qat-mtp` | 38.4–44.1 / 44.2–47.3 s | 45–51 tok/s | 780–2,160 tok/s | ✔ | ✔ | ~8 GB |
 | `gemma4:12b-it-qat` | 57.6 / 72.1 s | 23 tok/s | 810–1,170 tok/s | ✔ | ✔ | 8.7 GB |
 | `llama3.2:3b` | 15.2 / 8.7 s | 63–72 tok/s | 2,000–3,100 tok/s | ✔ | ✘ | 6.4 GB |
+| `granite4.2:8b`, `think=false` | 45.9 / 34.2 s | 27–30 tok/s | 1,370–3,500 tok/s | ✔ | ✔ | 11.4 GB |
+| `granite4.2:8b` | 71.7 / 78.0 s | 27–31 tok/s | 1,350–3,170 tok/s | ✔ | ✔ | 11.4 GB |
 | `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
 | `mistral-small3.2:24b` | 449.9 / 173.8 s | 13–14 tok/s | 280–1,050 tok/s | ✔ | ✔ | 20.0 GB |
 | `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
@@ -61,6 +63,11 @@ read again, so it is a comparison, not a pace.
   3B active): the fastest writer measured (62–64 tokens/s), right both
   times, three times as fast as the dense `qwen3.8:27b`. If it drafts as
   well as qwen3.8, it is the builder to take (`vaf bench-build`).
+- **`granite4.2:8b` with `think=false` matches `gemma4:12b`:** 46/34 s
+  against 43–49/48–58 s, both right; it writes slower (27–30 against
+  41–46 tokens/s, no draft head) but less (600–760 tokens per answer).
+  With thinking it took 72/78 s. It reads no images; `gpt-oss:20b` is
+  faster still with a little more memory.
 - **`granite4.2:30b` is right, but slow and wordy:** 10 tokens/s, and
   1,800 tokens per final answer (it thinks at length): 4–5 minutes per
   prompt. The bench first called its calls uncached; they were not (it
