@@ -165,7 +165,7 @@ Which model, which options? `vaf bench` answers it for your computer
 rather than ours:
 
 ```console
-$ vaf bench gemma4:12b bvassie/gemma4:12b-it-qat-mtp --note "Ryzen AI Max 385, 64 GB, Vulkan"
+$ vaf bench gemma4:12b gemma4:26b --note "Ryzen AI Max 385, 64 GB, Vulkan"
 $ vaf bench gemma4:12b --agent vaf_slim,vaf_default,vaf_max
 ```
 

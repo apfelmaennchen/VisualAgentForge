@@ -268,15 +268,15 @@ VAF_DEFAULT_VISION_MODEL=gemma4:12b   # the image analyzer (same model: one down
 ```
 
 `gemma4:12b` is the default because it calls tools consistently and also
-reads images, so one download serves all example agents. Faster on the same
-hardware: `bvassie/gemma4:12b-it-qat-mtp` (quantization-aware training and
-multi-token prediction) — pull it and set `VAF_DEFAULT_MODEL` to it (and
-`VAF_DEFAULT_VISION_MODEL` if it should analyze images too). With about
-19 GB to spare, `bvassie/gemma4:26b-a4b-it-qat-mtp` writes better at nearly
-the same speed (a mixture of experts with 4B active parameters, also with
-multi-token prediction). Multi-token prediction does not change the answers;
-it costs about 2 GB more memory. Which one suits your computer:
-`vaf bench gemma4:12b bvassie/gemma4:12b-it-qat-mtp` measures both as
+reads images, so one download serves all example agents. With about
+19 GB to spare, `gemma4:26b` writes better at nearly the same speed (a
+mixture of experts with 4B active parameters): pull it and set
+`VAF_DEFAULT_MODEL` to it (and `VAF_DEFAULT_VISION_MODEL` if it should
+analyze images too). Stay with Ollama's own tags and pull them again after
+an Ollama update: a current Ollama runs them as fast as the community builds
+with multi-token prediction did, and a community upload can disappear (copy
+one you depend on with `ollama cp` under a name of your own). Which one
+suits your computer: `vaf bench gemma4:12b gemma4:26b` measures both as
 agents, with tool calls ([measuring models](reference/cli.md#measuring-models)).
 
 Agents need a model with **tool calling**. Tool results (a spreadsheet, a
