@@ -21,6 +21,7 @@ stand-in's numbers).
 | Model | Total cold / warm | Writing | Reading (prefill) | Cities | Warmest | Memory |
 |---|---|---|---|---|---|---|
 | `gemma4:26b` | 34.2 / 30.6 s | 53–60 tok/s | 1,400–2,000 tok/s | ✔ | ✔ | ~19 GB |
+| `gpt-oss:20b` | 31.0 / 22.1 s | 47–48 tok/s | 2,400–3,350 tok/s | ✔ | ✔ | 13.2 GB |
 | `bvassie/gemma4:26b-a4b-it-qat-mtp` | 31.2 / 22.5 s | 57–65 tok/s | 1,500–2,750 tok/s | ✔ | ✔ | ~19 GB |
 | `gemma4:12b` | 42.9–49.2 / 47.6–57.8 s | 41–46 tok/s | 700–1,560 tok/s | ✔ | ✔ | ~8 GB |
 | `bvassie/gemma4:12b-it-qat-mtp` | 38.4–44.1 / 44.2–47.3 s | 45–51 tok/s | 780–2,160 tok/s | ✔ | ✔ | ~8 GB |
@@ -47,6 +48,12 @@ read again, so it is a comparison, not a pace.
   stay the same. Ollama's own `gemma4:12b` and `gemma4:26b` have one now;
   `gemma4:12b-it-qat` has none and writes half as fast (23 against 41–46
   tokens/s). Pull Ollama's tags again after an Ollama update.
+- **`gpt-oss:20b` keeps up with `gemma4:26b`** (31/22 s against 34/31 s,
+  both right) with 13 GB instead of ~19: also a mixture of experts (about
+  3.6B active), in OpenAI's MXFP4 format, and the cache works (each later
+  call read its new 2,000–2,500 tokens in about 2.5 s). Its template
+  writes the tools more compactly (4,808 prompt tokens against 5,850).
+  It thinks by default; it was measured that way.
 - **A mixture of experts is faster than a dense model of half its size.**
   `gemma4:26b` works with 4B of its 25B parameters per token and beat
   `gemma4:12b` (all 12B work) in every row; it needs the memory for all
@@ -94,7 +101,7 @@ read again, so it is a comparison, not a pace.
 
 | Role | Model |
 |---|---|
-| Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default |
+| Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
 | Drafting flows (*Build a flow*) | `qwen3.8:27b` for the most reliable drafts, `gemma4:26b` for speed |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` (no tool calls) |
 | Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |

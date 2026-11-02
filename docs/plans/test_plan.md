@@ -2173,6 +2173,10 @@ question as in section 50.
       all right: the pace of qwen3.8:27b (same qwen35 architecture; its
       cold 107.9 s wrote twice as many tokens). As a builder: which
       drafts better is for a *Build a flow* run to show.
+- [x] `vaf bench gpt-oss:20b` (2026-11-02): 31.0/22.1 s, 47–48 tokens/s,
+      all right, 13.2 GB: as fast as gemma4:26b with less memory.
+- [ ] gpt-oss:20b as `text_summarizer` and `source_rater` in *Synthesize
+      documents* / *Collect sources*: the same quality as gemma4:26b?
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
