@@ -43,7 +43,8 @@ Newest first. Details are in the pages above and in the git log.
   multi-token prediction (`bvassie/…-mtp`) can no longer be pulled, and
   Ollama's `gemma4:12b` has a draft head now: 41–46 tokens/s writing on a
   Ryzen AI Max 385 like the MTP build (48–51), `gemma4:12b-it-qat` without
-  one 23.
+  one 23. `gemma4:26b` (a mixture of experts, also with a draft head) is
+  faster still: 53–60 tokens/s, the bench in 31 s instead of 50.
 - Run record: the times in the tool call tables were an hour early (CET):
   SQLite gives the log's UTC times back without their zone.
 - *Build a flow* changes the agents and tasks a flow uses: with *Flow to

@@ -269,8 +269,9 @@ VAF_DEFAULT_VISION_MODEL=gemma4:12b   # the image analyzer (same model: one down
 
 `gemma4:12b` is the default because it calls tools consistently and also
 reads images, so one download serves all example agents. With about
-19 GB to spare, `gemma4:26b` writes better at nearly the same speed (a
-mixture of experts with 4B active parameters): pull it and set
+19 GB to spare, `gemma4:26b` writes better and is even faster (a mixture
+of experts: only 4B of its parameters work per token; on a Ryzen AI Max
+385 the bench took about 31 s against 50 s for `gemma4:12b`): pull it and set
 `VAF_DEFAULT_MODEL` to it (and `VAF_DEFAULT_VISION_MODEL` if it should
 analyze images too). Ollama's `gemma4:12b` comes with multi-token
 prediction (a draft head that writes about twice as fast; the answers stay

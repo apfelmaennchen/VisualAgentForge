@@ -2114,6 +2114,13 @@ question as in section 50.
       ps` named about 2 GB for both models with a draft head and 8.7 GB
       for the one without: the bench's "probably a draft head" is right
       (a first run without the QAT tag made it look wrong; reverted).
+- [x] `vaf bench bvassie/gemma4:26b-a4b-it-qat-mtp gemma4:26b`, same
+      machine: generation 57–65 against 53–60 tokens/s, total 31.2/22.5 s
+      against 34.2/30.6 s (cold/warm; the MTP build's second prompt
+      needed less context, 14,400 against 18,090), both right; `ollama
+      ps` about 1.1 and 1.3 GB, so Ollama's 26b has a draft head too.
+      Both faster than any 12B (38–72 s): with about 19 GB to spare,
+      `gemma4:26b` is the better and the faster choice.
 
 ## Worth writing down while testing
 
