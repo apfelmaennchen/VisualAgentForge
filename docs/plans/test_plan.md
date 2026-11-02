@@ -2194,6 +2194,14 @@ question as in section 50.
 - [x] `vaf bench phi4-mini:3.8b` (2026-11-02): 0/2, no tool call: "I will
       use the `bench_weather_forecast` tool …", 39 tokens, done. The note
       now says it named the tool without calling it.
+- [x] `vaf bench nemotron-3-nano:4b gemma4:e2b qwen3.5:4b` (2026-11-02,
+      `think=false` only in the note, not as `--option`): gemma4:e2b
+      17.0/21.4 s, 96–105 tokens/s, all right: the small model that
+      works. qwen3.5:4b 30.6/32.1 s, the warmest city wrong.
+      nemotron-3-nano:4b 1/2 cities in prompt 1 (14 tokens, then done),
+      right in prompt 2.
+- [ ] gemma4:e2b as `text_summarizer` in *Synthesize documents*: good
+      enough for a small computer?
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
