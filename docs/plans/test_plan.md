@@ -1970,10 +1970,18 @@ the four papers indexed in a knowledge folder.
 `vaf examples update` first (the task changed). The same folder and
 question as in section 50.
 
-- [ ] gemma4:12b: the headings of the contradictions and open questions
-      are German; the open questions are about the content (no "X.pdf has
-      nothing on Y"); does it name a difference in definition (calling as
-      "transcendent summons" vs. "meaningful passion") as a contradiction?
+- [x] gemma4:12b (2026-11-02): headings German now (*Widersprüche*,
+      *Offene Fragen*); the open questions are about content (why the
+      fit between self and job is missing, the costs of calling not
+      quantified), none of the "X.pdf has nothing on Y" kind. The
+      contradictions part tries ("no contradiction, but the emphasis
+      differs") without naming the two definitions of calling. Still no
+      numbers, still no classic/modern/neoclassic. The check caught that
+      fpsyg-10-01584 was not cited: what it is for. 23 min instead of 8:
+      the same 35 calls and token counts, but a part of 500 tokens took
+      39 s where it took 3 s before; the slowdown grew over the run, so
+      the machine or Ollama (another model loaded? `ollama ps`), not the
+      flow.
 - [ ] gemma4:26b, the same: better or as good as the run of 2026-11-01?
       Time, tokens, what the check finds.
 
