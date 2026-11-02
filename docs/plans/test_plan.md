@@ -1812,6 +1812,22 @@ true` only after the review. The trial runs `websearch` and
       gemma4:12b (`vaf_flow_reviewer` is an agent of its own, on the
       default model), whichever model drafted. Check the model per round
       in the builder panel before comparing models.
+- [x] qwen3.8:27b again (2026-11-02): 0 errors after one correction (the
+      three inline functions were missing: the check found it), trial ran
+      `websearch` × 2, `scrape_website` × 5 and the scripts for real (4
+      scrapes failed and were collected). Design review 7 × ok. Then run
+      for real with gemma4:12b, six broad queries ("Berufung", "Calling
+      and job", …): 48 candidates, 13 scrapes failed (collected), 32 texts
+      of 2000+ characters rated, 28 useful, all 28 added (indexing
+      started 6 times, the others joined a running update). The rater
+      sorted out the hospital *Bergmannsheil* and the legal *Berufung*
+      (Gabler) rightly; the rest are coaching blogs and church pages,
+      what broad queries find. 29 min, 26 of them rating: the rater
+      (`source_rater`, no `options`) thought 500 to 1,200 tokens per page
+      for four JSON fields, and a *Synthesize documents* run shared the
+      model. Missing: `on_error: collect` on the rating loop (one bad
+      answer after 20 minutes would fail the run), `think: false` on the
+      rater (now in the skills).
 - [ ] Both models again after the fixes: does the trial run the scripts,
       does 26b get to 0 errors in one correction, does the review flag a
       missing `on_error`? Then run the flow on the example inputs: how

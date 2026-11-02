@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- Skills `flow_authoring` and `agent_authoring`: a tool-free agent that
+  judges one item per loop pass gets `think: false`. The source rater
+  *Build a flow* wrote for *Collect sources* thought 500 to 1,200 tokens
+  for four JSON fields, 32 times: most of a 29-minute run.
 - *Pause* takes effect inside loops and sub-flows: the run stops after the
   step running now, not after the whole loop. A loop over four documents
   went on for minutes after *Pause* and slowed a second flow on the same

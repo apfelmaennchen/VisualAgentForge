@@ -157,7 +157,10 @@ steps:
   look something up gets an agent with just those tools. If the project
   has no fitting agent, write one: a short file, `max_tool_turns: 0` and
   no tools for text work, a system prompt of a few lines saying its job
-  (see the agent authoring skill). Its name says the job
+  (see the agent authoring skill), and `options: {num_ctx: default,
+  think: false}` when it judges one item per loop pass (rate, classify,
+  summarize a part): thinking costs more than the answer, many times over
+  in a loop. Its name says the job
   (`mail_classifier`); `vaf_default` (about 30 tools) only for steps that
   need its tools.
 - A task with `output_format: json` and an `output_schema` gives the next
