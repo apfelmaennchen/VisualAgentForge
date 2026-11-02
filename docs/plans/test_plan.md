@@ -1995,6 +1995,20 @@ question as in section 50.
       drop while both run (the 23-minute run of 2026-11-02).
 - [ ] A cloud model: no speed line (it reports no durations).
 
+## 55. Pause inside loops (2026-11-02; not tested yet)
+
+- [ ] *Synthesize documents*, *Pause* while the second document's parts
+      are summarized: the run is *paused* after the running agent call
+      (seconds, not minutes); the cards show the finished parts, the loop
+      card is not running. `ollama ps` / a second flow: the model is free.
+- [ ] *Resume*: it goes on with the next part; the finished parts and
+      documents are not summarized again (count the agent calls in the
+      run record: 35 in all, as without a pause).
+- [ ] A loop with `concurrency: 3`: *Pause* lets the three running
+      iterations finish their step; none is cancelled.
+- [ ] The tooltip of the pause button: "Pause after the step running now
+      (also inside a loop)".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -13,7 +13,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunState
@@ -26,6 +26,10 @@ class FlowRunListener(Protocol):
     async def on_step(self, run: FlowRunState, step: StepRunState) -> None: ...
 
     async def on_run(self, run: FlowRunState) -> None: ...
+
+
+def _never() -> bool:
+    return False
 
 
 @dataclass
@@ -51,6 +55,9 @@ class FlowExecutionContext:
     scope_inputs: dict[str, Any] = field(default_factory=dict)
     # Ids of the flows this scope runs in (sub-flows): the recursion check
     flow_stack: tuple[str, ...] = ()
+    # Asked before every step, nested ones too: a loop of agent calls
+    # stops at its next step, not after the whole loop
+    pause_requested: Callable[[], bool] = _never
 
     def __post_init__(self) -> None:
         if not self.session_id:

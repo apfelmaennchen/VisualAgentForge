@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- *Pause* takes effect inside loops and sub-flows: the run stops after the
+  step running now, not after the whole loop. A loop over four documents
+  went on for minutes after *Pause* and slowed a second flow on the same
+  model; now it stops after the current agent call. Parallel iterations
+  finish their step, nothing is cancelled; *Resume* replays what finished.
 - Run record: each agent call shows its speed, prefill and generation in
   tokens per second (and a model load over half a second). A run of
   *Synthesize documents* took 23 minutes instead of 8 with the same

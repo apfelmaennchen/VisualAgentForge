@@ -816,7 +816,11 @@ mail. The consistency check reports an `output` that names an unknown step.
   its own; a file one pass creates is for the later steps of the same pass
   (render and send in one pass, as *Personal serial letters* does), not for
   a later loop.
-- **Pause / step mode:** pause after the current step, or after every step.
+- **Pause / step mode:** *Pause* stops the run after the step running now,
+  inside a loop or a sub-flow too: a loop of agent calls stops after the
+  current call, iterations running in parallel each finish their step
+  (nothing running is cancelled). *Resume* goes on from there; what
+  finished is not run again. Step mode pauses after every top-level step.
 - **Restart from a step:** earlier results are kept, later steps run again.
 - **What an agent step cost:** its card's header shows the model, the
   seconds and how full the context got (`ctx 22 % of 32,768`, with ⚠ from

@@ -762,7 +762,7 @@ class FlowUI:
             self.btn_pause.props(f"icon={'pause' if running else 'play_circle'}")
             if self.pause_tooltip:
                 self.pause_tooltip.set_text(
-                    "Pause after current step" if running else "Resume run"
+                    "Pause after the step running now (also inside a loop)" if running else "Resume run"
                 )
         if self.btn_stop:
             self.btn_stop.set_enabled(
@@ -1237,7 +1237,7 @@ class FlowUI:
                         "flat round dense color=warning size=md"
                     )
                     with self.btn_pause:
-                        self.pause_tooltip = ui.tooltip("Pause after current step")
+                        self.pause_tooltip = ui.tooltip("Pause after the step running now (also inside a loop)")
                     self.btn_stop = ui.button(icon="stop", on_click=self.cancel_run).props(
                         "flat round dense color=negative size=md"
                     ).tooltip("Cancel run")

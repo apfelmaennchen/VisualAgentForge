@@ -45,6 +45,17 @@ class AwaitingInputError(Exception):
         super().__init__(f"Step '{path}' awaits input")
 
 
+class FlowPausedError(Exception):
+    """A pause was asked for: raised before the next step that would do
+    work, at any depth. Not a failure: the run stops with status paused;
+    resuming runs the container steps again, and what finished is replayed
+    from its stored result."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        super().__init__(f"Paused before step '{path}'")
+
+
 class StepFailedError(Exception):
     """A step failed. Carries the path of the step that actually failed
     (innermost, e.g. "research_loop[1].websearch")."""
@@ -75,6 +86,8 @@ async def run_step(
     if existing is not None and existing.status is StepRunStatus.COMPLETED:
         context.scope_results[step.id] = existing.result
         return existing.result
+    if context.pause_requested():
+        raise FlowPausedError(path)
 
     state = existing or StepRunState(
         path=path,
@@ -118,6 +131,11 @@ async def run_step(
     except AwaitingInputError:
         # The HITL step itself or a step nested in this container waits.
         state.status = StepRunStatus.AWAITING_INPUT
+        await context.notify_step(state)
+        raise
+    except FlowPausedError:
+        # A step nested in this container did not start: it runs on resume
+        state.status = StepRunStatus.PENDING
         await context.notify_step(state)
         raise
     except StepFailedError as exc:

@@ -46,6 +46,7 @@ from visual_agent_forge.backend.services.flows.step_handlers.loop_handler import
 )
 from visual_agent_forge.backend.services.flows.step_handlers.step_runner import (
     AwaitingInputError,
+    FlowPausedError,
     StepFailedError,
     run_step,
 )
@@ -133,8 +134,9 @@ class FlowExecutorService:
           step, so resuming retries it.
         - A HITL step sets the run to AWAITING_INPUT and returns; after the
           answer is stored, execute() is called again and continues there.
-        - Pausing (auto_pause_after_step or pause_requested()) takes effect
-          between top-level steps.
+        - pause_requested() takes effect before the next step at any depth
+          (inside a loop or a sub-flow too); auto_pause_after_step between
+          top-level steps.
         - Cancellation (asyncio.CancelledError, e.g. from task.cancel()) marks
           the running step and the run as CANCELLED and is re-raised.
         """
@@ -148,6 +150,7 @@ class FlowExecutorService:
             project_dir=Path(project.path),
             listener=listener,
             session_id=run.session_id,
+            pause_requested=pause_requested,
             # Same dict objects: top-level results land directly in the run.
             scope_results=run.results,
             scope_inputs=run.inputs,
@@ -183,6 +186,11 @@ class FlowExecutorService:
         except AwaitingInputError as exc:
             logger.info(f"Flow run '{run.execution_id}' awaits input at '{exc.path}'.")
             await self._set_status(context, FlowRunStatus.AWAITING_INPUT)
+            return run
+
+        except FlowPausedError as exc:
+            logger.info(f"Flow run '{run.execution_id}' paused before '{exc.path}'.")
+            await self._set_status(context, FlowRunStatus.PAUSED)
             return run
 
         except StepFailedError as exc:
