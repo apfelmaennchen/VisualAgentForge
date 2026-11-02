@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- Flows: a field no step has is an error (it was ignored). *Build a flow*,
+  asked for `think: false` on the source rater, wrote it on the agent step;
+  the check found nothing and the step changed nothing. Now the check says
+  it belongs in the agent file; a typo gets a *Did you mean*. A flow file
+  with such a field no longer loads until it is fixed.
 - Builder panel: **Open the build run** opens the run of *Build a flow* in
   a new browser tab (`/?flow=vaf_build_flow&run=<id>`), every card and the
   run record, while the editor with the new flow stays in the first tab.

@@ -353,6 +353,11 @@ skills/arbeitszeugnis/zeugnis_leistung/SKILL.md …
 
 ### Fields
 
+A field no step has is an error, not ignored: a typo (`agnet_id`) gets a
+*Did you mean*, and an agent's option on a step (`think: false`,
+`temperature`) the hint that it belongs in the agent file, where it holds
+in every flow.
+
 | Field | Steps | Meaning |
 |---|---|---|
 | `id` | all | Unique name; later steps use the result as `{{ steps.<id> }}` |

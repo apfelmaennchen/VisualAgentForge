@@ -136,6 +136,11 @@ class DecisionQuestion(BaseModel):
 
 
 class FlowStep(BaseModel):
+    # A field no step has (a typo, an agent's option written on the step)
+    # is an error, not a silent no-op: `think: false` on an agent step
+    # passed the check and changed nothing
+    model_config = ConfigDict(extra="forbid")
+
     id: str = Field(
         ..., description="Unique identifier for the step within the flow DAG"
     )

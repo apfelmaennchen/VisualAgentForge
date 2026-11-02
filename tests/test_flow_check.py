@@ -231,3 +231,17 @@ def test_hitl_form_fields_are_output_fields(project):
     hitl = flow.steps[1].then_steps[0]
     from visual_agent_forge.backend.services.flows.flow_check_service import FlowChecker
     assert FlowChecker(flow, project, None)._shape(hitl) == {"decision": None}
+
+
+@pytest.mark.parametrize("line, expected", [
+    # Build a flow put the agent's option on the step: it passed and did nothing
+    ("think: false", "'think' is no field of a step: an agent's model and options"),
+    ("agnet_id: x", "'agnet_id' is no field of a step; it would be ignored. Did you mean 'agent_id'?"),
+])
+def test_an_unknown_step_field_is_an_error(tmp_path, line, expected):
+    from visual_agent_forge.backend.services.flows.flow_check_service import check_text
+
+    text = ("---\nname: F\nsteps:\n  - id: a\n    type: script\n    script: f\n    execution_mode: python\n"
+            f"    {line}\n---\n```python\ndef f():\n    return 1\n```\n")
+    problems = check_text(text, make_project(tmp_path), "f")
+    assert [(p.severity, p.step_path, p.message[:len(expected)]) for p in problems] == [("error", [0], expected)]

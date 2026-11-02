@@ -2036,10 +2036,18 @@ question as in section 50.
       lines in the run record).
 - [ ] The same with three specific queries ("calling career job open
       access full text", …): more articles and papers, fewer blogs?
-- [ ] *Build a flow* asked for the same two changes on the builder's own
-      version ("Gib source_rater think: false und der Schleife rated
-      on_error: collect. Sonst nichts ändern."): exactly these, nothing
-      else?
+- [x] *Build a flow* asked for the same two changes on the builder's own
+      version (qwen3.8:27b, 2026-11-02): `on_error: collect` on `rated`
+      right, nothing else changed, the trial ran with the rating loop's
+      samples. But `think: false` went onto the agent step, where no such
+      field exists: 0 errors, the option ignored. qwen said itself it
+      might belong in the agent file. It could not do it there anyway: a
+      draft's agent file named like an existing one is an error (taken
+      names). Now an unknown step field is an error, with the hint where
+      an agent's option belongs.
+- [ ] The same request again: the check reports `think` on the step;
+      does the correction write a new agent with its own name, or say
+      what to change in `agents/source_rater.md`?
 - [ ] Session: open *Build a flow*, pick its last run (its session is
       selected), take a drafted flow over (→ Flow editor) or create a new
       flow, *Run*: the session selector shows *New session per run*, the

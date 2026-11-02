@@ -1150,7 +1150,23 @@ def _schema_problem(error: Any) -> FlowProblem:
         loc = loc[2:]
     field_name = ".".join(str(part) for part in loc) or None
     message = error["msg"].removeprefix("Value error, ")
+    if error.get("type") == "extra_forbidden" and len(loc) == 1 and path:
+        message = _unknown_step_field(str(loc[0]))
     return FlowProblem(severity="error", message=message, step_path=path, field=field_name)
+
+
+# What a model sets in an agent file, written on a step instead
+_AGENT_OPTIONS = {"think", "options", "temperature", "num_ctx", "num_gpu", "model", "top_p", "top_k", "tools"}
+
+
+def _unknown_step_field(name: str) -> str:
+    if name in _AGENT_OPTIONS:
+        return (f"'{name}' is no field of a step: an agent's model and options (think, temperature, num_ctx) "
+                "are in its agent file (options: think: false), the same in every flow. Give the step an "
+                "agent that has them: a new agent file in the draft, with a name of its own, or say in the "
+                "answer what to change in the existing agent's file (a person changes it).")
+    known = [n for n in FlowStep.model_fields if n not in ("id", "type")]
+    return f"'{name}' is no field of a step; it would be ignored.{_hint(name, known, show_all=False)}"
 
 
 def tool_notes(text: str) -> list[str]:
