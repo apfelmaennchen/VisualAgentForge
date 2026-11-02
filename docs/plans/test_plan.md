@@ -2182,6 +2182,13 @@ question as in section 50.
       came from the cache (11,300 tokens in 4.3 s), and its pace made the
       next call look slow; the measure is now the model's first, cold
       call.
+- [x] `vaf bench mistral-small3.2:24b` (2026-11-02): right, but 450/174
+      s: its first answer had 5,508 tokens (14 tokens/s), and it read the
+      whole prompt again each tool round (the cache note, rightly; its
+      template, as with mistral-nemo). A note for answers over 3,000
+      tokens (and repeated lines) added.
+- [ ] `vaf bench mistral-small3.2:24b` again: the long-answer note, and
+      does it say "loop"?
 - [ ] gpt-oss:20b as `text_summarizer` and `source_rater` in *Synthesize
       documents* / *Collect sources*: the same quality as gemma4:26b?
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?

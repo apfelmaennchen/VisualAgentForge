@@ -29,6 +29,7 @@ stand-in's numbers).
 | `gemma4:12b-it-qat` | 57.6 / 72.1 s | 23 tok/s | 810–1,170 tok/s | ✔ | ✔ | 8.7 GB |
 | `llama3.2:3b` | 15.2 / 8.7 s | 63–72 tok/s | 2,000–3,100 tok/s | ✔ | ✘ | 6.4 GB |
 | `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
+| `mistral-small3.2:24b` | 449.9 / 173.8 s | 13–14 tok/s | 280–1,050 tok/s | ✔ | ✔ | 20.0 GB |
 | `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
 | `granite4.2:30b` | 261.3 / 314.0 s | 10–11 tok/s | 465–1,230 tok/s | ✔ | ✔ | 26.9 GB |
 | `qwen3.8:27b` | 107.9 / 80.8 s | 23–24 tok/s | 350–540 tok/s | ✔ | ✔ | 17.4 GB |
@@ -91,6 +92,11 @@ read again, so it is a comparison, not a pace.
   tokens again for 17 new ones (its template puts the tools before the
   last message, so the start changes every round). The bench notes such
   calls now.
+- **An answer that does not end.** `mistral-small3.2:24b` wrote 5,508
+  tokens as its first answer (two cities' weather; the others wrote
+  300–1,000): 7.5 minutes at 14 tokens/s. Like `mistral-nemo` it reads
+  the whole prompt again each tool round (its template). The bench now
+  notes an answer over 3,000 tokens, and says when a line repeats.
 - **Big and dense is slow to read.** `qwen3.8:27b` reads about 220 new
   tokens per second, `gemma4:31b` about 170 (and writes 19–20 tokens/s
   even with its draft head), `gemma4:26b` about 850: a flow build with qwen takes
@@ -131,5 +137,5 @@ is for. gpt-oss:20b wrote its file names with non-breaking hyphens
 |---|---|
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
 | Drafting flows (*Build a flow*) | `qwen3.8:27b` for the most reliable drafts, `gemma4:26b` for speed; `qwen3.6:35b` and `gpt-oss:20b` to try (`vaf bench-build`) |
-| Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` (no tool calls) |
+| Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |
 | Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |

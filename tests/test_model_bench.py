@@ -302,3 +302,14 @@ def test_a_model_too_big_for_the_gpu_gets_advice():
     notes = "\n".join(model_bench.notes_section(model_bench.Bench("t", "v", "s", "", [result])))
     assert "- llama3.3:70b: did not fit into the memory the GPU may use with num_ctx 32,768" in notes
     assert "--num-ctx 8192" in notes
+
+
+def test_an_answer_that_runs_long_is_named():
+    """mistral-small3.2:24b wrote 5,508 tokens for two cities' weather."""
+    looping = model_bench.PromptResult(prompt=1, places_called=2, rounds=[(5_609, 21.3, 42), (6_933, 23.1, 5_508)],
+                                       answer="Hamburg: sunny, 18 degrees tomorrow.\n" * 40)
+    short = model_bench.PromptResult(prompt=2, places_called=2, rounds=[(9_000, 3.0, 600)], answer="Munich")
+    result = model_bench.ModelResult(model="mistral-small3.2:24b", prompts=[looping, short])
+    notes = "\n".join(model_bench.notes_section(model_bench.Bench("t", "v", "s", "", [result])))
+    assert "- mistral-small3.2:24b, prompt 1: the final answer had 5,508 tokens" in notes
+    assert "one line comes 40 times: it ran in a loop" in notes and "prompt 2" not in notes

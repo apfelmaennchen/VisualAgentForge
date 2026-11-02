@@ -546,6 +546,9 @@ def notes_section(bench: Bench) -> list[str]:
                 f"tools alone make at least about {result.expected_prompt:,}: its chat template leaves the tools "
                 "(and part of the system prompt) out, so it cannot call tools as an agent, whatever `ollama "
                 "show` says.")
+        for prompt in result.prompts:
+            if note := long_answer(prompt):
+                notes.append(f"- {result.model}, prompt {prompt.prompt}: {note}")
         cold = next((p.rounds[0] for p in result.prompts if p.rounds), None)
         pace = cold[0] / cold[1] if cold and cold[0] > 0 and cold[1] > 0 else None
         uncached = [n for p in result.prompts for n in uncached_calls(p.rounds, pace)] if pace else []
@@ -556,6 +559,22 @@ def notes_section(bench: Bench) -> list[str]:
                 "start from the cache, so every tool round costs a full prefill (often the chat template puts "
                 "something before the last message that changes every round).")
     return ["", "Notes:", "", *notes] if notes else []
+
+
+LONG_ANSWER = 3_000  # tokens of a turn's last call: the other models wrote 300-1,000
+
+
+def long_answer(prompt: PromptResult) -> str:
+    """A final answer far longer than the task needs, and whether it went
+    round in circles (the same line again and again)."""
+    if not prompt.rounds or prompt.rounds[-1][2] < LONG_ANSWER:
+        return ""
+    lines = [line.strip() for line in (prompt.answer or "").splitlines() if len(line.strip()) > 20]
+    top = max((lines.count(line) for line in set(lines)), default=0)
+    loop = f"; one line comes {top} times: it ran in a loop" if top >= 5 else ""
+    return (f"the final answer had {prompt.rounds[-1][2]:,} tokens where the others need a few hundred{loop}. "
+            "A model that keeps writing costs minutes (and fills the context); the answer is in the bench's "
+            "session if you want to read it.")
 
 
 def uncached_calls(rounds: list[tuple[int, float, int]], pace: float | None = None) -> list[tuple[int, float]]:
