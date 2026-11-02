@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- Flows: a helper function defined inside another one in a flow's Python
+  block is no longer taken for a script of its own (a warning about
+  `is_list` and three more on every load of the example flows).
 - Task `write_dossier`: the question and the rule on its language come
   again at the end, after the sources. Small models (gemma4:e2b, e4b)
   wrote in the language of the English summaries they had just read, not

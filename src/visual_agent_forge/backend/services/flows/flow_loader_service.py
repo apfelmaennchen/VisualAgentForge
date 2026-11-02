@@ -66,9 +66,10 @@ class FlowLoaderService:
         re.DOTALL | re.IGNORECASE,
     )
 
-    # Matches top-level Python function definitions
+    # Matches top-level Python function definitions: a helper defined inside
+    # another function (indented) is no script of its own
     FUNC_NAME_REGEX = re.compile(
-        r"^\s*def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(",
+        r"^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(",
         re.MULTILINE,
     )
 

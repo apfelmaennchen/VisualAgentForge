@@ -1520,3 +1520,13 @@ def test_check_dossier_reads_file_names_with_other_hyphens(project):
                                    "r = 0.16", ["k/fpsyg-11-552828.pdf", "k/behavsci-13-00684-with-cover.pdf"],
                                    ["x", "y"])
     assert "Every summarized source is cited." in short and "All 1 numbers are in the summaries." in short
+
+
+def test_a_helper_inside_a_function_is_no_script(project, caplog):
+    """summarize_document's is_list (inside content_windows) was taken for a
+    script of its own: a warning on every load of the flows."""
+    import logging
+
+    with caplog.at_level(logging.WARNING):
+        load(project, "summarize_document")
+    assert "is_list" not in caplog.text
