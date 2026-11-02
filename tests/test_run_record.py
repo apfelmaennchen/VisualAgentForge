@@ -74,8 +74,10 @@ class TurnWritingAgent(BaseStepHandler):
                      {"type": "content", "content": '{"note": 3, "grund": "ohne stets"}'}]
             complete_turn_history(db, turn, steps, {
                 **ids, "model": "gemma4:26b", "turn_index": 0, "options": {"num_ctx": 16384},
-                "phases": [{"name": "call", "prompt_tokens": 1200, "eval_tokens": 30},
-                           {"name": "json", "prompt_tokens": 1300, "eval_tokens": 12}]}, message)
+                "phases": [{"name": "call", "prompt_tokens": 1200, "eval_tokens": 30, "gpu_prefill_sec": 0.5,
+                            "gpu_eval_sec": 1.0, "gpu_load_sec": 4.0},
+                           {"name": "json", "prompt_tokens": 1300, "eval_tokens": 12, "gpu_prefill_sec": 0.75,
+                            "gpu_eval_sec": 0.4}]}, message)
             for tool, approval in (("load_skill_profile", None), ("smtp_send_email", "rejected")):
                 write_tool_call(db, {"started_at": datetime.now(timezone.utc), "tool": tool,
                                      "args": {"x": "y | z"}, "approval": approval, "executed": approval is None,
@@ -146,6 +148,8 @@ def test_a_finished_run_leaves_its_record_in_the_work_folder(env):
     agent = markdown.split("### 2. `bewerten`")[1].split("### 3.")[0]
     assert "model `gemma4:26b`, agent `zeugnis_pruefer`, task `zeugnis_satz_bewerten`, 2 model call(s)" in agent
     assert "2,500 tokens in, 42 out" in agent and "num_ctx" in agent
+    # Over all calls: 2,500 tokens in 1.25 s, 42 in 1.4 s; a load above half a second named
+    assert "- Speed: prefill 2,000 tokens/s (1.2 s), generation 30.0 tokens/s (1.4 s), model load 4.0 s" in agent
     assert "Gib diesem Satz eine Note: Sie arbeitete sorgfältig." in agent
     assert "Ohne stets: eine Note schlechter." in agent
     assert "| `smtp_send_email` | {\"x\": \"y \\| z\"} | rejected | no | ok |" in agent
@@ -180,3 +184,8 @@ def test_a_review_shows_what_the_person_saw_and_answered(tmp_path):
 def test_text_with_code_fences_stays_inside_its_block():
     block = run_record._block("Antwort:\n```json\n{}\n```")
     assert block.startswith("````text\n") and block.endswith("\n````")
+
+
+def test_no_speed_without_durations():
+    """A cloud model reports tokens but no durations: no speed to show."""
+    assert run_record._speed([{"prompt_tokens": 900, "eval_tokens": 40}], 900, 40) == ""

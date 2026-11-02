@@ -763,7 +763,9 @@ Markdown document:
 - the run: flow, status, times, session, what started it, the inputs;
 - every step in order (loops and sub-flows included) with its inputs,
   result, time and error; for agent steps the model, agent, task, options,
-  tokens, the instruction as the agent got it, its thinking, each tool
+  tokens, the speed (prefill and generation in tokens per second: the
+  same tokens taking much longer than in another run is the machine,
+  e.g. a second run on the same model), the instruction as the agent got it, its thinking, each tool
   call with arguments, approval decision and result (from the tool call
   log), and the answer; for decision steps answer, probability and
   confidence; for review steps what the person saw and answered, and when;

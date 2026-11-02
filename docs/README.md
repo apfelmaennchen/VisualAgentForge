@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-02
+- Run record: each agent call shows its speed, prefill and generation in
+  tokens per second (and a model load over half a second). A run of
+  *Synthesize documents* took 23 minutes instead of 8 with the same
+  tokens: a second flow ran on the same model; the speed shows it at
+  once.
 - Task `write_dossier`: the parts on contradictions and open questions
   get a heading in the language of the question (gemma4:12b copied the
   English names), contradictions include different definitions, and open

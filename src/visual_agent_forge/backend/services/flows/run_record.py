@@ -175,6 +175,8 @@ def _agent_section(turn: AgentTurn, calls: list[ToolCallLog]) -> list[str]:
     facts += [f"{len(phases)} model call(s)", f"{prompt_tokens:,} tokens in, {eval_tokens:,} out",
               f"session `{turn.session_id}`"]
     lines = ["- Agent: " + ", ".join(facts)]
+    if speed := _speed(phases, prompt_tokens, eval_tokens):
+        lines.append(f"- Speed: {speed}")
     if options:
         lines.append(f"- Options: {_cell(options, 300)}")
     if turn.status != "completed":
@@ -190,6 +192,24 @@ def _agent_section(turn: AgentTurn, calls: list[ToolCallLog]) -> list[str]:
                   for t in turn.tools]
     lines += ["", "Answer:", "", _block(turn.answer or "(none)")]
     return lines
+
+
+def _speed(phases: list[dict[str, Any]], prompt_tokens: int, eval_tokens: int) -> str:
+    """Tokens per second of reading (prefill) and writing: the same tokens
+    taking ten times as long is the machine, not the flow (another run on
+    the same model, a model pushed to the CPU). Empty for a cloud model,
+    which reports no durations."""
+    prefill = sum(float(p.get("gpu_prefill_sec") or 0) for p in phases)
+    generate = sum(float(p.get("gpu_eval_sec") or 0) for p in phases)
+    load = sum(float(p.get("gpu_load_sec") or 0) for p in phases)
+    parts = []
+    if prefill > 0 and prompt_tokens:
+        parts.append(f"prefill {prompt_tokens / prefill:,.0f} tokens/s ({prefill:.1f} s)")
+    if generate > 0 and eval_tokens:
+        parts.append(f"generation {eval_tokens / generate:,.1f} tokens/s ({generate:.1f} s)")
+    if parts and load > 0.5:
+        parts.append(f"model load {load:.1f} s")
+    return ", ".join(parts)
 
 
 def _decision_section(result: Any) -> list[str]:

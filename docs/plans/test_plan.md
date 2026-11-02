@@ -1985,6 +1985,15 @@ question as in section 50.
 - [ ] gemma4:26b, the same: better or as good as the run of 2026-11-01?
       Time, tokens, what the check finds.
 
+## 54. Speed in the run record (2026-11-02; not tested yet)
+
+- [ ] A run of *Synthesize documents* alone: each agent call has a line
+      *Speed: prefill … tokens/s, generation … tokens/s*, about the same
+      from the first part to the last.
+- [ ] The same with a second flow on the same model running: the speeds
+      drop while both run (the 23-minute run of 2026-11-02).
+- [ ] A cloud model: no speed line (it reports no durations).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
