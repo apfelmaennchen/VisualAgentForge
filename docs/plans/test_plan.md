@@ -2214,6 +2214,12 @@ question as in section 50.
       in the summaries; mostly English, copied definitions (some twice),
       open questions of the old kind. The small models follow the
       language of the (English) summaries, not of the question.
+- [x] gemma4:e2b again with `temperature: 1.0` (Google's value) instead of
+      0.3 (2026-11-02): 1:13, but thinner: dossier 680 tokens (1,129),
+      fpsyg-10 not cited, no kinds of calling, no "enthusiastic addict",
+      headings half translated ("Contradiktionen", "Open Fragen"), open
+      questions of the old kind. One run each, but no reason to leave
+      0.3 for the summarizer.
 - [x] `vaf bench gemma4:e4b` (2026-11-02): 24.5/32.1 s, 64–67 tokens/s,
       all right, draft head (1.0 GB in `ollama ps`).
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
