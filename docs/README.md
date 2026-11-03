@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-03
+- Build a flow: a frontmatter closed before `steps:` is repaired (the
+  `---` moves after the steps), with a hint. gpt-oss:20b wrote one, and
+  the check read its whole answer as YAML for three rounds.
 - Flow check: a script step whose name is no function of the flow, no
   file in `scripts/` and no program on the PATH is an error. Before, it
   passed as a command (a builder named "built-in helpers" VAF does not

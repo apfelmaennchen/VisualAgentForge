@@ -1116,6 +1116,21 @@ def test_a_flow_without_its_closing_frontmatter_line_is_repaired(project):
     assert "needs a line '---' before and after it" in text and "single document" not in text
 
 
+def test_a_frontmatter_closed_before_the_steps_is_repaired(project):
+    """gpt-oss:20b (think high) closed the frontmatter after `inputs`, the
+    steps below it, then a ```python block and a Markdown rule: the block
+    was no flow, and three rounds got YAML errors about the answer's prose."""
+    flow = ("---\nname: f\ninputs:\n  - name: n\n    type: number\n---\nsteps:\n  - id: s\n    type: script\n"
+            "    script: double\n    execution_mode: python\n    inputs:\n      n: \"{{ inputs.n }}\"\n"
+            "```python\ndef double(n):\n    return n * 2\n```\n\n---\n\n**Task – none**")
+    answer = f"**Flow – `flows/f.md`**\n\n```markdown\n{flow}\n```\n"
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
+    assert data["errors"] == 0, data["report"]
+    assert "ended before 'steps:'" in data["report"]
+    assert data["flow"].startswith("---\nname: f\ninputs:") and "      n: \"{{ inputs.n }}\"\n---\n```python" in data["flow"]
+    assert data["outline"] == ["- `s`: script `double`, no model"]
+
+
 def test_a_field_of_a_list_or_text_is_repaired_in_build_a_flow(project):
     """gemma4:26b kept 'steps.get_paths.results' through two corrections,
     and read '.results' of a script that returns text: the fix is always

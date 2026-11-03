@@ -1057,7 +1057,15 @@ def repair_draft(answer: str) -> tuple[str, list[FlowProblem]]:
     that loads, and its other problems in the same round."""
     notes: list[FlowProblem] = []
     for body in _code_blocks(answer or ""):
-        if _unclosed_flow(body):
+        if (reopened := _early_closed_flow(body)) is not None:
+            # gpt-oss closed the frontmatter after `inputs`: the block was no
+            # flow then, and the check read the whole answer as YAML
+            answer = answer.replace(body, reopened, 1)
+            notes.append(FlowProblem(severity="warning", field="yaml", message=(
+                "The flow's frontmatter ended before 'steps:' (a '---' line above it), so the steps were outside "
+                "it; moved the '---' after the last step (before the ```python block). The frontmatter holds "
+                "everything up to and including the steps; '---' alone on a line ends it, once.")))
+        elif _unclosed_flow(body):
             # The other unambiguous fix: the frontmatter's closing line, before
             # the first code block (or at the end)
             answer = answer.replace(body, _close_frontmatter(body), 1)
@@ -1104,6 +1112,27 @@ def _unclosed_flow(body: str) -> bool:
     lines = body.split("\n")
     return (bool(lines) and lines[0].strip() == "---" and any(line.startswith("steps:") for line in lines)
             and not any(line.strip() == "---" for line in lines[1:]))
+
+
+def _early_closed_flow(body: str) -> str | None:
+    """A flow block whose frontmatter closes before its top-level `steps:`
+    (the next line that is not blank): the block with that `---` moved
+    after the steps, before the first code block (a `---` below that is
+    Markdown, a rule). None for any other block."""
+    lines = body.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return None
+    end = next((i for i, line in enumerate(lines[1:], 1) if line.strip() == "---"), None)
+    if end is None:
+        return None
+    following = next((line for line in lines[end + 1:] if line.strip()), "")
+    if not following.startswith("steps:"):
+        return None
+    reopened = lines[:end] + lines[end + 1:]
+    fence = next((i for i, line in enumerate(reopened) if line.startswith(("```", "~~~"))), len(reopened))
+    if any(line.strip() == "---" for line in reopened[1:fence]):
+        return None
+    return _close_frontmatter("\n".join(reopened))
 
 
 def _close_frontmatter(body: str) -> str:

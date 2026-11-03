@@ -230,6 +230,15 @@ read by hand afterwards: does the flow do what the request asks?
   and the trial only gives commands a sample: now an error of the check.
   It read 253,000 tokens in its first round, mostly its own checks and
   the docs, at 9 tokens/s writing.
+- **`gpt-oss:20b` with `think: "high"`** (2026-11-03): 16.7 minutes,
+  `1 → 1 → 1`, no trial: it closed the frontmatter before `steps:`, so
+  the check found no flow and read the whole answer as YAML; three rounds
+  got errors about its prose. The flow itself is the best gpt-oss wrote:
+  its own rater (no tools, `think: false`), ratings joined with their
+  pages by a script, a table, `keep` pre-filled with the useful ones and
+  read by the last loop; one mistake left (`on_error` on the tool step,
+  which the check names). *Build a flow* now repairs such a frontmatter.
+  Writing 44 tokens/s, twice qwen3.8's pace; 13,000–15,000 tokens a round.
 
 ### For VAF on this machine
 

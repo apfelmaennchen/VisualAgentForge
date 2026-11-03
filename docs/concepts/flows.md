@@ -227,11 +227,12 @@ asking) and a few questions to check them against. The questions are the
 list `DESIGN_CHECKLIST` in the flow's `result` script: change or add your
 own there.
 
-Two more mistakes have one fix and are repaired in *Build a flow*, with a
+Three more mistakes have one fix and are repaired in *Build a flow*, with a
 hint to the model: a field of a result that is a list or text
 (`steps.paths.results` on a script's list, `steps.joined.text` on a
-script that returns text: it becomes `{{ steps.paths }}`), and a flow
-whose frontmatter lacks its closing `---`. The check knows a script's
+script that returns text: it becomes `{{ steps.paths }}`), a flow
+whose frontmatter lacks its closing `---`, and one whose `---` stands
+before `steps:` (it moves after the steps). The check knows a script's
 result is text when every `return` gives a string, an f-string, `str()`
 or `"…".join()`.
 
