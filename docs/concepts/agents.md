@@ -209,14 +209,15 @@ drier. His prompt gives him a personality: warm, curious, a light touch of
 humour, his own view.
 
 **Thinking:** `think` under `options` sets how much a thinking model
-reasons before answering: `false` (off) or `true` (Rufus). gemma4 and
-qwen3 know only on/off; levels (`"low"`, `"medium"`, `"high"`) are for
-models that have them, such as gpt-oss, which cannot switch thinking off:
+reasons before answering: `false` (off) or `true` (Rufus), or a level
+for models that have them. Which ones a model knows, `ollama show <model>`
+lists under *Capabilities › thinking › levels* (qwen3.8:27b: `false`,
+`low`, `medium`, `xhigh`, default `medium`); no levels there means on/off
+only, and a level then means *on*. gpt-oss cannot switch thinking off:
 `false` changes nothing there (measured: 9 minutes for *Synthesize
-documents* with `false`, 3:43 with `"low"`). The other way round, a level
-for an on/off model means *on*: qwen3.6:35b with `"low"` thought at full
-length: *Synthesize documents* was stopped after 17 minutes (4:01 with
-`false`). His system prompt also tells him when to search
+documents* with `false`, 3:43 with `"low"`). qwen3.6:35b with `"low"`
+thought at full length: *Synthesize documents* was stopped after 17
+minutes (4:01 with `false`). His system prompt also tells him when to search
 the session history and when to read a turn in full. For "summarize our
 conversation" he calls the sub-agent `vaf_session_summarizer`, which reads
 the turns in its own context (a sub-agent reads its caller's session
