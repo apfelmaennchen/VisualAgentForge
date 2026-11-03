@@ -2253,8 +2253,11 @@ question as in section 50.
 - [x] gpt-oss:20b with `think=high` without the example (2026-11-03):
       the frontmatter closed before `steps:`, three rounds of YAML errors
       about its prose; the flow under it nearly right. Now repaired.
-- [ ] Again `vaf bench-build gpt-oss:20b --option think=high --task
-      sources`: with the repair, does it get to 0 errors and a right flow?
+- [x] Again with the repair (2026-11-03 10:15): *reminders* right at the
+      first draft (6.4 min); *sources*: two empty answers, the thinking
+      filled the 32k context. An empty answer now gets its own message.
+- [ ] `vaf bench-build gpt-oss:20b --option think=high --num-ctx 65536`:
+      both requests right? Memory (`ollama ps`) with 64k?
 - [ ] A flow with `script: collect_unique` and no function: an error
       naming the three places looked in; with `scripts/collect_unique.py`
       or `script: pandoc --version` (pandoc installed): none.

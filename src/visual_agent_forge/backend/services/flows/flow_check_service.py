@@ -902,6 +902,14 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
     `agent_files` are files a draft brings along: one that does not load is
     an error of its own (and not also a missing task or agent), the tasks
     are checked against the steps."""
+    if not (text or "").strip():
+        # gpt-oss with think "high" thought through the whole context twice
+        # and answered nothing; "steps: Field required" sent it looking for
+        # a mistake in a flow it had not written
+        return [FlowProblem(severity="error", field="answer", message=(
+            "The answer is empty: there is no flow to check. Write the whole flow file this time. (A thinking "
+            "model can use up the context, num_ctx, with its thinking before it writes a word: then think "
+            "less, or give the agent a larger num_ctx.)"))]
     problems: list[FlowProblem] = []
     new_agents: set[str] = set()
     for agent_text in agent_files or []:

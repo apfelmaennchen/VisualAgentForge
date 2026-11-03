@@ -1217,3 +1217,11 @@ def test_the_flow_being_changed_is_not_another_flow(project):
     answer = f"````markdown\n{OTHER_FLOW}````\n\n```markdown\n{task}```\n"
     data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
     assert "also used by" not in data["report"] and "replaces tasks/satz_bewerten.md" in data["report"]
+
+
+def test_an_empty_answer_says_so(project):
+    """gpt-oss:20b (think high) filled the context with its thinking and
+    answered nothing, twice: the check said 'steps: Field required'."""
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text="").data
+    assert data["errors"] == 1 and "The answer is empty" in data["report"] and "num_ctx" in data["report"]
+    assert "Field required" not in data["report"]

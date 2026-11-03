@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-03
+- Flow check: an empty answer says so (and that a thinking model may have
+  used up its context), instead of "steps: Field required".
 - Build a flow: a frontmatter closed before `steps:` is repaired (the
   `---` moves after the steps), with a hint. gpt-oss:20b wrote one, and
   the check read its whole answer as YAML for three rounds.

@@ -239,6 +239,15 @@ read by hand afterwards: does the flow do what the request asks?
   read by the last loop; one mistake left (`on_error` on the tool step,
   which the check names). *Build a flow* now repairs such a frontmatter.
   Writing 44 tokens/s, twice qwen3.8's pace; 13,000–15,000 tokens a round.
+- **Again, both requests** (10:15, with the repair): *reminders* right at
+  the first draft in 6.4 minutes: one script groups per customer, the
+  review shows the list with *proceed* and *cancel* and a condition reads
+  the click, one letter per customer with all its invoices, a new task;
+  only the letters are English (the task names no language). *sources*
+  failed another way: in two of three rounds its thinking filled the
+  whole context (12,700 in + 20,000 out of 32,768) and the answer was
+  empty; the check said "steps: Field required" and now says the answer
+  is empty and why. With `think: "high"` give it room: `--num-ctx 65536`.
 
 ### For VAF on this machine
 
