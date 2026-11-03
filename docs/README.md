@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-03
+- Flow check: a review answer that changes nothing is a warning: a form
+  field no later step reads, buttons no `condition` reads (*cancel* ran
+  the same steps as *OK* in a built flow). A warning alone starts no
+  correction round of Build a flow.
 - `vaf bench-build`: the `sources` request no longer finds the example
   *Collect sources* (flow, `source_rater`, `rate_source`) in the bench's
   project; builders copied them. The first results are on the

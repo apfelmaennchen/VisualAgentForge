@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import ast
 import difflib
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -146,6 +147,7 @@ class FlowChecker:
 
     def run(self) -> list[FlowProblem]:
         self._check_steps(self.flow.steps, (), _Scope())
+        self._check_review_answers()
         self._check_output()
         self._check_triggers()
         for field in self.flow.inputs:
@@ -157,6 +159,56 @@ class FlowChecker:
                     field_name=f"inputs.{field.name}",
                 )
         return self.problems
+
+    def _check_review_answers(self) -> None:
+        """A review's answer that no step reads changes nothing: the list
+        the reviewer edits is not the one that is added, the cancel button
+        runs the same steps as OK. The check passes such a flow, so builders
+        wrote them (and the trial cannot see it: samples answer the review).
+        A review whose result is a loop's, a condition's or the flow's result
+        is read by whoever reads that."""
+        everything = json.dumps(self.flow.model_dump(mode="json"), ensure_ascii=False)
+        conditions: list[str] = []
+        reviews: list[tuple[FlowStep, tuple[int | str, ...]]] = []
+
+        def walk(steps: list[FlowStep] | None, prefix: tuple[int | str, ...], carried: bool) -> None:
+            for index, step in enumerate(steps or []):
+                path = prefix + (index,)
+                last = carried and index == len(steps) - 1
+                if step.type.value == "hitl" and step.form and not last:
+                    reviews.append((step, path))
+                if step.type.value == "condition":
+                    conditions.append(json.dumps([step.condition, step.inputs], ensure_ascii=False))
+                # A loop's result is its last step's per item, a condition's
+                # its branch's last step's
+                walk(step.steps, path, True)
+                walk(step.then_steps, path + ("then",), True)
+                walk(step.else_steps, path + ("else",), True)
+
+        walk(self.flow.steps, (), not (self.flow.output or "").strip())
+        for step, path in reviews:
+            sid = re.escape(step.id)
+            whole = re.compile(rf"steps\.{sid}(?![\w.\[])|^{sid}$")
+            if whole.search(everything) or whole.search((self.flow.output or "").strip()):
+                continue  # the whole answer is passed on
+            for form_field in step.form:
+                read = re.compile(rf"steps\.{sid}(\.|\[['\"]){re.escape(form_field.name)}\b")
+                reference = f"{{{{ steps.{step.id}.{form_field.name} }}}}"
+                if not read.search(everything):
+                    self._add("warning",
+                              f"Review '{step.id}': no step reads its field '{form_field.name}', so what the "
+                              f"reviewer enters there changes nothing. Use {reference} where it matters "
+                              f"(a loop over it, a condition on it, a step's input), or leave the field out.",
+                              step, path, f"form.{form_field.name}")
+                elif (form_field.type.value == "buttons" and len(form_field.options) > 1
+                      and not any(read.search(text) for text in conditions)):
+                    first = form_field.options[0]
+                    self._add("warning",
+                              f"Review '{step.id}': no condition reads the button clicked "
+                              f"({', '.join(form_field.options)}), so every button runs the same steps. "
+                              f"Put the steps that follow under a condition, e.g. "
+                              f"condition: steps.{step.id}.{form_field.name} == '{first}' with them under then.",
+                              step, path, f"form.{form_field.name}")
 
     def _check_output(self) -> None:
         """`output:` names a top-level step or is an expression on the

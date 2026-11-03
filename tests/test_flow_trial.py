@@ -56,14 +56,18 @@ steps:
           - name: decision
             type: buttons
             options: [send, skip]
-      - id: send
-        type: tool
-        tool: smtp_send_email
-        approve: true
-        inputs:
-          to_addresses: [a@example.com]
-          subject: "{{{{ steps.draft.subject }}}}"
-          body: "{{{{ steps.ok.decision }}}}"
+      - id: chosen
+        type: condition
+        condition: steps.ok.decision == 'send'
+        then:
+          - id: send
+            type: tool
+            tool: smtp_send_email
+            approve: true
+            inputs:
+              to_addresses: [a@example.com]
+              subject: "{{{{ steps.draft.subject }}}}"
+              body: "{{{{ steps.draft.subject }}}}"
 ---
 
 ```python

@@ -2277,6 +2277,18 @@ question as in section 50.
       from the cache: 11,335 tokens in 0.2 s); with the model's cold pace
       it is not raised.
 
+## 63. A review answer that changes nothing (2026-11-03)
+
+- [ ] gpt-oss:20b's built *Collect sources* (bench 2026-11-02) in the
+      editor: a warning on `review` that no step reads `keep`. Change the
+      last loop to `over: "{{ steps.review.keep }}"`: the warning is gone.
+- [ ] A review with `buttons` [ok, cancel] and no condition after it: the
+      warning names a condition to add; with it, none.
+- [ ] The example flows (all packs) show none of these warnings.
+- [ ] Again `vaf bench-build gpt-oss:20b`: when a correction round runs
+      (for an error), does it act on the warning too? A warning alone
+      starts none.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

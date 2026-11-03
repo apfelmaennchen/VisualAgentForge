@@ -245,3 +245,75 @@ def test_an_unknown_step_field_is_an_error(tmp_path, line, expected):
             f"    {line}\n---\n```python\ndef f():\n    return 1\n```\n")
     problems = check_text(text, make_project(tmp_path), "f")
     assert [(p.severity, p.step_path, p.message[:len(expected)]) for p in problems] == [("error", [0], expected)]
+
+
+REVIEWED = """---
+name: Reviewed
+steps:
+  - id: found
+    type: script
+    script: found
+  - id: review
+    type: hitl
+    message: Check the list.
+    form:
+      - name: keep
+        type: list
+        default: "{{ steps.found }}"
+      - name: go
+        type: buttons
+        options: [ok, cancel]
+  - id: add
+    type: loop
+    over: "{{ steps.found }}"
+    steps:
+      - id: one
+        type: script
+        script: found
+        inputs:
+          url: "{{ item }}"
+          choice: "{{ steps.review.go }}"
+  - id: done
+    type: script
+    script: found
+---
+
+```python
+def found(url="", choice=""):
+    return ["a", "b"]
+```
+"""
+
+
+def _review_warnings(project, text):
+    return [(p[2], p[3]) for p in problems(project, text) if p[1] == "review"]
+
+
+def test_a_review_answer_no_step_reads_is_a_warning(project):
+    """Builders wrote reviews whose answer goes nowhere (the loop takes the
+    computed list, cancel runs on): the check and the trial passed them."""
+    found = _review_warnings(project, REVIEWED)
+    assert [f for f, _ in found] == ["form.keep", "form.go"]
+    assert "no step reads its field 'keep'" in found[0][1] and "{{ steps.review.keep }}" in found[0][1]
+    assert "every button runs the same steps" in found[1][1]
+    assert "condition: steps.review.go == 'ok'" in found[1][1]
+
+
+def test_a_read_review_answer_is_no_warning(project):
+    text = REVIEWED.replace('over: "{{ steps.found }}"', 'over: "{{ steps.review.keep }}"')
+    text = text.replace("  - id: done\n    type: script\n    script: found\n",
+                        "  - id: done\n    type: condition\n    condition: steps.review.go == 'ok'\n"
+                        "    then:\n      - id: fine\n        type: script\n        script: found\n")
+    assert _review_warnings(project, text) == []
+    # The whole answer passed on reads every field
+    whole = REVIEWED.replace('choice: "{{ steps.review.go }}"', 'choice: "{{ steps.review }}"')
+    assert _review_warnings(project, whole) == []
+
+
+def test_a_review_whose_result_is_carried_on_is_no_warning(project):
+    """The last step's answer is the flow's result (no output), a loop's or
+    a condition's: whoever reads that reads it."""
+    last = REVIEWED.split("  - id: add\n")[0] + "---\n" + REVIEWED.split("---\n", 2)[2]
+    assert _review_warnings(project, last) == []
+    declared = last.replace("name: Reviewed\n", "name: Reviewed\noutput: found\n")
+    assert [f for f, _ in _review_warnings(project, declared)] == ["form.keep", "form.go"]

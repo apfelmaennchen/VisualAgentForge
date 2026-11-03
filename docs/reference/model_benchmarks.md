@@ -175,9 +175,10 @@ read by hand afterwards: does the flow do what the request asks?
 | `gpt-oss:20b` | 4.7 / 4.2 | 2 → 0 / 4 → 1 → 0 | *sources*: `knowledge_add` takes the computed list, **not your `keep`** (the review changes nothing), `max_chars` 4000 instead of 8000; *reminders*: cancel ignored, a script maps the drafts from the wrong step's result |
 
 - **0 errors does not mean right.** All ten builds ended without errors
-  and with a trial, and three have a bug the check cannot see: a field a
+  and with a trial, and three have a bug the check did not see: a field a
   Python script reads that is not there, a review whose answer no step
-  uses, a cancel button without a condition after it.
+  uses, a cancel button without a condition after it. The last two are
+  warnings of the check now (both gpt-oss:20b's flows get one).
 - **qwen3.8:27b is the builder**: the slowest, but the only model with
   two right flows at the first draft. `gemma4:31b` comes second; the fast
   mixtures of experts (`qwen3.6:35b`, `gpt-oss:20b`) write flows that pass
