@@ -36,8 +36,8 @@ Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-03
 - Agents: which thinking levels a model knows, `ollama show` lists
-  (qwen3.8:27b: `false`, `low`, `medium`, `xhigh`); "qwen knows only
-  on/off" was wrong.
+  (qwen3.8:27b: `false`, `low`, `medium`, `xhigh`; qwen3.6:35b only
+  `false, true`); "qwen knows only on/off" was true of qwen3.6 only.
 - Flow check: a review answer that changes nothing is a warning: a form
   field no later step reads, buttons no `condition` reads (*cancel* ran
   the same steps as *OK* in a built flow). A warning alone starts no

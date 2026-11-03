@@ -2269,8 +2269,8 @@ question as in section 50.
 - [x] qwen3.6:35b with `think: "low"` (2026-11-02): stopped after 17
       minutes (4:01 with `false`), it thought far too long. qwen knows no levels: "low" is on, at full length.
       Corrected 2026-11-03: qwen3.8:27b has levels (`ollama show`: false,
-      low, medium, xhigh); whether qwen3.6:35b has them, its
-      `ollama show` says. Not a mistake of the notation: `think=low` and
+      low, medium, xhigh); qwen3.6:35b has none (`false, true`), so
+      "low" was on there. Not a mistake of the notation: `think=low` and
       `think: low` both reach Ollama as "low".
       For qwen, `false` or `true`.
 - [x] `vaf bench granite4.2:8b`, with and without `think=false`
