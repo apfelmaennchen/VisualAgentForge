@@ -2241,8 +2241,12 @@ question as in section 50.
 - [x] Found: the bench project had the example *Collect sources*; every
       model reused `source_rater` and `rate_source`. Now removed for the
       `sources` request.
-- [ ] Again with `--task sources`: does each model write its own rater
-      agent and task (`think: false`, no tools)?
+- [x] Again with `--task sources` (2026-11-03, Ollama 0.40.13):
+      qwen3.8:27b with `think: low` and with its default, both write their
+      own rater agent and task (no tools, `think: false`), both right.
+      `low` thought no less (12,003 tokens out, against 4,367 at medium).
+- [ ] The other models without the example: devstral-small-2:24b,
+      gpt-oss:20b with `think=high`, granite4.2:30b with `think=false`.
 - [ ] One model that cannot load (a typo): its rows *failed* with the
       reason, the next model runs.
 

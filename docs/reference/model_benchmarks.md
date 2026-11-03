@@ -203,6 +203,16 @@ read by hand afterwards: does the flow do what the request asks?
 - In this run the project still had the example *Collect sources* (flow,
   `source_rater`, `rate_source`): every model reused the agent and task,
   and could see the flow. The bench now removes them for this request.
+- **Again without the example** (2026-11-03, Ollama 0.40.13):
+  `qwen3.8:27b` built *sources* twice more, with `think: "low"` (9.7 min,
+  12,003 tokens out) and with its default `medium` (5.0 min, 4,367 tokens
+  out), both at the first draft without errors, both right: its own
+  rater agent (no tools, `think: false`) and task, ratings paired with
+  their pages, the table and `keep` in the review, `knowledge_add` over
+  `keep`. With `low`, `on_error: collect` on every loop. `low` did not
+  think less: how much qwen3.8 thinks varies more from run to run (4,400
+  to 12,900 tokens for the same request) than between the levels. Writing
+  21–25 tokens/s, as on Ollama 0.40.11.
 
 ### For VAF on this machine
 
