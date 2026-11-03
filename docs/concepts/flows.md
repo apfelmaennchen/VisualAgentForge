@@ -407,6 +407,10 @@ in every flow.
    replacing one that is set, e.g. `PATH`). Its output is the result
    (parsed if it is JSON).
 
+A name that is none of the three is an error of the check (before, it
+passed as a command and failed only in the run): VAF has no built-in
+scripts.
+
 Each script runs in a process of its own, in the project folder, with the
 project's `.env` (e.g. an API key a script needs) but not VAF's own
 settings. `print()` output does not end up in the result; if the script

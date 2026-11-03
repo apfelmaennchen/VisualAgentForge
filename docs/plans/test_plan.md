@@ -2247,8 +2247,13 @@ question as in section 50.
       `low` thought no less (12,003 tokens out, against 4,367 at medium).
 - [x] devstral-small-2:24b (2026-11-03): `1 → 1 → 1`, still an error at
       the end, the flow wrong in three places. Not a builder.
-- [ ] The other models without the example: gpt-oss:20b with
-      `think=high`, granite4.2:30b with `think=false`.
+- [x] granite4.2:30b with `think=false` (2026-11-03): 0 errors at the
+      end, but no Python and no rating: its scripts did not exist and
+      passed as commands. The check now reports such a script.
+- [ ] gpt-oss:20b with `think=high` without the example.
+- [ ] A flow with `script: collect_unique` and no function: an error
+      naming the three places looked in; with `scripts/collect_unique.py`
+      or `script: pandoc --version` (pandoc installed): none.
 - [ ] One model that cannot load (a typo): its rows *failed* with the
       reason, the next model runs.
 

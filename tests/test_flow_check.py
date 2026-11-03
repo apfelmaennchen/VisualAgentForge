@@ -317,3 +317,34 @@ def test_a_review_whose_result_is_carried_on_is_no_warning(project):
     assert _review_warnings(project, last) == []
     declared = last.replace("name: Reviewed\n", "name: Reviewed\noutput: found\n")
     assert [f for f, _ in _review_warnings(project, declared)] == ["form.keep", "form.go"]
+
+
+GRANITE = """---
+name: Built-in helpers
+steps:
+  - id: combine
+    type: script
+    script: collect_unique
+    inputs:
+      results: "{{ inputs.queries }}"
+---
+"""
+
+
+def test_a_script_that_runs_nothing_is_an_error(project):
+    """granite4.2:30b named "built-in script helpers" without a function: a
+    name without one is run as a command, and the trial gave it a sample."""
+    found = problems(project, GRANITE)
+    assert [(p[0], p[1], p[2]) for p in found if p[2] == "script"] == [("error", "combine", "script")]
+    message = next(p[3] for p in found if p[2] == "script")
+    assert "no program 'collect_unique' on the PATH" in message and "no built-in scripts" in message
+
+
+def test_a_script_file_or_a_program_is_no_error(project, tmp_path):
+    import sys
+
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "collect_unique.py").write_text("def collect_unique(results):\n    return results\n")
+    assert not [p for p in problems(project, GRANITE) if p[2] == "script"]
+    program = GRANITE.replace("script: collect_unique", f"script: '\"{sys.executable}\" -c \"print(1)\"'")
+    assert not [p for p in problems(project, program.replace("collect_unique", "x")) if p[2] == "script"]

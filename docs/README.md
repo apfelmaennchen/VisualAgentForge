@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-03
+- Flow check: a script step whose name is no function of the flow, no
+  file in `scripts/` and no program on the PATH is an error. Before, it
+  passed as a command (a builder named "built-in helpers" VAF does not
+  have) and failed only in the run.
 - `vaf bench`: the note on calls the cache did not serve also finds prompt
   2's first call (same session) reading the whole history again
   (devstral-small-2: 46.9 s for 30 new tokens). Its row is on the

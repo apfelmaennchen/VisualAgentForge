@@ -242,6 +242,21 @@ async def _run(
     return decode(out), decode(err), proc.returncode if proc.returncode is not None else -1
 
 
+def command_found(script_name: str, project_dir: Path, project_env: dict[str, str]) -> bool:
+    """Whether a script step that is no Python function would find what it
+    runs: a file in scripts/ or the command's program on the PATH the run
+    uses (the check asks before a run, the run would fail there)."""
+    scripts_dir = (project_dir / settings.SCRIPTS_DIRNAME).resolve()
+    candidate = (scripts_dir / script_name).resolve()
+    if candidate.is_relative_to(scripts_dir) and (candidate.is_file() or candidate.with_suffix(".py").is_file()):
+        return True
+    try:
+        command = split_command(script_name)
+    except ValueError:  # an unclosed quote
+        return False
+    return bool(command) and shutil.which(command[0], path=_environment(project_env)["PATH"]) is not None
+
+
 def split_command(text: str) -> list[str]:
     """A command line into its words, quotes grouping. On Windows backslashes
     are path separators, not escapes: POSIX splitting made C:\\Tools\\x.exe

@@ -222,6 +222,14 @@ read by hand afterwards: does the flow do what the request asks?
   (`show` with `columns`), `keep` pre-filled with the ratings' `url`
   (they have none) and not only the useful ones. It writes little (about
   2,000 tokens a round, no thinking): it plans little too.
+- **`granite4.2:30b` with `think: false` neither** (2026-11-03): 23.3
+  minutes, `1 → 0`, but the flow has no Python at all: its two scripts
+  are "built-in script helpers" VAF does not have, and no rating step
+  (folded "into the filter script, which can call an agent if needed").
+  It passed because a script name without a function counts as a command,
+  and the trial only gives commands a sample: now an error of the check.
+  It read 253,000 tokens in its first round, mostly its own checks and
+  the docs, at 9 tokens/s writing.
 
 ### For VAF on this machine
 

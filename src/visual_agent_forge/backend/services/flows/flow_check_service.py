@@ -54,7 +54,7 @@ from jinja2.sandbox import SandboxedEnvironment
 from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.backend.core.frontmatter import frontmatter_parts, repair_colon_values
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
-from visual_agent_forge.backend.services.flows import result_shapes, trigger_schedule
+from visual_agent_forge.backend.services.flows import result_shapes, script_runner, trigger_schedule
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
 from visual_agent_forge.config import settings
@@ -546,15 +546,24 @@ class FlowChecker:
                       f"(below the frontmatter), and 'script' names its function: `script: {function}`.",
                       step, path, "script")
             return
-        if step.execution_mode == "cli":
-            return
-        code = self.flow.inline_scripts.get(step.script or "")
+        code = None if step.execution_mode == "cli" else self.flow.inline_scripts.get(step.script or "")
         if code is None:
             # python mode runs no command: without a function the run fails there
             if step.execution_mode == "python" and not self._disk_script(source):
                 self._add("error", f"There is no Python function '{source}': no ```python block of the flow "
                           f"defines it (a block needs its closing ```), and there is no "
                           f"{settings.SCRIPTS_DIRNAME}/{source}.py.", step, path, "script")
+            elif step.execution_mode != "python" and not script_runner.command_found(
+                    source, self.project_dir, self.project.env_file_values()):
+                # A name without a function is run as a command: granite4.2
+                # named "built-in script helpers" that do not exist, and the
+                # trial only gave the command a sample
+                program = (source.split() or [""])[0]
+                self._add("error", f"Script '{source}' runs nothing: no ```python block of the flow defines a "
+                          f"function '{source}', there is no file {settings.SCRIPTS_DIRNAME}/{source}, and no "
+                          f"program '{program}' on the PATH. VAF has no built-in scripts: write the function "
+                          f"in a ```python block below the frontmatter (and execution_mode: python).",
+                          step, path, "script")
             return  # disk script or CLI command: not analysed
         function = _find_function(code, step.script or "")
         if function is None:
