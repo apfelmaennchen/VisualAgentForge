@@ -268,7 +268,13 @@ def test_notes_name_a_model_without_tools_and_one_without_cache():
     granite.prompts.append(model_bench.PromptResult(
         prompt=2, places_called=2, rounds=[(11_300, 4.3, 931), (13_482, 13.9, 62), (15_665, 14.6, 1_817)]))
     bench.results.append(granite)
+    # devstral-small-2: prompt 2 (same session) read the whole history again
+    devstral = result("devstral-small-2:24b", [(5_609, 21.9, 42), (11_247, 26.0, 642)])
+    devstral.prompts.append(model_bench.PromptResult(
+        prompt=2, places_called=2, rounds=[(11_919, 46.9, 33), (13_839, 9.3, 239)]))
+    bench.results.append(devstral)
     notes = "\n".join(model_bench.notes_section(bench))
+    assert "- devstral-small-2:24b: 1 call(s) read the whole prompt again although it had only grown (e.g. +672 tokens in 46.9 s)" in notes
     assert "- deepseek-r1:32b: its first prompt had 1,225 tokens, where the agent's system prompt and tools" in notes
     assert "- mistral-nemo: 1 call(s) read the whole prompt again although it had only grown (e.g. +75 tokens in 11.1 s)" in notes
     assert "gemma4" not in notes and "qwen" not in notes and "granite" not in notes

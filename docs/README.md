@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-03
+- `vaf bench`: the note on calls the cache did not serve also finds prompt
+  2's first call (same session) reading the whole history again
+  (devstral-small-2: 46.9 s for 30 new tokens). Its row is on the
+  [model benchmarks page](reference/model_benchmarks.md).
 - Agents: which thinking levels a model knows, `ollama show` lists
   (qwen3.8:27b: `false`, `low`, `medium`, `xhigh`; qwen3.6:35b only
   `false, true`); "qwen knows only on/off" was true of qwen3.6 only.

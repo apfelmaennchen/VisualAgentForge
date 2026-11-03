@@ -212,7 +212,8 @@ tool result to the last one should take a fraction of a second).
 first prompt smaller than the agent's system prompt and tools make (its
 chat template leaves the tools out: it cannot call them, whatever `ollama
 show` says), and calls that read their whole prompt again although it had
-only grown (no cache: every tool round costs a full prefill), and a model
+only grown (no cache: every tool round, or every new message of the
+session, costs a full prefill), and a model
 that called no tool although it had them (the start of its answer, and
 whether it wrote the call as text). What we
 measured so far, with what it shows: [model benchmarks](model_benchmarks.md).

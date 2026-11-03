@@ -35,6 +35,7 @@ stand-in's numbers).
 | `granite4.2:8b`, `think=false` | 45.9 / 34.2 s | 27–30 tok/s | 1,370–3,500 tok/s | ✔ | ✔ | 11.4 GB |
 | `granite4.2:8b` | 71.7 / 78.0 s | 27–31 tok/s | 1,350–3,170 tok/s | ✔ | ✔ | 11.4 GB |
 | `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
+| `devstral-small-2:24b` (2026-11-03) | 110.9 / 78.2 s | 12.5–12.7 tok/s | 350–460 tok/s | ✔ | ✔ | 20.0 GB |
 | `mistral-small3.2:24b` | 449.9 / 173.8 s | 13–14 tok/s | 280–1,050 tok/s | ✔ | ✔ | 20.0 GB |
 | `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
 | `granite4.2:30b`, `think=false` | 120.1 / 89.7 s | 10–10.5 tok/s | 300–900 tok/s | ✔ | ✔ | 26.9 GB |
@@ -126,6 +127,14 @@ read again, so it is a comparison, not a pace.
   300–1,000): 7.5 minutes at 14 tokens/s. Like `mistral-nemo` it reads
   the whole prompt again each tool round (its template). The bench now
   notes an answer over 3,000 tokens, and says when a line repeats.
+- **`devstral-small-2:24b` (Mistral, dense, no thinking) is right and as
+  fast as `qwen3.8:27b`** (111/78 s), writing 12.5 tokens/s with short
+  answers (270–680 tokens). Its tool rounds use the cache, but a new
+  message does not: prompt 2's first call read all 11,919 tokens again
+  (46.9 s, the cold pace). In a long chat every message costs a full
+  prefill; in a flow, where each agent step starts its own conversation,
+  it hardly matters. The bench's note now looks across the prompts of a
+  session too (it only looked inside a prompt and missed this).
 - **Big and dense is slow to read.** `qwen3.8:27b` reads about 220 new
   tokens per second, `gemma4:31b` about 170 (and writes 19–20 tokens/s
   even with its draft head), `gemma4:26b` about 850: a flow build with qwen takes

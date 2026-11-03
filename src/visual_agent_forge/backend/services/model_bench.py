@@ -553,7 +553,9 @@ def notes_section(bench: Bench) -> list[str]:
                 notes.append(f"- {result.model}, prompt {prompt.prompt}: {note}")
         cold = next((p.rounds[0] for p in result.prompts if p.rounds), None)
         pace = cold[0] / cold[1] if cold and cold[0] > 0 and cold[1] > 0 else None
-        uncached = [n for p in result.prompts for n in uncached_calls(p.rounds, pace)] if pace else []
+        # One session: prompt 2's first call continues prompt 1's last, its
+        # start belongs in the cache too (devstral-small-2 read it again)
+        uncached = uncached_calls([r for p in result.prompts for r in p.rounds], pace) if pace else []
         if uncached:
             notes.append(
                 f"- {result.model}: {len(uncached)} call(s) read the whole prompt again although it had only "
