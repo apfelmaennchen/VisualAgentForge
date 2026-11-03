@@ -2245,8 +2245,10 @@ question as in section 50.
       qwen3.8:27b with `think: low` and with its default, both write their
       own rater agent and task (no tools, `think: false`), both right.
       `low` thought no less (12,003 tokens out, against 4,367 at medium).
-- [ ] The other models without the example: devstral-small-2:24b,
-      gpt-oss:20b with `think=high`, granite4.2:30b with `think=false`.
+- [x] devstral-small-2:24b (2026-11-03): `1 → 1 → 1`, still an error at
+      the end, the flow wrong in three places. Not a builder.
+- [ ] The other models without the example: gpt-oss:20b with
+      `think=high`, granite4.2:30b with `think=false`.
 - [ ] One model that cannot load (a typo): its rows *failed* with the
       reason, the next model runs.
 

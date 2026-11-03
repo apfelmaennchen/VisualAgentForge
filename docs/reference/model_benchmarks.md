@@ -213,6 +213,15 @@ read by hand afterwards: does the flow do what the request asks?
   think less: how much qwen3.8 thinks varies more from run to run (4,400
   to 12,900 tokens for the same request) than between the levels. Writing
   21–25 tokens/s, as on Ollama 0.40.11.
+- **`devstral-small-2:24b` is no builder** (2026-11-03): 11.8 minutes,
+  `1 → 1 → 1`, the last check still with an error. Its script read `url`
+  from each search loop's result (a `{results: [...]}` per query, as the
+  data note says), and two corrections with the error and the line did
+  not fix it; only its last answer had the fix, unchecked. The rest:
+  `text_summarizer` as the rater, a review table in a format of its own
+  (`show` with `columns`), `keep` pre-filled with the ratings' `url`
+  (they have none) and not only the useful ones. It writes little (about
+  2,000 tokens a round, no thinking): it plans little too.
 
 ### For VAF on this machine
 
