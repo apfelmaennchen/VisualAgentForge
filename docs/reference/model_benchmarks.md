@@ -10,6 +10,22 @@ stand-in, the agent's tools and options): [the vaf command](cli.md#measuring-mod
 As flow builders, `vaf bench-build` measures them:
 [measuring builders](cli.md#measuring-builders).
 
+## In short: which model for what
+
+What the runs below measured, as a choice (November 2026):
+
+| Role | Take | Why |
+|---|---|---|
+| **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` (about 17 GB, 32 GB of memory or more) | the only model whose flows were right every time (6 of 6 builds, both requests, with and without an example to copy), 5 to 12 minutes a draft |
+| Building flows without that memory | another computer or the cloud: point VAF at an Ollama with `qwen3.8:27b` (`OLLAMA_HOST`), or give `vaf_builder` a cloud model (a project copy of the agent, `ALLOW_CLOUD_MODELS=true`; the request and the project's file names go to the cloud) | no smaller model built right flows: `gpt-oss:20b` one in four, the rest pass the check and do not do the job |
+| Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
+| Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
+
+A flow built on a big computer runs on a small one: the builder is
+needed once, the flow every day. Read a built flow before you trust it
+(the check and the trial catch the form, not every mistake of meaning):
+[As flow builders](#as-flow-builders-vaf-bench-build-2026-11-02).
+
 ## Ryzen AI Max 385, 64 GB, Vulkan (2026-11-02)
 
 Linux, Ollama 0.40.11, agent `vaf_default` (`num_ctx` 32768,
@@ -259,6 +275,11 @@ read by hand afterwards: does the flow do what the request asks?
   one right flow in four builds with `high`, where qwen3.8 has four of
   four; it thinks 10,000–27,000 tokens a round, so its speed does not
   make it faster.
+- **`qwen3.8:27b` once more, both requests** (14:18): both right at the
+  first draft, 8.5 and 5.8 minutes, 0 errors. *sources* with its own
+  rater (`think: false`) and a list of the dropped pages with the reason
+  in the review; *reminders* in German, buttons and a condition, one
+  draft per customer. Six of six.
 
 ### For VAF on this machine
 
@@ -266,6 +287,6 @@ read by hand afterwards: does the flow do what the request asks?
 |---|---|
 | Small computers (8–16 GB) | `gemma4:e4b` or `gemma4:e2b` (in *Synthesize documents* fast, but with a small model's slips) |
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
-| Drafting flows (*Build a flow*) | `qwen3.8:27b` (measured: the only one with two right flows); `gemma4:31b` or `gemma4:26b` for speed, then read the review step; not `qwen3.6:35b` or `gpt-oss:20b` (flows without errors that do not do the job) |
+| Drafting flows (*Build a flow*) | `qwen3.8:27b` (6 of 6 right); `gemma4:31b` or `gemma4:26b` if it must be, then read the review step; not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job) |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |
 | Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |

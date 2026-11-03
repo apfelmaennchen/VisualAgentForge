@@ -2259,6 +2259,9 @@ question as in section 50.
 - [x] `vaf bench-build gpt-oss:20b --option think=high --num-ctx 65536`
       (13:39): no empty answer, neither flow right (a text read as a
       dict; an agent named and never written). Not a builder.
+- [x] qwen3.8:27b again, both requests (14:18): both right at the first
+      draft (8.5 and 5.8 min): six of six. The recommendation per role is
+      at the top of the model benchmarks page.
 - [ ] A draft whose frontmatter closes before a step list without
       `steps:`: repaired with a hint, 0 errors.
 - [ ] A flow with `script: collect_unique` and no function: an error

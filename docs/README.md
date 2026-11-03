@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-03
+- [Model benchmarks](reference/model_benchmarks.md) start with a choice per
+  role: `qwen3.8:27b` builds flows (six of six right); without its memory
+  build on another computer or with a cloud model, and run the flow on
+  the small one.
 - Build a flow: a step list after the frontmatter without `steps:` is
   repaired too; an answer with no flow in its code blocks says so; an
   agent the draft names and does not bring gets "A new agent: write it as
