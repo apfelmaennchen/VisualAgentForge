@@ -2228,18 +2228,23 @@ question as in section 50.
 - [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
-## 61. vaf bench-build (2026-11-02; not tested yet)
+## 61. vaf bench-build (2026-11-02, run overnight 2026-11-03)
 
-- [ ] Overnight: `vaf bench-build qwen3.8:27b qwen3.6:35b gemma4:26b
-      gpt-oss:20b --note "…"`. In the morning: the report in
-      `~/VisualAgentForge/bench/<time>_build/`, a row per model and
-      request, every built flow and run record next to it.
-- [ ] The rows against what the run records show (rounds, errors, the
-      trial line); the flows read by hand: which model's would you take?
+- [x] Overnight: `vaf bench-build qwen3.8:27b qwen3.6:35b gemma4:26b
+      gpt-oss:20b gemma4:31b`. All ten builds completed, 0 errors at the
+      last check, every trial ran; report, flows and run records in
+      `~/VisualAgentForge/bench/<time>_build/`.
+- [x] The flows read by hand: qwen3.8:27b's two are right (its
+      *reminders* is the reference); qwen3.6:35b (*sources*: no URLs in
+      the ratings) and gpt-oss:20b (*sources*: `keep` unused) pass the
+      check and do not do the job. Table on the model benchmarks page.
+- [x] Found: the bench project had the example *Collect sources*; every
+      model reused `source_rater` and `rate_source`. Now removed for the
+      `sources` request.
+- [ ] Again with `--task sources`: does each model write its own rater
+      agent and task (`think: false`, no tools)?
 - [ ] One model that cannot load (a typo): its rows *failed* with the
       reason, the next model runs.
-- [ ] The results into a table "as builder" on the model benchmarks
-      page.
 
 ## 62. Synthesize documents with three models (2026-11-02)
 

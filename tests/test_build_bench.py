@@ -83,3 +83,31 @@ def test_the_command_takes_models_tasks_and_a_reviewer():
 ])
 def test_collected_failures_are_no_failed_trial(line, failed):
     assert build_bench.trial_failed(line) is failed
+
+
+def test_a_request_hides_the_example_made_from_it(tmp_path, monkeypatch):
+    """The sources request is the example flow Collect sources: a builder
+    that finds it in its building blocks copies it, so the bench's project
+    has neither the flow nor its agent and task."""
+    hidden = []
+
+    async def build_one(project, model, task, review, out, progress, executor):
+        hidden.extend(name for name in task.hide if not (tmp_path / "bench" / name).exists())
+        return build_bench.BuildResult(model=model, task=task.id)
+
+    monkeypatch.setattr(build_bench, "build_one", build_one)
+    monkeypatch.setattr(build_bench, "write_builtin_agent", lambda *a, **k: None)
+    monkeypatch.setattr(model_bench, "ollama_client", _NoClient)
+    monkeypatch.setattr(model_bench, "ollama_version", lambda client: "test")
+    monkeypatch.setattr(model_bench, "unload", lambda client, model: None)
+    asyncio.run(build_bench.run(["m"], tmp_path, tmp_path / "out", ["sources"]))
+    assert sorted(hidden) == ["agents/source_rater.md", "flows/collect_sources.md", "tasks/rate_source.md"]
+    assert (tmp_path / "bench" / "flows").is_dir()
+
+
+class _NoClient:
+    def __enter__(self):
+        return None
+
+    def __exit__(self, *exc):
+        return False

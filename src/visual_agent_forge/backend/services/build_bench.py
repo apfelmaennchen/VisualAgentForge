@@ -48,6 +48,10 @@ class BuildTask:
     example_inputs: str
     # Files the trial reads, written into the work folder first
     files: dict[str, str] = field(default_factory=dict)
+    # Template files that would give the answer away (an example flow made
+    # from the same request): removed from the bench's project copy, so the
+    # builder writes them and does not copy them from its building blocks
+    hide: list[str] = field(default_factory=list)
 
 
 INVOICES = """invoice,customer,email,amount,due,paid
@@ -88,6 +92,7 @@ TASKS = {
             '"generational differences work values open access"]\n'
             "folder: quellen/berufung"
         ),
+        hide=["flows/collect_sources.md", "agents/source_rater.md", "tasks/rate_source.md"],
     ),
     "reminders": BuildTask(
         id="reminders",
@@ -261,6 +266,8 @@ async def run(models: list[str], folder: Path, out: Path, tasks: list[str], revi
     for task in (TASKS[t] for t in tasks):
         for name, text in task.files.items():
             (workbench / name).write_text(text, encoding="utf-8")
+        for name in task.hide:
+            (Path(project.path) / name).unlink(missing_ok=True)
     if reviewer:
         write_builtin_agent(project, REVIEWER, reviewer, options or {})
     out.mkdir(parents=True, exist_ok=True)

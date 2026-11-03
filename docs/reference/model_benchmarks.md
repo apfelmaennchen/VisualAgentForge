@@ -66,8 +66,8 @@ read again, so it is a comparison, not a pace.
   It thinks by default; it was measured that way.
 - **`qwen3.6:35b` is qwen as a mixture of experts** (`qwen35moe`, about
   3B active): the fastest writer measured (62–64 tokens/s), right both
-  times, three times as fast as the dense `qwen3.8:27b`. If it drafts as
-  well as qwen3.8, it is the builder to take (`vaf bench-build`).
+  times, three times as fast as the dense `qwen3.8:27b`. As a builder it is not
+  as good: [see below](#as-flow-builders-vaf-bench-build-2026-11-02).
 - **`gemma4:e2b` is the small one that works:** about 2B effective
   parameters with a draft head, 96–105 tokens/s writing, 17/21 s, and with
   `gemma4:e4b` (about 4B effective, 64–67 tokens/s, 25/32 s) the only
@@ -161,12 +161,37 @@ gemma4:26b but loses what its thinking gave it: sources and numbers;
 `"medium"` keeps most of it at twice gemma4:26b's time. It shortens file
 names (`behavsci‑13‑00684`): the check now counts that as cited.
 
+### As flow builders: `vaf bench-build` (2026-11-02)
+
+Five models as `vaf_builder`, two requests each, overnight. The flows
+read by hand afterwards: does the flow do what the request asks?
+
+| Model | Minutes (sources / reminders) | Errors per check | The flows |
+|---|---|---|---|
+| **`qwen3.8:27b`** | 11.5 / 7.4 | 0 / 0 | both right at the first draft; *reminders*: one script groups per customer, the review shows the list with OK and cancel, a new task for the letter, German letters: the reference for this request |
+| `gemma4:31b` | 6.8 / 6.9 | 0 / 1 → 0 | both usable; the review shows the raw overdue rows (its own summary unused), English letters |
+| `gemma4:26b` | 8.6 / 3.8 | 4 → 1 → 0 / 1 → 0 | *sources* right; *reminders*: the review shows **no list**, a check per draft instead |
+| `qwen3.6:35b` | 5.2 / 8.3 | 5 → 0 / 5 → 10 → 0 | *sources* broken: a script reads `url` from the ratings, which have none: a table without URLs, `keep` empty; *reminders* works, but the review has no cancel |
+| `gpt-oss:20b` | 4.7 / 4.2 | 2 → 0 / 4 → 1 → 0 | *sources*: `knowledge_add` takes the computed list, **not your `keep`** (the review changes nothing), `max_chars` 4000 instead of 8000; *reminders*: cancel ignored, a script maps the drafts from the wrong step's result |
+
+- **0 errors does not mean right.** All ten builds ended without errors
+  and with a trial, and three have a bug the check cannot see: a field a
+  Python script reads that is not there, a review whose answer no step
+  uses, a cancel button without a condition after it.
+- **qwen3.8:27b is the builder**: the slowest, but the only model with
+  two right flows at the first draft. `gemma4:31b` comes second; the fast
+  mixtures of experts (`qwen3.6:35b`, `gpt-oss:20b`) write flows that pass
+  the check and do not do the job.
+- In this run the project still had the example *Collect sources* (flow,
+  `source_rater`, `rate_source`): every model reused the agent and task,
+  and could see the flow. The bench now removes them for this request.
+
 ### For VAF on this machine
 
 | Role | Model |
 |---|---|
 | Small computers (8–16 GB) | `gemma4:e4b` or `gemma4:e2b` (in *Synthesize documents* fast, but with a small model's slips) |
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
-| Drafting flows (*Build a flow*) | `qwen3.8:27b` for the most reliable drafts, `gemma4:26b` for speed; `qwen3.6:35b` and `gpt-oss:20b` to try (`vaf bench-build`) |
+| Drafting flows (*Build a flow*) | `qwen3.8:27b` (measured: the only one with two right flows); `gemma4:31b` or `gemma4:26b` for speed, then read the review step; not `qwen3.6:35b` or `gpt-oss:20b` (flows without errors that do not do the job) |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |
 | Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |

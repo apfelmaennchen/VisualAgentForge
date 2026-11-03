@@ -242,7 +242,8 @@ $ vaf bench-build gemma4:26b --task reminders --reviewer gemma4:26b
 
 The requests (`--task`, default all): `sources` (*Collect sources*:
 search, read, rate, a review, `knowledge_add`; its trial searches the
-web) and `reminders` (payment reminders from a CSV the bench puts into
+web; the project copy has no example *Collect sources*, so nothing is
+copied) and `reminders` (payment reminders from a CSV the bench puts into
 the work folder: a script, a review, one draft per customer). Each build
 gets the request's example inputs, so a draft without errors gets a
 trial. `--reviewer MODEL` adds a design review by that model to every

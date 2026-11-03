@@ -34,6 +34,13 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-03
+- `vaf bench-build`: the `sources` request no longer finds the example
+  *Collect sources* (flow, `source_rater`, `rate_source`) in the bench's
+  project; builders copied them. The first results are on the
+  [model benchmarks page](reference/model_benchmarks.md#as-flow-builders-vaf-bench-build-2026-11-02):
+  qwen3.8:27b drafts the right flows; "0 errors" does not mean right.
+
 ### 2026-11-02
 - Flows: a helper function defined inside another one in a flow's Python
   block is no longer taken for a script of its own (a warning about
