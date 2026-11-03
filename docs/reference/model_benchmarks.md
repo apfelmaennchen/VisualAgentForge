@@ -17,7 +17,7 @@ What the runs below measured, as a choice (November 2026):
 | Role | Take | Why |
 |---|---|---|
 | **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` (about 17 GB, 32 GB of memory or more) | the only model whose flows were right every time (6 of 6 builds, both requests, with and without an example to copy), 5 to 12 minutes a draft |
-| Building flows without that memory | another computer or the cloud: point VAF at an Ollama with `qwen3.8:27b` (`OLLAMA_HOST`), or give `vaf_builder` a cloud model (a project copy of the agent, `ALLOW_CLOUD_MODELS=true`; the request and the project's file names go to the cloud): `gemma4:31b-cloud` built both flows usable in seconds, read its review step | no smaller model built right flows: `gpt-oss:20b` one in four, the rest pass the check and do not do the job |
+| Building flows without that memory | another computer or the cloud: point VAF at an Ollama with `qwen3.8:27b` (`OLLAMA_HOST`), or give `vaf_builder` a cloud model (a project copy of the agent, `ALLOW_CLOUD_MODELS=true`; the request and the project's file names go to the cloud): `gemma4:31b-cloud` built both flows usable in seconds, read its review step (which cloud models an account may use, and at what price, Ollama decides; `qwen3.8:27b` is not offered there) | no smaller model built right flows: `gpt-oss:20b` one in four, the rest pass the check and do not do the job |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
 
