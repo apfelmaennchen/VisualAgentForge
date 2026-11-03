@@ -213,7 +213,7 @@ reasons before answering: `false` (off) or `true` (Rufus), or a level
 for models that have them. Which ones a model knows, `ollama show <model>`
 lists under *Capabilities › thinking › levels* (qwen3.8:27b: `false`,
 `low`, `medium`, `xhigh`, default `medium`); `false, true` there means
-on/off only, and a level then means *on* (qwen3.6:35b). gpt-oss cannot switch thinking off:
+on/off only, and a level then means *on* (qwen3.6:35b). gpt-oss (`low`, `medium`, `high`, default `medium`, no `false`) cannot switch thinking off:
 `false` changes nothing there (measured: 9 minutes for *Synthesize
 documents* with `false`, 3:43 with `"low"`). qwen3.6:35b (`false, true`)
 with `"low"` thought at full length: *Synthesize documents* was stopped after 17
