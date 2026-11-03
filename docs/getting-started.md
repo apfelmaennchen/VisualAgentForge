@@ -21,9 +21,23 @@ uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
 visual-agent-forge
 ```
 
-The first start in a terminal asks which models to use: the chat model
-(for agents with `model: default`), the vision model and the embeddings
-model for the knowledge base. It lists the models already in Ollama with
+The first start in a terminal asks which models to use, by the size of
+your GPU's memory (a graphics card's own, or the share of shared memory
+the GPU may use, e.g. on an AMD Ryzen AI or Apple Silicon); VAF does not
+guess it:
+
+| Choice | GPU memory | Agents and chat | Builder (`vaf_builder`) |
+|---|---|---|---|
+| 1 Small | up to 12 GB | `gemma4:e4b` | `gemma4:e4b`: build flows on a bigger computer or with a cloud model, run them here |
+| 2 Standard (Enter) | 12 to 24 GB | `gemma4:12b` | `gemma4:12b`: read the flows it writes before you trust them |
+| 3 Large | 32 GB or more | `gemma4:26b` | `qwen3.8:27b` (about 40 GB to download for both) |
+| 4 Custom | | each model yourself | |
+
+The sizes come from [our measurements](reference/model_benchmarks.md#in-short-which-model-for-what):
+writing flows asks more of a model than running them. A size only fills
+in the settings (`VAF_DEFAULT_MODEL`, `VAF_BUILDER_MODEL`, the embeddings
+model); change any of them later. *Custom* asks for the chat, builder,
+vision and embeddings model, lists the models already in Ollama with
 what they can do (chat, tools, vision, embeddings; pick one by number),
 suggests VAF's defaults (Enter takes them) and takes any name, also a
 cloud model like `gemma4:31b-cloud` (it then asks whether cloud models may

@@ -6,7 +6,8 @@ ones with progress. Shared by the launcher (first start), `vaf setup` and
 the UI's model banner, so all three agree.
 
 The models come from the app settings: VAF_DEFAULT_MODEL (what agents with
-`model: default` use), VAF_DEFAULT_EMBEDDINGS_MODEL (knowledge base) and,
+`model: default` use), VAF_BUILDER_MODEL (`model: default-builder`, the
+agent vaf_builder), VAF_DEFAULT_EMBEDDINGS_MODEL (knowledge base) and,
 optional, VAF_DEFAULT_VISION_MODEL (`model: default-vision`, the image
 analyzer). Nothing is pulled without being asked: models are gigabytes.
 
@@ -16,8 +17,10 @@ only, apart from the models above: the first start, the UI's banner and
 the dashboard do not ask for an optional model of many gigabytes.
 
 On the first start in a terminal the launcher asks which models to use
-(choose_models): the installed ones are listed, our defaults are only the
-suggestion. The choice goes into ~/VisualAgentForge/.env, so it is asked
+(choose_models): one of three sizes (the models measured for that much GPU
+memory, see docs/reference/model_benchmarks.md) or each model by hand, with
+the installed ones listed. The memory is the user's to say: reading it is
+unreliable across systems (shared memory, the GPU's share of it). The choice goes into ~/VisualAgentForge/.env, so it is asked
 once; `vaf setup --models` asks again.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
@@ -43,7 +46,7 @@ DECISION_MIN_VERSION = (0, 35, 0)  # Ollama's /v1/systemone
 
 @dataclass
 class RequiredModel:
-    role: str  # "chat", "embeddings", "vision"
+    role: str  # "chat", "builder", "embeddings", "vision" (or several, joined)
     name: str
     required: bool
     purpose: str
@@ -120,17 +123,23 @@ class PullProgress:
 
 
 def required_models() -> list[RequiredModel]:
-    """The configured models; one model used for chat and vision (the
-    default) is listed, checked and pulled once."""
+    """The configured models; a model with several roles (by default the
+    chat model is also the vision and the builder model) is listed,
+    checked and pulled once."""
     chat = RequiredModel("chat", settings.DEFAULT_MODEL, True, "agents with model: default")
-    embeddings = RequiredModel("embeddings", settings.DEFAULT_EMBEDDINGS_MODEL, True, "the knowledge base")
-    if settings.DEFAULT_VISION_MODEL.strip().lower() == settings.DEFAULT_MODEL.strip().lower():
-        chat.role = "chat + vision"
-        chat.purpose = "agents with model: default and default-vision"
-        return [chat, embeddings]
-    vision = RequiredModel("vision", settings.DEFAULT_VISION_MODEL, False,
-                           "the image analyzer (model: default-vision)")
-    return [chat, embeddings, vision]
+    models = [chat, RequiredModel("embeddings", settings.DEFAULT_EMBEDDINGS_MODEL, True, "the knowledge base")]
+    same = settings.DEFAULT_MODEL.strip().lower()
+    for role, name, required, purpose, alias in (
+            ("builder", settings.BUILDER_MODEL, True, "vaf_builder, which writes flows (model: default-builder)",
+             "default-builder"),
+            ("vision", settings.DEFAULT_VISION_MODEL, False, "the image analyzer (model: default-vision)",
+             "default-vision")):
+        if name.strip().lower() == same:
+            chat.role += f" + {role}"
+            chat.purpose = chat.purpose.replace("model: default", f"model: default, {alias}", 1)
+        else:
+            models.append(RequiredModel(role, name, required, purpose))
+    return models
 
 
 def is_installed(name: str, installed: Iterable[str]) -> bool:
@@ -322,6 +331,7 @@ def pull_in_terminal(name: str, out: Callable[[str], None] = print,
 
 MODEL_SETTINGS = {  # role -> (setting, what it is for)
     "chat": ("VAF_DEFAULT_MODEL", "Chat model: agents with model: default"),
+    "builder": ("VAF_BUILDER_MODEL", "Builder model: vaf_builder, which writes flows (model: default-builder)"),
     "vision": ("VAF_DEFAULT_VISION_MODEL", "Vision model: the image analyzer (model: default-vision)"),
     "embeddings": ("VAF_DEFAULT_EMBEDDINGS_MODEL", "Embeddings model: the knowledge base"),
 }
@@ -330,6 +340,7 @@ MODEL_SETTINGS = {  # role -> (setting, what it is for)
 # What a role needs (Ollama's capability names) and what to say if it is missing
 NEEDS = {
     "chat": ("completion", "cannot chat (probably an embeddings model)"),
+    "builder": ("tools", "calls no tools (the builder checks its drafts with one)"),
     "vision": ("vision", "cannot see images"),
     "embeddings": ("embedding", "makes no embeddings (probably a chat model)"),
 }
@@ -349,6 +360,29 @@ def capabilities(name: str, client: httpx.Client) -> set[str] | None:
         return {str(c) for c in found} if isinstance(found, list) else None
     except (httpx.HTTPError, ValueError):
         return None
+
+
+@dataclass(frozen=True)
+class ModelSize:
+    """A choice on the first start: the models measured for that much GPU
+    memory (docs/reference/model_benchmarks.md, "In short")."""
+    name: str
+    memory: str
+    chat: str
+    builder: str
+    embeddings: str
+    note: str
+
+
+SIZES = (
+    ModelSize("Small", "up to 12 GB of GPU memory", "gemma4:e4b", "gemma4:e4b", "qwen3-embedding:0.6b",
+              "build flows on a bigger computer or with a cloud model, run them here"),
+    ModelSize("Standard", "12 to 24 GB", "gemma4:12b", "gemma4:12b", "qwen3-embedding:4b",
+              "read the flows the builder writes before you trust them"),
+    ModelSize("Large", "32 GB or more", "gemma4:26b", "qwen3.8:27b", "qwen3-embedding:4b",
+              "two models of 17 to 19 GB in memory, each loaded when needed; about 40 GB to download"),
+)
+STANDARD = 2  # Enter on the size question
 
 
 def models_chosen() -> bool:
@@ -396,7 +430,24 @@ def choose_models(status: SetupStatus, ask: Callable[[str], str] = input,
                 return name
 
     try:
-        out("Which models should Visual Agent Forge use? Enter takes the suggestion in [ ].")
+        out("Which models should Visual Agent Forge use? Pick the size that fits your GPU memory (dedicated, "
+            "or the share of shared memory the GPU may use); see docs/reference/model_benchmarks.md.")
+        for number, size in enumerate(SIZES, 1):
+            out(f"  {number}  {size.name:<9}{size.memory}: agents {size.chat}, builder {size.builder}")
+            out(f"     {'':<9}{size.note}")
+        out(f"  {len(SIZES) + 1}  Custom   each model yourself")
+        while True:
+            answer = ask(f"Choice [{STANDARD}]: ").strip() or str(STANDARD)
+            if answer.isdigit() and 1 <= int(answer) <= len(SIZES) + 1:
+                break
+            out(f"   1 to {len(SIZES) + 1}, please.")
+        if int(answer) <= len(SIZES):
+            size = SIZES[int(answer) - 1]
+            out(f"   {size.name}: agents and vision {size.chat}, builder {size.builder}, "
+                f"knowledge base {size.embeddings}.")
+            return _values(size.chat, size.builder, size.chat, size.embeddings, ask, out)
+
+        out("Enter takes the suggestion in [ ].")
         if installed:
             out("Installed in Ollama:")
             for number, name in enumerate(installed, 1):
@@ -408,6 +459,11 @@ def choose_models(status: SetupStatus, ask: Callable[[str], str] = input,
             out("(Ollama does not answer, so the installed models cannot be listed; type names.)")
 
         chat = choose("chat", settings.DEFAULT_MODEL)
+        builder_default = settings.BUILDER_MODEL
+        if builder_default.strip().lower() == settings.DEFAULT_MODEL.strip().lower():
+            builder_default = chat  # follows the chat model, as by default
+        out("  (the builder writes flows: qwen3.8:27b wrote them right where smaller models did not)")
+        builder = choose("builder", builder_default)
         vision_default = settings.DEFAULT_VISION_MODEL
         if vision_default.strip().lower() == settings.DEFAULT_MODEL.strip().lower():
             vision_default = chat  # one model for both, as by default
@@ -418,12 +474,19 @@ def choose_models(status: SetupStatus, ask: Callable[[str], str] = input,
         if client is not None:
             client.close()
 
-    chosen = {"chat": chat, "vision": vision, "embeddings": embeddings}
+    return _values(chat, builder, vision, embeddings, ask, out)
+
+
+def _values(chat: str, builder: str, vision: str, embeddings: str, ask: Callable[[str], str],
+            out: Callable[[str], None]) -> dict[str, str | None]:
+    """The settings for the models chosen; one like the chat model is not
+    saved (it follows the chat model, also when that changes later)."""
+    chosen = {"chat": chat, "builder": builder, "vision": vision, "embeddings": embeddings}
     values: dict[str, str | None] = {MODEL_SETTINGS[role][0]: name for role, name in chosen.items()}
-    if vision.strip() == chat.strip():
-        # Not saved: the vision model follows the chat model (also when that changes later)
-        values[MODEL_SETTINGS["vision"][0]] = None
-    cloud = list(dict.fromkeys(name for name in (chat, vision) if is_cloud_model(name)))
+    for role in ("builder", "vision"):
+        if chosen[role].strip() == chat.strip():
+            values[MODEL_SETTINGS[role][0]] = None
+    cloud = list(dict.fromkeys(name for name in (chat, builder, vision) if is_cloud_model(name)))
     if cloud and not os.environ.get(CLOUD_SETTING):
         answer = ask(f"{', '.join(cloud)} runs on ollama.com (prompts leave this computer; 'ollama signin' needed). "
                      f"Allow cloud models for all projects? [y/N] ").strip().lower()

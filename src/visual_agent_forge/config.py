@@ -102,6 +102,15 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("VAF_DEFAULT_VISION_MODEL"),
         description="Model for `model: default-vision` (the image analyzer); empty: VAF_DEFAULT_MODEL",
     )
+    # vaf_builder (`model: default-builder`): writing flows asks more of a
+    # model than running them (measured with `vaf bench-build`); unset: the
+    # default model (read BUILDER_MODEL, which resolves that)
+    BUILDER_MODEL_SETTING: str = Field(
+        default="",
+        validation_alias=AliasChoices("VAF_BUILDER_MODEL"),
+        description="Model for `model: default-builder` (vaf_builder, which writes flows, agents and tasks); "
+        "empty: VAF_DEFAULT_MODEL",
+    )
     DEFAULT_MAX_TOOL_TURNS: int = 10
     DEFAULT_CONTEXT: int = Field(
         default=32768, ge=2048,
@@ -222,6 +231,16 @@ class Settings(BaseSettings):
     def DEFAULT_VISION_MODEL(self, value: str) -> None:
         # The default model itself means "follow it" (stays so when it changes)
         self.VISION_MODEL_SETTING = "" if (value or "").strip() == self.DEFAULT_MODEL else (value or "")
+
+    @property
+    def BUILDER_MODEL(self) -> str:
+        """The builder's model: its own setting, else the default model."""
+        return self.BUILDER_MODEL_SETTING.strip() or self.DEFAULT_MODEL
+
+    @BUILDER_MODEL.setter
+    def BUILDER_MODEL(self, value: str) -> None:
+        # The default model itself means "follow it", as for the vision model
+        self.BUILDER_MODEL_SETTING = "" if (value or "").strip() == self.DEFAULT_MODEL else (value or "")
 
     @property
     def rerank_model(self) -> str:
