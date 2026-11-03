@@ -456,7 +456,10 @@ class FlowChecker:
         except Exception:
             known = agent_loader.agent_ids(self.project.agents_dir)
             self._add("error", f"Agent '{step.agent_id}' not found in agents/."
-                      f"{self._drafted_hint('agent', step.agent_id) or _hint(step.agent_id, known)}",
+                      f"{self._drafted_hint('agent', step.agent_id) or _hint(step.agent_id, known)}"
+                      # gpt-oss read "Did you mean" three rounds long as a guess
+                      # and never wrote the agent it named
+                      f"{'' if self.drafted['agent'] else ' A new agent: write it as an agent file of its own.'}",
                       step, path, "agent_id")
         else:
             self._check_cloud_model(step, path, agent_file)
@@ -910,6 +913,13 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
             "The answer is empty: there is no flow to check. Write the whole flow file this time. (A thinking "
             "model can use up the context, num_ctx, with its thinking before it writes a word: then think "
             "less, or give the agent a larger num_ctx.)"))]
+    if not text.lstrip().startswith("---") and "```" in text:
+        # No code block was a flow (draft_parts took the whole answer): the
+        # YAML error about the answer's first line would say nothing useful
+        return [FlowProblem(severity="error", field="answer", message=(
+            "The answer has no flow file: none of its code blocks starts with a frontmatter that holds "
+            "'steps:' ('---', name, inputs, steps, '---'). Write the flow in one ````markdown block like that, "
+            "the ```python blocks after the closing '---'."))]
     problems: list[FlowProblem] = []
     new_agents: set[str] = set()
     for agent_text in agent_files or []:
@@ -1070,9 +1080,10 @@ def repair_draft(answer: str) -> tuple[str, list[FlowProblem]]:
             # flow then, and the check read the whole answer as YAML
             answer = answer.replace(body, reopened, 1)
             notes.append(FlowProblem(severity="warning", field="yaml", message=(
-                "The flow's frontmatter ended before 'steps:' (a '---' line above it), so the steps were outside "
-                "it; moved the '---' after the last step (before the ```python block). The frontmatter holds "
-                "everything up to and including the steps; '---' alone on a line ends it, once.")))
+                "The flow's frontmatter ended before its steps (a '---' line above them), so the steps were "
+                "outside it; moved the '---' after the last step (before the ```python block), with the key "
+                "'steps:' above the list. The frontmatter holds everything up to and including the steps; '---' "
+                "alone on a line ends it, once.")))
         elif _unclosed_flow(body):
             # The other unambiguous fix: the frontmatter's closing line, before
             # the first code block (or at the end)
@@ -1124,9 +1135,10 @@ def _unclosed_flow(body: str) -> bool:
 
 def _early_closed_flow(body: str) -> str | None:
     """A flow block whose frontmatter closes before its top-level `steps:`
-    (the next line that is not blank): the block with that `---` moved
-    after the steps, before the first code block (a `---` below that is
-    Markdown, a rule). None for any other block."""
+    or before the step list without that key (the next line that is not
+    blank): the block with that `---` moved after the steps, before the
+    first code block (a `---` below that is Markdown, a rule), and the key
+    added. None for any other block."""
     lines = body.split("\n")
     if not lines or lines[0].strip() != "---":
         return None
@@ -1134,9 +1146,13 @@ def _early_closed_flow(body: str) -> str | None:
     if end is None:
         return None
     following = next((line for line in lines[end + 1:] if line.strip()), "")
-    if not following.startswith("steps:"):
+    if following.startswith("steps:"):
+        reopened = lines[:end] + lines[end + 1:]
+    elif following.startswith("- id:"):
+        # The step list itself, without its key (gpt-oss again)
+        reopened = lines[:end] + ["steps:"] + lines[end + 1:]
+    else:
         return None
-    reopened = lines[:end] + lines[end + 1:]
     fence = next((i for i, line in enumerate(reopened) if line.startswith(("```", "~~~"))), len(reopened))
     if any(line.strip() == "---" for line in reopened[1:fence]):
         return None

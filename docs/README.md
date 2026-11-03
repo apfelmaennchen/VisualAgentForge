@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-03
+- Build a flow: a step list after the frontmatter without `steps:` is
+  repaired too; an answer with no flow in its code blocks says so; an
+  agent the draft names and does not bring gets "A new agent: write it as
+  an agent file of its own".
 - Flow check: an empty answer says so (and that a thinking model may have
   used up its context), instead of "steps: Field required".
 - Build a flow: a frontmatter closed before `steps:` is repaired (the

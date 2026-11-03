@@ -248,6 +248,17 @@ read by hand afterwards: does the flow do what the request asks?
   whole context (12,700 in + 20,000 out of 32,768) and the answer was
   empty; the check said "steps: Field required" and now says the answer
   is empty and why. With `think: "high"` give it room: `--num-ctx 65536`.
+- **With 64k context** (13:39): no empty answer, at most 63 % of the
+  context, but neither flow right. *sources* (26 minutes, `1 → 1 → 0`):
+  its first draft had no `steps:` key at all (repaired now), and the last
+  one reads `scraped['text']` from `scrape_website`, which gives text: each
+  page fails, the rating loop gets nothing; the trial said so, as a
+  warning. *reminders* (10.7 minutes, `2 → 1 → 1`): three rounds named an
+  agent `reminder_writer` it never wrote ("Did you mean 'letter_writer'?";
+  the check now says to write a new one). **gpt-oss is no builder yet**:
+  one right flow in four builds with `high`, where qwen3.8 has four of
+  four; it thinks 10,000–27,000 tokens a round, so its speed does not
+  make it faster.
 
 ### For VAF on this machine
 

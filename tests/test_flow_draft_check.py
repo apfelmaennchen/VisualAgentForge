@@ -1126,7 +1126,7 @@ def test_a_frontmatter_closed_before_the_steps_is_repaired(project):
     answer = f"**Flow – `flows/f.md`**\n\n```markdown\n{flow}\n```\n"
     data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
     assert data["errors"] == 0, data["report"]
-    assert "ended before 'steps:'" in data["report"]
+    assert "ended before its steps" in data["report"]
     assert data["flow"].startswith("---\nname: f\ninputs:") and "      n: \"{{ inputs.n }}\"\n---\n```python" in data["flow"]
     assert data["outline"] == ["- `s`: script `double`, no model"]
 
@@ -1217,6 +1217,27 @@ def test_the_flow_being_changed_is_not_another_flow(project):
     answer = f"````markdown\n{OTHER_FLOW}````\n\n```markdown\n{task}```\n"
     data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
     assert "also used by" not in data["report"] and "replaces tasks/satz_bewerten.md" in data["report"]
+
+
+def test_a_step_list_without_its_key_and_without_a_flow_block(project):
+    """gpt-oss:20b closed the frontmatter after `inputs` and wrote the step
+    list without `steps:`; an answer whose blocks hold no flow at all said
+    'found character `' about its first line."""
+    flow = ("---\nname: f\n---\n- id: s\n  type: script\n  script: double\n  execution_mode: python\n"
+            "  inputs:\n    n: 2\n```python\ndef double(n):\n    return n * 2\n```\n")
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=f"```markdown\n{flow}```\n").data
+    assert data["errors"] == 0, data["report"]
+    assert "with the key 'steps:' above the list" in data["report"]
+    assert data["outline"] == ["- `s`: script `double`, no model"]
+    none = run_tool(check_flow_draft, project, json_output=True,
+                    flow_text="Here:\n\n```markdown\n---\nname: f\n---\nText.\n```\n").data
+    assert "The answer has no flow file" in none["report"] and "found character" not in none["report"]
+
+
+def test_a_new_agent_the_draft_does_not_bring_is_named(project):
+    text = "---\nname: f\nsteps:\n  - id: a\n    type: agent\n    agent_id: reminder_writer\n    task_id: x\n---\n"
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=text).data
+    assert "A new agent: write it as an agent file of its own." in data["report"]
 
 
 def test_an_empty_answer_says_so(project):

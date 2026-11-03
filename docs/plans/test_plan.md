@@ -2256,8 +2256,11 @@ question as in section 50.
 - [x] Again with the repair (2026-11-03 10:15): *reminders* right at the
       first draft (6.4 min); *sources*: two empty answers, the thinking
       filled the 32k context. An empty answer now gets its own message.
-- [ ] `vaf bench-build gpt-oss:20b --option think=high --num-ctx 65536`:
-      both requests right? Memory (`ollama ps`) with 64k?
+- [x] `vaf bench-build gpt-oss:20b --option think=high --num-ctx 65536`
+      (13:39): no empty answer, neither flow right (a text read as a
+      dict; an agent named and never written). Not a builder.
+- [ ] A draft whose frontmatter closes before a step list without
+      `steps:`: repaired with a hint, 0 errors.
 - [ ] A flow with `script: collect_unique` and no function: an error
       naming the three places looked in; with `scripts/collect_unique.py`
       or `script: pandoc --version` (pandoc installed): none.

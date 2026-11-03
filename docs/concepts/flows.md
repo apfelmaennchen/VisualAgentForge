@@ -232,7 +232,9 @@ hint to the model: a field of a result that is a list or text
 (`steps.paths.results` on a script's list, `steps.joined.text` on a
 script that returns text: it becomes `{{ steps.paths }}`), a flow
 whose frontmatter lacks its closing `---`, and one whose `---` stands
-before `steps:` (it moves after the steps). The check knows a script's
+before `steps:` or before the step list (it moves after the steps, and
+`steps:` is added). An answer none of whose code blocks is a flow gets
+that as its error, not a YAML error about its first line. The check knows a script's
 result is text when every `return` gives a string, an f-string, `str()`
 or `"…".join()`.
 
