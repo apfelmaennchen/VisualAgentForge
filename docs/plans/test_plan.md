@@ -2262,6 +2262,8 @@ question as in section 50.
 - [x] qwen3.8:27b again, both requests (14:18): both right at the first
       draft (8.5 and 5.8 min): six of six. The recommendation per role is
       at the top of the model benchmarks page.
+- [x] gemma4:31b-cloud as builder (14:41): both usable in seconds, small
+      flaws in the review (raw ratings, `keep` as a textarea).
 - [ ] A draft whose frontmatter closes before a step list without
       `steps:`: repaired with a hint, 0 errors.
 - [ ] A flow with `script: collect_unique` and no function: an error
