@@ -37,6 +37,7 @@ stand-in's numbers).
 | `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
 | `mistral-small3.2:24b` | 449.9 / 173.8 s | 13–14 tok/s | 280–1,050 tok/s | ✔ | ✔ | 20.0 GB |
 | `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
+| `granite4.2:30b`, `think=false` | 120.1 / 89.7 s | 10–10.5 tok/s | 300–900 tok/s | ✔ | ✔ | 26.9 GB |
 | `granite4.2:30b` | 261.3 / 314.0 s | 10–11 tok/s | 465–1,230 tok/s | ✔ | ✔ | 26.9 GB |
 | `qwen3.8:27b` | 107.9 / 80.8 s | 23–24 tok/s | 350–540 tok/s | ✔ | ✔ | 17.4 GB |
 | `qwen3.6:27b` | 82.5 / 84.0 s | 22–25 tok/s | 350–530 tok/s | ✔ | ✔ | 17.5 GB |
@@ -85,7 +86,11 @@ read again, so it is a comparison, not a pace.
   prompt. The 10 tokens/s are what a dense 30B model without a draft head
   writes here (`ollama show`: architecture `granite`, 29.3B, all on the
   GPU), like `deepseek-r1:32b` and `qwen2.5-coder:32b`; the wordiness
-  is what costs: try `think=false`, as with `granite4.2:8b`. The bench first called its calls uncached; they were not (it
+  is what costs. With `think=false` (2026-11-03): 120/90 s instead of
+  261/314, right both times, 600 tokens per answer instead of 1,800: as
+  fast as `gemma4:31b` and `qwen3.8:27b`, though it writes at half their
+  pace. Reading new tokens stays slow (150–200 per second, about 30 s for
+  a tool result of 4,400 tokens). The bench first called its calls uncached; they were not (it
   reads new tokens at 160–180 per second either way): the note's measure
   now comes from the model's first, cold call only.
 - **A mixture of experts is faster than a dense model of half its size.**
