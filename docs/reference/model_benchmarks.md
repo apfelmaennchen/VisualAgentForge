@@ -82,7 +82,10 @@ read again, so it is a comparison, not a pace.
   faster still with a little more memory.
 - **`granite4.2:30b` is right, but slow and wordy:** 10 tokens/s, and
   1,800 tokens per final answer (it thinks at length): 4–5 minutes per
-  prompt. The bench first called its calls uncached; they were not (it
+  prompt. The 10 tokens/s are what a dense 30B model without a draft head
+  writes here (`ollama show`: architecture `granite`, 29.3B, all on the
+  GPU), like `deepseek-r1:32b` and `qwen2.5-coder:32b`; the wordiness
+  is what costs: try `think=false`, as with `granite4.2:8b`. The bench first called its calls uncached; they were not (it
   reads new tokens at 160–180 per second either way): the note's measure
   now comes from the model's first, cold call only.
 - **A mixture of experts is faster than a dense model of half its size.**
