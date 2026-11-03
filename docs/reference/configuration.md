@@ -6,7 +6,7 @@
 
 ```bash
 # ~/VisualAgentForge/.env  — app settings, shared by all projects
-VAF_DEFAULT_MODEL=bvassie/gemma4:12b-it-qat-mtp
+VAF_DEFAULT_MODEL=gemma4:26b
 OLLAMA_HOST=http://gpu-box:11434
 
 # ~/VisualAgentForge/projects/demo/.env  — this project's secrets and rules
@@ -33,26 +33,46 @@ read at start (restart VAF after changing them).
 
 All app settings, their defaults and descriptions live in
 [`src/visual_agent_forge/config.py`](../../src/visual_agent_forge/config.py).
-Override any of them with `VAF_<NAME>`:
+Override any of them with `VAF_<NAME>`.
+
+At each start VAF writes `~/VisualAgentForge/.env.example`: every app
+setting commented out with its default, grouped by topic, with alternatives
+(and what we measured with them) below. Copy a line into
+`~/VisualAgentForge/.env` and remove the `#`; the example is rewritten with
+the installed version's defaults, your `.env` stays as it is.
+
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `VAF_DIR` | `~/VisualAgentForge` | Data folder: projects, `projects.json`, `project_keys.json`, logs |
 | `OLLAMA_HOST` | `http://localhost:11434` | The Ollama server, same variable as for the `ollama` command (`0.0.0.0:11434` or a bare host name work too) |
-| `VAF_DEFAULT_MODEL` | `gemma4:12b` | What `model: default` in an agent file means. Faster alternative: `bvassie/gemma4:12b-it-qat-mtp` (multi-token prediction) |
+| `VAF_DEFAULT_MODEL` | `gemma4:12b` | What `model: default` in an agent file means. With about 19 GB to spare, `gemma4:26b` (a mixture of experts, 4B active, also with a draft head) writes better and is faster: 53–60 tokens/s writing against 41–46 on a Ryzen AI Max 385. Ollama's `gemma4:12b` has multi-token prediction (a draft head: about twice the writing speed of `gemma4:12b-it-qat`, the same answers); pull it again after an Ollama update |
 | `VAF_DEFAULT_VISION_MODEL` | `VAF_DEFAULT_MODEL` | What `model: default-vision` means (image analyzer). Unset, it is the default model (one download serves both, and changing the default model changes it too); set it for a separate vision model |
+| `VAF_DECISION_MODEL` | `nimble` | The model of the flows' [decision steps](../concepts/flows.md#decisions-decision): a System One model of Ollama (v0.35 or later); a step's `model:` overrides it |
+| `VAF_KNOWLEDGE_RERANK` | `off` | Whether the agents' `knowledge_search` reranks its hits: `off`, `model` (the chat model scores the best candidates, `VAF_RERANK_MODEL`), `decision` (System One, `VAF_DECISION_MODEL`) or `reranker` (a dedicated reranking model, `VAF_RERANKER_MODEL`). Costs a model call per search; also the Knowledge view's preset ([knowledge](../concepts/knowledge.md)) |
+| `VAF_RERANKER_MODEL` | – | A dedicated reranking model pulled into Ollama, e.g. Qwen3-Reranker as users provide it on ollama.com (`B-A-M-N/Qwen3-Reranker-4B`, `B-A-M-N/qwen3-reranker-0.6b-fp16`; Ollama has none of its own) or a GGUF from Hugging Face (`hf.co/<user>/<repo>`); a name with "reranker" gets Qwen3-Reranker's own prompt format. It scores each candidate by the probability of its answer "yes" (needs Ollama's token log-probabilities); far fewer tokens than `model`. Used by *Rerank: reranker* and `VAF_KNOWLEDGE_RERANK=reranker` |
+| `VAF_RERANK_CANDIDATES` | `10` | How many of the search's best hits a reranking reads; fewer is faster (10 instead of 20 halved the time at nearly the same places on the Raumfahrt set) (`vaf knowledge eval --rerank-candidates 10` measures the cost) |
+| `VAF_RERANK_MODEL` | `VAF_DEFAULT_MODEL` | The model behind the experimental *Rerank* switch of the Knowledge search: it scores the best `VAF_RERANK_CANDIDATES` hits 0–10 and reorders them |
+| `VAF_KNOWLEDGE_KEYWORD_WEIGHT` | `0.5` | Weight of the keyword side (full text) in the knowledge search's rank fusion; the meaning side (vectors) counts 1. Lower it when your documents are found better by meaning (`vaf knowledge eval --keyword-weights 0.75,0.5,0.25` shows the effect on your questions first, without reindexing) |
+| `VAF_KNOWLEDGE_RRF_K` | `5` | k of the knowledge search's rank fusion: a place counts 1/(k + place). Smaller lets a side's first places count more against chunks both sides find lower (`vaf knowledge eval --rrf-k 10,20,30` measures it first) |
 | `VAF_DEFAULT_MAX_TOOL_TURNS` | `10` | Tool turns of new agents |
+| `VAF_DEFAULT_CONTEXT` | `32768` | Context size (`num_ctx`) of agents with `num_ctx: default` (all agents VAF ships, new agent files) and of reranking with the chat model. One size for all: Ollama reloads a model whose `num_ctx` changes, seconds on every hand-over between agents. `16384` for 8–16 GB of GPU memory |
 | `VAF_HISTORY_TURNS` | `5` | Earlier turns of a session the model gets (older tool results shortened); older turns are found with `session_history_search` ([agents](../concepts/agents.md)) |
 | `VAF_DEFAULT_EMBEDDINGS_MODEL` | `qwen3-embedding:4b` | Embeddings for the knowledge base; after a change, *Rebuild* the index ([knowledge](../concepts/knowledge.md)). Much faster for large collections: `qwen3-embedding:0.6b` |
 | `VAF_APPROVAL_TIMEOUT_SECONDS` | `1800` | How long a tool call waits for approval in the UI before it is denied |
+| `VAF_MAX_PARALLEL_JOBS` | `4` | How many agent turns (chats, flow steps, Tasks-view runs) run at once. More wait in order: the chat says *Waiting for a free place … number N in line*, the dashboard shows them as *queued*. A sub-agent runs in its caller's place. Ollama serves the model calls anyway (`OLLAMA_NUM_PARALLEL`), so more rarely helps; with cloud models it can |
 | `VAF_API_URL` | `http://localhost:8000` | The REST API as seen by the UI; the server listens on its port |
+| `VAF_PUBLIC_URL` | `VAF_API_URL` | The address senders outside this computer reach VAF at, through a tunnel or reverse proxy (e.g. `https://vaf.example.com`): the Flows view shows webhook URLs with it. It opens nothing itself; see [webhooks](../concepts/flows.md#triggers-flows-that-start-themselves) |
 | `VAF_HOST` | `localhost` | Where the server listens. `localhost`: 127.0.0.1 and ::1, this computer only. For other computers: addresses separated by commas, e.g. `::` (all, IPv6 and IPv4), `0.0.0.0` (all IPv4) or `localhost, 192.168.1.20`. **The UI has no login:** whoever reaches it can use your projects, keys and mailboxes and run the flows' scripts; VAF warns at start |
 | `VAF_API_KEY` | – | A project key the UI imports on its very first start |
 | `VAF_ENV` | `production` | `development` starts uvicorn with `--reload` (on changes to VAF's own code only) |
-| `VAF_ACCESS_LOG` | `false` | `true`: one console line per HTTP request (uvicorn's access log), e.g. to follow other apps using the API. Requests with a wrong or missing API key are always logged as warnings |
+| `VAF_ACCESS_LOG` | `false` | `true`: one console line per HTTP request (uvicorn's access log), e.g. to follow other apps using the API. Requests with a wrong or missing API key are always logged as warnings; the secret part of webhook URLs is shown as `***` |
 
-Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS`, …; a change needs a
-*Rebuild* of the index) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
+Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS` 260,
+`VAF_DEFAULT_CHUNK_MAX_TOKENS` 320, `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS` 0:
+tokens of a full chunk repeated at the start of the next, off since it made
+the search worse in our measurement; after a change the next index update takes the files again, they
+show as *changed*) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
 
 ### Model aliases
 
@@ -80,6 +100,7 @@ the project's git history.
 | `IMAP_SERVER`, `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_USE_SSL`, `IMAP_PORT` | `imap_*` tools | Mailbox access (SSL on port 993 by default) |
 | `SMTP_SERVER`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_USE_TLS`, `SMTP_USE_SSL`, `SMTP_SENDER_EMAIL` | `smtp_send_email` | Sending mail (STARTTLS on port 587 by default; sender defaults to `SMTP_USER`) |
 | `<NAME>` + `<NAME>_HOSTS` | `generic_api_request` | An API key and the hosts it may be sent to. Without `_HOSTS` the key is not used |
+| any name, e.g. `GITHUB_WEBHOOK_SECRET` | webhook triggers | The secret a webhook's `signature_secret` names: requests must carry an HMAC-SHA256 signature of their body made with it |
 
 ## Files in the data folder
 
@@ -100,3 +121,11 @@ the project's git history.
   `.env.example` does not document, or if code outside `config.py` reads
   `os.environ` directly. New app settings go into `config.py`, new project
   settings into the template's `.env.example`.
+- **One server process.** VAF runs as a single uvicorn process with one
+  event loop; do not start it with several workers (`--workers`). The UI
+  (NiceGUI) and the live parts (job streams, approvals, running flows) live
+  in that process, and the model calls, not the web server, set the pace.
+  A job runs in a thread of a pool of its own (`VAF_MAX_PARALLEL_JOBS`
+  places, `backend/services/job_slots.py`), so long turns never take the
+  threads the short calls of the UI need; `vaf flow run` from cron is a
+  second process on the same project database, which is safe.

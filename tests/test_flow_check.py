@@ -230,4 +230,121 @@ def test_hitl_form_fields_are_output_fields(project):
     # route's result is not typed (last branch result); hitl field names are
     hitl = flow.steps[1].then_steps[0]
     from visual_agent_forge.backend.services.flows.flow_check_service import FlowChecker
-    assert FlowChecker(flow, project, None)._output_fields(hitl) == {"decision"}
+    assert FlowChecker(flow, project, None)._shape(hitl) == {"decision": None}
+
+
+@pytest.mark.parametrize("line, expected", [
+    # Build a flow put the agent's option on the step: it passed and did nothing
+    ("think: false", "'think' is no field of a step: an agent's model and options"),
+    ("agnet_id: x", "'agnet_id' is no field of a step; it would be ignored. Did you mean 'agent_id'?"),
+])
+def test_an_unknown_step_field_is_an_error(tmp_path, line, expected):
+    from visual_agent_forge.backend.services.flows.flow_check_service import check_text
+
+    text = ("---\nname: F\nsteps:\n  - id: a\n    type: script\n    script: f\n    execution_mode: python\n"
+            f"    {line}\n---\n```python\ndef f():\n    return 1\n```\n")
+    problems = check_text(text, make_project(tmp_path), "f")
+    assert [(p.severity, p.step_path, p.message[:len(expected)]) for p in problems] == [("error", [0], expected)]
+
+
+REVIEWED = """---
+name: Reviewed
+steps:
+  - id: found
+    type: script
+    script: found
+  - id: review
+    type: hitl
+    message: Check the list.
+    form:
+      - name: keep
+        type: list
+        default: "{{ steps.found }}"
+      - name: go
+        type: buttons
+        options: [ok, cancel]
+  - id: add
+    type: loop
+    over: "{{ steps.found }}"
+    steps:
+      - id: one
+        type: script
+        script: found
+        inputs:
+          url: "{{ item }}"
+          choice: "{{ steps.review.go }}"
+  - id: done
+    type: script
+    script: found
+---
+
+```python
+def found(url="", choice=""):
+    return ["a", "b"]
+```
+"""
+
+
+def _review_warnings(project, text):
+    return [(p[2], p[3]) for p in problems(project, text) if p[1] == "review"]
+
+
+def test_a_review_answer_no_step_reads_is_a_warning(project):
+    """Builders wrote reviews whose answer goes nowhere (the loop takes the
+    computed list, cancel runs on): the check and the trial passed them."""
+    found = _review_warnings(project, REVIEWED)
+    assert [f for f, _ in found] == ["form.keep", "form.go"]
+    assert "no step reads its field 'keep'" in found[0][1] and "{{ steps.review.keep }}" in found[0][1]
+    assert "every button runs the same steps" in found[1][1]
+    assert "condition: steps.review.go == 'ok'" in found[1][1]
+
+
+def test_a_read_review_answer_is_no_warning(project):
+    text = REVIEWED.replace('over: "{{ steps.found }}"', 'over: "{{ steps.review.keep }}"')
+    text = text.replace("  - id: done\n    type: script\n    script: found\n",
+                        "  - id: done\n    type: condition\n    condition: steps.review.go == 'ok'\n"
+                        "    then:\n      - id: fine\n        type: script\n        script: found\n")
+    assert _review_warnings(project, text) == []
+    # The whole answer passed on reads every field
+    whole = REVIEWED.replace('choice: "{{ steps.review.go }}"', 'choice: "{{ steps.review }}"')
+    assert _review_warnings(project, whole) == []
+
+
+def test_a_review_whose_result_is_carried_on_is_no_warning(project):
+    """The last step's answer is the flow's result (no output), a loop's or
+    a condition's: whoever reads that reads it."""
+    last = REVIEWED.split("  - id: add\n")[0] + "---\n" + REVIEWED.split("---\n", 2)[2]
+    assert _review_warnings(project, last) == []
+    declared = last.replace("name: Reviewed\n", "name: Reviewed\noutput: found\n")
+    assert [f for f, _ in _review_warnings(project, declared)] == ["form.keep", "form.go"]
+
+
+GRANITE = """---
+name: Built-in helpers
+steps:
+  - id: combine
+    type: script
+    script: collect_unique
+    inputs:
+      results: "{{ inputs.queries }}"
+---
+"""
+
+
+def test_a_script_that_runs_nothing_is_an_error(project):
+    """granite4.2:30b named "built-in script helpers" without a function: a
+    name without one is run as a command, and the trial gave it a sample."""
+    found = problems(project, GRANITE)
+    assert [(p[0], p[1], p[2]) for p in found if p[2] == "script"] == [("error", "combine", "script")]
+    message = next(p[3] for p in found if p[2] == "script")
+    assert "no program 'collect_unique' on the PATH" in message and "no built-in scripts" in message
+
+
+def test_a_script_file_or_a_program_is_no_error(project, tmp_path):
+    import sys
+
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "collect_unique.py").write_text("def collect_unique(results):\n    return results\n")
+    assert not [p for p in problems(project, GRANITE) if p[2] == "script"]
+    program = GRANITE.replace("script: collect_unique", f"script: '\"{sys.executable}\" -c \"print(1)\"'")
+    assert not [p for p in problems(project, program.replace("collect_unique", "x")) if p[2] == "script"]

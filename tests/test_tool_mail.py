@@ -13,6 +13,7 @@ from visual_agent_forge.backend.forge.tools.library.imap_tool import (
     clean_criteria,
     decode_folder,
     encode_folder,
+    imap_create_folder,
     imap_delete_email,
     imap_download_attachments,
     imap_list_folders,
@@ -79,6 +80,8 @@ class FakeIMAP:
         return "OK", [str(len(self.folders[name])).encode()]
 
     def create(self, mailbox):
+        if self._name(mailbox) in self.folders:
+            return "NO", [b"[ALREADYEXISTS] Mailbox already exists"]
         self.folders[self._name(mailbox)] = {}
         return "OK", [b"created"]
 
@@ -186,9 +189,20 @@ def test_unknown_folder_is_a_clear_error(workbench, imap):
     assert result.is_error and "imap_list_folders" in result
 
 
+def test_creating_a_folder_that_exists_is_fine(workbench, imap):
+    """A flow creates its folders on every run (qwen3.8:27b's mail triage
+    did): the second run must not fail on a folder the first created."""
+    first = run_tool(imap_create_folder, workbench.project, folder_name="VAF/ToDo")
+    again = run_tool(imap_create_folder, workbench.project, folder_name="VAF/ToDo")
+    assert first == "Folder 'VAF/ToDo' created." and not again.is_error
+    assert again == "Folder 'VAF/ToDo' already exists."
+
+
 def test_list_folders_shows_special_use(workbench, imap):
     result = run_tool(imap_list_folders, workbench.project)
-    assert "- Papierkorb (Trash)" in result and "- Gelöschte Elemente" in result
+    assert "- Papierkorb (Trash)" in result and "- Gelöschte Elemente" in result  # text for the model
+    data = run_tool(imap_list_folders, workbench.project, json_output=True).data  # a flow's data
+    assert {"name": "Papierkorb", "special": "Trash"} in data["folders"]
 
 
 def test_download_attachments_into_session_without_overwriting(workbench, imap):
@@ -360,3 +374,15 @@ def test_invalid_input_is_refused(workbench, smtp, args):
     call = {"to_addresses": ["a@example.com"], "subject": "x", "body": "x", **args}
     result = run_tool(smtp_send_email, workbench.project, **call)
     assert result.is_error and not smtp.sent
+
+
+def test_flows_get_mails_and_attachments_as_data(workbench, imap):
+    imap.add("INBOX", make_mail("First"))
+    uid = imap.add("INBOX", make_mail("Invoice", "Please pay", [("inv.pdf", b"%PDF")]))
+    data = run_tool(imap_read_emails, workbench.project, json_output=True, include_body=True).data
+    assert data["matches"] == 2 and [m["subject"] for m in data["emails"]] == ["Invoice", "First"]
+    first = data["emails"][0]
+    assert first["email_id"] == str(uid) and first["has_attachments"] and "Please pay" in first["body"]
+
+    saved = run_tool(imap_download_attachments, workbench.project, json_output=True, email_id=str(uid)).data
+    assert saved == {"files": ["inv.pdf"], "paths": ["workbench/s1/child/inv.pdf"], "skipped": []}

@@ -95,7 +95,10 @@ class InputResolverService:
         if match:
             result = self.evaluate(match.group("expr"), context, label)
             # Agent results are often JSON text; keep passing them on as data.
-            return _parse_structured(result.strip()) if isinstance(result, str) else result
+            # Not after '| string': the author asked for text
+            if isinstance(result, str) and not _AS_TEXT.search(match.group("expr")):
+                return _parse_structured(result.strip())
+            return result
 
         try:
             rendered = self.env.from_string(val).render(context).strip()
@@ -123,6 +126,10 @@ class InputResolverService:
             return result
         except Exception as err:
             raise TemplateResolveError(f"{label}: cannot evaluate '{source}': {err}") from err
+
+
+# An expression that ends in an explicit text conversion
+_AS_TEXT = re.compile(r"\|\s*string\s*$")
 
 
 def _parse_structured(rendered: str) -> Any:

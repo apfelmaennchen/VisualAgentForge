@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.forge.tools import get_all_tools_map
 from visual_agent_forge.backend.forge.tools.reference import all_tool_infos
-from visual_agent_forge.backend.schemas.tools import OllamaToolSchema
+from visual_agent_forge.schemas.tools import OllamaToolSchema
 from visual_agent_forge.schemas.tools import ToolInfoListResponse
 
 router = APIRouter()

@@ -10,6 +10,11 @@ The models come from the app settings: VAF_DEFAULT_MODEL (what agents with
 optional, VAF_DEFAULT_VISION_MODEL (`model: default-vision`, the image
 analyzer). Nothing is pulled without being asked: models are gigabytes.
 
+Decision steps (experimental) need more: Ollama v0.35 or later and a
+System One model (VAF_DECISION_MODEL). They are reported by `vaf setup`
+only, apart from the models above: the first start, the UI's banner and
+the dashboard do not ask for an optional model of many gigabytes.
+
 On the first start in a terminal the launcher asks which models to use
 (choose_models): the installed ones are listed, our defaults are only the
 suggestion. The choice goes into ~/VisualAgentForge/.env, so it is asked
@@ -33,6 +38,7 @@ from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
 
 CHECK_TIMEOUT = 5.0
+DECISION_MIN_VERSION = (0, 35, 0)  # Ollama's /v1/systemone
 
 
 @dataclass
@@ -55,6 +61,12 @@ class SetupStatus:
     error: str | None = None
     models: list[RequiredModel] = field(default_factory=list)
     installed: list[str] = field(default_factory=list)  # every model Ollama has
+    server_version: str | None = None  # None: the server did not say
+
+    @property
+    def decisions(self) -> DecisionSupport:
+        return DecisionSupport(settings.DECISION_MODEL, is_installed(settings.DECISION_MODEL, self.installed),
+                               self.server_version)
 
     @property
     def missing(self) -> list[RequiredModel]:
@@ -67,6 +79,31 @@ class SetupStatus:
     @property
     def ok(self) -> bool:
         return self.reachable and not self.missing_required
+
+
+def parse_version(text: str | None) -> tuple[int, ...] | None:
+    """'0.35.1' or '0.35.0-rc1' -> (0, 35, 1); None if it is no version."""
+    match = re.match(r"v?(\d+)\.(\d+)(?:\.(\d+))?", (text or "").strip())
+    return tuple(int(part or 0) for part in match.groups()) if match else None
+
+
+@dataclass
+class DecisionSupport:
+    """What decision steps need: a recent enough server and their model."""
+
+    model: str
+    installed: bool
+    server_version: str | None
+
+    @property
+    def server_ok(self) -> bool | None:
+        """None: the version is unknown."""
+        version = parse_version(self.server_version)
+        return None if version is None else version >= DECISION_MIN_VERSION
+
+    @property
+    def ready(self) -> bool:
+        return self.installed and self.server_ok is not False
 
 
 @dataclass
@@ -103,11 +140,15 @@ def is_installed(name: str, installed: Iterable[str]) -> bool:
     return wanted in names or (":" not in wanted and f"{wanted}:latest" in names)
 
 
-def _status(reachable: bool, installed: list[str], error: str | None) -> SetupStatus:
+def _status(reachable: bool, installed: list[str], error: str | None, version: str | None = None) -> SetupStatus:
     models = required_models()
     for model in models:
         model.installed = is_installed(model.name, installed)
-    return SetupStatus(settings.OLLAMA_URL, reachable, error, models, list(installed))
+    return SetupStatus(settings.OLLAMA_URL, reachable, error, models, list(installed), version)
+
+
+def _version(payload: dict) -> str | None:
+    return str(payload.get("version")) if isinstance(payload, dict) and payload.get("version") else None
 
 
 def _tag_names(payload: dict) -> list[str]:
@@ -137,7 +178,13 @@ def check(client: httpx.Client | None = None) -> SetupStatus:
     try:
         response = client.get(f"{settings.OLLAMA_URL}/api/tags")
         response.raise_for_status()
-        return _note(_status(True, _tag_names(response.json()), None))
+        version = None
+        try:  # older servers may not say; nothing depends on it but decisions
+            answer = client.get(f"{settings.OLLAMA_URL}/api/version")
+            version = _version(answer.json()) if answer.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            pass
+        return _note(_status(True, _tag_names(response.json()), None, version))
     except (httpx.HTTPError, ValueError) as exc:
         return _note(_status(False, [], f"Ollama does not answer at {settings.OLLAMA_URL} ({exc})."))
     finally:
@@ -236,6 +283,19 @@ def describe(status: SetupStatus, out: Callable[[str], None] = print) -> None:
         mark = "✔" if model.installed else ("☁" if is_cloud_model(model.name) else ("✘" if model.required else "·"))
         extra = "" if model.required else " (optional)"
         out(f"  {mark} {model.name:<28} {model.role} – {model.purpose}{extra}")
+    describe_decisions(status.decisions, out)
+
+
+def describe_decisions(decisions: DecisionSupport, out: Callable[[str], None] = print) -> None:
+    """Decision steps: their model (optional) and whether the server is new
+    enough for them."""
+    mark = "✔" if decisions.installed else "·"
+    out(f"  {mark} {decisions.model:<28} decisions – decision steps in flows (optional, experimental)")
+    minimum = ".".join(str(part) for part in DECISION_MIN_VERSION)
+    if decisions.server_ok is False:
+        out(f"  ⚠️  Ollama v{decisions.server_version} is too old for decision steps: they need v{minimum} or later.")
+    elif decisions.installed and decisions.server_ok is None:
+        out(f"  ⚠️  The Ollama version is unknown; decision steps need v{minimum} or later.")
 
 
 def pull_in_terminal(name: str, out: Callable[[str], None] = print,

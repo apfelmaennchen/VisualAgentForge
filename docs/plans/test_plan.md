@@ -1,0 +1,2332 @@
+# Test plan: manual tests with a real Ollama
+
+Manual tests for what was built since 2026-09-30. The automated tests
+(`uv run pytest -q tests`, about 1000, no Ollama) cannot show how real
+models, real files and real time behave; this list does. Tick the boxes as
+you go (`[x]`); every user-visible change adds its checks here, in a new
+section with its date.
+
+Sections 0-9 are from 2026-09-30/10-01, 10-14 from 2026-10-02/03.
+Tested by you: most of the knowledge search (10), `vaf knowledge eval` and
+the test sets (11), first decision steps (13). **Not tested yet: the
+trigger editor (12), web pages and the chunk setting (14), and most
+triggers (7-8f).**
+
+This plan follows the changes. For a release, and for testers who do not
+know VAF, there is the [release test plan](release_test_plan.md): the
+whole product along the ways a user takes.
+
+Estimated time: about 2 hours for 0-9, about 1.5 hours for 10-14; sections
+are independent.
+
+---
+
+## 0. Preparation
+
+- [ ] `git pull` on `claude/laughing-goldberg-htexd9`, then `uv sync`
+      (new: `apscheduler`, `py3langid`; `ollama` 0.6.3 for decisions).
+- [ ] For section 13: Ollama **v0.35 or later** (`ollama -v`) and a System
+      One model: `ollama pull nimble`.
+- [ ] Start VAF. The log shows no errors at startup; `vaf -h` lists
+      `triggers`.
+- [ ] Knowledge › **Rebuild** once (the cleanup, the languages and the new
+      chunk size 260/320 apply only to files indexed again). Watch the
+      progress bar finish.
+- [ ] Have ready: an English and a German PDF (e.g. the Apollo PDF and a
+      German Wikipedia article printed to PDF), a small CSV, an image, a
+      Word or ODT file.
+
+---
+
+## 1. Knowledge: cleaner index, languages, several phrasings
+
+- [ ] Click a PDF that was printed from a website (Wikipedia): its chunks
+      in the inspector contain **no link URLs**, no `[25]` footnote marks,
+      and **no header/footer lines** (date, URL, "page 3/10") at the top of
+      each chunk. Bold section titles appear as headings in the heading
+      path.
+- [ ] A text with `m²` or similar keeps the superscript (`m2`), only
+      bracketed footnotes are gone.
+- [ ] Ask Rufus in **German** about something that is only in the
+      **English** PDF. Open the `knowledge_search` tool call:
+  - [ ] the result starts with "Languages of the knowledge base: German
+        (…), English (…)";
+  - [ ] hits show "Language: en" / "Language: de";
+  - [ ] ideally the model passes `alternatives` with the English phrasing
+        (if not: note which model; that is prompt work, not a bug).
+- [ ] A file with almost no text (a table of numbers) gets **no** language
+      (no "Language:" on its hits), instead of a wrong guess.
+- [ ] `knowledge_list_structure` names the languages at the end.
+
+## 2. Knowledge search: experimental reranking
+
+- [ ] Knowledge › Search a question **without** *Rerank*, note the top 5.
+- [ ] Same question **with** *Rerank*: each hit shows its score (0–10)
+      and "was #N"; the line above the hits says how long it took.
+- [ ] Try 3–5 questions you know the answer to. Note per question: did
+      the right chunk move up? How many seconds did it cost? (This decides
+      "option or default" for the agents.)
+- [ ] With `VAF_RERANK_MODEL` set to a small model in
+      `~/VisualAgentForge/.env` (restart): faster, still useful?
+- [ ] Ollama stopped: *Rerank* fails with a readable message, the search
+      without it still works.
+
+## 3. File browser in the inspector
+
+- [ ] In a chat with a few work files: the **folder icon** in the chat
+      header opens the file browser for the session's work folder.
+- [ ] Previews: PDF (pages, back to the list with ✕), image, Markdown
+      rendered, CSV as a table, code/text with highlighting.
+- [ ] Download a file; upload one; create a folder; delete a file and a
+      folder (with confirmation).
+- [ ] Switch to the **Knowledge** area in the browser: folders and files
+      of `knowledge/`.
+- [ ] A finished flow run with files: *Files of this run* in the result
+      opens the browser on that run's folder.
+- [ ] Paths with spaces and umlauts (`Übersicht 2026.pdf`) preview and
+      download fine.
+
+## 4. Add work files to the knowledge base
+
+- [ ] Attach a PDF in the chat (📎); click the **book icon** on its chip:
+      a folder dialog, then a notice; the chat does not wait.
+- [ ] Knowledge view: the file appears in the chosen folder, first
+      *queued/not indexed*, then *indexed*.
+- [ ] A search finds it; the chat that attached it still reads it
+      directly meanwhile.
+- [ ] File browser: *Add to knowledge* (library icon) on a work file does
+      the same; adding the same name again says it was **replaced**.
+- [ ] While a Rebuild runs: adding is refused with a clear message, or
+      waits (note which).
+
+## 5. Sub-agents: Stop and live steps
+
+- [ ] Ask Rufus for something that makes him delegate to
+      `vaf_knowledge_analyzer` (e.g. "Summarize the Apollo document chapter by
+      chapter"). While the `run_sub_agent` call runs, press **Stop**:
+  - [ ] the turn ends within the current model call (seconds, not the
+        whole sub-agent run);
+  - [ ] the dashboard shows no sub-agent still running afterwards; the
+        log shows the sub-agent's job cancelled.
+- [ ] Let a delegation finish: the answer ends with *Knowledge the
+      sub-agent used*, and the source chips under Rufus's answer name
+      those files.
+- [ ] Optional: open the sub-agent's session while it runs (Dashboard ›
+      Sessions, `…/sub_…`): its steps appear without delay (before today
+      they only showed up when something else woke the page).
+
+## 6. Job places (`VAF_MAX_PARALLEL_JOBS`)
+
+Set `VAF_MAX_PARALLEL_JOBS=1` in `~/VisualAgentForge/.env`, restart.
+
+- [ ] Start a long chat in *Rufus*, then quickly one in the *Workbench*:
+      the second shows **"Waiting for a free place: 1 agent turn running
+      … number 1 in line"**; when the first ends, the notice disappears
+      and the second runs.
+- [ ] Dashboard meanwhile: the running tile says "running · 1 queued",
+      the waiting chat is listed as *queued*.
+- [ ] Stop a waiting chat: it never starts.
+- [ ] **No deadlock with one place:** Rufus delegates to
+      `vaf_knowledge_analyzer` (a sub-agent runs in its caller's place): the
+      delegation works with `VAF_MAX_PARALLEL_JOBS=1`.
+- [ ] A flow with a loop and `concurrency: 3`: the passes run one after
+      another; the UI stays responsive (switch views, open the dashboard
+      while it runs).
+- [ ] Set it back (remove the line or `4`), restart.
+
+## 7. Triggers: schedule and every
+
+Create `flows/trigger_test.md` in a test project, e.g.:
+
+```yaml
+---
+name: Trigger test
+inputs:
+  - name: who
+steps:
+  - id: greet
+    type: agent
+    agent_id: vaf_default
+    task_id: <a small task of yours using {{ who }}>
+triggers:
+  - id: often
+    every: 2m
+    inputs: {who: Anna}
+  - id: monday
+    schedule: "0 7 * * 1"
+    session: monday-test
+    inputs: {who: Team}
+---
+```
+
+- [ ] Flows › *Trigger test*: a **TRIGGERS · 0 of 2 on** section under
+      Inputs; both show "off".
+- [ ] Flow check (editor): no problems. Then try `schedule: "0 25 * * *"`
+      → error on the trigger; `inputs: {whoo: x}` → "Unknown field(s)";
+      a typo like `sesion:` → error. Undo.
+- [ ] Switch **monday** on: "next: Mon … 07:00" (a **Monday**, not
+      Tuesday).
+- [ ] ⚡ *Fire now* on **monday**: a notice, the run appears and is
+      selected, it runs in session `monday-test`; the trigger's last fire
+      says "by hand".
+- [ ] Switch **often** on: about 2 minutes later a run starts **by
+      itself**; the panel (open) shows the fire within 5 s; the dashboard
+      shows it under *Scheduled* before and in *Runs and chats* after.
+- [ ] **One at a time:** make the flow wait (add a review step), switch
+      **often** on: the next time is logged as *skipped: … still waiting
+      for a review*.
+- [ ] **Catch-up:** with **often** on, stop VAF for ~5 minutes, start it
+      again: **one** run starts right away (the latest missed time), not
+      two. With `catch_up: none`: none starts, the log says *skipped …
+      catch_up: none*.
+- [ ] **Approvals:** a triggered run that sends a mail (without
+      `auto_approve`) waits under *Waiting for you* on the dashboard.
+- [ ] **Edit while on:** change `every: 2m` to `every: 3m` and save: the
+      new interval applies within about 30 s.
+- [ ] Switch both off: no further runs.
+- [ ] Quote check: a trigger with `id: off` (unquoted) makes the flow file
+      invalid (YAML reads it as false); with `id: "off"` it works.
+
+### From a terminal (VAF running)
+
+- [ ] `vaf triggers list`: both triggers, on/off, next time, last fire.
+- [ ] `vaf triggers on trigger_test often`: "is on, next …"; the UI panel
+      shows it on after a refresh, and the running VAF fires it (within
+      ~30 s it picks the switch up).
+- [ ] `vaf triggers fire trigger_test monday`: runs in the terminal,
+      prints the report, exit code 0 (`echo $?`).
+- [ ] `vaf triggers fire trigger_test` (two triggers, none named): a
+      message asks to name one, exit code 2.
+
+## 8. Triggers: folder
+
+Add to a flow that reads a PDF (e.g. with an agent using the PDF tool):
+
+```yaml
+inputs:
+  - name: file
+triggers:
+  - folder: inbox/scans
+    pattern: "*.pdf"
+```
+
+- [ ] Put one PDF into `inbox/scans` **before** switching on. Switch on:
+      "watching inbox/scans/" (the folder is created if missing); the PDF
+      that was already there is **not** processed.
+- [ ] Drop a new PDF: within ~10–15 s a run starts; the panel's last fire
+      names the file; the run's *Files of this run* contain it; the agent
+      read it by its name.
+- [ ] Drop a `.jpg`: ignored (pattern). Drop a PDF into a sub-folder:
+      ignored.
+- [ ] Copy a **large** PDF slowly (or over the network): it is taken only
+      after the copy finished, not half-written.
+- [ ] Drop **three** PDFs at once: three runs, **one after the other**;
+      the panel shows "2 files waiting", then 1, then none.
+- [ ] Replace a processed PDF with a new version of the same name: it
+      runs again (a new version counts as new).
+- [ ] With `move: true`: the folder empties as files are done; the file
+      is in the run's work folder.
+- [ ] A run that cannot start (e.g. rename the agent in the flow to one
+      that does not exist): the fire is *failed* with the reason; with
+      `move: true` the file is **back** in the folder; it is not retried
+      every 5 s.
+- [ ] Without `file` in the flow's `inputs` (but other inputs declared):
+      the flow check says "passes the file name as input 'file': declare
+      it".
+- [ ] ⚡ *Fire now* with no new file: "skipped: No new file in
+      'inbox/scans'."
+- [ ] VAF off, drop a PDF, start VAF: it is processed.
+- [ ] Delete the watched folder while on: the panel says it does not
+      exist (any more).
+- [ ] `vaf triggers list` shows the folder trigger as "watching" and the
+      last file.
+
+## 8b. Triggers: mail (added 2026-10-01)
+
+Needs the project's `IMAP_*` settings (as for the mail tools). Create a
+mail folder `VAF/Invoices` (and `VAF/Done`) in your mail program. Flow:
+
+```yaml
+inputs:
+  - name: subject
+  - name: sender
+  - name: body
+  - name: attachments
+    type: list
+    required: false
+triggers:
+  - mail: VAF/Invoices
+    poll: 1m
+    move_to: VAF/Done
+```
+
+- [ ] Without IMAP settings: switching on fails with a message naming the
+      missing settings; the panel shows the problem; the flow check warns.
+- [ ] A misspelled folder (`mail: VAF/Invoice`): switching on fails with
+      "could not be opened".
+- [ ] Put a mail into `VAF/Invoices`, then switch on: "checking
+      'VAF/Invoices' every 1m"; that mail is **not** processed.
+- [ ] **Move** a mail with a PDF into `VAF/Invoices` in your mail program:
+      within about a minute a run starts; the panel names the subject and
+      sender; the PDF is in *Files of this run*; the agent got subject,
+      sender and text; the mail is now in `VAF/Done` (and still unread
+      unless `mark_read: true`).
+- [ ] Two mails at once: two runs, one after the other.
+- [ ] `search: 'FROM "someone@example.com"'`: mails from others stay in the
+      folder and start nothing.
+- [ ] ⚡ *Fire now*: a run with the newest matching mail; the mail stays
+      where it is.
+- [ ] A run that cannot start (agent renamed): fire *failed* with the
+      reason; the mail stays in `VAF/Invoices`; it is not retried every
+      minute.
+- [ ] VAF off, move a mail in, start VAF: processed within the first look.
+- [ ] Umlauts in subject and attachment names (`Rechnung Müller.pdf`) come
+      through readable.
+- [ ] Different servers if you have them (Gmail with an app password,
+      a provider without MOVE support): the mail still ends up in
+      `VAF/Done`.
+
+## 8c. Triggers: watch (added 2026-10-01)
+
+- [ ] Tool reference (`docs/reference/tools.md` or `vaf tools
+      scrape_website`): read-only tools say "Read-only: usable in watch
+      triggers"; `imap_move_email`, `compare_tabular_files` do not.
+- [ ] A flow with a watch on a page you can change (or a public one that
+      changes, e.g. a news page):
+
+      ```yaml
+      inputs:
+        - name: page
+      triggers:
+        - watch:
+            tool: scrape_website
+            args: {url: "https://…"}
+            every: 5m
+          inputs:
+            page: "{{ data }}"
+      ```
+
+  - [ ] Switch on: "checking every 5m · looked hh:mm", a *last result*
+        line with the page text (tooltip: more of it).
+  - [ ] Nothing fires on the first look (baseline). When the page changed,
+        a run starts at the next look.
+- [ ] A condition on JSON, e.g. `generic_api_request` to an API you know
+      (or `get_current_datetime` with `when: "data.time >= '17:00'"`):
+  - [ ] ⚡ *Fire now* while the condition is false: "skipped: Nothing to
+        fire: the condition does not hold. The tool returned: {…}" — use
+        it to write the right `when`.
+  - [ ] When it becomes true: **one** run, not one per look; when it is
+        false again and true again: another run.
+- [ ] A list with `items:` and `once_per: item.id` (e.g. an RSS/JSON
+      feed via `generic_api_request`): entries present when switched on
+      start nothing; each new entry starts one run with `{{ item.… }}`
+      inputs, one after the other.
+- [ ] The check refuses: `tool: imap_move_email` ("not a read-only
+      tool"), `generic_api_request` with `method: POST` ("needs
+      approval"), `when: "data.x <"` (syntax); switching such a trigger on
+      fails with the reason.
+- [ ] A URL that does not answer: the panel shows the error in amber; the
+      log has it once, not every look; when the URL answers again, the
+      error disappears.
+- [ ] A faulty trigger (e.g. a required input missing) in a flow with
+      another trigger: the flow still runs by hand and by the other
+      trigger; the check still shows the error.
+
+## 8d. Triggers: webhook (added 2026-10-01)
+
+```yaml
+inputs:
+  - name: order
+  - name: customer
+    required: false
+triggers:
+  - id: shop
+    webhook:
+      example: {id: 1, customer: {name: Example}}
+    inputs:
+      order: "{{ body.id }}"
+      customer: "{{ body.get('customer', {}).get('name', '') }}"
+```
+
+- [ ] Switch on: a URL `http://localhost:8000/api/v1/hooks/…` with copy
+      and *New URL* buttons; `vaf triggers list` shows it too.
+- [ ] From a terminal:
+      `curl -X POST -H 'Content-Type: application/json' -d '{"id": 4711, "customer": {"name": "Anna"}}' <URL>`
+      → `{"outcome":"started","execution_id":…}` (202); the run has order
+      4711 and customer Anna; the panel's last fire shows the body.
+- [ ] Without `customer` in the body: still starts (customer empty).
+      Without `id`: 422 with the reason, visible in the panel's log.
+- [ ] `curl <URL>` (GET): 405; with `get: true` in the trigger it starts
+      (`{{ query.id }}` for `?id=…`).
+- [ ] A wrong token: 404. Switch the trigger off: the URL answers 404 too;
+      on again: the **same** URL works. *New URL*: the old one gives 404.
+- [ ] ⚡ *Fire now*: a run with the `example`.
+- [ ] Signature (e.g. a GitHub repository webhook, or by hand):
+      `signature_header: X-Hub-Signature-256`, `signature_secret:
+      GITHUB_WEBHOOK_SECRET` in the project's `.env`; a correct delivery
+      starts, a wrong secret gives 401. Without the setting: switching on
+      fails with the reason.
+- [ ] `once_per: "headers['x-github-delivery']"`: GitHub's *Redeliver*
+      gives `duplicate`, no second run.
+- [ ] 31 calls within a minute: the last one gets 429.
+- [ ] With `VAF_ACCESS_LOG=true`: the console shows
+      `/api/v1/hooks/***`, never the token.
+- [ ] Optional, from outside: a tunnel (Cloudflare Tunnel, Tailscale
+      Funnel, ngrok) forwarding only `/api/v1/hooks/`; with
+      `VAF_PUBLIC_URL` set, the panel shows the public URL.
+
+## 8e. Triggers: after another flow, error flow (added 2026-10-01)
+
+Two small flows: *report* (any flow with a result) and *followup*:
+
+```yaml
+inputs:
+  - name: what
+triggers:
+  - id: chained
+    after: report
+    share_session: true
+    inputs:
+      what: "next step for {{ run.output }}"
+  - id: on_error
+    after: "*"
+    status: failed
+    inputs:
+      what: "{{ run.flow_id }} failed: {{ run.error }}"
+```
+
+- [ ] Switch both on. Run *report* in the UI: within ~5 s *followup*
+      starts with "next step for …", in the **same session** (its files
+      visible under *Files of this run*).
+- [ ] Run *report* from a terminal (`vaf flow run report`): *followup*
+      starts in the UI's server too.
+- [ ] Make another flow fail (e.g. a script that raises, or an agent that
+      does not exist): *on_error* starts with the flow's id and the error.
+      Its own failure does not start it again.
+- [ ] A loop: give *report* an `after: followup` trigger too; run *report*:
+      *followup* runs once, then the panel logs *skipped: Loop …*.
+- [ ] ⚡ *Fire now* on *chained*: as if the newest *report* run had just
+      ended.
+- [ ] Runs that ended before switching on start nothing.
+- [ ] Flow check: `after: nope` ("there is no flow"), `after: followup`
+      inside *followup* ("cannot start after itself").
+
+## 8f. Triggers: document indexed (added 2026-10-01)
+
+```yaml
+inputs:
+  - name: document
+triggers:
+  - knowledge: contracts
+    pattern: "*.pdf"
+    inputs:
+      document: "{{ file.path }}"
+```
+
+Best with a flow whose agent summarizes `{{ inputs.document }}` with the
+knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
+
+- [ ] Switch on with PDFs already indexed in `knowledge/contracts`:
+      "waiting for documents to be indexed"; nothing starts.
+- [ ] Upload a PDF into *contracts* (Knowledge view): once it shows
+      *indexed*, within ~10 s a run starts with its path; the agent can
+      read it.
+- [ ] A `.docx` into *contracts* (pattern) or a PDF into another folder:
+      nothing starts.
+- [ ] Knowledge › **Rebuild**: no run for the documents indexed again.
+- [ ] Replace a PDF with a changed version and update the index: one run.
+- [ ] A file that fails to index (e.g. a broken PDF): no run.
+- [ ] Upload three PDFs at once: three runs, one after the other.
+- [ ] `vaf knowledge reindex` in a terminal for a new file: the server
+      starts the run too.
+- [ ] ⚡ *Fire now*: a run with the most recently indexed document.
+
+## 9. Regression (things that must still work)
+
+- [ ] A normal chat with tools, Stop in the middle, reload the page.
+- [ ] A flow run from the UI and `vaf flow run … -i …` from a terminal.
+- [ ] Two chats at the same time with the default of 4 places: both run.
+- [ ] Opening a project for the first time after the update (the new
+      tables `trigger_states`, `trigger_fires`, `trigger_seen` and the new
+      column appear without errors in the log).
+- [ ] Dashboard: counts, *Waiting for you*, *Runs and chats* as before;
+      *Scheduled* only when a trigger is on.
+- [ ] A flow without decision steps and the step editor for the other step
+      types work as before (add, move, delete a step).
+- [ ] Knowledge search in the Knowledge view and Rufus's `knowledge_search`
+      answer as fast as before (the substring table is larger).
+
+## 10. Knowledge search (2026-10-02; mostly tested by you already)
+
+- [ ] Opening the project after the update: the log shows no error; the
+      new substring table is filled from the existing chunks (no Rebuild
+      needed for it), the old word table is gone.
+- [x] "Wie viel kg Mondgestein und Bodenproben wurden zur Erde gebracht?"
+      finds the Apollo chunk "Auf dem Mond" in the top hits, not Momo.
+- [ ] "Wie viele Kilo **Proben** brachte Apollo 11 mit?": the hit line shows
+      *keywords #…* for the Apollo chunk (a word now finds the compound
+      "Bodenproben"; before: keywords #27).
+- [ ] Same question, did *meaning #* get better than #14? (Questions are
+      now embedded with Qwen3-Embedding's search instruction.)
+- [ ] Rerank on a long chunk: the reranked hit was scored on the part with
+      the question's words (the Apollo chunk gets 9-10/10).
+- [x] Chunk size 260/320 after the Rebuild: more chunks, the facts found
+      more reliably than with 400/500.
+- [ ] *Summarize a document* (example flow) still reads a long PDF part by
+      part (now 18 chunks per part).
+
+## 11. `vaf knowledge eval` (2026-10-02; mostly tested by you already)
+
+- [x] `vaf knowledge eval --init` writes `knowledge_eval.yaml`; a second
+      `--init` refuses to overwrite it.
+- [x] A run prints search / meaning / keywords per question, top 1 / top 5
+      / MRR, and compares with the previous run.
+- [ ] `expect` as a list (`[Armstrong, Aldrin, Collins]`): counted where
+      the last piece is found.
+- [ ] A wrong `expect` ("2 Stunden 31 Minuten") shows *closest: "…2 stunden
+      und 31 minuten…"*; after copying the document's wording it counts.
+- [x] `--rerank` adds the rerank column and the model in the setup line.
+- [x] The test set "Hybride Suche" (in the repo: `tests/data/hybride_suche/`,
+      4 documents and 8 questions): copy its documents into the project and
+      index them, then `vaf knowledge eval --file
+      tests/data/hybride_suche/knowledge_eval.yaml` (commands in its
+      README). (2026-10-03, next to the Apollo PDFs and Momo, 499 chunks,
+      qwen3-embedding:4b: meaning 8/8 on place 1, keywords 5/8, the hybrid
+      search 6/8 on place 1 and 8/8 in the top 5. 1.2 and 2.1, which share
+      no words with the text, were meaning #1 but search #2: a chunk only
+      one side finds ties with the other side's #1. With `--rerank` (gemma4:26b)
+      and `--rerank-decision` (nimble) both are back on place 1: 8/8.)
+- [ ] `--json` prints the run as JSON; `--no-save` keeps it out of the next
+      comparison.
+- [ ] (2026-10-03) The Wikipedia set (Apollo 11, Voyager 1, Pale Blue Dot
+      as Markdown): "Hydrazin", "äußerst heftige Gewitter", "Cassini-Huygens",
+      "catadioptric cassegrain telescope" and "slow-scan vidicon tubes" now
+      count (they stood in links). "328 m langes Magnetband", "insgesamt
+      470 Watt" and "spontane Kernzerfälle" are not in the documents: they
+      stay "in no chunk" until the questions are fixed.
+- [ ] (2026-10-03) The test set "Raumfahrt" (`tests/data/raumfahrt/`,
+      commands in its README): after **Rebuild** all 28 questions count (no
+      "in no chunk"); compare search, meaning and keywords with the run
+      before (the documents still had their URLs: 644 chunks, Ø 876
+      characters). Does the meaning side get better without the URLs?
+- [x] (2026-10-03) Chunk overlap 80 on the Raumfahrt set: 553 → 681
+      chunks, search top 5 26 → 23 and MRR 0.74 → 0.71, "Wie viele Kilo
+      Proben" out of the top 20, rerank unchanged (23/28 on place 1).
+      Switched off again (default 0). (The first run measured nothing: the
+      index had not been rebuilt.) Earlier plan: update the index, then the Raumfahrt set
+      again (`--rerank`). Before (no overlap, 553 chunks): search 18/28 on
+      place 1, 26/28 in the top 5, meaning 13/28; "Wie viele Kilo Proben"
+      search 5 / meaning 17, "Wer betrat als zweiter Mensch" search 4.
+      The setup line now reads "260/320, overlap 80". In the chunk viewer a
+      chunk in the middle of a long section starts with the last sentences
+      of the one before it.
+
+## 12. Trigger editor (2026-10-02; not tested yet)
+
+In *Edit* mode of a flow with declared inputs:
+
+- [ ] The **Triggers** section below *Result (output)* says "None: …" and
+      that triggers are switched on in Run mode.
+- [ ] *Add trigger* lists 8 kinds; add a **Schedule**: the card's header
+      reads "Mon–Fri at 08:00"; the clock button next to the cron field
+      offers presets, picking "Every day at 07:00" changes the header.
+- [ ] Type a broken cron (`0 7 * *`): the message appears **on that card**,
+      not at the top of the flow.
+- [ ] Add **After another flow**: the flow picker lists the project's
+      flows and `*`; *When it* takes several statuses.
+- [ ] Add a **Webhook**, tick *Also GET*: the source shows `webhook:` with
+      `get: true` (no longer `webhook: true`). Put a JSON example body in;
+      under *Inputs of its runs* the `{}` menu offers `{{ body.<key> }}`
+      for its keys.
+- [ ] *Add flow inputs (…)* adds an entry per declared input; a required
+      input left empty is reported on the card.
+- [ ] Add a **Watch a tool**: it starts with a read-only tool (e.g.
+      `generic_api_request`), the tool list offers only read-only tools.
+- [ ] Add **Folder** and **Knowledge document**: the knowledge picker lists
+      your knowledge folders; the folder card says which input gets the
+      file name.
+- [ ] Delete a trigger: the right card goes, the others stay open/closed
+      as they were.
+- [ ] A comment you wrote by hand in `triggers:` survives editing a card.
+- [ ] **Save**, switch to *Run*: the Triggers panel shows the new triggers
+      at once (before: only after picking the flow again). Switch one on.
+- [ ] Rename a trigger's id and save: it shows as **off** (the on/off state
+      belongs to the id).
+
+## 13. Decision steps (2026-10-03; partly tested by you, experimental)
+
+Needs Ollama v0.35+ and `ollama pull nimble` (or set `VAF_DECISION_MODEL`).
+The step was built from the `ollama` package's types and README, without a
+System One model: this is its first real test.
+
+- [x] The example flow **Triage a message** (`triage_message`; new projects
+      have it, older ones copy it from
+      `src/visual_agent_forge/templates/project_template/flows/`): run it
+      with its default message (a double charge): it routes to *billing*
+      without asking if the confidence is above 0.75; the result line
+      names team, urgency and mood. (2026-10-03 with `nimble`: billing
+      94 %, confidence 0.83, urgent 96 %, mood *annoyed* 93 %.)
+- [x] The same run after the update of 2026-10-03: `team` also has
+      `probability` (0.94), `mood.probabilities` are named by level
+      (`annoyed: 0.93`), not numbered.
+- [x] A vague message ("Something is wrong with my account"): the review
+      asks you, the model's guess pre-selected. (2026-10-03: support 84 %
+      but confidence 0.57, urgent 59 %, mood spread: confidence 0.35.)
+- [x] After the update: `urgent` has a `confidence` too, `team` a
+      `probability`, `mood.probabilities` are named by level.
+- [x] German messages: "Irgendetwas stimmt mit meiner Buchung nicht! Echt
+      ärgerlich!" (2026-10-03): support 71 % / billing 18 %, confidence
+      0.39 → review; urgent 70 %, confidence 0.12 → unclear; mood annoyed
+      95 %, confidence 0.84. Plausible: "Buchung" can be a booking or a
+      payment entry.
+- [ ] More German messages (5-10): where is it confidently wrong?
+- [ ] Put the demo flow below into `flows/triage_demo.md`. Run it with
+      the default ticket text: step *triage* completes, the result (right
+      panel) has `team` with `choice`, `confidence`, `probabilities` and
+      `urgent` with `yes`, `probability`; *route* takes `then` when the
+      confidence is above 0.7.
+- [ ] Run it with a vague ticket ("Irgendwas stimmt mit meinem Konto
+      nicht"): lower confidence, the `else` branch (review step) waits for
+      you.
+- [x] How long does the decision step take (step duration in the run view)?
+      6.5 s with loading the model, 2.6 s with `nimble` loaded (8.9 GB
+      VRAM) (2026-10-03).
+- [x] The example flow **Compare decision and agent**
+      (`compare_decision_agent`, task `classify_message`; copy both from
+      the template into older projects): run it twice (the first run loads
+      the models), then compare the durations of the step cards `decision`
+      and `agent`, and the table in the result. A clear, a vague and a
+      German message: where do they differ, and what was the decision's
+      confidence there? (2026-10-03, vague message: both say support /
+      urgent / annoyed; the decision adds 79 %, confidence 0.49 and for
+      urgent 68 %, confidence 0.09. Both about 2 s with gemma4:26b
+      (MoE, MTP) as chat model.)
+- [ ] The same comparison with the default chat model `gemma4:12b`
+      (dense): is the agent step slower there?
+- [ ] Are the probabilities plausible for German text? Try 5-10 tickets;
+      note where it is confidently wrong.
+- [ ] Add a `score` question in the editor (*Add score*): levels one per
+      line; the result has `score` and `level`.
+- [ ] Editor: the decision card shows the questions with name, kind,
+      question, options; the "Answer:" line lists the references; a step
+      after it offers `{{ steps.triage.team.choice }}` in the `{}` menu.
+- [ ] A typo in a condition (`steps.triage.tem.choice`): the check warns
+      "'tem' is not in the questions of step 'triage'".
+- [ ] `vaf setup`: the first line shows the Ollama version (`(v0.35.x)`),
+      the list a line `✔ nimble … decisions – decision steps in flows
+      (optional, experimental)`. With another `VAF_DECISION_MODEL` that is
+      not pulled: `·` and nothing is asked; `vaf setup --with-decisions`
+      pulls it. The first start of a new installation does not ask for it.
+- [x] Knowledge › Search, *Rerank: decision*: a search with nimble loaded
+      reorders the hits, scores like "rerank 9.4/10" (the probability of
+      yes); the line above says "(reranked: decision)" and how long it took.
+      (2026-10-03: clearly slower than *Rerank: model*, the same top hit;
+      no rerank had it at place 2-3 in almost no time.)
+- [ ] `vaf knowledge eval --rerank --rerank-decision`: both columns; which
+      reranker brings the right chunk to the top more often (top 1, MRR),
+      and how many seconds each costs?
+- [ ] Wrong model (`model: nimbel`): the run fails with
+      "`ollama pull nimbel`" in the message. With an older Ollama server:
+      the message says v0.35 or later is needed.
+
+The demo flow (`flows/triage_demo.md`):
+
+````markdown
+---
+name: Ticket triage (decision demo)
+inputs:
+  - name: ticket
+    type: textarea
+    default: Our checkout has returned 500 errors since 9am.
+steps:
+  - id: triage
+    type: decision
+    state: "{{ inputs.ticket }}"
+    questions:
+      team:
+        type: choice
+        instructions: Which team should handle this ticket?
+        criteria:
+          billing: Payments and refunds
+          technical: Software errors
+      urgent:
+        type: yes_no
+        instructions: Are customers blocked right now?
+      question_1:
+        type: score
+        instructions: How much?
+        criteria:
+          - low
+          - medium
+          - high
+  - id: route
+    type: condition
+    condition: steps.triage.team.choice == 'technical' and steps.triage.team.confidence > 0.7
+    then:
+      - id: page
+        type: tool
+        tool: calculator
+        inputs:
+          expression: "1 + 1"
+    else:
+      - id: review
+        type: hitl
+        message: "Not sure which team: {{ steps.triage.team.probabilities }}"
+output: triage
+---
+````
+
+## 14. Knowledge: web pages, cleanup, chunk setting (2026-10-03; not tested yet)
+
+Web pages added by URL, Markdown files indexed without link URLs, and
+every file recording how it was cut.
+
+- [ ] An HTML or Word document with links: after **Rebuild**
+      its chunks in the chunk viewer show the link texts, no URLs.
+- [ ] After this update the Knowledge view shows every file as
+      *changed* (VAF did not know how they were cut); **Update index**
+      takes them all once, then they are *indexed*. `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS=0`
+      and a restart: all *changed* again; the eval before updating warns
+      "The index was not made with the current chunk setting".
+- [x] Web page: Knowledge view, globe icon,
+      `https://de.wikipedia.org/wiki/Apollo_11` → `web/Apollo 11.md`,
+      indexed; in the chunk viewer the chunks carry section paths
+      ("Apollo 11 > …") and the infobox is a table (landing site with
+      coordinates). The same for Voyager 1 and the English Pale Blue Dot,
+      then the Raumfahrt set against these files instead of the r.jina.ai
+      copies (remove those first): do headings beat the overlap?
+      (2026-10-03, 553 chunks, without overlap: meaning 13 → 16 of 28 on
+      place 1 and MRR 0.66 → 0.72 against the copies without headings;
+      reranking 24/28 on place 1 and all 28 in its top 5 (MRR 0.92, the
+      best run so far); hybrid search 15/28 on place 1 (18 before) and
+      25/28 in the top 5: several answers moved 1 → 2. "Wie viele Kilo
+      Proben" – → 2, "extraterrestrisches Gesteinsmaterial" 10 → 2.)
+- [ ] A page that is not Wikipedia (a blog or news article):
+      main text with headings, no menu or footer; a URL in the local
+      network (`http://192.168.…`) is refused.
+- [ ] `vaf knowledge add https://de.wikipedia.org/wiki/Voyager_1`
+      prints title, file and size, then indexes `web/`.
+- [ ] Chat: attach a file and add it to the knowledge base (or
+      from the file browser): "Added to knowledge/…" and the indexing
+      starts (it failed before).
+- [x] Pale Blue Dot (web page) after **Update index**: the chunks of
+      *Reflections* no longer end with one of only "— Carl Sagan"; the
+      quote's last piece ends with it. (2026-10-03: 553 → 551 chunks; the
+      Raumfahrt set unchanged for the search, reranking 25/28 on place 1,
+      MRR 0.94.)
+- [ ] The Raumfahrt set with 7 articles and 68 questions (its README):
+      no question "in no chunk"; note top 1 / top 5 / MRR of each column.
+- [ ] A Wikipedia article with formulas (e.g. Enceladus, James Webb) added
+      again: formulas read as TeX in backticks, no lines of single symbols.
+- [ ] `vaf knowledge eval --file tests/data/raumfahrt/knowledge_eval.yaml
+      --keyword-weights 0.75,0.5,0.25`: one column per weight; which one
+      has the most on place 1 and the best MRR? (2026-10-03, even fusion:
+      search 33/68 on place 1, MRR 0.63; meaning alone 37/68, MRR 0.68.)
+      Then set the best as `VAF_KNOWLEDGE_KEYWORD_WEIGHT` and check that
+      the setup line and the search column follow it. (2026-10-03: hardly
+      any effect: place 1 33 / 33 / 32 / 34 for 1 / 0.75 / 0.5 / 0.25, MRR
+      0.63-0.65; meaning alone 38/68, 0.69. With RRF's k = 60 a chunk both
+      sides find beats the meaning side's #1 even at 0.25. Default stays 1.)
+- [ ] `vaf knowledge eval --file tests/data/raumfahrt/knowledge_eval.yaml
+      --rrf-k 5,10,20,30 --keyword-weights 1,0.5`: which combination has
+      the most on place 1 and the best MRR, compared with meaning alone
+      (38/68, 0.69)? Does the Radionuklidbatterien question (keywords 1,
+      meaning 23) stay in the top 20? (2026-10-03: best k 5 kw 0.5 with
+      36/68 on place 1, 58 in the top 5, MRR 0.68, the even fusion 33 /
+      55 / 0.63, meaning alone 38 / 60 / 0.69; Radionuklidbatterien 7.
+      No variant beats meaning alone on this set. Next: the same flags on
+      the Hybride Suche set, whose questions are made for the keyword side.
+      There k 5 kw 0.5 also best: 6/8, MRR 0.85 (k 60 kw 1: 5/8, 0.72),
+      WLAN password and fail-safe code still place 1. Now the default.)
+- [x] After the update, without flags: the search column of both sets
+      equals the former `k 5 kw 0.5` column (Raumfahrt 36/68, Hybride
+      Suche 6/8); the Knowledge view's search finds the same. (2026-10-03:
+      Raumfahrt 36/68 on place 1, 58/68 in the top 5, MRR 0.68, as
+      predicted; setup line keyword_weight 0.5, rrf_k 5.)
+- [x] `vaf knowledge eval --rerank` on the Raumfahrt set with the new
+      fusion (2026-10-03): rerank 53/68 on place 1 (48 with the old
+      fusion), 66/68 in the top 5, MRR 0.87.
+- [ ] `VAF_KNOWLEDGE_RERANK=model` and a restart: the Knowledge view's
+      search starts on *Rerank: model*; ask Rufus something from the
+      Raumfahrt articles: the tool result shows "Rerank: n/10" per hit;
+      how many seconds more per search? With a reranking model that is not
+      pulled (`VAF_RERANK_MODEL=nope`): Rufus still gets hits, the log
+      warns.
+- [ ] A reranker: `ollama pull B-A-M-N/Qwen3-Reranker-4B` and
+      `B-A-M-N/qwen3-reranker-0.6b-fp16` (user-provided on ollama.com), set
+      `VAF_RERANKER_MODEL`, then `vaf knowledge eval --file
+      tests/data/raumfahrt/knowledge_eval.yaml --rerank --reranker`: places
+      and s/question of both (gemma4:26b: 53/68, up to 8 s). Then
+      `--rerank-candidates 10` and `15`: what does fewer cost?
+      (2026-10-03, qwen3-reranker-0.6b-fp16, 20 candidates: 45/68 on
+      place 1, 64/68 in the top 5, MRR 0.79, 2.5 s per question; search
+      alone 36/68, gemma4:26b 53/68 at up to 8 s. With 10 candidates:
+      44/68, 65/68 in the top 5, MRR 0.78, 1.2 s: now the default.
+      Qwen3-Reranker-4B, 10 candidates: 48/68, 65/68, MRR 0.82, 3.0 s.
+      With qwen3-embedding:0.6b instead of 4b (2026-10-04): search 37/68
+      on place 1, 54/68 in the top 5 (4b: 36 / 58), meaning 35 / 54 (4b:
+      38 / 60); reranker 0.6B 42/68, 61/68, 7 answers not among the 10
+      candidates (4b: 2); reranker 4B 47/68, 60/68. The weaker embedder
+      costs the top 5, which no reranker gets back. Fusion with the 0.6b:
+      k 5 kw 1 38/68 / 56/68, k 5 kw 0.5 37 / 54, k 60 kw 1 33 / 53, k 60
+      kw 0.5 34 / 53: k 5 wins with both embedders, the keyword weight
+      differs by 1-2 questions. No fusion per embedder needed.)
+- [ ] Knowledge view, *Rerank: reranker*: the hits show "rerank n/10";
+      without `VAF_RERANKER_MODEL` the error names the setting.
+- [ ] A Markdown note of your own with a link: the chunk shows
+      the link text; Rufus still finds the note, and reads the file when
+      he needs the URL.
+
+## 15. App settings example (2026-10-04; not tested yet)
+
+- [ ] Start VAF → `~/VisualAgentForge/.env.example` exists, grouped by
+      topic, every line commented out.
+- [ ] Copy `# VAF_KNOWLEDGE_RERANK=off` into `.env` as
+      `VAF_KNOWLEDGE_RERANK=reranker` (with `VAF_RERANKER_MODEL`), restart
+      → the Knowledge view presets *Rerank: reranker*; `.env` unchanged,
+      the example rewritten.
+- [ ] Anything you looked for and did not find there, or a description
+      that did not help?
+
+## 16. Models on small hardware (2026-10-05; not tested yet)
+
+Measured 2026-10-05 on a Ryzen AI Max 385 (64 GB shared, Vulkan, `num_ctx`
+64k, default agent with all tools, two weather questions in one session,
+second one): gemma4:12b 36 s, 12b MTP 12 s, 26b 18 s, 26b-a4b MTP 14 s,
+31b 79 s, 31b MTP 47 s, qwen3.8:27b 35 s, qwen3.5:9b 40 s; deepseek-r1:32b
+calls no tools (unusable for agents). Answers: qwen3.5:9b found both
+places and answered well in tidy Markdown; the large models did not answer
+noticeably better on this task.
+
+- [ ] RTX 5060 (8 GB VRAM): `bvassie/gemma4:12b-it-qat-mtp` with `num_ctx`
+      16k and a slim agent (one or two tools, or one skill): fits into
+      VRAM? Seconds per answer, tool calls correct, images read?
+- [ ] The same agent with `gemma4:12b` without MTP: how much slower, and
+      does the MTP's extra memory push layers out of VRAM?
+- [ ] `qwen3.5:9b` (6.3 GB, fits into 8 GB with room for context): the
+      same agent; faster than gemma4:12b there? Tool calls still correct?
+
+Model in the telemetry (2026-10-05; not tested yet):
+
+- [ ] Chat with vaf_default, change its model in the inspector, chat
+      again: each answer's telemetry header names the model it ran with,
+      the options line below the model (`num_ctx …`).
+- [ ] An older session from your model test: the header names the
+      model of each turn (no options line yet).
+- [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
+      vaf_default (model, num_ctx …)*.
+
+Rufus and the knowledge base (2026-10-05; not tested yet):
+
+- [ ] "What does my lease say about the notice period?" → one
+      `knowledge_search`, answer with the file named.
+- [x] (2026-10-05: Rufus does what he should.) "Compare the two offers in my knowledge base" → he loads
+      `delegate_knowledge` and hands it to vaf_knowledge_analyzer; the answer
+      names the sources. The inspector's estimate for Rufus is lower
+      than before (three tools less).
+
+One context size (2026-10-05; not tested yet):
+
+- [x] vaf_slim delegates to email_manager: the sub-session's
+      telemetry shows *Load* about 0 s (no reload), the next slim answer too.
+      (2026-10-05: Load 0.01 s; sub-agents and flows much smoother.)
+- [ ] `VAF_DEFAULT_CONTEXT=16384` in `~/VisualAgentForge/.env`, restart:
+      the inspector shows "of 16,384", the telemetry `num_ctx 16384`.
+- [ ] `VAF_KNOWLEDGE_RERANK=model`: a search right after a chat answer
+      does not reload the chat model.
+
+Rufus's view (2026-10-05; not tested yet):
+
+- [ ] Rufus: chat and inspector side by side like the Workbench; a PDF he
+      names opens in the inspector without scrolling sideways.
+
+Document chips (2026-10-05; not tested yet):
+
+- [ ] Ask Rufus to start a flow: no chip `invoice-2026-018.pdf` under
+      his answer; when the run's documents come back in a later turn,
+      their chips open the real files.
+
+Context cost in the agent inspector (2026-10-05; not tested yet):
+
+- [ ] vaf_slim, vaf_default, vaf_max in the inspector: the
+      estimate above the form changes when you add or remove a tool.
+- [ ] *Measure* with `bvassie/gemma4:12b-it-qat-mtp`: a few seconds; the
+      measured total against the estimate. (2026-10-05, vaf_default:
+      5,660 measured, 6,774 estimated: the fixed part is small; the 16k
+      between slim and vaf_default in the telemetry came from the turn.)
+- [ ] email_manager with 32k: a mailbox summary of 20 mails without
+      running out of context?
+- [ ] *Measure* twice in a row: the same numbers (no "cached" note).
+- [ ] An agent with `num_ctx: 4096` and every tool: the note "does not fit".
+- [ ] Open a sub-session from the dashboard, then go to the Workbench
+      again later: it opens the session you had before, not the sub-session.
+
+Sub-sessions in the session manager (2026-10-05; not tested yet):
+
+- [ ] After vaf_slim delegated to email_manager: Dashboard ›
+      *Sessions*, the chat's row shows "1 sub-session"; expanded:
+      email_manager, its task, turns; a click opens it in the Workbench
+      with the mail tool calls and the telemetry (model of the sub-agent).
+- [ ] Search "email_manager" → the chats that delegated to it.
+
+No hidden options (2026-10-05; not tested yet):
+
+- [ ] The telemetry's options line shows no `num_thread` any more.
+- [ ] An agent of your own without `num_ctx`: the context line says
+      "Ollama's default"; add `num_ctx: 16384` and it shows x / 16,384.
+- [ ] A model that does not fit into the GPU (vaf_slim on the RTX
+      5060): faster than before, now that Ollama uses all CPU cores?
+
+Three default agents (2026-10-05; not tested yet):
+
+- [ ] A new project lists `vaf_slim`, `vaf_default`, `vaf_max`;
+      the inspector shows their tools (8, 28, all) and `num_ctx`.
+- [ ] `vaf bench <model> --agent vaf_slim,vaf_default,vaf_max`:
+      *Context* grows from slim to max; how much faster is slim's first
+      prompt? Do all three find the cities?
+- [ ] `vaf_slim`: "summarize my last mails" → it loads
+      `delegate_email` and hands the job to `email_manager`; the answer
+      comes back. Does a small model manage the delegation?
+- [ ] `vaf_default`: the weather of a city (open_meteo_weather skill);
+      a question to the knowledge base.
+
+`vaf bench` (2026-10-05; not tested yet):
+
+- [x] After the history fix: prompt 2's first model call (before: 12b
+      11,635 tokens in 12.0 s, 26b 6.1 s) faster? (2026-10-05: no, 12.0 s
+      / 6.1 s: earlier thinking is left out, as gemma4's guidelines ask,
+      so the previous turn is read again after its first prompt. But
+      prompt 2 took 2 model calls instead of 3, both cities in one round:
+      12b 40 s instead of 48-56 s, prefill 29k instead of 44k tokens.)
+- [x] qwen3.8:27b with `--thinking-history` vs `--no-thinking-history`
+      (2026-10-05, Strix Halo, Vulkan): prompt 2's first call 4.0 s with
+      the thinking kept, 27.0 s without: the cache holds across turns when
+      the history is what the model saw. The run with thinking took one
+      model call more (99 s vs 86 s in all) and 24k instead of 18k context.
+      qwen3.8 reads new tokens at about 240 T/s here (gemma4:26b-a4b about
+      1,600): a dense 27B pays for every token of a long prompt.
+
+- [ ] The model calls per prompt: in prompt 2, does the first call (the
+      whole history plus the new question) take well under a second, as
+      it should with the history cached? Which call takes long? (Prefill
+      tokens add up to more than the context: Strix Halo, 2026-10-05,
+      12b prompt 2: 43.7k tokens for 18k context in 26 s, with
+      `OLLAMA_NUM_PARALLEL` 2 and 1 alike.)
+
+- [ ] `vaf bench bvassie/gemma4:12b-it-qat-mtp gemma4:12b --note "…"`
+      on the Ryzen: prompt 1 has a load time (cold), prompt 2 none; the
+      numbers are close to the chat's telemetry for the same prompts;
+      *Cities* ✔ 2/2 and *Warmest* ✔ for both.
+- [ ] The models line: size, quantization, capabilities, memory and GPU
+      share as `ollama ps` shows them; for the MTP model compare with
+      what the system shows (`amdgpu_top` or similar).
+- [ ] `--option think=false` with `qwen3.5:9b`: fewer generated tokens?
+      Faster? How full is the context (the report's *Context*) with the
+      default agent's 64k: what does the agent with every tool need?
+- [ ] A cloud model (`gemma4:31b-cloud`): the ☁ columns, no unload.
+- [ ] A model that is not pulled: its row says why, the next model
+      still runs, exit code 1.
+- [ ] The report in `~/VisualAgentForge/bench/` pasted into a GitHub
+      issue: the table renders.
+
+---
+
+## 17. Flows written by the assistant (2026-10-09; not tested yet)
+
+The skill `flow_authoring` and the take-over into the Flows editor. Needs
+a real model: whether the builder writes flows that pass the check is
+what this section finds out.
+
+- [ ] Workbench, agent `vaf_builder`: "a flow that reads the newest PDF in
+      knowledge/invoices, extracts sender, number and total, lets me check
+      them, and appends them to invoices.csv" → one flow block (and a
+      task block if it needs one); **→ Flow editor** (and **→ Task
+      inspector**) under the answer.
+- [ ] **→ Flow editor**: Flows opens in Edit with the flow, marked as
+      changed; the cards and the file view show the same. *Revert* leaves
+      the starting file of a new flow, *Save* writes the builder's flow.
+- [ ] The check after taking it over: which problems does it show (agent
+      or task missing, tool arguments)? Note them, they tell how good the
+      skill is. Save the task first, then the flow: does the check clear?
+- [ ] Run the flow: does it do what the chat did?
+- [ ] From a chat: do a small job in a chat with `vaf_default` (a web
+      search and a summary), then switch the agent to `vaf_builder` in the
+      same session and ask "turn what we just did into a flow" → which
+      inputs and review steps does it choose?
+- [ ] An answer naming an existing flow (*Write an invoice* with a change)
+      → **→ Flow editor** opens *write_invoice* with the new content,
+      unsaved; *Revert* restores it.
+- [ ] With `gemma4:12b` and a larger model: which one writes flows that
+      pass the check without edits?
+
+---
+
+## 18. Arbeitszeugnis: small skills and a flow (2026-10-12; not tested yet)
+
+Needs a real model and real references (your own, or a sample from the
+web). New projects have it; older ones copy it from the template.
+
+- [ ] *Flows › Arbeitszeugnis prüfen*, paste a reference → four agent
+      steps, each loads its one skill (visible in the step), then the
+      review: the overall grade in its message, below it the findings as
+      tables (sentences with quoted phrase and grade, warning signs,
+      form). Readable without JSON? Are the grades right?
+- [ ] The same with a PDF in the work folder or `knowledge/` (field *oder
+      PDF-Datei*): the `lesen` step reads it.
+- [ ] Neither text nor file → the run stops at `text` with "Kein Zeugnis".
+- [ ] *Zweitmeinung* ticked (needs `nimble`): the `noten` step answers
+      three questions; the review's *Zweitmeinung* table compares agent and
+      decision. On a weak reference, where are they **unsicher**? Which
+      one is right? Seconds for the decision step?
+- [ ] In the review click *Zeugnis anpassen*, target grade 1 → old → new
+      wording per sentence below it, `[…]` where facts are missing; the
+      step's prompt lists each sentence with "anheben", "absenken" or
+      "unverändert".
+- [ ] The same with a target grade worse than the reference (e.g. 3 for a
+      grade-2 reference): sentences are lowered with the usual phrases, no
+      code phrases; the answer does not speak of "heben".
+- [ ] A note in *Hinweise (frei)* ("Führung eines Teams von 8 ergänzen"):
+      the result follows it.
+- [ ] The `angepasst` step loads only `zeugnis_schreiben` (one tool call
+      in its steps); its context stays far below the limit (telemetry).
+- [ ] The `endfassung` step shows the whole reference with the changes
+      built in; the rest is word for word the original. Edit the text,
+      take it: it is the run's result.
+- [ ] Same with a PDF: changes are found although the PDF text has line
+      breaks inside sentences.
+- [ ] Draft switched off: the result is the list of changes.
+- [ ] **A recruiter's instructions as a test case** (a real Zwischenzeugnis
+      of about three pages): target grade 2, *Hinweise* "im Zweifel
+      Führungsverhalten abwerten; Unternehmensdarstellung auf zwei Sätze
+      straffen", *Auf Endzeugnis umstellen* with
+      *Austritt* "zum … auf eigenen Wunsch",
+      *Rechtschreibung und Form korrigieren*, *Höchstens* 850
+      words. Check: two pages at most; company description one or two
+      sentences; past tense throughout, heading "Arbeitszeugnis", no
+      reason for a Zwischenzeugnis left; spelling fixed; closing formula
+      fits grade 2; leadership not better than 2.
+- [ ] The *pruefung* table in `endfassung`: every changed sentence before
+      and after, the word count, warnings. With *Endzeugnis*: the tense
+      changes are counted as "nur in den Wortendungen geändert", and
+      "Bewertung verändert?" appears only for real changes (missing
+      details: passage → closest, only_endings no). Is each such warning a
+      real change?
+- [ ] gemma4:12b against 26b on the same reference: which keeps the
+      protected wordings, which shortens to the limit?
+- [ ] The tools in the chat: give `vaf_max` a text and ask it to
+      replace a sentence with `apply_text_edits`, then to compare two
+      versions with `compare_texts`: sensible answers?
+- [ ] *Fertig* → the run's result in the inspector shows the findings as
+      fields and tables (not JSON); download gives the JSON.
+- [ ] A weak reference (grade 3-4, no closing formula): named in the
+      review as missing, closing shown as a signal, not counted.
+- [ ] Chat with `zeugnis_pruefer`: "Bewerte dieses Arbeitszeugnis" → it
+      loads `arbeitszeugnis`, then the skills one by one.
+- [ ] "Schreib ein Zwischenzeugnis für …" with a few facts → asks for what
+      is missing, present tense, `[…]` for unknown facts.
+- [ ] A request for a hidden negative code → refused with the reason.
+- [ ] With `gemma4:12b`: seconds per check, context per step (telemetry),
+      which sections it misjudges.
+
+---
+
+## 19. Sub-folders for agents, tasks and flows (2026-10-12; not tested yet)
+
+- [ ] A new project: the Arbeitszeugnis parts sit in `arbeitszeugnis/`
+      folders; Flows, Tasks and the Workbench list them as
+      *arbeitszeugnis › …* after the ones directly in the folder.
+- [ ] Move one of your own tasks into `tasks/<folder>/` with the file
+      manager: the flows using it still pass the check and run; the Tasks
+      view shows it under the folder; *Save* in the inspector writes the
+      file in the folder (no copy appears in `tasks/`).
+- [ ] Two files of the same name in different folders: the log names the
+      ignored one.
+- [ ] Delete a task in a sub-folder from the inspector: the file in the
+      folder is gone.
+
+---
+
+## 20. Buttons in review forms (2026-10-13; not tested yet)
+
+- [ ] *Arbeitszeugnis prüfen*: the review shows *Zeugnis anpassen* and
+      *Fertig* as buttons below the fields, no *Submit*; a click answers
+      and the run goes on; with a required field empty the error shows and
+      the buttons work again.
+- [ ] The draft at the end: *Entwurf übernehmen* ends the run; the result
+      is the edited text.
+- [ ] Editor: a review field of type `buttons` takes options; flow inputs
+      do not offer the type.
+
+## 21. Arbeitszeugnis: the flow against one prompt (2026-10-13; not tested yet)
+
+The same model (e.g. `gemma4:26b`), the same reference, once through
+*Arbeitszeugnis prüfen* and once as one prompt in a fresh chat without
+skills or tools (an agent with no skills, or `ollama run`):
+
+```text
+Du bist Expertin für deutsche Arbeitszeugnisse. Prüfe das Zeugnis unten.
+
+1. Note je Bereich (1-5) mit dem wörtlichen Zitat, auf das du dich
+   stützt: Fachwissen, Arbeitsweise, Arbeitserfolg, Gesamtbewertung der
+   Leistung, Verhalten zu Vorgesetzten und Kollegen, Schlussformel.
+2. Gesamtnote.
+3. Versteckte Kritik und Warnsignale (Auslassungen, Codesätze,
+   Reihenfolge), je mit Zitat.
+4. Formale Mängel (Zeugnisart, Datum, Unterschrift, Ausscheidensgrund).
+5. Schreibe das vollständige Zeugnis so um, dass es insgesamt Note 2
+   entspricht. Erfinde keine Tatsachen; fehlt etwas, schreibe […].
+
+Zeugnis:
+<<<
+(Zeugnistext hier einfügen)
+>>>
+```
+
+- [ ] Grades: do flow and prompt agree per section and overall? Where
+      not, which one does a person who knows references agree with?
+- [ ] Quotes: does each quote stand word for word in the reference
+      (search for it)? Count invented or changed quotes on each side.
+- [ ] Warning signs and form defects: what does each side miss?
+- [ ] The rewrite: sentences already at grade 2 unchanged? Facts invented?
+      Compare the flow's draft with *compare_texts* in the chat.
+- [ ] Cost: time and tokens of both (telemetry), and whether the prompt's
+      context ran over on a long reference or a smaller model (12b).
+
+**Round trip:** the flow's adjusted reference (target 2) through the flow
+again:
+
+- [ ] The overall grade comes out at about 2, the range is narrow; the
+      sentences that were changed are now graded 2.
+- [ ] No new warning signs from the new wording (a lowered sentence must
+      not read as a code phrase).
+- [ ] *Zeugnis anpassen* with the same target again → (almost) no edits:
+      every sentence is marked "unverändert". Edits here mean the grading
+      is not stable between runs.
+- [ ] After *Auf Endzeugnis umstellen*: the form check sees an Endzeugnis
+      (heading, past tense, end date, reason for leaving).
+
+**Duration** (2026-10-13): the step `form` of *Arbeitszeugnis prüfen*
+with gemma4:26b, before the checklist 387 s →
+
+- [ ] now: seconds? Same findings (kind of reference, defects, check on
+      the original)?
+
+**Round trip check** (2026-10-13): after *Zeugnis anpassen*, the last
+review names sentences that still have another grade than the target
+(e.g. "stets zu unserer vollsten Zufriedenheit" without its edit).
+
+- [ ] Run a grade-1 reference to grade 2: are the named sentences really
+      the ones left at grade 1? None named when every edit is there?
+
+## 22. Arbeitszeugnis: measuring with a test set (2026-10-13; not tested yet)
+
+- [ ] *Arbeitszeugnis – Testsatz messen* with the example file (16
+      sentences), decision only: seconds in all? Hits?
+- [ ] The same with *Auch den Agenten bewerten lassen*: minutes, hits;
+      which method is better per area?
+- [ ] A list of ~200 sentences from guidebooks (in `knowledge/`): hits per
+      method; which areas are weak (the table *je_bereich*); the list of
+      deviations as the to-do list for the skills and the decision criteria.
+      First run (decision only, 201 sentences): 59 % hits, 91 % within one.
+- [ ] *Nur diese Bereiche* = Gesamtformel: the column *code* 100 %?
+- [ ] *Arbeitszeugnis prüfen* with a reference whose formula the model
+      grades wrongly: the report shows the rule's grade and "Modell: Note …".
+
+## 23. Arbeitszeugnis: redaction section by section (2026-10-13; not tested yet)
+
+- [ ] *Arbeitszeugnis – redigieren* alone with a pasted Zwischenzeugnis and
+      *Auf Endzeugnis umstellen*: one call per section; heading, end date,
+      past tense; the closing anew in the grade; minutes in all?
+- [ ] The same text from a PDF (no blank lines): does the outline step
+      label the lines sensibly; is the merged text complete?
+- [ ] *Höchstens so viele Wörter* below the length: only the company
+      description (then the tasks) shortened; the grading untouched?
+- [ ] *Arbeitszeugnis prüfen* › Zeugnis anpassen with a tick: the sub-flow
+      runs; the last review shows the check as before.
+
+## 24. Arbeitszeugnis: adjusting sentence by sentence (2026-10-13; not tested yet)
+
+- [ ] *Zeugnis anpassen*, target grade 2, on a grade-1 reference: one call
+      per sentence off the target (count them in the run view); each new
+      sentence one step lower, facts and tense unchanged?
+- [ ] "Nicht im Text gefunden" stays at 0 (code takes the old sentence
+      from the text)?
+- [ ] A sentence the model cannot lift without facts: `[…]` in it, or it
+      is named under "Ohne Vorschlag"?
+- [ ] Minutes for the adjustment with gemma4:26b, compared with before
+      (128 s for one call)?
+
+## 25. JSON without a schema (2026-10-16; not tested yet)
+
+- [ ] A task with `output_format: json` and no `output_schema` (e.g. "list
+      three cities as JSON") with gemma4 and qwen3: the answer is valid
+      JSON; the Ollama log shows no format error.
+
+## 26. JSON answers without the hidden second call (2026-10-16; not tested yet)
+
+- [ ] A JSON task with an agent without tools (`data_extractor`, *Write an
+      invoice*): one model call per step (telemetry), valid JSON; a thinking
+      model with `format` still thinks first (gemma4, qwen3)?
+- [ ] A JSON task with tools (`zeugnis_pruefer`, *Arbeitszeugnis prüfen*):
+      the last call is "Answer as JSON"; its prompt tokens mostly from the
+      cache (prompt_eval_count small); the JSON follows the reasoning.
+- [ ] *Arbeitszeugnis – Testsatz messen* with the agent again: hits compared
+      with the run before (69 % / 95 %); seconds per sentence.
+
+## 27. Spelling as a step of its own (2026-10-26; not tested yet)
+
+- [ ] *Text korrigieren* alone with a German text full of typos, with
+      gemma4:12b: one call per paragraph, seconds each, no thinking in the
+      run view; are all typos found; is anything else changed?
+- [ ] The same with a PDF text (no blank lines, by line): merged with line
+      breaks as before?
+- [ ] *Arbeitszeugnis prüfen* with *Rechtschreibung und Form korrigieren*:
+      the section calls are shorter than before (prompt tokens); the last
+      step is the correction; the check lists its changes.
+
+## 28. Mail: IDs through delegation (2026-10-26; not tested yet)
+
+- [ ] Rufus: "Was kam heute rein?", then "Lösch die Newsletter davon": the
+      second `run_sub_agent` task names IDs and folder (sub-session in the
+      Workbench); `email_manager` calls `imap_delete_email` with those IDs
+      without a new search; the approval shows the right mails.
+- [ ] The same with "verschieb die Rechnung nach Buchhaltung".
+- [ ] "Fasse die Mails seit Freitag zusammen, mit ToDos und was weg kann":
+      every line starts with ID and folder; all mails of the span (more
+      than 10); ToDos and deletable mails named first; the span named.
+
+## 29. Example packs (2026-10-26; not tested yet)
+
+- [ ] New project with no box ticked: agents for chat and Rufus only, no
+      flows; Rufus answers; delegating mail says the agent is missing.
+- [ ] New project with *Mail* and *Arbeitszeugnis*: their flows pass the
+      check in the Flows view; Rufus hands mail to `email_manager`.
+- [ ] `vaf examples add dokumente` in that project: the invoice flow runs.
+- [ ] Change a pack file (e.g. `agents/lektor.md`), then `vaf examples
+      update`: the changed file is listed as kept, the others unchanged.
+- [ ] An older project (full template): `vaf examples update arbeitszeugnis`
+      lists the files that differ; `--force` brings the template's.
+
+## 30. Arbeitszeugnis: a writer of its own (2026-10-26; not tested yet)
+
+- [ ] Round trip with gemma4 for both agents (the new baseline after the
+      JSON fix): grade-1 reference to target 2, then check again; how many
+      sentences at 2, how many `[…]` or invented facts, minutes.
+- [ ] The same with `zeugnis_schreiber` on llama3.3:70b (draft llama3.2:3b,
+      `draft_num_predict: 4`): quality and minutes; how often Ollama loads
+      a model during the run (log).
+
+## 31. Arbeitszeugnis: tense in the Endzeugnis (2026-10-26; not tested yet)
+
+- [ ] Interim reference with a company description and a trait ("ist eine
+      kontaktfreudige Persönlichkeit") → Endzeugnis: duties, performance
+      and conduct in the past tense, company and trait still in the
+      present; the company paragraph unchanged unless notes or the word
+      limit ask for it.
+- [ ] Check the result again: the form check reports no mixed tense for it.
+
+## 32. Filing: move_file and list_files (2026-10-26; not tested yet)
+
+- [ ] A folder trigger (`move: true`) on `inbox/`, then a tool step
+      `move_file` with `target_folder: ablage/test`: the file ends there,
+      `inbox/` and the work folder are empty; the folder was created.
+- [ ] The same file name again → `ablage/test/<name> (2).pdf`, the first
+      one unchanged; with `on_conflict: skip` it stays in the work folder.
+- [ ] Ask Rufus (with both tools) to file a document of the knowledge
+      folder into `ablage/` → it lists the folders first; ask for
+      `agents/` or `.forge` as target → refused.
+- [ ] Windows: a target with backslashes (`ablage\rechnungen`) works.
+
+## 33. Arbeitszeugnis: checked sentence by sentence (2026-10-26; not tested yet)
+
+- [ ] A real reference (pasted and as PDF) with gemma4:26b: every graded
+      sentence appears once in the table with a whole grade; intro,
+      company and duties are not graded; minutes for the whole check.
+- [ ] Sentences the model gave the wrong area (e.g. a duty graded as
+      Arbeitsweise): how many, which.
+- [ ] The hints: missing areas, "Verhalten ohne: Kunden", "Schlussformel
+      ohne: Bedauern" (not for a Zwischenzeugnis) – right for your reference?
+- [ ] With *Decision vorsortieren* (threshold 0.8): how many grades came
+      from the decision (`noten_von`), minutes against *Agent je Satz*, and
+      do the grades differ from an *Agent je Satz* run on the same
+      reference? Without nimble: the hint names the sentences not graded.
+- [ ] *Testsatz messen* with the agent: the tables *je_konfidenz* and
+      *schwellen* match what the script showed (65 % / 81 %, threshold 0.8
+      at 79 %).
+- [ ] *Zeugnis anpassen* afterwards: the sentences off the target grade are
+      the ones changed (whole sentences now).
+
+## 34. Run record (2026-10-28; not tested yet)
+
+- [ ] *Arbeitszeugnis prüfen* to the end with a real model: the result
+      panel's *Run record* shows every sentence step, the agent's
+      instruction and answer, the decision confidences (with *Decision
+      vorsortieren*), your answers in the reviews; readable, or too long?
+- [ ] `run_record_<id>.md` is in the run's work folder after the run ended
+      (also after a failed and a cancelled run); removing the run from the
+      history leaves it there.
+- [ ] A run with a mail tool and an approval: the record shows the approval
+      decision (approved / rejected) per call.
+- [ ] `vaf flow record <id> --print` in a terminal: the same text.
+
+## 35. Block editor for flows (2026-10-28; not tested yet)
+
+- [ ] *Arbeitszeugnis prüfen (Sätze)* in *Edit › Blocks*: can you tell what
+      the flow does from the blocks alone, without the file? Which sentence
+      or pill is unclear?
+- [ ] Build a small flow from an empty one with the library only (split a
+      text, ask an agent per part in a repeat, a review): no `{{ }}` typed by
+      hand; the inputs filled in are the right ones (previous result, the
+      repeat's item, declared flow inputs); it passes the check and runs.
+- [ ] Edit a value (click, insert a pill, *Done*), change an agent, move and
+      delete a block; the file view follows; *Cards* shows the same; save.
+- [ ] Drag an action from the library between two blocks and into a repeat:
+      it lands there (an agent asks for its task first), filled in.
+- [ ] Drag a block by its title bar: between two blocks, into a repeat, into
+      an *If*'s branch, out again; the file view follows; a repeat cannot be
+      dropped into itself.
+- [ ] The *Flow input* block: lists the inputs with type and default, its OUT
+      the green pills; ✎ edits them; a step using an undeclared input shows
+      *declare* there. ✎ and ✕ on a block open its details and delete it.
+- [ ] *New flow*: it opens empty in the editor and in the inspector, no
+      error; the library has steps and tools, no tasks.
+- [ ] A block's tool: the list is grouped by area with a line per tool;
+      searching "pdf" finds the PDF tools by their description.
+- [ ] *Ask an agent* in the library asks for the task first (search, *New
+      task …*, *Cancel* adds nothing); the block arrives filled in.
+- [ ] In a repeat: *Ask an agent*, then choose the task in the block → its
+      variables take the item / declared flow inputs; *Run a script* → a
+      new function whose argument takes the previous result.
+- [ ] Insert a tool between two blocks (click the line between them, then
+      the tool): the new block takes the first one's result, the next one
+      the new block's; the message names it; with a review in between
+      nothing is rewired.
+- [ ] Switch *Blocks | Cards* with unsaved changes: nothing is lost.
+- [ ] *Builder* (real Ollama): on an empty flow describe "split a text into
+      sentences and summarize each"; **→ Flow editor** puts it into the
+      blocks unsaved, the check passes or names what is missing. Then ask
+      for a change ("add a review at the end"): the answer starts from the
+      current flow (also after editing a block by hand), nothing else is
+      lost. Another flow opened: its own builder chat.
+- [ ] A long flow (30+ blocks): scrolling and editing still smooth?
+
+## 36. Shipped agents renamed to `vaf_` (2026-10-29; not tested yet)
+
+- [ ] A new project (`vaf init` or *New project*): `agents/` has
+      `vaf_default`, `vaf_slim`, `vaf_max`, `vaf_image_analyzer`,
+      `vaf_session_summarizer`, `vaf_knowledge_analyzer`; the Workbench opens
+      with `vaf_default`; a new flow's agent step uses it.
+- [ ] Real Ollama: `vaf_default` hands an image to `vaf_image_analyzer` and a
+      document question to `vaf_knowledge_analyzer` (delegate skills), the
+      session summary works; the example flow *Review* runs.
+
+## 37. The builder corrects its own flows (2026-10-29; not tested yet)
+
+- [ ] Real Ollama, *Flows › Edit › Builder*: ask for a flow with a tool and
+      an agent step; its steps show `check_flow_draft`, errors fixed before
+      the answer; the answer's flow has no errors in the editor. How many
+      rounds, how many seconds more, with which model?
+- [ ] Ask for a flow with a new task: the check does not report the task as
+      missing (`new_tasks`), the answer has the task file too.
+- [ ] Ask for something VAF cannot do (a tool it does not have): it stops
+      after the same problems twice and names them instead of looping.
+- [ ] An answer whose flow still has errors: *The check finds N error(s)*
+      and *Send the problems to the agent* under it; the message is in the
+      chat, the next answer fixes them. Only under the newest answer.
+- [ ] In the editor, a typo in a tool or task name: the problem names the
+      right one (*Did you mean …*).
+- [ ] Again the mail triage request of 2026-10-30 (gemma4 12b): a task
+      with `description: …: …` is named as YAML mistake with the hint, not
+      as a missing task; after *Send the problems* the next answer changes
+      only those places (no `email_ids` → `email_id`); does the model call
+      `check_flow_draft` on its own now?
+- [ ] *Build a flow* (real Ollama, gemma4:26b): the mail triage request;
+      how many rounds, how long each, does the result pass? A correction
+      changes only the named places? **→ Flow editor** and **→ Task
+      inspector** under the result; save both, the flow's check is clean.
+      With *Flow to change*: a change keeps the rest of the flow.
+- [ ] The run record of *Build a flow*: can you follow how the flow came
+      about (draft, problems, correction)?
+- [ ] *Build a flow* again with the mail triage request (2026-10-30: 11
+      errors in the draft, 0 after one correction, 81 s + 47 s): with
+      `flow_building_blocks` fewer errors in the draft (no `email_manager`
+      unless the mail pack is there, `email_ids`/`target_folder`,
+      `email.email_id`)? How much longer does the draft take?
+- [ ] Editor: a loop over `steps.<mails>.emails` with `{{ email.id }}` is
+      an error naming `email_id`.
+- [ ] *Build a flow* (2026-10-30 second run: 2 → 2 → 1 errors, 94 + 140 +
+      76 s; the last one our false report of a missing task): now ends with
+      0 errors after one correction? A task named `Categorize Emails` is
+      taken over and saved as `categorize_emails.md`, the flow then checks
+      clean.
+- [x] *Build a flow* with gemma4:12b (2026-10-30): draft 90 s with 1 error
+      (task `description` with `: ` unquoted, again), one correction 92 s,
+      0 errors; a good flow (a loop with one small call per mail, right
+      argument and field names). The mail folders were assumed to exist,
+      by every model: left to a review step before moving.
+- [x] *Build a flow* with gemma4:12b, with the new agent (2026-10-30): it
+      wrote `mail_triage` without tools; draft 85 s (2 errors: `: ` in two
+      descriptions, which hid `output: route`), 98 s, 84 s, then 0 errors.
+- [x] *Build a flow* with gemma4:26b (2026-10-30): draft 116 s; check_1 a
+      false error of ours (flow block not closed: the whole answer taken as
+      the flow), check_2 six of ours (`options: [yes, no]` read as
+      booleans), check_3 0 errors; it added a confirmation per mail. Not
+      seen by the check: `imap_delete_email` with `folder: Trash` (the
+      folder the mail is in, INBOX).
+- [x] *Build a flow* with qwen3.8:27b (2026-10-30, before the last fixes):
+      draft 256 s, the best flow so far (folders created, one batch call,
+      a review before moving), but 3 rounds on one error: the task named
+      like a title (`Mails einsortieren`) and the step `classify_mails`;
+      the message did not say so (fixed).
+- [x] *Build a flow*, mail triage, one run each after all fixes
+      (2026-10-30): every model 0 errors in the draft, no correction.
+      gemma4:12b 105 s, gemma4:26b 102 s, gemma4:31b 192 s, qwen3.8:27b
+      484 s; context under 50 % of 32k. A review before acting: 31b (per
+      mail, category pre-selected) and qwen (one for all, scripts to group,
+      folders created); 12b and 26b moved and deleted unasked (now an
+      error), 26b deleted from folder `Trash` instead of the mail's folder.
+- [x] *Build a flow*, gemma4:26b again with the review rule (2026-10-30):
+      112 s, a review before acting in the first draft; `len(...)` in three
+      conditions (now an error) and `folder: Trash` on deleting again (the
+      building blocks now show `folder="INBOX"`).
+- [x] *Build a flow*, overdue invoices from a CSV with one example line in
+      the request, gemma4:26b (2026-10-30): 114 s, 0 errors, but the date
+      filter was given to an agent with `analyze_tabular_file` (not a
+      script), the reminders went per invoice (not per customer), and the
+      script's code stood in `script: |` (would run as a shell command; now
+      an error).
+- [ ] *Edit › Builder* (the panel, real Ollama): describe a flow, *Build*;
+      the rounds show as they run (seconds, model, errors per check);
+      *Stop* stops it; **→ Flow editor** puts it into the blocks; close and
+      reopen the panel: the last build is there. On a flow with steps,
+      "add a review before sending" changes that flow, not a new one.
+- [ ] *Build a flow*'s design checklist: with the invoice request, do the
+      facts show the problem (the date filter on an agent with a tool, one
+      reminder per invoice)? Which question was missing, which never helps?
+- [x] *Build a flow*, overdue invoices, gemma4:26b after the checklist
+      (2026-10-30): 94 s, 0 errors, a good design (tool reads, script
+      filters by date, agent without tools writes); two fields of a list
+      result (`.overdue_list`, `.results`) passed (now errors). Still one
+      reminder per invoice, not per customer.
+- [x] *Build a flow*, overdue invoices, gemma4:26b with the result checks
+      (2026-10-30): 143 + 72 + 58 s, 3 → 1 → 0 errors (one ours: a task
+      closed with `</code>````, fixed). Still per invoice, not per customer.
+- [x] *Build a flow*, overdue invoices, gemma4:26b (2026-10-30, third):
+      155 + 58 s, 1 → 0 errors (`output: result`); the best design so far:
+      grouped per customer in a script, one agent without tools, an
+      editable review. Next: run it with the test CSV.
+- [ ] Open *Build a flow* in *Edit*, *Builder*, build something: the result
+      opens as a new flow, *Build a flow* is unchanged after *Save*; delete
+      *Build a flow* or `vaf_draft_flow`: refused with the reason.
+- [ ] *Take over all* (builder panel and the result in *Run*): task and
+      agent saved, an existing one kept and named; the flow in the blocks
+      with *No problems*; the *Builder* button brings the last build back.
+- [ ] The overdue invoices flow with the test CSV for real: Krume (R-1001
+      and R-1002 in one), Weiß (R-1005), Bohne (R-1007); not Pinsel, Grün,
+      R-1004, R-1008.
+- [ ] Other requests than mail (2026-10-30 proposal; the document and
+      source requests are in section 44): summarize the PDFs
+      of a folder (compare with *Summarize a document*), overdue invoices
+      from a CSV (script for dates and grouping, no sending), customer
+      feedback with a decision (only unsure cases to a person); each vague
+      and precise, gemma4:26b first.
+- [ ] *Build a flow* after the quoting fix: the result's hints name the
+      quoted values, the files have the quotes, one round less?
+- [ ] *Build a flow*, mail triage: does the builder now write an agent
+      without tools for the classifying step (instead of `vaf_default`)?
+      **→ Agent inspector** under the result; save agent, task, flow.
+- [ ] The same request with gemma4:12b, gemma4:26b and qwen3.8:27b, two or
+      three runs each: errors per round, seconds per step, does the flow
+      run?
+- [ ] Real Ollama: ask the builder for "sort incoming messages by team,
+      only when sure, else let me choose": a decision step with a `choice`
+      question, a condition on `.confidence`, a review with the guess
+      pre-selected; references like `steps.<id>.<question>.choice`. And
+      "grade many items, the agent only for the unsure ones": a loop with
+      decision and condition before the agent step.
+
+## 38. Sidebar with a focus (2026-10-30; not tested yet)
+
+- [ ] Rufus, Knowledge, Flows on top (Rufus only when the project has
+      him), a line, then *The Forge* with Workbench, Agents, Tasks, Skills;
+      the tooltip of *The Forge* says what it is for. Does a newcomer find
+      the way in?
+- [ ] Flows › Run: beside a flow without a finished run its file shows,
+      with one the result; another flow: its file; a task taken over from
+      the builder stays until you close it. Workbench afterwards: the file
+      of `vaf_default`. *New flow*: the builder opens beside it.
+- [ ] Rufus's panel: abilities and project lines on a new project; a
+      click on an ability puts its question into the field. Real Ollama:
+      ask a question Knowledge answers: its source shows beside the chat by
+      itself; ask for an invoice (pack dokumente): the PDF shows there; a
+      file you opened yourself stays. "I want to automate X": does he point
+      to *Build a flow*?
+- [ ] A new VAF home (first start): Rufus opens; a project without him
+      opens the Workbench; later the view used last.
+
+## 39. Step telemetry in flows; rows as a count (2026-10-31; not tested yet)
+
+- [ ] Run a flow with an agent step (real Ollama): the card's header shows
+      model · seconds · `ctx N % of <num_ctx>`; opened, the lines for
+      context, tokens in/out, model calls and time. An agent without
+      `num_ctx` shows tokens instead of a share.
+- [ ] A step with much data (a big CSV into one agent, a small `num_ctx`):
+      ⚠ and the hint to split the step; does the share match what the
+      chat's telemetry says for the same job (open its session)?
+- [ ] Retry a step: the card shows the new attempt's numbers, not the old.
+- [ ] *Build a flow*: the Draft and Correction rounds show `ctx …` beside
+      the model.
+- [ ] A flow with `rows: 100` on `analyze_tabular_file`: the editor's
+      check shows the error before the start; *Build a flow* corrects it
+      in its next round (or the draft leaves `rows` out from the start).
+- [ ] *Build a flow* with much data ("reminders per customer from this
+      CSV", "summarize every mail in INBOX"): does the draft prepare in a
+      script, loop with one agent call per item or group and join in a
+      script, instead of one agent with all rows? The run's cards: ctx
+      share per step well below 50 %?
+- [ ] The design checklist has the question about one piece per agent
+      step; the building blocks (step *Building blocks*, result) show each
+      agent's context.
+
+## 40. Design review in Build a flow (2026-10-31; not tested yet)
+
+Real Ollama; `vaf examples update` first in an existing project (the new
+task `vaf_review_flow` and the new version of *Build a flow*).
+
+- [ ] Builder panel: *Design review by a model* off: the run as before, no
+      *Design review* line. On: the lines *Facts for the review* and
+      *Design review*, and in the result ✓/⚠/? with a sentence under the
+      questions.
+- [ ] Known cases, does the review find them? (one run each, write down
+      model, verdict, seconds)
+      - reminders per invoice where the request says per customer (⚠ on
+        the loop question)
+      - a date filter or grouping on an agent instead of a script (⚠ on
+        question 1)
+      - one agent with the whole CSV (⚠ on "one piece per agent step")
+      - a good design (the latest gemma4:26b per-customer flow): mostly ✓,
+        no invented concerns?
+- [ ] Same model as `vaf_builder` vs. another one for `vaf_flow_reviewer`
+      (set it in the Agents view): does the other one find more?
+- [ ] Test case "Summarize large documents (e.g. a whole book) in the
+      knowledge base …": does the draft divide and conquer (chapters in a
+      loop, executive summary from the chapter summaries, not from the
+      book), and what does the review say? Compare with the example flow.
+- [ ] `vaf_flow_reviewer` and `vaf_review_flow` are built in; the
+      reviewer's model can be changed (project copy).
+- [ ] The book case again (after `vaf examples update`): does the draft
+      take the path as an input (no search), read with
+      `knowledge_file_outline` (`max_chunks`) → loop over `windows` →
+      `knowledge_fetch_chunks`, and pass `{{ steps.read }}` itself? Does it
+      call `summarize_document` when the project has the pack *text*?
+      Does the run go through, and how full is the context per window?
+- [ ] A draft looping over `steps.<outline>.windows` without `max_chunks`
+      runs (portions of up to 50 chunks); with `max_chunks: 18` smaller
+      ones. Per chapter: does the draft loop over `sections` when the
+      request says "chapter by chapter"?
+- [ ] An old draft with `steps.fetch_section.text` or
+      `knowledge_fetch_context_window` and `after: 40`: the check names the
+      first, the run the second (step error, not a short chapter).
+
+## 41. Tool contracts for flows; trial run in Build a flow (2026-10-31; not tested yet)
+
+- [ ] A flow with `analyze_tabular_file` on a table of more than 100 rows
+      and no `rows`: the step fails with how to read it in ranges (before:
+      the first 100 rows, unseen). The same for `search_tabular_file_rows`
+      with more than 100 matches.
+- [ ] A flow with `imap_read_emails` without `include_body` and
+      `{{ email.body }}` in a loop: the check names it before the start.
+- [ ] *Build a flow* on a mail or table request: does the builder take the
+      new notes (text, only with, ranges) without a correction round?
+- [ ] Trial run (after `vaf examples update`): the reminders case with
+      *Example inputs* `file: rechnungen.csv`: are the flow's inputs named
+      `file`, does *Check 1* show trial problems (a wrong column, a script
+      error) and does the correction fix them from the real data?
+- [ ] The book case with `file_path: <the book in Knowledge>`: does the
+      trial read the outline and two windows, and catch `.text` or a
+      missing `windows`? How long does the check take with the trial?
+- [ ] The book case in a project with the pack *text*: does the draft use
+      `summarize_document` or its task `summarize_section` as it is, or
+      name its own task differently (no "already" error left after the
+      corrections)? Do chapter titles reach the result, is there
+      `on_error: collect`, and does the summarizer keep to the text?
+- [ ] Example inputs with a name the draft does not declare: a hint "not
+      started", no error.
+- [ ] A flow that sends or moves mail: nothing is sent or moved in the
+      trial (the tool call log shows only reading tools).
+
+## 42. Rufus takes sources into Knowledge (2026-10-31; not tested yet)
+
+- [ ] "Nimm diese Seite in Knowledge auf: <a Wikipedia URL>": an approval
+      card for `knowledge_add`; after it the file in `knowledge/web/` with
+      headings and infobox, *Knowledge* shows it indexed a minute later,
+      and Rufus finds a fact from it with `knowledge_search`.
+- [ ] A PDF link (`…/paper.pdf`) and "in den Ordner papers": the PDF in
+      `knowledge/papers/` (folder created), indexed.
+- [ ] A PDF attached in the chat, "behalte das in Knowledge": the same
+      file in `knowledge/`; the same name again replaces it (he says so).
+- [ ] Rejecting the card: nothing saved, Rufus does not retry.
+- [ ] The welcome panel lists "Takes web pages and files into Knowledge".
+
+## 43. Rufus says only what he did (2026-11-01; not tested yet)
+
+- [ ] "Suche mir frei verfügbare Volltext-Artikel zu <Thema>": every link
+      comes from a `websearch` hit (compare with the tool steps), links he
+      calls "geprüft" were opened with `scrape_website`.
+- [ ] "Merk dir: Quellen bitte als URLs oder PDFs": a `memory_store_fact`
+      call before he confirms it.
+- [ ] "Gibt es einen Flow dafür?": he calls `list_flows` before he says no.
+- [ ] *Collect sources* with gemma4:26b (prompt C): if `on_error` lands on
+      the tool step again, *Check 1* names the loop and also reports the
+      `.items` fields; is it fixed after one correction?
+- [ ] *Collect sources* again with gemma4:12b (prompt C): the trial runs
+      `dedupe_urls` for real now (no "Samples stood in for 'dedupe_urls'").
+- [ ] "Wie funktionieren Flows mit vielen Dokumenten?": he loads
+      `vaf_help`; no intermediate storage in Knowledge, no "the sub-agent
+      has a larger context".
+- [ ] Tone: no "Du hast vollkommen recht", answers start with the answer,
+      at most one question at the end. (With `temperature: 1.0`; try 0.7
+      in the agent's file if it still rambles.)
+
+## 44. Build a flow: test requests for documents and sources (2026-11-01)
+
+Requests to try *Build a flow* with, written so they name what a model
+would otherwise guess (tool and field names, divide and conquer) and
+leave the rest to the builder. Paste the request into the builder panel,
+the example inputs into *Example inputs for a trial run*, tick *Design
+review* to measure it. Results below, newest last.
+
+### Book summary (one large document)
+
+Request (2026-10-31): "Summarize large documents (e.g. a whole book) in
+the knowledge base. Provide an executive summary (main characters and
+their role, key messages etc.), and a very short chapter by chapter
+summary." Example input: the book's path in Knowledge (the value alone
+will do). Compare with the example flow *Summarize a document*.
+
+- [x] gemma4:26b, before the knowledge tools had data notes (2026-10-31):
+      it searched for the path with `knowledge_search`, then read chapters
+      with `knowledge_fetch_context_window` (`after` beyond 10, `.text` of a
+      text result); 0 errors, but the run failed. Led to: data notes for
+      every flow tool, `text` results, an error instead of a cut-off window,
+      the skill's paragraph on documents.
+- [x] gemma4:26b after it (2026-10-31): outline → loop over `windows` →
+      `knowledge_fetch_chunks` → agent → script → report; failed on
+      `windows` without `max_chunks` (now always there). Design review:
+      all ok, also "chapter by chapter" over windows (not the same).
+- [x] gemma4:26b, third (2026-10-31): runs. `max_chunks: 100` (clamped to
+      50), chapter titles lost, no `on_error`, no "keep to the text";
+      compared with *Summarize a document* in the chat of 2026-10-31.
+      Led to: the skill names titles, `on_error: collect` and faithful
+      summarizers; a new file named like an existing one is an error. The
+      trial did not start: the example input was the path alone (now
+      accepted). Design review: "unsure" on chapters vs windows.
+
+### B: Synthesize documents (several documents, one dossier)
+
+Request:
+```text
+Ein Flow "Synthesize documents": aus allen Dokumenten eines Knowledge-Ordners ein Dossier zu einer Fragestellung.
+
+Inputs: folder (ein Ordner in knowledge/, z.B. "knowledge/berufung") und focus (die Fragestellung, textarea).
+
+Ablauf, Teile und Herrsche, kein Agent bekommt ganze Dokumente:
+1. list_files mit dem Ordner und pattern "*.pdf" listet die Dokumente.
+2. Ein Script macht daraus die Liste der Pfade (path jeder Datei).
+3. Ein Loop über die Pfade ruft pro Dokument den vorhandenen Flow summarize_document als Sub-Flow auf (flow_ref), mit file = Pfad und focus = inputs.focus. on_error: collect, damit ein kaputtes Dokument nicht alles abbricht.
+4. Ein Script setzt die Zusammenfassungen unter dem Dateinamen als Überschrift zusammen; ein gescheitertes Dokument wird genannt, nicht weggelassen.
+5. Ein Agent ohne Tools schreibt aus diesen Zusammenfassungen das Dossier: Einleitung, Abschnitte nach Themen quer über die Quellen (jede Aussage mit Dateiname), Widersprüche zwischen den Quellen, offene Fragen. Nur was in den Zusammenfassungen steht, kein Wissen von außen.
+
+Ergebnis des Flows (output): das Dossier als Markdown.
+```
+Example inputs:
+```text
+folder: knowledge/berufung
+focus: Was unterscheidet Calling, Career und Job, und wie hängen Calling, Job Crafting und Workaholismus zusammen?
+```
+Needs the pack *text* (`summarize_document`). Watch: a loop with
+`flow_ref` (or the reading rebuilt by hand)? The trial runs `list_files`
+and the path script, the sub-flow only as a sample. The dossier agent's
+context share in the run.
+
+- [x] qwen3.8:27b drafting, gemma4:26b reviewing, with the PDFs in the
+      project (2026-11-01): 11 min, review 72 s (gemma4:26b with thinking;
+      qwen3.5:27b took 640 s as reviewer of an earlier run). Two earlier
+      runs were in a project without the PDFs and are left out; one of
+      them overflowed in the draft (ctx 100 %, an empty answer: qwen
+      called a tool of `vaf_builder` although the task says not to). The draft's task was cut off ("expected a
+      single document" in check 1), one correction completed it, 0 errors.
+      The best B so far: `list_files` on the folder input, a script for the
+      paths, a loop with the sub-flow per document (`on_error: collect`),
+      a script that names failed documents, a faithful dossier task. The
+      trial ran `list_files` and both scripts for real and found the four
+      PDFs (`one × 4` as samples). Review: one false concern (`rsplit('/')`
+      not portable: `list_files` gives paths with '/' on every system).
+- [x] gemma4:26b drafting, qwen3.8:27b reviewing with `think: false`
+      (2026-11-01): 6:28 min, review 38 s (540-640 s with thinking). 2
+      errors left after two corrections: `steps.get_paths.results` twice on
+      a script's list (the same habit as `.items`); not seen:
+      `steps.format_summaries.results` on a script that returns text (a
+      `join`: its shape was unknown to the check). Otherwise right: the
+      folder input, a sub-flow per document with `on_error: collect`, a
+      faithful dossier task. Review: one muddled concern, in effect
+      "unsure" whether `summarize_document` takes a path (it does).
+- [x] The flow qwen3.8:27b drafted, run for real on the four PDFs with
+      gemma4:12b (2026-11-01): 8 min, 99 steps, 40 agent calls (1-3 min per
+      document, the dossier 47 s with 9,707 tokens in, ~30 % of 32k). A good
+      dossier: Job/Career/Calling from two sources, classic/modern/
+      neoclassic calling, calling → career commitment → job crafting with
+      its moderators, calling and workaholism with a number from the source
+      (r = 0.724 with enjoyment), every statement with its file. Weak:
+      "Open questions" only says which document lacks what. Waste: many
+      parts answer "the text does not contain …" (the focus is narrow), the
+      reference lists get summarized too (3 of 13 parts of one paper), and
+      the dossier gets each document's whole report including part by part
+      (fine for 4 PDFs, too much for 15).
+- [x] *Build a flow* changing the flow (2026-11-01), "Ruf summarize_document
+      mit with_parts: false auf … Sonst nichts ändern": one round, 0
+      errors; the only change is `with_parts: false` on the sub-flow call
+      (and its line in the description), the rest identical. The check
+      knew the new input (the project had the updated example). Review:
+      7 × ok.
+- [x] Again for real with `with_parts: false`, reference lists skipped and
+      sharper "open questions" in `write_dossier`, gemma4:12b (2026-11-01):
+      7:06 min (8:06), 35 agent calls (40), 30 parts read; the dossier got
+      2,933 tokens (9,707: 70 % less). As good, partly better: all three
+      sources on Job/Career/Calling, calling → career commitment → job
+      crafting, workaholism with "52.4 % of the variance of enjoyment"
+      (the r = 0.724 of the first run, squared), the "enthusiastic addict";
+      the open question is real now (no source studies job crafting and
+      workaholism together). Lost against the first run: the classic/
+      modern/neoclassic forms and the moderators of job crafting. The
+      fourth paper (fpsyg-10-01584, newcomers) is cited in neither run.
+- [ ] gemma4:12b and qwen3.8:27b, one run each, with the example folder
+      as it really is in Knowledge: errors per round, seconds, does the
+      flow run on the four PDFs?
+
+### C: Collect sources (find, check, choose, add to Knowledge)
+
+Request:
+```text
+Ein Flow "Collect sources": frei lesbare, inhaltsstarke Artikel zu einem Thema finden, prüfen und nach meiner Auswahl in Knowledge aufnehmen.
+
+Inputs: topic (das Thema), queries (list: Suchanfragen, eine pro Zeile), folder (Zielordner in knowledge/, Default "quellen").
+
+Ablauf:
+1. Ein Loop über queries: websearch mit query und max_results 8.
+2. Ein Script fasst alle Treffer zusammen und entfernt doppelte URLs.
+3. Ein Loop über die Treffer: scrape_website mit url und max_chars 8000. on_error: collect, denn Paywalls und tote Links scheitern hier.
+4. Ein Script verbindet Treffer und gelesenen Text und sortiert aus, was gescheitert ist oder weniger als 2000 Zeichen hat (Abstract- und Landing-Pages).
+5. Ein Loop über die übrigen: ein Agent ohne Tools bewertet jeden Text zum Thema. Antwort als JSON: useful (true/false), kind (article, paper, landing, other), title, reason (ein Satz).
+6. Ein Review-Schritt zeigt mir eine Tabelle (Titel, URL, kind, reason) und ein Formularfeld keep vom Typ list, vorbelegt mit den URLs der nützlichen Quellen, eine pro Zeile. Ich lösche, was ich nicht will.
+7. Ein Loop über keep: knowledge_add mit source = URL und folder = inputs.folder, approve: true (der Review davor zeigt, was aufgenommen wird).
+```
+Example inputs:
+```text
+topic: Berufung (Calling), Job Crafting und Arbeitswerte
+queries: ["calling career job open access full text", "job crafting calling frontiersin", "generational differences work values open access"]
+folder: quellen/berufung
+```
+Watch: `on_error: collect` on the loading loop (not on its tool step),
+loop results passed as lists (no `.items`), `keep` pre-filled, `approve:
+true` only after the review. The trial runs `websearch` and
+`scrape_website` for real, never `knowledge_add`.
+
+- [x] gemma4:12b (2026-11-01): 0 errors, a clean design (search per query,
+      dedupe script, load per URL, filter script, one agent per text, table
+      script, review with `keep` pre-filled, `knowledge_add` after it), but
+      without `on_error: collect`: the first paywall would stop the run.
+      Our trial ran samples for the scripts: the ```python block inside a
+      flow in three backticks ended the flow (fixed; a missing python
+      function is now an error). Design review: 7 × ok, the missing
+      `on_error` not seen (the checklist now asks).
+- [x] gemma4:26b, same day, before those fixes: 1 error after two
+      corrections: `on_error: collect` on the tool step `scrape` instead of
+      the loop; the schema error hid three `.items` on loop results. Titles
+      carried along, `keep` pre-filled with a Jinja filter, its own agent
+      `evaluator`. Led to: invalid step fields no longer hide the rest,
+      the message names the loop. Design review: 7 × ok.
+- [x] gemma4:26b after the fixes (2026-11-01): 3 rounds, 7 min (14 min
+      before), 0 errors, `on_error: collect` on the loop now. But a
+      Markdown table in the review message (`| --- |`) ended the flow's
+      frontmatter: the `knowledge_add` loop became documentation (a false
+      "folder is not used" hint, the outline ended at the review), and
+      `steps.evaluate_loop.items` in its `{% for %}` went unseen. Fixed: the
+      frontmatter ends at a line `---` only. Design review: 7 × ok.
+- [x] qwen3.8:27b (2026-11-01, before the frontmatter and built-in
+      changes): 9:44 min, 0 errors, the best design of the three: titles
+      carried from the search, `on_error: collect` on the loading loop and,
+      after the trial run, on the search loop too (a query failed in the
+      trial: "Der Trial-Lauf zeigt …"; the first correction that came from
+      real data), scripts that pair results by position and skip error
+      entries, a faithful evaluator ("nur nach dem Text"), the table in
+      `show`, a German description of every step. Design review: 7 × ok,
+      this time right. The failing query: `websearch` raised when
+      DuckDuckGo found nothing (the library's "No results found").
+- [x] gemma4:26b after all fixes (2026-11-01): 2 rounds, 8 min, 0 errors;
+      the first round showed the `.items` on loop results, the correction
+      fixed all three. `on_error: collect` on the loading loop (not on the
+      search loop), titles carried, a review with `keep` and keep/discard
+      buttons, a condition before `knowledge_add`. The agent file has the
+      task's `{{ topic }}`/`{{ text }}` in its prompt (an agent prompt is no
+      template). No sign whether the trial ran (a trial without problems
+      says nothing). Design review (8 questions): one false concern, that
+      `scrape_website` "likely returns a dictionary" (it gives text): the
+      reviewer does not see the tools' data notes.
+- [x] qwen3.8:27b after the fixes (2026-11-01): Ollama failed once in
+      *Correction 1* ("no user query found in messages", status 500);
+      *Restart from here* went through with the same input (context 63 %
+      draft, 66 % correction: not the context). Almost 20 min in all,
+      with the restart and the round our false report cost. 0 errors after the
+      corrections, the most robust design so far: `on_error: collect` on
+      all three loops (search, fetch, evaluate), scripts that pair by
+      position and name what was dropped and why, a table in the review
+      message, `keep` pre-filled by a Jinja filter, a faithful evaluator.
+      One round went to a false report of ours: the trial gave two
+      paywalls inside the `on_error: collect` loop as errors (qwen: "the
+      checker is simply reporting what it observed"), and with two items
+      per loop the evaluation was never tried. Fixed: collected failures
+      are counted, not reported; such loops get five items. Design review:
+      8 × ok, right.
+- [x] "gemma4:12b" (2026-11-01), in fact gemma4:31b-cloud drafting (the
+      project's `vaf_builder` had that model) with gemma4:12b reviewing:
+      3 rounds, ~3 min, 1 error left: the trial's `websearch` got a list as
+      `query`, every round. Ours: `queries` declared `textarea` turned the
+      example list into "['a', 'b']", and `{{ query | string }}` read it
+      back as a list. Not seen: `{{ res.evaluate.title }}` over the loop's
+      results (each item is the answer itself). All fixed (text inputs
+      join lists, `| string` stays text, item fields of loop results and
+      Jinja for loops are checked). Design review: 8 × ok.
+- [x] Control run C, gemma4:26b (`bvassie/gemma4:26b-a4b-it-qat-mtp`),
+      review qwen3.5:27b (2026-11-01): draft 196 s (ctx 71 %), two
+      corrections of 107 + 104 s (59 %), 1 → 2 → 1 errors. The last
+      correction left out the frontmatter's closing `---`: the whole answer
+      was taken as the flow, "expected a single document in the stream",
+      no outline, no trial (fixed: repaired with a hint). In it, not seen
+      for that: `.results` on three loop results again, `output: route`
+      (no such step), `{{ item }}` in a loop whose `item_var` is `url`.
+      Design review 540 s: the first right concern of the series (`item`
+      vs `url`), the rest ok. A reviewer of qwen's size takes as long as
+      the whole build.
+- [ ] Note for every run of this section so far: the design review ran on
+      gemma4:12b (`vaf_flow_reviewer` is an agent of its own, on the
+      default model), whichever model drafted. Check the model per round
+      in the builder panel before comparing models.
+- [x] qwen3.8:27b again (2026-11-02): 0 errors after one correction (the
+      three inline functions were missing: the check found it), trial ran
+      `websearch` × 2, `scrape_website` × 5 and the scripts for real (4
+      scrapes failed and were collected). Design review 7 × ok. Then run
+      for real with gemma4:12b, six broad queries ("Berufung", "Calling
+      and job", …): 48 candidates, 13 scrapes failed (collected), 32 texts
+      of 2000+ characters rated, 28 useful, all 28 added (indexing
+      started 6 times, the others joined a running update). The rater
+      sorted out the hospital *Bergmannsheil* and the legal *Berufung*
+      (Gabler) rightly; the rest are coaching blogs and church pages,
+      what broad queries find. 29 min, 26 of them rating: the rater
+      (`source_rater`, no `options`) thought 500 to 1,200 tokens per page
+      for four JSON fields, and a *Synthesize documents* run shared the
+      model. Missing: `on_error: collect` on the rating loop (one bad
+      answer after 20 minutes would fail the run), `think: false` on the
+      rater (now in the skills).
+- [ ] Both models again after the fixes: does the trial run the scripts,
+      does 26b get to 0 errors in one correction, does the review flag a
+      missing `on_error`? Then run the flow on the example inputs: how
+      many URLs survive the 2000-character filter, how many are useful?
+
+## 45. Build a flow built in (2026-11-01; not tested yet)
+
+- [ ] A new project: no `flows/` or `tasks/` files of Build a flow, yet
+      *Flows* lists *Build a flow* with the mark *built-in*; the builder
+      panel works; the Tasks view lists `vaf_draft_flow` & co., the task
+      inspector marks them *built-in*.
+- [ ] Your project with the old copies: *project copy* on the flow and its
+      tasks; delete the flow's copy (*Reset*): *Build a flow* stays
+      selected, now *built-in*, with the current checklist (the question
+      about loops over outside data). The same for the three tasks.
+- [ ] Add a question to `DESIGN_CHECKLIST` and save: *project copy*; the
+      next build shows the question; *Reset* removes it again.
+- [ ] Deleting the built-in flow or a built-in task (no copy): refused
+      with "built into VAF".
+- [ ] `vaf flow run vaf_build_flow` from a terminal finds the built-in flow.
+- [ ] The building blocks (step *blocks*) list neither *Build a flow* nor
+      its tasks.
+
+## 46. Trial line, tool notes for the review, websearch without hits (2026-11-01; not tested yet)
+
+- [ ] *Build a flow* with example inputs: the result shows "Trial run with
+      the example inputs: ran for real: …; samples for: …" also without
+      problems; without example inputs no such line.
+- [ ] *Collect sources* with *Design review*: no concern that
+      `scrape_website` gives a dict (the reviewer sees "scrape_website:
+      text: …").
+- [ ] A draft whose new agent has `{{ topic }}` in its prompt: a hint.
+- [ ] *Collect sources* with paywalled results: the trial line says
+      "failed and kept as error entries by the loop's on_error: page × N",
+      no error; the evaluation step was tried on the readable pages.
+- [ ] A flow with `websearch` on a query that finds nothing (e.g. random
+      letters): the step gives `{results: []}`, no error; a rate limit
+      still fails the step.
+
+## 47. Faster review, concerns on top, wrong examples (2026-11-01; not tested yet)
+
+- [ ] *Build a flow* with *Design review*: how long does the review take now
+      (`think: false`; it was 540-640 s with qwen)? Are its concerns as
+      good? A concern stands on top of the result ("Design review: N
+      concern(s)").
+- [ ] B with a wrong example folder: the trial's message lists the folders
+      there, and the correction keeps `list_files` on the input folder.
+- [ ] `list_files` from the chat on a folder that is not there: the
+      message names the folders of its parent.
+
+## 48. Field repairs and text scripts (2026-11-01; not tested yet)
+
+- [ ] *Build a flow* with gemma4:26b on B or C: a `.results`/`.items` on a
+      list comes back as a hint "… became '{{ steps.x }}'", not an error;
+      fewer correction rounds than before (2026-11-01: 2 errors left).
+- [ ] A draft whose script returns `"\n".join(...)` and a later step reads
+      `.results` of it: repaired the same way.
+
+## 49. Summarize a document without reference lists, overview only (2026-11-01; not tested yet)
+
+- [ ] *Summarize a document* on one of the four papers: the parts that are
+      its reference list are not summarized (fewer model calls); the
+      report as before.
+- [ ] *Synthesize documents* with `with_parts: false` on the sub-flow (by
+      hand or by *Build a flow* with the hint below): the dossier agent
+      gets the overviews only (tokens in on its card: 9,707 before), is the
+      dossier as good?
+
+## 50. Example flow Synthesize documents (2026-11-01; not tested yet)
+
+Needs a project with the pack *text* (new, or `vaf examples update`) and
+the four papers indexed in a knowledge folder.
+
+- [ ] The pack adds `synthesize_documents` and the task `write_dossier`;
+      *Flows* lists it with the inputs folder, question and files
+      (`*.pdf`).
+- [ ] A run on the folder: one *Summarize a document* per paper (overview
+      only), the dossier with the file name on every statement,
+      contradictions and open questions about content. Time and the
+      dossier's tokens in on its card (about 7 min, 2,933 with gemma4:12b).
+- [x] The same with gemma4:26b as `text_summarizer` (2026-11-01, the MoE
+      `gemma4:26b-a4b` QAT build; the project's German `write_dossier`):
+      **3 min 44 s instead of 7 min** (35 model calls: 30 parts, 4
+      overviews, the dossier with 2,374 tokens in, 843 out). For the
+      first time all four papers are cited (fpsyg-10-01584 as well), with
+      exact numbers (r = 0.16, β = 0.779), the moderators (self-efficacy,
+      job autonomy) and the mediation by career orientation; one open
+      question about content (job crafting and workaholism: no source
+      examines it). Lost again: classic/modern/neoclassic calling,
+      although its overview lists them. The overviews spend their "open
+      questions" on "the text does not address the focus" (the dossier
+      leaves that out, as its task says). Suggest gemma4:26b where it
+      fits: faster and better than the 12B.
+- [ ] A German question: the dossier is German, headings included (the task
+      is English since 2026-11-01).
+- [ ] A folder with one document that is not indexed: the run completes,
+      the dossier does not quote it, `sources` names it.
+- [x] Run with the English task, the sharpened `combine_summaries` and
+      the check, gemma4:12b (2026-11-02): 8:01 min, 35 calls, the dossier
+      2,618 tokens in, 1,234 out. All four papers cited; Job/Career/
+      Calling from three sources, calling → career commitment → job
+      crafting with both moderators, workaholism with the "spark" and
+      the hybrid profile. But: no numbers at all (26b had r = 0.16 and
+      β = 0.779), classic/modern/neoclassic lost again although the
+      overview lists them, the section headings stayed English
+      (*Contradictions*, *Open questions*) under a German question, and
+      the open questions are back to "document X has nothing on Y". The
+      overviews keep it too ("Der Text enthält keine Informationen zum
+      Begriff Job Crafting") despite the new line: 12B does not follow
+      it, 26B did without it. Check: "All 0 numbers are in the summaries"
+      (now "No numbers in the dossier."). The overviews' `## Key points`
+      stood level with `## file.pdf` (now moved below it).
+- [ ] The *Check* section under the dossier (2026-11-01): on the four
+      papers, does it flag numbers that really are in no summary, or
+      mostly ones written differently (0.16 vs. .16, 38.7 % vs. 38,7 %
+      are the same to it)? A source the dossier leaves out is named.
+- [ ] `combine_summaries` sharpened (2026-11-01): the overviews' open
+      questions no longer say "the text does not address the focus"; a
+      paper without anything on part of the question says so once, in its
+      short form.
+
+## 51. Help pages by section (2026-11-01; not tested yet)
+
+- [x] Rufus on gemma4:12b (2026-11-02): "Was kannst Du mir zu Build a flow
+      sagen?" `load_skill_profile`, the outline of `concepts/flows.md`,
+      then `section: Build a flow`: as meant, 45 s (96 s). The answer is
+      right now (built-in flow, building blocks, check, two corrections,
+      the design checklist; not mixed up with `vaf_builder`). Context
+      83.5 % (106.4 %); 81.8 % again in an emptied session, gemma4:31b
+      82.8 %, gemma3:26b 59.2 % with one call less (and a vague answer).
+      Not the turn before, as first thought: the chat's bar added up the
+      prompts of all model calls (four here), and each tool round sends
+      the whole conversation again; "what is today's date?" showed 29.1 %.
+      Fixed in section 52. So the 106.4 % of the first run was a sum
+      too: no call overflowed, its fullest was about 22,000 tokens. The outline's `section='<a heading
+      below>'` showed as `section=''` in the chat (read as an HTML tag);
+      now written without angle brackets.
+- [ ] "Was ist neu?": the outline of `README.md`, then *Recent changes*
+      as its outline of days, then the newest day.
+- [ ] A question two sections answer (e.g. a trigger that starts a flow
+      with a review step): does he load both, or stop at the first?
+
+## 52. Context bar in the chat: the fullest call (2026-11-02; not tested yet)
+
+- [ ] Rufus, a new conversation: "Wie lautet das heutige Datum?" The bar
+      shows about half of the 29 % before; the line "The fullest of 2 model
+      calls" under it; the prefill tokens as before (both calls).
+- [ ] Rufus on *Build a flow* again (four calls): the bar near the size of
+      the last call (prompt about 5,000 tokens plus profile, outline and
+      section), not 82 %.
+- [ ] A turn without a tool: one call, no such line, the same value as
+      before.
+
+## 53. write_dossier: headings in the question's language, open questions by example (2026-11-02; not tested yet)
+
+`vaf examples update` first (the task changed). The same folder and
+question as in section 50.
+
+- [x] gemma4:12b (2026-11-02): headings German now (*Widersprüche*,
+      *Offene Fragen*); the open questions are about content (why the
+      fit between self and job is missing, the costs of calling not
+      quantified), none of the "X.pdf has nothing on Y" kind. The
+      contradictions part tries ("no contradiction, but the emphasis
+      differs") without naming the two definitions of calling. Still no
+      numbers, still no classic/modern/neoclassic. The check caught that
+      fpsyg-10-01584 was not cited: what it is for. 23 min instead of 8:
+      the same 35 calls and token counts, but a part of 500 tokens took
+      39 s where it took 3 s before; the slowdown grew over the run: a
+      second flow ran on the same model (its *Pause* did not take effect
+      as expected; to look at). The run record now shows the speed of
+      every agent call (section 54).
+- [ ] gemma4:26b, the same: better or as good as the run of 2026-11-01?
+      Time, tokens, what the check finds.
+
+## 54. Speed in the run record (2026-11-02; not tested yet)
+
+- [ ] A run of *Synthesize documents* alone: each agent call has a line
+      *Speed: prefill … tokens/s, generation … tokens/s*, about the same
+      from the first part to the last.
+- [ ] The same with a second flow on the same model running: the speeds
+      drop while both run (the 23-minute run of 2026-11-02).
+- [ ] A cloud model: no speed line (it reports no durations).
+
+## 55. Pause inside loops (2026-11-02; not tested yet)
+
+- [ ] *Synthesize documents*, *Pause* while the second document's parts
+      are summarized: the run is *paused* after the running agent call
+      (seconds, not minutes); the cards show the finished parts, the loop
+      card is not running. `ollama ps` / a second flow: the model is free.
+- [ ] *Resume*: it goes on with the next part; the finished parts and
+      documents are not summarized again (count the agent calls in the
+      run record: 35 in all, as without a pause).
+- [ ] A loop with `concurrency: 3`: *Pause* lets the three running
+      iterations finish their step; none is cancelled.
+- [ ] The tooltip of the pause button: "Pause after the step running now
+      (also inside a loop)".
+
+## 56. Example flow Collect sources; a session per flow (2026-11-02; not tested yet)
+
+`vaf examples update` first (flow, task `rate_source`, agent
+`source_rater`).
+
+- [ ] *Collect sources* with the queries of 2026-11-02 and gemma4:12b,
+      nothing else running: the rating loop much faster than 26 min (no
+      thinking: tokens out per page about 60–100, not 500–1,200; the speed
+      lines in the run record).
+- [x] The example from the repository with three specific queries and
+      gemma4:12b (2026-11-02): **1 min 56 s** in all (29 min before). 24
+      candidates, 10 scrapes failed (8 at once, 2 after 17–20 s, both
+      collected), 8 pages rated in 3–9 s each with 67–81 tokens out (no
+      thinking; speed lines: prefill about 570 tokens/s, generation about
+      50). One rated useful (a Frontiers paper on career calling); the
+      person kept a second one the rater turned down (work values among
+      nurses: "nothing on calling or job crafting"): it reads a topic of
+      three parts as all three at once. The searches bring noise
+      ("How to Say 'Calling' for an Interview", a video chat site): what
+      DuckDuckGo gives for these words. The tool table's times were an
+      hour early (fixed).
+- [ ] The run of 2026-11-02 again after the rater's new line (a topic of
+      several parts): the paper on work values among nurses rated
+      useful, its reason naming *Arbeitswerte*; the hospital, the legal
+      *Berufung* and the video chat site still not.
+- [ ] The same with three specific queries ("calling career job open
+      access full text", …): more articles and papers, fewer blogs?
+- [x] *Build a flow* asked for the same two changes on the builder's own
+      version (qwen3.8:27b, 2026-11-02): `on_error: collect` on `rated`
+      right, nothing else changed, the trial ran with the rating loop's
+      samples. But `think: false` went onto the agent step, where no such
+      field exists: 0 errors, the option ignored. qwen said itself it
+      might belong in the agent file. It could not do it there anyway: a
+      draft's agent file named like an existing one is an error (taken
+      names). Now an unknown step field is an error, with the hint where
+      an agent's option belongs.
+- [ ] The same request again: the check reports `think` on the step;
+      does the correction write a new agent with its own name, or say
+      what to change in `agents/source_rater.md`?
+- [ ] Session: open *Build a flow*, pick its last run (its session is
+      selected), take a drafted flow over (→ Flow editor) or create a new
+      flow, *Run*: the session selector shows *New session per run*, the
+      run gets `flow-<its id>-…`, not the builder's session.
+
+## 57. Open the build run (2026-11-02; not tested yet)
+
+- [ ] ＋ New flow, describe it in the builder beside it, *Build*: under the
+      rounds *Open the build run*; it opens a new tab with *Build a flow*
+      and this run (cards, result, run record), live while it runs.
+- [ ] Back in the first tab: the new flow in the editor as before; reload
+      it: still the new flow (the second tab did not change the
+      remembered view or flow).
+- [ ] *Run* the new flow from the first tab: its own session, not the
+      builder's.
+
+## 58. Build a flow changes agents and tasks (2026-11-02; not tested yet)
+
+- [ ] *Collect sources* open, *Builder*: "Gib source_rater think: false.
+      Sonst nichts ändern." The draft brings `source_rater` as a complete
+      file with `options: think: false`, the rest as it was; the report:
+      a warning "replaces agents/source_rater.md", 0 errors; no
+      `think` on the step.
+- [ ] *Take over all*: "Replaced agents/source_rater.md (git has the old
+      version)."; the agent inspector shows the new file; `git diff`
+      shows just the option.
+- [ ] A change of a task's fields ("rate_source soll zusätzlich language
+      liefern"): the task file under its name, the flow's later steps use
+      the new field; the check knows it (the draft's task, not the old).
+- [ ] A draft that names an agent `vaf_builder`: the error "built into
+      VAF".
+- [ ] A task two flows use (e.g. `text_summarizer` in *Summarize a
+      document* and *Synthesize documents*): asked to change it for one,
+      the builder writes `text_summarizer_v2` and uses it there; the other
+      flow is unchanged. If it writes the old name anyway: the error names
+      the other flow and the copy's name, the correction takes it.
+- [ ] A correction round with errors and such a warning: the file keeps
+      its name.
+
+## 59. Ollama's gemma4:12b has multi-token prediction (2026-11-02)
+
+- [x] `vaf bench gemma4:12b bvassie/gemma4:12b-it-qat-mtp
+      gemma4:12b-it-qat` on a Ryzen AI Max 385, 64 GB, Vulkan, Ollama
+      0.40.11. Generation: gemma4:12b 41–46 tokens/s, the MTP build
+      48–51, `gemma4:12b-it-qat` 23. Total: 49.2/57.8 s, 38.4/47.3 s,
+      57.6/72.1 s (cold/warm); all answered right. So Ollama's own
+      `gemma4:12b` has a draft head now, the QAT tag has none. `ollama
+      ps` named about 2 GB for both models with a draft head and 8.7 GB
+      for the one without: the bench's "probably a draft head" is right
+      (a first run without the QAT tag made it look wrong; reverted).
+- [x] `vaf bench bvassie/gemma4:26b-a4b-it-qat-mtp gemma4:26b`, same
+      machine: generation 57–65 against 53–60 tokens/s, total 31.2/22.5 s
+      against 34.2/30.6 s (cold/warm; the MTP build's second prompt
+      needed less context, 14,400 against 18,090), both right; `ollama
+      ps` about 1.1 and 1.3 GB, so Ollama's 26b has a draft head too.
+      Both faster than any 12B (38–72 s): with about 19 GB to spare,
+      `gemma4:26b` is the better and the faster choice.
+- [x] `vaf bench qwen3.8:27b deepseek-r1:32b`, same machine. qwen3.8:27b
+      (dense, 17.4 GB): right both times, but 108/81 s: prefill 350–540
+      tokens/s, generation 23–24 (6,271 tokens in 26.3 s, then 11,929
+      in 26.0 s: first read as "no cache", but whole it would have taken
+      about 50 s; it reads about 220 new tokens per second, a slow dense
+      model, the cache works). It explains why builds with qwen take
+      10–20 minutes. deepseek-r1:32b: 0/2, no tool call at all; its prompt had
+      1,225 tokens where the others had 5,850: its chat template leaves
+      the tools (and most of the system prompt) out, so as an agent it
+      cannot work; 11 tokens/s besides.
+- [x] `vaf bench qwen3.5:9b mistral-nemo:12b-instruct-2407-q5_K_M`, same
+      machine. qwen3.5:9b: 42/45 s, generation 32–33 tokens/s, both cities
+      looked up, but the warmest city wrong (the last line did not name
+      Munich alone); the cache works (11,974 tokens in 7.8 s after 6,271
+      in 7.5 s: only the new part read). mistral-nemo
+      (Q5_K_M, 14.3 GB): 64/75 s, 21–23 tokens/s, warmest city wrong too;
+      no cache either, though its second call grew by only 75 tokens
+      (11.1 s): its template puts the tools before the last message, so
+      the prompt's start changes every round. Neither beats gemma4.
+
+
+## 60. Bench notes: tools left out, no cache (2026-11-02; not tested yet)
+
+- [ ] `vaf bench deepseek-r1:32b gemma4:12b`: under the report *Notes*
+      with deepseek-r1's first prompt against the least the agent's
+      prompt and tools make; none for gemma4.
+- [ ] `vaf bench mistral-nemo:12b-instruct-2407-q5_K_M`: a note on calls
+      that read the whole prompt again; none for gemma4, qwen3.5:9b or
+      qwen3.8:27b.
+- [x] `vaf bench gemma4:31b qwen2.5-coder:32b` (2026-11-02): gemma4:31b
+      right, 106–111 s (dense, about 170 new tokens/s reading, 19–20
+      writing with a draft head). qwen2.5-coder:32b 0/2: the tools were
+      in its prompt (5,369 tokens), it wrote 52 tokens and stopped; now a
+      third note shows the start of such an answer.
+- [ ] `vaf bench qwen2.5-coder:32b` again: the note shows what it wrote
+      (a tool call as text?).
+- [x] `vaf bench llama3.3:70b llama3.2:3b` (2026-11-02): the 70B did not
+      start ("radv/amdgpu: Not enough memory for command submission" with
+      num_ctx 32,768 on 64 GB shared memory; now a note with what to
+      try). llama3.2:3b: 15.2/8.7 s, 63–72 tokens/s, both cities, the
+      warmest wrong; its second call of prompt 2 was smaller than the
+      first (9,186 after 10,287 tokens): its template puts the tools into
+      the last user message.
+- [x] `vaf bench bvassie/gemma4:31b-it-qat-mtp gemma4:31b` (2026-11-02):
+      107.5/105.4 s against 113.6/125.7 s, 21–22 against 18–20 tokens/s
+      writing, all right. The QAT build a little faster again, the 31B
+      three times slower than the 26B. gemma4:31b's two runs differ by up
+      to 15 % (126 against 106 s warm, one call more).
+- [x] `vaf bench qwen3.6:27b` (2026-11-02): 82.5/84.0 s, 22–25 tokens/s,
+      all right: the pace of qwen3.8:27b (same qwen35 architecture; its
+      cold 107.9 s wrote twice as many tokens). As a builder: which
+      drafts better is for a *Build a flow* run to show.
+- [x] `vaf bench gpt-oss:20b` (2026-11-02): 31.0/22.1 s, 47–48 tokens/s,
+      all right, 13.2 GB: as fast as gemma4:26b with less memory.
+- [x] `vaf bench qwen3.6:35b granite4.2:30b` (2026-11-02): qwen3.6:35b
+      (MoE) 34.5/30.7 s, 62–64 tokens/s, right, 22.2 GB. granite4.2:30b
+      right, but 261/314 s: 10 tokens/s and 1,800 tokens per final answer.
+      Its cache note was a false alarm: the second prompt's first call
+      came from the cache (11,300 tokens in 4.3 s), and its pace made the
+      next call look slow; the measure is now the model's first, cold
+      call.
+- [x] `vaf bench mistral-small3.2:24b` (2026-11-02): right, but 450/174
+      s: its first answer had 5,508 tokens (14 tokens/s), and it read the
+      whole prompt again each tool round (the cache note, rightly; its
+      template, as with mistral-nemo). A note for answers over 3,000
+      tokens (and repeated lines) added.
+- [ ] `vaf bench mistral-small3.2:24b` again: the long-answer note, and
+      does it say "loop"?
+- [ ] gpt-oss:20b as `text_summarizer` and `source_rater` in *Synthesize
+      documents* / *Collect sources*: the same quality as gemma4:26b?
+- [x] `vaf bench phi4-mini:3.8b` (2026-11-02): 0/2, no tool call: "I will
+      use the `bench_weather_forecast` tool …", 39 tokens, done. The note
+      now says it named the tool without calling it.
+- [x] `vaf bench nemotron-3-nano:4b gemma4:e2b qwen3.5:4b` (2026-11-02,
+      `think=false` only in the note, not as `--option`): gemma4:e2b
+      17.0/21.4 s, 96–105 tokens/s, all right: the small model that
+      works. qwen3.5:4b 30.6/32.1 s, the warmest city wrong.
+      nemotron-3-nano:4b 1/2 cities in prompt 1 (14 tokens, then done),
+      right in prompt 2.
+- [x] gemma4:e2b as `text_summarizer` (2026-11-02): **2:05**, 113
+      tokens/s. Good on fpsyg-10 and the mediations; but it cited the
+      task's example name "Calling_2021.pdf" for behavsci, wrote
+      "socsci_12-…" with an underscore (both caught by the check), and
+      copied "— the question it is about" into the title; English
+      headings. The task has no example name or such labels now.
+- [x] gemma4:e2b again with the new task (2026-11-02): 1:15, all four
+      sources cited by their real names, no label in the title, the
+      kinds of calling and the "enthusiastic addict"; German and English
+      sentences mixed.
+- [x] gemma4:e4b with the new task: 3:37, all cited right, 9 numbers all
+      in the summaries; mostly English, copied definitions (some twice),
+      open questions of the old kind. The small models follow the
+      language of the (English) summaries, not of the question.
+- [x] gemma4:e2b again with `temperature: 1.0` (Google's value) instead of
+      0.3 (2026-11-02): 1:13, but thinner: dossier 680 tokens (1,129),
+      fpsyg-10 not cited, no kinds of calling, no "enthusiastic addict",
+      headings half translated ("Contradiktionen", "Open Fragen"), open
+      questions of the old kind. One run each, but no reason to leave
+      0.3 for the summarizer.
+- [ ] After the language line at the end of `write_dossier` (with
+      `vaf examples update`): gemma4:e2b at 0.3 writes the dossier in
+      German, headings included?
+- [x] `vaf bench gemma4:e4b` (2026-11-02): 24.5/32.1 s, 64–67 tokens/s,
+      all right, draft head (1.0 GB in `ollama ps`).
+- [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
+- [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
+
+## 61. vaf bench-build (2026-11-02, run overnight 2026-11-03)
+
+- [x] Overnight: `vaf bench-build qwen3.8:27b qwen3.6:35b gemma4:26b
+      gpt-oss:20b gemma4:31b`. All ten builds completed, 0 errors at the
+      last check, every trial ran; report, flows and run records in
+      `~/VisualAgentForge/bench/<time>_build/`.
+- [x] The flows read by hand: qwen3.8:27b's two are right (its
+      *reminders* is the reference); qwen3.6:35b (*sources*: no URLs in
+      the ratings) and gpt-oss:20b (*sources*: `keep` unused) pass the
+      check and do not do the job. Table on the model benchmarks page.
+- [x] Found: the bench project had the example *Collect sources*; every
+      model reused `source_rater` and `rate_source`. Now removed for the
+      `sources` request.
+- [x] Again with `--task sources` (2026-11-03, Ollama 0.40.13):
+      qwen3.8:27b with `think: low` and with its default, both write their
+      own rater agent and task (no tools, `think: false`), both right.
+      `low` thought no less (12,003 tokens out, against 4,367 at medium).
+- [x] devstral-small-2:24b (2026-11-03): `1 → 1 → 1`, still an error at
+      the end, the flow wrong in three places. Not a builder.
+- [x] granite4.2:30b with `think=false` (2026-11-03): 0 errors at the
+      end, but no Python and no rating: its scripts did not exist and
+      passed as commands. The check now reports such a script.
+- [x] gpt-oss:20b with `think=high` without the example (2026-11-03):
+      the frontmatter closed before `steps:`, three rounds of YAML errors
+      about its prose; the flow under it nearly right. Now repaired.
+- [x] Again with the repair (2026-11-03 10:15): *reminders* right at the
+      first draft (6.4 min); *sources*: two empty answers, the thinking
+      filled the 32k context. An empty answer now gets its own message.
+- [x] `vaf bench-build gpt-oss:20b --option think=high --num-ctx 65536`
+      (13:39): no empty answer, neither flow right (a text read as a
+      dict; an agent named and never written). Not a builder.
+- [x] qwen3.8:27b again, both requests (14:18): both right at the first
+      draft (8.5 and 5.8 min): six of six. The recommendation per role is
+      at the top of the model benchmarks page.
+- [x] gemma4:31b-cloud as builder (14:41): both usable in seconds, small
+      flaws in the review (raw ratings, `keep` as a textarea).
+- [ ] A draft whose frontmatter closes before a step list without
+      `steps:`: repaired with a hint, 0 errors.
+- [ ] A flow with `script: collect_unique` and no function: an error
+      naming the three places looked in; with `scripts/collect_unique.py`
+      or `script: pandoc --version` (pandoc installed): none.
+- [ ] One model that cannot load (a typo): its rows *failed* with the
+      reason, the next model runs.
+
+## 62. Synthesize documents with three models (2026-11-02)
+
+- [x] gemma4:26b 3:46, qwen3.6:35b 4:01, gpt-oss:20b 9:04 as
+      `text_summarizer`. gemma4:26b: the best dossier (the kinds of
+      calling, a real contradiction between two definitions, 0.724
+      checked). qwen3.6:35b: an invented file name with another paper's
+      findings under it, caught by the check. gpt-oss:20b: all four
+      cited, eleven numbers, all in the summaries, but 3,176 tokens for
+      the dossier (it thinks despite `think: false`) and its file names
+      with U+2011, which the check did not read (fixed).
+- [x] gpt-oss:20b with `think: "low"` (2026-11-02): 3:43 instead of 9:04,
+      the dossier 963 tokens instead of 3,176, part summaries 30–400
+      tokens. But 2 of 4 sources cited, no numbers, the contradictions
+      are differences of scope, one sentence contradicts the one before.
+      Five good open questions. gemma4:26b stays ahead in the same time.
+- [x] gpt-oss:20b with `think: "medium"` (2026-11-02): 7:46, dossier
+      1,935 tokens, all four papers (names without "-with-cover.pdf",
+      which the check took for uncited: fixed), five correlations from
+      socsci, no contradiction, no kinds of calling. Close to "high" at
+      twice gemma4:26b's time.
+- [x] qwen3.6:35b with `think: "low"` (2026-11-02): stopped after 17
+      minutes (4:01 with `false`), it thought far too long. qwen knows no levels: "low" is on, at full length.
+      Corrected 2026-11-03: qwen3.8:27b has levels (`ollama show`: false,
+      low, medium, xhigh); qwen3.6:35b has none (`false, true`), so
+      "low" was on there. Not a mistake of the notation: `think=low` and
+      `think: low` both reach Ollama as "low".
+      For qwen, `false` or `true`.
+- [x] `vaf bench granite4.2:8b`, with and without `think=false`
+      (2026-11-02): 71.7/78.0 s thinking, 45.9/34.2 s without; right
+      both times; 27–31 tokens/s, 11.4 GB. Without thinking as fast as
+      gemma4:12b (fewer tokens, slower writing). The cache note on
+      prompt 2 came from a version before the fix (its first call came
+      from the cache: 11,335 tokens in 0.2 s); with the model's cold pace
+      it is not raised.
+
+## 63. A review answer that changes nothing (2026-11-03)
+
+- [ ] gpt-oss:20b's built *Collect sources* (bench 2026-11-02) in the
+      editor: a warning on `review` that no step reads `keep`. Change the
+      last loop to `over: "{{ steps.review.keep }}"`: the warning is gone.
+- [ ] A review with `buttons` [ok, cancel] and no condition after it: the
+      warning names a condition to add; with it, none.
+- [ ] The example flows (all packs) show none of these warnings.
+- [ ] Again `vaf bench-build gpt-oss:20b`: when a correction round runs
+      (for an error), does it act on the warning too? A warning alone
+      starts none.
+
+## Worth writing down while testing
+
+- Reranking: helps or not, seconds per search, with which model.
+- Which model passes `alternatives` on its own, which not.
+- How long the folder trigger takes from drop to run start (expected
+  10–15 s; too slow for you?).
+- Anything in the UI that jumps, flickers or needs a reload.
+- Decisions: seconds per step, where the confidence misleads, which
+  threshold you would set.
+- Flows from the assistant: which problems the check shows most often
+  (they go into the skill `flow_authoring`).

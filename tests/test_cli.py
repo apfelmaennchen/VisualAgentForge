@@ -57,6 +57,9 @@ def vaf_home(tmp_path, monkeypatch):
         "id": "p1", "name": "Demo", "slug": "demo", "path": str(project), "api_key_hash": "x",
     }}}), encoding="utf-8")
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)  # unattended, like cron
+    # Commands that run flows install a decider; restored after each test
+    from visual_agent_forge.backend.services.approval_service import approval_registry
+    monkeypatch.setattr(approval_registry, "decider", None)
     return project
 
 
@@ -173,3 +176,43 @@ def test_knowledge_reindex(vaf_home, capsys, monkeypatch):
     (knowledge / "terms.md").write_text("# Terms\n\nPayment within 30 days.\n", encoding="utf-8")
     assert cli.main(["knowledge", "reindex"]) == cli.EXIT_OK
     assert "knowledge/: 1 indexed, 0 unchanged, 0 removed, 0 failed" in capsys.readouterr().out
+
+
+def test_triggers_list_switch_and_fire(vaf_home, capsys):
+    """A test fire runs the flow with the trigger's inputs and session."""
+    scheduled = SCRIPT_FLOW.replace("steps:\n", "triggers:\n  - id: weekly\n    schedule: '0 7 * * 1'\n"
+                                    "    session: weekly-anna\n    inputs: {who: Anna, times: 1}\nsteps:\n", 1)
+    (vaf_home / "flows" / "weekly.md").write_text(scheduled, encoding="utf-8")
+
+    assert cli.main(["triggers", "list"]) == cli.EXIT_OK
+    assert "off  weekly" in capsys.readouterr().out
+    assert cli.main(["triggers", "on", "weekly"]) == cli.EXIT_OK  # the flow's only trigger
+    assert "is on, next" in capsys.readouterr().out
+    assert cli.main(["triggers", "list", "weekly"]) == cli.EXIT_OK
+    listed = capsys.readouterr().out
+    assert listed.startswith("on   weekly") and "schedule 0 7 * * 1" in listed
+
+    assert cli.main(["triggers", "fire", "weekly", "--json"]) == cli.EXIT_OK
+    state = json.loads(capsys.readouterr().out)
+    assert state["results"]["greet"] == "hello Anna" and state["session_id"] == "weekly-anna"
+    assert cli.main(["triggers", "list"]) == cli.EXIT_OK
+    assert "last: started" in capsys.readouterr().out
+
+    assert cli.main(["triggers", "off", "weekly", "nope"]) == cli.EXIT_NOT_STARTED
+    assert cli.main(["triggers", "fire", "greeting"]) == cli.EXIT_NOT_STARTED  # no triggers
+
+
+def test_flow_record_writes_the_run_record(vaf_home, capsys):
+    """A run waiting for its review already has a record on request: what
+    happened so far, the question it waits on."""
+    assert cli.main(["flow", "run", "review"]) == cli.EXIT_WAITING
+    capsys.readouterr()
+    cli.main(["flow", "runs", "review"])
+    run_id = capsys.readouterr().out.split()[-1]
+    assert cli.main(["flow", "record", run_id]) == cli.EXIT_OK
+    out = capsys.readouterr().out.strip()
+    assert out.startswith("Run record: ") and out.endswith(f"run_record_{run_id[:8]}.md")
+    assert cli.main(["flow", "record", run_id, "--print"]) == cli.EXIT_OK
+    printed = capsys.readouterr().out
+    assert printed.startswith("# Run record: Needs a person") and "Please confirm." in printed
+    assert cli.main(["flow", "record", "nope"]) == cli.EXIT_NOT_STARTED

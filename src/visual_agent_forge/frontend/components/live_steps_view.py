@@ -5,6 +5,8 @@ Incrementally renders the execution steps (thinking / tool calls) of a running
 agent job, as delivered by StreamUpdateEvent.steps. New steps are appended
 (collapsing the previous ones), existing steps only get their content updated,
 so streaming stays visible and expansion state is not lost on every update.
+A step the user opened or closed stays that way: only the view's own
+opening is undone, so earlier steps can be read while the model works.
 
 Used by the chat (answer as a "FINAL ANSWER" card, `answer_title`) and by
 the flow run view's step cards (the running answer text in a plain box).
@@ -34,6 +36,7 @@ class LiveStepsView:
         self._answer_box: ui.element | None = None
         self._answer_text: str = ""
         self._finished = False
+        self._collapsing = False  # True while the view itself closes steps
 
     def reset(self) -> None:
         self.container.clear()
@@ -69,9 +72,7 @@ class LiveStepsView:
             while len(self._rendered) < len(steps):
                 appended = True
                 step_data = steps[len(self._rendered)]
-                for entry in self._rendered:
-                    if entry["exp"] is not None:
-                        entry["exp"].value = False
+                self._collapse()
 
                 raw_type = str(step_data.get("type", "thinking")).lower()
                 if raw_type == "approval":
@@ -79,7 +80,10 @@ class LiveStepsView:
                     self._rendered.append({"exp": None, "md": None, "type": raw_type, "last": None, "card": card})
                     continue
                 exp, md = render_message_step(step_data, is_active=True)
-                self._rendered.append({"exp": exp, "md": md, "type": raw_type, "last": None})
+                entry = {"exp": exp, "md": md, "type": raw_type, "last": None, "user": False}
+                if exp is not None:
+                    exp.on_value_change(lambda e, entry=entry: self._touched(entry))
+                self._rendered.append(entry)
 
             for entry, step_data in zip(self._rendered, steps):
                 if entry.get("card") is not None:
@@ -130,10 +134,19 @@ class LiveStepsView:
         self._answer_box = card
         return card.default_slot.children[-1]
 
+    def _touched(self, entry: dict[str, Any]) -> None:
+        if not self._collapsing:
+            entry["user"] = True
+
     def _collapse(self) -> None:
-        for entry in self._rendered:
-            if entry["exp"] is not None:
-                entry["exp"].value = False
+        """Closes the steps the view opened itself, not those the user toggled."""
+        self._collapsing = True
+        try:
+            for entry in self._rendered:
+                if entry["exp"] is not None and not entry.get("user"):
+                    entry["exp"].value = False
+        finally:
+            self._collapsing = False
 
     def finish(self) -> None:
         """Called once the job is done: collapses the steps and removes the

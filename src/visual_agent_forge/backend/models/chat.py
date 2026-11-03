@@ -86,3 +86,16 @@ class SessionMessage(Base):
     )
 
     turn: Mapped[SessionTurn] = relationship("SessionTurn", back_populates="messages")
+
+class SessionArchive(Base):
+    """A session put aside: kept whole (history, files, searchable by the
+    session_history tools), but left out of the session selectors."""
+
+    __tablename__ = "session_archive"
+
+    session_id: Mapped[str] = mapped_column(String, primary_key=True)
+    archived_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )

@@ -31,7 +31,8 @@ approval_required: []              # also ask before these tools ("*": before ev
 auto_approve: []                   # run these without asking (unattended flows only)
 include_thinking_history: false
 options:
-  num_ctx: 32768                   # context size for Ollama
+  num_ctx: default                 # VAF_DEFAULT_CONTEXT; a number only if the agent really needs another size (Ollama then reloads the model)
+  think: false                     # for an agent that answers one short judgement or summary (a flow step per item); leave it out where reasoning helps
 ---
 ```
 

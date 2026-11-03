@@ -45,6 +45,17 @@ class AwaitingInputError(Exception):
         super().__init__(f"Step '{path}' awaits input")
 
 
+class FlowPausedError(Exception):
+    """A pause was asked for: raised before the next step that would do
+    work, at any depth. Not a failure: the run stops with status paused;
+    resuming runs the container steps again, and what finished is replayed
+    from its stored result."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        super().__init__(f"Paused before step '{path}'")
+
+
 class StepFailedError(Exception):
     """A step failed. Carries the path of the step that actually failed
     (innermost, e.g. "research_loop[1].websearch")."""
@@ -75,6 +86,8 @@ async def run_step(
     if existing is not None and existing.status is StepRunStatus.COMPLETED:
         context.scope_results[step.id] = existing.result
         return existing.result
+    if context.pause_requested():
+        raise FlowPausedError(path)
 
     state = existing or StepRunState(
         path=path,
@@ -88,6 +101,7 @@ async def run_step(
     state.session_id = context.session_id
     state.inputs = None
     state.result = None
+    state.telemetry = None
     state.error = None
     state.request = None
     state.started_at = utc_now()
@@ -119,6 +133,11 @@ async def run_step(
         state.status = StepRunStatus.AWAITING_INPUT
         await context.notify_step(state)
         raise
+    except FlowPausedError:
+        # A step nested in this container did not start: it runs on resume
+        state.status = StepRunStatus.PENDING
+        await context.notify_step(state)
+        raise
     except StepFailedError as exc:
         # A nested step failed; mark this container step failed as well but
         # keep reporting the innermost path.
@@ -145,10 +164,14 @@ async def run_step_sequence(
     context: FlowExecutionContext,
 ) -> Any:
     """Runs a block of steps (loop body, condition branch) one after another
-    in the given context and returns the last result."""
+    in the given context and returns the last result that is not None: a
+    trailing condition whose branch did not run (e.g. "mail it only if
+    asked") must not blank out the result before it."""
     last_result: Any = None
     for index, step in enumerate(steps):
-        last_result = await run_step(dispatcher, input_resolver, step, index, context)
+        result = await run_step(dispatcher, input_resolver, step, index, context)
+        if result is not None:
+            last_result = result
     return last_result
 
 

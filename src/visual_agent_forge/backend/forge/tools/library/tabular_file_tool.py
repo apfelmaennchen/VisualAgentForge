@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -283,6 +284,15 @@ def _sheet_info(table: Table) -> str:
     return ""
 
 
+def _records(view: pd.DataFrame) -> list[dict[str, Any]]:
+    """Rows as data for a flow: {'_row': n, column: value}, empty cells ""."""
+    values = json.loads(view.to_json(orient="records", date_format="iso", force_ascii=False))
+    return [
+        {"_row": int(index), **{k: ("" if v is None else v) for k, v in record.items()}}
+        for index, record in zip(view.index, values)
+    ]
+
+
 # --- tools -------------------------------------------------------------------------------
 
 
@@ -294,6 +304,8 @@ def _sheet_info(table: Table) -> str:
         "Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. "
         "With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call)."
     ),
+    data_note="{rows: [{'_row': n, column: value, ...}], total_rows, file, note}; all rows or those of 'rows', at most 100 (more is an error: read in ranges), empty cells \"\"",
+    read_only=True,
 )
 def analyze_tabular_file(
     _project: ProjectContext,
@@ -305,12 +317,14 @@ def analyze_tabular_file(
     ] = None,
     rows: Annotated[
         list[int] | int | str | None,
-        Field(default=None, description="Rows to show (0-based), e.g. '0-20' or [5, 10]"),
+        Field(default=None, description=f"Row numbers to show (0-based), e.g. '0-20' or [5, 10]; not a count: "
+                                        f"without it you get all rows (up to {MAX_FETCH_ROWS})"),
     ] = None,
     delimiter: DelimiterArg = None,
     encoding: EncodingArg = None,
     sheet: SheetArg = None,
-) -> str:
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
     table = _open(_project, _session_id, file_path, encoding=encoding, delimiter=delimiter, sheet=sheet)
     df = table.df
     total_rows = len(df)
@@ -329,17 +343,33 @@ def analyze_tabular_file(
             raise ValueError(f"None of the columns {requested} exist. Columns: {', '.join(df.columns)}.")
 
     view = df[selected]
-    explicit = rows is not None or columns is not None
+    explicit = rows is not None or columns is not None or _json_output
     if rows is not None:
-        view = view.iloc[parse_rows(rows, total_rows)]
+        numbers = parse_rows(rows, total_rows)
+        single = isinstance(rows, int) or (isinstance(rows, str) and rows.strip().isdigit())
+        if single and not numbers and total_rows:
+            # rows: 500 meant as "up to 500 rows" selects row 500: say so instead of an empty table
+            # (a range past the end stays empty: flows read long tables in pages, '100-199')
+            raise ValueError(f"There is no row {rows} in '{table.path.name}': it has {total_rows} rows, numbered "
+                             f"0-{total_rows - 1}. 'rows' selects row numbers ('0-20'), it is not a count; leave it "
+                             f"out for all rows (up to {MAX_FETCH_ROWS}).")
+        view = view.iloc[numbers]
     limit = MAX_FETCH_ROWS if explicit else DEFAULT_PREVIEW_ROWS
     note = ""
+    if len(view) > limit and _json_output:
+        # A flow would go on with the first rows only, unseen: say how to read it all
+        raise ValueError(f"'{table.path.name}' has {len(view)} rows to give, a flow gets at most {limit} at once: "
+                         f"read them in ranges ('rows: 0-{limit - 1}', then '{limit}-{2 * limit - 1}', ...) or "
+                         "select the rows you need with search_tabular_file_rows.")
     if len(view) > limit:
         view = view.head(limit)
         if explicit:
             note = f"\nOutput limited to {limit} rows; request further rows in chunks (e.g. rows='{limit}-{2 * limit - 1}')."
     if unknown:
         note += f"\nUnknown columns ignored: {', '.join(unknown)}."
+    if _json_output:
+        # Data for a flow: a loop goes over 'rows'; empty cells are ""
+        return {"file": table.path.name, "total_rows": total_rows, "rows": _records(view), "note": note.strip()}
     table_text = view.to_string(index=True) if len(view) else "(no rows)"
 
     if explicit:
@@ -365,6 +395,7 @@ def analyze_tabular_file(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="compare_tabular_files",
+    data_note='text: the rows only in one file and the differences',
     description=(
         "Finds matching records in two table files by a key column, exactly or fuzzy "
         "(similar spelling). Optionally saves all matches as a new file in the session folder."
@@ -446,6 +477,7 @@ def compare_tabular_files(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="update_tabular_file_cell",
+    data_note='text: the old and new value, with the rows around it',
     description=(
         "Changes one cell of a table file (row number from analyze_tabular_file, column "
         "name or index). Shared files are changed as a copy in the session folder."
@@ -482,6 +514,7 @@ def update_tabular_file_cell(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="batch_update_tabular_rows",
+    data_note='text: how many cells changed, with the changed rows',
     description=(
         "Changes several cells of a table file in one call. 'updates' is a list of flat "
         "dicts with 'row_index' plus column: value pairs, e.g. "
@@ -552,6 +585,8 @@ def batch_update_tabular_rows(
         "Returns the rows of a table file whose column matches a value: 'exact' "
         "(ignoring case), 'contains' or 'fuzzy' (similar spelling)."
     ),
+    data_note="{rows: [{'_row': n, column: value, ...}], matches}; at most 100 matches (more is an error: narrow the search)",
+    read_only=True,
 )
 def search_tabular_file_rows(
     _project: ProjectContext,
@@ -568,7 +603,8 @@ def search_tabular_file_rows(
     delimiter: DelimiterArg = None,
     encoding: EncodingArg = None,
     sheet: SheetArg = None,
-) -> str:
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
     table = _open(_project, _session_id, file_path, encoding=encoding, delimiter=delimiter, sheet=sheet)
     df = table.df
     target_column = _column(df, column)
@@ -587,6 +623,11 @@ def search_tabular_file_rows(
     else:
         raise ValueError("match_mode must be 'exact', 'contains' or 'fuzzy'.")
 
+    if _json_output:
+        if len(found) > MAX_FETCH_ROWS:
+            raise ValueError(f"{len(found)} rows in '{table.path.name}' match, a flow gets at most {MAX_FETCH_ROWS} "
+                             "at once: narrow the search, or read the table in ranges with analyze_tabular_file.")
+        return {"rows": _records(found), "matches": len(found)}
     if found.empty:
         return f"No rows in '{table.path.name}' where '{target_column}' matches '{search_value}' ({mode})."
     note = ""
@@ -601,6 +642,7 @@ def search_tabular_file_rows(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="add_tabular_column",
+    data_note='text: what changed, with the first rows',
     description=(
         "Adds a column to a table file, optionally with a value for all rows and at a "
         "position (0 = first). Shared files are changed as a copy in the session folder."
@@ -648,6 +690,7 @@ def add_tabular_column(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="append_tabular_rows",
+    data_note='text: how many rows were added, with the last rows',
     description=(
         "Appends rows to a table file. 'rows' is a list of dicts mapping column names to "
         "values, e.g. [{'Name': 'Alice', 'Email': 'alice@example.com'}]. Unknown column "

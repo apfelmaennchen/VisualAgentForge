@@ -37,6 +37,10 @@ tools: [analyze_tabular_file, knowledge_search]   # tools the steps use
 - **tools**: only tools that exist in VAF (the tool reference lists them);
   the agent that uses the skill must have them too.
 - **tags**: a few words for finding the skill.
+- **agents** (only for delegation): the agents the skill hands work to with
+  `run_sub_agent`, e.g. `agents: [email_manager]`. An agent can run a
+  sub-agent only if one of its skills names it; the skill then says when to
+  delegate, what to put into the task, and what comes back.
 
 ## Instructions
 

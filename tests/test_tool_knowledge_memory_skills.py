@@ -5,7 +5,6 @@ from sqlalchemy import text
 
 from tool_helpers import run_tool, symlink, workbench  # noqa: F401
 from visual_agent_forge.backend.core.database import get_session_by_path
-from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunk import knowledge_fetch_chunk
 from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_context_window import (
     knowledge_fetch_context_window,
 )
@@ -24,7 +23,7 @@ from visual_agent_forge.backend.forge.tools.library.skill_loader_tool import (
     load_skill_resource,
 )
 from visual_agent_forge.backend.models.knowledge import ChunkModel
-from visual_agent_forge.backend.services.knowledge import embeddings, vector_index
+from visual_agent_forge.backend.services.knowledge import embeddings, knowledge_service, vector_index
 from visual_agent_forge.backend.services.knowledge.knowledge_service import normalize_sub_path
 from visual_agent_forge.config import settings
 
@@ -60,7 +59,7 @@ def knowledge(workbench, monkeypatch):
         chunk = ChunkModel(file_path=path, chunk_index=index, header_path="Intro", content=content)
         db.add(chunk)
         db.flush()
-        conn.execute(text("INSERT INTO chunks_fts (rowid, content, file_path, header_path) VALUES (:i, :c, :f, 'Intro')"),
+        conn.execute(text("INSERT INTO chunks_tri (rowid, content, file_path) VALUES (:i, :c, :f)"),
                      {"i": chunk.id, "c": content, "f": path})
         conn.execute(text("INSERT INTO vec_chunks (chunk_id, embedding, file_path) VALUES (:i, vec_int8(:e), :f)"),
                      {"i": chunk.id, "e": vector_index.encode(one_hot(position)), "f": path})
@@ -87,6 +86,38 @@ def test_search_all_and_by_folder(knowledge):
     assert same == in_docs
 
 
+
+def test_search_reranks_when_set_and_keeps_its_order_when_the_model_fails(knowledge, monkeypatch):
+    """VAF_KNOWLEDGE_RERANK: the agents' search hands its candidates to the
+    reranker; a model that fails must not cost the agent its search."""
+    from visual_agent_forge.backend.services.knowledge import reranker
+
+    handed = []
+
+    def scored(query, candidates, limit, model=None):
+        handed.append(len(candidates))
+        ranked = [{**hit, "rerank_score": 9.0 if "Late" in hit["content"] else 1.0, "rank_before": n}
+                  for n, hit in enumerate(candidates, 1)]
+        return sorted(ranked, key=lambda hit: -hit["rerank_score"])[:limit]
+
+    monkeypatch.setattr(reranker, "rerank", scored)
+    monkeypatch.setattr(settings, "KNOWLEDGE_RERANK", "model")
+    out = run_tool(knowledge_search, knowledge, query="payment", limit=2)
+    assert "Late payment" in out.split("\n\n")[0] and "Rerank: 9/10" in out and out.count("Chunk ID:") == 2
+    assert handed == [len(CHUNKS)]  # every candidate, not only the two asked for
+
+    def broken(*args, **kwargs):
+        raise ConnectionError("model not found")
+
+    monkeypatch.setattr(reranker, "rerank", broken)
+    out = run_tool(knowledge_search, knowledge, query="payment", limit=2)
+    assert not out.is_error and "docs_x/b.md" in out.split("\n\n")[0] and "Rerank" not in out
+
+    monkeypatch.setattr(settings, "KNOWLEDGE_RERANK", "off")
+    monkeypatch.setattr(reranker, "rerank", scored)
+    run_tool(knowledge_search, knowledge, query="payment")
+    assert handed == [len(CHUNKS)]  # off: not called
+
 def test_search_limits_and_empty_query(knowledge):
     one = run_tool(knowledge_search, knowledge, query="payment", limit=1)
     assert one.count("Chunk ID:") == 1
@@ -103,12 +134,73 @@ def test_normalize_sub_path(raw, expected):
 
 
 def test_fetch_chunk_and_window(knowledge):
-    chunk = run_tool(knowledge_fetch_chunk, knowledge, chunk_id=2)
-    assert "Late payment" in chunk and "Previous chunk: 1" in chunk and "Next chunk: 3" in chunk
-    assert "No chunk with ID 999" in run_tool(knowledge_fetch_chunk, knowledge, chunk_id=999)
+    alone = run_tool(knowledge_fetch_context_window, knowledge, chunk_id=2, before=0, after=0)
+    assert alone.count("--- Chunk ID") == 1 and "Late payment" in alone
+    assert "No chunk with ID 999" in run_tool(knowledge_fetch_context_window, knowledge, chunk_id=999)
 
     window = run_tool(knowledge_fetch_context_window, knowledge, chunk_id=2, before=50, after=50)
     assert window.count("--- Chunk ID") == 3 and "[ANCHOR]" in window  # same document only
+    # In a flow a window beyond 10 would lose text unseen: an error naming the tool for a chapter
+    error = run_tool(knowledge_fetch_context_window, knowledge, chunk_id=2, before=0, after=40, json_output=True)
+    assert "at most 10 (here 0 and 40)" in error and "knowledge_fetch_chunks" in error
+
+
+def test_file_outline_and_its_paths(knowledge):
+    import json
+
+    from visual_agent_forge.backend.forge.tools.library.knowledge_file_outline import knowledge_file_outline
+
+    outline = json.loads(run_tool(knowledge_file_outline, knowledge, file_path="knowledge/docs/a.md"))
+    assert outline["total_chunks"] == 3 and outline["sections"] == [
+        {"header": "Intro", "first_chunk": 1, "last_chunk": 3, "chunk_count": 3}
+    ]
+    # Only the index is read, never a file: other paths find nothing
+    for path in ("../../outside/secret.txt", "/etc/passwd", "docs"):
+        result = run_tool(knowledge_file_outline, knowledge, file_path=path)
+        assert result.is_error and "No indexed chunks" in result
+    assert run_tool(knowledge_file_outline, knowledge, file_path="  ").is_error
+
+
+def test_reading_windows_group_small_and_split_long_sections():
+    from visual_agent_forge.backend.services.knowledge.knowledge_service import outline_sections, reading_windows
+
+    # Ids are numbered across files: gaps inside one file must not matter
+    rows = [{"id": i, "header_path": h} for i, h in [
+        (10, "**Intro**"), (11, "A"), (12, "A"), (20, "B"), (21, "C"),
+        (30, "Long"), (31, "Long"), (35, "Long"), (36, "Long"), (37, "Long"), (40, "D"),
+    ]]
+    sections = outline_sections(rows)
+    assert [s["header"] for s in sections] == ["Intro", "A", "B", "C", "Long", "D"]
+    windows = reading_windows(sections, 3)
+    assert [(w["title"], w["first_chunk"], w["last_chunk"], w["chunk_count"]) for w in windows] == [
+        ("Intro & A", 10, 12, 3),
+        ("B & C", 20, 21, 2),
+        ("Long (part 1/2)", 30, 35, 3),
+        ("Long (part 2/2)", 36, 37, 2),
+        ("D", 40, 40, 1),
+    ]
+    many = reading_windows([{"header": h, "ids": [i]} for i, h in enumerate("PQRS")], 10)
+    assert many[0]["title"] == "P … S (4 sections)" and many[0]["headers"] == ["P", "Q", "R", "S"]
+
+
+def test_outline_windows_and_reading_a_range(knowledge):
+    import json
+
+    from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunks import knowledge_fetch_chunks
+    from visual_agent_forge.backend.forge.tools.library.knowledge_file_outline import knowledge_file_outline
+
+    outline = json.loads(run_tool(knowledge_file_outline, knowledge, file_path="docs/a.md", max_chunks=2))
+    assert [(w["first_chunk"], w["last_chunk"]) for w in outline["windows"]] == [(1, 2), (3, 3)]
+    # Without max_chunks the windows are still there (a flow loops over them): portions of up to 50
+    assert json.loads(run_tool(knowledge_file_outline, knowledge, file_path="docs/a.md"))["windows"] == [
+        {"title": "Intro", "headers": ["Intro"], "first_chunk": 1, "last_chunk": 3, "chunk_count": 3}]
+
+    text = run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=3)
+    assert text.startswith("=== docs/a.md: chunks 1-3 (3) ===") and text.count("## Intro") == 1
+    assert "Payment terms are 30 days." in text and "Contact the accounting team." in text
+    assert "different files" in run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=4)
+    assert "comes after" in run_tool(knowledge_fetch_chunks, knowledge, first_chunk=3, last_chunk=1)
+    assert "No chunk with ID 99" in run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=99)
 
 
 def test_list_structure(knowledge):
@@ -125,10 +217,12 @@ from visual_agent_forge.backend.services.knowledge.knowledge_service import buil
 @pytest.mark.parametrize(
     "query, expected",
     [
-        ("What are the payment terms?", '"payment"* OR "terms"*'),
-        ("Wie hoch ist die Gebühr für Mahnungen?", '"hoch"* OR "gebühr"* OR "mahnungen"*'),
-        ('fee "; DROP TABLE chunks; --', '"fee"* OR "drop"* OR "table"* OR "chunks"*'),
-        ("invoice 2026 invoice", '"invoice"* OR "2026"*'),
+        ("What are the payment terms?", '"payment" OR "terms"'),
+        ("Wie hoch ist die Gebühr für Mahnungen?", '"hoch" OR "gebühr" OR "mahnungen"'),
+        ('fee "; DROP TABLE chunks; --', '"fee" OR "drop" OR "table" OR "chunks"'),
+        ("invoice 2026 invoice", '"invoice" OR "2026"'),
+        ("Wie viele Kilo Proben brachte Apollo 11 mit?", '"viele" OR "kilo" OR "proben" OR "brachte" OR "apollo"'),
+        ("kg 11", None),
         ("the and of", None),
         ("   ", None),
     ],
@@ -153,6 +247,70 @@ def test_keyword_matches_rank_above_chunks_without_them(knowledge):
     assert "Payment terms elsewhere." in order[0]  # keywords + nearest vector
     # all other chunks are equally far from the query vector: the keywords decide
     assert position("Payment terms are 30 days.") < position("Contact the accounting team.")
+
+
+def test_a_rare_word_beats_chunks_that_only_share_common_words(workbench, monkeypatch):
+    """Fusion counts ranks, not scores: a novel's chunks that only contain
+    "wurden" and "Erde" (BM25 ~0) used to get full-text ranks too and, with
+    a vector rank on top, push out the one chunk with the rare word asked
+    for. Full-text hits far below the best one no longer count."""
+    novel = [f"Momo sah zur Erde, und es wurden viele Geschichten erzählt, Kapitel {i}." for i in range(12)]
+    answer = "Außerdem wurden Bodenproben entnommen und 21,6 kg Gestein gesammelt."
+    db = get_session_by_path(workbench.project.db_path)
+    vector_index.reset(db, settings.DEFAULT_EMBEDDINGS_MODEL, DIM)
+    conn = db.connection()
+    for position, (path, content) in enumerate([("momo.md", t) for t in novel] + [("apollo.pdf", answer)]):
+        chunk = ChunkModel(file_path=path, chunk_index=position, header_path="", content=content)
+        db.add(chunk)
+        db.flush()
+        conn.execute(text("INSERT INTO chunks_tri (rowid, content, file_path) VALUES (:i, :c, :f)"),
+                     {"i": chunk.id, "c": content, "f": path})
+        conn.execute(text("INSERT INTO vec_chunks (chunk_id, embedding, file_path) VALUES (:i, vec_int8(:e), :f)"),
+                     {"i": chunk.id, "e": vector_index.encode(one_hot(position)), "f": path})
+    db.commit()
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: one_hot(0))  # nearest: the novel
+    try:
+        hits = knowledge_service.search_hybrid(
+            db, "Wie viel kg Mondgestein und Bodenproben wurden zur Erde gebracht?", limit=3)
+    finally:
+        db.close()
+    assert answer in [hit["content"] for hit in hits[:2]], hits
+    assert all(hit["rank_fts"] is None for hit in hits if hit["file_path"] == "momo.md")
+
+
+def test_a_word_finds_the_compounds_ending_in_it(workbench, monkeypatch):
+    """Word tokens only match word beginnings: "Proben" never found
+    "Bodenproben". The full-text table holds substrings (trigrams)."""
+    texts = [f"Momo sah zur Erde, Kapitel {i}." for i in range(8)] + [
+        "Außerdem wurden Bodenproben entnommen und 21,6 kg Gestein gesammelt."]
+    db = get_session_by_path(workbench.project.db_path)
+    vector_index.reset(db, settings.DEFAULT_EMBEDDINGS_MODEL, DIM)
+    conn = db.connection()
+    for position, content in enumerate(texts):
+        path = "apollo.pdf" if "Boden" in content else "momo.md"
+        chunk = ChunkModel(file_path=path, chunk_index=position, header_path="", content=content)
+        db.add(chunk)
+        db.flush()
+        conn.execute(text("INSERT INTO chunks_tri (rowid, content, file_path) VALUES (:i, :c, :f)"),
+                     {"i": chunk.id, "c": content, "f": path})
+        conn.execute(text("INSERT INTO vec_chunks (chunk_id, embedding, file_path) VALUES (:i, vec_int8(:e), :f)"),
+                     {"i": chunk.id, "e": vector_index.encode(one_hot(position)), "f": path})
+    db.commit()
+    monkeypatch.setattr(embeddings, "embed_one", lambda q, model=None: one_hot(0))  # nearest: the novel
+    try:
+        hits = knowledge_service.search_hybrid(db, "Wie viele Kilo Proben brachte Apollo 11 mit?", limit=3)
+        in_folder = knowledge_service.search_hybrid(db, "Proben", sub_path="momo.md/", limit=3)
+    finally:
+        db.close()
+    assert hits[0]["content"] == texts[-1] and hits[0]["rank_fts"] == 1, hits
+    assert all(hit["rank_fts"] is None for hit in in_folder)  # the folder filter applies to it too
+
+
+def test_search_queries_get_the_models_instruction():
+    assert embeddings.query_text("Apollo?", "qwen3-embedding:4b").startswith("Instruct: ")
+    assert embeddings.query_text("Apollo?", "qwen3-embedding:4b").endswith("\nQuery: Apollo?")
+    assert embeddings.query_text("Apollo?", "mxbai-embed-large").endswith("passages: Apollo?")
+    assert embeddings.query_text("Apollo?", "bge-m3") == "Apollo?"
 
 
 def test_query_without_significant_words_uses_the_vector_side_only(knowledge):
@@ -314,3 +472,65 @@ def test_resource_reading(skills):
     assert "binary file" in skill_tool(load_skill_resource, p, None, skill_name="mail_triage", resource_path="logo.png")
     missing = skill_tool(load_skill_resource, p, None, skill_name="mail_triage", resource_path="nope.md")
     assert "templates/reply.md" in missing  # lists what exists
+
+
+def test_knowledge_search_gives_flows_the_hits(monkeypatch):
+    """In a flow: the hits as data, with the whole chunk text."""
+    from visual_agent_forge.backend.forge.tools import ToolExecutor
+    from visual_agent_forge.backend.forge.tools.library import knowledge_search as module
+
+    rows = [{"chunk_id": 7, "file_path": "a.md", "header_path": "Intro", "rrf_score": 0.0321, "distance": 0.2,
+             "content": "Full text of the chunk."}]
+    monkeypatch.setattr(module, "with_knowledge", lambda project, work: (rows, {"a.md": "en"}, {"en": 1}))
+    executor = ToolExecutor([module.knowledge_search], context={"_project": None, "_json_output": True})
+    data = executor.execute("knowledge_search", {"query": "intro"}).data
+    assert data == {"hits": [{"chunk_id": 7, "file": "a.md", "language": "en", "section": "Intro", "score": 0.0321,
+                              "text": "Full text of the chunk."}]}
+
+
+def test_languages_of_the_knowledge_base_and_several_phrasings(knowledge):
+    """Every hit names its document's language; with documents in several
+    languages the result says so, and 'alternatives' searches the question
+    in each (keywords only match their own language)."""
+    from visual_agent_forge.backend.forge.tools.library.knowledge_search import knowledge_list_structure
+    from visual_agent_forge.backend.models.knowledge import KnowledgeFile
+
+    one = run_tool(knowledge_search, knowledge, query="accounting")
+    assert "Languages of the knowledge base" not in one  # unknown languages: nothing to say
+    db = get_session_by_path(knowledge.db_path)
+    db.add_all([KnowledgeFile(file_path="docs/a.md", language="en"), KnowledgeFile(file_path="docs_x/b.md", language="de"),
+                KnowledgeFile(file_path="other/c.md", language="en")])
+    db.commit()
+    db.close()
+
+    single = run_tool(knowledge_search, knowledge, query="accounting", limit=2)
+    assert single.startswith("Languages of the knowledge base: English (2 files), German (1 file). Keywords only match")
+    assert "Language: en | " in single
+    both = run_tool(knowledge_search, knowledge, query="accounting", alternatives=["elsewhere"], limit=2)
+    assert "Keywords only match" not in both
+    # Each phrasing's keyword hit is among the fused results
+    assert "Contact the accounting team." in both and "Payment terms elsewhere." in both
+    assert "Languages of the documents: English (2 files), German (1 file)." in run_tool(knowledge_list_structure, knowledge)
+
+
+def test_chat_sources_follow_what_the_tools_return(knowledge):
+    """The source chips of a chat answer parse these tools' text: read
+    chunks count, search hits only if nothing was read."""
+    from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunks import knowledge_fetch_chunks
+    from visual_agent_forge.schemas.knowledge_sources import Source, find_sources
+
+    def step(name, result):
+        return {"type": "tool", "name": name, "args": {}, "result": str(result), "is_error": result.is_error}
+
+    search = step("knowledge_search", run_tool(knowledge_search, knowledge, query="payment terms"))
+    hits = find_sources([search])
+    files_of = {1: "docs/a.md", 2: "docs/a.md", 3: "docs/a.md", 4: "docs_x/b.md", 5: "other/c.md"}
+    assert hits and all(files_of[s.chunk_id] == s.path and s.sections == ["Intro"] for s in hits)
+
+    window = step("knowledge_fetch_context_window",
+                  run_tool(knowledge_fetch_context_window, knowledge, chunk_id=2, before=1, after=1))
+    assert find_sources([search, window]) == [Source("docs/a.md", 2, ["Intro"])]  # the anchor, not the hits
+    chunks = step("knowledge_fetch_chunks", run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=3))
+    assert find_sources([chunks]) == [Source("docs/a.md", 1, ["Intro"])]
+    failed = step("knowledge_fetch_chunks", run_tool(knowledge_fetch_chunks, knowledge, first_chunk=1, last_chunk=99))
+    assert find_sources([failed]) == []

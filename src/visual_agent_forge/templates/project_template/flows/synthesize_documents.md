@@ -1,0 +1,202 @@
+---
+name: Synthesize documents
+description: A dossier on one question from all documents of a knowledge folder; each document is summarized by Summarize a document, an agent without tools writes the dossier from the overviews alone.
+session_history: false
+inputs:
+  - name: folder
+    type: text
+    label: Knowledge folder
+    description: A folder in knowledge/ whose documents are indexed, e.g. 'knowledge/berufung'
+  - name: focus
+    type: textarea
+    label: Question
+    description: The question the dossier answers
+  - name: pattern
+    type: text
+    label: Files
+    description: Which files of the folder, e.g. '*.pdf' or '*.*'
+    required: false
+    default: "*.pdf"
+output: report
+steps:
+  # 1. A tool step, no model: the documents of the folder
+  - id: list_docs
+    type: tool
+    tool: list_files
+    inputs:
+      folder: "{{ inputs.folder }}"
+      pattern: "{{ inputs.pattern }}"
+
+  - id: paths
+    type: script
+    script: file_paths
+    execution_mode: python
+    inputs:
+      files: "{{ steps.list_docs.files }}"
+
+  # 2. Divide: one sub-flow per document. Only its overview comes back
+  #    (with_parts: false): the overviews of many documents fit one
+  #    context, all their parts might not
+  - id: summarize
+    type: loop
+    over: "{{ steps.paths }}"
+    item_var: path
+    on_error: collect
+    steps:
+      - id: one
+        type: flow
+        flow_ref: summarize_document
+        inputs:
+          file: "{{ path }}"
+          focus: "{{ inputs.focus }}"
+          with_parts: false
+
+  # 3. Code puts the overviews under their file names
+  - id: sources
+    type: script
+    script: assemble_sources
+    execution_mode: python
+    inputs:
+      paths: "{{ steps.paths }}"
+      results: "{{ steps.summarize }}"
+
+  # 4. Conquer: one agent without tools writes the dossier from them
+  - id: dossier
+    type: agent
+    agent_id: text_summarizer
+    task_id: write_dossier
+    inputs:
+      focus: "{{ inputs.focus }}"
+      sources: "{{ steps.sources }}"
+
+  # 5. Code checks the dossier against the sources: what a model cannot
+  #    vouch for itself
+  - id: report
+    type: script
+    script: check_dossier
+    execution_mode: python
+    inputs:
+      dossier: "{{ steps.dossier }}"
+      sources: "{{ steps.sources }}"
+      paths: "{{ steps.paths }}"
+      results: "{{ steps.summarize }}"
+---
+
+### Synthesize documents
+
+Divide and conquer over several documents: no model decides what to read.
+
+| Step | Shows |
+|---|---|
+| `list_docs` | a **tool step**: `list_files` lists the documents of the folder, no model |
+| `paths` | inline Python takes their paths |
+| `summarize` | a loop runs the flow **Summarize a document** per document (`flow_ref`), with `with_parts: false`: only its overview comes back. `on_error: collect` keeps going past a document that fails |
+| `sources` | inline Python puts the overviews under their file names; a failed document is named, not left out |
+| `dossier` | an agent without tools writes the dossier (task `write_dossier`): introduction, sections across the sources with the file name on every statement, contradictions, open questions |
+| `report` | inline Python checks the dossier and adds a *Check* section: numbers that are in no summary, file names that are no source, sources it never cites, documents that could not be summarized |
+
+Designed with *Build a flow* (qwen3.8:27b drafted it from a request of a
+few lines), extended by hand: `with_parts: false` on the sub-flow, the
+`write_dossier` wording on open questions, the check, the clean headings in
+`sources`. A draft from a small model is a start: run it, read the run
+record, ask for a change.
+
+Index the folder first (*Knowledge*), then *Flows › Run*: the folder and
+your question. Every document costs one model call per part plus one,
+the dossier one more: 4 papers took about 7 minutes with gemma4:12b,
+under 4 with gemma4:26b (a mixture of experts: faster, and the better dossier).
+
+```python
+import re
+
+
+def file_paths(files):
+    return [f["path"] for f in files]
+
+
+def assemble_sources(paths, results):
+    """One section per document; a document that failed is named, so the
+    dossier does not quote it and you see which one is missing."""
+    parts = []
+    for path, result in zip(paths, results):
+        name = path.rsplit("/", 1)[-1]
+        if isinstance(result, dict) and result.get("error"):
+            result = f"_(Not summarized: {result['error']})_"
+        text = str(result).strip()
+        if text.startswith("# "):
+            # The report's own title (the path) under the file name: one heading is enough
+            text = text.partition("\n")[2].strip()
+        parts.append(f"## {name}\n\n{below(text, 3)}")
+    return "\n\n".join(parts)
+
+
+def below(text, level):
+    """The text's headings moved down so the highest is at `level`: an
+    overview's "## Key points" under "## a.pdf" would read as a source of
+    its own."""
+    found = [len(m) for m in re.findall(r"^(#{1,6}) ", text, re.MULTILINE)]
+    shift = max(0, level - min(found)) if found else 0
+    return re.sub(r"^(#{1,6}) ", lambda m: "#" * shift + m.group(0), text, flags=re.MULTILINE)
+
+
+# Numbers, with a decimal point or comma (0.16, 0,16, 52.4); minus signs
+# and percent signs do not matter for "is it in the sources"
+NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+FILE = re.compile(r"[\w.-]+\.(?:pdf|docx?|epub|md|txt|html?|pptx|xlsx|csv)\b", re.IGNORECASE)
+
+
+def _numbers(text):
+    # Single digits are list numbers and counts ("3 studies"), not findings
+    found = set()
+    for n in NUMBER.findall(FILE.sub(" ", text)):
+        n = n.replace(",", ".")
+        if len(n.replace(".", "")) > 1:
+            found.add(n[1:] if n.startswith("0.") else n)
+    return found
+
+
+def core(name):
+    """The part of a file name a model keeps when it shortens it: up to
+    the last part with a digit ("behavsci-13-00684-with-cover.pdf" ->
+    "behavsci-13-00684"; gpt-oss cited that way), else the name without
+    its extension."""
+    stem = name.rsplit(".", 1)[0]
+    parts = stem.split("-")
+    last = max((i for i, part in enumerate(parts) if any(c.isdigit() for c in part)), default=len(parts) - 1)
+    return "-".join(parts[:last + 1]).lower()
+
+
+def check_dossier(dossier, sources, paths, results):
+    """What code can check and a model cannot vouch for: every number in
+    the dossier is in a summary, every file it cites is a source, every
+    source is cited. A finding is a place to look, not a proof of an error
+    (a number may be written differently)."""
+    names = [p.rsplit("/", 1)[-1] for p in paths]
+    failed = [n for n, r in zip(names, results) if isinstance(r, dict) and r.get("error")]
+    text = dossier
+    # gpt-oss writes "behavsci‑13‑00684" with non-breaking hyphens (U+2011):
+    # the same name to a reader, not to a pattern
+    dossier = re.sub(r"[\u2010-\u2015\u2212]", "-", str(dossier))
+    lower = dossier.lower()
+    known = {n.lower() for n in names}
+    unknown = sorted({f for f in FILE.findall(dossier) if f.lower() not in known})
+    uncited = [n for n in names if not re.search(re.escape(core(n)) + r"(?!\d)", lower) and n not in failed]
+    # The names' digits are no findings
+    for name in sorted(names, key=len, reverse=True):
+        lower = lower.replace(name.lower(), " ").replace(core(name), " ")
+    numbers = _numbers(lower)
+    unseen = sorted(numbers - _numbers(sources))
+
+    lines = []
+    lines.append(f"- Not cited: {', '.join(uncited)}" if uncited else "- Every summarized source is cited.")
+    if failed:
+        lines.append(f"- Not summarized, so not in the dossier: {', '.join(failed)}")
+    if unknown:
+        lines.append(f"- Cited, but no source of this run: {', '.join(unknown)}")
+    if unseen:
+        lines.append(f"- Numbers in no summary (check them): {', '.join(unseen)}")
+    else:
+        lines.append(f"- All {len(numbers)} numbers are in the summaries." if numbers
+                     else "- No numbers in the dossier.")
+    return f"{str(text).strip()}\n\n---\n\n## Check (by code, no model)\n\n" + "\n".join(lines)
+```

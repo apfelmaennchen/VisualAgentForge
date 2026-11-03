@@ -54,6 +54,23 @@ def test_json_task_asks_for_its_schema(tmp_path):
     assert prompt.startswith("Sort INBOX.") and "Answer as JSON matching this schema" in prompt and '"urgent"' in prompt
 
 
+def test_json_task_sends_ollama_its_format(tmp_path):
+    """Ollama takes a JSON schema or "json" as `format`: the schema when the
+    task has one, else "json" (not OpenAI's {"type": "json_object"})."""
+    _, project = client_for(tmp_path)
+    (tmp_path / "tasks" / "loose.md").write_text(
+        "---\nname: Loose\noutput_format: json\n---\nAnswer as JSON.\n", encoding="utf-8")
+    project.agents_dir.mkdir(parents=True)
+    (project.agents_dir / "a.md").write_text("---\nname: a\nmodel: m\n---\nWork.\n", encoding="utf-8")
+    job = resolve_job(project=project, session_id="s", agent_id="a", task_id="loose")
+    assert job.response_format == "json"
+    job = resolve_job(project=project, session_id="s", agent_id="a", task_id="triage", task_inputs={"mailbox": "x"})
+    assert job.response_format == {"type": "object", "properties": {"urgent": {"type": "array"}}}
+    job = resolve_job(project=project, session_id="s", agent_id="a", task_id="brief",
+                      task_inputs={"topic": "t", "notes": "n"})
+    assert job.response_format is None
+
+
 def test_missing_inputs_and_unknown_task(tmp_path):
     client, _ = client_for(tmp_path)
     res = client.post("/tasks/brief/prompt", json={"inputs": {"topic": "x", "notes": "  "}})

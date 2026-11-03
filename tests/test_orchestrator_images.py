@@ -1,4 +1,4 @@
-"""Images given to a job reach the model (e.g. run_sub_agent -> image_analyzer)."""
+"""Images given to a job reach the model (e.g. run_sub_agent -> vaf_image_analyzer)."""
 
 from types import SimpleNamespace
 
@@ -34,7 +34,6 @@ def test_orchestrator_sends_the_image_to_ollama(tmp_path):
     stream = orchestrator.run_turn_stream(
         turn_index=0,
         messages=[{"role": "user", "content": "Describe the image", "images": [str(image)]}],
-        return_mode="sanitized",
     )
     for _ in stream:
         pass

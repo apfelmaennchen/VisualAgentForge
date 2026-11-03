@@ -1,0 +1,23 @@
+{
+  "lang": "en",
+  "name": "Anna Example",
+  "headline": "Digital Transformation Project Lead",
+  "contact": {"email": "anna@example.com", "phone": "+49 40 123456", "location": "Hamburg", "linkedin": "linkedin.com/in/anna-example"},
+  "summary": "Ten years of leading IT projects in mid-sized companies; focus on *process automation* and rolling out new software.",
+  "experience": [
+    {"role": "Project Lead", "company": "Northern Lights Software", "location": "Hamburg", "from": "03/2021", "to": null,
+     "points": ["Led 4 ERP rollouts with teams of up to 12 people", "Introduced agile methods; cut lead time by 30 %"]},
+    {"role": "IT Consultant", "company": "Hanse Consulting", "from": "09/2016", "to": "02/2021",
+     "points": ["Process analyses and requirement specifications for retail and logistics clients"]}
+  ],
+  "education": [
+    {"degree": "M.Sc. Business Informatics", "school": "University of Hamburg", "from": "2014", "to": "2016"},
+    {"degree": "B.Sc. Business Informatics", "school": "HAW Hamburg", "from": "2011", "to": "2014"}
+  ],
+  "skills": [
+    {"group": "Methods", "items": ["Scrum, Kanban", "Prince2", "Process modelling (BPMN)"]},
+    {"group": "Tools", "items": ["SAP S/4HANA", "Jira, Confluence", "Python"]}
+  ],
+  "languages": [{"name": "German", "level": "native"}, {"name": "English", "level": "fluent"}],
+  "sections": [{"heading": "Volunteering", "items": ["Mentor in the *Women in IT* programme (since 2019)"]}]
+}

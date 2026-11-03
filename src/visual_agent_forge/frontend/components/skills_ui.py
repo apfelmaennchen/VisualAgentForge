@@ -49,7 +49,7 @@ class SkillsUI:
         self.api_client = api_client
         self.skill = skill
         # Edit: a builder writes the skill (the start); Run: try it with an agent that uses it
-        self.bar = ModeBar(api_client, state=bar_state, default_mode="edit", run_default="default_agent",
+        self.bar = ModeBar(api_client, state=bar_state, default_mode="edit", run_default="vaf_default",
                            on_change=self._mode_changed, on_state=on_bar_state)
         self.on_skill_change = on_skill_change
         self.skill_text = skill_text

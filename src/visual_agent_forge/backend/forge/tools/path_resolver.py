@@ -20,6 +20,11 @@ Rules (relative to the project's workbench folder):
   *existing* readable file is updated in place.
 - Paths are resolved (``..`` and symlinks included) before they are
   checked, so nothing outside the workbench can be reached.
+- Filing (``move_file``, ``list_files``) also reaches the project's own
+  folders (e.g. ``ablage/``, ``inbox/``, ``knowledge/``), but never the
+  folders that define what runs (agents, tasks, skills, flows, scripts)
+  nor anything hidden (``.forge`` with the database and the work folders,
+  ``.git``, ``.env``).
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -31,6 +36,7 @@ import re
 from pathlib import Path
 
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.config import settings
 
 MAX_FILE_SIZE_MB = 50
 
@@ -109,7 +115,7 @@ def _is_allowed_read_path(candidate: Path, own_dir: Path, ancestors: list[Path])
     return any(candidate.parent == parent for parent in ancestors[1:])
 
 
-def resolve_read_path(_project: ProjectContext, _session_id: str, file_path: str) -> Path:
+def resolve_read_path(_project: ProjectContext, _session_id: str, file_path: str, check_size: bool = True) -> Path:
     """Finds a readable file for a path given by the LLM.
 
     Tried in order: the path relative to the session folder, then relative to
@@ -119,7 +125,7 @@ def resolve_read_path(_project: ProjectContext, _session_id: str, file_path: str
     that pass the read rules are returned.
 
     Raises FileNotFoundError if no permitted file matches, ValueError if the
-    file is too large.
+    file is too large (unless check_size is off: moving needs no limit).
     """
     if not str(file_path or "").strip():
         raise FileNotFoundError("No file path given.")
@@ -136,7 +142,8 @@ def resolve_read_path(_project: ProjectContext, _session_id: str, file_path: str
     for candidate in candidates:
         resolved = candidate.resolve()
         if _is_allowed_read_path(resolved, own_dir, ancestors):
-            check_file_limits(resolved)
+            if check_size:
+                check_file_limits(resolved)
             return resolved
 
     raise FileNotFoundError(
@@ -248,3 +255,98 @@ def unique_path(directory: Path, filename: str) -> Path:
         target = directory / f"{stem}_{counter}{suffix}"
         counter += 1
     return target
+
+
+# --- filing: the project's own folders ---------------------------------------------------
+
+def _definition_folders() -> set[str]:
+    """Moving a file in or out of these would change what runs."""
+    return {settings.AGENTS_DIRNAME, settings.TASKS_DIRNAME, settings.SKILLS_DIRNAME,
+            settings.FLOWS_DIRNAME, settings.SCRIPTS_DIRNAME}
+
+
+def project_root(project: ProjectContext) -> Path:
+    return Path(project.path).resolve()
+
+
+def filing_relative(project: ProjectContext, path: Path) -> Path | None:
+    """The path relative to the project if filing may touch it (see the
+    module docstring), else None. Checked after resolving, so a symbolic
+    link into agents/ or out of the project does not count."""
+    root = project_root(project)
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root):
+        return None
+    relative = resolved.relative_to(root)
+    if any(part.startswith(".") for part in relative.parts):
+        return None
+    if relative.parts and relative.parts[0] in _definition_folders():
+        return None
+    return relative
+
+
+def project_folder(project: ProjectContext, folder: str, create: bool = False) -> Path:
+    """A folder of the project for filing ('.' or '' = the project itself,
+    for listing). PermissionError for a folder filing may not touch,
+    FileNotFoundError for a missing one (unless created)."""
+    raw = str(folder or "").strip().replace("\\", "/").rstrip("/") or "."
+    root = project_root(project)
+    target = Path(raw) if Path(raw).is_absolute() else root / raw
+    relative = filing_relative(project, target)
+    if relative is None:
+        raise PermissionError(
+            f"Folder '{folder}' is not open for filing: only the project's own folders, not "
+            f"{', '.join(sorted(_definition_folders()))} or hidden ones (.forge, .git).")
+    resolved = target.resolve()
+    if create and resolved != root:
+        resolved.mkdir(parents=True, exist_ok=True)
+    if not resolved.is_dir():
+        raise FileNotFoundError(f"Folder '{folder}' not found in the project.{_folders_near(project, resolved)}")
+    return resolved
+
+
+def _folders_near(project: ProjectContext, missing: Path) -> str:
+    """The folders of the nearest parent that exists: a wrong example value
+    ('knowledge/berufung' for 'knowledge/Berufung') is fixed by reading them."""
+    root = project_root(project)
+    parent = missing.parent
+    while parent != root and not parent.is_dir() and root in parent.parents:
+        parent = parent.parent
+    if not parent.is_dir():
+        return ""
+    names = sorted(p.name for p in parent.iterdir() if p.is_dir() and filing_relative(project, p) is not None)
+    if not names:
+        return ""
+    where = "the project" if parent == root else f"'{filing_display(project, parent)}'"
+    more = f" and {len(names) - 12} more" if len(names) > 12 else ""
+    return f" Folders in {where}: {', '.join(names[:12])}{more}."
+
+
+def resolve_filing_source(project: ProjectContext, session_id: str, file_path: str) -> tuple[Path, bool]:
+    """The file to move or copy, and whether it may be moved.
+
+    A path with folders is first looked up in the project ('ablage/a.pdf',
+    'knowledge/docs/b.pdf'); otherwise, and as a fallback, the session's
+    read rules apply. Files of the session folder and of the project's
+    folders may be moved; shared inputs (parent sessions, the workbench
+    root) only copied, as they are never modified.
+    """
+    raw = Path(str(file_path or "").strip().replace("\\", "/"))
+    if not str(raw).strip() or str(raw) == ".":
+        raise FileNotFoundError("No file path given.")
+    candidate = raw if raw.is_absolute() else project_root(project) / raw
+    if (len(raw.parts) > 1 or raw.is_absolute()) and candidate.is_file() and filing_relative(project, candidate):
+        return candidate.resolve(), True
+    try:
+        path = resolve_read_path(project, session_id, str(raw), check_size=False)
+    except FileNotFoundError:
+        raise FileNotFoundError(
+            f"File '{file_path}' not found in the session folders or the project's folders.") from None
+    return path, path.is_relative_to(session_dir(project, session_id))
+
+
+def filing_display(project: ProjectContext, path: Path) -> str:
+    """A filed path as the model and the user see it: relative to the
+    project ('ablage/rechnungen/a.pdf'), work folder files as display_path."""
+    relative = filing_relative(project, path)
+    return relative.as_posix() if relative is not None else display_path(project, path)

@@ -157,7 +157,17 @@ class ProjectWorkspace:
     def set_active(self, project_id: str) -> None:
         self.keyring.set_active(project_id)
 
-    async def create(self, name: str) -> tuple[ProjectKey | None, str | None]:
+    async def example_packs(self) -> list:
+        """The example packs for the new-project dialog (empty if the backend
+        cannot list them: the project then gets the core only)."""
+        client = self._client_factory("")
+        try:
+            packs, _ = await client.projects.example_packs()
+        finally:
+            await client.close()
+        return packs
+
+    async def create(self, name: str, examples: list[str] | None = None) -> tuple[ProjectKey | None, str | None]:
         """Creates the project in the backend and stores its key."""
         name = (name or "").strip()
         slug = project_slug(name)
@@ -165,14 +175,13 @@ class ProjectWorkspace:
             return None, "Please enter a name with letters or digits."
         client = self._client_factory("")
         try:
-            created, err = await client.projects.create(name=name, slug=slug)
+            created, err = await client.projects.create(name=name, slug=slug, examples=examples)
         finally:
             await client.close()
         if err:
             return None, err
         entry = ProjectKey(
-            id=created["project_id"], name=created["name"], slug=created["slug"],
-            api_key=created["api_key"],
+            id=created.project_id, name=created.name, slug=created.slug, api_key=created.api_key,
         )
         self.keyring.add(entry)
         return entry, None
@@ -189,7 +198,7 @@ class ProjectWorkspace:
             await client.close()
         if err or not info:
             return None, "The backend does not know this key." if err and "401" in err else err
-        entry = ProjectKey(id=info["id"], name=info["name"], slug=info["slug"], api_key=api_key)
+        entry = ProjectKey(id=info.id, name=info.name, slug=info.slug, api_key=api_key)
         self.keyring.add(entry)
         return entry, None
 

@@ -8,6 +8,9 @@ class StreamSequencer:
         self._current_thinking: str = ""
         self._current_synthesis: str = ""
         self._thinking_counter: int = 1
+        # The model call a tool step belongs to: calls of one round go back to
+        # the model as one assistant message (history_to_ollama_messages)
+        self._round: int = 0
         self.telemetry: Optional[Any] = None  # telemetry of the current turn
 
     def set_telemetry(self, telemetry: Any):
@@ -42,6 +45,7 @@ class StreamSequencer:
 
         if phase_completed and str(phase_type) in ("PhaseType.AGENT_REASONING", "PhaseType.TOOL_SELECTION"):
             self._flush_thinking()
+            self._round += 1
 
         elif str(phase_type) == "PhaseType.TOOL_EXECUTION":
             self._flush_thinking()
@@ -64,6 +68,7 @@ class StreamSequencer:
                     "result": tool_result,
                     "duration": tool_duration,
                     "is_error": is_error,
+                    "round": self._round,
                 })
 
         return self.get_active_steps()

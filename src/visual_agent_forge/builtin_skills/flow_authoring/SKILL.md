@@ -1,0 +1,355 @@
+---
+name: flow_authoring
+description: >-
+  How to write a Visual Agent Forge flow file (flows/<name>.md): inputs,
+  steps (agent, tool, script, hitl review, condition, decision, loop,
+  sub-flow), templates, the result and triggers, and the output format the
+  Flows editor takes over. Load it when the user asks you to create or
+  change a flow, or to turn work they did in the chat into one.
+version: "1.0.0"
+tags: [flows, authoring]
+tools: [check_flow_draft]
+---
+# Writing a VAF flow
+
+A flow is a file `flows/<name>.md`: YAML frontmatter with the steps, then
+Markdown documentation and inline Python scripts. It fixes the order of the
+work; agents think inside their steps; people review where you put a
+`hitl` step. The full reference is the page `concepts/flows.md` of the
+skill `vaf_help` (load it with `load_skill_resource` when you need a
+detail this page does not have).
+
+## Design first
+
+1. Find the fixed parts: what is the same every time (the order, the
+   tools, the checks) belongs in steps; what changes belongs in `inputs`.
+2. Use a model only where judgment is needed. Fetching, sending, moving,
+   rendering are **tool steps** (no model, no tokens); arithmetic and
+   reshaping are **script steps** or Jinja filters.
+3. Put a **review step** (`hitl`) before anything that leaves the computer
+   or cannot be undone (sending mail, deleting, posting), and give the tool
+   step after it `approve: true`.
+4. Keep it short: 3-7 top-level steps. Small steps with one job each are
+   easier for local models and easier to restart.
+
+## Divide and conquer (map-reduce)
+
+A local model works well on one piece at a time and badly on everything
+at once: what does not fit its context (the `context` of each agent in the
+building blocks) is cut off without an error. So, for many items or much
+data (a table, a mailbox, a long document):
+
+1. **Prepare** without a model: a tool step reads, a script step filters,
+   groups and keeps only the fields the model needs (one record per
+   customer, not the whole table).
+2. **Map:** a `loop` over the prepared list; inside it one agent step per
+   item or group, with a small prompt.
+3. **Reduce:** a script joins the loop's results (a list, a sum, a table);
+   an agent step only when the summary itself needs judgment, and then on
+   the short results, not on the raw data.
+
+**A document in Knowledge** (a report, a book): the person names it as an
+input (its path; no search for it). `knowledge_file_outline` plans the
+reading portions (`windows`, at most `max_chunks` chunks of about 260
+tokens: size it to the reading agent's context, e.g. 18 for 32k, or make it
+an input; small chapters share a window, a long one comes in parts; loop
+over `sections` when every chapter must have its own summary and each
+fits). A loop reads each with `knowledge_fetch_chunks` (text: pass
+`{{ steps.read }}` itself) and summarizes it, a script joins them in order,
+one agent writes the overview from the summaries. The example flow
+`summarize_document` does this: when the building blocks list it, call it
+(`type: flow`) or start from it. A flow that combines several documents
+calls it with `with_parts: false`: each report is then the overview alone,
+and all of them fit the agent that combines them (the example flow
+`synthesize_documents` does this for a folder). Three things it does right:
+
+- The titles go along: the window's `title` (or section's `header`) into
+  the summarizing task, and the script puts each summary under its title,
+  so the overview and the reader know which chapter is which.
+- `on_error: collect` on a long loop: one part that fails is named in the
+  result instead of failing a run of thirty model calls.
+- The summarizing agent keeps to the text (in its prompt: only what the
+  text says, no outside knowledge; names and numbers as written): a model
+  knows famous books and fills in from memory unnoticed.
+
+`knowledge_search` and `knowledge_fetch_context_window` are for finding a
+passage, not for reading a whole chapter.
+
+An agent step gets only what it needs for its judgment: never a whole
+table or mailbox in one prompt. As a rule of thumb its prompt plus answer
+stays below half of its context; tool results count too.
+
+## Frontmatter
+
+```yaml
+---
+name: Answer an email
+description: An agent drafts a reply, you check it, the flow sends it.
+session_history: false             # true: agent steps see the session's chat
+inputs:                            # the start form
+  - name: email
+    type: text                     # text, textarea, number, bool, choice (with options), list
+    label: Which email
+    description: A search like FROM "anna@example.com", or an email ID
+  - name: intent
+    type: textarea
+    label: What should the reply say?
+    default: Thank them and confirm.
+output: route                      # optional: the top-level step whose result is the run's result
+steps:
+  - id: draft                      # agent: an agent runs a task
+    type: agent
+    agent_id: email_manager
+    task_id: draft_reply
+    inputs:                        # the task's input_variables
+      email: "{{ inputs.email }}"
+      intent: "{{ inputs.intent }}"
+  - id: review                     # hitl: the run waits for a person
+    type: hitl
+    message: "Reply to **{{ steps.draft.sender }}**: check it before it is sent."
+    form:
+      - name: body
+        type: textarea
+        default: "{{ steps.draft.body }}"   # the reviewer edits the draft
+      - name: decision
+        type: buttons              # review forms only: one button per option, the click sends
+        options: [send, discard]
+  - id: route                      # condition: then / else branches
+    type: condition
+    condition: "steps.review.decision == 'send'"
+    then:
+      - id: send                   # tool: one tool call, no model
+        type: tool
+        tool: smtp_send_email
+        approve: true              # the review above is the approval
+        inputs:
+          to_addresses: "{{ steps.draft.to }}"
+          subject: "Re: {{ steps.draft.subject }}"
+          body: "{{ steps.review.body }}"
+---
+```
+
+## Step types
+
+| Type | Required fields | Result `{{ steps.<id> }}` |
+|---|---|---|
+| `agent` | `agent_id`, `task_id`, `inputs` for the task's variables | The answer; an object when the task has an `output_schema` |
+| `tool` | `tool`, `inputs` = its arguments; `approve: true` for tools that need approval, always after a review step | The tool's data (e.g. `imap_read_emails` → `{emails: [...]}`) |
+| `script` | `script` = an inline function name, `execution_mode: python`, `inputs` = its arguments | The function's return value |
+| `hitl` | `message` (Markdown); optional `show` (what to review) and `form` (fields like `inputs`) | The answered form fields |
+| `condition` | `condition` (an expression), `then` and/or `else` (steps) | The result of the branch that ran |
+| `decision` | `state`, `questions` (`choice` with `criteria`, `yes_no`, `score`) | One entry per question: `steps.<id>.<question>.choice` / `.yes` / `.level`, with `.confidence` (see "Decisions") |
+| `loop` | `over: "{{ steps.x.items }}"`, `item_var`, `steps` (or `flow_ref`); optional `concurrency`, `on_error: continue` | A list of the iteration results |
+| `flow` | `flow_ref` (another flow's file name), `inputs` | The sub-flow's result |
+
+- Every step has a unique `id` (lower case, underscores).
+- `agent_id` and `task_id` are file names without `.md`, also for files
+  in sub-folders (`tasks/hr/check.md` is `task_id: check`). Use only
+  agents, tasks and flows this project has: `flow_building_blocks` lists
+  them (and the tools with their arguments and data fields); never take a
+  name from an example. An agent step always needs a task; if no task
+  fits, write it (see "Output format"). A new task's or agent's `name` is
+  its id, the word the step names (`name: classify_mails` for
+  `task_id: classify_mails`), not a title.
+- **The agent fits the step.** A step that only reads and writes text
+  (classify, extract, summarize, rewrite) runs best on an agent with **no
+  tools**: faster, and a small model cannot wander off. A step that must
+  look something up gets an agent with just those tools. If the project
+  has no fitting agent, write one: a short file, `max_tool_turns: 0` and
+  no tools for text work, a system prompt of a few lines saying its job
+  (see the agent authoring skill), and `options: {num_ctx: default,
+  think: false}` when it judges one item per loop pass (rate, classify,
+  summarize a part): thinking costs more than the answer, many times over
+  in a loop. Its name says the job
+  (`mail_classifier`); `vaf_default` (about 30 tools) only for steps that
+  need its tools.
+- A task with `output_format: json` and an `output_schema` gives the next
+  steps fields to use (`steps.draft.body`); prefer it whenever a later step
+  reads the answer.
+- Tools: use only the tools `flow_building_blocks` lists, with exactly
+  its argument names; a loop over a tool's list takes the field names of
+  its records from there (`{{ email.email_id }}`, not `email.id`). Not in flows:
+  `load_skill_profile`, `load_skill_resource`, `run_sub_agent`,
+  `start_flow` (use an agent or flow step instead).
+- A decision step sorts into fixed options with probabilities (see
+  "Decisions"); for free text or reasons, an agent step with a JSON task.
+
+## Decisions
+
+A `decision` step answers questions about a `state` (a text or a result)
+with a System One model's probabilities, all questions in one call (it
+needs Ollama v0.35+ and a decision model such as `nimble`). Use it to sort
+into fixed options and to act only when it is sure; it cannot answer
+outside its options and writes no text.
+
+```yaml
+steps:
+  - id: triage
+    type: decision
+    state: "{{ inputs.message }}"
+    questions:
+      team:
+        type: choice
+        instructions: Which team should handle this message?
+        criteria:
+          billing: Payments, invoices and refunds
+          technical: Software errors and outages
+      urgent:
+        type: yes_no
+        instructions: Are customers blocked right now?
+      mood:
+        type: score
+        instructions: How annoyed is the sender?
+        criteria: [calm, annoyed, angry]
+  - id: route
+    type: condition
+    condition: steps.triage.team.confidence >= 0.8
+    then:
+      - id: sure
+        type: hitl
+        message: "Goes to **{{ steps.triage.team.choice }}**."
+    else:
+      - id: unsure
+        type: hitl
+        message: "Not sure ({{ steps.triage.team.probability }}): which team?"
+        form:
+          - name: team
+            type: choice
+            options: [billing, technical]
+            default: "{{ steps.triage.team.choice }}"
+```
+
+- `criteria`: for `choice` a mapping `option: what it means` (2-26), for
+  `score` a list of levels from low to high; `yes_no` has none.
+- The result has one entry per question name, so a reference has the
+  question in it: `steps.triage.team.choice`, `.probability`,
+  `.confidence`, `.probabilities`; `steps.triage.urgent.yes` (true/false)
+  and `.probability` (of yes); `steps.triage.mood.level` (the nearest
+  level), `.score` (zero-based, may be fractional).
+- Route on `confidence` (0 to 1, how concentrated the probabilities are),
+  not on the choice alone, and give the unsure cases to a person (a `hitl`
+  step) or an agent. A `yes_no` with 59 % yes has a confidence near 0.
+  Make the threshold an input when the user wants to tune it
+  (`>= inputs.schwelle | float`).
+- **Sorting first**, for many items: in a loop, a decision per item, then
+  a condition `steps.<decision>.<question>.confidence < threshold` whose
+  `then` runs the agent step; the decision's answer stands for the rest.
+  Suggest measuring it on known cases first (a confident wrong answer is
+  possible).
+
+## Templates
+
+Values in `inputs`, `over`, `condition`, `message`, `show` and form
+`default`s are Jinja:
+
+- `{{ inputs.topic }}`: a flow input · `{{ steps.draft.body }}`: an
+  earlier result · inside a loop: the `item_var` and `loop.index`.
+- A value that is one expression keeps its type: `"{{ steps.mails.emails }}"`
+  is a list. Quote every value that starts with `{{`.
+- Conditions are expressions without braces: `steps.review.decision == 'send'`.
+- Only earlier steps and declared inputs exist; unknown names are errors.
+- Small glue without a script: `{{ x | map(attribute='id') | list }}`,
+  `{{ 'Rechnung' if inputs.lang == 'de' else 'Invoice' }}`.
+
+## Inline scripts
+
+A script step names a function in a ```` ```python ```` block of the
+file's body; its `inputs` are the arguments, the return value is the
+result:
+
+````markdown
+```python
+def total(items):
+    return sum(item["amount"] for item in items)
+```
+````
+
+## Triggers (only when asked)
+
+A flow can start itself; add `triggers:` to the frontmatter only when the
+user wants that, with the inputs each run gets:
+
+```yaml
+triggers:
+  - schedule: "0 7 * * 1"          # cron: Mondays at 7:00
+    inputs: {topic: weekly}
+  - folder: inbox/scans            # a run per new file
+    pattern: "*.pdf"
+  - mail: VAF/Invoices             # a run per mail moved into this folder
+```
+
+Other kinds (`every`, `watch`, `webhook`, `after`, `knowledge`) are on the
+page `concepts/flows.md`; triggers are switched on in the Flows view.
+
+## Output format for the Flows editor
+
+Answer with the **complete** flow file in one fenced block with four
+backticks (the file's own ```` ```python ```` blocks stay inside):
+
+`````markdown
+````markdown
+---
+name: ...
+inputs: [...]
+steps: [...]
+---
+# The flow's name
+
+What it does, step by step, in a few lines.
+````
+`````
+
+If the flow needs a new task, give the task file in a block of its own
+after the flow (see the task authoring skill), and a new agent in a block
+after that (see the agent authoring skill). To change an agent or task
+the flow already uses (an option such as `think: false`, its prompt, its
+fields), give its complete file: under the same name if only this flow
+uses it (it replaces the project's file); if another flow uses it too,
+as a copy named `<name>_v2` (the next number free) that this flow uses,
+so the other flow stays as it is: rather two files than a broken flow,
+the person merges them later. An agent's options are never fields of a
+step. The chat offers each file to
+its editor; nothing is saved until the user clicks Save, and
+the editor's check shows what is still wrong. Explain the flow in two or
+three sentences outside the blocks: what it asks for, where it waits for
+the user, what it changes.
+
+## Check before you answer
+
+Before you give a flow to the user, check it with `check_flow_draft`:
+`flow_text` the complete flow file, `task_text` the new task file your
+answer brings along (it is checked too, and the step's inputs against
+it). Fix every error it reports and check again, at most three times.
+
+**Change only the places an error names** and copy everything else
+unchanged: rewriting the rest from memory breaks what was right (an
+argument `email_ids` that becomes `email_id`). The tool says so when your
+change made it worse.
+
+- a name it does not know: take the one it suggests or one of the names
+  it lists; never invent one;
+- YAML that does not load: a value with `: ` in it needs quotes;
+- a task variable that is not mapped: add it to the step's `inputs`;
+- a step that is not available: refer only to steps before this one in
+  the same or an enclosing block.
+
+Warnings are hints: fix them when the fix is clear. When it reports the
+same problems twice, or problems you cannot fix (a missing agent, a tool
+VAF does not have), stop and answer with the flow, naming those problems
+in your explanation. When the user sends you the check's problems, fix
+them the same way, and give the task file again if there is a new one.
+
+## From a chat to a flow
+
+When the user wants work they just did in the chat as a flow:
+
+1. List the steps that mattered, in order; leave out detours, errors and
+   questions.
+2. Each tool call whose arguments were clear becomes a `tool` step; work
+   that needed judgment (reading, writing, choosing) an `agent` step with
+   a task; each point where the user checked or corrected something a
+   `hitl` step.
+3. Values the user typed (a file, a name, an amount) become `inputs`;
+   values an earlier step produced become `{{ steps.<id>... }}`.
+4. Write the flow, then name the inputs and review points in your
+   explanation so the user can check them.

@@ -31,6 +31,7 @@ $ vaf projects
 
 $ vaf flow list
 example_review                 Research with review  [inputs: topic:text]
+summarize_document             Summarize a document  [inputs: file:text, focus:text, portion:number]
 weekend_trip                   Weekend trip planner  [inputs: home:text, destinations:list, travel_mode:choice]
 
 $ vaf flow check example_review -i topic="heat pumps"
@@ -66,12 +67,23 @@ $ echo $?
 | Command | What it does |
 |---|---|
 | `vaf projects` | Lists the projects; `*` marks the one active in the UI |
+| `vaf examples list` | The example packs with title and description; `*` marks those in the project; see [example packs](../getting-started.md#first-project) |
+| `vaf examples add <pack> …` | Adds packs to the project (with everything their flows and agents use); existing files you changed are kept and listed |
+| `vaf examples update [<pack> …]` | Brings packs up to date (default: the core and every pack in the project): files you did not change are replaced by the template's, changed ones are kept and listed; `--force` replaces them too |
 | `vaf flow list` | Lists the flows of a project with their declared inputs (`name?` = optional) |
 | `vaf flow check <flow>` | Consistency check without LLM calls; with `-i` also checks the inputs |
 | `vaf flow run <flow>` | Starts a run and waits for its end; prints progress and a report |
 | `vaf flow runs [<flow>]` | Recent runs: time, status, flow, session, run id, error |
+| `vaf flow record <run id>` | Writes the [run record](../concepts/flows.md#the-run-record) (what happened, as Markdown) into the run's work folder and prints where; `--print` prints the record instead |
+| `vaf triggers list [<flow>]` | The flows' [triggers](../concepts/flows.md#triggers-flows-that-start-themselves): on/off, schedule, next time, last fire |
+| `vaf triggers on\|off <flow> [<trigger>]` | Switches a trigger on or off (default: the flow's only trigger); a running VAF picks it up within half a minute |
+| `vaf triggers fire <flow> [<trigger>]` | A test fire in this process: the trigger's inputs and session, now (a folder trigger: its oldest new file; a mail trigger: the newest matching mail, left where it is; a watch trigger: one look, the first event, or what the tool returned; a webhook: its `example` as body; after another flow: its newest matching run; knowledge: the most recently indexed document); waits for the run like `flow run` (same exit codes; 4 when its previous run is still going or no new file is there) |
 | `vaf knowledge reindex` | Indexes new and changed files of the project's `knowledge/` folder (or one sub-folder), removes deleted ones; see [knowledge](../concepts/knowledge.md) |
+| `vaf knowledge add <url>` | Loads a web page into `knowledge/web/` (another folder with `--folder`) as Markdown with its headings and indexes it; Wikipedia articles with their tables and infobox. The same page again replaces its file; see [knowledge](../concepts/knowledge.md) |
+| `vaf knowledge eval` | Measures the knowledge search with the questions of the project's `knowledge_eval.yaml`: per question the place of the right chunk in the search, on the meaning side, on the keyword side (and after reranking), then top 1 / top 5 / MRR, compared with the previous run; see [measuring the search](../concepts/knowledge.md#measuring-the-search). Exit code 1 when the file is missing or invalid or a question failed |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones; `--models` chooses them |
+| `vaf bench [<model> …]` | Measures models as agents on this computer: the same two chat prompts with tool calls for each model, a report like the chat's telemetry; see [measuring models](#measuring-models). Exit code 1 when a model failed |
+| `vaf bench-build <model> …` | Measures models as flow builders: the same requests built with *Build a flow*, each model as `vaf_builder`; unattended, takes hours; see [measuring builders](#measuring-builders). Exit code 1 when a build did not complete |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
 | `vaf tool-calls` | The log of tool calls agents made, oldest of the newest N first: time, ✔ ran / ✘ failed or refused / – not run, tool, approval, arguments, agent, session; results of failed calls below. See [tools](../concepts/tools.md#what-happened-history-and-tool-call-log) |
 
@@ -86,14 +98,31 @@ $ echo $?
 | `--inputs-file FILE` | `flow run`, `flow check` | A JSON object with inputs; `-i` values override it |
 | `--session`, `-s` | `flow run` | Session to run in. Default: a new session per run. Runs in the same session share the chat history (if the flow enables it) and the work folder |
 | `--skip-checks` | `flow run` | Start even if the consistency check reports errors |
-| `--json` | `flow run` | Print only the final run state as JSON (for scripts) |
+| `--json` | `flow run`, `triggers fire` | Print only the final run state as JSON (for scripts) |
 | `--status`, `--limit` | `flow runs` | Filter by status; number of runs (default 20) |
-| `--folder` | `knowledge reindex` | Only this sub-folder of `knowledge/` |
+| `--print` | `flow record` | Print the record (Markdown) instead of the path of its file |
+| `--folder` | `knowledge reindex`, `knowledge add` | Only this sub-folder of `knowledge/`; for `add` the folder the page goes into (default `web`, created if missing) |
 | `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
+| `--init` | `knowledge eval` | Create `knowledge_eval.yaml` with an example question |
+| `--file` | `knowledge eval` | Another questions file instead of the project's `knowledge_eval.yaml`, e.g. the test set in VAF's source (`tests/data/hybride_suche/knowledge_eval.yaml`); its runs are compared only with runs of the same file |
+| `--rerank` | `knowledge eval` | Also measure reranking by the chat model (a call of `VAF_RERANK_MODEL` per question) |
+| `--rerank-decision` | `knowledge eval` | Also measure reranking by System One (`VAF_DECISION_MODEL`, a call per question); with `--rerank` both on the same candidates |
+| `--keyword-weights` | `knowledge eval` | Also measure the hybrid search with other keyword weights (the meaning side counts 1), e.g. `0.75,0.5,0.25`: one column `kw 0.5` per weight, on the same search, no reindexing; the weight in use is `VAF_KNOWLEDGE_KEYWORD_WEIGHT` |
+| `--reranker` | `knowledge eval` | Also measure reranking by a dedicated reranking model (`VAF_RERANKER_MODEL`); every reranking column also reports its seconds per question |
+| `--rerank-candidates` | `knowledge eval` | How many hits the rerankings read (default `VAF_RERANK_CANDIDATES`, 10) |
+| `--rrf-k` | `knowledge eval` | Also measure the hybrid search with other k of the rank fusion, e.g. `10,20,30` (a column `k 10` each; with `--keyword-weights` every combination, `k 10 kw 0.5`); in use: `VAF_KNOWLEDGE_RRF_K` |
+| `--json`, `--no-save` | `knowledge eval` | The results as JSON; do not keep this run for the next comparison |
 | `--session`, `-s`, `--job` | `tool-calls` | Only the calls of this session (with its sub-sessions) or job |
 | `--limit`, `--results`, `--json` | `tool-calls` | Newest N calls (default 50); also show results of successful calls; as JSON |
 | `--yes`, `-y` | `setup` | Pull without asking (scripts, provisioning) |
 | `--with-vision` | `setup` | Also pull `VAF_DEFAULT_VISION_MODEL` when it differs from the default model (then it is optional) |
+| `--with-decisions` | `setup` | Also pull `VAF_DECISION_MODEL`, the model of [decision steps](../concepts/flows.md#decisions-decision) (optional, several GB) |
+| `--agent A,A` | `bench` | The project template's agents to run each model as, e.g. `vaf_slim,vaf_default,vaf_max` (default `vaf_default`) |
+| `--thinking-history`, `--no-thinking-history` | `bench` | `include_thinking_history` for the agents: keep the thinking of earlier turns (models that want it, e.g. qwen3) or leave it out (default, gemma4's guidelines). The *Model calls* lines show the effect on the cache: prompt 2's first call |
+| `--warm` | `bench` | Do not unload a model before its first prompt (no cold start) |
+| `--num-ctx N`, `--option KEY=VALUE` | `bench` | Ollama options for all models and agents, over the agent's own (`num_ctx`, e.g. `think=false`, `draft_num_predict=4`; repeatable) |
+| `--note TEXT` | `bench` | Written into the report, e.g. your hardware: `"Ryzen AI Max 385, 64 GB, Vulkan"` |
+| `--json`, `--no-save` | `bench` | The results as JSON; do not keep the report in `~/VisualAgentForge/bench/` |
 | `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |
 
 ### Setting up models
@@ -122,8 +151,116 @@ pulled once; a different vision model is optional (`--with-vision`). Cloud model
 are never pulled. Without a terminal, `vaf setup` only reports unless you
 pass `--yes`. Exit code 0 when all required models are there.
 
+`vaf setup` also shows the Ollama version and what decision steps need:
+their model (`VAF_DECISION_MODEL`, optional: marked `·` until it is pulled
+with `--with-decisions`) and a warning when the server is older than
+v0.35. Only `vaf setup` mentions them; the first start and the UI's banner
+do not ask for an optional model of many gigabytes.
+
 The same check runs when `visual-agent-forge` starts (it asks in the
 terminal, or prints a hint), and the UI shows a banner with *Pull* buttons.
+
+### Measuring models
+
+Which model, which options? `vaf bench` answers it for your computer
+rather than ours:
+
+```console
+$ vaf bench gemma4:12b gemma4:26b --note "Ryzen AI Max 385, 64 GB, Vulkan"
+$ vaf bench gemma4:12b --agent vaf_slim,vaf_default,vaf_max
+```
+
+Each model runs the same two prompts as a chat would, as the project
+template's `vaf_default` (or the [default agents](../concepts/agents.md#three-default-agents)
+named with `--agent`: every model as every agent), with its tools, skills
+and options, in a temporary copy of the template, through the job worker
+and the agent loop. Nothing of your projects is touched. Weather data
+comes from a stand-in tool (`bench_weather_forecast`: made-up hourly
+forecasts, the same on every computer, no network), which the agent gets
+instead of the `open_meteo_weather` skill, so the model is measured and
+not a weather service.
+
+1. The model is unloaded, then asked for the forecast of Hamburg and
+   Munich: a cold start, as after a reboot or switching models.
+2. In the same session: Berlin and Cologne, and which of the four cities
+   is warmest tomorrow. The model is loaded and Ollama has the start of
+   the context cached, as for a follow-up question in a chat.
+
+Then the model is unloaded again, so the next one starts with free memory
+(`--warm` skips both).
+
+The report has a row per prompt, with the numbers of the telemetry under a
+chat answer: load, prefill and generation (seconds, tokens, tokens per
+second), tools, total, context used. *Cities* says whether the model looked
+up the prompt's cities (and which other tools it called); *Warmest*
+whether the last line of its answer names the right city (known from the
+stand-in's numbers). Below the table, what Ollama says about each model
+(`ollama show`: size, quantization, capabilities) and its memory while
+loaded (`ollama ps`). For a model with a draft head (MTP) Ollama may report
+less memory than it uses (the report says so when the number is below
+what the weights take); check with your system's tools (`nvidia-smi`,
+`amdgpu_top`, Activity Monitor) if it matters.
+
+Last, every model call of each prompt: the prompt's tokens as Ollama
+reported them, the prefill seconds, the tokens generated. Ollama may
+report a call's whole prompt even when it took most of it from its cache,
+so the *Prefill* column's tokens can add up to more than the context; the
+seconds tell whether the cache served the call (a call that only added a
+tool result to the last one should take a fraction of a second).
+
+**Notes** under it say what the numbers mean when a model differs: a
+first prompt smaller than the agent's system prompt and tools make (its
+chat template leaves the tools out: it cannot call them, whatever `ollama
+show` says), and calls that read their whole prompt again although it had
+only grown (no cache: every tool round, or every new message of the
+session, costs a full prefill), and a model
+that called no tool although it had them (the start of its answer, and
+whether it wrote the call as text). What we
+measured so far, with what it shows: [model benchmarks](model_benchmarks.md).
+
+The report is saved as Markdown and JSON in `~/VisualAgentForge/bench/`;
+the Markdown is ready to paste into an issue. Cloud models (`…-cloud`) run
+too (only their total time is known). Measure with the options you will
+use, e.g. `--option think=false` for a thinking model in a chat. The
+agents run with `VAF_DEFAULT_CONTEXT`; `--num-ctx` sets another size for
+all, but below what the agent needs Ollama shortens the prompt and the
+numbers mean little: the report's *Context* column shows how full it got.
+(Measured: a weather agent with four tools and one skill, two cities: 13.7k
+of 16k; `vaf_max` with every tool: about 33k.)
+
+### Measuring builders
+
+`vaf bench` measures a model as an agent; *Build a flow* asks more of it:
+a whole flow file from a request, then corrections of what the check
+finds. `vaf bench-build` builds the same requests with each model as
+`vaf_builder`, one after the other, in a copy of the project template
+(your project is not touched):
+
+```console
+$ vaf bench-build qwen3.8:27b qwen3.6:35b gemma4:26b gpt-oss:20b --note "Ryzen AI Max 385, 64 GB, Vulkan"
+$ vaf bench-build gemma4:26b --task reminders --reviewer gemma4:26b
+```
+
+The requests (`--task`, default all): `sources` (*Collect sources*:
+search, read, rate, a review, `knowledge_add`; its trial searches the
+web; the project copy has no example *Collect sources*, so nothing is
+copied) and `reminders` (payment reminders from a CSV the bench puts into
+the work folder: a script, a review, one draft per customer). Each build
+gets the request's example inputs, so a draft without errors gets a
+trial. `--reviewer MODEL` adds a design review by that model to every
+build; `--option` and `--num-ctx` set the builder's Ollama options.
+Between models the last one is unloaded.
+
+The report has a row per build: status, minutes, the errors each check
+found (`3 → 1 → 0`: the draft, then each correction), the last check,
+whether the trial ran, the number of steps (and with a reviewer, its
+concerns); below it each round's seconds, tokens and fullest context.
+It is saved with every built flow and the run record of every build in
+`~/VisualAgentForge/bench/<time>_build/`: whether a flow is good is for
+you to read there. The bench does not run the flows it built (they wait
+for your reviews). Several models take hours (a dense 27B model about
+10 to 20 minutes per build): start it in the evening; the progress lines
+on stderr carry the time.
 
 ### Inputs
 
@@ -154,7 +291,7 @@ every `{{ inputs.x }}` the steps use is given.
 | 1 | Run failed or was cancelled |
 | 2 | Not started: unknown project or flow, invalid inputs, check errors |
 | 3 | The run waits at a review step: answer it in the UI (Flows › Run), the run then continues there |
-| 4 | The same flow is already running in the same session (see locks) |
+| 4 | The same flow is already running in the same session (see locks); `triggers fire`: the trigger's previous run is still going |
 
 ### Approvals
 
@@ -175,6 +312,11 @@ left behind by a crashed run is taken over automatically. Runs without
 `--session` get a new session each time and never block each other.
 
 ## Scheduling
+
+While VAF runs, a flow can schedule itself with
+[triggers](../concepts/flows.md#triggers-flows-that-start-themselves)
+(switched on in the Flows view or with `vaf triggers on`). cron, systemd or
+the Windows Task Scheduler with `vaf flow run` work without VAF running:
 
 ### cron (Linux, macOS)
 

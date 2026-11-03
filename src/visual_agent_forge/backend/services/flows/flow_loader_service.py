@@ -19,7 +19,23 @@ from typing import Any
 import yaml
 from yaml.error import YAMLError
 
+from visual_agent_forge.backend.core import definition_paths
+from visual_agent_forge.backend.core.frontmatter import frontmatter_parts, yaml_hint
 from visual_agent_forge.backend.core.logger import logger
+from visual_agent_forge.config import PACKAGE_DIR
+
+# Flows that ship with VAF (Build a flow), as built-in agents and tasks do:
+# every project has them and they improve with updates; a project file of
+# the same id is a project copy that replaces one
+BUILTIN_FLOWS_DIR = PACKAGE_DIR / "builtin_flows"
+
+
+def builtin_flow_files() -> dict[str, Path]:
+    return definition_paths.files_by_id(BUILTIN_FLOWS_DIR, (".flow",))
+
+
+def is_builtin_flow(flow_id: str) -> bool:
+    return flow_id in builtin_flow_files()
 from visual_agent_forge.schemas.flows import FlowConfig, FlowInfo
 
 
@@ -50,9 +66,10 @@ class FlowLoaderService:
         re.DOTALL | re.IGNORECASE,
     )
 
-    # Matches top-level Python function definitions
+    # Matches top-level Python function definitions: a helper defined inside
+    # another function (indented) is no script of its own
     FUNC_NAME_REGEX = re.compile(
-        r"^\s*def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(",
+        r"^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(",
         re.MULTILINE,
     )
 
@@ -98,18 +115,19 @@ class FlowLoaderService:
             raw_data = yaml.safe_load(text) or {}
             return raw_data, {}, text
 
-        parts = text.split("---", 2)
-        if len(parts) < 3:
-            raise FlowLoaderError(f"Invalid FLOW.md structure in {file_path}")
+        parts = frontmatter_parts(text)
+        if parts is None:
+            raise FlowLoaderError(f"Invalid FLOW.md structure in {file_path}: the frontmatter needs a "
+                                  "line '---' before and after it")
 
         try:
-            frontmatter = yaml.safe_load(parts[1]) or {}
+            frontmatter = yaml.safe_load(parts[0]) or {}
         except YAMLError as e:
             raise FlowLoaderError(
-                f"Invalid YAML frontmatter syntax in {file_path}:\n{e}"
+                f"Invalid YAML frontmatter syntax in {file_path}:\n{e}{yaml_hint(e)}"
             ) from e
 
-        documentation = parts[2].strip()
+        documentation = parts[1].strip()
         inline_scripts: dict[str, str] = {}
 
         # 1. First Pass: Extract explicitly tagged code blocks (e.g. ```python #pdate)
@@ -132,13 +150,22 @@ class FlowLoaderService:
 
         return frontmatter, inline_scripts, documentation
 
-    def load_flow_from_text(self, text: str, flow_ref: str) -> FlowConfig:
+    def load_flow_from_text(self, text: str, flow_ref: str,
+                            leave_out: set[str | tuple[Any, ...]] | None = None) -> FlowConfig:
         """Parses flow file content that is not (yet) saved, e.g. from the
-        editor. Raises pydantic.ValidationError / FlowLoaderError."""
+        editor. Raises pydantic.ValidationError / FlowLoaderError.
+        `leave_out`: keys to drop, top-level ones by name, a step's field by
+        its error location ('steps', 2, 'steps', 0, 'on_error'): the check's
+        second try when only they are invalid."""
         pseudo_path = Path(f"{flow_ref}.md")
         raw_data, inline_scripts, documentation = self._extract_yaml_frontmatter_and_scripts(
             text, pseudo_path
         )
+        for key in leave_out or ():
+            if isinstance(key, tuple):
+                _pop_path(raw_data, key)
+            else:
+                raw_data.pop(key, None)
         if "id" not in raw_data and "flow_id" not in raw_data:
             raw_data["id"] = flow_ref
         raw_data.setdefault("name", raw_data["id"])
@@ -189,24 +216,12 @@ class FlowLoaderService:
     def find_flow_file(self, project_dir: Path, flow_name: str) -> Path:
         """Resolves a flow id/name to its file inside the project's flows dir."""
         flows_dir = project_dir / "flows"
-
-        candidates = [
-            flows_dir / flow_name,
-            flows_dir / f"{flow_name}.flow.md",
-            flows_dir / f"{flow_name}.md",
-        ]
-
-        for candidate in candidates:
-            if candidate.is_file():
-                # Guard against "../" style ids escaping the flows dir
-                if flows_dir.resolve() not in candidate.resolve().parents:
-                    break
-                return candidate
-
-        raise FlowNotFoundError(
-            f"Flow '{flow_name}' not found in '{flows_dir}'. "
-            f"Searched candidates: {[c.name for c in candidates]}"
-        )
+        # By id, in any sub-folder (definition_paths); "../x" finds nothing
+        for folder in (flows_dir, BUILTIN_FLOWS_DIR):
+            found = definition_paths.find(folder, flow_name, (".flow",))
+            if found is not None:
+                return found
+        raise FlowNotFoundError(f"Flow '{flow_name}' not found in '{flows_dir}'.")
 
     def load_flow_by_id(self, flow_id: str, project_dir: Path) -> FlowConfig:
         """Loads a flow configuration by ID/name from the project workspace."""
@@ -224,45 +239,53 @@ class FlowLoaderService:
         return file_path.name.removesuffix(".flow.md").removesuffix(".md")
 
     def list_flow_infos(self, project_dir: Path) -> list[FlowInfo]:
-        """Lists all valid flows of a project with their addressable id.
-        Files that fail to parse are skipped (and logged)."""
+        """Lists all valid flows of a project with their addressable id, the
+        built-in ones it has no copy of too. Files that fail to parse are
+        skipped (and logged)."""
         flows_dir = project_dir / "flows"
-        if not flows_dir.is_dir():
-            return []
-
         infos: list[FlowInfo] = []
-        for file_path in sorted(flows_dir.rglob("*.md")):
+        for file_path in self._flow_files(flows_dir):
             try:
                 config = self.load_flow_from_file(file_path)
             except Exception as exc:
                 logger.warning(f"Skipping invalid flow file '{file_path}': {exc}")
                 continue
-            infos.append(self._info(file_path, config))
+            infos.append(self._info(file_path, config, flows_dir))
         return infos
 
     def get_flow_info(self, flow_ref: str, project_dir: Path) -> FlowInfo:
         file_path = self.find_flow_file(project_dir, flow_ref)
-        return self._info(file_path, self.load_flow_from_file(file_path))
+        return self._info(file_path, self.load_flow_from_file(file_path), project_dir / "flows")
 
-    def _info(self, file_path: Path, config: FlowConfig) -> FlowInfo:
+    @staticmethod
+    def _flow_files(flows_dir: Path) -> list[Path]:
+        """The project's flow files and the built-in ones it has no copy of."""
+        own = definition_paths.files_by_id(flows_dir, (".flow",)) if flows_dir.is_dir() else {}
+        builtin = {k: v for k, v in builtin_flow_files().items() if k not in own}
+        return [path for _, path in sorted({**own, **builtin}.items())]
+
+    def _info(self, file_path: Path, config: FlowConfig, flows_dir: Path) -> FlowInfo:
+        flow_id = self.flow_ref_for(file_path)
+        shipped = file_path.resolve().is_relative_to(BUILTIN_FLOWS_DIR.resolve())
+        builtin = is_builtin_flow(flow_id)
         return FlowInfo(
-            id=self.flow_ref_for(file_path),
+            id=flow_id,
             name=config.name,
-            file_name=file_path.name,
+            # The path below flows/, as the file API takes it (a built-in
+            # flow's: where its project copy goes)
+            file_name=file_path.name if shipped else definition_paths.relative_name(flows_dir, file_path),
             file_path=str(file_path),
             config=config,
+            builtin=builtin,
+            overridden=builtin and not shipped,
         )
 
     def list_flows_in_project(self, project_dir: Path) -> list[FlowConfig]:
         """
         Scans the project's 'flows' directory for all markdown flow definitions.
         """
-        flows_dir = project_dir / "flows"
-        if not flows_dir.exists() or not flows_dir.is_dir():
-            return []
-
         flows: list[FlowConfig] = []
-        for file_path in sorted(flows_dir.rglob("*.md")):
+        for file_path in self._flow_files(project_dir / "flows"):
             try:
                 flows.append(self.load_flow_from_file(file_path))
             except Exception as exc:
@@ -270,3 +293,13 @@ class FlowLoaderService:
                     f"Skipping invalid flow file '{file_path.name}': {exc}"
                 )
         return flows
+
+def _pop_path(data: Any, path: tuple[Any, ...]) -> None:
+    """Removes the value at an error location from parsed YAML, if it is there."""
+    for part in path[:-1]:
+        try:
+            data = data[part]
+        except (KeyError, IndexError, TypeError):
+            return
+    if isinstance(data, dict):
+        data.pop(path[-1], None)

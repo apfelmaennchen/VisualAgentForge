@@ -10,7 +10,9 @@ final answer (parsed JSON or text).
 Threads: the ReAct orchestrator is synchronous (Ollama calls, tools), so a
 job runs it in a worker thread via `asyncio.to_thread()`; the event loop
 stays free for the UI and other jobs. Stream events go back to the loop
-with `asyncio.run_coroutine_threadsafe()`.
+with `loop.call_soon_threadsafe()`. An async tool (`run_sub_agent`)
+runs on the same loop too, so a sub-agent's job streams and stops like any
+other job; the tool's thread waits for it and stops it with its parent.
 
 Cancellation is cooperative: cancelling the job's asyncio task sets a
 `threading.Event`; the thread checks it between two orchestrator steps
@@ -41,9 +43,15 @@ from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import 
 from visual_agent_forge.backend.forge.ollama_agent.stream_sequencer import StreamSequencer
 from visual_agent_forge.backend.core import agent_loader
 from visual_agent_forge.backend.forge.tools import resolve_tools
-from visual_agent_forge.backend.forge.tools.tool_executor import APPROVE_KEY, TOOL_LOG_KEY
+from visual_agent_forge.backend.forge.tools.tool_executor import (
+    APPROVE_KEY,
+    CANCEL_EVENT_KEY,
+    EVENT_LOOP_KEY,
+    TOOL_LOG_KEY,
+)
 from visual_agent_forge.backend.models import AgentJob
 from visual_agent_forge.backend.services.approval_service import ApprovalDecision, approval_registry
+from visual_agent_forge.backend.services.job_slots import QueuedJob, job_slots, waiting_text
 from visual_agent_forge.backend.services.db_services import (
     close_partial_turn,
     complete_turn_history,
@@ -54,7 +62,7 @@ from visual_agent_forge.backend.services.db_services import (
     save_user_prompt_turn,
     start_assistant_message,
 )
-from visual_agent_forge.backend.services import session_history
+from visual_agent_forge.backend.services import session_history, session_notices
 from visual_agent_forge.backend.services.tool_call_log import make_tool_logger
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.job_stream_event import (
@@ -133,6 +141,7 @@ class AgentJobRun:
         self.message_id: int | None = None
         self._saved_count = -1
         self._started = time.monotonic()
+        self.options: dict[str, Any] = {}  # the turn's Ollama options, kept in its telemetry
 
     # --- the thread's body --------------------------------------------------
 
@@ -143,13 +152,16 @@ class AgentJobRun:
             self._record_start()
             self._started = time.monotonic()
             ctx = self.ctx
-            origin = ", ".join(f"{k} {v}" for k, v in (("task", ctx.task_id), ("flow", ctx.flow_id)) if v)
-            logger.info(f"Job '{self.job_id}' started: agent {ctx.agent_id}, session {ctx.session_id}"
-                        + (f", {origin}" if origin else ""))
             turn_index, messages = self._start_turn()
             orchestrator = self._create_orchestrator()
+            self.options = dict(getattr(orchestrator, "options", None) or {})
+            origin = ", ".join(f"{k} {v}" for k, v in (("task", ctx.task_id), ("flow", ctx.flow_id)) if v)
+            # The model by name: the agent file may say another one tomorrow
+            logger.info(f"Job '{self.job_id}' started: agent {ctx.agent_id} ({getattr(orchestrator, 'model', '?')}"
+                        + (f", num_ctx {self.options['num_ctx']}" if "num_ctx" in self.options else "")
+                        + f"), session {ctx.session_id}" + (f", {origin}" if origin else ""))
             stream = orchestrator.run_turn_stream(
-                turn_index=turn_index, messages=messages, return_mode="history_only"
+                turn_index=turn_index, messages=messages
             )
             return_payload, telemetry = self._consume(stream)
             return self._complete(return_payload, telemetry)
@@ -187,6 +199,7 @@ class AgentJobRun:
         user_message: dict[str, Any] = {"role": "user", "content": ctx.prompt}
         if ctx.images:
             user_message["images"] = ctx.images
+        notices: list[str] = []
         if ctx.isolated:
             messages = [user_message]
         else:
@@ -195,6 +208,12 @@ class AgentJobRun:
             if note:
                 # Only in what the model gets; the saved prompt stays the user's
                 user_message["content"] = f"{note}\n\n{ctx.prompt}"
+            # News from outside the turns (a flow the agent started has
+            # stopped): system information before the prompt for the model,
+            # a notice in the turn for the user (and in later turns' history)
+            notices = session_notices.take(self.db, ctx.session_id)
+            if notices:
+                user_message["content"] = f"{session_notices.as_system_info(notices)}\n\n{user_message['content']}"
 
         self.turn_id = save_user_prompt_turn(
             db=self.db, session_id=ctx.session_id, turn_index=turn_index, prompt=ctx.prompt
@@ -204,6 +223,11 @@ class AgentJobRun:
         self.message_id = start_assistant_message(
             self.db, self.turn_id, telemetry={key: value for key, value in ids.items() if value}
         )
+        if notices:
+            for text in notices:
+                self.sequencer.add_step({"type": "notice", "status": "info", "content": text})
+            self._save_steps()
+            self._publish_steps()
         return turn_index, messages
 
     def _history(self) -> list[dict[str, Any]]:
@@ -235,6 +259,10 @@ class AgentJobRun:
             "_agent_id": ctx.agent_id,
             "_job_id": self.job_id,
             "_flow_exec_id": ctx.flow_exec_id,
+            # The loop the flow runs live on (tools run in this worker thread)
+            EVENT_LOOP_KEY: self.loop,
+            # Stops an async tool's work on that loop, e.g. a sub-agent
+            CANCEL_EVENT_KEY: self.cancel_event,
             TOOL_LOG_KEY: make_tool_logger(ctx.project.db_path, {
                 "session_id": ctx.session_id,
                 "job_id": self.job_id,
@@ -279,7 +307,10 @@ class AgentJobRun:
                 # Set here rather than in the orchestrator: the flow run id is
                 # pure tracing metadata the orchestrator does not need to know.
                 telemetry.flow_exec_id = self.ctx.flow_exec_id
+            if hasattr(telemetry, "options"):
+                telemetry.options = self.options
             self.sequencer.set_telemetry(telemetry)
+            self.ctx.telemetry = telemetry
         complete_turn_history(
             db=self.db, turn_id=self.turn_id, final_steps=final_steps, telemetry=telemetry,
             message_id=self.message_id,
@@ -322,7 +353,12 @@ class AgentJobRun:
     # --- history and stream -------------------------------------------------
 
     def _publish(self, event: Any) -> None:
-        asyncio.run_coroutine_threadsafe(broadcaster.publish(self.job_id, event), self.loop)
+        # A stopped job's thread may finish its step after the loop is gone
+        # (a `vaf` run that ended): then nobody listens any more
+        try:
+            self.loop.call_soon_threadsafe(broadcaster.publish_nowait, self.job_id, event)
+        except RuntimeError:
+            pass
 
     def _publish_steps(self) -> None:
         self._publish(StreamUpdateEvent(steps=self.sequencer.get_active_steps()))
@@ -421,9 +457,16 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
     cancel_event = threading.Event()
     run = AgentJobRun(job_ctx, asyncio.get_running_loop(), cancel_event)
     try:
-        return await asyncio.to_thread(run.execute)
+        if job_ctx.nested:
+            # A sub-agent runs in its caller's slot (its caller only waits)
+            return await job_slots.run_in_thread(run.execute)
+        queued = QueuedJob(job_id=job_id, session_id=job_ctx.session_id, agent_id=job_ctx.agent_id,
+                           db_path=str(job_ctx.project.db_path))
+        async with job_slots.slot(queued, on_wait=lambda position, running: _publish_waiting(
+                job_id, position, running)):
+            return await job_slots.run_in_thread(run.execute)
     except asyncio.CancelledError:
-        # to_thread cannot stop the thread: it stops at its next step
+        # The thread cannot be stopped from outside: it stops at its next step
         cancel_event.set()
         logger.warning(f"Cancellation requested for job '{job_id}'.")
         _record_cancelled(job_ctx)
@@ -431,6 +474,13 @@ async def run_agent_worker(job_ctx: JobContext) -> Any:
         raise
     finally:
         RUNNING_TASKS.pop(job_id, None)
+
+
+def _publish_waiting(job_id: str, position: int, running: int) -> None:
+    """The waiting job's stream says why nothing happens yet; its first
+    step replaces the notice."""
+    notice = {"type": "notice", "status": "queued", "content": waiting_text(position, running)}
+    broadcaster.publish_nowait(job_id, StreamUpdateEvent(steps=[notice]))
 
 
 async def run_in_background(job_ctx: JobContext) -> None:

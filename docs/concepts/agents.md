@@ -16,9 +16,63 @@ preload_skills: false
 You sort the user's mails into folders. …
 ```
 
-Files live in `agents/` (directly, not in sub-folders); the file name without `.md` is the agent's
-name. The whole text below the frontmatter is the system prompt.
-`default_agent` is the fallback and cannot be deleted.
+Files live in `agents/`, directly or in sub-folders that keep together what belongs together
+(`agents/arbeitszeugnis/zeugnis_pruefer.md`); the file name without `.md` is the agent's name,
+wherever the file is (see [flows](flows.md#keeping-things-together-sub-folders)). The whole text below the frontmatter is the system prompt.
+`vaf_default` is the fallback and cannot be deleted.
+
+### Three default agents
+
+A general agent costs context: every tool's description and every
+skill's summary is in each call, before the first word of the question.
+New projects get three, from small to large, so the choice is visible:
+
+| Agent | Tools | Skills | Before the first question | For |
+|---|---|---|---|---|
+| `vaf_slim` | 8: web search, read a page, date, calculator, skills, session history, sub-agents | the delegation skills | ≈ 2k tokens | 8–16 GB of GPU memory; the fastest first answer |
+| `vaf_default` | 28: also the knowledge base, memory, PDFs and tables (reading), places and routes, API requests, flows | weather and delegation skills | ≈ 6k tokens | the everyday choice |
+| `vaf_max` | all | all | ≈ 11k tokens | 64 GB of (shared) memory and more |
+
+**One context size for all agents:** every agent VAF ships has `num_ctx:
+default`, which is `VAF_DEFAULT_CONTEXT` (32768), as `model: default` is
+`VAF_DEFAULT_MODEL`. Ollama reloads a model whose `num_ctx` changes: with
+different sizes, every hand-over between agents of the same model (Rufus
+to `email_manager` and back) cost a reload, seconds each way. On a small
+GPU set `VAF_DEFAULT_CONTEXT=16384` for all of them (measured on the Ryzen
+test machine, 2026-10-05: a sub-agent's *Load* went from seconds to 0.01 s).
+A number in an agent file is still possible, for an agent that really
+needs another size and whose reload you accept. To keep two sizes loaded
+at once, make a second Ollama model for the large one (a Modelfile `FROM
+gemma4:12b` with `PARAMETER num_ctx 65536`, `ollama create gemma4-64k -f
+…`) and give that agent this model: Ollama loads both side by side (each
+takes its own memory; `OLLAMA_MAX_LOADED_MODELS` limits how many).
+
+**What an agent costs before the first question:** the inspector shows
+it above the form: system prompt, skills' summaries and tools'
+descriptions, in tokens and as a share of `num_ctx`. While you edit, an
+estimate from text length; *Measure* lets the agent's model count it
+(three short calls with one output token; it loads the model): each chat
+template renders tools its own way (for `vaf_default` with gemma4: 5,660
+measured, 6,774 estimated). The tool picker shows each tool's estimate
+(≈ tok). All of it is prefilled again in every new chat and fills the
+context before any tool result: fewer tools, faster first answers. What
+the turn adds (tool results, thinking) usually costs more: the telemetry
+under an answer shows the whole. Its context bar is the fullest single
+model call of the turn: every tool round is a new call that sends the
+whole conversation again, so the prefill tokens under it count the same
+prompt once per round (a question with three tool calls: four calls),
+while the context holds it once.
+
+What the smaller two lack, they hand to the specialized agents through
+the `delegate_*` skills (mail, documents, images, knowledge base, long
+histories), each of which runs in its own context. `vaf_slim` leaves
+out `num_gpu: 99`: on a small GPU Ollama then puts what does not fit on
+the CPU. `vaf bench --agent vaf_slim,vaf_default,vaf_max`
+measures the three with your models ([measuring models](../reference/cli.md#measuring-models)).
+Projects created before 2026-10-05 keep their `vaf_default` with every
+tool (it is `vaf_max`); `vaf examples update` adds the two others
+(and lists `vaf_default` as changed, kept), and set `num_ctx: default` in
+your agents to spare the reloads.
 
 **Tool rounds (`max_tool_turns`, default 10):** how many times in one
 answer the agent may call tools (one round can hold several calls). If
@@ -28,6 +82,22 @@ agent that only answers. A call repeated right after itself (same tool,
 same arguments) is not run again; the agent is told to use the result it
 already has, and after two such rounds it has to answer. Loops of small
 models end this way instead of using up the whole budget.
+
+What the model is told in these cases, word for word (nothing else is
+added to what it sees; the system prompt is the agent's):
+
+- After the last round, before the answer without tools: *[SYSTEM
+  ANNOUNCEMENT: No more tool calls are possible in this answer; the tool
+  budget is used up. Do not plan or announce further tool calls. Answer the
+  user's request now, using only the results above. If something is still
+  missing, say what it is and that the user can ask again to continue.]*
+- As the result of a repeated call: *Not run again: this is the same call
+  of \<tool\> with the same arguments as just before; its result is
+  above. Use it, change the arguments, or give your answer.*
+- For a task with a JSON answer after the tool loop: the request quoted in
+  [tasks](tasks.md#walkthrough-the-tasks-view).
+
+The announcements are not kept in the session history.
 
 **Session history:** in the chat (and in flow steps with
 `session_history`), the agent gets the last `VAF_HISTORY_TURNS` turns of
@@ -39,18 +109,98 @@ agent is told so, and with the tools `session_history_search` and
 itself: "what did we decide about the Miller offer?" works after 50 turns
 as well.
 
-**Rufus**, an example agent of new projects, is made for conversation. He
+**Thinking in the history:** `include_thinking_history: false` (the
+default; gemma4's guidelines: earlier thinking stays out) leaves the
+thinking of earlier turns out of what the model gets; within a turn the
+model keeps it between its tool rounds. Models that want to see it (qwen3)
+get it with `include_thinking_history: true`; then the history is also
+what the model saw during the turn, and Ollama reuses its cache across
+turns (measured with qwen3.8:27b, 2026-10-05: the follow-up's first call
+4 s instead of 27 s). The price: the thinking stays in the context, which
+fills faster (24k instead of 18k after two weather questions). The history gives each turn
+back as the model saw it (a round's tool calls in one message), so Ollama
+can take it from its cache.
+
+**Ollama options** (`options:` in the frontmatter) go to Ollama as they
+are; VAF adds none. An option the file leaves out is Ollama's own default:
+without `num_ctx` that is the server's context size (`OLLAMA_CONTEXT_LENGTH`,
+often 4k), too small for an agent with tools. Every agent VAF ships, and
+every new agent file, names its `num_ctx`; the telemetry says "Ollama's
+default" when an agent sets none. (Until 2026-10-05 VAF added `num_ctx:
+16384` and `num_thread: 1` unseen; agents of your own without `num_ctx`
+now get Ollama's default: add `num_ctx: 16384` to keep what they had.)
+
+**Which model answered:** the telemetry under an answer names the model in
+its header and lists the Ollama options the turn ran with (`num_ctx`,
+`think`, …); the log's line *Job … started* names model and context size
+too. An agent file changed later (another model for a test) does not
+change what an older turn shows. Turns from before 2026-10-05 show the
+model, not yet the options.
+
+**Rufus**, built into VAF (see below), is made for conversation. He
 gets to know you: asks for your name early and, over time, about your
-work, interests and how you like answers, and keeps that in memory, so he
-knows you in the next conversation too (ask him what he knows about you,
-or to forget something). He has his own conversation: picking him in the
-Workbench opens the session `rufus`, one ongoing conversation instead of
-a new one each time (the short history and the session history tools
+work, interests and how you like answers, and keeps that in memory, one
+fact per key (`family_son_bruno_age`), so he knows you in the next
+conversation too (ask him what he knows about you,
+or to forget something). He has his own entry at the top of the sidebar: a
+calm chat with only him (his file in the inspector beside it, where the
+documents he shows open too), always in his session `rufus`, one ongoing
+conversation instead of a new one each time (picking him in the Workbench
+opens the same session) (the short history and the session history tools
 keep it light, however long it gets). Any agent can have that:
-`session: <name>` in its file, or *Own session* in the inspector. The
-*Agents* view keeps its own test session per agent (`agent-rufus`); the
-conversation is in the Workbench. You can also type `rufus` into the
-Workbench's *Session Context* field.
+`session: <name>` in its file (typed into the text; the form has no field
+for it). The
+*Agents* view keeps its own test session per agent (`agent-rufus`), and
+every message there starts it afresh (history cleared, attached files
+stay), so a test always starts from the same point; conversations over
+several turns belong in the Workbench.
+
+### Built-in agents
+
+`rufus`, `vaf_builder` (the assistant that writes agents, tasks,
+skills and flows) and `vaf_flow_reviewer` (answers the design checklist of
+*Build a flow* when you ask for a design review) ship with VAF, like the built-in skills: every project has them,
+and they improve with every update. The inspector marks them *built-in*.
+Saving one there (e.g. with another model) writes a **project copy**
+(`agents/rufus.md`) that replaces the built-in agent in this project; the
+inspector marks it *project copy*, and ↺ *Reset to built-in* deletes the
+copy. Projects from before this had their own `agents/rufus.md` and
+`agents/vaf_builder.md`: those count as project copies; reset them to get
+the current versions. The flow *Build a flow* and its tasks are built in
+the same way (see [Flows](flows.md)).
+
+Rufus can also start the project's flows for you (after your approval)
+and hears back when they stop; see [flows from the chat](tools.md#flows-from-the-chat).
+
+### Delegation: no sub-agent without a skill
+
+An agent hands work to another one with `run_sub_agent`, but only to agents
+one of its skills names (`agents: [email_manager]` in the skill's
+frontmatter). The skill says when to delegate, what to put into the task
+and what comes back; the system prompt stays short (only the skill's name
+and description are in it until it is loaded). The sub-agent works in a sub-session of
+the caller's (`<session>/sub_…`): in the dashboard's *Sessions* it is
+listed under its session with the agent and the task it got, and opens in
+the Workbench, so what it did (its tool calls, its answer, its telemetry)
+can be checked later. Searching there for an agent's name
+(`email_manager`) finds the sessions that delegated to it. Asked for another agent,
+`run_sub_agent` refuses and names the agents the caller's skills cover, so
+invented agent names go nowhere.
+
+A sub-agent does not remember earlier requests: each `run_sub_agent` call
+starts afresh. What a next step needs must come back in the result and go
+into the next task. `delegate_email` shows it: `email_manager` returns each
+mail with its ID and folder, and a next step ("delete these") names the
+mails by ID and folder, not by subject; `email_manager` then acts on those
+IDs without searching again.
+
+The template brings one delegation skill per agent worth handing work to:
+`delegate_email` (email_manager), `delegate_documents` (document_designer),
+`delegate_images` (vaf_image_analyzer), `delegate_history` (vaf_session_summarizer),
+`delegate_knowledge` (vaf_knowledge_analyzer) and `delegate_general`
+(vaf_default, for one part of a bigger job). Rufus lists them all; those
+a project lacks are left out. For your own agent: write a skill like these
+and add it to the delegating agent's skills.
 
 Rufus is livelier on `gemma4:26b`: `ollama pull gemma4:26b`, then set
 `model: gemma4:26b` in his file (or pick it in the inspector). He starts on
@@ -59,12 +209,17 @@ drier. His prompt gives him a personality: warm, curious, a light touch of
 humour, his own view.
 
 **Thinking:** `think` under `options` sets how much a thinking model
-reasons before answering: `false` (off), `true`, or for gemma4 also
-`"low"` (Rufus: a little, no long deliberation; with more, models planned
-simple tool calls in circles). Models that only know on/off (e.g. qwen3)
-take `true`/`false`. His system prompt also tells him when to search
+reasons before answering: `false` (off) or `true` (Rufus), or a level
+for models that have them. Which ones a model knows, `ollama show <model>`
+lists under *Capabilities › thinking › levels* (qwen3.8:27b: `false`,
+`low`, `medium`, `xhigh`, default `medium`); `false, true` there means
+on/off only, and a level then means *on* (qwen3.6:35b). gpt-oss (`low`, `medium`, `high`, default `medium`, no `false`) cannot switch thinking off:
+`false` changes nothing there (measured: 9 minutes for *Synthesize
+documents* with `false`, 3:43 with `"low"`). qwen3.6:35b (`false, true`)
+with `"low"` thought at full length: *Synthesize documents* was stopped after 17
+minutes (4:01 with `false`). His system prompt also tells him when to search
 the session history and when to read a turn in full. For "summarize our
-conversation" he calls the sub-agent `session_summarizer`, which reads
+conversation" he calls the sub-agent `vaf_session_summarizer`, which reads
 the turns in its own context (a sub-agent reads its caller's session
 history) and returns only the summary. Copy both files into an existing
 project's `agents/` to use them there.
@@ -106,9 +261,12 @@ preloading: see [skills](skills.md).
 
 ## Under the hood
 
-- Loading: `backend/core/agent_loader.py`, `backend/schemas/agents.py`
-  (`AgentConfig`); building the system prompt with the skill list or the
-  preloaded skills: `backend/forge/ollama_agent/agent_factory.py`,
+- Loading: `backend/core/agent_loader.py` (project file first, then
+  `builtin_agents/`), `backend/schemas/agent_files.py` (`AgentConfig`; the
+  API answers with `AgentInfo` and `AgentFile` from `schemas/agents.py`,
+  `GET /api/v1/agents/{id}/file` for the inspector); building the system
+  prompt with the skill list, the preloaded skills and the agents to
+  delegate to: `backend/forge/ollama_agent/agent_factory.py`,
   `system_prompt_builder.py`.
 - UI: `frontend/components/agents_ui.py` (the view: the Workbench chat with
   `fixed=True`), `agent_inspector.py`; finding agent, task and skill files

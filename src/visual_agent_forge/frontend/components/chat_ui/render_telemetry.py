@@ -1,25 +1,30 @@
 from typing import Optional, Dict, Any
 from nicegui import ui
 
+
+def context_tokens(phases: list) -> int:
+    """How full the context got: the fullest single model call (its prompt
+    and answer). Every tool round is a new call that sends the whole
+    conversation again, so a sum over the calls counts the same prompt
+    once per round: "what is today's date?" (two calls) showed 29 % where
+    the context held 15 %, a question with four calls 82 % for about 30 %."""
+    return max(
+        ((_get_val(p, "prompt_tokens", 0) or 0) + (_get_val(p, "eval_tokens", 0) or 0) for p in phases),
+        default=0,
+    )
+
+
 def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
     if not turn_telemetry:
         return
 
     phases = _get_val(turn_telemetry, "phases", []) or []
 
-    # Calculate Context Tokens
-    ctx_used = _get_val(turn_telemetry, "context_tokens", 0)
-    if ctx_used == 0 and phases:
-        ctx_used = sum(
-            (_get_val(p, "prompt_tokens", 0) or 0) + (_get_val(p, "eval_tokens", 0) or 0)
-            for p in phases
-        )
+    ctx_used = context_tokens(phases)
+    model_calls = sum(1 for p in phases if (_get_val(p, "prompt_tokens", 0) or 0) > 0)
 
-    ctx_limit = (
-        _get_val(turn_telemetry, "num_ctx")
-        or _get_val(turn_telemetry, "context_limit")
-        or 8192
-    )
+    # 0 or missing: the agent sets no num_ctx, Ollama's default applies (unknown here)
+    ctx_limit = _get_val(turn_telemetry, "num_ctx") or _get_val(turn_telemetry, "context_limit") or 0
 
     ctx_pct = (ctx_used / ctx_limit) if ctx_limit else 0.0
     ctx_pct_display = ctx_pct * 100
@@ -80,23 +85,38 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
     elif ctx_pct > 0.65:
         bar_color = "warning"
 
+    model = _get_val(turn_telemetry, "model")
+    options = _get_val(turn_telemetry, "options") or {}
     with ui.expansion(
-        text="Telemetry & Performance",
+        # The model in the header: which one answered stays visible after the agent file changed
+        text=f"Telemetry & Performance · {model}" if model else "Telemetry & Performance",
         icon="speed"
     ).props('header-class="w-full text-slate-800 font-semibold"').classes(
         "w-full bg-slate-100 border border-slate-300 rounded-xl my-1"
     ):
         with ui.column().classes("w-full p-3 gap-2 text-sm text-slate-700"):
+            if model:
+                with ui.row().classes("w-full items-baseline gap-2 text-sm"):
+                    ui.label(f"🤖 Model: {model}").classes("font-bold")
+                    if options:
+                        ui.label(options_text(options)).classes("text-slate-500 text-xs")
+                ui.separator()
             with ui.column().classes("w-full gap-1"):
                 with ui.row().classes("w-full justify-between items-center text-sm"):
                     ui.label("🧠 Context Window").classes("font-bold")
-                    ui.label(f"{ctx_pct_display:.1f}% ({ctx_used:,} / {ctx_limit:,} Tokens)").classes(
-                        "text-slate-500 text-sm"
-                    )
+                    ui.label(
+                        f"{ctx_pct_display:.1f}% ({ctx_used:,} / {ctx_limit:,} Tokens)" if ctx_limit
+                        else f"{ctx_used:,} Tokens (no num_ctx: Ollama's default)"
+                    ).classes("text-slate-500 text-sm")
 
                 ui.linear_progress(value=min(1.0, ctx_pct), show_value=False, color=bar_color).props(
                     "instant-feedback stripe animated"
                 ).classes("h-2 rounded w-full")
+                if model_calls > 1:
+                    ui.label(
+                        f"The fullest of {model_calls} model calls: each tool round sends the whole "
+                        f"conversation again (prefill below counts them all)."
+                    ).classes("text-xs text-slate-500")
 
             ui.separator()
 
@@ -117,6 +137,12 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
                     "The model reported no load/prefill/generation timings (cloud model); "
                     "'Model' is the wall-clock time of its calls, including the network."
                 ).classes("text-xs text-slate-500")
+
+
+def options_text(options: Dict[str, Any]) -> str:
+    """The turn's Ollama options in one line: num_ctx 16000 · think false."""
+    return " · ".join(f"{key} {str(value).lower() if isinstance(value, bool) else value}"
+                      for key, value in options.items())
 
 
 def _get_val(obj: Any, key: str, default: Any = None) -> Any:

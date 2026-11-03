@@ -7,7 +7,7 @@ import sys
 import pytest
 from pydantic import ValidationError
 
-from visual_agent_forge.backend.schemas.project import CreateProjectRequest
+from visual_agent_forge.schemas.projects import CreateProjectRequest, CreateProjectResponse, ProjectInfo
 from visual_agent_forge.frontend.project_workspace import (
     ProjectKey,
     ProjectKeyring,
@@ -26,13 +26,15 @@ class FakeProjects:
         if self.key not in VALID:
             return None, "Failed to resolve project (401): invalid key"
         pid, name, slug = VALID[self.key]
-        return {"id": pid, "name": name, "slug": slug}, None
+        folders = {f: f"/p/{slug}/{f}" for f in ProjectInfo.model_fields if f not in ("id", "name", "slug")}
+        return ProjectInfo(id=pid, name=name, slug=slug, **folders), None
 
-    async def create(self, name, slug):
+    async def create(self, name, slug, examples=None):
         self.log.append(("create", name, slug, self.key))
         if slug == "taken":
             return None, "Could not create the project (400): exists"
-        return {"project_id": f"proj_{slug}_x", "name": name, "slug": slug, "api_key": f"vaf_live_{slug}"}, None
+        return CreateProjectResponse(project_id=f"proj_{slug}_x", name=name, slug=slug, path=f"/p/{slug}",
+                                     api_key=f"vaf_live_{slug}", message="keep it"), None
 
 
 class FakeClient:
@@ -135,11 +137,11 @@ def test_first_start_without_keys_has_no_project(tmp_path, monkeypatch):
 def test_resolve_response_never_contains_env_values(tmp_path):
     from flow_helpers import make_project
 
-    from visual_agent_forge.backend.schemas.project import ResolvedProjectResponse
+    from visual_agent_forge.backend.core.project_loader import project_info
 
     project = make_project(tmp_path)
     project.env_vars["SMTP_PASSWORD"] = "secret"
-    body = ResolvedProjectResponse.model_validate(project.model_dump()).model_dump_json()
+    body = project_info(project).model_dump_json()
     assert "secret" not in body and "env_vars" not in body and project.slug in body
 
 

@@ -7,7 +7,8 @@ contracts, price lists, manuals, your own notes.**
 ```text
 knowledge/
 ├── contracts/2026/miller.pdf
-├── pricing/price-list.docx
+├── pricing/price-list.xlsx
+├── sales/pitch-2026.pptx
 └── notes/meeting-2026-09.md
 ```
 
@@ -19,7 +20,14 @@ knowledge/
 - Documents agents should **look things up in** without you pasting them
   into the chat: a hundred contracts, a manual, last year's proposals.
 - For a single file in one conversation, attach it in the chat instead
-  (📎); the agent reads it directly.
+  (📎); the agent reads it directly. To keep it, click the book icon on
+  the attached file: a copy goes into `knowledge/` and is indexed in the
+  background (the file browser does the same for any work file). Search
+  finds it once it is indexed; the chat that attached it does not wait.
+- Or ask Rufus: "take this page into Knowledge" (a URL, a PDF link, a
+  file you attached). His tool `knowledge_add` does what the globe and
+  book icons do, after you approve the call; a flow can use it too (with
+  `approve: true` and a review step before it).
 
 The knowledge folder is part of the project, so it is versioned with git
 like everything else (large binaries may belong into `.gitignore`).
@@ -31,13 +39,32 @@ like everything else (large binaries may belong into `.gitignore`).
    on; each folder shows its number of files and how many still need
    indexing. The icons in the selector: 🗑 deletes the selected folder with
    everything in it, ➕ creates a sub-folder, the upload icon adds files, the
+   globe icon adds a web page, the
    index icon (magnifier) updates the index of the folder. ↻ right of the
    selector only reloads the view.
 2. **Upload** (upload icon in the folder selector) adds files to the selected folder (a file with the same name
    is replaced) and updates the index afterwards. You can also copy files
-   into the project's `knowledge/` folder directly. Indexed are **.md,
-   .txt, .pdf, .docx and .odt**; PDFs without a text layer (scans) are read
-   with OCR. Old Word files (.doc) are not: save them as .docx. Sub-folders help to search narrowly.
+   into the project's `knowledge/` folder directly. Indexed are **PDF
+   (.pdf), texts (.docx, .odt), presentations (.pptx, .odp), spreadsheets
+   (.xlsx, .xls, .ods, .csv), web pages (.html, .htm), e-books (.epub),
+   Markdown and text (.md, .txt)**, Microsoft Office and OpenDocument alike; PDFs without a text layer (scans) are read with
+   OCR. Old Word and PowerPoint files (.doc, .ppt) are not: save them as
+   .docx or .pptx. Sub-folders help to search narrowly.
+   **A web page** (globe icon in the folder selector, or
+   `vaf knowledge add <url>`): VAF loads it and keeps it as a Markdown file
+   with its headings, so every chunk knows its section ("Apollo 11 ›
+   Erster Ausstieg"), then indexes it. From the top level it goes into
+   `knowledge/web/`, otherwise into the selected folder; the same page
+   again replaces its file. **Wikipedia** articles come from Wikipedia's
+   API with their tables and the infobox (where an article's key data
+   stand), without footnotes, the references list, navigation boxes,
+   images and link URLs; the file names the source and the license (CC
+   BY-SA 4.0). **Other pages**: their main text without menus and footers,
+   with headings and tables, as `scrape_website` reads pages. Only public
+   addresses are loaded (as for the web tools), and a page built only by
+   JavaScript has no text to keep. Better than pages saved with a reader
+   service, which may lose the headings: such a page is cut by length
+   alone.
 3. The *Files* list shows every file of the selected folder with its
    status; 🗑 on a row deletes the file and takes it out of the index at
    once:
@@ -46,7 +73,7 @@ like everything else (large binaries may belong into `.gitignore`).
    |---|---|
    | indexed | In the index, unchanged since |
    | queued | A rebuild is running and has not reached the file yet |
-   | changed | The file changed after it was indexed |
+   | changed | The file changed after it was indexed, or VAF now cuts files differently (another chunk setting, a new cleanup rule) |
    | not indexed | New, not in the index yet |
    | failed | Indexing failed (the error is shown); retried on the next update |
    | not supported | Another file type; ignored |
@@ -55,8 +82,9 @@ like everything else (large binaries may belong into `.gitignore`).
 4. **Update index** (magnifier icon in the folder selector) indexes new and changed files of the folder and removes
    deleted ones from the index; unchanged files are skipped. A bar shows
    the progress; you can leave the page meanwhile. **Rebuild** (construction icon left of the folder selector) indexes
-   every file of `knowledge/` again, whichever folder is selected — needed after changing the embeddings model or the
-   chunk size.
+   every file of `knowledge/` again, whichever folder is selected — needed after changing the embeddings model.
+   A changed chunk setting or cleanup needs no rebuild: every file records how it was cut, so files cut otherwise
+   show as *changed* and the next update indexes them again.
 5. Click a file: the inspector column shows its **chunks**, the pieces the
    search returns, with their heading path and approximate size.
 6. **Search** runs the same search the agents' tool runs, in the selected
@@ -64,9 +92,58 @@ like everything else (large binaries may belong into `.gitignore`).
    *meaning* (embeddings) and by *keywords* (full text). A hit found only by
    keywords, or only by meaning, tells you what to change — a better
    question, a narrower folder, or a document with clearer headings.
+   **Rerank** (experimental) reorders the best 10 candidates (`VAF_RERANK_CANDIDATES`); each hit
+   then shows its score and its place before ("was #7"), and the line
+   above the hits how long it took. Two ways to choose from:
+   - *Rerank: model*: the chat model (`VAF_RERANK_MODEL`, else the default
+     model) scores each candidate 0–10 (of a long chunk it reads the part
+     with most of the question's words).
+   - *Rerank: decision*: System One, the model of
+     [decision steps](flows.md#decisions-decision) (`VAF_DECISION_MODEL`),
+     answers "does this passage answer the question?" per candidate in one
+     call; the score is the probability of yes (9.4 = 94 %).
+   - *Rerank: reranker*: a dedicated reranking model (`VAF_RERANKER_MODEL`,
+     e.g. a Qwen3-Reranker GGUF pulled into Ollama) answers yes or no per
+     candidate; the score is the probability of its "yes" (Ollama's token
+     log-probabilities). It writes one token per candidate instead of a
+     JSON with all scores, and the calls run side by side, so it should be
+     far faster than *Rerank: model*; `vaf knowledge eval --reranker`
+     shows quality and seconds side by side. Measured on the Raumfahrt set
+     (10 candidates): Qwen3-Reranker 0.6B 44/68 on place 1 in 1.2 s, 4B
+     48/68 in 3.0 s, both 65/68 in the top 5 (search alone 36/68 and
+     58/68; gemma4:26b with *Rerank: model* 53/68 at up to 8 s).
+     `VAF_RERANK_CANDIDATES` (10)
+     sets how many hits any reranking reads.
+
+   Compare the same question both ways and without; `vaf knowledge eval
+   --rerank --rerank-decision` measures both on your questions.
+   The agents' `knowledge_search` reranks too when `VAF_KNOWLEDGE_RERANK`
+   says so (`model` or `decision`; default `off`), which also presets the
+   view's choice. It costs a model call per search (seconds; an agent may
+   search several times per answer) and put the most answers on place 1 in
+   the test sets (Raumfahrt 53/68 instead of 36/68, 66/68 in the top 5). If the reranking
+   model fails, the agent still gets the search's order.
+
+   Measured so far (2026-10-03, German Wikipedia articles, `nimble`):
+   *Rerank: decision* was clearly slower than *Rerank: model* and put the
+   same hits first; without reranking the right chunk was at place 2-3 in
+   almost no time. Reranking by System One stays an experiment.
+
+A flow can start for every document once it is indexed (summarize it,
+sort it into a register): a [knowledge trigger](flows.md#triggers-flows-that-start-themselves).
 
 From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
 [the CLI](../reference/cli.md).
+
+**Sources in the chat.** Under an answer that drew on the knowledge base,
+*Sources* shows one chip per file (the tooltip names the sections). A
+click opens the file's chunks in the inspector, the one the agent read
+marked. Counted is what the agent read (the text around a hit, a range of
+chunks); if it only searched, the files its search found. A sub-agent's
+reading counts too: `run_sub_agent` ends its answer with the knowledge
+the sub-agent used, so when Rufus hands a question to
+`vaf_knowledge_analyzer`, the sources appear under Rufus's answer (and he can
+name them).
 
 ## How it works
 
@@ -74,14 +151,47 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
   [pymupdf4llm](https://github.com/pymupdf/pymupdf4llm): headings are
   recognized by their font size (so a book's chunks carry their chapter,
   e.g. "Chapter 3 › Dictionaries") and ruled tables become Markdown tables.
-  Scans without a text layer are read with local OCR. Word files become
-  Markdown with [markitdown](https://github.com/microsoft/markitdown),
-  headings included; Markdown and text files are used as they are.
+  Scans without a text layer are read with local OCR. Word, PowerPoint,
+  Excel, CSV, web pages and e-books become Markdown with
+  [markitdown](https://github.com/microsoft/markitdown): Word headings stay
+  headings; a slide becomes its title as heading, its text and its speaker
+  notes, its number in the heading ("Roadmap (slide 3)"); every sheet of a workbook a heading with its
+  table (so its chunks carry the sheet name); a web page its text without
+  scripts; an e-book its chapters. OpenDocument files (LibreOffice) are
+  read the same way with odfpy: text with its headings, lists and tables,
+  every spreadsheet sheet a heading with its table (empty rows and columns
+  left out), every slide its title with the slide number, its text and
+  notes. Markdown and text files are read as they are.
+  Large data tables (thousands of rows) are better read with the
+  spreadsheet tools, which count and filter exactly.
+- **Cleaning:** what the search should not see goes before chunking. Links
+  become their text, with or without a title, and images their
+  description (a Wikipedia article printed to PDF was 29 % link URLs, the
+  same article saved as Markdown about half), footnote marks like [25] and underline or strike markup go. In
+  PDFs, running headers and footers (a line at the top or bottom of at
+  least half the pages: date, URL, "page 3/10") go, and a line that is only
+  bold text becomes a heading, so articles whose headings are bold keep
+  their sections. Markdown files are cleaned like the converted
+  formats (links, images, footnote marks); text files stay as they are.
+  The files themselves never change: the index holds the cleaned text, so
+  a URL in your notes is not found by the knowledge search; an agent reads
+  the file for it.
+  After an update of VAF that changes the cleanup, the next index update
+  takes the documents indexed before again.
 - **Chunking:** a Markdown-aware chunker splits it at headings, tables and
-  paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (400,
-  never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 500) and keeps the
+  paragraphs into pieces of about `VAF_DEFAULT_CHUNK_TOKENS` tokens (260,
+  never more than `VAF_DEFAULT_CHUNK_MAX_TOKENS`, 320; smaller chunks keep
+  one topic per vector, so a fact is also found by meaning) and keeps the
   heading path of each piece ("Contract › Payment"). A table too large
-  for one chunk is split into pieces that each repeat its header row.
+  for one chunk is split into pieces that each repeat its header row;
+  another block too large for one chunk (a long quote, a long list) is cut
+  into pieces that fill chunks with the text before and after it.
+  Chunks do not overlap: `VAF_DEFAULT_CHUNK_OVERLAP_TOKENS` (default 0)
+  lets a chunk that ends only because it is full hand its last sentences
+  to the next, but on the Wikipedia test set (no headings) 80 tokens made
+  23 % more chunks and the search worse (26 → 23 of 28 in the top 5): the
+  repeated sentences crowd out the answer. Headings help more: add web
+  pages with the globe icon, which keeps them.
   Sizes are estimated from the text length (about 4 characters per
   token), not counted with a tokenizer: that would be a download from
   Hugging Face, and indexing needs no network, only Ollama. The chunks
@@ -100,31 +210,182 @@ From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
   index records which model built it, with its vector size: vectors of
   two models cannot be compared. After changing the model, **Rebuild**
   once; until then an update or a search says so instead of mixing them.
+- **Languages:** indexing notes each file's language with
+  [py3langid](https://github.com/adbar/py3langid) (97 languages, a small
+  model shipped with VAF, milliseconds per file); a file with too little
+  text to tell (a table of numbers) gets none. The meaning side of the
+  search works across languages (the embeddings model is multilingual),
+  the keyword side only finds words that are in the text. So a hit names
+  its document's language, and with documents in several languages
+  `knowledge_search` and `knowledge_list_structure` say which; agents
+  then put the question in each of them into `alternatives` (e.g. query
+  "EVA duration", alternatives "Dauer Außeneinsatz"). All phrasings are
+  searched and their hits combined by rank (up to four per call). Files
+  indexed before get their language with the next **Rebuild**.
 - **Searching** combines two rankings with Reciprocal Rank Fusion: the
   nearest vectors to the question (meaning) and a full-text search for its
   significant words (keywords, BM25). A folder (`sub_path`) narrows both
-  before ranking.
-- Agents use `knowledge_list_structure` (folders), `knowledge_search`,
-  `knowledge_fetch_chunk` and `knowledge_fetch_context_window` (the chunks
-  around a hit), see the [tool reference](../reference/tools.md).
+  before ranking. Fusion counts ranks, not scores, so full-text hits below
+  a fifth of the best hit's BM25 score are left out: chunks of a novel that
+  merely share "wurden" and "Erde" with the question would otherwise push
+  out the one chunk that contains the rare word asked for ("Bodenproben").
+  A place counts 1/(5 + place) and the keyword side half
+  (`VAF_KNOWLEDGE_RRF_K`, `VAF_KNOWLEDGE_KEYWORD_WEIGHT`), measured on the
+  test sets; see *Weighting the two sides* below.
+- **The keyword side** searches substrings (trigrams) of the question's
+  words of three or more letters, so a word also finds the **compounds**
+  ending in it: "Proben" finds "Bodenproben", "Gestein" "Mondgestein",
+  "probe" "Proben". Shorter words ("kg", "11") are left to the meaning
+  side. A word index (whole words and word beginnings) came before: it
+  missed compounds, and "apollo*" matched every chunk of the Apollo
+  document and crowded out the answer.
+- **The meaning side** embeds the question with the instruction the
+  embeddings model was trained with for search queries (Qwen3-Embedding:
+  "Instruct: … Query: …"; also mxbai-embed-large and
+  snowflake-arctic-embed); documents are embedded as they are.
+- Agents use five tools, each for one purpose: `knowledge_list_structure`
+  (folders), `knowledge_search` (where is something), `knowledge_fetch_context_window`
+  (the text around a hit; 0/0 for the chunk alone), `knowledge_file_outline`
+  (a file's sections with their chunk ranges, and reading portions,
+  `windows`, of at most `max_chunks` chunks, default 50) and `knowledge_fetch_chunks` (a section or window in
+  one call),
+  see the [tool reference](../reference/tools.md). The example flow
+  *Summarize a document* reads a file part by part with them, without a
+  model deciding what to read; *Synthesize documents* runs it for every
+  document of a folder and writes a dossier on one question.
+  *Collect sources* fills such a folder from the web: search, read, rate,
+  your choice, `knowledge_add`.
 
 Settings: [configuration](../reference/configuration.md#app-settings).
+
+## Measuring the search
+
+What the defaults reach on the two test sets that come with VAF's source
+(`tests/data/`), measured with `qwen3-embedding:4b`, chunks of about 260
+tokens and `gemma4:26b` for reranking:
+
+| Test set | Hybrid search, top 5 | Top 1 | Meaning side alone, top 1 | With reranking, top 1 |
+|---|---|---|---|---|
+| *Hybride Suche*: 4 short German documents, 8 questions, half made for the keyword side (codes, passwords) | 8 / 8 | 6 / 8 | 7 / 8 | 8 / 8 |
+| *Raumfahrt*: 7 Wikipedia articles (German, English) loaded with their headings, 68 questions, many in other words or the other language | 58 / 68 | 36 / 68 | 38 / 68 | 53 / 68, 66 in the top 5 |
+
+What was learned on the way, and kept: smaller chunks (one topic per
+vector) and indexes without URLs helped; overlapping chunks made it worse
+and are off. Headings help the meaning side and the reranking most. The
+fusion counts a side's first place much more than a chunk both sides find
+lower down (k 5, keywords at half weight). The meaning side alone has a
+little more on the Raumfahrt set, but misses the codes and numbers the
+keyword side finds (the Hybride Suche set).
+
+Trying one question by hand tells little: a change that helps it can hurt
+ten others. `vaf knowledge eval` asks a list of questions whose answer you
+know and counts where the right chunk lands, so chunk size, embeddings
+model or reranking are compared on numbers.
+
+1. `vaf knowledge eval --init` creates `knowledge_eval.yaml` in the
+   project folder. Put your questions in it:
+
+   ```yaml
+   questions:
+     - question: Wie viele Kilo Proben brachte Apollo 11 mit?
+       expect: 21,6 kg Gestein      # a few words of the answer, as in the text
+       file: Apollo 11 - Wikipedia.pdf   # optional
+       alternatives: [Apollo 11 Gestein Menge]   # optional, as an agent adds them
+     - question: Wie hießen die drei Besatzungsmitglieder?
+       expect: [Armstrong, Aldrin, Collins]   # several pieces, maybe in several chunks
+   ```
+
+   The right chunk is the one containing `expect` (case, spaces, line
+   breaks and Markdown markup do not matter: in a web page saved as
+   Markdown, `5 kg Hydrazin` finds `5 kg [Hydrazin](https://…)`). Write it as the document does, not as an answer would:
+   "2 Stunden und 31 Minuten", not "2 Stunden 31 Minuten". An answer made
+   of several passages is a list; each piece is looked for on its own, and
+   the question's place is how far down one reads to have them all. Keep it to a few words, so that a rebuild with another
+   chunk size does not cut it in two. 20–30 real questions over several
+   documents tell more than many easy ones; the interesting ones use other
+   words than the text ("Kilo Proben" for "kg Gestein").
+2. `vaf knowledge eval` (with `--rerank` / `--rerank-decision` also the
+   reranking by the chat model / by System One, a model call per question) prints per question:
+
+   ```
+        search  meaning keywords  question
+             2       14        6  Wie viele Kilo Proben brachte Apollo 11 mit?
+   ```
+
+   - **search:** the place in the hybrid search as the Knowledge view and
+     the agents run it (– = not among the first 20);
+   - **meaning / keywords:** the place on each side alone, so you see
+     which side finds it;
+   - **rerank:** the place after reranking.
+
+   Then top 1, top 5 and MRR (the mean of 1/place, 1.0 = always first) per
+   column. A question whose `expect` is in no chunk is flagged and not
+   counted, with the closest passage of the documents and its file (found
+   by the answer's words and the question's), so you can copy their
+   wording (or the document was converted badly).
+
+   This measures **finding** the passages, what an agent can only build
+   on. Whether a model then answers right from them, especially from
+   several chunks, is a second question (an answer evaluation, not built
+   yet).
+   A questions file elsewhere works too: `--file path/to/questions.yaml`,
+   e.g. the test sets in VAF's source (`tests/data/hybride_suche/`: four
+   short documents; `tests/data/raumfahrt/`: seven Wikipedia articles, 68 questions,
+   German, English and cross-lingual questions; each with a README):
+   copy its documents into the project's `knowledge/` and index them, then
+   `vaf knowledge eval --file tests/data/hybride_suche/knowledge_eval.yaml`.
+3. Each run is kept in `.forge/evals/knowledge/` with what it ran with
+   (embeddings model, number and size of chunks, chunk setting). The next
+   run is compared with it: the change of top 5, top 1 and MRR, what in
+   the setup changed, and every question that moved.
+
+So: run it, change one thing (e.g. `VAF_DEFAULT_CHUNK_TOKENS`, then
+**Update index** or `vaf knowledge reindex`), run it again. The setup line
+names the setting the index was made with; if it is not the current one,
+the eval says so (the index was not updated yet).
+
+**Weighting the two sides.** A place counts 1/(k + place), k = 5
+(`VAF_KNOWLEDGE_RRF_K`), and the keyword side counts half
+(`VAF_KNOWLEDGE_KEYWORD_WEIGHT` = 0.5): a side's clear first wins over a
+chunk both sides find lower down, and keywords still decide where the
+meaning side is unsure (codes, names, numbers). Measured on both test
+sets: Raumfahrt 36/68 on place 1 instead of 33/68 with the classic k 60
+and even weights (MRR 0.68 instead of 0.63), Hybride Suche 6/8 instead of
+5/8 (MRR 0.85 instead of 0.72); the questions made for the keyword side
+stayed first. With k 60 places count nearly alike (place 1 gives 1/61,
+place 3 1/63), so even a weight of 0.25 changed little.
+
+Your documents may differ: `--rrf-k 5,10,60 --keyword-weights 1,0.5`
+fuses the same search again for every combination (one column each, `k 10
+kw 0.5`), without reindexing, and the setup line names what is in use.
+Keep some weight on the keyword side: it is what finds codes, names and
+numbers the meaning side misses.
 
 ## Under the hood
 
 - Code: `backend/services/knowledge/` — `ingestor.py` (convert, chunk,
   embed; skips unchanged files, removes deleted ones), `markdown_chunker.py`,
   `embeddings.py`, `knowledge_service.py` (hybrid search), `knowledge_status.py` (file status,
-  indexing runs with progress, upload, delete, folders). API:
-  `/api/v1/knowledge/status`, `/index`, `/chunks`, `/search`, `/files`
-  (upload, delete), `/folders` (create, delete); deleting waits for a
-  running indexing run (409); contracts in `schemas/knowledge.py`; view:
+  indexing runs with progress, upload, delete, folders). API, JSON only:
+  `/api/v1/knowledge/status`, `/index`, `/chunks`, `/search`, `/web` (a web
+  page into knowledge/, `web_import.py`)
+  (`schemas/knowledge.py`). Files and folders are in the file API with the
+  rest of the file system (`schemas/files.py`): `POST /api/v1/files/knowledge`
+  (upload, `sub_path` = folder), `GET`/`DELETE /api/v1/files/knowledge/<path>`,
+  `POST`/`DELETE /api/v1/files/folders/knowledge`; they go through the
+  knowledge service, so a deleted file or folder leaves the index, and
+  nothing changes while an indexing run is on (409). View:
   `frontend/components/knowledge_ui.py`.
 - Storage, in the project database (`.forge/db/forge.db`): `chunks`, the
-  full-text table `chunks_fts`, the vector table `vec_chunks` (sqlite-vec,
+  full-text table `chunks_tri` (substrings, trigrams; created and filled
+  from `chunks` when an older database is opened, which also drops the
+  old word table `chunks_fts`), the vector table `vec_chunks` (sqlite-vec,
   int8) and `knowledge_files` (per file: size and modification time at
   indexing, number of chunks, error) to find changed files.
 - An indexing run belongs to the process that started it; the view shows
   runs of the UI process (a `vaf knowledge reindex` in a terminal prints its
   own progress).
-- Tests: `tests/test_knowledge_index.py`, `tests/test_tool_knowledge_memory_skills.py`.
+- Evaluation: `knowledge_eval.py` (questions file in
+  `backend/schemas/knowledge_eval.py`, command in `cli.py`).
+- Tests: `tests/test_knowledge_index.py`, `tests/test_tool_knowledge_memory_skills.py`,
+  `tests/test_knowledge_eval.py`.

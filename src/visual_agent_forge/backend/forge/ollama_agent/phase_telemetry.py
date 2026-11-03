@@ -101,6 +101,11 @@ class AgentTurnTelemetry(BaseModel):
     model: str | None = Field(
         default=None, description="Name of the LLM model used"
     )
+    options: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Ollama options the turn ran with (num_ctx, think, ...): an agent file edited "
+        "later no longer tells which model and options an older turn used",
+    )
 
     # Runtime Execution Details
     turn_index: int
@@ -125,7 +130,7 @@ class AgentTurnTelemetry(BaseModel):
     @computed_field
     @property
     def current_context_tokens(self) -> int:
-        """Echter Füllstand des Kontextfensters im aktuellsten/letzten LLM-Call."""
+        """How full the context is in the newest model call (prompt and answer)."""
         if not self.phases:
             return 0
         for p in reversed(self.phases):

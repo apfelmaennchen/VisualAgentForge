@@ -1,16 +1,16 @@
 # Tool reference
 
-**All 39 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 53 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
-- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`ocr_image_file`](#ocr_image_file)
-- **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_chunk`](#knowledge_fetch_chunk), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window)
+- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
+- **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
-- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent)
+- **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent), [`list_flows`](#list_flows), [`start_flow`](#start_flow), [`get_flow_run`](#get_flow_run), [`check_flow_draft`](#check_flow_draft), [`flow_building_blocks`](#flow_building_blocks)
 
 ## Mail
 
@@ -18,7 +18,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 
 DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another folder), newest first: ID, date, sender, subject, attachment hint. With include_body=true it also returns the text of each email (shortened). Reading does not mark emails as seen.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}; body only with include_body · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -31,7 +31,7 @@ DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another 
 
 Adds or removes an IMAP flag (\Seen, \Answered, \Flagged, \Draft, \Deleted) on emails (a list of IDs, up to 50). Setting \Deleted needs a person's approval.
 
-**Approval:** when it sets the \Deleted flag · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Approval:** when it sets the \Deleted flag · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** text: which emails were flagged and which were not found
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -44,7 +44,7 @@ Adds or removes an IMAP flag (\Seen, \Answered, \Flagged, \Draft, \Deleted) on e
 
 Moves emails (a list of IDs, up to 50) from a source folder to a target folder in one go.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** text: which emails were moved and which were not found
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -56,7 +56,7 @@ Moves emails (a list of IDs, up to 50) from a source folder to a target folder i
 
 Creates a new mail folder on the IMAP server.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** text: created, or that it already exists
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -66,18 +66,18 @@ Creates a new mail folder on the IMAP server.
 
 Deletes emails (a list of IDs, up to 50): moves them to the trash folder if the server has one, otherwise marks them as deleted. A person approves each call (one approval for the whole list).
 
-**Approval:** always · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Approval:** always · **Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** text: which emails were deleted and which were not found
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `email_ids` | list of text or text | yes |  | One or more email IDs as returned by imap_read_emails, e.g. ["4711", "4712"] |
-| `folder` | text |  | `INBOX` | Folder of the email |
+| `folder` | text |  | `INBOX` | Folder the emails are in now (not the trash: they are moved there) |
 
 ### `imap_list_folders`
 
 Lists the mail folders on the IMAP server. Only needed for folders other than INBOX or when another tool reports that a folder does not exist.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {folders: [{name, special}]}, special e.g. 'Trash' or '' · **Read-only:** usable in watch triggers
 
 No parameters.
 
@@ -85,7 +85,7 @@ No parameters.
 
 Saves the attachments of one email into the session's work folder and returns their file names for other tools (e.g. analyze_pdf_file). Existing files are not overwritten.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL`
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {files: [file names for other tools], paths: [workbench/... paths], skipped: [...]}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -96,7 +96,7 @@ Saves the attachments of one email into the session's work folder and returns th
 
 Sends an email to one or more recipients, as plain text or HTML, optionally with attachments (file names from the session's work folder or the knowledge folder). A person approves every email before it is sent.
 
-**Approval:** always · **Settings:** `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_SENDER_EMAIL`, `SMTP_SERVER`, `SMTP_USER`, `SMTP_USE_SSL`, `SMTP_USE_TLS`
+**Approval:** always · **Settings:** `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_SENDER_EMAIL`, `SMTP_SERVER`, `SMTP_USER`, `SMTP_USE_SSL`, `SMTP_USE_TLS` · **Data in flows:** text: a confirmation (to whom, which subject)
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -113,11 +113,13 @@ Sends an email to one or more recipients, as plain text or HTML, optionally with
 
 Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call).
 
+**Data in flows:** {rows: [{'_row': n, column: value, ...}], total_rows, file, note}; all rows or those of 'rows', at most 100 (more is an error: read in ranges), empty cells "" · **Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name or path of the table |
 | `columns` | list of text or text |  |  | Columns to show, e.g. ['Name', 'Email'] or 'Name, Email' |
-| `rows` | list of integer or integer or text |  |  | Rows to show (0-based), e.g. '0-20' or [5, 10] |
+| `rows` | list of integer or integer or text |  |  | Row numbers to show (0-based), e.g. '0-20' or [5, 10]; not a count: without it you get all rows (up to 100) |
 | `delimiter` | text |  |  | CSV delimiter (',', ';', '\t', '\|'); detected if omitted |
 | `encoding` | text |  |  | Text encoding, e.g. 'utf-8' or 'latin-1'; detected if omitted |
 | `sheet` | text or integer |  |  | Workbook sheet name or 0-based index; default the first sheet |
@@ -125,6 +127,8 @@ Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder.
 ### `add_tabular_column`
 
 Adds a column to a table file, optionally with a value for all rows and at a position (0 = first). Shared files are changed as a copy in the session folder.
+
+**Data in flows:** text: what changed, with the first rows
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -140,6 +144,8 @@ Adds a column to a table file, optionally with a value for all rows and at a pos
 
 Appends rows to a table file. 'rows' is a list of dicts mapping column names to values, e.g. [{'Name': 'Alice', 'Email': 'alice@example.com'}]. Unknown column names are reported, not added.
 
+**Data in flows:** text: how many rows were added, with the last rows
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name or path of the table |
@@ -151,6 +157,8 @@ Appends rows to a table file. 'rows' is a list of dicts mapping column names to 
 ### `compare_tabular_files`
 
 Finds matching records in two table files by a key column, exactly or fuzzy (similar spelling). Optionally saves all matches as a new file in the session folder.
+
+**Data in flows:** text: the rows only in one file and the differences
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -166,6 +174,8 @@ Finds matching records in two table files by a key column, exactly or fuzzy (sim
 
 Changes one cell of a table file (row number from analyze_tabular_file, column name or index). Shared files are changed as a copy in the session folder.
 
+**Data in flows:** text: the old and new value, with the rows around it
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name or path of the table |
@@ -179,6 +189,8 @@ Changes one cell of a table file (row number from analyze_tabular_file, column n
 ### `search_tabular_file_rows`
 
 Returns the rows of a table file whose column matches a value: 'exact' (ignoring case), 'contains' or 'fuzzy' (similar spelling).
+
+**Data in flows:** {rows: [{'_row': n, column: value, ...}], matches}; at most 100 matches (more is an error: narrow the search) · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -195,6 +207,8 @@ Returns the rows of a table file whose column matches a value: 'exact' (ignoring
 
 Changes several cells of a table file in one call. 'updates' is a list of flat dicts with 'row_index' plus column: value pairs, e.g. [{'row_index': 0, 'Status': 'Active', 'Score': 90}, {'row_index': 2, 'Status': 'Pending'}].
 
+**Data in flows:** text: how many cells changed, with the changed rows
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name or path of the table |
@@ -209,7 +223,7 @@ Changes several cells of a table file in one call. 'updates' is a list of flat d
 
 Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into the session's work folder and returns the local file name for other tools. Maximum size 15 MB; existing files are not overwritten.
 
-**Settings:** `ALLOW_PRIVATE_HOSTS`
+**Settings:** `ALLOW_PRIVATE_HOSTS` · **Data in flows:** {files: [file name], paths: [workbench/... path], size (bytes), content_type}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -220,14 +234,106 @@ Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into th
 
 Reads a PDF file from the session's work folder or the knowledge folder. Without 'pages' it returns an overview (page count, title, author) and the first pages; with 'pages' it returns those pages (max. 10 per call). Pages come as Markdown: headings as #, tables as Markdown tables.
 
+**Data in flows:** text: the PDF's text, page by page · **Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name (e.g. 'offer.pdf') or path relative to the work or knowledge folder. |
 | `pages` | list of integer or integer or text |  |  | Pages to read, e.g. [8, 9] or '8-10'. |
 
+### `render_typst`
+
+Renders a document with Typst into the session's work folder: PDF, SVG or PNG (the extension of output_name decides). Either template + data (a template of the skill typst_documents filled from JSON: invoice, cv, letter, chart, ...) or source (Typst markup). Images or data files the document uses go into files.
+
+**Data in flows:** {files: [file names, one per page for SVG/PNG], paths: [workbench/... paths]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `output_name` | text | yes |  | File name of the result, e.g. 'invoice-2026-017.pdf' (.pdf, .svg or .png) |
+| `template` | text |  |  | Template name from the skill typst_documents, e.g. 'invoice', or a .typ file of the work folder |
+| `data` | object |  |  | The template's data as a JSON object (see the template's example in the skill) |
+| `source` | text |  |  | Typst markup of the whole document, instead of a template |
+| `files` | list of text |  |  | Files from the work or knowledge folder the document uses, e.g. ['logo.png']; used by their plain names |
+
+### `apply_text_edits`
+
+Builds changes into a text word for word: replaces each 'old' passage with its 'new' one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end; a passage an edit replaced: after its new wording). Whitespace, line breaks, quotation marks and commas between words do not need to match exactly. Returns the changed text and lists what was not found; the rest of the text stays as it was.
+
+**Data in flows:** {text, applied, not_found: [{kind: edit|insertion, find, new}]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `text` | text | yes |  | The text to change |
+| `edits` | list of object |  |  | Replacements, e.g. [{'old': 'exact passage of the text', 'new': 'its replacement'}] |
+| `insertions` | list of object |  |  | New passages, e.g. [{'after': 'passage of the text', 'text': 'new sentence'}] |
+
+### `compare_texts`
+
+Compares two versions of a text: the sentences that changed (before and after), the word counts, whether 'after' is longer than max_words, and which passages of 'keep' were in 'before' but are no longer in 'after' word for word, each with the most similar stretch of 'after', how alike it is (0-1) and whether only word endings changed (e.g. the tense). 'after' may be a model's answer: a short lead-in line ending in ':' and code fences are removed first.
+
+**Data in flows:** {text (after, cleaned), words_before, words_after, over_limit, changed: [{before, after}], missing: [passages of keep], missing_details: [{passage, closest, similarity (0-1), only_endings (still there if word endings may differ, e.g. another tense)}]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `before` | text | yes |  | The earlier version |
+| `after` | text | yes |  | The new version |
+| `keep` | list of text |  |  | Passages that must stay word for word (whitespace and quotation marks aside) |
+| `max_words` | integer |  |  | Highest word count allowed for 'after' |
+
+### `split_text`
+
+Splits a text into numbered parts: paragraphs (blank lines), lines or sentences. 'auto' takes paragraphs, or lines when the text has fewer than three paragraphs (text from a PDF). A flow can then work on the parts one by one and put them together with merge_texts.
+
+**Data in flows:** {parts: [{nr, text, words}], by: paragraph|line|sentence, words}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `text` | text | yes |  | The text to split |
+| `by` | text |  | `auto` | 'auto' (default), 'paragraph', 'line' or 'sentence' |
+
+### `merge_texts`
+
+Puts parts together into one text, e.g. the answers of a loop that revised a text part by part: 'by' as split_text cut it (paragraphs: a blank line between, lines: a line break, sentences: a space). A model's lead-in line ending in ':' and code fences are removed from each part; an empty part takes its place from 'fallbacks' (e.g. the original, for a part not revised).
+
+**Data in flows:** {text, words, from_fallback: [nr of the parts taken from fallbacks]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `parts` | list | yes |  | The parts in order (text, or empty for none) |
+| `fallbacks` | list |  |  | Per part what to take when it is empty, e.g. the originals |
+| `by` | text |  | `paragraph` | 'paragraph' (default), 'line' or 'sentence', as split_text gave it |
+
+### `move_file`
+
+Moves (or copies) a file into a folder of the project, e.g. 'ablage/rechnungen/2026'; missing folders are created. The file can come from the work folder or a project folder ('inbox/scan.pdf'). Never overwrites: a name taken gets a number ('scan (2).pdf'), or with on_conflict 'skip' the file stays. Not into or out of agents, tasks, skills, flows, scripts or hidden folders.
+
+**Data in flows:** {path (relative to the project), action: moved|copied|skipped, source}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `source` | text | yes |  | The file: a name in the work folder, or a path in the project, e.g. 'inbox/scan.pdf' |
+| `target_folder` | text | yes |  | Folder in the project, e.g. 'ablage/rechnungen' |
+| `new_name` | text |  |  | Optional new file name; without an extension the old one is kept |
+| `keep_source` | true/false |  | `False` | Copy instead of move: the source stays |
+| `on_conflict` | text |  | `rename` | When the name is taken: 'rename' (default, adds a number), 'skip' or 'error' |
+
+### `list_files`
+
+Lists the sub-folders and files of a folder of the project ('.' for the project's own folders), e.g. to see which filing folders exist before moving a file. Optional pattern ('*.pdf') and sub-folders (recursive).
+
+**Data in flows:** {folder, folders: [path], files: [{path, name, size, modified}], truncated} · **Read-only:** usable in watch triggers
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `folder` | text |  | `.` | Folder in the project, e.g. 'ablage'; '.' for the top |
+| `pattern` | text |  | `*` | Only files matching this, e.g. '*.pdf' |
+| `recursive` | true/false |  | `False` | Also the files of sub-folders |
+
 ### `ocr_image_file`
 
 Extracts the text from an image file (.png, .jpg, .jpeg, .bmp, .webp) in the session's work folder or the knowledge folder, e.g. screenshots, scanned documents or receipts. Returns only the recognised text, not a description of the picture.
+
+**Data in flows:** text: the text found in the image · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -239,44 +345,77 @@ Extracts the text from an image file (.png, .jpg, .jpeg, .bmp, .webp) in the ses
 
 Lists the folders of the project's knowledge base. Use it before searching to pass a precise 'sub_path' to knowledge_search.
 
+**Data in flows:** text: the folders of the knowledge base · **Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `max_depth` | integer |  | `2` | Folder depth to show (1-5) |
 
 ### `knowledge_search`
 
-Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, section and a snippet. Read a full chunk with knowledge_fetch_chunk.
+Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, language, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Keywords are only found in the language they are written in: when the knowledge base has documents in several languages (the result says which), put the question in each of them into 'alternatives', e.g. query 'EVA duration', alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words.
+
+**Data in flows:** {hits: [{chunk_id, file, language, section, score, text}]}, text is the whole chunk · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `query` | text | yes |  | Question or search terms |
+| `alternatives` | list of text |  |  | The same question in the other languages of the documents, or in other words; all are searched and the hits combined |
 | `sub_path` | text |  |  | Optional folder to search in, e.g. 'contracts/2026' |
 | `limit` | integer |  | `5` | Number of results (1-20) |
 
-### `knowledge_fetch_chunk`
-
-Returns the full text of one knowledge chunk (by chunk_id from knowledge_search) and the IDs of the previous/next chunk. For more context use knowledge_fetch_context_window.
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `chunk_id` | integer | yes |  | Chunk ID from knowledge_search |
-| `max_chars` | integer |  | `4000` | Maximum characters (500-20000) |
-
 ### `knowledge_fetch_context_window`
 
-Returns the chunks before and after a chunk_id (same document) for more context.
+Reads the text around a search hit: the chunk (chunk_id from knowledge_search) with 'before' and 'after' chunks of the same document; 0 and 0 for the chunk alone. To read a whole section or a file part by part: knowledge_file_outline, then knowledge_fetch_chunks.
+
+**Data in flows:** text: the chunks around the hit; pass it on as {{ steps.<id> }} · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `chunk_id` | integer | yes |  | Chunk ID in the middle of the window |
-| `before` | integer |  | `1` | Chunks before it (0-5) |
-| `after` | integer |  | `1` | Chunks after it (0-5) |
+| `chunk_id` | integer | yes |  | Chunk ID of the hit, from knowledge_search |
+| `before` | integer |  | `1` | Chunks before it (0-10) |
+| `after` | integer |  | `1` | Chunks after it (0-10) |
+
+### `knowledge_file_outline`
+
+Returns the outline of an indexed knowledge file as JSON: total chunks, its sections (header, first_chunk, last_chunk, chunk_count) and 'windows': reading portions of at most max_chunks chunks (default 50), each to read with one knowledge_fetch_chunks call.
+
+**Data in flows:** {file_path, total_chunks, sections: [{header, first_chunk, last_chunk, chunk_count}], windows: [{title, headers, first_chunk, last_chunk, chunk_count}]}; small sections share a window, one larger than max_chunks comes in parts · **Read-only:** usable in watch triggers
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `file_path` | text | yes |  | Relative path of the file in knowledge/, e.g. 'contracts/vendor.pdf' |
+| `max_chunks` | integer |  |  | Reading portions of at most this many chunks (1-50, about 260 tokens each; default 50): size them to the context of the agent that reads them, e.g. 18 for 32k |
+
+### `knowledge_fetch_chunks`
+
+Reads a section or a reading window of a knowledge file: from first_chunk to last_chunk as knowledge_file_outline gives them, up to 50 chunks, in order, with their headings. For the text around a search hit use knowledge_fetch_context_window.
+
+**Data in flows:** text: the chunks in order, each section under its heading; pass it on as {{ steps.<id> }} · **Read-only:** usable in watch triggers
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `first_chunk` | integer | yes |  | Id of the first chunk to read |
+| `last_chunk` | integer | yes |  | Id of the last chunk to read (same file) |
+
+### `knowledge_add`
+
+Takes a source into the project's knowledge base, so later searches find it: a web page (kept as Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the background, search finds it a minute later. A page of the same title or a file of the same name is replaced.
+
+**Approval:** always · **Data in flows:** {path (in knowledge/), title (of a web page, else null), replaced, indexing}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `source` | text | yes |  | An http(s) URL, or the name or path of a file in the work folder |
+| `folder` | text |  |  | Folder in knowledge/, e.g. 'contracts/2026'; default: 'web' for a web page, the top level for a file |
 
 ## Web
 
 ### `websearch`
 
 Searches the public internet (DuckDuckGo) for current or external information: news, facts, companies, documentation. Returns links with title and snippet; read a page with scrape_website. For the project's own documents use knowledge_search.
+
+**Data in flows:** {results: [{title, url, snippet}]} · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -287,7 +426,7 @@ Searches the public internet (DuckDuckGo) for current or external information: n
 
 Reads the main text of a web page (http/https) as Markdown, without menus and ads. Use it after websearch to read a result in full.
 
-**Settings:** `ALLOW_PRIVATE_HOSTS`
+**Settings:** `ALLOW_PRIVATE_HOSTS` · **Data in flows:** text: the page's main text (cut at max_chars, with a note) · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -297,6 +436,8 @@ Reads the main text of a web page (http/https) as Markdown, without menus and ad
 ### `xray_search_linkedin`
 
 Finds public LinkedIn profiles by role, company or industry and location (X-ray search via DuckDuckGo, no login), e.g. for lead generation or finding the right contact person.
+
+**Data in flows:** text: the profiles found, one per line
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -309,7 +450,7 @@ Finds public LinkedIn profiles by role, company or industry and location (X-ray 
 
 Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns the response (JSON pretty-printed). An API key from the project configuration can be attached by naming its variable; it is only sent to the hosts configured for it. Requests other than GET are approved by a person first.
 
-**Approval:** every method except GET · **Settings:** `<NAME> + <NAME>_HOSTS (API keys)`, `ALLOW_PRIVATE_HOSTS`
+**Approval:** every method except GET · **Settings:** `<NAME> + <NAME>_HOSTS (API keys)`, `ALLOW_PRIVATE_HOSTS` · **Data in flows:** the response body: JSON is read as data (fields as the API gives them), other bodies as text · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -329,6 +470,8 @@ Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns 
 
 Finds the coordinates (latitude/longitude) and address of a place name, address, landmark or POI via OpenStreetMap. Use it before route_planner.
 
+**Data in flows:** {places: [{name, lat, lon, coords, type}]}, coords as 'lat,lon' for route_planner · **Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `query` | text | yes |  | Place, e.g. 'Elbphilharmonie Hamburg' or 'Alexanderplatz Berlin' |
@@ -338,6 +481,8 @@ Finds the coordinates (latitude/longitude) and address of a place name, address,
 ### `route_planner`
 
 Calculates distance, travel time and route segments between two coordinates ('lat,lon', e.g. '53.5511,9.9937') by car (default), bike or on foot. Use geocode_search first to turn place names into coordinates.
+
+**Data in flows:** {distance_km, duration_min, duration ('1 h 5 min'), mode} · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -352,6 +497,8 @@ Calculates distance, travel time and route segments between two coordinates ('la
 
 Returns the current date, time, weekday, calendar week and time zone. Use it first whenever the answer depends on today's date, e.g. before searching for current or recent news, events or information.
 
+**Data in flows:** {date, time, weekday, weekday_number (1 = Monday), week, year, month, day, time_zone, tomorrow, saturday, sunday}; dates as YYYY-MM-DD, saturday/sunday the coming weekend · **Read-only:** usable in watch triggers
+
 No parameters.
 
 ### `calculator`
@@ -361,6 +508,8 @@ Rules: one Python-style expression; '.' for decimals (16.5, not 16,5); operators
 Functions: round(x, digits), sqrt, abs, min, max, sum, log, log10, exp, sin, cos, tan, ceil, floor; constants pi, e.
 Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1, 2)'
 
+**Data in flows:** text: 'Result: <number>' · **Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `expression` | text | yes |  | The expression, e.g. 'round(19.99 * 1.19, 2)' |
@@ -369,22 +518,29 @@ Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1,
 
 Loads the instructions of one of your skills (see 'Available skills') and lists its files.
 
+**Flows:** not in a tool step. Skills are instructions for a model: use an agent step whose agent has the skill.
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `skill_name` | text | yes |  | Skill name as listed under 'Available skills' |
 
 ### `load_skill_resource`
 
-Reads one file of a skill (template, reference, schema, example) as listed by load_skill_profile.
+Reads one file of a skill (template, reference, schema, example) as listed by load_skill_profile. A long Markdown file comes as its outline (headings with their size): then load the section that answers.
+
+**Flows:** not in a tool step. Skills are instructions for a model: use an agent step whose agent has the skill.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `skill_name` | text | yes |  | Skill name, e.g. 'tabular_file_operations' |
 | `resource_path` | text | yes |  | Path inside the skill folder, e.g. 'templates/report.json' |
+| `section` | text |  |  | A heading of the file, as its outline lists it: only that section, with its sub-sections |
 
 ### `memory_store_fact`
 
 Remembers a fact under a short key, for all later conversations too (the user's name, preferences, lasting decisions); overwrites the old value. Shared facts are visible to all agents, private ones only to you. Never store passwords or other secrets.
+
+**Data in flows:** text: a confirmation
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -396,6 +552,8 @@ Remembers a fact under a short key, for all later conversations too (the user's 
 
 Reads remembered facts by their keys (your private value first, then the shared one): one key, or several at once, e.g. ["user_name", "user_interests"]. Pick the keys that matter from memory_list_keys.
 
+**Data in flows:** the stored value: JSON is read as data, otherwise text · **Read-only:** usable in watch triggers
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `key` | list of text or text | yes |  | Key of the fact, or a list of up to 20 keys |
@@ -404,11 +562,15 @@ Reads remembered facts by their keys (your private value first, then the shared 
 
 Lists the keys of all facts you can read (shared and your private ones).
 
+**Data in flows:** text: the stored keys · **Read-only:** usable in watch triggers
+
 No parameters.
 
 ### `memory_delete_fact`
 
 Forgets a remembered fact, e.g. when the user asks you to forget something.
+
+**Data in flows:** text: a confirmation
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -417,6 +579,8 @@ Forgets a remembered fact, e.g. when the user asks you to forget something.
 ### `session_history_search`
 
 Searches the earlier turns of this conversation, also those no longer in your context: by words ('query'), turn numbers ('first_turn', 'last_turn') or date ('since', 'until': 'today', 'yesterday', '2026-09-24'). Without a query it lists the turns of that range, the newest last; without anything the last 'limit' turns. Each turn comes compressed: the request, the tools used, the answer, shortened. Read one in full with session_history_read.
+
+**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run. · **Data in flows:** text: the matching turns, one line each
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -431,6 +595,8 @@ Searches the earlier turns of this conversation, also those no longer in your co
 
 Reads an earlier turn of this conversation in full: the request, every tool call with its result and the whole answer. 'before'/'after' add the neighbouring turns.
 
+**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run. · **Data in flows:** text: the turns, with their messages
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `turn` | integer | yes |  | Turn number, from session_history_search |
@@ -439,10 +605,64 @@ Reads an earlier turn of this conversation in full: the request, every tool call
 
 ### `run_sub_agent`
 
-Runs a specialised agent (e.g. image_analyzer) on one self-contained task and returns its answer. The sub-agent does not see your conversation: put everything it needs into the prompt, and pass images as file names.
+Runs a specialised agent on one self-contained task and returns its answer; only agents one of your skills names (load that skill first: it says when and how). The sub-agent does not see your conversation: put everything it needs into the prompt, and pass images as file names.
+
+**Flows:** not in a tool step. Use an agent step: it runs the agent with its own task and shows it in the run.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `prompt` | text | yes |  | Complete, precise task for the sub-agent (a local LLM): include all details, what to look at and the structure of the answer you need. |
-| `agent` | text |  | `default_agent` | Agent to run, e.g. 'image_analyzer' |
+| `agent` | text | yes |  | Agent to run, as a skill of yours names it, e.g. 'vaf_image_analyzer' |
 | `images` | list of text |  |  | Optional image file names from the work or knowledge folder, or base64 data. |
+
+### `list_flows`
+
+Lists the flows of this project: id, name, what each does, and its inputs (type, required or optional with default, choices). Call it before start_flow.
+
+**Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow).
+
+No parameters.
+
+### `start_flow`
+
+Starts a flow of this project in the background (the user approves the start). 'inputs' fill its start form, e.g. {"recipient": "...", "items": "..."}; leave out optional inputs you do not know. Returns the execution_id at once: reviews of the flow happen in the Flows view, and when the run stops you get a system note in this chat.
+
+**Approval:** always · **Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow).
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `flow_id` | text | yes |  | The flow's id from list_flows, e.g. 'write_invoice' |
+| `inputs` | object |  |  | Values for the flow's inputs, by input name |
+
+### `get_flow_run`
+
+The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made.
+
+**Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow).
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `execution_id` | text | yes |  | The execution_id start_flow returned |
+
+### `check_flow_draft`
+
+Checks a flow file you drafted, as the Flows editor would, before you give it to the user: YAML and schema errors, unknown agents, tasks, tools and arguments (with the closest known name), unmapped task variables, references to steps that are not available. Pass the complete file (or your whole answer with the flow and its new task and agent in code blocks). Fix the errors by changing only the places they name, and check again; warnings are hints.
+
+**Data in flows:** {errors, warnings, report, answer, flow, task_files, agent_files, outline}: answer is the text checked, flow the flow file found in it, task_files and agent_files the new files it brings, outline its steps as lines (what runs on a model, loops, reviews) · **Read-only:** usable in watch triggers
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `flow_text` | text | yes |  | The complete flow file, or a whole answer with the flow (and a new task) in code blocks |
+| `task_text` | text |  | `` | The complete new task file your answer brings along (frontmatter and prompt), if any |
+| `new_tasks` | text |  | `` | Ids of further new tasks your answer brings, comma-separated; they count as existing |
+| `example_inputs` | text or object |  |  | Values for the flow's inputs as 'name: value' lines: a flow without errors then runs on them as a trial (reading tools and its Python scripts; agents, sending and reviews as samples), and what fails there counts as an error |
+
+### `flow_building_blocks`
+
+What a flow of this project can use, before you write one: its agents, its tasks with their variables and answer fields, its flows with their inputs, and every tool for a tool step with its arguments (* = required) and the fields of its data. Use only these names. With current_flow, also the complete files of the project's agents and tasks that flow uses, to change them.
+
+**Data in flows:** text: the project's agents, tasks, flows and tools, for a flow draft · **Read-only:** usable in watch triggers
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `current_flow` | text |  |  | A flow's complete file that is to be changed: its agents' and tasks' files come along |

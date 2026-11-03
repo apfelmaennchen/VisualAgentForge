@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from visual_agent_forge.backend.models.knowledge import ChunkModel
+from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
 from visual_agent_forge.backend.services.knowledge import embeddings, vector_index
 from visual_agent_forge.config import settings
 
@@ -33,16 +33,15 @@ _STOPWORDS = frozenset(
 _WORD = re.compile(r"\w+", re.UNICODE)
 MAX_FTS_TERMS = 16
 MIN_CANDIDATES = 20  # per side (vector / full text) before Reciprocal Rank Fusion
+# Full-text hits below this share of the best hit's BM25 score are dropped.
+# Fusion only sees ranks: without the cut, a chunk that merely contains
+# "wurden" and "Erde" (BM25 ~0) still gets a rank, and with a vector rank
+# on top it beats the one chunk that contains the rare word asked for.
+FTS_MIN_SHARE = 0.2
 
 
-def build_fts_query(query: str) -> str | None:
-    """FTS5 query for a natural-language question: the significant words,
-    each as a quoted prefix term, combined with OR (BM25 ranks chunks that
-    contain more and rarer words higher). None if nothing is left.
-
-    The whole question as one phrase (the old behaviour) almost never
-    matched, so the full-text half of the hybrid search contributed nothing.
-    """
+def query_terms(query: str) -> list[str]:
+    """The significant words of a question, lower case, in order."""
     terms: list[str] = []
     for word in _WORD.findall((query or "").lower()):
         if word in _STOPWORDS or (len(word) < 2 and not word.isdigit()) or word in terms:
@@ -50,10 +49,27 @@ def build_fts_query(query: str) -> str | None:
         terms.append(word)
         if len(terms) == MAX_FTS_TERMS:
             break
-    if not terms:
-        return None
+    return terms
+
+
+MIN_TERM = 3  # trigrams: shorter words ("kg", "11") cannot be searched
+
+
+def build_fts_query(query: str) -> str | None:
+    """Full-text query for a natural-language question: its significant
+    words of three or more letters, combined with OR (BM25 ranks chunks
+    that contain more and rarer words higher). The table holds substrings
+    (trigrams), so a word matches anywhere in a word: "Proben" finds
+    "Bodenproben", "Gestein" "Mondgestein", "probe" "Proben". None if
+    nothing is left.
+
+    The whole question as one phrase (the first version) almost never
+    matched. A word table (whole words and word beginnings) came before
+    the substrings: it missed compounds, and its prefixes ("apollo*")
+    matched every chunk of a document and crowded out the answer."""
+    terms = [t for t in query_terms(query) if len(t) >= MIN_TERM]
     # Words only contain \w characters, so quoting makes them plain terms
-    return " OR ".join(f'"{term}"*' for term in terms)
+    return " OR ".join(f'"{term}"' for term in terms) or None
 
 
 def normalize_sub_path(sub_path: str) -> str:
@@ -76,11 +92,22 @@ def get_chunks_for_file(db: Session, file_path: str) -> List[ChunkModel]:
     )
 
 
-def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit: int = 5) -> List[Dict[str, Any]]:
-    """Performs pre-filtered hybrid search (Vector + FTS5) using Reciprocal Rank Fusion (RRF)."""
+def search_hybrid(
+    db: Session, query: str, sub_path: Optional[str] = None, limit: int = 5,
+    candidates: Optional[int] = None, embedding: Optional[List[float]] = None,
+    keyword_weight: Optional[float] = None, rrf_k: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """Performs pre-filtered hybrid search (Vector + FTS5) using Reciprocal Rank Fusion (RRF).
+    The keyword side counts `keyword_weight` (VAF_KNOWLEDGE_KEYWORD_WEIGHT),
+    the meaning side 1, a place 1/(rrf_k + place) (VAF_KNOWLEDGE_RRF_K;
+    see fused_score).
+
+    `candidates`: how many hits each side brings into the fusion (default:
+    4 x limit, at least MIN_CANDIDATES); `embedding`: the query's vector if
+    it was made already (the evaluation searches one question several ways)."""
     if vector_index.is_empty(db):
         return []
-    embedding = embeddings.embed_one(query)
+    embedding = embedding if embedding is not None else embeddings.embed_query(query)
     problem = vector_index.mismatch(db, settings.DEFAULT_EMBEDDINGS_MODEL, len(embedding))
     if problem:
         raise ValueError(f"{problem}. {vector_index.REBUILD_HINT}")
@@ -96,18 +123,25 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
 
     fts_query = build_fts_query(query)
     if fts_query:
-        # ORDER BY before LIMIT: keep the best matches, not arbitrary ones
-        fts_select = f"""
-            SELECT
-                rowid as chunk_id,
-                ROW_NUMBER() OVER (ORDER BY rank) as rank_fts
-            FROM chunks_fts
-            WHERE chunks_fts MATCH :query_fts
+        # ORDER BY before LIMIT: keep the best matches, not arbitrary ones.
+        # FTS5's rank is BM25 negated (lower is better): keep what scores at
+        # least FTS_MIN_SHARE of the best (see there).
+        fts_select = """
+            SELECT chunk_id, ROW_NUMBER() OVER (ORDER BY score) as rank_fts
+            FROM fts_raw
+            WHERE score <= (SELECT MIN(score) FROM fts_raw) * :fts_min_share"""
+        fts_raw = f"""
+        fts_raw AS (
+            SELECT rowid as chunk_id, rank as score
+            FROM chunks_tri
+            WHERE chunks_tri MATCH :query_fts
               {path_condition_fts}
             ORDER BY rank
-            LIMIT :k_search"""
+            LIMIT :k_search
+        ),"""
     else:
         fts_select = "SELECT NULL AS chunk_id, NULL AS rank_fts WHERE 0"
+        fts_raw = ""
 
     sql = text(f"""
         WITH vec_matches AS (
@@ -119,7 +153,7 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
             WHERE embedding MATCH vec_int8(:embedding) 
               AND k = :k_search
               {path_condition_vec}
-        ),
+        ),{fts_raw}
         fts_matches AS (
             {fts_select}
         )
@@ -132,7 +166,8 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
             COALESCE(v.distance, 1.0) as distance,
             v.rank_vec,
             f.rank_fts,
-            (COALESCE(1.0 / (60 + v.rank_vec), 0.0) + COALESCE(1.0 / (60 + f.rank_fts), 0.0)) as rrf_score
+            (COALESCE(1.0 / (:rrf_k + v.rank_vec), 0.0)
+             + :w_fts * COALESCE(1.0 / (:rrf_k + f.rank_fts), 0.0)) as rrf_score
         FROM chunks c
         LEFT JOIN vec_matches v ON c.id = v.chunk_id
         LEFT JOIN fts_matches f ON c.id = f.chunk_id
@@ -141,15 +176,18 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
         LIMIT :limit
     """)
 
-    k_search = max(limit * 4, MIN_CANDIDATES)
+    k_search = candidates or max(limit * 4, MIN_CANDIDATES)
 
     params = {
         "embedding": embedding_bytes,
         "k_search": k_search,
         "limit": limit,
+        "w_fts": settings.KNOWLEDGE_KEYWORD_WEIGHT if keyword_weight is None else keyword_weight,
+        "rrf_k": settings.KNOWLEDGE_RRF_K if rrf_k is None else rrf_k,
     }
     if fts_query:
         params["query_fts"] = fts_query
+        params["fts_min_share"] = FTS_MIN_SHARE
     if sub_path:
         prefix = normalize_sub_path(sub_path)
         # '_' and '%' in folder names are literal characters, not wildcards
@@ -162,49 +200,51 @@ def search_hybrid(db: Session, query: str, sub_path: Optional[str] = None, limit
     return [dict(row) for row in results]
 
 
-def fetch_chunk_with_neighbors(db: Session, chunk_id: int) -> Optional[Dict[str, Any]]:
-    """A chunk with the ids and headings of its neighbours in the file."""
-    chunk_sql = text("""
-        SELECT id, file_path, chunk_index, header_path, content 
-        FROM chunks 
-        WHERE id = :chunk_id
-    """)
-    conn = db.connection()
-    row = conn.execute(chunk_sql, {"chunk_id": chunk_id}).mappings().first()
+RRF_K = 60  # fusing several phrasings of one question (search_queries)
 
-    if not row:
-        return None
 
-    file_path = row["file_path"]
-    chunk_index = row["chunk_index"]
+def fused_score(rank_vec: Optional[int], rank_fts: Optional[int], keyword_weight: float, k: int) -> float:
+    """search_hybrid's fusion in Python, to reorder its rows with another
+    keyword weight (the eval compares weights on one search per question).
+    The meaning side counts 1; the defaults (k 5, keywords 0.5) are measured
+    in config.py."""
+    return ((1.0 / (k + rank_vec) if rank_vec else 0.0)
+            + keyword_weight * (1.0 / (k + rank_fts) if rank_fts else 0.0))
 
-    neighbors_sql = text("""
-        SELECT id, header_path, chunk_index 
-        FROM chunks 
-        WHERE file_path = :file_path 
-          AND chunk_index IN (:prev_idx, :next_idx)
-    """)
-    neighbors = (
-        conn.execute(
-            neighbors_sql,
-            {
-                "file_path": file_path,
-                "prev_idx": chunk_index - 1,
-                "next_idx": chunk_index + 1,
-            },
-        )
-        .mappings()
-        .all()
-    )
 
-    prev_row = next((n for n in neighbors if n["chunk_index"] == chunk_index - 1), None)
-    next_row = next((n for n in neighbors if n["chunk_index"] == chunk_index + 1), None)
+def search_queries(
+    db: Session, queries: List[str], sub_path: Optional[str] = None, limit: int = 5
+) -> List[Dict[str, Any]]:
+    """Several phrasings of one question (e.g. in each language of the
+    documents), each searched, fused by rank (RRF): a chunk found by more
+    phrasings, or found high, comes first. One query: search_hybrid."""
+    queries = [q for q in dict.fromkeys(q.strip() for q in queries) if q]
+    if len(queries) <= 1:
+        return search_hybrid(db, queries[0] if queries else "", sub_path, limit)
+    fused: Dict[int, Dict[str, Any]] = {}
+    for query in queries:
+        for rank, row in enumerate(search_hybrid(db, query, sub_path, max(limit * 3, 15)), start=1):
+            hit = fused.setdefault(row["chunk_id"], {**row, "rrf_score": 0.0})
+            hit["rrf_score"] += 1.0 / (RRF_K + rank)
+            if row["distance"] is not None and (hit["distance"] is None or row["distance"] < hit["distance"]):
+                hit["distance"] = row["distance"]
+    return sorted(fused.values(), key=lambda hit: -hit["rrf_score"])[:limit]
 
-    return {
-        "chunk": dict(row),
-        "prev": dict(prev_row) if prev_row else None,
-        "next": dict(next_row) if next_row else None,
-    }
+
+def file_languages(db: Session, paths: Optional[List[str]] = None) -> Dict[str, str]:
+    """Language of indexed files (all, or these), as far as it was found."""
+    query = db.query(KnowledgeFile.file_path, KnowledgeFile.language).filter(KnowledgeFile.language.isnot(None))
+    if paths is not None:
+        query = query.filter(KnowledgeFile.file_path.in_(paths))
+    return dict(query.all())
+
+
+def language_counts(db: Session) -> Dict[str, int]:
+    """Files per language in the index."""
+    counts: Dict[str, int] = {}
+    for language in file_languages(db).values():
+        counts[language] = counts.get(language, 0) + 1
+    return counts
 
 
 def fetch_context_window(db: Session, chunk_id: int, before: int = 1, after: int = 1) -> Optional[Dict[str, Any]]:
@@ -245,3 +285,104 @@ def fetch_context_window(db: Session, chunk_id: int, before: int = 1, after: int
         "center_index": center_idx,
         "chunks": [dict(r) for r in rows],
     }
+
+
+def get_file_outline(db: Session, file_path: str) -> List[Dict[str, Any]]:
+    """The chunks of a file in order with their heading path (for the outline)."""
+    sql = text("""
+        SELECT 
+            id,
+            chunk_index,
+            header_path
+        FROM chunks
+        WHERE file_path = :file_path
+        ORDER BY chunk_index ASC
+    """)
+    rows = db.connection().execute(sql, {"file_path": file_path}).mappings().all()
+    return [dict(row) for row in rows]
+
+
+def outline_sections(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Consecutive chunks under the same heading path as sections, with the
+    ids of their chunks. Formatting marks (**bold**) are left out of the
+    headings."""
+    sections: List[Dict[str, Any]] = []
+    for row in rows:
+        header = re.sub(r"[*_`]+", "", row["header_path"] or "").strip() or "(General / Uncategorized)"
+        if sections and sections[-1]["header"] == header:
+            sections[-1]["ids"].append(row["id"])
+        else:
+            sections.append({"header": header, "ids": [row["id"]]})
+    return sections
+
+
+def reading_windows(sections: List[Dict[str, Any]], max_chunks: int) -> List[Dict[str, Any]]:
+    """The sections in reading portions of at most `max_chunks` chunks: small
+    neighbours share a window, a long section is split into parts. Split by
+    position, not by id arithmetic: chunk ids are numbered across all files
+    and need not be consecutive within one."""
+    windows: List[Dict[str, Any]] = []
+    headers: List[str] = []
+    ids: List[int] = []
+
+    def close() -> None:
+        nonlocal headers, ids
+        if ids:
+            windows.append(_window(_group_title(headers), headers, ids))
+        headers, ids = [], []
+
+    for section in sections:
+        count = len(section["ids"])
+        if count > max_chunks:
+            close()
+            parts = [section["ids"][i:i + max_chunks] for i in range(0, count, max_chunks)]
+            for number, part in enumerate(parts, 1):
+                windows.append(_window(f"{section['header']} (part {number}/{len(parts)})", [section["header"]], part))
+            continue
+        if len(ids) + count > max_chunks:
+            close()
+        headers.append(section["header"])
+        ids.extend(section["ids"])
+    close()
+    return windows
+
+
+def _window(title: str, headers: List[str], ids: List[int]) -> Dict[str, Any]:
+    return {"title": title, "headers": list(headers), "first_chunk": ids[0], "last_chunk": ids[-1],
+            "chunk_count": len(ids)}
+
+
+def _group_title(headers: List[str]) -> str:
+    if len(headers) <= 2:
+        return " & ".join(headers)
+    return f"{headers[0]} … {headers[-1]} ({len(headers)} sections)"
+
+
+def fetch_chunk_range(db: Session, first_chunk: int, last_chunk: int) -> Dict[str, Any]:
+    """The chunks from `first_chunk` to `last_chunk` (ids, both included) of
+    one file, in order. Raises ValueError for unknown ids, ids of different
+    files or a range the wrong way round."""
+    conn = db.connection()
+    anchors = {
+        r["id"]: r for r in conn.execute(
+            text("SELECT id, file_path, chunk_index FROM chunks WHERE id IN (:a, :b)"),
+            {"a": first_chunk, "b": last_chunk},
+        ).mappings().all()
+    }
+    for chunk_id in (first_chunk, last_chunk):
+        if chunk_id not in anchors:
+            raise ValueError(f"No chunk with ID {chunk_id}. knowledge_file_outline lists a file's chunks.")
+    first, last = anchors[first_chunk], anchors[last_chunk]
+    if first["file_path"] != last["file_path"]:
+        raise ValueError(f"Chunks {first_chunk} and {last_chunk} belong to different files.")
+    if first["chunk_index"] > last["chunk_index"]:
+        raise ValueError(f"Chunk {first_chunk} comes after {last_chunk}: give the first one first.")
+    rows = conn.execute(
+        text("""
+            SELECT id, chunk_index, header_path, content FROM chunks
+            WHERE file_path = :file_path AND chunk_index BETWEEN :lo AND :hi
+            ORDER BY chunk_index ASC
+        """),
+        {"file_path": first["file_path"], "lo": first["chunk_index"], "hi": last["chunk_index"]},
+    ).mappings().all()
+    return {"file_path": first["file_path"], "chunks": [dict(r) for r in rows]}

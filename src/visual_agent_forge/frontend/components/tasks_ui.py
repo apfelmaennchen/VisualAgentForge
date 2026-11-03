@@ -27,13 +27,14 @@ from visual_agent_forge.frontend.components.definition_files import (
     create_definition,
     definition_slug,
     definition_text,
+    grouped_options,
     is_own_event,
 )
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.step_card import FormFields
 from visual_agent_forge.schemas.tasks import TaskSummary
 
-DEFAULT_AGENT = "default_agent"
+DEFAULT_AGENT = "vaf_default"
 
 
 def session_for(task_id: str | None) -> str:
@@ -178,7 +179,8 @@ class TasksUI:
         self.tasks = {t.task_id: t for t in tasks or []}
         if self.task_select:
             self.task_select.set_options(
-                {t.task_id: t.name for t in self.tasks.values()},
+                grouped_options({t.task_id: t.name for t in self.tasks.values()},
+                                {t.task_id: t.file_name for t in self.tasks.values()}),
                 value=self.task_id if self.task_id in self.tasks else None,
             )
 
@@ -229,7 +231,8 @@ class TasksUI:
             return
         if self.error:
             self.error.set_text("")
-        await self.chat.run_task(task.task_id, values, run_label(task, values), agent_id=self.bar.run_agent)
+        # Every run from the same point; follow-up questions in the chat keep it
+        await self.chat.run_task(task.task_id, values, run_label(task, values), agent_id=self.bar.run_agent, fresh=True)
 
     async def _on_definitions_changed(self, data: Any) -> None:
         if not is_own_event(data, self._client) or data.get("kind") not in ("tasks", "agents"):

@@ -67,6 +67,7 @@ def _mask(text: str, secret: str | None) -> str:
 @ollama_tool(
     category=ToolCategory.WEB,
     name="generic_api_request",
+    data_note='the response body: JSON is read as data (fields as the API gives them), other bodies as text',
     description=(
         "Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns "
         "the response (JSON pretty-printed). An API key from the project configuration can "
@@ -75,6 +76,7 @@ def _mask(text: str, secret: str | None) -> str:
     ),
     requires_approval=lambda args: str(args.get("method") or "GET").upper() != "GET",
     approval_note="every method except GET",
+    read_only=True,
 )
 def generic_api_request(
     _project: ProjectContext,

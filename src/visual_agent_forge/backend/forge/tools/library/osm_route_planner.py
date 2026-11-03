@@ -12,7 +12,7 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import httpx
 from pydantic import Field
@@ -59,6 +59,8 @@ def format_duration(seconds: float) -> str:
         "('lat,lon', e.g. '53.5511,9.9937') by car (default), bike or on foot. Use "
         "geocode_search first to turn place names into coordinates."
     ),
+    data_note="{distance_km, duration_min, duration ('1 h 5 min'), mode}",
+    read_only=True,
 )
 def route_planner(
     origin_coords: Annotated[str, Field(description="Start as 'lat,lon', e.g. '47.7818,9.4797'")],
@@ -68,7 +70,8 @@ def route_planner(
         Literal["summary", "overview", "detailed"],
         Field(default="overview", description="'summary' (distance/time), 'overview' (main roads), 'detailed' (turn by turn)"),
     ] = "overview",
-) -> str:
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
     profile = PROFILES.get(str(mode or "driving").strip().lower())
     if profile is None:
         raise ValueError(f"Unknown mode '{mode}': use 'driving', 'cycling' or 'walking'.")
@@ -82,9 +85,14 @@ def route_planner(
         response.raise_for_status()
         data = response.json()
     if data.get("code") != "Ok" or not data.get("routes"):
+        if _json_output:
+            raise ValueError(f"No {mode} route found between {origin_coords} and {destination_coords}.")
         return f"No {mode} route found between {origin_coords} and {destination_coords}."
 
     route = data["routes"][0]
+    if _json_output:
+        return {"distance_km": round(route["distance"] / 1000, 1), "duration_min": round(route["duration"] / 60),
+                "duration": format_duration(route["duration"]), "mode": str(mode or "driving").strip().lower()}
     output = [
         f"Route ({profile}) from {origin_coords} to {destination_coords}",
         f"Distance: {route['distance'] / 1000:.1f} km",

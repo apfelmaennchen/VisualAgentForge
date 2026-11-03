@@ -1,0 +1,36 @@
+# Test set "Hybride Suche": 4 documents of rising complexity, 2 questions each
+# (see README.md). The documents are in knowledge/hybride_suche/; "expect" is a
+# short verbatim piece of the target passage, "note" says which side it tests.
+questions:
+  - question: Wie lautet das Passwort für das Gäste-WLAN?
+    expect: SafePass2024!
+    file: hybride_suche/01_wlan_buero.md
+    note: "1.1 Volltext: exakte Zeichenkette"
+  - question: Wen muss ich anrufen, wenn das Internet nicht funktioniert?
+    expect: Durchwahl -404
+    file: hybride_suche/01_wlan_buero.md
+    note: "1.2 Vektor: 'anrufen' und 'Internet' stehen nicht im Text"
+  - question: Wann darf ein Mitarbeiter für eine Dienstreise das Flugzeug nutzen?
+    expect: mehr als 5 Stunden Zugfahrt
+    file: hybride_suche/02_reisekostenrichtlinie.md
+    note: "2.1 Hybrid: Bedingung und Erlaubnis"
+  - question: Wie viel Tagesgeld bekommt man bei einer 10-stündigen Reise?
+    expect: (8 bis 24 Stunden) beträgt die Pauschale 14 Euro
+    file: hybride_suche/02_reisekostenrichtlinie.md
+    note: "2.2 Hybrid: 10 Stunden liegt im Intervall 8 bis 24 (das prüft erst das Modell)"
+  - question: Welcher Fail-Safe Code wird bei Überhitzung ausgelöst?
+    expect: Fail-Safe Code FS-109
+    file: hybride_suche/03_produktspezifikation_x900.md
+    note: "3.1 Volltext: Code"
+  - question: Wie kann das Modul nach einer Sicherheitsabschaltung wieder in Betrieb genommen werden?
+    expect: Modbus-Register 0x04F
+    file: hybride_suche/03_produktspezifikation_x900.md
+    note: "3.2 Hybrid: 'in Betrieb nehmen' heißt im Text 'Reset'"
+  - question: Werden entgangene Gewinne im Schadensfall ersetzt?
+    expect: entgangenen Gewinn oder Betriebsunterbrechungen, ist ausdrücklich ausgeschlossen
+    file: hybride_suche/04_vertrag_haftung.md
+    note: "4.1 Vektor: Konzept und Negation"
+  - question: Wann ist die Haftung bei sonstigen Schäden auf den vorhersehbaren Schaden beschränkt?
+    expect: wesentlichen Vertragspflicht (Kardinalpflicht)
+    file: hybride_suche/04_vertrag_haftung.md
+    note: "4.2 Hybrid: Fachbegriff Kardinalpflicht"

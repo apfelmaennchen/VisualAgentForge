@@ -37,8 +37,9 @@ Every tool with its parameters, approval rule and settings:
 | Mail (IMAP) | `imap_read_emails` (search with IMAP criteria), `imap_list_folders`, `imap_create_folder`, `imap_move_email`, `imap_set_flags`, `imap_delete_email` (these three take a list of up to 50 IDs: one call, one approval), `imap_download_attachments` |
 | Mail (SMTP) | `smtp_send_email` (with attachments from the work or knowledge folder) |
 | Spreadsheets (CSV/XLSX/ODS) | `analyze_tabular_file`, `search_tabular_file_rows`, `compare_tabular_files`, `add_tabular_column`, `append_tabular_rows`, `update_tabular_file_cell`, `batch_update_tabular_rows` |
-| Documents | `analyze_pdf_file`, `ocr_image_file`, `download_file` |
-| Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_chunk`, `knowledge_fetch_context_window` |
+| Documents | `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst), `apply_text_edits` (build changes old → new and insertions into a text word for word), `compare_texts` (changed sentences, word counts, passages that must stay), `split_text`, `merge_texts` |
+| Filing | `move_file` (moves or copies a file into a folder of the project, e.g. `ablage/rechnungen`; never overwrites), `list_files` (the folders and files of a project folder) |
+| Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_context_window`, `knowledge_file_outline`, `knowledge_fetch_chunks`, `knowledge_add` (a web page, a file behind a URL or a work file into `knowledge/`, indexed in the background) |
 | Web | `websearch`, `scrape_website`, `xray_search_linkedin`, `generic_api_request` |
 | Places | `geocode_search`, `route_planner` (OpenStreetMap) |
 | Agent helpers | `run_sub_agent`, `load_skill_profile`, `load_skill_resource`, `memory_store_fact`, `memory_retrieve_fact`, `memory_list_keys`, `memory_delete_fact`, `session_history_search`, `session_history_read`, `calculator`, `get_current_datetime` |
@@ -59,6 +60,13 @@ to). Deleting a session keeps them. What was said in a conversation is in
 its session history instead. (Facts stored per session by earlier
 versions are still read in that session.)
 
+**Read-only tools** only read (mail, tables, PDFs, the knowledge base, the
+web, places, the clock, remembered facts) and change nothing; the tool
+reference marks them. A flow's [watch trigger](flows.md#triggers-flows-that-start-themselves)
+may call only those, unattended. Needing no approval is not the same:
+moving a mail or writing a table needs none either, but changes something.
+`generic_api_request` reads with GET only (anything else needs approval).
+
 Credentials (IMAP, SMTP, API keys) come from the project's `.env`, see
 [configuration](../reference/configuration.md#project-settings). The model
 never sees them.
@@ -71,12 +79,15 @@ These calls wait for a person by default:
 |---|---|
 | `smtp_send_email` | always |
 | `imap_delete_email` | always |
+| `knowledge_add` | always (it changes the project's knowledge base) |
 | `imap_set_flags` | when it sets `\Deleted` |
 | `generic_api_request` | every method except `GET` |
 
 The chat and the flow run view show an approval card with the exact
 arguments (recipient, subject, text, attachments …). *Approve* runs the tool,
-*Reject* returns your note to the agent. The decision stays in the session
+*Reject* returns your note to the agent. (A flow's `tool` step has no
+approval card: a tool that needs approval runs there only with `approve:
+true` on the step, see [flows](flows.md#tools-tool).) The decision stays in the session
 history. Without a decision the call is denied after
 `VAF_APPROVAL_TIMEOUT_SECONDS` (30 minutes).
 
@@ -124,6 +135,14 @@ received mail or on a scraped page) cannot turn an agent against you:
   unreachable; `..` and symlinks are resolved first. New files go into the
   session folder; shared files (knowledge, parent sessions) are copied before
   they are changed. A sub-agent works with its caller's files and rights.
+- **Filing** (`move_file`, `list_files`) also reaches the project's own
+  folders (`inbox/`, `ablage/`, `knowledge/` …), but never `agents/`,
+  `tasks/`, `skills/`, `flows/`, `scripts/` (what runs) or anything hidden
+  (`.forge` with the database and the other sessions' work folders,
+  `.git`, `.env`). It never overwrites (a taken name gets a number:
+  `scan (2).pdf`) and never deletes; a flow's shared inputs are only
+  copied. Moving needs no approval, like moving a mail; an agent that
+  should ask first gets `approval_required: [move_file]`.
 - **Web tools** (`download_file`, `scrape_website`, `generic_api_request`)
   reach public hosts only — not `localhost` (the VAF API), not your router
   or other devices on your network, also not through a redirect. A project
@@ -140,13 +159,101 @@ received mail or on a scraped page) cannot turn an agent against you:
   (answers questions about VAF from this documentation); a project skill
   with the same name replaces it.
 
+## Documents with Typst
+
+`render_typst` creates finished documents in the session's work folder:
+PDF, SVG or PNG (one file per page), with the [Typst](https://typst.app)
+compiler built into VAF (no LaTeX, no server). The template's agent
+`document_designer` uses it with the skill `typst_documents`.
+
+- **template + data:** the model fills a template with JSON and the layout
+  is done. The template skill brings `invoice` (sums and tax computed in
+  the template), `cv`, `letter` and `chart` (bar or line, drawn without
+  packages), each with an `*.example.json` the model copies the structure
+  from. This works well with small models; Typst itself they know less
+  well.
+- **source:** Typst markup for anything else; the skill has a short cheat
+  sheet (Typst is not LaTeX and not Markdown).
+- **files:** images or data from the work or knowledge folder, found with
+  the usual file rules and used by their plain names. Typst reads only
+  inside a fresh temporary folder per call, never other project files.
+
+The skill folder holds everything a document needs, so you adapt it in
+one place:
+
+```text
+skills/typst_documents/
+├── SKILL.md
+├── templates/        # <name>.typ + <name>.example.json; _*.typ are includes (_common.typ)
+├── fonts/            # optional: your fonts (.ttf/.otf), besides Typst's and the system's
+└── packages/local/   # optional: your own packages, <name>/<version>/typst.toml,
+                      # imported as #import "@local/<name>:<version>"
+```
+
+The templates take what a flow has at hand, without a script: sender and
+recipient as text lines (name first, then the address) or as a row of a
+contact list (columns like name/company/street/zip/city, German ones too),
+`due_days` instead of a due date (today's date is the default), and
+`payment_details` as free footer lines. The example flows *Write an
+invoice* and *Personal serial letters* use them this way.
+
+**Preview:** a chat answer that created documents shows them as chips
+under the answer; a click opens the document in the inspector (PDF page by
+page, PNG, SVG) with download. A flow's result shows them as thumbnails.
+The images come from `GET /api/v1/files/preview/{workbench|knowledge}/<path>`
+(a PDF page as PNG, `?page=`, the page count in `X-Page-Count`).
+
+Your own template: copy one, change it, give it an example JSON; the model
+finds it by name (the tool lists the templates when a name is wrong).
+`@preview/...` packages from [Typst Universe](https://typst.app/universe)
+are downloaded once from packages.typst.org into VAF's folder
+(`cache/typst-packages`, shared by all projects) and then work offline.
+
 ## Images and sub-agents
 
-`run_sub_agent` hands a self-contained job to another agent with a fresh
-context, e.g. an image to `image_analyzer` (a vision model, `model:
+`run_sub_agent` (only to agents a skill of the caller names, see
+[agents](agents.md#delegation-no-sub-agent-without-a-skill)) hands a self-contained job to another agent with a fresh
+context, e.g. an image to `vaf_image_analyzer` (a vision model, `model:
 default-vision`). Images can be passed in `images` or just named in the
 prompt (`"describe scan.png"`); both are found with the caller's file rules.
-If a name is wrong, the error lists the images of the session.
+If a name is wrong, the error lists the images of the session. When the
+sub-agent read in the knowledge base, the answer ends with *Knowledge the
+sub-agent used* (files, chunks, sections): the caller can cite it, and the
+chat shows it as sources under the caller's answer. *Stop* on the calling
+turn stops the sub-agent too (after its current model call or tool), and a
+sub-agent's steps stream live like any other turn's.
+
+## Flows from the chat
+
+An agent can hand a job to a flow of the project (Rufus does, with the
+built-in skill `run_flows`):
+
+- `list_flows`: the flows with what they do and their inputs (type,
+  required or optional with default, choices).
+- `start_flow`: starts a flow with values for its inputs, **after your
+  approval** (the card shows the flow and the inputs). The run gets a
+  session of its own and runs in the background; its reviews wait in the
+  Flows view. Wrong or missing inputs and an unknown flow come back as an
+  error the agent can fix.
+- `get_flow_run`: the state of a run: running, waiting for a review,
+  failed, or completed with its result (shortened) and documents.
+
+When a run the agent started stops (completed, failed, cancelled, waiting
+for a review), its chat session gets a **note**. The next message in that
+chat hands it to the model as system information before your prompt, and
+the chat shows it as an info line in that turn; a newer note on the same
+run replaces one not yet delivered. The three tools are not for flows
+(a flow runs another with a `flow` step) and refuse agent steps of a flow.
+
+`check_flow_draft` is for writing flows: it checks a flow file an agent
+drafted (or a whole answer with the flow and its task in code blocks) as
+the Flows editor does and names the closest known name for an unknown
+one; it reads only. `vaf_builder` may use it before it answers, the flow
+*Build a flow* after each draft (see [Flows](flows.md)).
+`flow_building_blocks` lists what a flow of the project can use: its
+agents, tasks (variables, answer fields), flows (inputs), and every tool
+for flows with its arguments and data fields; the builder takes names from
+it instead of guessing them.
 
 ## Under the hood
 
@@ -155,7 +262,13 @@ If a name is wrong, the error lists the images of the session.
   requires_approval=...)`. The category (`schemas/tools.py`) groups the tool
   in the reference, in `GET /api/v1/tools` and in the tool picker; a test
   fails for a tool without one; parameters starting with `_` (`_project`,
-  `_session_id`) are filled by the executor, never by the model.
+  `_session_id`) are filled by the executor, never by the model. A tool
+  that declares `_json_output` returns data when a flow's tool step calls
+  it (the step sets it) and text for a model; `data_note=` says what the
+  data holds (reference, flow editor; a test requires it).
+  `in_flows=False` keeps a tool that only helps a model (skills, sub
+  agents) out of flows' tool steps; `flow_note` says why, or with
+  `in_flows=True` gives flows a hint (a warning in the flow check).
 - `ToolExecutor` (`tool_executor.py`) validates and converts arguments, runs
   the approval gate and turns exceptions into error results for the model.
   Some models send an object or list parameter as a JSON string

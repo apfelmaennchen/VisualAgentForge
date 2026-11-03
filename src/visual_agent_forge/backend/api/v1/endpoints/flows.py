@@ -3,7 +3,7 @@ Visual Agent Forge - Flow Execution Router
 ===========================================
 FastAPI router for flow definitions and flow runs: list/get flows, start a
 run, query/list runs, control them (pause, resume, cancel, restart) and
-stream their state via SSE.
+stream their state via SSE; list, switch and fire the flows' triggers.
 
 The addressable flow id is the flow file name without .md / .flow.md.
 
@@ -31,7 +31,7 @@ from visual_agent_forge.backend.services.flows.flow_loader_service import (
 )
 from pydantic import ValidationError
 
-from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
+from visual_agent_forge.backend.services.flows.flow_check_service import check_flow, check_text
 from visual_agent_forge.backend.services.flows.flow_run_manager import (
     FlowCheckFailed,
     FlowInputInvalid,
@@ -49,7 +49,14 @@ from visual_agent_forge.schemas.flow_runs import (
     FlowRunSummary,
     FlowSnapshotEvent,
     FlowStopEvent,
+    RunRecordResponse,
 )
+from visual_agent_forge.backend.services.flows.trigger_service import (
+    TriggerNotFound,
+    TriggerSetupError,
+    trigger_service,
+)
+from visual_agent_forge.schemas.triggers import TriggerFireInfo, TriggerInfo, TriggerUpdateRequest
 from visual_agent_forge.schemas.flows import (
     FlowCheckRequest,
     FlowCheckResponse,
@@ -111,6 +118,10 @@ async def list_flows(project: CurrentProject) -> list[FlowInfo]:
 async def check_flow_text(req: FlowCheckRequest, project: CurrentProject) -> FlowCheckResponse:
     """Checks flow file content (e.g. unsaved editor content) for variable
     mapping problems. With `inputs`, referenced flow inputs must be present."""
+    if req.whole:
+        problems = await asyncio.to_thread(check_text, req.text, project, req.flow_id or "flow",
+                                           set(req.new_tasks), req.task_files, req.agent_files)
+        return FlowCheckResponse(problems=problems)
     loader = manager.executor.flow_loader
     try:
         config = await asyncio.to_thread(loader.load_flow_from_text, req.text, req.flow_id or "flow")
@@ -158,6 +169,20 @@ async def delete_run(execution_id: str, project: CurrentProject) -> None:
         await manager.delete(project, execution_id)
     except Exception as exc:
         raise _http_error(exc) from exc
+
+
+@router.post("/executions/{execution_id}/record", response_model=RunRecordResponse,
+             summary="The run record: what happened in the run, as Markdown")
+async def run_record(execution_id: str, project: CurrentProject) -> RunRecordResponse:
+    """Puts the record together from the run, its agent turns and the tool
+    call log, and writes it into the run's work folder (also done when a run ends)."""
+    try:
+        markdown, path = await manager.record(project, execution_id)
+    except Exception as exc:
+        raise _http_error(exc) from exc
+    workbench = Path(project.workbench_dir).resolve()
+    shown = path.resolve().relative_to(workbench).as_posix() if path.resolve().is_relative_to(workbench) else path.name
+    return RunRecordResponse(execution_id=execution_id, markdown=markdown, path=shown)
 
 
 @router.post("/executions/{execution_id}/pause", response_model=FlowRunResponse)
@@ -294,3 +319,52 @@ async def run_flow(
         return _response(await manager.start(project, flow_id, req))
     except Exception as exc:
         raise _http_error(exc) from exc
+
+
+# --------------------------------------------------------------------------
+# 4. Triggers (the flow's `triggers:`, switched on here)
+# --------------------------------------------------------------------------
+
+
+@router.get("/{flow_id}/triggers", response_model=list[TriggerInfo], summary="The flow's triggers")
+async def list_triggers(flow_id: str, project: CurrentProject) -> list[TriggerInfo]:
+    try:
+        return await trigger_service.list(project, flow_id)
+    except Exception as exc:
+        raise _trigger_error(exc) from exc
+
+
+@router.put("/{flow_id}/triggers/{trigger_id}", response_model=TriggerInfo,
+            summary="Switch a trigger on or off")
+async def update_trigger(flow_id: str, trigger_id: str, req: TriggerUpdateRequest,
+                         project: CurrentProject) -> TriggerInfo:
+    try:
+        return await trigger_service.set_enabled(project, flow_id, trigger_id, req.enabled)
+    except Exception as exc:
+        raise _trigger_error(exc) from exc
+
+
+@router.post("/{flow_id}/triggers/{trigger_id}/fire", response_model=TriggerFireInfo,
+             summary="Fire a trigger now (a test: its inputs and session, on or off)")
+async def fire_trigger(flow_id: str, trigger_id: str, project: CurrentProject) -> TriggerFireInfo:
+    try:
+        return await trigger_service.fire_now(project, flow_id, trigger_id)
+    except Exception as exc:
+        raise _trigger_error(exc) from exc
+
+
+@router.post("/{flow_id}/triggers/{trigger_id}/rotate", response_model=TriggerInfo,
+             summary="A new URL for a webhook trigger (the old one stops working)")
+async def rotate_trigger(flow_id: str, trigger_id: str, project: CurrentProject) -> TriggerInfo:
+    try:
+        return await trigger_service.rotate(project, flow_id, trigger_id)
+    except Exception as exc:
+        raise _trigger_error(exc) from exc
+
+
+def _trigger_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, TriggerNotFound):
+        return HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc))
+    if isinstance(exc, TriggerSetupError):
+        return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    return _http_error(exc)

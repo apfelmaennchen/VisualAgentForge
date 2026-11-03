@@ -14,9 +14,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-# Files the ingestor can convert (PDF: pymupdf4llm, scans via OCR; Word: markitdown;
-# OpenDocument: odt_reader). Legacy .doc would need LibreOffice: not supported
-SUPPORTED_SUFFIXES = (".md", ".txt", ".pdf", ".docx", ".odt")
+# Files the ingestor can convert (PDF: pymupdf4llm, scans via OCR; OpenDocument
+# text, spreadsheets, presentations: odf_reader; Word, PowerPoint, Excel, CSV,
+# HTML and e-books: markitdown). Legacy .doc/.ppt would need LibreOffice: not supported
+SUPPORTED_SUFFIXES = (
+    ".md", ".txt", ".pdf", ".docx", ".odt", ".pptx", ".odp", ".xlsx", ".xls", ".ods", ".csv",
+    ".html", ".htm", ".epub",
+)
 
 # queued: a rebuild is running and has not reached the file yet
 FileStatus = Literal["indexed", "queued", "changed", "not_indexed", "failed", "unsupported", "missing"]
@@ -78,6 +82,7 @@ class KnowledgeStatus(BaseModel):
     counts: KnowledgeCounts = Field(default_factory=KnowledgeCounts)
     ingestion: IngestionState | None = None
     embeddings_model: str = ""
+    rerank: str = Field(default="off", description="VAF_KNOWLEDGE_RERANK: off, model, decision or reranker")
 
 
 class IndexRequest(BaseModel):
@@ -101,6 +106,15 @@ class SearchRequest(BaseModel):
     query: str
     sub_path: str | None = None
     limit: int = Field(default=5, ge=1, le=50)
+    rerank: bool = Field(
+        default=False, description="Let a model reorder the best candidates (experimental, costs seconds)"
+    )
+    rerank_with: Literal["model", "decision", "reranker"] = Field(
+        default="model",
+        description="model: the chat model scores each passage 0-10 (VAF_RERANK_MODEL) · decision: System One "
+        "answers 'does it answer the question?' per passage (VAF_DECISION_MODEL) · reranker: a dedicated "
+        "reranking model scores each passage by P(yes) (VAF_RERANKER_MODEL)",
+    )
 
 
 class SearchHit(BaseModel):
@@ -117,20 +131,47 @@ class SearchHit(BaseModel):
     distance: float | None = None
     rank_vec: int | None = None
     rank_fts: int | None = None
-
-
-class FolderRequest(BaseModel):
-    path: str = Field(..., description="New folder relative to knowledge/, e.g. 'contracts/2026'")
-
-
-class FolderResponse(BaseModel):
-    path: str = Field(..., description="The folder relative to knowledge/")
-
-
-class FolderDeleteResponse(BaseModel):
-    removed_from_index: int = Field(..., description="Files whose index entries were removed")
+    rerank_score: float | None = Field(default=None, description="0-10 from the reranking model, if reranked")
+    rank_before: int | None = Field(default=None, description="Place in the hybrid search before reranking")
 
 
 class UploadResult(BaseModel):
     saved: list[str] = Field(default_factory=list, description="Paths relative to knowledge/")
     replaced: list[str] = Field(default_factory=list, description="Of those, files that existed before")
+
+
+class AddWorkFileRequest(BaseModel):
+    """A file of the work folder (e.g. one attached in the chat) copied
+    into knowledge/ and indexed in the background."""
+
+    path: str = Field(..., description="Relative to the work folder, e.g. 'rufus/offer.pdf'")
+    folder: str = Field(default="", description="Folder of knowledge/ to put it in, '' for the top")
+
+
+# Where web pages added to the knowledge base go by default
+WEB_FOLDER = "web"
+
+
+class AddWebPageRequest(BaseModel):
+    """A web page loaded, kept as Markdown with its headings in knowledge/
+    and indexed in the background. Wikipedia articles come from Wikipedia's
+    API with their tables and infobox."""
+
+    url: str = Field(..., description="http(s) URL, e.g. 'https://de.wikipedia.org/wiki/Apollo_11'")
+    folder: str = Field(default=WEB_FOLDER, description="Folder of knowledge/ to put it in")
+
+
+class AddWebPageResponse(BaseModel):
+    path: str = Field(..., description="Relative to knowledge/, e.g. 'web/Apollo 11.md'")
+    title: str
+    source: str = Field(..., description="The page's URL (for Wikipedia: the article)")
+    wikipedia: bool = False
+    characters: int = Field(default=0, description="Length of the text kept")
+    replaced: bool = Field(default=False, description="A page of the same title was there and is replaced")
+    indexing: bool = Field(..., description="An index update started; False: one is running, update later")
+
+
+class AddWorkFileResponse(BaseModel):
+    path: str = Field(..., description="Relative to knowledge/")
+    replaced: bool = False
+    indexing: bool = Field(..., description="An index update started; False: one is running, update later")

@@ -13,12 +13,15 @@ _REAL_CLIENT, _REAL_ASYNC_CLIENT = httpx.Client, httpx.AsyncClient
 
 
 class FakeOllama:
-    def __init__(self, installed, fail_pull=None):
+    def __init__(self, installed, fail_pull=None, version=None):
         self.installed = list(installed)
         self.fail_pull = fail_pull
         self.pulled = []
+        self.version = version  # None: the server has no /api/version
 
     def handler(self, request):
+        if request.url.path == "/api/version" and self.version:
+            return httpx.Response(200, json={"version": self.version})
         if request.url.path == "/api/tags":
             return httpx.Response(200, json={"models": [{"model": m} for m in self.installed]})
         if request.url.path == "/api/show":
@@ -231,3 +234,36 @@ def test_a_vision_model_like_the_chat_model_is_not_saved(first_time, tmp_path, m
     assert settings.DEFAULT_VISION_MODEL == "llama3:latest"
     monkeypatch.setattr(settings, "DEFAULT_MODEL", "gemma4:26b")
     assert settings.DEFAULT_VISION_MODEL == "gemma4:26b"  # follows a later change too
+
+
+def test_vaf_setup_reports_what_decision_steps_need(ollama, monkeypatch, capsys):
+    """Decision steps: their model is optional and listed apart (the first
+    start and the UI never ask for it); a server older than v0.35 is
+    reported; --with-decisions pulls the model."""
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    monkeypatch.setattr(settings, "DECISION_MODEL", "nimble")
+    ollama.installed += ["qwen3.5:9b"]
+    ollama.version = "0.12.6"
+    status = setup_check.check()
+    assert status.server_version == "0.12.6" and status.decisions.server_ok is False
+    assert "nimble" not in [m.name for m in status.models]  # not one of the models the first start asks for
+
+    assert cli.main(["setup"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "(v0.12.6)" in out and "· nimble" in out and "decision steps in flows (optional" in out
+    assert "Ollama v0.12.6 is too old for decision steps: they need v0.35.0 or later." in out
+
+    ollama.version = "0.35.1"
+    assert cli.main(["setup", "--yes", "--with-decisions"]) == cli.EXIT_OK
+    assert ollama.pulled == ["nimble"]
+    assert cli.main(["setup"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "✔ nimble" in out and "too old" not in out and setup_check.check().decisions.ready
+
+
+def test_versions():
+    assert setup_check.parse_version("0.35.0-rc1") == (0, 35, 0)
+    assert setup_check.parse_version("v1.2") == (1, 2, 0)
+    assert setup_check.parse_version("unknown") is None
+    support = setup_check.DecisionSupport("nimble", True, None)
+    assert support.server_ok is None and support.ready  # unknown version: try it

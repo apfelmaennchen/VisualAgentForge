@@ -4,11 +4,13 @@ from ruamel.yaml import YAML
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import (
+    definition_path,
     delete_button,
     delete_definition,
     notify_changed,
 )
 from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument, FrontmatterError
+from visual_agent_forge.frontend.components.agent_context_panel import ContextCostPanel
 from visual_agent_forge.frontend.components.skill_picker import SkillPicker
 from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
 from visual_agent_forge.config import settings
@@ -47,7 +49,8 @@ class AgentInspectorEditor:
         self.card_cls = card_cls
         self.current_agent_id: Optional[str] = None
         self.card: Optional[Any] = None
-        self.exists = False
+        self.exists = False  # a file of the project (a project copy of a built-in agent too)
+        self.builtin = False  # ships with VAF
         self._notes: Optional[ui.label] = None
 
     # TODO Check if default / fallback agent content is needed
@@ -60,6 +63,8 @@ class AgentInspectorEditor:
             f"max_tool_turns: {self.DEFAULT_MAX_TURNS}\n"
             f"tools: []\n"
             f"skills: []\n"
+            f"options:\n"
+            f"  num_ctx: default\n"
             f"---\n\n"
             f"# System Prompt\n"
             f"You are a helpful AI assistant."
@@ -101,6 +106,8 @@ class AgentInspectorEditor:
         if getattr(self, "_preload_hint", None) is None:  # before the label exists
             return
         self._preload_hint.set_text(preload_hint(text))
+        if getattr(self, "_context_panel", None) is not None:
+            self._context_panel.update(text)
 
     async def _fetch_skill_infos(self) -> list:
         """The project's and the built-in skills with description and tags."""
@@ -137,15 +144,23 @@ class AgentInspectorEditor:
             ui.notify(f"Successfully saved {filename}", type='positive', icon='check_circle')
             if self._notes is not None:
                 self._notes.set_visibility(False)  # saved: no longer "not saved yet"
-            created = not self.exists
+            created = not self.exists and not self.builtin
+            first_copy = self.builtin and not self.exists
             self.exists = True
             # e.g. the Agents view and the chats reload their agent lists
             notify_changed("agents", filename.removesuffix(".md"), "created" if created else "saved")
+            if first_copy:
+                await self.render(filename.removesuffix(".md"))  # header: project copy, reset button
 
     async def delete_agent(self):
         if self.current_agent_id and await delete_definition(
             self.api_client, "agents", self.current_agent_id
         ):
+            if self.builtin:
+                # The project copy is gone: the built-in agent is back
+                notify_changed("agents", self.current_agent_id, "saved")
+                await self.render(self.current_agent_id)
+                return
             self.card = None
             self.container.clear()
             self.container.set_visibility(False)
@@ -157,6 +172,11 @@ class AgentInspectorEditor:
             with ui.row().classes('items-center gap-2'):
                 ui.label('AGENT').classes('text-xs font-bold text-slate-400 tracking-wider')
                 ui.label(f'agents/{filename}').classes('text-[10px] font-mono text-slate-400')
+                if self.builtin:
+                    ui.badge('project copy' if self.exists else 'built-in', color='grey-6').props('outline').tooltip(
+                        'Replaces the built-in agent of the same name; delete it to get the built-in one back'
+                        if self.exists else 'Ships with VAF and improves with its updates; saving creates a project copy'
+                    )
 
             with ui.row().classes('items-center gap-1'):
                 ui.button(
@@ -165,7 +185,11 @@ class AgentInspectorEditor:
                     on_click=lambda: self.save_agent(filename)
                 ).props('dense flat color=primary').classes('text-xs font-semibold')
 
-                if self.exists:
+                if self.exists and self.builtin:
+                    ui.button(icon='restart_alt', on_click=self.delete_agent).props(
+                        'flat round dense size=sm color=grey-8'
+                    ).tooltip('Reset to built-in: delete the project copy')
+                elif self.exists:
                     delete_button(self.delete_agent, 'Delete this agent')
 
                 ui.button(
@@ -180,7 +204,7 @@ class AgentInspectorEditor:
             return None
         return self.card.get_full_content()
 
-    async def render(self, agent_id: str = "default_agent", content: str | None = None):
+    async def render(self, agent_id: str = "vaf_default", content: str | None = None):
         """Main entry point to populate the inspector container with the agent
         configuration card. `content` (an agent file taken over from a chat
         answer) replaces the file's text without saving it, also for an
@@ -188,26 +212,27 @@ class AgentInspectorEditor:
         self.current_agent_id = agent_id
         self.container.clear()
 
-        filename = f"{agent_id}.md"
+        # Agents may sit in sub-folders of agents/; the id is the file name
+        filename = await definition_path(self.api_client, "agents", agent_id)
 
-        # 1. Fetch file content from backend
-        saved, err = await self.api_client.files.download_as_text(
-            file_type="agents",
-            filename=filename
-        )
-        self.exists = not err and bool(saved)
+        # 1. The project's file, or the built-in agent's
+        agent_file, _ = await self.api_client.agents.fetch_file(agent_id)
+        self.builtin = bool(agent_file and agent_file.builtin)
+        self.exists = bool(agent_file) and (not self.builtin or agent_file.overridden)
+        saved = agent_file.content if agent_file else None
         md_content = content if content is not None else saved
         if not md_content:
             md_content = self._get_default_content(agent_id)
         notes = []
         if content is not None:
-            notes.append("Taken over from the chat, not saved yet.")
-        if not self.exists:
+            notes.append("Taken over (from a chat or a build), not saved yet.")
+        if not agent_file:
             notes.append(f"New agent: saving creates agents/{filename}.")
 
         # 2. Fetch local Ollama models
         local_models, _ = await self._fetch_ollama_models()
-        skill_picker = SkillPicker(await self._fetch_skill_infos())
+        skill_infos = await self._fetch_skill_infos()
+        skill_picker = SkillPicker(skill_infos)
         available_skills = [ALL] + skill_picker.names
         tool_infos = await self._fetch_tool_infos()
         if not self._page_alive():
@@ -275,8 +300,8 @@ class AgentInspectorEditor:
                 'label': 'Preload skills',
                 'type': 'checkbox',
             },
-            # The agent's own conversation in the Workbench, e.g. Rufus's
-            {'key': 'session', 'label': 'Own session (opened when picked in the Workbench)', 'type': 'text'},
+            # `session:` (an agent's own conversation, e.g. Rufus's) has no
+            # field: rarely needed, typed in the text below where it is
         ]
 
         # 5. Build UI inside container
@@ -298,6 +323,11 @@ class AgentInspectorEditor:
                     ).classes("text-xs text-sky-900")
 
             self._preload_hint = None  # a label of an earlier render is gone
+            # What the agent costs before the first question, above the form so it
+            # stays in sight; kept current while editing
+            self._context_panel = ContextCostPanel(self.api_client, tool_infos, skill_infos,
+                                                   text_of=lambda: self.card.get_full_content())
+            self._context_panel.render(md_content)
             self.card = self.card_cls(
                 fields=agent_fields,
                 initial_content=md_content,

@@ -95,7 +95,7 @@ def test_ollama_host_is_the_ollama_variable(monkeypatch, value, url):
 
 def test_new_project_gets_template_files_and_an_empty_env(tmp_path, monkeypatch):
     from visual_agent_forge.backend.core.project_loader import create_new_project
-    from visual_agent_forge.backend.schemas.project import CreateProjectRequest
+    from visual_agent_forge.schemas.projects import CreateProjectRequest
 
     monkeypatch.setattr(settings, "DIR", tmp_path)
     created = create_new_project(CreateProjectRequest(name="Client Miller", slug="client_miller"))
@@ -111,7 +111,7 @@ def test_new_project_gets_template_files_and_an_empty_env(tmp_path, monkeypatch)
 
 
 def test_model_aliases_resolve_to_the_settings(monkeypatch):
-    from visual_agent_forge.backend.schemas.agents import AgentConfig
+    from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 
     monkeypatch.setattr(settings, "DEFAULT_MODEL", "llama3.3:70b")
     monkeypatch.setattr(settings, "DEFAULT_VISION_MODEL", "qwen2.5vl:7b")
@@ -136,6 +136,55 @@ def test_template_agents_use_the_aliases():
     from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument
     from visual_agent_forge.schemas.models import MODEL_ALIASES
 
-    for path in sorted((TEMPLATE / "agents").glob("*.md")):
+    for path in sorted((TEMPLATE / "agents").rglob("*.md")):
         model = FrontmatterDocument(path.read_text(encoding="utf-8")).get(["model"])
         assert model in MODEL_ALIASES, f"{path.name}: use 'default' or 'default-vision', not '{model}'"
+
+
+# Layout of the data and project folders: not settings a user changes
+LAYOUT = {"TEMPLATES_DIR", "DB_NAME", "KNOWLEDGE_EVAL_FILE"}
+
+
+def _env_name(name, field) -> str:
+    alias = field.validation_alias
+    return alias.choices[0] if alias is not None else f"VAF_{name}"
+
+
+def _shown(name, field) -> str:
+    if name == "DIR":
+        return "~/VisualAgentForge"
+    value = field.default
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return str(value).lower()
+    return str(value)
+
+
+def test_the_app_env_example_shows_every_setting_with_its_default():
+    """~/VisualAgentForge/.env.example: a new setting or a changed default
+    must show up there."""
+    from visual_agent_forge.config import APP_ENV_EXAMPLE
+
+    text = APP_ENV_EXAMPLE.read_text(encoding="utf-8")
+    wrong = []
+    for name, field in Settings.model_fields.items():
+        if name in LAYOUT or name.endswith("_DIRNAME"):
+            continue
+        line = f"# {_env_name(name, field)}={_shown(name, field)}"
+        if not re.search(rf"^{re.escape(line)}$", text, re.MULTILINE):
+            wrong.append(line)
+    assert not wrong, f"Add or correct these lines in {APP_ENV_EXAMPLE}: {wrong}"
+    assert dotenv_values(stream=io.StringIO(text)) == {}  # as shipped: nothing set
+
+
+def test_the_app_env_example_is_written_into_the_data_folder(tmp_path, monkeypatch):
+    from visual_agent_forge.config import APP_ENV_EXAMPLE, write_env_example
+
+    monkeypatch.setattr(settings, "DIR", tmp_path / "vaf")
+    (tmp_path / "vaf").mkdir()
+    (tmp_path / "vaf" / ".env.example").write_text("old", encoding="utf-8")
+    (tmp_path / "vaf" / ".env").write_text("VAF_HISTORY_TURNS=3\n", encoding="utf-8")
+    assert write_env_example() == tmp_path / "vaf" / ".env.example"
+    assert (tmp_path / "vaf" / ".env.example").read_text(encoding="utf-8") == APP_ENV_EXAMPLE.read_text(encoding="utf-8")
+    assert (tmp_path / "vaf" / ".env").read_text(encoding="utf-8") == "VAF_HISTORY_TURNS=3\n"  # untouched

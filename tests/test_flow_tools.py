@@ -1,0 +1,202 @@
+"""Agents start flows (start_flow), read their runs (get_flow_run), and the
+chat session that started a run gets a note when it stops, which its next
+turn hands to the model as system information."""
+
+import asyncio
+import json
+import re
+import threading
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from flow_helpers import make_project
+from visual_agent_forge.backend.core.database import get_session_by_path
+from visual_agent_forge.backend.forge.ollama_agent import agent_factory
+from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
+from visual_agent_forge.backend.forge.tools.library.flow_tools import get_flow_run, list_flows, start_flow
+from visual_agent_forge.backend.models import SessionMessage
+from visual_agent_forge.backend.services import job_service, session_notices
+from visual_agent_forge.backend.services.flows.flow_run_manager import flow_run_manager
+from visual_agent_forge.schemas.flow_runs import FlowInputRequest, FlowRunStatus
+
+GREETING = '''---
+name: Greeting
+description: Greets someone.
+inputs:
+  - name: who
+    type: text
+    description: Whom to greet
+  - name: times
+    type: number
+    default: 2
+    required: false
+steps:
+  - id: greet
+    type: script
+    script: greet
+    inputs:
+      who: "{{ inputs.who }}"
+      times: "{{ inputs.times }}"
+---
+
+```python #greet
+def greet(who, times):
+    return " ".join(["hello " + who] * times)
+```
+'''
+
+REVIEWED = '''---
+name: Reviewed greeting
+steps:
+  - id: review
+    type: hitl
+    message: "Greet Anna?"
+    form:
+      - name: decision
+        type: choice
+        options: [ok, stop]
+  - id: greet
+    type: script
+    script: greet
+    inputs: {}
+---
+
+```python #greet
+def greet():
+    return "hello Anna"
+```
+'''
+
+
+@pytest.fixture
+def project(tmp_path):
+    project = make_project(tmp_path)
+    project.flows_dir.mkdir(parents=True)
+    (project.flows_dir / "greeting.md").write_text(GREETING, encoding="utf-8")
+    (project.flows_dir / "reviewed.md").write_text(REVIEWED, encoding="utf-8")
+    return project
+
+
+@pytest.fixture
+def loop():
+    """The server's event loop, where flow runs live; the tools are called
+    from this test's thread like from a job's worker thread."""
+    loop = asyncio.new_event_loop()
+    thread = threading.Thread(target=loop.run_forever, daemon=True)
+    thread.start()
+    yield loop
+    loop.call_soon_threadsafe(loop.stop)
+    thread.join(5)
+
+
+def on(loop, coro):
+    return asyncio.run_coroutine_threadsafe(coro, loop).result(10)
+
+
+def execution_id(text):
+    return re.search(r"execution_id ([0-9a-f-]{36})", text).group(1)
+
+
+def notes(project, session_id="chat"):
+    with get_session_by_path(project.db_path) as db:
+        taken = session_notices.take(db, session_id)
+        db.commit()
+    return taken
+
+
+def wait_for(check, timeout=15):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = check()
+        if value:
+            return value
+        time.sleep(0.05)
+    raise AssertionError("condition not reached")
+
+
+def test_list_flows_names_the_inputs(project):
+    text = list_flows(_project=project)
+    assert "- greeting: Greeting — Greets someone." in text
+    assert "who (text; required): Whom to greet" in text and "times (number; optional, default 2)" in text
+
+
+def test_started_run_reports_back_to_the_chat_session(project, loop):
+    text = start_flow(_project=project, _session_id="chat", _event_loop=loop,
+                      flow_id="greeting", inputs={"who": "Anna"})
+    assert text.startswith("Started flow 'Greeting'")
+    run_id = execution_id(text)
+    run = wait_for(lambda: (r := on(loop, flow_run_manager.get(project, run_id))).status is FlowRunStatus.COMPLETED and r)
+    assert run.session_id != "chat" and run.notify_session_id == "chat"  # its own session, the note for ours
+    note = wait_for(lambda: notes(project))
+    assert note == [f"Flow 'Greeting' (execution_id {run_id}) completed. Result: hello Anna hello Anna"]
+    assert notes(project) == []  # delivered once
+    assert "completed. Result: hello Anna" in get_flow_run(_project=project, _event_loop=loop, execution_id=run_id)
+
+
+def test_review_note_is_replaced_by_the_newer_one(project, loop):
+    run_id = execution_id(start_flow(_project=project, _session_id="chat", _event_loop=loop, flow_id="reviewed"))
+    wait_for(lambda: on(loop, flow_run_manager.get(project, run_id)).status is FlowRunStatus.AWAITING_INPUT)
+    wait_for(lambda: "waits for the user's review" in get_flow_run(_project=project, _event_loop=loop, execution_id=run_id))
+    on(loop, flow_run_manager.submit_input(project, run_id, FlowInputRequest(path="review", values={"decision": "ok"})))
+    wait_for(lambda: on(loop, flow_run_manager.get(project, run_id)).status is FlowRunStatus.COMPLETED)
+    # Not delivered in between: only the news counts
+    taken = wait_for(lambda: (n := notes(project)) and "completed" in n[-1] and n)
+    assert len(taken) == 1 and "hello Anna" in taken[0]
+
+
+def test_mistakes_come_back_to_the_model(project, loop):
+    missing = start_flow(_project=project, _session_id="chat", _event_loop=loop, flow_id="greeting", inputs={})
+    assert missing.startswith("Error:") and "who" in missing and "list_flows" in missing
+    unknown = start_flow(_project=project, _session_id="chat", _event_loop=loop, flow_id="invoice")
+    assert unknown == "Error: there is no flow 'invoice'. Flows: greeting, reviewed, vaf_build_flow."
+    assert "no flow run 'nope'" in get_flow_run(_project=project, _event_loop=loop, execution_id="nope")
+
+
+def test_an_agent_step_of_a_flow_cannot_start_flows(project, loop):
+    with pytest.raises(PermissionError):
+        start_flow(_project=project, _session_id="chat", _event_loop=loop, flow_id="greeting",
+                   inputs={"who": "Anna"}, _flow_exec_id="run-1")
+
+
+def test_without_a_server_loop_nothing_starts(project):
+    with pytest.raises(RuntimeError, match="running VAF server"):
+        start_flow(_project=project, _session_id="chat", _event_loop=None, flow_id="greeting", inputs={"who": "A"})
+
+
+def test_tools_stay_out_of_flows():
+    assert not any(tool.in_flows for tool in (list_flows, start_flow, get_flow_run))
+    assert start_flow.requires_approval is True
+
+
+class Recorder:
+    messages: list = []
+
+    def run_turn_stream(self, turn_index, messages):
+        Recorder.messages = messages
+        yield SimpleNamespace(thinking_delta=None, content_delta="Noted.", phase_type=None, phase_completed=None)
+        return [{"role": "assistant", "content": "Noted."}], None
+
+
+def test_next_turn_gets_the_note_as_system_information(project, monkeypatch):
+    project.agents_dir.mkdir(parents=True)
+    (project.agents_dir / "rufus.md").write_text("---\nname: rufus\nmodel: m\n---\nHi.\n")
+    monkeypatch.setattr(agent_factory.AgentFactory, "create_from_file",
+                        lambda self, agent_file_path, tool_context=None, **kw: Recorder())
+    session_notices.add(project.db_path, "chat", "run-1", "Flow 'Greeting' (execution_id run-1) completed.")
+
+    def turn(prompt):
+        job = resolve_job(project=project, session_id="chat", agent_id="rufus", prompt=prompt, isolated=False)
+        asyncio.run(job_service.run_agent_worker(job))
+        return Recorder.messages[-1]["content"]
+
+    first = turn("How are you?")
+    assert first.startswith("[System information, not written by the user]\n- Flow 'Greeting'")
+    assert first.endswith("\n\nHow are you?")
+    with get_session_by_path(project.db_path) as db:
+        user = db.query(SessionMessage).filter(SessionMessage.role == "user").first()
+        steps = json.loads(db.query(SessionMessage).filter(SessionMessage.role == "assistant").first().steps_json)
+    assert user.content == "How are you?"  # the saved prompt stays the user's
+    assert {"type": "notice", "status": "info", "content": "Flow 'Greeting' (execution_id run-1) completed."} in steps
+    assert turn("And now?") == "And now?"  # delivered once

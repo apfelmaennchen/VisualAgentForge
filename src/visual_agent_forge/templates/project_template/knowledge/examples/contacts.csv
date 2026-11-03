@@ -1,0 +1,5 @@
+name;company;street;zip;city;email;customer_since;last_order;notes
+Ms Petra Schulz;Schulz Gardening;Lindenallee 4;22301;Hamburg;petra.schulz@example.com;2019;irrigation system (May 2026);interested in a maintenance contract
+Mr Jonas Weber;Weber & Sons Ltd;Industriestraße 17;28199;Bremen;;2023;two submersible pumps (March 2026);prefers post, no email
+Dr Aylin Kaya;Kaya Medical Practice;Marktplatz 2;24103;Kiel;a.kaya@example.com;2021;rainwater tank 5000 l (2025);asked about funding programmes
+Mr Marek Nowak;;Birkenweg 9;23552;Lübeck;marek.nowak@example.com;2026;first-time customer, consultation in July;new customer, planning a garden shed

@@ -1,4 +1,5 @@
-"""Sub-client for /api/v1/knowledge: index status, indexing, chunks and search."""
+"""Sub-client for /api/v1/knowledge: index status, indexing, chunks and
+search. Uploading, deleting and folders: FilesClient (file type 'knowledge')."""
 
 from __future__ import annotations
 
@@ -8,16 +9,17 @@ import httpx
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from visual_agent_forge.schemas.knowledge import (
+    WEB_FOLDER,
+    AddWebPageRequest,
+    AddWebPageResponse,
+    AddWorkFileRequest,
+    AddWorkFileResponse,
     FileChunks,
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
-    FolderDeleteResponse,
-    FolderRequest,
-    FolderResponse,
     SearchHit,
     SearchRequest,
-    UploadResult,
 )
 from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
 
@@ -48,6 +50,16 @@ class KnowledgeClient:
         except ValidationError as e:
             return None, f"Unexpected response: {e}"
 
+    async def add_work_file(self, path: str, folder: str = "") -> Result[AddWorkFileResponse]:
+        """Copies a work file into knowledge/ and starts indexing it."""
+        return await self._call("POST", "/add-work-file", AddWorkFileResponse.model_validate, timeout=60.0,
+                                json=AddWorkFileRequest(path=path, folder=folder))
+
+    async def add_web_page(self, url: str, folder: str = WEB_FOLDER) -> Result[AddWebPageResponse]:
+        """Loads a web page into knowledge/ and starts indexing it."""
+        return await self._call("POST", "/web", AddWebPageResponse.model_validate, timeout=90.0,
+                                json=AddWebPageRequest(url=url, folder=folder))
+
     async def status(self, folder: str = "") -> Result[KnowledgeStatus]:
         return await self._call("GET", "/status", KnowledgeStatus.model_validate, params={"folder": folder})
 
@@ -58,24 +70,11 @@ class KnowledgeClient:
     async def chunks(self, path: str) -> Result[FileChunks]:
         return await self._call("GET", "/chunks", FileChunks.model_validate, params={"path": path})
 
-    async def search(self, query: str, sub_path: str | None = None, limit: int = 5) -> Result[list[SearchHit]]:
-        return await self._call("POST", "/search", _Hits.validate_python, timeout=60.0,
-                                json=SearchRequest(query=query, sub_path=sub_path or None, limit=limit))
-
-    async def upload(self, folder: str, files: list[tuple[str, bytes]]) -> Result[UploadResult]:
-        return await self._call(
-            "POST", "/files", UploadResult.model_validate, timeout=120.0,
-            data={"folder": folder},
-            files=[("files", (name, content, "application/octet-stream")) for name, content in files],
-        )
-
-    async def delete_file(self, path: str) -> str | None:
-        _, err = await self._call("DELETE", "/files", lambda _: None, params={"path": path})
-        return err
-
-    async def create_folder(self, path: str) -> Result[str]:
-        return await self._call("POST", "/folders", lambda body: FolderResponse.model_validate(body).path, json=FolderRequest(path=path))
-
-    async def delete_folder(self, path: str) -> Result[int]:
-        return await self._call("DELETE", "/folders", lambda body: FolderDeleteResponse.model_validate(body).removed_from_index,
-                                params={"path": path})
+    async def search(
+        self, query: str, sub_path: str | None = None, limit: int = 5, rerank: bool = False,
+        rerank_with: str = "model",
+    ) -> Result[list[SearchHit]]:
+        # Reranking waits for its model (it may still have to be loaded)
+        return await self._call("POST", "/search", _Hits.validate_python, timeout=300.0 if rerank else 60.0,
+                                json=SearchRequest(query=query, sub_path=sub_path or None, limit=limit, rerank=rerank,
+                                                   rerank_with=rerank_with))

@@ -70,15 +70,17 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         imap_read_emails,
         imap_set_flags,
     )
-    from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunk import (
-        knowledge_fetch_chunk,
-    )
     from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_context_window import (
         knowledge_fetch_context_window,
     )
     from visual_agent_forge.backend.forge.tools.library.knowledge_search import (
         knowledge_list_structure,
         knowledge_search,
+    )
+    from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunks import knowledge_fetch_chunks
+    from visual_agent_forge.backend.forge.tools.library.knowledge_add import knowledge_add
+    from visual_agent_forge.backend.forge.tools.library.knowledge_file_outline import (
+        knowledge_file_outline,
     )
     from visual_agent_forge.backend.forge.tools.library.linkedin_search_tool import (
         xray_search_linkedin,
@@ -100,6 +102,13 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     )
     from visual_agent_forge.backend.forge.tools.library.pdf_file_tool import (
         analyze_pdf_file,
+    )
+    from visual_agent_forge.backend.forge.tools.library.flow_tools import (
+        check_flow_draft,
+        flow_building_blocks,
+        get_flow_run,
+        list_flows,
+        start_flow,
     )
     from visual_agent_forge.backend.forge.tools.library.run_sub_agent import (
         run_sub_agent,
@@ -127,6 +136,14 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     from visual_agent_forge.backend.forge.tools.library.trafilatura_tool import (
         scrape_website,
     )
+    from visual_agent_forge.backend.forge.tools.library.text_edit_tool import (
+        apply_text_edits,
+        compare_texts,
+        merge_texts,
+        split_text,
+    )
+    from visual_agent_forge.backend.forge.tools.library.typst_tool import render_typst
+    from visual_agent_forge.backend.forge.tools.library.file_manage_tool import list_files, move_file
 
     default_tools = [
         websearch,
@@ -149,11 +166,20 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         route_planner,
         download_file,
         analyze_pdf_file,
+        render_typst,
+        apply_text_edits,
+        compare_texts,
+        split_text,
+        merge_texts,
+        move_file,
+        list_files,
         xray_search_linkedin,
         knowledge_list_structure,
         knowledge_search,
-        knowledge_fetch_chunk,
         knowledge_fetch_context_window,
+        knowledge_file_outline,
+        knowledge_fetch_chunks,
+        knowledge_add,
         load_skill_profile,
         load_skill_resource,
         memory_store_fact,
@@ -179,6 +205,11 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         generic_api_request,
         ocr_image_file,
         run_sub_agent,
+        list_flows,
+        start_flow,
+        get_flow_run,
+        check_flow_draft,
+        flow_building_blocks,
         smtp_send_email,
     ]
 
@@ -202,6 +233,16 @@ def get_all_tools_map() -> dict[str, Callable]:
     return _load_tool_registry()[2]
 
 
+def _unlisted_tools() -> dict[str, Callable]:
+    """Tools an agent gets only by their name, outside the library (not in
+    "*", the reference, the UI or flows): the weather stand-in of `vaf bench`."""
+    from visual_agent_forge.backend.forge.tools.library.bench_weather_tool import (
+        bench_weather_forecast,
+    )
+
+    return {get_tool_name(bench_weather_forecast): bench_weather_forecast}
+
+
 def resolve_tools(
     requested_tools: list[str] | None = None,
 ) -> list[Callable] | None:
@@ -210,19 +251,22 @@ def resolve_tools(
         return None
 
     default_tools, all_tools, tools_map = _load_tool_registry()
+    unlisted = _unlisted_tools()
+    named_unlisted = [unlisted[n.strip()] for n in requested_tools if n.strip() in unlisted]
 
     cleaned_names = [name.strip().lower() for name in requested_tools]
     if "*" in cleaned_names or "all" in cleaned_names:
-        return all_tools
+        return all_tools + named_unlisted
     if "default-tools" in cleaned_names:
-        return default_tools
+        return default_tools + named_unlisted
 
     resolved: list[Callable] = []
     for tool_name in requested_tools:
         # ".py" suffix: older agent files used the module name "run_sub_agent.py"
         clean_name = tool_name.strip().removesuffix(".py")
-        if clean_name in tools_map and tools_map[clean_name] not in resolved:
-            resolved.append(tools_map[clean_name])
+        tool = tools_map.get(clean_name) or unlisted.get(clean_name)
+        if tool is not None and tool not in resolved:
+            resolved.append(tool)
 
     return resolved if resolved else None
 

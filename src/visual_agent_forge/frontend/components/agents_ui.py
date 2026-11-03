@@ -24,11 +24,12 @@ from visual_agent_forge.frontend.components.definition_files import (
     create_definition,
     definition_slug,
     definition_text,
+    grouped_options,
     is_own_event,
 )
 from visual_agent_forge.frontend.components.event_bus import bus
 
-DEFAULT_AGENT = "default_agent"
+DEFAULT_AGENT = "vaf_default"
 
 
 def session_for(agent_id: str | None) -> str:
@@ -55,6 +56,7 @@ class AgentsUI:
         self.agent_id = state.get("agent") or DEFAULT_AGENT
         self.on_state_change = on_state_change
         self.agents: list[str] = []
+        self._paths: dict[str, str] = {}  # agent id -> file below agents/ (for the folder)
         self.agent_select: ui.select | None = None
         self.bar = ModeBar(api_client, state=bar_state, default_mode="run", run_selectable=False,
                            on_change=self._mode_changed, on_state=on_bar_state)
@@ -64,7 +66,7 @@ class AgentsUI:
         self.chat = ChatUI(
             api_client=api_client, job_store=job_store, agent_id=self._chat_agent(),
             session_id=session_for(self.agent_id), header=self._header, fixed=True, task_button=False,
-            input_addon=lambda: self.include.render(self.bar.editing), prepare_prompt=self.include.prepare,
+            input_addon=lambda: self.include.render(self.bar.editing), prepare_prompt=self.include.prepare, fresh_runs=True,
         )
         self._client: Any = None
 
@@ -116,11 +118,13 @@ class AgentsUI:
             ui.notify(f"⚠️ Agents error: {err}", color="warning")
             return
         self.agents = list(agents or [])
+        self._paths, _ = await self.api_client.files.definition_paths("agents")
         self._sync_select()
 
     def _sync_select(self) -> None:
         if self.agent_select:
-            self.agent_select.set_options(self.agents, value=self.agent_id if self.agent_id in self.agents else None)
+            options = grouped_options({a: a for a in self.agents}, self._paths or {})
+            self.agent_select.set_options(options, value=self.agent_id if self.agent_id in self.agents else None)
 
     def _remember(self) -> None:
         if self.on_state_change:

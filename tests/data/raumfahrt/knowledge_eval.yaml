@@ -1,0 +1,293 @@
+# Test set "Raumfahrt": 68 questions on seven Wikipedia articles (German
+# and English), loaded with Knowledge > globe icon; see README.md.
+#
+# Questions with a known answer, to measure the knowledge search:
+#   vaf knowledge eval            (add --rerank and/or --rerank-decision to
+#                                  measure reranking too)
+#
+# question:     asked as a person would ask it
+# expect:       a few words of the answer as they are in the document; the
+#               chunk containing them is the right hit (case, spaces and
+#               Markdown links do not matter). Keep it short: a rebuild with another chunk
+#               size must not cut it in two.
+#               An answer made of several passages is a list: each piece is
+#               looked for on its own (they may be in different chunks).
+# file:         optional: the document (its name or its path in knowledge/)
+# alternatives: optional: other phrasings, as an agent would add them
+#
+# 20-30 real questions over several documents tell more than many easy ones;
+# the hard ones (other words than the text uses) are the interesting ones.
+questions:
+
+  # ---------------------------------------------------------------------------
+  # Document: Apollo 11 (German Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: Wie viele Kilo Proben brachte Apollo 11 mit?
+    expect: "21,6 kg"
+
+  - question: Wer betrat als zweiter Mensch den Mond?
+    expect: "Buzz Aldrin"
+
+  - question: Wie hieß das Kommandomodul von Apollo 11?
+    expect: "Columbia"
+
+  - question: An welchem Datum landete die Mondfähre im Meer der Ruhe?
+    expect: "20. Juli 1969"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: Welche Menge an extraterrestrischem Gesteinsmaterial wurde von der Besatzung zur Erde zurückbefördert?
+    expect: "21,6 kg"
+    note: "Hard semantic test: Rephrases 'Proben' to 'extraterrestrisches Gesteinsmaterial'."
+
+  - question: What was the exact landing site coordinates of the lunar module on the moon's surface?
+    expect: "0°40′26,69″N"
+    note: "Cross-lingual test: English question targeting German text about Apollo 11."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: Voyager 1 (German Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: Welcher Treibstoff wird für Kurskorrekturen von Voyager 1 genutzt?
+    expect: "5 kg Hydrazin"
+
+  - question: Wann und von welcher Startrampe aus startete die Raumsonde Voyager 1?
+    expect: "Launch Complex 41"
+
+  - question: Welches Speichermedium befindet sich in den Voyager-Sonden zur Speicherung von Bildern?
+    expect: "on-board tape recorder"
+    note: "Cross-lingual test: German question, the answer is only in the English Pale Blue Dot text."
+
+  - question: Was für ein Mond war der primäre Anlass für die spätere Cassini-Huygens-Mission?
+    expect: "Ziel der 1997 gestarteten Sonde Cassini-Huygens"
+
+  - question: Wie hoch war die Plasmadichte außerhalb der äußeren Schichten der Heliosphäre?
+    expect: "Faktor 40 höher"
+
+  - question: Welche elektrische Leistung hatten die Radionuklidbatterien im Januar 2015 noch?
+    expect: "254,6 W"
+
+  - question: Wie viele aktive Vulkane wurden von der Sonde auf dem Jupitermond Io entdeckt?
+    expect: "neun aktive Vulkane"
+
+  - question: Um wie viel nimmt die Entfernung der Sonde zur Sonne jährlich zu?
+    expect: "rund 3,6 AE"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: Welcher Kernzerfall wird verwendet, um Elektrizität für weit entfernte Sonnensystem-Expeditionen bereitzustellen?
+    expect: "radioaktiven Kernzerfalls"
+    note: "Hard semantic test: Question uses phrases like 'Kernzerfall', 'Elektrizität', 'Sonnensystem-Expeditionen' instead of 'Radionuklidbatterien' and 'thermoelektrischen Generatoren'."
+
+  - question: Welche Entdeckung deutete auf extrem unwirtliche Wetterphänomene in der Atmosphäre des größten Planeten unseres Sonnensystems hin?
+    expect: "äußerst heftige Gewitter"
+    note: "Hard semantic test: Rephrases 'Jupiter' to 'größter Planet' and 'Gewitter/Blitze' to 'unwirtliche Wetterphänomene'."
+
+  - question: What type of storage media is used on board the space probe to record image data?
+    expect: "on-board tape recorder"
+    note: "The Pale Blue Dot text (the German Voyager text names no storage medium)."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: Pale Blue Dot (English Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: What is the weight of the Voyager 1 robotic spacecraft?
+    expect: "722-kilogram"
+
+  - question: Who interceded at NASA to ensure that the photograph of Earth was officially taken?
+    expect: "Richard Truly"
+
+  - question: Which optical design was used for the narrow-angle camera on Voyager 1?
+    expect: "catadioptric cassegrain telescope"
+
+  - question: What sensors/tubes were used inside the Imaging Science Subsystem cameras?
+    expect: "slow-scan vidicon tubes"
+
+  - question: Why did mission managers command Voyager 1 to turn off its cameras after the Family Portrait?
+    expect: "power its cameras down"
+
+  - question: Which planetary scientist from the University of Arizona independently advocated for photographing Earth as early as 1985?
+    expect: "Carolyn Porco"
+
+  - question: What speed is Voyager 1 traveling at through space?
+    expect: "64,000 km/h"
+
+  - question: When was the primary mission of Voyager 1 declared complete?
+    expect: "declared complete in November"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: What technical risk prevented engineers from taking a photo of our home world sooner?
+    expect: "damaging the spacecraft's imaging system"
+    note: "Hard semantic test: Rephrases 'damage to imaging system' to 'technical risk' and 'Earth' to 'home world'."
+
+  - question: What was Carl Sagan's philosophical reasoning for capturing a final photograph of Earth from deep space?
+    expect: "humanity's place in the universe"
+    note: "Hard semantic test: Question uses abstract terms like 'philosophical reasoning' which do not literally appear in the text."
+
+  - question: Welcher NASA-Administrator hat sich persönlich dafür eingesetzt, dass das Foto der Erde gemacht wurde?
+    expect: "Richard Truly"
+    note: "Cross-lingual test: German question targeting English text about Pale Blue Dot."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: James-Webb-Weltraumteleskop (German Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: Welchem Durchmesser hat der Hauptspiegel des James-Webb-Weltraumteleskops?
+    expect: "Durchmesser von 6,5 Meter"
+
+  - question: Aus welchem Material bestehen die Segmente des Primärspiegels?
+    expect: "Beryllium"
+
+  - question: Um welchen Lagrangepunkt kreist das Teleskop?
+    expect: "L2"
+
+  - question: Welches Instrument deckt den mittleren Infrarotbereich von 4,9 bis 28,8 µm ab?
+    expect: "MIRI"
+
+  - question: Mit welcher Trägerrakete wurde das Teleskop ins Weltall befördert?
+    expect: "Ariane-5-Trägerrakete"
+
+  - question: Wie viele Beschichtungslagen besitzt der Sonnenschild des Teleskops?
+    expect: "fünf Lagen"
+
+  - question: Wie hoch war die Betriebstemperatur des MIRI-Instruments durch den Kryokühler?
+    expect: "Temperatur unter 7 Kelvin"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: Welcher thermodynamische Schutzschild wird eingesetzt, um das Observatorium vor Wärmestrahlung der Sonne zu schirmen?
+    expect: "fünf Lagen Kapton"
+    note: "Hard semantic test: Rephrases 'Sonnenschild' to 'thermodynamischer Schutzschild'."
+
+  - question: Welche optische Reflektionsschicht sorgt für die maximale Ausbeute im infraroten Lichtspektrum der Spiegel?
+    expect: "Schicht Gold"
+    note: "Hard semantic test: Rephrases 'Goldschicht' to 'optische Reflektionsschicht'."
+
+  - question: What primary mirror element count makes up the main reflector of the JWST space observatory?
+    expect: "18 sechseckigen Segmenten"
+    note: "Cross-lingual test: English question targeting German text about JWST."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: Hubble-Weltraumteleskop (German Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: In welcher Höhe bewegt sich die Umlaufbahn des Hubble-Teleskops?
+    expect: "490 bis 492 Kilometern"
+
+  - question: Welcher Herstellungsfehler führte zu den anfänglich unscharfen Bildern von Hubble?
+    expect: "sphärische Aberration"
+
+  - question: Welches Korrektursystem wurde während der ersten Servicing Mission eingebaut?
+    expect: "COSTAR"
+
+  - question: Welches Space Shuttle beförderte das Hubble-Teleskop im Jahr 1990 in den Orbit?
+    expect: "Discovery"
+
+  - question: Wie groß ist der Durchmesser des Hauptspiegels des Hubble-Teleskops?
+    expect: "2,4 Meter"
+
+  - question: Welches Nachfolgeinstrument wurde 2009 während der Shuttle-Mission STS-125 installiert?
+    expect: "Wide Field Camera 3"
+
+  - question: Wie stark ist die Bahn des Hubble-Teleskops gegen den Äquator geneigt?
+    expect: "Bahnneigung | 28,5°"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: Welche optische Fehlkonstruktion der Schliffkrümmung beeinträchtigte das Hauptspiegelsystem direkt nach der Inbetriebnahme?
+    expect: "sphärische Aberration"
+    note: "Hard semantic test: Rephrases 'Fehler' to 'optische Fehlkonstruktion der Schliffkrümmung'."
+
+  - question: Welcher unbemannte oder bemannte Raumtransporter lieferte die korrigierende Optikeinheit im Jahr 1993 nach?
+    expect: "STS-61 Endeavour"
+    note: "Hard semantic test: Asks for Space Shuttle mission platform Endeavour via descriptive terminology."
+
+  - question: Which corrective optics contact/system component restored the spatial resolution for Hubble's scientific instruments?
+    expect: "COSTAR"
+    note: "Cross-lingual test: English question targeting German text about Hubble."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: Enceladus (English Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: Which spacecraft discovered the cryovolcanically active plumes on Enceladus in 2005?
+    expect: "Cassini"
+
+  - question: What is the mean diameter of Saturn's moon Enceladus?
+    expect: "500 kilometres (310 miles) in diameter"
+
+  - question: What compound makes up more than 90 percent of the plumes ejected from Enceladus?
+    expect: "91% water vapour"
+
+  - question: Which feature name is given to the four parallel tectonic depressions near the south pole?
+    expect: "tiger stripes"
+
+  - question: What source provides the internal heat sustaining the subsurface liquid ocean on Enceladus?
+    expect: "tidal heating"
+
+  - question: Which English astronomer discovered Enceladus in 1789?
+    expect: "William Herschel"
+
+  - question: What Ring of Saturn is continuously replenished by ice particles emitted from Enceladus?
+    expect: "E Ring"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: What hydrothermal process mechanism at the ocean floor is hypothesized to generate molecular hydrogen?
+    expect: "serpentinization"
+    note: "Hard semantic test: Asks about deep-sea chemical interaction terms."
+
+  - question: What physical property explains Enceladus having the highest visual albedo of any body in the Solar System?
+    expect: "clean, freshly deposited snow"
+    note: "Hard semantic test: Connects high reflectivity/albedo to surface ice composition."
+
+  - question: Welche raumfahrtgeschichtliche Sonde entdeckte die Geysire aus Wasserdampf am Südpol des Eismondes?
+    expect: "Cassini"
+    note: "Cross-lingual test: German question targeting English text about Enceladus."
+
+
+  # ---------------------------------------------------------------------------
+  # Document: International Space Station (English Wikipedia)
+  # ---------------------------------------------------------------------------
+
+  # Keyword / Lexical Questions
+  - question: What is the orbital inclination of the International Space Station?
+    expect: "51.64°"
+
+  - question: Which module was the first component of the ISS launched into space in 1998?
+    expect: "Zarya"
+
+  - question: What approximate speed does the ISS travel at in low Earth orbit?
+    expect: "7.67 km/s"
+
+  - question: Which space station observatory window module allows 360-degree views of Earth?
+    expect: "Cupola"
+
+  - question: What type of primary power generation system powers the station equipment?
+    expect: "solar arrays provide electrical power"
+
+  - question: What is the altitude range at which the ISS maintains its orbit above Earth?
+    expect: ["370 km", "460 km"]
+
+  - question: Which robotic arm contributed by the Canadian Space Agency is used for assembly and maintenance?
+    expect: "Canadarm2"
+
+  # Hard / Semantic / Cross-Lingual Questions
+  - question: What natural drag influence causes the orbital decay requiring periodic reboosts by visiting cargo craft?
+    expect: "atmospheric drag"
+    note: "Hard semantic test: Asks for orbital decay causes via atmospheric interaction terms."
+
+  - question: What environmental closed-loop system recycles air and water onboard the habitat modules?
+    expect: "Environmental Control and Life-Support System"
+    note: "Hard semantic test: Rephrases system acronym ECLSS into descriptive terms."
+
+  - question: Wie heißt das erste amerikanische Verbindungsmodul, das 1998 an den russischen Zarya-Knoten angekoppelt wurde?
+    expect: "Unity"
+    note: "Cross-lingual test: German question targeting English text about ISS."

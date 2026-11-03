@@ -42,9 +42,10 @@ itself: `git clone …`, `uv sync`, `uv run visual-agent-forge`.
 
 ## First project
 
-Click ➕ next to *Active Project* in the sidebar, enter a name, *OK*. The
-project is a folder in `~/VisualAgentForge/projects/<name>/` and a git
-repository, with example agents, tasks, skills and flows:
+Click ➕ next to *Active Project* in the sidebar, enter a name, tick the
+example packs you want, *OK*. The project is a folder in
+`~/VisualAgentForge/projects/<name>/` and a git repository, with the agents
+for chat and Rufus and the packs you ticked:
 
 ```text
 <project>/
@@ -55,43 +56,78 @@ repository, with example agents, tasks, skills and flows:
 └── .forge/                            # sessions, runs, index, work files
 ```
 
-## Step by step: forge, temper, unleash
+Every project has the flow *Build a flow*, built into VAF: describe a
+flow, `vaf_builder` writes it, the flow check checks it and the builder
+corrects what it finds (see [Flows](concepts/flows.md)).
 
-The sidebar is the way into VAF, in the order you will need it. The
-**Dashboard** on top shows what runs and what waits for you; below it:
+**Example packs** bring agents, tasks, skills and flows for one subject;
+add them when you need them, also later:
 
-| Stage | Views | What you do |
+| Pack | What it brings |
+|---|---|
+| `mail` | `email_manager` and its skills: find, sort and answer mail (Rufus hands mail work to it); *Answer an email*, *Sort inbox* |
+| `arbeitszeugnis` | Check German employment references, bring them to a target grade, revise them; a test set to measure |
+| `dokumente` | `document_designer` (Typst PDFs), *Write an invoice*, *Serial letters* |
+| `tabellen` | `tabular_file_agent`: read, compare and change CSV and Excel files |
+| `text` | *Text korrigieren* (agent `lektor`), *Summarize a document*, *Synthesize documents*, *Collect sources* |
+| `entscheidungen` | *Triage a message*, *Compare decision and agent* (decision model) |
+| `ausflug` | `trip_planner`, *Weekend trip* (weather, travel time) |
+| `code_review` | `code_review_agent` and a review flow that asks you back |
+
+`vaf examples list` shows them (`*` = in the project), `vaf examples add
+mail` adds one, `vaf examples update` brings the core and your packs up to
+date when VAF brings newer versions: a file you did not change is replaced,
+one you changed is kept and listed (`--force` replaces it too). What a pack
+needs (the agents of its flows, their skills, sub-flows, scripts) is found
+from the files themselves, so a pack is always complete; a project created
+before packs existed has everything already, and `vaf examples update
+<pack>` lists its files that differ from the template.
+
+## The sidebar: what you work with, and the forge
+
+The sidebar is the way into VAF. The **Dashboard** on top shows what runs
+and what waits for you; below it:
+
+| Part | Views | What you do |
 |---|---|---|
-| **Forge the Agents** | Workbench, [Agents](concepts/agents.md), [Tasks](concepts/tasks.md) | Chat with an agent, shape your own, turn a recurring request into a task |
-| **Temper the Engine** | [Skills](concepts/skills.md), [Knowledge](concepts/knowledge.md) | Give agents procedures and your documents |
-| **Unleash the Crew** | [Flows](concepts/flows.md) | Let several agents work together, step by step, also on a schedule |
+| What you work with | Rufus, [Knowledge](concepts/knowledge.md), [Flows](concepts/flows.md) | Talk with Rufus, ask your documents, let flows do the work (and build new ones with the flow *Build a flow*) |
+| **The Forge** | Workbench, [Agents](concepts/agents.md), [Tasks](concepts/tasks.md), [Skills](concepts/skills.md) | The workshop: try any agent, shape your own, turn a recurring request into a task, give agents procedures |
 
-Start with the Workbench — it opens when you start VAF, later the view you
-used last (except the dashboard) — and come back
-to the next stage when you need it. Agents, Tasks and Skills work alike:
+Rufus opens when you start VAF the first time (the Workbench in a project
+without him), later the view you used last (except the dashboard). Agents, Tasks and Skills work alike:
 **Run** uses the thing (try an agent, run a task), **Edit** lets the
 builder agent `vaf_builder` write it with you; **→ … inspector** takes its
 answer into the inspector, where you save it.
 
 ## First chat
 
-*Workbench* is the chat. Pick an agent and ask: `rufus` for a
-conversation (he looks up earlier turns and remembers what matters),
-`default_agent` for work with all tools. Picking Rufus opens his own
-session `rufus`; any session can be opened, or started, by typing its name
+**Rufus**, at the top of the sidebar, is the easiest start: a chat of its
+own with the agent `rufus`, one ongoing conversation (he looks up earlier
+turns and remembers what matters), no selectors to get wrong. Beside him
+the panel says what he can do (a click puts a question into the message
+field) and where the project stands (documents, flows, what waits for
+you). A document he makes or the knowledge file he answers from then
+shows there by itself; his file is behind the 📄 icon.
+
+*Workbench* is the chat with any agent and any session. Pick an agent and
+ask, e.g. `vaf_default` for work with all tools. Picking Rufus there opens
+his own session `rufus` too; any session can be opened, or started, by typing its name
 into *Session Context* (➕ starts one with a generated name). The chat
 opens the session and agent you had open last (per project and browser),
 unless you come from the dashboard or a flow result, which open their session. You
 see its thinking and tool calls live; attach files with the 📎 button, they
-land in the session's work folder where the agent can read them. A 👁 next
+land in the session's work folder where the agent can read them. The book
+icon on an attached file also puts it into the knowledge base: this chat
+reads the file directly, later chats and flows find it by search once it
+is indexed (in the background). A 👁 next
 to the agent opens its file in the inspector on the right: model, tools,
 skills, system prompt. 🗑 in *Session Context* deletes the session: its
 history, its sub-sessions and its work folder (facts in the project memory
 stay). A file open in another program cannot be deleted on Windows: the
 rest goes, VAF names the file, and it stays in `.forge/workbench/`.
 
-The input field takes several lines: Enter sends, Shift+Enter starts a new
-line. 📋 loads a **task as prompt**: choose a task from `tasks/`, fill in
+The input field takes several lines: Enter sends, Shift+Enter (or Alt+Enter)
+starts a new line. 📋 loads a **task as prompt**: choose a task from `tasks/`, fill in
 its inputs, and its prompt lands in the input field — the same prompt a
 flow step would send, plus a line asking for the task's answer format
 (JSON with its schema, CSV …; unlike in a flow it is asked for, not
@@ -117,14 +153,33 @@ Switch to *Edit* to see how the flow is built (cards and the file side by
 side), or open `flows/weekend_trip.md` in any editor: it uses an inline
 Python function, a loop, an agent with its own tools and a skill, a script
 from `scripts/`, a review step and a condition. *Research with review*
-(`flows/example_review.md`) is the short one: draft, review, route. From a
+(`flows/example_review.md`) is the short one: draft, review, route.
+*Summarize a document* (`flows/summarize_document.md`) reads an indexed
+knowledge file part by part with tool steps (no model deciding what to
+read), summarizes each part and writes an overview; *Synthesize
+documents* runs it for every document of a folder and writes a dossier
+on one question from the overviews; *Collect sources* finds web pages on
+a topic, rates them and adds the ones you keep to the knowledge base. From a
 terminal: `vaf flow run weekend_trip -i home=Hamburg -i destinations="Lübeck, Bremen"`.
+
+## Files in the browser
+
+Agents and flows save their files in the project's work folder, one folder
+per session. The folder icon in the chat's top bar (**Files of this
+session**) and *Files of this run* in a flow's result open them in the
+inspector: walk through the folders (the breadcrumb leads back up), click a
+file to see it (PDF pages and images, Markdown, text and CSV as a table),
+download, upload, create folders, delete, and add a work file to the
+knowledge base (a copy, indexed in the background). The toggle switches to the
+knowledge folder. Handy when VAF runs on another machine and you only have
+the browser (e.g. through an SSH tunnel).
 
 ## Keeping track: the dashboard
 
 The *Dashboard* icon left of the project selector (its badge counts what
-waits for you) shows the project at a glance. **Activity | Log** on the
-left of its top bar switches between the overview and the log.
+waits for you) shows the project at a glance. **Activity | Sessions | Log**
+on the left of its top bar switches between the overview, the session
+manager and the log.
 
 **Activity:**
 
@@ -137,6 +192,10 @@ left of its top bar switches between the overview and the log.
   status, by flows/chats and by period; a click opens the run in *Flows* or
   the session in the *Workbench*; ↻ on a failed flow run continues it at
   the failed step.
+- **Queued:** when more agent turns want to run than
+  `VAF_MAX_PARALLEL_JOBS` allows (4), the next ones wait in order; the
+  *running* tile adds "· N queued", the chat says *Waiting for a free
+  place*. See [configuration](reference/configuration.md#app-settings).
 - **Clean up** (🧹 in the top bar) removes finished flow runs and chat jobs
   from the list, by age, and on request also runs waiting for a review
   (their review can then no longer be answered). Running work is never
@@ -151,6 +210,22 @@ left of its top bar switches between the overview and the log.
     the VAF version.
 
 It refreshes every few seconds (Ollama every 30 seconds).
+
+**Sessions:** every session of the project, most recently used first: its
+turns (sub-agents' and loop iterations' counted in), the files in its work
+folder, when it was last used and what it started with; an icon tells
+chats, flow runs and test sessions (of the Agents, Tasks and Skills views)
+apart. *Search* (name or first message), *Kind* and *Last use* ("unused for
+30 days") filter the list; a click opens the session in the *Workbench*.
+
+- **Archive** keeps a session whole (history, files, the agents' history
+  search) but takes it out of the session selectors of the Workbench and
+  the flow view; the 🗃 switch shows archived ones, *Restore* brings one
+  back.
+- **Delete** removes its history and work folder, after asking (facts in
+  the project memory stay). A session a job runs in is skipped.
+- Tick several (or all shown) for *Archive*, *Restore* or *Delete* at once,
+  e.g. every test session unused for 30 days.
 
 **Log:** the newest entries of VAF's log file `~/VisualAgentForge/log/vaf.log`
 (all projects; rotated at 10 MB, 5 old files kept): time, level, message
@@ -193,10 +268,19 @@ VAF_DEFAULT_VISION_MODEL=gemma4:12b   # the image analyzer (same model: one down
 ```
 
 `gemma4:12b` is the default because it calls tools consistently and also
-reads images, so one download serves all example agents. Faster on the same
-hardware: `bvassie/gemma4:12b-it-qat-mtp` (quantization-aware training and
-multi-token prediction) — pull it and set `VAF_DEFAULT_MODEL` to it (and
-`VAF_DEFAULT_VISION_MODEL` if it should analyze images too).
+reads images, so one download serves all example agents. With about
+19 GB to spare, `gemma4:26b` writes better and is even faster (a mixture
+of experts: only 4B of its parameters work per token; on a Ryzen AI Max
+385 the bench took about 31 s against 50 s for `gemma4:12b`): pull it and set
+`VAF_DEFAULT_MODEL` to it (and `VAF_DEFAULT_VISION_MODEL` if it should
+analyze images too). Ollama's `gemma4:12b` comes with multi-token
+prediction (a draft head that writes about twice as fast; the answers stay
+the same): pull it again after an Ollama update to get it. Not
+`gemma4:12b-it-qat`: without the draft head it writes half as fast.
+Community uploads can disappear; copy one you depend on with `ollama cp`
+under a name of your own. Which one
+suits your computer: `vaf bench gemma4:12b gemma4:26b` measures both as
+agents, with tool calls ([measuring models](reference/cli.md#measuring-models)).
 
 Agents need a model with **tool calling**. Tool results (a spreadsheet, a
 PDF) fill the context quickly: raise `num_ctx` in the agent's `options` if

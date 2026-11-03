@@ -3,7 +3,8 @@
 ## Checks
 
 - Tests: `uv run pytest -q tests` (no Ollama needed); keep them green before committing.
-  CI (`.github/workflows/tests.yml`) runs them on Linux, macOS and Windows: no `sh`, `cat` or
+  CI (`.github/workflows/tests.yml`) runs them on Linux, macOS and Windows (a push to a branch
+  without PR: Linux only, to save Actions minutes; push in batches): no `sh`, `cat` or
   `/proc` in tests without a skip for the other systems; commands via `python -c`.
 - UI changes: verify in a browser (Playwright with `/opt/pw-browsers`, see earlier e2e scripts' pattern:
   start `visual_agent_forge.frontend.main:app` with uvicorn on 127.0.0.1 in a thread).
@@ -16,10 +17,15 @@
   - flows → `docs/concepts/flows.md`; tools, approvals, safety rules → `docs/concepts/tools.md`
   - a tool added or changed → regenerate `docs/reference/tools.md` with
     `uv run vaf tools --markdown > docs/reference/tools.md` (a test checks it)
-  - a dated line under "Recent changes" in `docs/README.md`
+  - a line under the day's `### date` in "Recent changes" in `docs/README.md`
+  - its manual checks (what needs a real Ollama, real files or real time) in a dated section of
+    `docs/plans/test_plan.md`; a change to a way users take (install, first run, a template flow,
+    safety) also updates `docs/plans/release_test_plan.md`
 - The docs pages are also the agents' help (built-in skill `vaf_help`): a new page needs a row in the
   page map of `src/visual_agent_forge/builtin_skills/vaf_help/SKILL.md`, a new top-level docs folder a
   `force-include` entry in `pyproject.toml` (`tests/test_vaf_help_skill.py` checks both).
+  Agents read long pages section by section: no section's own text over 16,000 characters (same test;
+  "Recent changes" has a `### date` heading per day).
 - Roadmaps in `docs/plans/` mark finished items with ✅.
 
 ## Conventions
@@ -28,7 +34,16 @@
 - App settings only in `config.py` (`VAF_*`), project settings via `project.get_env()` and documented
   in `templates/project_template/.env.example` (`tests/test_config.py` enforces both).
 - Tools touch files only through `path_resolver`, URLs only through `http_utils`.
-- Shared contracts in `schemas/`; frontend talks to the backend through the REST API clients.
+- Tools in flows (the builder and the flow check read their contract):
+  - a `data_note` (a test enforces it): `{fields, list: [{fields}]}` for data, `text: …` for text;
+    a field that needs an argument is written `<field> only with <argument>`;
+  - the same shape every time (a field there or marked `only with`, never "sometimes");
+  - in a flow (`_json_output`) an error instead of a silent cut or clamp (a chat model reads on,
+    a flow would go on with part of the data unseen).
+- Shared contracts in `schemas/` (every endpoint's request and response model; pydantic and the
+  standard library only); `backend/schemas/` holds backend-only models (parsed agent, task and
+  skill files, `ProjectContext`, telemetry). The frontend talks to the backend through the REST
+  API clients, which return the `schemas/` models (`tests/test_schema_boundaries.py`).
 - Functions or classes:
   - Module functions by default: stateless work (loaders, parsers, building a job, services that
     get the DB session as a parameter, tools, endpoints).

@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from flow_helpers import make_project
+from visual_agent_forge.backend.api.v1.endpoints import files as files_endpoint
 from visual_agent_forge.backend.api.v1.endpoints import knowledge as knowledge_endpoint
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.project_loader import get_current_project
@@ -93,7 +94,7 @@ def index_rows(project, path):
         conn = db.connection()
         return (
             db.query(ChunkModel).filter(ChunkModel.file_path == path).count(),
-            conn.execute(text("SELECT count(*) FROM chunks_fts WHERE file_path = :p"), {"p": path}).scalar(),
+            conn.execute(text("SELECT count(*) FROM chunks_tri WHERE file_path = :p"), {"p": path}).scalar(),
             conn.execute(text("SELECT count(*) FROM vec_chunks WHERE file_path = :p"), {"p": path}).scalar(),
         )
     finally:
@@ -201,6 +202,7 @@ def test_folder_forms(project):
 def app(project):
     app = FastAPI()
     app.include_router(knowledge_endpoint.router, prefix="/api/v1/knowledge")
+    app.include_router(files_endpoint.router, prefix="/api/v1/files")
     app.dependency_overrides[get_current_project] = lambda: project
     return app
 
@@ -281,43 +283,69 @@ def test_view_helpers():
 
 
 def test_upload_delete_and_folders(app, project):
+    # File system work is in the file API; the knowledge API is JSON only
     base = project.knowledge_dir
-    res, _ = call(app, "POST", "/api/v1/knowledge/files", data={"folder": "contracts"},
-                  files=[("files", ("new.md", b"Fresh.", "text/markdown")),
-                         ("files", ("b.txt", b"Replaced.", "text/plain"))])
+    res, _ = call(app, "POST", "/api/v1/files/knowledge", data={"sub_path": "contracts"},
+                  files={"file": ("new.md", b"Fresh.", "text/markdown")})
     assert res.status_code == 200, res.text
-    assert res.json() == {"saved": ["contracts/new.md", "contracts/b.txt"], "replaced": ["contracts/b.txt"]}
-    assert (base / "contracts" / "b.txt").read_text() == "Replaced."
+    assert (res.json()["relative_path"], res.json()["replaced"]) == ("knowledge/contracts/new.md", False)
+    res, _ = call(app, "POST", "/api/v1/files/knowledge", data={"sub_path": "contracts"},
+                  files={"file": ("b.txt", b"Replaced.", "text/plain")})  # any type, not only .md
+    assert res.json()["replaced"] and (base / "contracts" / "b.txt").read_text() == "Replaced."
+    res, _ = call(app, "POST", "/api/v1/files/knowledge", files={"file": ("Offer #3.md", b"Hash in the name.")})
+    assert res.status_code == 200 and (base / "Offer #3.md").is_file()
+    assert call(app, "DELETE", "/api/v1/files/knowledge/Offer%20%233.md")[0].status_code == 204
 
     ingest(project)
-    res, _ = call(app, "DELETE", "/api/v1/knowledge/files", params={"path": "a.md"})
+    res, _ = call(app, "DELETE", "/api/v1/files/knowledge/a.md")
     assert res.status_code == 204
-    assert not (base / "a.md").exists() and index_rows(project, "a.md") == (0, 0, 0)
-    assert call(app, "DELETE", "/api/v1/knowledge/files", params={"path": "a.md"})[0].status_code == 400
+    assert not (base / "a.md").exists() and index_rows(project, "a.md") == (0, 0, 0)  # the index follows
+    assert call(app, "DELETE", "/api/v1/files/knowledge/a.md")[0].status_code == 400
 
-    res, _ = call(app, "POST", "/api/v1/knowledge/folders", json={"path": "contracts/2026"})
+    res, _ = call(app, "POST", "/api/v1/files/folders/knowledge", json={"path": "contracts/2026"})
     assert res.status_code == 201 and res.json() == {"path": "contracts/2026"}
     assert (base / "contracts" / "2026").is_dir()
-    assert call(app, "POST", "/api/v1/knowledge/folders", json={"path": "contracts/2026"})[0].status_code == 400
+    assert call(app, "POST", "/api/v1/files/folders/knowledge", json={"path": "contracts/2026"})[0].status_code == 400
 
     res, _ = call(app, "GET", "/api/v1/knowledge/status")
     infos = {f["path"]: (f["files"], f["pending"]) for f in res.json()["folder_infos"]}
     assert infos == {"": (3, 0), "contracts": (3, 0), "contracts/2026": (0, 0)}  # b.txt, logo.png, new.md
 
-    res, _ = call(app, "DELETE", "/api/v1/knowledge/folders", params={"path": "contracts"})
+    res, _ = call(app, "DELETE", "/api/v1/files/folders/knowledge", params={"path": "contracts"})
     assert res.status_code == 200 and res.json() == {"removed_from_index": 2}
     assert not (base / "contracts").exists() and index_rows(project, "contracts/new.md") == (0, 0, 0)
+    assert call(app, "POST", "/api/v1/knowledge/files", files={"files": ("x.md", b"x")})[0].status_code in (404, 405)
+
+
+def test_nothing_changes_while_an_indexing_run_is_on(app, project, monkeypatch):
+    from visual_agent_forge.backend.services.knowledge import knowledge_status as ks
+
+    monkeypatch.setattr(ks, "_not_while_indexing", lambda p: (_ for _ in ()).throw(ks.IngestionBusy("busy")))
+    assert call(app, "DELETE", "/api/v1/files/knowledge/a.md")[0].status_code == 409
+    assert (project.knowledge_dir / "a.md").exists()
+
+
+def test_work_folders_of_a_session(app, project):
+    res, _ = call(app, "POST", "/api/v1/files/folders/workbench", params={"session_id": "s1"},
+                  json={"path": "drafts/2026"})
+    assert res.status_code == 201 and (project.workbench_dir / "s1" / "drafts" / "2026").is_dir()
+    for bad in ("../s2", "", ".hidden"):
+        assert call(app, "POST", "/api/v1/files/folders/workbench", params={"session_id": "s1"},
+                    json={"path": bad})[0].status_code == 400
+    assert call(app, "POST", "/api/v1/files/folders/agents", json={"path": "x"})[0].status_code == 400
+    res, _ = call(app, "DELETE", "/api/v1/files/folders/workbench", params={"session_id": "s1", "path": "drafts"})
+    assert res.status_code == 200 and not (project.workbench_dir / "s1" / "drafts").exists()
 
 
 @pytest.mark.parametrize("method,url,kwargs", [
-    ("POST", "/api/v1/knowledge/files", {"data": {"folder": "../x"}, "files": [("files", ("a.md", b"x"))]}),
-    ("POST", "/api/v1/knowledge/files", {"data": {"folder": ""}, "files": [("files", (".env", b"x"))]}),
-    ("DELETE", "/api/v1/knowledge/files", {"params": {"path": "../../secret.txt"}}),
-    ("DELETE", "/api/v1/knowledge/files", {"params": {"path": "contracts"}}),
-    ("POST", "/api/v1/knowledge/folders", {"json": {"path": "../outside"}}),
-    ("POST", "/api/v1/knowledge/folders", {"json": {"path": ".git"}}),
-    ("DELETE", "/api/v1/knowledge/folders", {"params": {"path": ""}}),
-    ("DELETE", "/api/v1/knowledge/folders", {"params": {"path": "../"}}),
+    ("POST", "/api/v1/files/knowledge", {"data": {"sub_path": "../x"}, "files": {"file": ("a.md", b"x")}}),
+    ("POST", "/api/v1/files/knowledge", {"files": {"file": (".env", b"x")}}),
+    ("DELETE", "/api/v1/files/knowledge/..%2F..%2Fsecret.txt", {}),
+    ("DELETE", "/api/v1/files/knowledge/contracts", {}),
+    ("POST", "/api/v1/files/folders/knowledge", {"json": {"path": "../outside"}}),
+    ("POST", "/api/v1/files/folders/knowledge", {"json": {"path": ".git"}}),
+    ("DELETE", "/api/v1/files/folders/knowledge", {"params": {"path": ""}}),
+    ("DELETE", "/api/v1/files/folders/knowledge", {"params": {"path": "../"}}),
 ])
 def test_file_operations_stay_inside_the_knowledge_folder(app, project, method, url, kwargs):
     res, _ = call(app, method, url, **kwargs)
@@ -481,12 +509,74 @@ def test_a_running_rebuild_shows_files_it_has_not_reached_as_queued(project):
     assert {f.path: f.status for f in file_statuses(project)[0]}["a.md"] == "indexed"  # no rebuild running
 
 
+def test_slides_sheets_web_pages_and_books_are_converted(project):
+    from zipfile import ZipFile
+
+    import pandas as pd
+    from pptx import Presentation
+
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[1])
+    slide.shapes.title.text = "Roadmap 2027"
+    slide.placeholders[1].text = "Launch in March"
+    slide.notes_slide.notes_text_frame.text = "Beta users get 20 percent off"
+    deck.save(project.knowledge_dir / "deck.pptx")
+    with pd.ExcelWriter(project.knowledge_dir / "prices.xlsx") as sheets:
+        pd.DataFrame({"Item": ["Pump", "Tank"], "Price": [120.5, 899]}).to_excel(sheets, sheet_name="2026", index=False)
+        pd.DataFrame({"Item": ["Hose"], "Price": [9.9]}).to_excel(sheets, sheet_name="Extras", index=False)
+    (project.knowledge_dir / "stock.csv").write_text("item,count\nvalve,12\n", encoding="utf-8")
+    (project.knowledge_dir / "returns.html").write_text(
+        "<html><head><script>track()</script></head><body><h1>Returns</h1>"
+        "<p>Within <b>30 days</b>.</p></body></html>", encoding="utf-8")
+    with ZipFile(project.knowledge_dir / "garden.epub", "w") as book:
+        book.writestr("mimetype", "application/epub+zip")
+        book.writestr("META-INF/container.xml",
+                      '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                      '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>'
+                      '</rootfiles></container>')
+        book.writestr("OEBPS/content.opf",
+                      '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
+                      '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Garden Book</dc:title></metadata>'
+                      '<manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>'
+                      '<spine><itemref idref="c1"/></spine></package>')
+        book.writestr("OEBPS/c1.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body>'
+                      '<h1>Chapter 1: Soil</h1><p>Loam holds water well.</p></body></html>')
+
+    result = ingest(project)
+    assert result.errors == [] and result.indexed == 7  # with the fixture's a.md and b.txt
+    db = get_session_by_path(project.db_path)
+    try:
+        chunks = [(c.file_path, c.content) for c in db.query(ChunkModel).all()]
+    finally:
+        db.close()
+    text = {path: "\n".join(content for p, content in chunks if p == path) for path, _ in chunks}
+    assert "# Roadmap 2027 (slide 1)" in text["deck.pptx"] and "<!--" not in text["deck.pptx"]
+    assert "Launch in March" in text["deck.pptx"] and "Beta users get 20 percent off" in text["deck.pptx"]
+    assert "| Tank | 899" in text["prices.xlsx"] and "| Hose | 9.9 |" in text["prices.xlsx"]
+    assert "## Extras" in text["prices.xlsx"]  # each sheet a heading (the real chunker makes it the path)
+    from markitdown import MarkItDown
+
+    from visual_agent_forge.backend.services.knowledge.markdown_chunker import MarkdownChunker
+
+    sheets = MarkdownChunker().chunk_markdown(MarkItDown().convert(str(project.knowledge_dir / "prices.xlsx")).text_content)
+    assert [c["header_path"] for c in sheets] == ["2026", "Extras"]
+    from visual_agent_forge.backend.services.knowledge.ingestor import _slide_headings
+
+    slides = _slide_headings("<!-- Slide number: 1 -->\n# Roadmap\nLaunch\n\n### Notes:\nSay hi\n\n"
+                             "<!-- Slide number: 2 -->\nNo title here\n")
+    assert [c["header_path"] for c in MarkdownChunker().chunk_markdown(slides)] == [
+        "Roadmap (slide 1)", "Roadmap (slide 1) > Notes:", "Slide 2"]
+    assert "| valve | 12 |" in text["stock.csv"]
+    assert "Within **30 days**." in text["returns.html"] and "track()" not in text["returns.html"]
+    assert "Loam holds water well." in text["garden.epub"]
+
+
 def test_odt_files_are_converted_with_their_structure(project, tmp_path):
     from odf.opendocument import OpenDocumentText
     from odf.table import Table, TableCell, TableRow
     from odf.text import H, List, ListItem, P
 
-    from visual_agent_forge.backend.services.knowledge import odt_reader
+    from visual_agent_forge.backend.services.knowledge import odf_reader
 
     doc = OpenDocumentText()
     doc.text.addElement(H(outlinelevel=1, text="Größe und Preise"))
@@ -509,8 +599,101 @@ def test_odt_files_are_converted_with_their_structure(project, tmp_path):
     path = project.knowledge_dir / "Angebot Größe.odt"
     doc.save(str(path))
 
-    markdown = odt_reader.to_markdown(path)
+    markdown = odf_reader.to_markdown(path)
     assert markdown.startswith("# Größe und Preise")
     assert "- Erstens\n- Zweitens" in markdown and "| Workshop | 900 |" in markdown
     result = ingest(project)
     assert result.errors == [] and result.indexed == 3
+
+
+def test_opendocument_spreadsheets_and_presentations(project):
+    from odf.draw import Frame, Page, TextBox
+    from odf.opendocument import OpenDocumentPresentation, OpenDocumentSpreadsheet
+    from odf.namespaces import PRESENTATIONNS
+    from odf.presentation import Notes
+    from odf.style import MasterPage, PageLayout
+    from odf.table import Table, TableCell, TableRow
+    from odf.text import P
+
+    from visual_agent_forge.backend.services.knowledge import odf_reader
+
+    sheets = OpenDocumentSpreadsheet()
+    for name, rows in (("2026", [("Item", "Price"), ("Pump", "120.5"), ("Tank | XL", "899")]), ("Extras", [("Hose", "9.9")])):
+        table = Table(name=name)
+        for values in rows:
+            row = TableRow()
+            for value in values:
+                cell = TableCell()
+                cell.addElement(P(text=value))
+                row.addElement(cell)
+            row.addElement(TableCell(numbercolumnsrepeated=16382))  # empty to the sheet's end, as LibreOffice saves it
+            table.addElement(row)
+        table.addElement(TableRow(numberrowsrepeated=1048570))  # likewise the empty rows
+        sheets.spreadsheet.addElement(table)
+    sheets.save(str(project.knowledge_dir / "prices.ods"))
+
+    deck = OpenDocumentPresentation()
+    layout = PageLayout(name="layout")
+    deck.automaticstyles.addElement(layout)
+    master = MasterPage(name="master", pagelayoutname=layout)
+    deck.masterstyles.addElement(master)
+    for title, body, note in (("Roadmap 2027", "Launch in March", "Beta users get 20 percent off"), (None, "Questions?", None)):
+        page = Page(masterpagename=master)
+        if title:
+            frame = Frame()
+            frame.setAttrNS(PRESENTATIONNS, "class", "title")
+            box = TextBox()
+            box.addElement(P(text=title))
+            frame.addElement(box)
+            page.addElement(frame)
+        frame = Frame()
+        frame.setAttrNS(PRESENTATIONNS, "class", "outline")
+        box = TextBox()
+        box.addElement(P(text=body))
+        frame.addElement(box)
+        page.addElement(frame)
+        if note:
+            notes = Notes()
+            frame = Frame()
+            frame.setAttrNS(PRESENTATIONNS, "class", "notes")
+            box = TextBox()
+            box.addElement(P(text=note))
+            frame.addElement(box)
+            notes.addElement(frame)
+            page.addElement(notes)
+        deck.presentation.addElement(page)
+    deck.save(str(project.knowledge_dir / "deck.odp"))
+
+    table_md = odf_reader.to_markdown(project.knowledge_dir / "prices.ods")
+    assert table_md == ("## 2026\n\n| Item | Price |\n| --- | --- |\n| Pump | 120.5 |\n| Tank \\| XL | 899 |"
+                        "\n\n## Extras\n\n| Hose | 9.9 |\n| --- | --- |")
+    slides = odf_reader.to_markdown(project.knowledge_dir / "deck.odp")
+    assert slides == ("# Roadmap 2027 (slide 1)\n\nLaunch in March\n\n### Notes:\n\nBeta users get 20 percent off"
+                      "\n\n# Slide 2\n\nQuestions?")
+    result = ingest(project)
+    assert result.errors == [] and result.indexed == 4
+
+
+def test_an_older_index_gets_its_substring_table_from_the_chunks(tmp_path):
+    """Databases from before the substring table: it is created and filled
+    when the database is opened (no rebuild needed), the word table goes."""
+    import sqlite3
+
+    from visual_agent_forge.backend.core import database
+
+    db_path = tmp_path / "old.db"
+    get_session_by_path(db_path).close()
+    database._engine_cache.pop(str(db_path))[0].dispose()
+    with sqlite3.connect(db_path) as con:
+        con.execute("DROP TABLE chunks_tri")
+        con.execute("CREATE VIRTUAL TABLE chunks_fts USING fts5(content, file_path, header_path)")
+        con.execute("INSERT INTO chunks (id, file_path, chunk_index, header_path, content) "
+                    "VALUES (7, 'apollo.pdf', 0, '', 'Bodenproben entnommen')")
+    db = get_session_by_path(db_path)
+    try:
+        rows = db.connection().execute(text(
+            "SELECT rowid, file_path FROM chunks_tri WHERE chunks_tri MATCH '\"proben\"'")).all()
+        tables = {r[0] for r in db.connection().execute(text("SELECT name FROM sqlite_master"))}
+    finally:
+        db.close()
+    assert [tuple(r) for r in rows] == [(7, "apollo.pdf")] and "chunks_fts" not in tables

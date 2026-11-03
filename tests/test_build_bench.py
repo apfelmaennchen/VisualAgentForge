@@ -1,0 +1,113 @@
+"""vaf bench-build without a model: a builder whose first draft has a
+wrong tool name and whose correction fixes it; the report counts the
+rounds and the errors, the flow and its run record are kept."""
+
+import asyncio
+
+import pytest
+
+from visual_agent_forge.backend.services import build_bench, model_bench
+from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
+from visual_agent_forge.backend.services.flows.step_handlers import BaseStepHandler
+from visual_agent_forge.schemas.flows import StepType
+
+FLOW = """---
+name: Payment reminders
+inputs:
+  - name: file
+    type: text
+steps:
+  - id: rows
+    type: tool
+    tool: {tool}
+    inputs:
+      file_path: "{{{{ inputs.file }}}}"
+---
+"""
+
+
+class Builder(BaseStepHandler):
+    def __init__(self) -> None:
+        self.calls = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append(step.task_id)
+        tool = "analyze_tabular_fil" if step.task_id == "vaf_draft_flow" else "analyze_tabular_file"
+        return f"````markdown\n{FLOW.format(tool=tool)}````\n"
+
+
+@pytest.fixture
+def no_ollama(monkeypatch):
+    monkeypatch.setattr(model_bench, "ollama_version", lambda client: "test")
+    monkeypatch.setattr(model_bench, "unload", lambda client, model: None)
+
+
+def test_a_build_is_measured_round_by_round(tmp_path, no_ollama):
+    executor, builder = FlowExecutorService(), Builder()
+    executor.register_custom_handler(StepType.AGENT, builder)
+    out = tmp_path / "out"
+    bench = asyncio.run(build_bench.run(["m:1"], tmp_path / "work", out, ["reminders"], executor=executor))
+
+    result = bench.results[0]
+    assert builder.calls == ["vaf_draft_flow", "vaf_correct_flow"]
+    assert result.status == "completed" and [r.step for r in result.rounds] == ["draft", "correction_1"]
+    assert result.rounds[0].errors >= 1 and result.rounds[1].errors == 0
+    # The trial read the CSV the bench put into the work folder
+    assert "analyze_tabular_file" in result.trial and "failed" not in result.trial
+    assert (out / result.flow_file).read_text().startswith("````markdown")
+    assert (out / result.record_file).read_text().startswith("# Run record: Build a flow")
+
+    report = build_bench.markdown(bench)
+    assert "| m:1 | reminders | completed |" in report and "| ✔ 0 errors | ✔ ran |" in report
+    assert build_bench.save(bench, out).is_file() and (out / "report.json").is_file()
+
+
+def test_unknown_tasks_are_named():
+    with pytest.raises(ValueError, match="Tasks: sources, reminders"):
+        build_bench.task_ids("sources,poems")
+
+
+def test_the_command_takes_models_tasks_and_a_reviewer():
+    from visual_agent_forge.cli import build_parser
+
+    args = build_parser().parse_args(["bench-build", "qwen3.8:27b", "gemma4:26b", "--task", "sources",
+                                      "--reviewer", "gemma4:26b", "--option", "think=false"])
+    assert args.models == ["qwen3.8:27b", "gemma4:26b"] and args.task == "sources"
+    assert args.reviewer == "gemma4:26b" and args.option == [("think", False)]
+
+
+@pytest.mark.parametrize("line, failed", [
+    ("Trial run with the example inputs: step 'pick' failed: no column 'due'", True),
+    ("Trial run with the example inputs: ran for real: websearch × 2; failed and kept as error entries by the "
+     "loop's on_error: scrape × 4", False),
+])
+def test_collected_failures_are_no_failed_trial(line, failed):
+    assert build_bench.trial_failed(line) is failed
+
+
+def test_a_request_hides_the_example_made_from_it(tmp_path, monkeypatch):
+    """The sources request is the example flow Collect sources: a builder
+    that finds it in its building blocks copies it, so the bench's project
+    has neither the flow nor its agent and task."""
+    hidden = []
+
+    async def build_one(project, model, task, review, out, progress, executor):
+        hidden.extend(name for name in task.hide if not (tmp_path / "bench" / name).exists())
+        return build_bench.BuildResult(model=model, task=task.id)
+
+    monkeypatch.setattr(build_bench, "build_one", build_one)
+    monkeypatch.setattr(build_bench, "write_builtin_agent", lambda *a, **k: None)
+    monkeypatch.setattr(model_bench, "ollama_client", _NoClient)
+    monkeypatch.setattr(model_bench, "ollama_version", lambda client: "test")
+    monkeypatch.setattr(model_bench, "unload", lambda client, model: None)
+    asyncio.run(build_bench.run(["m"], tmp_path, tmp_path / "out", ["sources"]))
+    assert sorted(hidden) == ["agents/source_rater.md", "flows/collect_sources.md", "tasks/rate_source.md"]
+    assert (tmp_path / "bench" / "flows").is_dir()
+
+
+class _NoClient:
+    def __enter__(self):
+        return None
+
+    def __exit__(self, *exc):
+        return False

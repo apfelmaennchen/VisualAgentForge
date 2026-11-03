@@ -25,6 +25,7 @@ from visual_agent_forge.backend.services.flows.step_handlers.base import (
 )
 from visual_agent_forge.backend.services.flows.step_handlers.step_runner import (
     AwaitingInputError,
+    FlowPausedError,
     StepFailedError,
     run_step_sequence,
 )
@@ -46,6 +47,8 @@ class LoopStepHandler(BaseStepHandler):
     - Iterations see the flow's results/inputs but cannot overwrite them.
     - concurrency > 1 runs iterations in parallel (asyncio.Semaphore); if one
       iteration fails, the remaining ones are cancelled (asyncio.TaskGroup).
+    - A pause takes effect before an iteration's next step; iterations
+      running in parallel finish the step they are in.
     - An iteration that reaches a HITL step waits; the other iterations
       still run, then the loop (and the run) waits for input. On resume,
       completed iterations are replayed from their stored results.
@@ -118,6 +121,11 @@ class LoopStepHandler(BaseStepHandler):
                 # The other iterations keep working; the loop waits at the end.
                 waiting.append(exc)
                 return None
+            except FlowPausedError as exc:
+                # Parallel iterations finish the step they are in, then stop
+                # too; nothing running is cancelled
+                paused.append(exc)
+                return None
             except StepFailedError as exc:
                 if step.on_error == "fail":
                     raise
@@ -127,6 +135,7 @@ class LoopStepHandler(BaseStepHandler):
                 return None
 
         waiting: list[AwaitingInputError] = []
+        paused: list[FlowPausedError] = []
         failed: dict[int, dict[str, Any]] = {}
 
         if concurrency > 1:
@@ -152,6 +161,8 @@ class LoopStepHandler(BaseStepHandler):
                 await _execute_iteration(i, item) for i, item in enumerate(items)
             ]
 
+        if paused:
+            raise paused[0]
         if waiting:
             raise waiting[0]
         if failed:

@@ -61,7 +61,7 @@ def test_review_steps_do_not_count_and_restart_forgets_the_output():
     ("{{ steps.search.summary }}", []),
     ("nope", [("error", None, "output", "output: 'nope' is not a top-level step (search, shout).")]),
     ("{{ steps.nope }}", [("error", None, "output",
-                          "'steps.nope' is not available here (unknown, later, or inside another loop).")]),
+                          "'steps.nope' is not available here (unknown, later, or inside another loop). Steps before this one: search, shout.")]),
 ])
 def test_check(project, output, expected):  # noqa: F811
     text = FLOW_OK.replace("name: OK\n", f"name: OK\noutput: \"{output}\"\n")

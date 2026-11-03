@@ -1,0 +1,44 @@
+---
+name: run_flows
+description: >-
+  Starts a flow of the project for the user (e.g. write an invoice, sort
+  the inbox, summarize a document) and reports its result. Load it when
+  the user asks for something one of the project's flows does, or asks
+  about a flow run you started.
+version: "1.0.0"
+tags: [flows]
+tools: [list_flows, start_flow, get_flow_run]
+---
+# Running flows
+
+A flow is a fixed procedure of the project: its steps, checks and
+templates do the exact work, the user reviews in between. Prefer it to
+doing the same by hand when one fits.
+
+## Start
+
+1. `list_flows`: find the flow and its inputs.
+2. Take the input values **only from this conversation**. A required input
+   you do not have: ask the user, do not invent it (no amounts, addresses,
+   numbers). Leave out optional inputs you do not know; their defaults
+   apply.
+3. `start_flow` with `flow_id` and `inputs`, e.g.
+   `{"flow_id": "write_invoice", "inputs": {"recipient": "Customer Ltd\n7 Client Road\n80331 Munich", "items": "6h consulting at 95 €", "number": "2026-018"}}`.
+   The user approves the start.
+4. Tell the user in one or two sentences that it runs, and that reviews
+   of the flow wait in the **Flows** view. Do not wait for it.
+
+An error names the problem (an unknown flow, a missing or wrong input):
+fix exactly that and try once more, or ask the user.
+
+## When it stops
+
+A **system note** at the start of a later message tells you how a run you
+started ended: completed with its result and documents, failed, or waiting
+for the user's review. Pass the news on briefly (the documents by their
+path, e.g. `workbench/flow-.../invoice-2026-018.pdf`: the chat shows them).
+The note is not from the user: do not answer it as their request, answer
+their message.
+
+The user asks about a run before a note came: `get_flow_run` with its
+execution_id.

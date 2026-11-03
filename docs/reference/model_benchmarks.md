@@ -1,0 +1,300 @@
+# Which models work: measured
+
+**What local models really do as VAF agents, measured with `vaf bench`
+on real hardware: speed, tool calls, the right answer, and why a model
+is fast or slow.** Much is written about models; this page keeps what
+we measured. Add your own runs: the command, the hardware, the table.
+
+How the bench works (two prompts as a chat would send them, a weather
+stand-in, the agent's tools and options): [the vaf command](cli.md#measuring-models).
+As flow builders, `vaf bench-build` measures them:
+[measuring builders](cli.md#measuring-builders).
+
+## In short: which model for what
+
+What the runs below measured, as a choice (November 2026):
+
+| Role | Take | Why |
+|---|---|---|
+| **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` (about 17 GB, 32 GB of memory or more) | the only model whose flows were right every time (6 of 6 builds, both requests, with and without an example to copy), 5 to 12 minutes a draft |
+| Building flows without that memory | another computer or the cloud: point VAF at an Ollama with `qwen3.8:27b` (`OLLAMA_HOST`), or give `vaf_builder` a cloud model (a project copy of the agent, `ALLOW_CLOUD_MODELS=true`; the request and the project's file names go to the cloud): `gemma4:31b-cloud` built both flows usable in seconds, read its review step (which cloud models an account may use, and at what price, Ollama decides; `qwen3.8:27b` is not offered there) | no smaller model built right flows: `gpt-oss:20b` one in four, the rest pass the check and do not do the job |
+| Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
+| Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
+
+A flow built on a big computer runs on a small one: the builder is
+needed once, the flow every day. Read a built flow before you trust it
+(the check and the trial catch the form, not every mistake of meaning):
+[As flow builders](#as-flow-builders-vaf-bench-build-2026-11-02).
+
+## Ryzen AI Max 385, 64 GB, Vulkan (2026-11-02)
+
+Linux, Ollama 0.40.11, agent `vaf_default` (`num_ctx` 32768,
+`num_gpu` 99, `draft_num_predict` 4). Prompt 1 after unloading the model
+(cold), prompt 2 in the same session. *Cities*: all four looked up;
+*warmest*: the last line names the warmest city (known from the
+stand-in's numbers).
+
+| Model | Total cold / warm | Writing | Reading (prefill) | Cities | Warmest | Memory |
+|---|---|---|---|---|---|---|
+| `gemma4:26b` | 34.2 / 30.6 s | 53–60 tok/s | 1,400–2,000 tok/s | ✔ | ✔ | ~19 GB |
+| `qwen3.6:35b` | 34.5 / 30.7 s | 62–64 tok/s | 1,300–1,900 tok/s | ✔ | ✔ | 22.2 GB |
+| `gpt-oss:20b` | 31.0 / 22.1 s | 47–48 tok/s | 2,400–3,350 tok/s | ✔ | ✔ | 13.2 GB |
+| `bvassie/gemma4:26b-a4b-it-qat-mtp` | 31.2 / 22.5 s | 57–65 tok/s | 1,500–2,750 tok/s | ✔ | ✔ | ~19 GB |
+| `gemma4:12b` | 42.9–49.2 / 47.6–57.8 s | 41–46 tok/s | 700–1,560 tok/s | ✔ | ✔ | ~8 GB |
+| `bvassie/gemma4:12b-it-qat-mtp` | 38.4–44.1 / 44.2–47.3 s | 45–51 tok/s | 780–2,160 tok/s | ✔ | ✔ | ~8 GB |
+| `gemma4:12b-it-qat` | 57.6 / 72.1 s | 23 tok/s | 810–1,170 tok/s | ✔ | ✔ | 8.7 GB |
+| `gemma4:e4b` | 24.5 / 32.1 s | 64–67 tok/s | 1,800–2,500 tok/s | ✔ | ✔ | small (draft head) |
+| `gemma4:e2b` | 17.0 / 21.4 s | 96–105 tok/s | 2,800–3,800 tok/s | ✔ | ✔ | small (draft head) |
+| `qwen3.5:4b` | 30.6 / 32.1 s | 48–51 tok/s | 1,600–2,400 tok/s | ✔ | ✘ | 3.7 GB |
+| `nemotron-3-nano:4b` | 12.2 / 37.2 s | 61–65 tok/s | 2,450–5,570 tok/s | ✘ 1/2, then ✔ | ✔ | 3.2 GB |
+| `llama3.2:3b` | 15.2 / 8.7 s | 63–72 tok/s | 2,000–3,100 tok/s | ✔ | ✘ | 6.4 GB |
+| `granite4.2:8b`, `think=false` | 45.9 / 34.2 s | 27–30 tok/s | 1,370–3,500 tok/s | ✔ | ✔ | 11.4 GB |
+| `granite4.2:8b` | 71.7 / 78.0 s | 27–31 tok/s | 1,350–3,170 tok/s | ✔ | ✔ | 11.4 GB |
+| `qwen3.5:9b` | 42.4 / 45.0 s | 32–33 tok/s | 1,200–1,780 tok/s | ✔ | ✘ | 6.2 GB |
+| `devstral-small-2:24b` (2026-11-03) | 110.9 / 78.2 s | 12.5–12.7 tok/s | 350–460 tok/s | ✔ | ✔ | 20.0 GB |
+| `mistral-small3.2:24b` | 449.9 / 173.8 s | 13–14 tok/s | 280–1,050 tok/s | ✔ | ✔ | 20.0 GB |
+| `mistral-nemo:12b-instruct-2407-q5_K_M` | 64.4 / 75.2 s | 21–23 tok/s | 520–780 tok/s | ✔ | ✘ | 14.3 GB |
+| `granite4.2:30b`, `think=false` | 120.1 / 89.7 s | 10–10.5 tok/s | 300–900 tok/s | ✔ | ✔ | 26.9 GB |
+| `granite4.2:30b` | 261.3 / 314.0 s | 10–11 tok/s | 465–1,230 tok/s | ✔ | ✔ | 26.9 GB |
+| `qwen3.8:27b` | 107.9 / 80.8 s | 23–24 tok/s | 350–540 tok/s | ✔ | ✔ | 17.4 GB |
+| `qwen3.6:27b` | 82.5 / 84.0 s | 22–25 tok/s | 350–530 tok/s | ✔ | ✔ | 17.5 GB |
+| `gemma4:31b` | 111.3–113.6 / 106.2–125.7 s | 18–20 tok/s | 270–400 tok/s | ✔ | ✔ | ~19 GB |
+| `bvassie/gemma4:31b-it-qat-mtp` | 107.5 / 105.4 s | 21–22 tok/s | 300–435 tok/s | ✔ | ✔ | ~18 GB |
+| `deepseek-r1:32b` | 51.4 / 56.6 s | 11 tok/s | – | ✘ none | – | 28.8 GB |
+| `qwen2.5-coder:32b` | 40.4 / 8.0 s | 10.5 tok/s | – | ✘ none | – | 28.8 GB |
+| `phi4-mini:3.8b` | 7.3 / 1.1 s | 57–60 tok/s | – | ✘ none | – | 7.5 GB |
+| `llama3.3:70b` | did not start: not enough GPU memory with num_ctx 32,768 | | | | | ~43 GB weights |
+
+Ranges where a model ran twice. *Reading* is the reported prompt tokens
+over the prefill seconds: with the cache it counts tokens that were not
+read again, so it is a comparison, not a pace.
+
+### What it shows
+
+- **Multi-token prediction (MTP) doubles the writing.** A small draft
+  head guesses several tokens, the model checks them at once; the answers
+  stay the same. Ollama's own `gemma4:12b` and `gemma4:26b` have one now;
+  `gemma4:12b-it-qat` has none and writes half as fast (23 against 41–46
+  tokens/s). Pull Ollama's tags again after an Ollama update.
+- **`gpt-oss:20b` keeps up with `gemma4:26b`** (31/22 s against 34/31 s,
+  both right) with 13 GB instead of ~19: also a mixture of experts (about
+  3.6B active), in OpenAI's MXFP4 format, and the cache works (each later
+  call read its new 2,000–2,500 tokens in about 2.5 s). Its template
+  writes the tools more compactly (4,808 prompt tokens against 5,850).
+  It thinks by default; it was measured that way.
+- **`qwen3.6:35b` is qwen as a mixture of experts** (`qwen35moe`, about
+  3B active): the fastest writer measured (62–64 tokens/s), right both
+  times, three times as fast as the dense `qwen3.8:27b`. As a builder it is not
+  as good: [see below](#as-flow-builders-vaf-bench-build-2026-11-02).
+- **`gemma4:e2b` is the small one that works:** about 2B effective
+  parameters with a draft head, 96–105 tokens/s writing, 17/21 s, and with
+  `gemma4:e4b` (about 4B effective, 64–67 tokens/s, 25/32 s) the only
+  models under 8B that also named the warmest city. `qwen3.5:4b` and
+  `llama3.2:3b` looked up the cities and got the comparison wrong;
+  `nemotron-3-nano:4b` stopped after one city in its first prompt;
+  `phi4-mini:3.8b` called no tool at all.
+- **`granite4.2:8b` with `think=false` matches `gemma4:12b`:** 46/34 s
+  against 43–49/48–58 s, both right; it writes slower (27–30 against
+  41–46 tokens/s, no draft head) but less (600–760 tokens per answer).
+  With thinking it took 72/78 s. It reads no images; `gpt-oss:20b` is
+  faster still with a little more memory.
+- **`granite4.2:30b` is right, but slow and wordy:** 10 tokens/s, and
+  1,800 tokens per final answer (it thinks at length): 4–5 minutes per
+  prompt. The 10 tokens/s are what a dense 30B model without a draft head
+  writes here (`ollama show`: architecture `granite`, 29.3B, all on the
+  GPU), like `deepseek-r1:32b` and `qwen2.5-coder:32b`; the wordiness
+  is what costs. With `think=false` (2026-11-03): 120/90 s instead of
+  261/314, right both times, 600 tokens per answer instead of 1,800: as
+  fast as `gemma4:31b` and `qwen3.8:27b`, though it writes at half their
+  pace. Reading new tokens stays slow (150–200 per second, about 30 s for
+  a tool result of 4,400 tokens). The bench first called its calls uncached; they were not (it
+  reads new tokens at 160–180 per second either way): the note's measure
+  now comes from the model's first, cold call only.
+- **A mixture of experts is faster than a dense model of half its size.**
+  `gemma4:26b` works with 4B of its 25B parameters per token and beat
+  `gemma4:12b` (all 12B work) in every row; it needs the memory for all
+  of them (~19 GB).
+- **The same model twice differs by up to 15 %:** `gemma4:31b` took
+  106 s and 126 s warm in two runs (the second with one call more). Read
+  differences below that as noise.
+- **Q4_0 (QAT) against Q4_K_M** makes a few percent (12B, 26B and 31B
+  alike): the community MTP
+  builds on Google's quantization-aware weights write a little faster
+  than Ollama's tags with the same draft head. Not worth a community
+  model you cannot pull again (`ollama cp` keeps one under your own name).
+- **A model that cannot see the tools.** `deepseek-r1:32b` lists *tools*
+  in `ollama show`, but its first prompt had 1,225 tokens where the
+  agent's system prompt and tools make 5,850: its chat template leaves
+  them out. It never called a tool. The bench notes this by itself now.
+  `qwen2.5-coder:32b` had the tools in its prompt (5,369 tokens) and still
+  called none: 52 tokens, then it stopped (its fast times are answers
+  without work). The bench now shows the start of such an answer and says
+  when the model wrote its call as text. `phi4-mini:3.8b` wrote "I will
+  use the `bench_weather_forecast` tool" and stopped there: it names the
+  tool and does not call it (the bench says so too).
+- **The cache decides what a tool round costs.** Each tool round sends
+  the whole conversation again; Ollama reads only the new part when the
+  start is unchanged. gemma4 and qwen use it; `mistral-nemo` read 12,146
+  tokens again for 17 new ones (its template puts the tools before the
+  last message, so the start changes every round). The bench notes such
+  calls now.
+- **An answer that does not end.** `mistral-small3.2:24b` wrote 5,508
+  tokens as its first answer (two cities' weather; the others wrote
+  300–1,000): 7.5 minutes at 14 tokens/s. Like `mistral-nemo` it reads
+  the whole prompt again each tool round (its template). The bench now
+  notes an answer over 3,000 tokens, and says when a line repeats.
+- **`devstral-small-2:24b` (Mistral, dense, no thinking) is right and as
+  fast as `qwen3.8:27b`** (111/78 s), writing 12.5 tokens/s with short
+  answers (270–680 tokens). Its tool rounds use the cache, but a new
+  message does not: prompt 2's first call read all 11,919 tokens again
+  (46.9 s, the cold pace). In a long chat every message costs a full
+  prefill; in a flow, where each agent step starts its own conversation,
+  it hardly matters. The bench's note now looks across the prompts of a
+  session too (it only looked inside a prompt and missed this).
+- **Big and dense is slow to read.** `qwen3.8:27b` reads about 220 new
+  tokens per second, `gemma4:31b` about 170 (and writes 19–20 tokens/s
+  even with its draft head), `gemma4:26b` about 850: a flow build with qwen takes
+  10–20 minutes, though its drafts were the most reliable. `qwen3.6:27b`
+  reads and writes at the same pace (same architecture): between the
+  versions, pick by what they write, not by speed
+  ([Build a flow with small models](../plans/builder_journey.md)).
+- **Finding the data is not reasoning on it.** Every model with working
+  tools looked up all four cities; `qwen3.5:9b`, `mistral-nemo` and
+  `llama3.2:3b` then named the wrong city as the warmest. The 3B model is
+  by far the fastest (9–15 s) and fine for a lookup, not for a comparison.
+- **The memory a model needs is its weights plus the context's cache.**
+  `llama3.3:70b` (about 43 GB at Q4_K_M) did not start with a 32k context
+  on 64 GB of shared memory: "radv/amdgpu: Not enough memory". The bench
+  now says what to try (`--num-ctx 8192`, a smaller quantization, a larger
+  GPU share of the memory).
+
+### In a flow: *Synthesize documents*
+
+The same four papers and question, the model as `text_summarizer` (35
+calls: 30 parts, 4 overviews, the dossier); the runs of 2026-11-02:
+
+| Model | Time | Dossier: tokens out | Sources cited | Numbers | What stands out |
+|---|---|---|---|---|---|
+| `gemma4:26b` | 3:46 | 1,076 | 3 of 4 | 1, right | the first run to name a real contradiction (calling as a "transcendent summons" against "pro-self" modern calling) and the kinds of calling (religious, secular, modern) |
+| `qwen3.6:35b` | 4:01 | 1,507 | 3 of 4, under a wrong name | none | **invented a file name** (`fpsyg-11-552828-with-cover.pdf`) and put the workaholism findings of another paper under it; the check caught both; a section on what documents lack |
+| `gpt-oss:20b` | 9:04 | 3,176 | 4 of 4 | 11, all in the summaries | the most numbers (B, r, indirect effects, confidence interval), weaker definitions, an open question "why does this document say nothing"; it thinks although the agent says `think: false` |
+| `gemma4:e2b` | **2:05** | 955 | 2 of 4 by name, one under the task's example name | none | 113 tokens/s; fpsyg-10's job involvement and job crafting, the mediations; but it took the task's example file name ("Calling_2021.pdf") for behavsci and its label "— the question it is about" into the title; English headings (fixed in the task: no example name any more, the question and the sources stand alone) |
+| `gemma4:e2b`, new task | **1:15** | 1,129 | 4 of 4 | none | with the task without an example name: every citation right; the kinds of calling, the "enthusiastic addict", job involvement; but English and German sentences mixed |
+| `gemma4:e4b`, new task | 3:37 | 1,341 | 4 of 4 | 9, all in the summaries | every citation right, z = 2.30 and 0.724; but mostly English, a list of copied definitions (some twice), open questions of the "document X does not detail" kind |
+| `gpt-oss:20b`, `think: "medium"` | 7:46 | 1,935 | 4 of 4 (names shortened) | 5 correlations | the job orientation's negative correlations too, fpsyg-10's job crafting remark; no contradiction named, no kinds of calling; good open questions |
+| `gpt-oss:20b`, `think: "low"` | 3:43 | 963 | 2 of 4 | none | as fast as gemma4:26b, five good open questions; but half the sources, "contradictions" that are only differences of scope, and one sentence that contradicts the one before (no source on workaholism and calling, after citing one) |
+
+`gemma4:26b` wrote the best dossier in the shortest time. A wrong
+citation (qwen3.6:35b) is the worst kind of mistake in a dossier: it
+reads right. The check at the end of the flow found it; that is what it
+is for. gpt-oss:20b wrote its file names with non-breaking hyphens
+(U+2011): the check read none of them (fixed). gpt-oss cannot switch its
+thinking off (`false` does nothing); with `think: "low"` it is as fast as
+gemma4:26b but loses what its thinking gave it: sources and numbers;
+`"medium"` keeps most of it at twice gemma4:26b's time. It shortens file
+names (`behavsci‑13‑00684`): the check now counts that as cited.
+
+### As flow builders: `vaf bench-build` (2026-11-02)
+
+Five models as `vaf_builder`, two requests each, overnight. The flows
+read by hand afterwards: does the flow do what the request asks?
+
+| Model | Minutes (sources / reminders) | Errors per check | The flows |
+|---|---|---|---|
+| **`qwen3.8:27b`** | 11.5 / 7.4 | 0 / 0 | both right at the first draft; *reminders*: one script groups per customer, the review shows the list with OK and cancel, a new task for the letter, German letters: the reference for this request |
+| `gemma4:31b` | 6.8 / 6.9 | 0 / 1 → 0 | both usable; the review shows the raw overdue rows (its own summary unused), English letters |
+| `gemma4:26b` | 8.6 / 3.8 | 4 → 1 → 0 / 1 → 0 | *sources* right; *reminders*: the review shows **no list**, a check per draft instead |
+| `qwen3.6:35b` | 5.2 / 8.3 | 5 → 0 / 5 → 10 → 0 | *sources* broken: a script reads `url` from the ratings, which have none: a table without URLs, `keep` empty; *reminders* works, but the review has no cancel |
+| `gpt-oss:20b` | 4.7 / 4.2 | 2 → 0 / 4 → 1 → 0 | *sources*: `knowledge_add` takes the computed list, **not your `keep`** (the review changes nothing), `max_chars` 4000 instead of 8000; *reminders*: cancel ignored, a script maps the drafts from the wrong step's result |
+
+- **0 errors does not mean right.** All ten builds ended without errors
+  and with a trial, and three have a bug the check did not see: a field a
+  Python script reads that is not there, a review whose answer no step
+  uses, a cancel button without a condition after it. The last two are
+  warnings of the check now (both gpt-oss:20b's flows get one).
+- **qwen3.8:27b is the builder**: the slowest, but the only model with
+  two right flows at the first draft. `gemma4:31b` comes second; the fast
+  mixtures of experts (`qwen3.6:35b`, `gpt-oss:20b`) write flows that pass
+  the check and do not do the job.
+- In this run the project still had the example *Collect sources* (flow,
+  `source_rater`, `rate_source`): every model reused the agent and task,
+  and could see the flow. The bench now removes them for this request.
+- **Again without the example** (2026-11-03, Ollama 0.40.13):
+  `qwen3.8:27b` built *sources* twice more, with `think: "low"` (9.7 min,
+  12,003 tokens out) and with its default `medium` (5.0 min, 4,367 tokens
+  out), both at the first draft without errors, both right: its own
+  rater agent (no tools, `think: false`) and task, ratings paired with
+  their pages, the table and `keep` in the review, `knowledge_add` over
+  `keep`. With `low`, `on_error: collect` on every loop. `low` did not
+  think less: how much qwen3.8 thinks varies more from run to run (4,400
+  to 12,900 tokens for the same request) than between the levels. Writing
+  21–25 tokens/s, as on Ollama 0.40.11.
+- **`devstral-small-2:24b` is no builder** (2026-11-03): 11.8 minutes,
+  `1 → 1 → 1`, the last check still with an error. Its script read `url`
+  from each search loop's result (a `{results: [...]}` per query, as the
+  data note says), and two corrections with the error and the line did
+  not fix it; only its last answer had the fix, unchecked. The rest:
+  `text_summarizer` as the rater, a review table in a format of its own
+  (`show` with `columns`), `keep` pre-filled with the ratings' `url`
+  (they have none) and not only the useful ones. It writes little (about
+  2,000 tokens a round, no thinking): it plans little too.
+- **`granite4.2:30b` with `think: false` neither** (2026-11-03): 23.3
+  minutes, `1 → 0`, but the flow has no Python at all: its two scripts
+  are "built-in script helpers" VAF does not have, and no rating step
+  (folded "into the filter script, which can call an agent if needed").
+  It passed because a script name without a function counts as a command,
+  and the trial only gives commands a sample: now an error of the check.
+  It read 253,000 tokens in its first round, mostly its own checks and
+  the docs, at 9 tokens/s writing.
+- **`gpt-oss:20b` with `think: "high"`** (2026-11-03): 16.7 minutes,
+  `1 → 1 → 1`, no trial: it closed the frontmatter before `steps:`, so
+  the check found no flow and read the whole answer as YAML; three rounds
+  got errors about its prose. The flow itself is the best gpt-oss wrote:
+  its own rater (no tools, `think: false`), ratings joined with their
+  pages by a script, a table, `keep` pre-filled with the useful ones and
+  read by the last loop; one mistake left (`on_error` on the tool step,
+  which the check names). *Build a flow* now repairs such a frontmatter.
+  Writing 44 tokens/s, twice qwen3.8's pace; 13,000–15,000 tokens a round.
+- **Again, both requests** (10:15, with the repair): *reminders* right at
+  the first draft in 6.4 minutes: one script groups per customer, the
+  review shows the list with *proceed* and *cancel* and a condition reads
+  the click, one letter per customer with all its invoices, a new task;
+  only the letters are English (the task names no language). *sources*
+  failed another way: in two of three rounds its thinking filled the
+  whole context (12,700 in + 20,000 out of 32,768) and the answer was
+  empty; the check said "steps: Field required" and now says the answer
+  is empty and why. With `think: "high"` give it room: `--num-ctx 65536`.
+- **With 64k context** (13:39): no empty answer, at most 63 % of the
+  context, but neither flow right. *sources* (26 minutes, `1 → 1 → 0`):
+  its first draft had no `steps:` key at all (repaired now), and the last
+  one reads `scraped['text']` from `scrape_website`, which gives text: each
+  page fails, the rating loop gets nothing; the trial said so, as a
+  warning. *reminders* (10.7 minutes, `2 → 1 → 1`): three rounds named an
+  agent `reminder_writer` it never wrote ("Did you mean 'letter_writer'?";
+  the check now says to write a new one). **gpt-oss is no builder yet**:
+  one right flow in four builds with `high`, where qwen3.8 has four of
+  four; it thinks 10,000–27,000 tokens a round, so its speed does not
+  make it faster.
+- **`qwen3.8:27b` once more, both requests** (14:18): both right at the
+  first draft, 8.5 and 5.8 minutes, 0 errors. *sources* with its own
+  rater (`think: false`) and a list of the dropped pages with the reason
+  in the review; *reminders* in German, buttons and a condition, one
+  draft per customer. Six of six.
+- **`gemma4:31b-cloud`** (14:41, Ollama's cloud): both requests in
+  seconds (5 to 6 s a round, about 1,500 tokens out, no long thinking),
+  `2 → 1 → 0` and `1 → 0`, both usable, with the same small flaws as
+  `gemma4:31b` here: *sources* shows the raw ratings in the review (no
+  URL column) and makes `keep` a textarea it splits itself; *reminders*
+  right (buttons, a condition, a draft per customer with all its
+  invoices), its letters in English. The quick way to a draft on a small
+  computer, if the request may go to the cloud.
+
+### For VAF on this machine
+
+| Role | Model |
+|---|---|
+| Small computers (8–16 GB) | `gemma4:e4b` or `gemma4:e2b` (in *Synthesize documents* fast, but with a small model's slips) |
+| Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
+| Drafting flows (*Build a flow*) | `qwen3.8:27b` (6 of 6 right); `gemma4:31b` or `gemma4:26b` if it must be, then read the review step; not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job) |
+| Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |
+| Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |

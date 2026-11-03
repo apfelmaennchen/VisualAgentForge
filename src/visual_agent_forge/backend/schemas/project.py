@@ -1,28 +1,14 @@
+"""
+The project at run time: its folders and the settings of its .env. Backend
+only; API clients get schemas.projects.ProjectInfo (never the .env values).
+"""
+
 import os
 from pathlib import Path
 from typing import Dict, Optional
 
 from dotenv import dotenv_values
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
-
-
-class CreateProjectRequest(BaseModel):
-    name: str = Field(..., examples=["My Agent Project"])
-    slug: str = Field(
-        ...,
-        examples=["my_agent_project"],
-        description="Folder name: lower-case letters, digits, '_' and '-'",
-        pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$",
-    )
-
-
-class CreateProjectResponse(BaseModel):
-    project_id: str
-    name: str
-    slug: str
-    path: str | Path
-    api_key: str
-    message: str
 
 
 class ProjectContext(BaseModel):
@@ -101,10 +87,3 @@ class ProjectContext(BaseModel):
         process environment, which holds VAF's own settings and keys)."""
         self.refresh_env()
         return dict(self.env_vars)
-
-
-class ResolvedProjectResponse(ProjectContext):
-    """Project metadata and folders for API clients; never the .env values."""
-
-    model_config = ConfigDict(extra="ignore")
-    env_vars: Dict[str, str] = Field(default_factory=dict, exclude=True)

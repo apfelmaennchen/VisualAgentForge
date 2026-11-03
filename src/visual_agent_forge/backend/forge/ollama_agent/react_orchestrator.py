@@ -16,7 +16,7 @@ import json
 import re
 import time
 from collections.abc import Generator
-from typing import Any, Literal, Self
+from typing import Any
 
 import ollama
 from pydantic import BaseModel
@@ -34,16 +34,19 @@ from visual_agent_forge.backend.forge.ollama_agent.think_tag_filter import (
     ThinkTagFilter,
 )
 from visual_agent_forge.backend.forge.tools import ToolExecutor, ToolResult
-from visual_agent_forge.backend.schemas.agents import OllamaOptionsSchema
-
-# Execution payload return strategies
-ReturnMode = Literal["full_context", "history_only", "final_message"]
 
 # Starts with "[SYSTEM ANNOUNCEMENT:" so it is kept out of the saved history
 BUDGET_ANNOUNCEMENT = (
     "[SYSTEM ANNOUNCEMENT: No more tool calls are possible in this answer; the tool budget is used up. "
     "Do not plan or announce further tool calls. Answer the user's request now, using only the results "
     "above. If something is still missing, say what it is and that the user can ask again to continue.]"
+)
+# Sent after the tool loop when the task wants JSON (output_schema or
+# "json"): the conversation goes on with this request, so the model sees its
+# answer and every tool result; kept out of the saved history like the above
+FORMAT_REQUEST = (
+    "[SYSTEM ANNOUNCEMENT: Now give the result as JSON in the required format, from everything "
+    "above: your answer and the tool results. No tool calls, no text around the JSON.]"
 )
 # Rounds in a row that only repeated the previous call before the turn is
 # wrapped up: the model is stuck, more rounds only burn the budget
@@ -111,7 +114,7 @@ class ReActOrchestrator:
         self.raw_response_format = response_format
         self.include_thinking_history = include_thinking_history
 
-        # Meta Context Speicherung
+        # Who runs the turn, for the telemetry
         self.job_id = job_id
         self.agent_id = agent_id
         self.task_id = task_id
@@ -122,36 +125,6 @@ class ReActOrchestrator:
             self.response_format = response_format.model_json_schema()
         else:
             self.response_format = response_format
-
-    @classmethod
-    def with_defaults(
-            cls,
-            model: str,
-            system_instructions: str,
-            options: dict[str, Any] | None = None,
-            include_thinking_history: bool = False,
-            **kwargs
-    ) -> Self:
-        """
-        Factory convenience method for instantiating the orchestrator with pre-validated
-        Ollama option schemas.
-
-        :param model: Target model name.
-        :param system_instructions: System prompt instructions.
-        :param options: Dict of generation parameters to validate against OllamaOptionsSchema.
-        :param include_thinking_history: Flag to keep or strip thinking content in history.
-        :param kwargs: Additional arguments forwarded to __init__.
-        :return: Initialized ReActOrchestrator instance.
-        """
-        validated_options = OllamaOptionsSchema(**(options or {})).model_dump(exclude_none=True)
-
-        return cls(
-            model=model,
-            system_instructions=system_instructions,
-            options=validated_options,
-            include_thinking_history=include_thinking_history,
-            **kwargs
-        )
 
     @staticmethod
     def _sanitize_json_output(content: str) -> str:
@@ -194,97 +167,59 @@ class ReActOrchestrator:
             sanitized.append(msg_copy)
         return sanitized
 
-    def _execute_phase_2_formatting(
+    def _answer_as_json(
             self,
-            working_messages: list[dict[str, Any]],
-            messages: list[dict[str, Any]],
+            conversation: list[dict[str, Any]],
             active_options: dict[str, Any],
     ) -> tuple[str, PhaseTelemetry]:
-        """
-        Executes Phase 2 structured JSON output formatting.
-
-        Feeds gathered facts and intermediate results from Phase 1 into a non-thinking,
-        single-pass transformation prompt configured with JSON schema constraints.
-
-        :param working_messages: Active message context accumulated during turn processing.
-        :param messages: Original conversation history leading into this turn.
-        :param active_options: Options passed into the chat request.
-        :return: Tuple containing (clean_json_str, telemetry_data).
-        """
-        last_assistant_draft = working_messages[-1].get("content", "")
-
-        # Fall back to raw tool output if assistant generated no explicit narrative draft
-        if not last_assistant_draft.strip():
-            tool_contents = [
-                m["content"] for m in working_messages if m.get("role") == "tool" and m.get("content")
-            ]
-            last_assistant_draft = "\n\n".join(tool_contents) if tool_contents else "No extracted data available."
-
-        user_query = next((m["content"] for m in reversed(messages) if m.get("role") == "user"), "")
-
-        phase2_messages = [
-            {
-                "role": "system",
-                "content": (
-                    "You are a strict data transformation forge. "
-                    "Convert the provided extracted facts into the requested JSON schema. "
-                    "Do not add, hallucinate, or omit any core information."
-                )
-            },
-            {
-                "role": "user",
-                "content": f"Task: {user_query}\n\nExtracted Facts:\n{last_assistant_draft}"
-            }
-        ]
-
-        phase2_kwargs: dict[str, Any] = {
+        """The JSON answer after a tool loop: the same conversation (the
+        agent's prompt, the tool results, the model's answer) with
+        FORMAT_REQUEST, constrained by `format`, without thinking (the
+        thinking is done; it only has to be written down) and without tools.
+        The same context as before, so Ollama reuses its cache."""
+        kwargs: dict[str, Any] = {
             "model": self.model,
-            "messages": phase2_messages,
+            "messages": [*conversation, {"role": "user", "content": FORMAT_REQUEST}],
             "format": self.response_format,
             "stream": False,
             "options": active_options,
-            "think": False,  # Disable chain-of-thought during final JSON formatting pass
+            "think": False,
         }
+        start = time.perf_counter()
+        response = self.client.chat(**kwargs)
+        duration = time.perf_counter() - start
 
-        p2_start = time.perf_counter()
-        p2_response = self.client.chat(**phase2_kwargs)
-        p2_dur = time.perf_counter() - p2_start
-
-        p2_dict = p2_response.model_dump() if hasattr(p2_response, "model_dump") else dict(p2_response)
-        p2_content = p2_dict.get("message", {}).get("content", "") or ""
-        clean_content = self._sanitize_json_output(p2_content)
-
-        p2_telemetry = PhaseTelemetry.from_ollama_chunk(
+        data = response.model_dump() if hasattr(response, "model_dump") else dict(response)
+        content = self._sanitize_json_output(data.get("message", {}).get("content", "") or "")
+        telemetry = PhaseTelemetry.from_ollama_chunk(
             phase_type=PhaseType.AGENT_REASONING,
-            name="Phase 2: JSON Formatting",
-            chunk_dict=p2_dict,
-            wall_duration=p2_dur,
+            name="Answer as JSON",
+            chunk_dict=data,
+            wall_duration=duration,
             ttft_wall=0.0
         )
-
-        return clean_content, p2_telemetry
+        return content, telemetry
 
     def run_turn_stream(
             self,
             turn_index: int,
             messages: list[dict[str, Any]],
-            return_mode: ReturnMode = "history_only",
-    ) -> Generator[StreamEvent, None, tuple[list[dict[str, Any]] | dict[str, Any], AgentTurnTelemetry]]:
+    ) -> Generator[StreamEvent, None, tuple[list[dict[str, Any]], AgentTurnTelemetry]]:
         """
         Executes a single multi-turn agent interaction in streaming mode.
 
-        Orchestrates model thinking streams, tool invocation loops (Phase 1),
-        and optional JSON schema formatting (Phase 2).
+        Orchestrates model thinking streams and the tool loop. A JSON answer
+        (response_format) comes from the same call when the agent has no
+        tools, else from one more call with FORMAT_REQUEST after the loop.
 
         :param turn_index: Current turn index in the multi-turn session.
         :param messages: Full incoming conversation message history.
-        :param return_mode: Format strategy for final payload return ('full_context', 'history_only', 'final_message').
         :yield: StreamEvent objects containing text deltas, thinking steps, and tool execution progress.
-        :return: Tuple of (return_payload, turn_telemetry) upon completion generator return.
+        :return: Tuple of (the turn's history without system messages, turn_telemetry).
         """
         turn_telemetry = AgentTurnTelemetry(
             turn_index=turn_index,
-            context_limit=self.options.get("num_ctx", 2048),
+            context_limit=self.options.get("num_ctx", 0),  # 0: Ollama's default (VAF does not know it)
             job_id=self.job_id,
             agent_id=self.agent_id,
             task_id=self.task_id,
@@ -293,7 +228,7 @@ class ReActOrchestrator:
         )
 
         # 1. Convert incoming UI step history into native Ollama chat messages
-        converted_messages = history_to_ollama_messages(messages)
+        converted_messages = history_to_ollama_messages(messages, include_thinking=self.include_thinking_history)
 
         # 2. Filter out previous/legacy system prompts from input message history
         working_messages = [m for m in converted_messages if m.get("role") != "system"]
@@ -304,7 +239,14 @@ class ReActOrchestrator:
             else None
         )
 
-        active_options = self.options
+        # `think` is a parameter of its own (below); in options Ollama would
+        # warn about an unknown option on every call
+        active_options = {key: value for key, value in self.options.items() if key != "think"}
+        # max_tool_turns: 0 = an agent that only answers
+        offered_tools = active_tools_schemas if self.max_tool_turns > 0 else None
+        # Without tools there is no loop to finish: the one call answers in
+        # the format right away
+        json_in_loop = bool(self.response_format) and not offered_tools
 
         # 3. Prepend configured system instructions to the working context
         if self.system_instructions:
@@ -340,8 +282,7 @@ class ReActOrchestrator:
                 working_messages.append({"role": "user", "content": BUDGET_ANNOUNCEMENT})
                 active_tools = None
             else:
-                # max_tool_turns: 0 = an agent that only answers
-                active_tools = active_tools_schemas if self.max_tool_turns > 0 else None
+                active_tools = offered_tools
 
             # ALWAYS pass working_messages intact during intermediate tool turns.
             # Thinking MUST be preserved mid-loop for Gemma 4 / Qwen 3.6 tool execution.
@@ -353,6 +294,8 @@ class ReActOrchestrator:
                 "options": active_options,
             }
 
+            if json_in_loop:
+                chat_kwargs["format"] = self.response_format
             if "think" in self.options:
                 chat_kwargs["think"] = self.options["think"]
             if is_final_budget_turn:
@@ -392,7 +335,7 @@ class ReActOrchestrator:
 
                         if parsed.text_delta:
                             current_text_chunks.append(parsed.text_delta)
-                            # Suppress streaming standard text if Phase 2 JSON formatting will follow
+                            # A JSON answer is shown once, cleaned, at the end
                             if not self.response_format:
                                 yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, content_delta=parsed.text_delta)
 
@@ -452,10 +395,7 @@ class ReActOrchestrator:
                 current_text = empty_answer_text(tool_rounds)
                 yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, content_delta=current_text)
 
-            assistant_msg: dict[str, Any] = {
-                "role": "assistant",
-                "content": current_text if not self.response_format else "",
-            }
+            assistant_msg: dict[str, Any] = {"role": "assistant", "content": current_text}
 
             if current_thinking:
                 assistant_msg["thinking"] = current_thinking
@@ -539,31 +479,29 @@ class ReActOrchestrator:
                 continue
 
             else:
-                # No further tool calls detected; complete Phase 1
+                # No further tool calls: the answer (a JSON one follows below)
                 if not self.response_format:
                     working_messages.append(assistant_msg)
                 break
 
         # =========================================================================
-        # PHASE 2: FINAL FORMATTING (Optional Structured Output Pass)
+        # JSON ANSWER (response_format)
+        # Without tools the loop's one call already answered in the format.
+        # After a tool loop the conversation goes on: the model's answer and
+        # FORMAT_REQUEST are sent, the JSON replaces them in the history.
         # =========================================================================
         if self.response_format:
-            clean_content, p2_telemetry = self._execute_phase_2_formatting(
-                working_messages=working_messages,
-                messages=converted_messages,
-                active_options=active_options,
-            )
-
-            turn_telemetry.phases.append(p2_telemetry)
-            working_messages.append({
-                "role": "assistant",
-                "content": clean_content
-            })
-
+            if json_in_loop:
+                clean_content, json_telemetry = self._sanitize_json_output(current_text), None
+            else:
+                clean_content, json_telemetry = self._answer_as_json(
+                    [*working_messages, assistant_msg], active_options)
+                turn_telemetry.phases.append(json_telemetry)
+            working_messages.append({"role": "assistant", "content": clean_content})
             yield StreamEvent(
                 phase_type=PhaseType.AGENT_REASONING,
                 content_delta=clean_content,
-                phase_completed=p2_telemetry
+                phase_completed=json_telemetry,
             )
 
         # =========================================================================
@@ -584,15 +522,4 @@ class ReActOrchestrator:
         if not self.include_thinking_history:
             cleaned_history = self._sanitize_message_history(cleaned_history)
 
-        # 3. Structure return payload according to requested return_mode
-        if return_mode == "final_message":
-            return_payload = cleaned_history[-1]
-        elif return_mode == "history_only":
-            return_payload = cleaned_history
-        else:  # "full_context"
-            if self.include_thinking_history:
-                return_payload = working_messages
-            else:
-                return_payload = self._sanitize_message_history(working_messages)
-
-        return return_payload, turn_telemetry
+        return cleaned_history, turn_telemetry

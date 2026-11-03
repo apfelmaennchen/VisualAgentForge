@@ -14,10 +14,11 @@ AI Provenance:  AI-Assisted
 from __future__ import annotations
 
 import json
+import re
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import AliasChoices, BaseModel, Field, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class StepType(str, Enum):
@@ -27,6 +28,8 @@ class StepType(str, Enum):
     LOOP = "loop"
     HITL = "hitl"
     FLOW = "flow"  # another flow as one step (sub-flow)
+    TOOL = "tool"  # one tool call without a model, the inputs are its arguments
+    DECISION = "decision"  # questions answered with probabilities (Ollama System One)
 
 
 # Loop steps: what a failing iteration does (see FlowStep.on_error)
@@ -40,6 +43,9 @@ class FormFieldType(str, Enum):
     BOOL = "bool"
     CHOICE = "choice"
     LIST = "list"  # one item per line (or a JSON array); value: list of strings
+    # A choice shown as one button per option in a HITL form: the click is
+    # the answer and sends the form, so there is no separate Submit
+    BUTTONS = "buttons"
 
 
 class FormField(BaseModel):
@@ -50,7 +56,7 @@ class FormField(BaseModel):
     type: FormFieldType = FormFieldType.TEXT
     label: str | None = Field(default=None, description="Shown above the field (default: name)")
     options: list[str] = Field(
-        default_factory=list, description="Choices ('choice' fields only)"
+        default_factory=list, description="Choices ('choice' and 'buttons' fields only)"
     )
     default: Any = Field(
         default=None,
@@ -62,14 +68,79 @@ class FormField(BaseModel):
     )
     description: str | None = Field(default=None, description="Help text shown with the field")
 
+    @field_validator("options", mode="before")
+    @classmethod
+    def yaml_words(cls, value: Any) -> Any:
+        """YAML reads `[yes, no]` as true and false and `[1, 2]` as numbers:
+        options are meant as the words written (like a decision's criteria)."""
+        if isinstance(value, list):
+            return [("yes" if item is True else "no" if item is False else
+                     str(item) if isinstance(item, (int, float)) else item) for item in value]
+        return value
+
     @model_validator(mode="after")
     def validate_choice(self) -> FormField:
-        if self.type is FormFieldType.CHOICE and not self.options:
-            raise ValueError(f"Choice field '{self.name}' requires 'options'.")
+        if self.type in (FormFieldType.CHOICE, FormFieldType.BUTTONS) and not self.options:
+            raise ValueError(f"{self.type.value.capitalize()} field '{self.name}' requires 'options'.")
+        return self
+
+
+DECISION_TYPES = ("choice", "yes_no", "score")
+_QUESTION_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+class DecisionQuestion(BaseModel):
+    """One question of a decision step. Its answer comes with probabilities,
+    so a condition can also ask how sure it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["choice", "yes_no", "score"] = Field(
+        ..., description="choice: one of the options · yes_no: the probability of yes · score: a place on a scale"
+    )
+    instructions: Any = Field(
+        ..., description="The question (text, or JSON; templates allowed), e.g. 'Which team should handle it?'"
+    )
+    criteria: dict[str, str | None] | list[str] | None = Field(
+        default=None,
+        description="choice: the options, 2-26, as {key: description} (or a list of keys) · score: 2-26 "
+        "descriptions from lowest to highest · yes_no: optional {yes: ..., no: ...} descriptions",
+    )
+
+    @field_validator("criteria", mode="before")
+    @classmethod
+    def yaml_yes_no(cls, value: Any) -> Any:
+        """YAML reads the keys `yes:` and `no:` as true and false: they are
+        meant as the words (yes_no descriptions, or options so named)."""
+        if isinstance(value, dict):
+            return {("yes" if key is True else "no" if key is False else key): item for key, item in value.items()}
+        return value
+
+    @model_validator(mode="after")
+    def valid_criteria(self) -> DecisionQuestion:
+        if self.instructions is None or (isinstance(self.instructions, str) and not self.instructions.strip()):
+            raise ValueError("instructions: ask the question.")
+        if self.type == "choice":
+            options = self.criteria if isinstance(self.criteria, dict) else {
+                str(key): None for key in self.criteria or []}
+            if not 2 <= len(options) <= 26:
+                raise ValueError("choice: give 2-26 options in 'criteria'.")
+            self.criteria = options
+        elif self.type == "score":
+            if not isinstance(self.criteria, list) or not 2 <= len(self.criteria) <= 26:
+                raise ValueError("score: give 2-26 descriptions in 'criteria', from lowest to highest.")
+        elif self.criteria is not None:
+            if not isinstance(self.criteria, dict) or set(self.criteria) - {"yes", "no"}:
+                raise ValueError("yes_no: 'criteria' may only describe 'yes' and 'no'.")
         return self
 
 
 class FlowStep(BaseModel):
+    # A field no step has (a typo, an agent's option written on the step)
+    # is an error, not a silent no-op: `think: false` on an agent step
+    # passed the check and changed nothing
+    model_config = ConfigDict(extra="forbid")
+
     id: str = Field(
         ..., description="Unique identifier for the step within the flow DAG"
     )
@@ -102,6 +173,34 @@ class FlowStep(BaseModel):
     )
     timeout: float | None = Field(
         default=None, description="Script timeout in seconds (default: service default)"
+    )
+
+    # --- Tool Step ---
+    tool: str | None = Field(
+        default=None,
+        description="Tool steps: the tool to call (its name, e.g. 'knowledge_file_outline'); "
+        "the inputs are its arguments",
+    )
+    approve: bool = Field(
+        default=False,
+        description="Tool steps: run a tool that needs a person's approval (sending or deleting "
+        "mail, API calls other than GET). The call is written in the flow; put a review step "
+        "before it so a person sees what will happen.",
+    )
+
+    # --- Decision Step ---
+    state: Any | None = Field(
+        default=None,
+        description="Decision steps: what is decided about (text or JSON; templates allowed), "
+        "e.g. '{{ inputs.body }}'",
+    )
+    questions: dict[str, DecisionQuestion] | None = Field(
+        default=None,
+        description="Decision steps: the questions by name; the result has one answer per name, "
+        "e.g. {{ steps.triage.team.choice }}",
+    )
+    model: str | None = Field(
+        default=None, description="Decision steps: the System One model (default: VAF_DECISION_MODEL)"
     )
 
     # --- Control Flow Requirements (Condition / Loop) ---
@@ -188,6 +287,18 @@ class FlowStep(BaseModel):
         description="Unified input parameters passed to node execution",
     )
 
+    @field_validator("on_error")
+    @classmethod
+    def _on_error_on_loops(cls, value: str, info: Any) -> str:
+        # A field error (not the step's): the flow check can leave the field
+        # out and check the rest of the flow in the same round
+        step = info.data.get("id", "?")
+        if value not in ON_ERROR_MODES:
+            raise ValueError(f"Step '{step}': on_error must be one of {', '.join(ON_ERROR_MODES)}.")
+        if value != "fail" and info.data.get("type") not in (StepType.LOOP, None):
+            raise ValueError(f"Step '{step}': on_error is only available for loop steps.")
+        return value
+
     @model_validator(mode="before")
     @classmethod
     def consolidate_inputs_and_loop_aliases(cls, data: Any) -> Any:
@@ -244,6 +355,23 @@ class FlowStep(BaseModel):
             names = [f.name for f in self.form or []]
             if len(names) != len(set(names)):
                 raise ValueError(f"HITL step '{self.id}' has duplicate form field names.")
+            if sum(f.type is FormFieldType.BUTTONS for f in self.form or []) > 1:
+                raise ValueError(f"HITL step '{self.id}' has more than one 'buttons' field; "
+                                 "one click answers the form.")
+
+        elif self.type == StepType.TOOL:
+            if not self.tool:
+                raise ValueError(f"Tool step '{self.id}' requires 'tool' (the name of the tool to call).")
+
+        elif self.type == StepType.DECISION:
+            if self.state is None or (isinstance(self.state, str) and not self.state.strip()):
+                raise ValueError(f"Decision step '{self.id}' requires 'state' (what is decided about).")
+            if not self.questions:
+                raise ValueError(f"Decision step '{self.id}' requires 'questions'.")
+            wrong = [name for name in self.questions if not _QUESTION_NAME.match(name)]
+            if wrong:
+                raise ValueError(f"Decision step '{self.id}': question names like 'team' or 'urgent' "
+                                 f"(letters, digits, _), not {', '.join(wrong)}.")
 
         elif self.type == StepType.FLOW:
             if not self.flow_ref:
@@ -260,14 +388,285 @@ class FlowStep(BaseModel):
                     f"Loop step '{self.id}' requires either nested 'steps' or a 'flow_ref'."
                 )
 
-        if self.on_error not in ON_ERROR_MODES:
-            raise ValueError(
-                f"Step '{self.id}': on_error must be one of {', '.join(ON_ERROR_MODES)}."
-            )
-        if self.on_error != "fail" and self.type != StepType.LOOP:
-            raise ValueError(f"Step '{self.id}': on_error is only available for loop steps.")
 
         return self
+
+
+EVERY_UNITS = {"m": 60, "min": 60, "h": 3600, "d": 86400}
+_EVERY = re.compile(r"^\s*(\d+)\s*(m|min|h|d)\s*$")
+_NAME = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+TRIGGER_KINDS = ("schedule", "every", "folder", "mail", "watch", "webhook", "after", "knowledge")
+RUN_END_STATUSES = ("completed", "failed", "cancelled")
+# What a mail trigger hands its runs; a flow with declared inputs gets the
+# ones it declares
+MAIL_INPUTS = ("email_id", "mail_folder", "sender", "to", "subject", "date", "body", "attachments")
+# Folders of the project a folder trigger may not watch: VAF's own data
+_HIDDEN_FOLDERS = {".forge", ".git"}
+
+
+def every_seconds(text: str, field: str = "every") -> int:
+    """'15m', '2h', '1d' in seconds; ValueError for anything else."""
+    match = _EVERY.match(text or "")
+    if not match:
+        raise ValueError(f"{field}: '{text}' is not an interval like '15m', '2h' or '1d'.")
+    seconds = int(match.group(1)) * EVERY_UNITS[match.group(2)]
+    if seconds < 60:
+        raise ValueError(f"{field}: the shortest interval is one minute ('1m').")
+    return seconds
+
+
+def folder_path(text: str) -> str:
+    """A folder inside the project, as 'inbox/scans'; ValueError for absolute
+    paths, '..' and VAF's own folders."""
+    raw = str(text or "").strip().replace("\\", "/").strip("/")
+    parts = [part for part in raw.split("/") if part not in ("", ".")]
+    if not parts or re.match(r"^[A-Za-z]:", raw) or str(text).strip().startswith(("/", "\\", "~")):
+        raise ValueError(f"folder: '{text}' must be a folder inside the project, e.g. 'inbox/scans'.")
+    if ".." in parts or parts[0] in _HIDDEN_FOLDERS:
+        raise ValueError(f"folder: '{text}' leaves the project or is one of VAF's own folders.")
+    return "/".join(parts)
+
+
+class WatchSpec(BaseModel):
+    """What a watch trigger looks at: a read-only tool, called every
+    `every`, and when its result starts a run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool: str = Field(..., description="A read-only tool, e.g. generic_api_request, scrape_website, imap_read_emails")
+    args: dict[str, Any] = Field(default_factory=dict, description="The tool's arguments, as in a tool step")
+    every: str = Field(default="15m", description="How often to call it ('15m', at least '1m')")
+    when: str | None = Field(
+        default=None,
+        description="A condition on the result ('data', for lists also 'item'), e.g. 'data.quantity < 10'; "
+        "the flow starts when it becomes true. Without it: when the result changed (or a new item came)",
+    )
+    items: str | None = Field(
+        default=None, description="An expression giving a list, e.g. 'data.entries': a run per new item"
+    )
+    once_per: str | None = Field(
+        default=None,
+        description="What makes an event the same one, e.g. 'item.id' or 'data.version': a run once per "
+        "value (again only after 'when' was false for it)",
+    )
+
+    @model_validator(mode="after")
+    def valid(self) -> WatchSpec:
+        self.tool = self.tool.strip()
+        if not self.tool:
+            raise ValueError("watch.tool: name a read-only tool.")
+        every_seconds(self.every, "watch.every")
+        return self
+
+
+class WebhookSpec(BaseModel):
+    """How a webhook trigger receives: POST (and GET) on its secret URL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    get: bool = Field(
+        default=False, description="Also accept GET (bookmarklets, simple links): the values are in 'query'"
+    )
+    signature_header: str | None = Field(
+        default=None,
+        description="A header with an HMAC-SHA256 signature of the body to check, e.g. 'X-Hub-Signature-256'",
+    )
+    signature_secret: str | None = Field(
+        default=None, pattern=r"^[A-Z][A-Z0-9_]*$",
+        description="The project setting (.env) holding the signature's secret, e.g. 'GITHUB_WEBHOOK_SECRET'",
+    )
+    once_per: str | None = Field(
+        default=None,
+        description="What makes two deliveries the same event (senders retry), e.g. \"headers['x-github-delivery']\" "
+        "or 'body.id': a run once per value",
+    )
+    example: Any = Field(
+        default=None, description="A sample body: the check fills the inputs with it, Fire now sends it"
+    )
+
+    @model_validator(mode="after")
+    def signature_pair(self) -> WebhookSpec:
+        if bool(self.signature_header) != bool(self.signature_secret):
+            raise ValueError("webhook: signature_header and signature_secret go together.")
+        return self
+
+
+class FlowTrigger(BaseModel):
+    """Something that starts the flow without a person clicking Run. Off
+    until switched on in the Flows view; the switch is not in the file, so
+    a flow copied or pulled from git never starts by surprise."""
+
+    model_config = ConfigDict(extra="forbid")  # a typo is an error, not a silent no-op
+
+    id: str | None = Field(
+        default=None, pattern=_NAME,
+        description="Name of the trigger within the flow; default: its kind ('schedule', 'every'), "
+        "numbered when there are several",
+    )
+    schedule: str | None = Field(
+        default=None,
+        description="Cron expression, 5 fields (minute hour day month weekday) in this computer's "
+        "time zone, e.g. '0 7 * * 1' = Mondays at 7:00",
+    )
+    every: str | None = Field(
+        default=None,
+        description="Interval instead of a schedule: '15m', '2h', '1d' (at least one minute), "
+        "counted from when the trigger was switched on",
+    )
+    folder: str | None = Field(
+        default=None,
+        description="A folder of the project to watch, e.g. 'inbox/scans': every new file starts a run "
+        "with a copy of it in the run's work folder",
+    )
+    pattern: str | list[str] | None = Field(
+        default=None,
+        description="Folder, knowledge: only files matching these names, e.g. '*.pdf' or ['*.pdf', '*.jpg']",
+    )
+    input: str = Field(
+        default="file", description="Folder: the flow input that gets the file name (default 'file')"
+    )
+    move: bool = Field(
+        default=False,
+        description="Folder: move the file into the run's work folder instead of copying it "
+        "(the folder empties as files are processed)",
+    )
+    mail: str | None = Field(
+        default=None,
+        description="A mail folder (IMAP, the project's .env), e.g. 'INBOX' or 'VAF/Invoices': every new "
+        "mail starts a run with its sender, subject, text and attachments",
+    )
+    search: str | None = Field(
+        default=None, description="Mail: only mails matching this IMAP search, e.g. 'FROM \"billing@acme.com\"'"
+    )
+    poll: str = Field(default="2m", description="Mail: how often to look ('2m', at least '1m')")
+    move_to: str | None = Field(
+        default=None, description="Mail: move the mail into this folder once its run started, e.g. 'VAF/Done'"
+    )
+    mark_read: bool = Field(default=False, description="Mail: mark the mail read once its run started")
+    watch: WatchSpec | None = Field(
+        default=None, description="Calls a read-only tool every so often and starts the flow on what it finds"
+    )
+    knowledge: str | None = Field(
+        default=None,
+        description="A folder of the knowledge base ('.' for all): a run per document once it is indexed "
+        "(new or changed; a rebuild of the index starts nothing)",
+    )
+    after: str | None = Field(
+        default=None, pattern=r"^(\*|[A-Za-z0-9][A-Za-z0-9_.-]*)$",
+        description="Another flow of the project ('*': any other): starts this one when a run of it ends",
+    )
+    status: str | list[str] | None = Field(
+        default=None,
+        description="After: which ends count, 'completed' (default), 'failed', 'cancelled', 'any', or a list",
+    )
+    share_session: bool = Field(
+        default=False, description="After: run in the finished run's session (its files and history)"
+    )
+    webhook: WebhookSpec | None = Field(
+        default=None, description="Starts the flow when its secret URL is called (true, or the options)"
+    )
+    inputs: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Flow inputs of the runs it starts (checked like the start form); for a watch "
+        "trigger templates on its result ('{{ data.id }}', '{{ item.title }}'), for a webhook on the "
+        "request ('{{ body.order.id }}', '{{ query.url }}')",
+    )
+
+    @field_validator("webhook", mode="before")
+    @classmethod
+    def webhook_true(cls, value: Any) -> Any:
+        """`webhook: true` is a webhook with the defaults (false: none)."""
+        if value is True:
+            return {}
+        return None if value is False else value
+    session: str | None = Field(
+        default=None, pattern=_NAME,
+        description="Session all its runs share (they see each other with session_history); "
+        "default: a new session per run",
+    )
+    catch_up: Literal["last", "none"] = Field(
+        default="last",
+        description="Runs missed while VAF was not running: 'last' starts the latest one when "
+        "VAF starts again, 'none' skips them",
+    )
+
+    @model_validator(mode="after")
+    def one_kind(self) -> FlowTrigger:
+        kinds = [kind for kind in TRIGGER_KINDS if getattr(self, kind)]
+        if len(kinds) != 1:
+            raise ValueError(
+                "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1'), every (e.g. '15m'), "
+                "folder (e.g. 'inbox/scans'), mail (e.g. 'INBOX'), watch (a tool and a condition), "
+                "webhook (true), after (another flow's id) or knowledge (a folder of the knowledge base)."
+            )
+        if self.folder:
+            self.folder = folder_path(self.folder)
+        elif self.move or self.input != "file" or (self.pattern is not None and self.knowledge is None):
+            raise ValueError("pattern, input and move belong to a folder trigger (pattern also to knowledge).")
+        if self.knowledge is not None:
+            self.knowledge = "." if self.knowledge.strip() in (".", "/") else folder_path(self.knowledge)
+        if self.after:
+            wrong = [s for s in self.statuses if s not in RUN_END_STATUSES]
+            if wrong:
+                raise ValueError(f"status: {', '.join(wrong)}; use completed, failed, cancelled or any.")
+        elif self.status is not None or self.share_session:
+            raise ValueError("status and share_session belong to an 'after' trigger.")
+        if self.mail is not None:
+            self.mail = self.mail.strip()
+            if not self.mail or any(ch in self.mail for ch in "\r\n"):
+                raise ValueError("mail: name a mail folder, e.g. 'INBOX'.")
+            every_seconds(self.poll, "poll")
+            if self.search and any(ch in self.search for ch in "\r\n"):
+                raise ValueError("search: one line of IMAP search criteria.")
+        elif self.search is not None or self.poll != "2m" or self.move_to or self.mark_read:
+            raise ValueError("search, poll, move_to and mark_read belong to a mail trigger.")
+        if self.every:
+            every_seconds(self.every)
+        if self.schedule and len(self.schedule.split()) != 5:
+            raise ValueError(
+                f"schedule: '{self.schedule}' needs 5 fields (minute hour day month weekday), "
+                "e.g. '0 7 * * 1'."
+            )
+        return self
+
+    @property
+    def kind(self) -> str:
+        if self.schedule:
+            return "schedule"
+        if self.watch:
+            return "watch"
+        if self.webhook:
+            return "webhook"
+        if self.after:
+            return "after"
+        if self.knowledge:
+            return "knowledge"
+        return "every" if self.every else "folder" if self.folder else "mail"
+
+    @property
+    def spec(self) -> str:
+        """As written: the cron expression, the interval or the folder."""
+        if self.watch:
+            return self.watch.tool
+        if self.webhook:
+            return "GET/POST" if self.webhook.get else "POST"
+        if self.after:
+            return self.after
+        if self.knowledge:
+            return self.knowledge
+        return self.schedule or self.every or self.folder or self.mail or ""
+
+    @property
+    def statuses(self) -> list[str]:
+        """After: the run ends that count."""
+        values = [self.status] if isinstance(self.status, str) else list(self.status or ["completed"])
+        return list(RUN_END_STATUSES) if "any" in values else values
+
+    @property
+    def patterns(self) -> list[str]:
+        if self.pattern is None:
+            return []
+        return [self.pattern] if isinstance(self.pattern, str) else list(self.pattern)
 
 
 class FlowConfig(BaseModel):
@@ -293,6 +692,11 @@ class FlowConfig(BaseModel):
         "expression ('{{ steps.report.text }}'). Default: the result of the last top-level "
         "step that produced one, not counting review (hitl) steps.",
     )
+    triggers: list[FlowTrigger] = Field(
+        default_factory=list,
+        description="What starts the flow on its own (a schedule, an interval); each is off until "
+        "switched on in the Flows view",
+    )
     inline_scripts: dict[str, str] = Field(
         default_factory=dict,
         description="Extracted Python scripts from the flow Markdown body",
@@ -307,6 +711,27 @@ class FlowConfig(BaseModel):
         duplicates = sorted({n for n in names if names.count(n) > 1})
         if duplicates:
             raise ValueError(f"Flow inputs declared twice: {', '.join(duplicates)}.")
+        # The start form has its own Start button
+        buttons = [f.name for f in self.inputs if f.type is FormFieldType.BUTTONS]
+        if buttons:
+            raise ValueError(f"'buttons' is for review (hitl) forms; use 'choice' for the input(s) "
+                             f"{', '.join(buttons)}.")
+        return self
+
+    @model_validator(mode="after")
+    def trigger_ids(self) -> FlowConfig:
+        """Unnamed triggers get their kind as id, numbered from the second
+        of a kind on ('schedule', 'schedule_2')."""
+        seen: dict[str, int] = {}
+        for trigger in self.triggers:
+            if trigger.id is None:
+                seen[trigger.kind] = seen.get(trigger.kind, 0) + 1
+                count = seen[trigger.kind]
+                trigger.id = trigger.kind if count == 1 else f"{trigger.kind}_{count}"
+        ids = [trigger.id for trigger in self.triggers]
+        duplicates = sorted({i for i in ids if ids.count(i) > 1})
+        if duplicates:
+            raise ValueError(f"Trigger ids used twice: {', '.join(duplicates)}; give each an 'id'.")
         return self
 
 
@@ -316,6 +741,9 @@ class FlowInfo(BaseModel):
     file_name: str
     file_path: str
     config: FlowConfig
+    builtin: bool = Field(default=False, description="A flow that ships with VAF (Build a flow)")
+    overridden: bool = Field(default=False, description="Built in, and the project has its own copy that "
+                             "replaces it (deleting the copy brings the built-in one back)")
 
 
 # --- Consistency check (see backend flow_check_service) ---
@@ -338,6 +766,33 @@ class FlowProblem(BaseModel):
     field: str | None = Field(default=None, description="e.g. 'inputs.topic'")
 
 
+def step_location(path: list[int | str]) -> str:
+    """[1, 'then', 0] -> 'steps[1].then[0]', as the flow file nests it."""
+    parts, key = [], "steps"
+    for part in path:
+        if isinstance(part, str):
+            key = part
+        else:
+            parts.append(f"{key}[{part}]")
+            key = "steps"
+    return ".".join(parts)
+
+
+def problems_text(problems: list[FlowProblem]) -> str:
+    """The problems as lines of text: what the builder agent gets from
+    check_flow_draft and what the chat's button sends it."""
+    if not problems:
+        return "No problems found."
+    errors = sum(p.severity == "error" for p in problems)
+    lines = [f"{errors} error(s), {len(problems) - errors} warning(s):"]
+    for problem in problems:
+        where = [f"step `{problem.step_id}`" if problem.step_id else "", step_location(problem.step_path),
+                 problem.field or ""]
+        place = ", ".join(w for w in where if w)
+        lines.append(f"- {problem.severity}" + (f" ({place})" if place else "") + f": {problem.message}")
+    return "\n".join(lines)
+
+
 class FlowCheckRequest(BaseModel):
     text: str = Field(..., description="Complete flow file (may be unsaved)")
     flow_id: str | None = None
@@ -345,6 +800,17 @@ class FlowCheckRequest(BaseModel):
         default=None,
         description="Run inputs; when given, referenced flow inputs must be present",
     )
+    whole: bool = Field(
+        default=False,
+        description="Also YAML and schema errors (the editor shows those itself) and "
+        "a 'new_tasks' list counts as existing tasks",
+    )
+    new_tasks: list[str] = Field(default_factory=list, description="Task ids a draft brings along")
+    task_files: list[str] = Field(
+        default_factory=list,
+        description="Task files a draft brings along: checked themselves and against the steps",
+    )
+    agent_files: list[str] = Field(default_factory=list, description="Agent files a draft brings along")
 
 
 class FlowCheckResponse(BaseModel):
@@ -424,7 +890,7 @@ def validate_form_values(
             except (TypeError, ValueError):
                 raise ValueError(f"'{label}' must be a number.") from None
             result[field.name] = int(number) if number.is_integer() else number
-        elif field.type is FormFieldType.CHOICE:
+        elif field.type in (FormFieldType.CHOICE, FormFieldType.BUTTONS):
             if str(value) not in field.options:
                 raise ValueError(f"'{label}' must be one of: {', '.join(field.options)}.")
             result[field.name] = str(value)
@@ -433,6 +899,10 @@ def validate_form_values(
             if not items and field.required:
                 raise ValueError(f"'{label}' needs at least one item.")
             result[field.name] = items
+        elif isinstance(value, (list, tuple)):
+            # A list for a text field: one item per line, as a person types it
+            # (str() would give "['a', 'b']", which a template reads back as a list)
+            result[field.name] = "\n".join(str(item) for item in value)
         else:
             result[field.name] = value if isinstance(value, str) else str(value)
     return result

@@ -1,8 +1,6 @@
 # Visual Agent Forge
 
-**Put your Ollama models to work.** Turn local LLMs into reliable agents that read your mail, process spreadsheets, search documents, and draft responses — completely on your own machine.
-
-Organize work into repeatable, traceable flows. **Nothing sensitive happens without your explicit OK.**
+**Describe the work. Get a flow you can read, check and trust, running on your local models.** Visual Agent Forge (VAF) builds workflows from your description with a flow of its own, shows them as blocks, and runs them on [Ollama](https://ollama.com/) with agents, tools, scripts and your reviews, entirely on your own hardware.
 
 [![tests](https://github.com/apfelmaennchen/VisualAgentForge/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/apfelmaennchen/VisualAgentForge/actions/workflows/tests.yml)
 ![Local first](https://img.shields.io/badge/runs%20on-Ollama-black)
@@ -10,195 +8,141 @@ Organize work into repeatable, traceable flows. **Nothing sensitive happens with
 ![Files](https://img.shields.io/badge/config-Markdown%20%2B%20git-blue)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
-You've pulled great local models. Chatting in Open WebUI is nice, but repetitive work stays the same: client reports, tender proposals, processing invoices, or sifting through a busy inbox. 
-
-**Visual Agent Forge (VAF)** upgrades your local setup from simple chats to **agents, tasks, and structured flows** running locally on [Ollama](https://ollama.com/). It comes packed with 39 built-in tools, a local knowledge base, and an intuitive UI to build, run, and supervise your agents.
-
-VAF doesn't replace your chat UI: Open WebUI is fantastic for **chatting** with your models. VAF adds what comes next, **putting them to work** on repeatable, multi-step tasks.
-
-**Try it in two commands** (with [Ollama](https://ollama.com/) installed):
-
-```bash
-uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
-visual-agent-forge
-```
-
-**No [uv](https://docs.astral.sh/uv/) yet?** 
-Install it first, then open a new terminal:
-
-**macOS / Linux**
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-**Windows**
-```bash
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"  # Windows
-```
-
-The first start asks which models to use and pulls them; then open http://localhost:8000. No GPU? Pick an Ollama cloud model like `gemma4:31b-cloud`. Details in the [Quickstart](#quickstart).
-
-![An agent waits for approval before it sends an email](docs/img/chat-approval.png)
-*Human-in-the-loop: An agent drafts an email and waits for your approval. You see the recipient, subject, attachments, and body before deciding.*
+![Build a flow beside the block editor](docs/img/flow-builder.png)
+*Describe the work, and a flow builds the flow (an example run, the builder's answers scripted for the picture): `vaf_builder` drafts with the project's own agents and tools, the flow check found two errors, one correction fixed them. The blocks show the result, the design checklist sits beside it, and nothing is saved until you click Save.*
 
 ---
 
-## What you get
+## What is VAF?
 
-- **Your models, your rules.** Assign specific models per agent: a small, fast model for triage, a larger model for writing, or a vision model for document scans. Supports custom `num_ctx` settings and external hosts via `OLLAMA_HOST` (e.g., a dedicated GPU server).
-- **39 Production-ready tools.** Mail (IMAP/SMTP), CSV/Excel spreadsheets, PDFs, OCR, web search & scraping, REST APIs, OpenStreetMap, local knowledge search, and sub-agents. You control exactly which tools each agent can access.
-- **Human-in-the-loop safety.** Sending or deleting emails and API calls that change something (anything but GET) wait for your explicit approval by default; add any other tool per agent (`approval_required`). You see the exact arguments before anything runs.
-- **Git-friendly plain text.** Agents, tasks, skills, and flows are simple Markdown files with YAML frontmatter inside a per-project Git repository. Review diffs, track history, or roll back changes seamlessly.
-- **Structured processes over single chats.** Define deterministic steps with flows. Combine LLM reasoning with loops, conditions, sub-flows, and human review gates. Pause, step through, or restart runs at any step.
-- **Predictable execution.** Built-in tool budgets prevent endless looping. If an agent hits its budget, it synthesizes its current results and answers gracefully.
-- **Offline, privacy-first Knowledge Base.** Drop PDFs (with local OCR), Word documents, or Markdown files into `knowledge/`. Hybrid search (vectors + full-text) runs entirely locally without external downloads.
-- **Complete audit trail.** Every run records prompts, thinking process, tool calls, models used, token usage, and execution timing.
+VAF turns a description of your work into a **flow**: a readable sequence of steps where local models do what needs judgment, tools and scripts do the rest, and you review where it matters. It runs on [Ollama](https://ollama.com/), on your own hardware.
+
+- **Visual:** every flow is a column of blocks (*Ask an agent*, *Repeat with each*, *Ask a person*, *Run a script* …) with pills that show where each value comes from, or the same file as YAML. Both edit the same Markdown file.
+- **Forge:** VAF builds flows with a flow of its own. *Build a flow* hands `vaf_builder` the project's agents, tasks and tools, checks the draft (YAML, names, tool arguments, the fields of tool data, a review before every step that sends or deletes) and lets the builder correct what the check finds. You see every round, a checklist for the design, and you decide.
+- **Transparent:** agents, tasks, skills and flows are Markdown and YAML files in git; there are no hidden prompts. Every flow run leaves a run record: each step with what went in and came out, the agents' instructions, tool calls and approvals.
+
+---
+
+## ✨ Key features
+
+- 🧩 **Flows that combine:** agent steps for judgment, tool steps that need no model (zero tokens), Python scripts for arithmetic and reshaping, System One decision steps with probabilities (`choice`, `yes_no`, `score`), loops, conditions and sub-flows.
+- 🛠️ **A flow that builds flows:** describe a job (a few lines of example data help), and *Build a flow* drafts, checks and corrects it, writing a new task or a lean agent along when the project has none. In our tests with gemma4:12b, gemma4:26b, gemma4:31b and qwen3.8:27b the drafts passed the check after at most one correction; the check does not judge the design, so a checklist beside the result helps you do that.
+- 🛑 **Human in the loop:** review steps pause a flow for your decision; tools that send, delete or call outside services need your approval, and a flow that would run them unasked does not pass the check.
+- 🧾 **Run records:** every run writes a Markdown record of what happened into its work folder: the audit trail of local AI.
+- 🔄 **Triggers:** flows start on a schedule, for files dropped into a folder, for new mail (IMAP), from a webhook, or when the knowledge base is reindexed.
+- 💬 **Rufus:** a companion who remembers you, answers from your documents, starts your flows and points you to *Build a flow* when a job should become one.
+- 📚 **Local knowledge base:** hybrid search over your documents (`sqlite-vec` embeddings plus BM25 full-text search, optionally reranked), for Rufus and for flows.
+- 🔒 **Local and private:** Ollama and your own file system; your data stays on your machine unless you allow a cloud model or a tool that goes online.
+- 🚀 **Made for Ollama:** cache-friendly history, one context size for all agents (no reloads), and `vaf bench` to measure which model suits your hardware.
+
+---
+
+## 💡 How VAF compares
+
+| | **Open WebUI / chat apps** | **Flowise / Langflow / n8n / Dify** | **CrewAI / LangGraph** | **Visual Agent Forge** |
+| :--- | :--- | :--- | :--- | :--- |
+| **Made for** | Interactive chat | Visual graph automation | Writing agents in Python | **Workflows of local agents, tools and people** |
+| **Building a workflow** | – | Drag nodes, wire them (n8n Cloud: an AI builder) | Write code | **Describe it: a flow drafts, checks and corrects it, with a local model; blocks to adjust** |
+| **Your setup lives in** | The app's database | Graph JSON in the app | Python code | **Markdown and YAML in git** |
+| **What happened** | The chat | Execution logs | Your own logging | **A run record per run, every step open** |
+| **Human in the loop** | You read each answer | Limited | Interrupts in code | **Review steps and approval cards in the UI** |
+
+**An example: a dossier from your documents.** Ask "what do my sources say
+about X, and where do they disagree?" over a folder of papers, locally:
+
+- **Chat with documents** (Open WebUI, AnythingLLM, LM Studio, GPT4All):
+  the model sees the 5 to 20 passages most similar to the question
+  (retrieval, RAG). Fine for a fact; a synthesis misses whatever does not
+  sound like the question.
+- **NotebookLM-style apps** (Open Notebook): sources, notes and summaries
+  per source, then a chat over them.
+- **Research tools:** [PaperQA2](https://github.com/Future-House/paper-qa)
+  answers from scientific papers with citations (local models through
+  LiteLLM, with some setup); [GraphRAG](https://github.com/microsoft/graphrag)
+  answers questions about a whole collection, after the model has read every
+  passage to build its graph.
+- **Build the pipeline yourself:** n8n or Dify with an Ollama node and a
+  loop, or a Python script with LlamaIndex or LangChain (map-reduce
+  summaries).
+
+VAF ships that pipeline as the example flow *Synthesize documents*: every
+document is read in full, part by part (no passage left to a search), one
+agent writes the dossier from the summaries with the file name on every
+statement, and a last step checks it by code: numbers that are in no
+summary, sources it never cites. *Build a flow* drafted it from a request
+of a few lines with qwen3.8:27b; four papers take under four minutes with
+gemma4:26b. The run record shows each document's summary and what the
+dossier agent got.
+
+---
+
+## 🚀 What you can do with it
+
+- **Inbox triage:** an agent reads new mail and suggests where it goes as a table; you review, and the moves run after your OK.
+- **Payment reminders** (the flow in the picture above, built with *Build a flow*): a script finds what is overdue in a CSV, you check the list, an agent drafts one friendly reminder per customer.
+- **From notes to invoice:** type the items as you would say them, check the table, get a PDF rendered with Typst and a drafted email.
+- **A dossier from your documents:** every paper in a folder read in full, one dossier on your question with sources, contradictions and open questions, its numbers and citations checked by code.
+- **Reviewing documents:** an employment reference graded sentence by sentence, with a decision model sorting first and an agent only for the unsure ones.
+
+![Rufus beside his welcome panel](docs/img/rufus.png)
+*Rufus opens first: what he can do, where the project stands, and a click puts a question into the message field.*
 
 ![A flow waits for a person to review the research](docs/img/flow-review.png)
-*Flow runner view: An agent completes research, a review step pauses for human decision, and conditional routing determines the next step.*
+*A running flow: an agent drafted the research, a person reviews and decides, the flow carries on.*
 
 ---
 
-## Quickstart
+## 🛠️ Install
 
-### Prerequisites
-[Ollama](https://ollama.com/) and [uv](https://docs.astral.sh/uv/) (installs VAF and its own Python). uv in one line: `curl -LsSf https://astral.sh/uv/install.sh | sh` on macOS/Linux, `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"` on Windows.
+You need:
+- [Ollama](https://ollama.com/download) running on your machine
+- [uv](https://docs.astral.sh/uv/) (installs VAF together with its own Python)
 
-### 1. Install
+**macOS / Linux**
 
 ```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh        # uv, if you don't have it; then open a new terminal
 uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
-```
-
-### 2. First start
-
-```bash
 visual-agent-forge
 ```
 
-The first start asks which models to use. It lists what you already have in Ollama and suggests the defaults, and pulls what is missing:
+**Windows (PowerShell)**
 
-- `gemma4:12b`: chat, tool calling and images, small enough for a local GPU
-- `qwen3-embedding:4b`: the local knowledge base
-
-Cloud models (e.g. `gemma4:31b-cloud`, after `ollama signin`) work too, so you can try VAF without a GPU. Change the choice later with `vaf setup --models`.
-
-### 3. Your first run
-
-1. Open **http://localhost:8000** in your browser.
-2. Create a project with the **➕** next to the project selector. It comes with example agents, tasks, skills and flows.
-3. In the *Workbench*, pick the agent `rufus` and say hello: a chat agent that gets to know you, remembers what matters and looks up earlier conversations. `default_agent` works with all tools.
-4. Under *Flows*, run the **Weekend trip planner**: an agent checks route and weather of your destinations (OpenStreetMap, Open-Meteo, no API keys), a script ranks them, you pick one in a review step, and the weather decides whether the day plan is for indoors or outdoors.
-
-### Configuration Tips
-- **Custom Default Models:** The example agents use `model: default` or `default-vision`. To change these globally, set `VAF_DEFAULT_MODEL` and `VAF_DEFAULT_VISION_MODEL` in `~/VisualAgentForge/.env`.
-- **Per-Agent Models:** You can override the model for any individual agent in its Markdown header or directly via the UI inspector.
-- **Updating VAF:** Run `uv tool upgrade visual-agent-forge`.
-- **Runs on Windows, macOS and Linux:** the test suite runs on all three with every change.
-
-*For local development:*
-```bash
-git clone https://github.com/apfelmaennchen/VisualAgentForge.git
-cd VisualAgentForge && uv sync && uv run visual-agent-forge
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"   # uv, if you don't have it; then open a new terminal
+uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
+visual-agent-forge
 ```
 
----
+On first start, VAF checks Ollama, suggests the models (`gemma4:12b` for the agents, `qwen3-embedding:4b` for the knowledge base) and downloads what is missing. Then open **http://localhost:8000**.
 
-## Architecture & Building Blocks
+Update any time with `uv tool upgrade visual-agent-forge`.
 
-VAF separates agent behavior, tasks, and flow control into plain-text files:
+## 🧭 First steps
 
-```text
-agents/*.md   -> Who does the work (Model, prompt, tools, skills, options)
-tasks/*.md    -> What needs to be done (Prompt templates, input variables, JSON schemas)
-skills/*.md   -> Domain knowledge loaded on demand (e.g., spreadsheet analysis guide)
-flows/*.md    -> The process execution plan (Steps, conditions, human review gates)
-knowledge/    -> Your local document index
-```
+1. **Create a project:** click ➕ next to the project selector. VAF sets up a git repository with the core agents and the flow *Build a flow*; example packs (mail, invoices, references …) come on request.
+2. **Meet Rufus:** he opens first, remembers you, and answers from your documents.
+3. **Build a flow:** *Flows* › *Edit* › ➕ a new flow; the builder opens beside it. Describe the job, press *Build*, watch the rounds, check the design, take it into the blocks and save.
+4. **Run it:** *Run*, fill in the inputs, press ▶; review steps wait for you, the result and its run record follow.
+5. **Add documents:** *Knowledge*, upload PDFs or web pages, then ask Rufus about them or use them in a flow.
+6. **Measure your models:** `vaf bench gemma4:12b gemma4:26b` compares speed and correct tool use on your hardware.
 
-### Example: Agent Definition (`agents/mail_assistant.md`)
-```yaml
----
-name: mail_assistant
-model: gemma4:12b
-max_tool_turns: 10
-tools: [imap_read_emails, smtp_send_email, knowledge_search]
-skills: [offer_writing]
-options:
-  num_ctx: 32768
----
-You answer customer emails. Look up prices and terms in the local knowledge base.
-```
+The [getting started guide](docs/getting-started.md) walks through all of it, including mail, triggers and your own agents.
 
-### Example: Flow Definition (`flows/research_flow.md`)
-```yaml
----
-name: Research with review
-steps:
-  - id: draft
-    type: agent
-    agent_id: default_agent
-    task_id: websearch_task
-    inputs:
-      topic: "{{ inputs.topic }}"
-  - id: review
-    type: hitl
-    message: "Please review the research on **{{ inputs.topic }}**."
-    show: "{{ steps.draft }}"
-    form:
-      - name: decision
-        type: choice
-        options: [approve, rework]
-  - id: route
-    type: condition
-    condition: "steps.review.decision == 'approve'"
-    then:
-      - id: summary
-        type: agent
-        agent_id: default_agent
-        task_id: summarize_task
-        inputs:
-          research_data: "{{ steps.draft }}"
----
-```
+## 📖 Documentation
 
----
+The full guides are in [`docs/`](docs/README.md); Rufus knows them too and answers questions about VAF.
 
-## CLI & Automation (Cron Jobs)
+- [Getting started](docs/getting-started.md)
+- [Agents and delegation](docs/concepts/agents.md)
+- [Tasks and answer formats](docs/concepts/tasks.md)
+- [Skills](docs/concepts/skills.md)
+- [Flows: steps, decisions and triggers](docs/concepts/flows.md)
+- [Tools, safety rules and approvals](docs/concepts/tools.md)
+- [Knowledge base](docs/concepts/knowledge.md), and how well its search works
+- [The `vaf` command and benchmarking](docs/reference/cli.md)
+- [Settings](docs/reference/configuration.md)
 
-Run and monitor flows entirely headless using the `vaf` CLI:
+## 📜 License
 
-```bash
-vaf flow list                                      # List available flows
-vaf flow check weekly_report -i client=miller      # Validate flow logic without spending LLM tokens
-vaf flow run weekly_report -i client=miller        # Execute flow and output summary report
-vaf flow runs --status failed                      # Inspect failed runs
-vaf knowledge reindex --folder contracts           # Refresh vector index for a folder
-```
-
-### Example Cron Job (Linux/macOS; on Windows use the Task Scheduler)
-```cron
-# Run weekly report every Monday at 7:00 AM
-0 7 * * 1 vaf flow run weekly_report -i client=miller --session weekly-miller
-```
-
----
-
-## Documentation & Community
-
-Detailed guides are available in the [`docs/`](docs/README.md) directory:
-- [Getting Started](docs/getting-started.md)
-- [Agents](docs/concepts/agents.md) & [Tasks](docs/concepts/tasks.md)
-- [Flows & Routing](docs/concepts/flows.md)
-- [Tools & Approvals](docs/concepts/tools.md)
-- [CLI Reference](docs/reference/cli.md)
-- [Configuration](docs/reference/configuration.md)
-
-*Note: The documentation is also embedded inside VAF — agents can access it via the `vaf_help` skill to help you draft new flows!*
-
----
-
-## License
-
-Copyright (C) 2026 Stefan Förster.
-
-Distributed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. See [`LICENSE.txt`](LICENSE.txt) for details.
+Copyright (C) 2026 Stefan Förster. Distributed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**; see [`LICENSE.txt`](LICENSE.txt).

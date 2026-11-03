@@ -3,7 +3,9 @@ Visual Agent Forge - Knowledge Indexing
 =======================================
 Brings the index of the knowledge folder in line with its files: converts
 each new or changed file to Markdown (PDFs with pymupdf4llm, OCR for
-scanned ones; Word with markitdown; Markdown and text as they are),
+scanned ones; OpenDocument text, spreadsheets and presentations with
+odf_reader; Word, PowerPoint, Excel,
+CSV, HTML and e-books with markitdown; Markdown and text as they are),
 chunks it, embeds the chunks and writes them to the three index tables
 (chunks, full text, vectors). A KnowledgeIngestor lives for one indexing
 run and reports the embeddings' real token counts once at its end.
@@ -11,6 +13,7 @@ run and reports the embeddings' real token counts once at its end.
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -25,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge import embeddings, odt_reader, vector_index
+from visual_agent_forge.backend.services.knowledge import embeddings, language, markdown_cleanup, odf_reader, vector_index
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
@@ -34,6 +37,32 @@ from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.knowledge import SUPPORTED_SUFFIXES
 
 ProgressCallback = Callable[[int, int, "str | None"], None]
+
+# markitdown marks slides with an HTML comment before the title heading
+_SLIDE_MARK = re.compile(r"<!--\s*Slide number:\s*(\d+)\s*-->[ \t]*\n?(?:#[ \t]+([^\n]+))?")
+
+
+def _slide_headings(markdown: str) -> str:
+    """The slide number goes into the slide's heading ("# Roadmap (slide 3)",
+    "# Slide 4" without a title): the chunks then carry it in their heading
+    path, and no chunk holds just the marker."""
+    def heading(match: re.Match) -> str:
+        number, title = match.group(1), (match.group(2) or "").strip()
+        return f"# {title} (slide {number})" if title else f"# Slide {number}\n"
+    return _SLIDE_MARK.sub(heading, markdown)
+
+
+def chunking(target_tokens: int, hard_max_tokens: int, overlap_tokens: int) -> str:
+    """How a file is cleaned and cut, as recorded per file: "260/320,
+    overlap 80, cleanup 2". A file indexed with another one counts as
+    changed, so changing the chunk size or a cleanup rule needs no rebuild:
+    the next index update takes these files again."""
+    return f"{target_tokens}/{hard_max_tokens}, overlap {overlap_tokens}, cleanup {markdown_cleanup.VERSION}"
+
+
+def current_chunking() -> str:
+    return chunking(settings.DEFAULT_CHUNK_TOKENS, settings.DEFAULT_CHUNK_MAX_TOKENS,
+                    settings.DEFAULT_CHUNK_OVERLAP_TOKENS)
 
 
 @dataclass
@@ -54,7 +83,7 @@ def delete_chunks(db: Session, rel_path: str) -> int:
     params = [{"id": cid} for cid in ids]
     conn = db.connection()
     conn.execute(text("DELETE FROM vec_chunks WHERE chunk_id = :id"), params)
-    conn.execute(text("DELETE FROM chunks_fts WHERE rowid = :id"), params)
+    conn.execute(text("DELETE FROM chunks_tri WHERE rowid = :id"), params)
     return len(ids)
 
 
@@ -69,9 +98,15 @@ class KnowledgeIngestor:
         self,
         db_session: Session,
         embedding_model: str = settings.DEFAULT_EMBEDDINGS_MODEL,
-        target_tokens: int = settings.DEFAULT_CHUNK_TOKENS,
-        hard_max_tokens: int = settings.DEFAULT_CHUNK_MAX_TOKENS,
+        target_tokens: int | None = None,
+        hard_max_tokens: int | None = None,
+        overlap_tokens: int | None = None,
     ):
+        # The settings as they are now (not when this module was imported):
+        # what is recorded per file must match current_chunking()
+        target_tokens = settings.DEFAULT_CHUNK_TOKENS if target_tokens is None else target_tokens
+        hard_max_tokens = settings.DEFAULT_CHUNK_MAX_TOKENS if hard_max_tokens is None else hard_max_tokens
+        overlap_tokens = settings.DEFAULT_CHUNK_OVERLAP_TOKENS if overlap_tokens is None else overlap_tokens
         self.db = db_session
         self.embedding_model = embedding_model
         self.markitdown = MarkItDown()
@@ -83,7 +118,9 @@ class KnowledgeIngestor:
         self.chunker = MarkdownChunker(
             target_tokens=target_tokens,
             hard_max_tokens=hard_max_tokens,
+            overlap_tokens=overlap_tokens,
         )
+        self.chunking = chunking(target_tokens, hard_max_tokens, overlap_tokens)
 
     # --- directory -----------------------------------------------------------
 
@@ -124,7 +161,7 @@ class KnowledgeIngestor:
                 progress(done, len(files), rel_path)
             stat = file_path.stat()
             record = records.get(rel_path)
-            if (not force and record is not None and record.error is None
+            if (not force and record is not None and record.error is None and record.chunking == self.chunking
                     and record.size == stat.st_size and record.mtime == stat.st_mtime):
                 result.skipped += 1
                 continue
@@ -178,18 +215,28 @@ class KnowledgeIngestor:
         if suffix == ".pdf":
             with pymupdf.open(file_path) as doc:
                 try:
-                    text_content = pymupdf_rag.to_markdown(doc, show_progress=False, ignore_images=True)
+                    # Page by page: running headers and footers are found at the page edges
+                    pages = [page["text"] for page in pymupdf_rag.to_markdown(
+                        doc, show_progress=False, ignore_images=True, page_chunks=True)]
                 except Exception as err:  # a PDF it cannot lay out still has text
                     logger.warning(f"Knowledge: {file_path.name}: no Markdown ({err}), indexing its plain text.")
-                    text_content = "\n\n".join(page.get_text() for page in doc)
-            if not text_content.strip():
-                text_content = ocr_service.extract_text_from_pdf(file_path)
-            return text_content
-        if suffix in (".md", ".txt"):
+                    pages = [page.get_text() for page in doc]
+            if not "".join(pages).strip():
+                return ocr_service.extract_text_from_pdf(file_path)
+            return markdown_cleanup.clean_pdf(pages)
+        if suffix == ".txt":
             return file_path.read_text(encoding="utf-8", errors="replace")
-        if suffix == ".odt":
-            return odt_reader.to_markdown(file_path)
-        return self.markitdown.convert(str(file_path)).text_content or ""
+        if suffix == ".md":
+            return markdown_cleanup.clean(file_path.read_text(encoding="utf-8", errors="replace"))
+        if suffix in (".odt", ".ods", ".odp"):
+            return markdown_cleanup.clean(odf_reader.to_markdown(file_path))
+        # Spreadsheets: one heading per sheet, each a Markdown table (the
+        # chunker repeats its header row in every piece); slides: title as
+        # heading, then text and speaker notes
+        text_content = self.markitdown.convert(str(file_path)).text_content or ""
+        if suffix == ".pptx":
+            text_content = _slide_headings(text_content)
+        return markdown_cleanup.clean(text_content)
 
     def _ingest_file(self, file_path: Path, rel_path: str, size: int, mtime: float) -> str | None:
         """Indexes one file and records the attempt; returns the error."""
@@ -228,11 +275,8 @@ class KnowledgeIngestor:
                 self.db.flush()  # assigns new_chunk.id
 
                 conn.execute(
-                    text(
-                        "INSERT INTO chunks_fts (rowid, content, file_path, header_path) "
-                        "VALUES (:id, :content, :file_path, :header_path)"
-                    ),
-                    {"id": new_chunk.id, "content": content, "file_path": rel_path, "header_path": header_path},
+                    text("INSERT INTO chunks_tri (rowid, content, file_path) VALUES (:id, :content, :file_path)"),
+                    {"id": new_chunk.id, "content": content, "file_path": rel_path},
                 )
 
                 # Vector index (file_path as auxiliary column for pre-filtering)
@@ -245,7 +289,7 @@ class KnowledgeIngestor:
                     {"chunk_id": new_chunk.id, "embedding": embedding_bytes, "file_path": rel_path},
                 )
             chunk_count = len(chunks)
-            self._record(rel_path, size, mtime, chunk_count, None)
+            self._record(rel_path, size, mtime, chunk_count, None, language.detect(markdown_content))
             self.db.commit()
             return None
 
@@ -260,9 +304,13 @@ class KnowledgeIngestor:
                 self.db.rollback()
             return str(e) or type(e).__name__
 
-    def _record(self, rel_path: str, size: int, mtime: float, chunks: int, error: str | None) -> None:
+    def _record(
+        self, rel_path: str, size: int, mtime: float, chunks: int, error: str | None, lang: str | None = None
+    ) -> None:
         record = self.db.get(KnowledgeFile, rel_path) or KnowledgeFile(file_path=rel_path)
         record.size, record.mtime, record.chunks, record.error = size, mtime, chunks, error
+        record.language = lang
+        record.chunking = self.chunking
         record.indexed_at = datetime.now(timezone.utc)
         self.db.add(record)
 

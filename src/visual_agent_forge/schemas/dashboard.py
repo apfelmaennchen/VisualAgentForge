@@ -12,11 +12,12 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from visual_agent_forge.schemas.triggers import ScheduledFire
 
 # Flow runs and chat jobs use different words for the same states; the
 # dashboard shows one set: running, paused, awaiting_input, completed,
 # failed, cancelled.
-ActivityStatus = Literal["running", "paused", "awaiting_input", "completed", "failed", "cancelled"]
+ActivityStatus = Literal["queued", "running", "paused", "awaiting_input", "completed", "failed", "cancelled"]
 
 JOB_STATUS_MAP: dict[str, ActivityStatus] = {
     "started": "running",
@@ -74,6 +75,7 @@ class UsageRow(BaseModel):
 
 class DashboardCounts(BaseModel):
     running: int = 0
+    queued: int = Field(default=0, description="Chat jobs waiting for a free place (VAF_MAX_PARALLEL_JOBS)")
     waiting: int = 0
     failed: int = 0
     completed: int = 0
@@ -85,6 +87,9 @@ class DashboardResponse(BaseModel):
     waiting: list[WaitingItem] = Field(default_factory=list)
     activity: list[ActivityItem] = Field(default_factory=list, description="Newest first")
     usage: list[UsageRow] = Field(default_factory=list, description="Most turns first")
+    scheduled: list[ScheduledFire] = Field(
+        default_factory=list, description="Next fires of switched-on flow triggers, soonest first"
+    )
 
 
 # ---------------------------------------------------------------------------

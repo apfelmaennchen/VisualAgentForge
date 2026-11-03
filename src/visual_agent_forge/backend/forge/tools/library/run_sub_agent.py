@@ -1,7 +1,7 @@
 """
 Visual Agent Forge - Sub-Agent Tool
 ===================================
-Runs another agent (e.g. image_analyzer) for one self-contained task and
+Runs another agent (e.g. vaf_image_analyzer) for one self-contained task and
 returns its answer. The sub-agent starts with a fresh context, so the
 calling agent decides what it hands over and keeps its own context small.
 
@@ -14,8 +14,14 @@ calling agent decides what it hands over and keeps its own context small.
   folder, image types, size limit) or base64 data. Models often only name
   the image in the prompt ("describe scan.png"), so image file names found
   in the prompt are attached as well: a sub-agent without tools (e.g.
-  image_analyzer) could not open them otherwise.
+  vaf_image_analyzer) could not open them otherwise.
 - Nesting is limited to MAX_DEPTH levels.
+- The answer ends with the knowledge the sub-agent read (files, chunks,
+  sections; schemas/knowledge_sources.py): the caller can cite it, and
+  the chat shows it as source chips under the caller's answer.
+- No delegation without a skill: only agents that one of the caller's
+  skills names (frontmatter `agents:`) can be run. The skill says when and
+  how; the error names the agents the caller's skills cover.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -31,6 +37,8 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from visual_agent_forge.backend.core import skill_loader
+from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.backend.forge.tools.path_resolver import (
@@ -41,7 +49,9 @@ from visual_agent_forge.backend.forge.tools.path_resolver import (
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.db_services import get_ui_session_history
 from visual_agent_forge.backend.services.job_service import run_agent_worker
+from visual_agent_forge.schemas.knowledge_sources import find_sources, format_sources
 
 MAX_DEPTH = 2
 MAX_IMAGES = 10
@@ -121,10 +131,13 @@ def images_in_prompt(project: ProjectContext, session_id: str, prompt: str) -> l
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="run_sub_agent",
+    in_flows=False,
+    flow_note="Use an agent step: it runs the agent with its own task and shows it in the run.",
     description=(
-        "Runs a specialised agent (e.g. image_analyzer) on one self-contained task and "
-        "returns its answer. The sub-agent does not see your conversation: put everything "
-        "it needs into the prompt, and pass images as file names."
+        "Runs a specialised agent on one self-contained task and returns its answer; only "
+        "agents one of your skills names (load that skill first: it says when and how). The "
+        "sub-agent does not see your conversation: put everything it needs into the prompt, "
+        "and pass images as file names."
     ),
 )
 async def run_sub_agent(
@@ -141,8 +154,8 @@ async def run_sub_agent(
     ],
     agent: Annotated[
         str,
-        Field(default="default_agent", description="Agent to run, e.g. 'image_analyzer'"),
-    ] = "default_agent",
+        Field(description="Agent to run, as a skill of yours names it, e.g. 'vaf_image_analyzer'"),
+    ],
     images: Annotated[
         list[str] | None,
         Field(
@@ -151,9 +164,22 @@ async def run_sub_agent(
         ),
     ] = None,
     _approve: Any = None,
+    _allowed_skills: list[str] | None = None,
 ) -> str:
     if not str(prompt or "").strip():
         raise ValueError("The sub-agent needs a prompt.")
+    covered = skill_loader.declared_agents(Path(_project.skills_dir), _allowed_skills)
+    if agent not in covered:
+        if not covered:
+            raise PermissionError(
+                "None of your skills hands work to a sub-agent, so you cannot delegate: do the task "
+                "yourself. (A skill names the agents it delegates to in its frontmatter: agents: [...].)"
+            )
+        listed = ", ".join(f"{name} (skill {skill})" for name, skill in sorted(covered.items()))
+        raise PermissionError(
+            f"No skill of yours covers the agent '{agent}'. Your skills cover: {listed}. "
+            "Load that skill first and follow it."
+        )
     if sub_agent_depth(_session_id) >= MAX_DEPTH:
         raise RuntimeError(
             f"Sub-agents can be nested at most {MAX_DEPTH} levels deep; answer this task yourself."
@@ -168,16 +194,27 @@ async def run_sub_agent(
     job_ctx = resolve_job(
         project=_project,
         session_id=sub_session_id,
-        agent_id=agent or "default_agent",
+        agent_id=agent,
         prompt=prompt,
         images=resolved_images or None,
         isolated=True,
     )
     # Approvals of the sub-agent are asked in the calling job (visible to the user)
     job_ctx.approve = _approve
+    job_ctx.nested = True
     logger.info(f"Running sub-agent '{job_ctx.agent_id}' (job {job_ctx.job_id}, session {sub_session_id})")
 
     result = await run_agent_worker(job_ctx)
-    if isinstance(result, (dict, list)):
-        return json.dumps(result, ensure_ascii=False)
-    return str(result or "")
+    answer = json.dumps(result, ensure_ascii=False) if isinstance(result, (dict, list)) else str(result or "")
+    sources = sub_agent_sources(_project, sub_session_id)
+    return f"{answer}\n\n{format_sources(sources)}" if sources else answer
+
+
+def sub_agent_sources(project: ProjectContext, sub_session_id: str) -> list:
+    """The knowledge the sub-agent's turn read, from its saved steps."""
+    db = get_session_by_path(project.db_path)
+    try:
+        history = get_ui_session_history(db, session_id=sub_session_id, max_turns=1)
+    finally:
+        db.close()
+    return find_sources([step for message in history for step in message.get("steps") or []])

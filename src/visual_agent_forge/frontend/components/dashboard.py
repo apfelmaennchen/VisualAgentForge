@@ -28,6 +28,7 @@ from visual_agent_forge.schemas.dashboard import (
     SystemInfo,
     WaitingItem,
 )
+from visual_agent_forge.frontend.components.session_manager import SessionManagerUI
 from visual_agent_forge.setup_check import format_size
 
 OpenTarget = dict[str, Any]
@@ -64,7 +65,7 @@ def ago(moment: datetime | None, now: datetime | None = None) -> str:
 def duration(item: ActivityItem, now: datetime | None = None) -> str:
     """Run time so far (running) or until the end: '45s', '3m 05s', '2h 10m'.
     Empty for runs that wait (paused, review step): they have no end yet."""
-    if item.status in ("paused", "awaiting_input"):
+    if item.status in ("paused", "awaiting_input", "queued"):
         return ""
     end = item.finished_at or now or datetime.now(timezone.utc)
     seconds = max(0, int((end - item.started_at).total_seconds()))
@@ -149,8 +150,12 @@ class DashboardUI:
         self._last_json: str | None = None
         self._loading = False
 
-        # "activity" (runs, chats, waiting items) or "log" (the VAF log file)
+        # "activity" (runs, chats, waiting items), "sessions" (the session
+        # manager) or "log" (the VAF log file)
         self.view = "activity"
+        self.sessions = SessionManagerUI(api_client, on_open)
+        self.session_controls: ui.row | None = None
+        self.session_body: ui.column | None = None
         self.log_level = "INFO"
         self.log_filter = ""
         self.log_limit = 300
@@ -166,6 +171,8 @@ class DashboardUI:
         self.tiles_box: ui.row | None = None
         self.waiting_box: ui.column | None = None
         self.activity_box: ui.column | None = None
+        self.scheduled_card: ui.card | None = None
+        self.scheduled_box: ui.column | None = None
         self.usage_box: ui.column | None = None
         self.system_box: ui.column | None = None
         self.project_box: ui.column | None = None
@@ -180,10 +187,12 @@ class DashboardUI:
                 "w-full items-center gap-2 bg-slate-100 p-2 rounded-lg border border-slate-200 "
                 "shadow-xs no-wrap flex-none"
             ):
-                ui.toggle({"activity": "Activity", "log": "Log"}, value=self.view,
+                ui.toggle({"activity": "Activity", "sessions": "Sessions", "log": "Log"}, value=self.view,
                           on_change=lambda e: self._set_view(e.value)).props(
                     "dense no-caps toggle-color=primary"
-                ).classes("flex-none").tooltip("Activity: runs, chats and what waits. Log: the VAF log file.")
+                ).classes("flex-none").tooltip(
+                    "Activity: runs, chats and what waits. Sessions: archive or delete them. Log: the VAF log file."
+                )
                 # Filters of the run list, in the top bar like the chat's and
                 # the flow view's selectors
                 select_props = "dense options-dense outlined bg-white"
@@ -219,6 +228,9 @@ class DashboardUI:
                         "Reload every few seconds and keep the newest entries in view"
                     )
                 self.log_controls.set_visibility(False)
+                with ui.row().classes("flex-1 items-center gap-2 no-wrap") as self.session_controls:
+                    self.sessions.render_controls()
+                self.session_controls.set_visibility(False)
                 with ui.button(icon="refresh", on_click=self._reload_all).props(
                     "flat round dense color=grey-7"
                 ):
@@ -235,9 +247,20 @@ class DashboardUI:
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("WAITING FOR YOU").classes("text-xs font-bold text-slate-600")
                     self.waiting_box = ui.column().classes("w-full gap-1")
+                with ui.card().classes("w-full p-3 gap-2 shadow-xs") as self.scheduled_card:
+                    ui.label("SCHEDULED").classes("text-xs font-bold text-slate-600")
+                    self.scheduled_box = ui.column().classes("w-full gap-0")
+                self.scheduled_card.set_visibility(False)
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("RUNS AND CHATS").classes("text-xs font-bold text-slate-600")
                     self.activity_box = ui.column().classes("w-full gap-0")
+
+            with ui.column().classes(
+                "w-full flex-1 overflow-y-auto p-3 bg-slate-50 border border-slate-200 rounded-lg "
+                "gap-2 items-stretch no-wrap"
+            ) as self.session_body:
+                self.sessions.render_body()
+            self.session_body.set_visibility(False)
 
             with ui.column().classes(
                 "w-full flex-1 overflow-y-auto p-3 bg-slate-900 border border-slate-700 rounded-lg "
@@ -276,22 +299,29 @@ class DashboardUI:
         if self.view == "log":
             await self.refresh_log(force=True)
             return
+        if self.view == "sessions":
+            await self.sessions.refresh()
+            return
         await self.refresh(force=True)
         await self.refresh_system()
 
     # --- log view ----------------------------------------------------------
 
     async def _set_view(self, view: str | None) -> None:
-        if view not in ("activity", "log") or view == self.view:
+        if view not in ("activity", "sessions", "log") or view == self.view:
             return
         self.view = view
-        logging = view == "log"
-        for element, visible in ((self.activity_controls, not logging), (self.activity_body, not logging),
-                                 (self.log_controls, logging), (self.log_body, logging)):
+        for element, visible in (
+            (self.activity_controls, view == "activity"), (self.activity_body, view == "activity"),
+            (self.session_controls, view == "sessions"), (self.session_body, view == "sessions"),
+            (self.log_controls, view == "log"), (self.log_body, view == "log"),
+        ):
             if element:
                 element.set_visibility(visible)
-        if logging:
+        if view == "log":
             await self.refresh_log(force=True)
+        elif view == "sessions":
+            await self.sessions.refresh()
 
     async def _log_option(self, name: str, value: Any) -> None:
         setattr(self, name, value)
@@ -371,7 +401,7 @@ class DashboardUI:
         as_json = data.model_dump_json()
         # Rebuild only on changes: a rebuild every few seconds would flicker
         # and close open tooltips. Running rows still need their clock.
-        if not force and as_json == self._last_json and not data.counts.running:
+        if not force and as_json == self._last_json and not data.counts.running and not data.counts.queued:
             return
         self._last_json = as_json
         self.data = data
@@ -444,6 +474,7 @@ class DashboardUI:
     def _render_all(self) -> None:
         self._render_tiles()
         self._render_waiting()
+        self._render_scheduled()
         self._render_activity()
         self._render_usage()
 
@@ -469,7 +500,8 @@ class DashboardUI:
         counts = self.data.counts
         self.tiles_box.clear()
         with self.tiles_box:
-            self._tile("running", counts.running, "play_circle", "primary", "running")
+            running_label = f"running · {counts.queued} queued" if counts.queued else "running"
+            self._tile(running_label, counts.running, "play_circle", "primary", "running")
             self._tile("waiting for you", counts.waiting, "front_hand", "warning", "awaiting_input")
             self._tile("failed", counts.failed,
                        "error", "negative", "failed")
@@ -499,6 +531,24 @@ class DashboardUI:
                     ui.button("Open", icon="open_in_new",
                               on_click=lambda i=item: self._open(open_target(i))).props(
                         "dense no-caps color=warning"
+                    )
+
+    def _render_scheduled(self) -> None:
+        """The next fires of switched-on flow triggers."""
+        if not self.scheduled_box or not self.scheduled_card or not self.data:
+            return
+        self.scheduled_card.set_visibility(bool(self.data.scheduled))
+        self.scheduled_box.clear()
+        with self.scheduled_box:
+            for fire in self.data.scheduled:
+                with ui.row().classes(
+                    "w-full items-center gap-2 no-wrap px-1 py-1 border-b border-slate-100 "
+                    "hover:bg-slate-50 cursor-pointer"
+                ).on("click", lambda f=fire: self._open({"view": "flows", "flow_id": f.flow_id})):
+                    ui.icon("schedule", color="grey-7").classes("text-base")
+                    ui.label(f"{fire.flow_id} · {fire.trigger_id}").classes("text-sm text-slate-800 truncate flex-1")
+                    ui.label(f"{fire.next_fire.astimezone():%a %d.%m. %H:%M}").classes(
+                        "text-xs text-slate-500 whitespace-nowrap"
                     )
 
     def _render_activity(self) -> None:

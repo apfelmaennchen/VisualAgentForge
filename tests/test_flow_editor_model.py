@@ -48,7 +48,7 @@ def test_paths():
 
 def test_validation_maps_errors_to_nested_steps():
     doc = FrontmatterDocument(FLOW)
-    report = validate_flow(doc, "demo", agents=["default_agent"], tasks=["websearch_task"])
+    report = validate_flow(doc, "demo", agents=["vaf_default"], tasks=["websearch_task"])
     assert report.header == []
     assert report.steps[(1, 0)] == ["agent_id: no agent 'ghost' in agents/"]
     broken = report.steps[(1, 1)]
@@ -75,9 +75,10 @@ def test_new_step_ids_are_unique():
     assert ids[-2:] == ["script_step_1", "script_step_2"]
 
 
-def test_new_flow_template_is_valid():
+def test_new_flow_template_is_valid_and_empty():
     doc = FrontmatterDocument(new_flow_text("My Flow"))
     assert validate_flow(doc, "my_flow").count == 0
+    assert doc.get(["steps"]) == []  # no example step naming a task the project may lack
 
 
 def test_new_script_step_uses_first_inline_function():

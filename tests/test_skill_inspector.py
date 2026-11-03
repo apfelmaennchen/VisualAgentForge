@@ -58,7 +58,9 @@ def test_builder_template_uses_existing_skills_and_tools():
     from visual_agent_forge.frontend.components.builder import BUILDER
 
     assert BUILDER == "vaf_builder"
-    doc = FrontmatterDocument((settings.TEMPLATES_DIR / "agents" / f"{BUILDER}.md").read_text(encoding="utf-8"))
+    from visual_agent_forge.backend.core.agent_loader import BUILTIN_AGENTS_DIR
+
+    doc = FrontmatterDocument((BUILTIN_AGENTS_DIR / f"{BUILDER}.md").read_text(encoding="utf-8"))
     assert doc.get(["model"]) == "default" and doc.get(["preload_skills"]) is True
     assert {"agent_authoring", "task_authoring", "skill_authoring"} <= set(doc.get(["skills"]))
     tools = get_all_tools_map()
@@ -155,7 +157,7 @@ def test_shipped_agents_and_skills_name_only_existing_tools():
     from visual_agent_forge.config import settings
 
     tools = set(get_all_tools_map())
-    files = [*(settings.TEMPLATES_DIR / "agents").glob("*.md"), *(settings.TEMPLATES_DIR / "skills").rglob("SKILL.md"),
+    files = [*(settings.TEMPLATES_DIR / "agents").rglob("*.md"), *(settings.TEMPLATES_DIR / "skills").rglob("SKILL.md"),
              *BUILTIN_SKILLS_DIR.rglob("SKILL.md")]
     for path in files:
         frontmatter = yaml.safe_load(path.read_text(encoding="utf-8").split("---")[1]) or {}
@@ -167,9 +169,9 @@ def test_mode_bar_chat_agent_follows_the_mode():
     from visual_agent_forge.frontend.components.builder import BUILDER, ModeBar
 
     tasks = ModeBar(None)
-    assert (tasks.mode, tasks.chat_agent) == ("run", "default_agent")
+    assert (tasks.mode, tasks.chat_agent) == ("run", "vaf_default")
     tasks.mode = "edit"
-    assert tasks.chat_agent == BUILDER and tasks.state() == {"mode": "edit", "agent": "default_agent", "builder": BUILDER}
+    assert tasks.chat_agent == BUILDER and tasks.state() == {"mode": "edit", "agent": "vaf_default", "builder": BUILDER}
 
     skills = ModeBar(None, default_mode="edit", state={"builder": "my_builder"})
     assert skills.editing and skills.chat_agent == "my_builder"
@@ -191,6 +193,9 @@ def test_include_box_sends_the_file_once_and_only_when_shown():
             self.value = value
 
     class Files:
+        async def definition_paths(self, kind):
+            return {}, None  # nothing in sub-folders: name.md
+
         async def download_as_text(self, kind, filename):
             return (f"saved {kind}/{filename}", None) if filename == "mail.md" else (None, "404")
 
@@ -212,3 +217,54 @@ def test_include_box_sends_the_file_once_and_only_when_shown():
     # The inspector's text (unsaved edits) wins over the saved file
     assert asyncio.run(definition_text(Api(), "tasks", "mail", lambda n: "edited")) == "edited"
     assert asyncio.run(definition_text(Api(), "tasks", "other", None)) is None
+
+
+FLOW = """---
+name: Weekly report
+inputs:
+  - name: topic
+steps:
+  - id: total
+    type: script
+    script: total
+    execution_mode: python
+    inputs:
+      items: "{{ inputs.topic }}"
+---
+# Weekly report
+
+```python
+def total(items):
+    return len(items)
+```
+"""
+TASK = "---\nname: Report text\ninput_variables: [data]\noutput_format: text\n---\nWrite about {{ data }}.\n"
+
+
+def test_flow_files_and_several_files_in_one_answer():
+    from visual_agent_forge.frontend.components.definition_text import extract_definitions, take_over_label
+
+    # A flow has steps (it also has a description, which would make it a skill)
+    assert extract_definitions(f"````markdown\n{FLOW}````") == [("flow", FLOW)]
+    # The flow's own python block stays inside; the task after it is a file of its own
+    answer = f"The flow:\n\n````markdown\n{FLOW}````\n\nAnd the task:\n\n````markdown\n{TASK}````\nDone."
+    assert extract_definitions(answer) == [("flow", FLOW), ("task", TASK)]
+    # Three backticks around both: each file ends at its own closing fence
+    answer = f"```markdown\n{TASK}```\ntext\n```markdown\n{TASK.replace('Report text', 'Other')}```\n"
+    assert [kind for kind, _ in extract_definitions(answer)] == ["task", "task"]
+    assert "Other" not in extract_definitions(answer)[0][1]
+    assert take_over_label("flow", "Weekly report")[0] == "Flow editor"
+    assert take_over_label("task", "Report text", several=True)[0] == "Task inspector: Report text"
+
+
+def test_a_task_whose_yaml_does_not_load_is_still_offered():
+    """A model's 'description: Sorts mail: todo or later' breaks the YAML;
+    the file is still a task of its name, so it can be taken over and its
+    mistake shown, and the flow check gets it along."""
+    from visual_agent_forge.frontend.components.definition_text import extract_definitions, name_of
+
+    answer = ("The flow:\n\n```\n---\nname: f\nsteps: []\n---\n```\n\n```\n---\nname: classify_mail\n"
+              "description: Sorts a mail: todo or later\ninput_variables:\n  - text\n---\nSort {{ text }}\n```\n")
+    found = extract_definitions(answer)
+    assert [kind for kind, _ in found] == ["flow", "task"]
+    assert name_of(found[1][1]) == "classify_mail" and "Sort {{ text }}" in found[1][1]

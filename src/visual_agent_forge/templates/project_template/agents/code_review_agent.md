@@ -9,7 +9,7 @@ skills:
   - "*"
 options:
   num_gpu: 99
-  num_ctx: 64535
+  num_ctx: default
   draft_num_predict: 4
   temperature: 0.4
 ---

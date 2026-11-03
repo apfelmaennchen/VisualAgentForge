@@ -19,8 +19,14 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
+    DECISION_FIELDS,
+    DECISION_TYPES,
     FIELD_HINTS,
     FORM_FIELD_TYPES,
+    HITL_FIELD_TYPES,
+    criteria_text,
+    new_question,
+    parse_criteria,
     child_path,
     nested_lists,
     step_number,
@@ -45,7 +51,14 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     undeclared_input_refs,
     validate_flow,
 )
-from visual_agent_forge.frontend.components.definition_files import add_button, create_definition
+from visual_agent_forge.frontend.components.definition_files import (
+    add_button,
+    create_definition,
+    definition_path,
+    grouped_options,
+)
+from visual_agent_forge.frontend.components.flow_ui import trigger_cards
+from visual_agent_forge.frontend.components.flow_ui.trigger_editor_model import is_trigger_problem
 from visual_agent_forge.frontend.components.flow_ui.step_card import (
     TYPE_ICON,
     edit_pencil,
@@ -72,9 +85,16 @@ class FlowEditor:
         self.doc = FrontmatterDocument()
         self.dirty = False
         self.agents: list[str] = []
-        self.tasks: list[str] = []
+        self.tasks: list[str] = []  # task ids (the file name; files may sit in sub-folders)
+        self.task_labels: dict[str, str] = {}  # id -> 'folder › id' for the selectors
         # Other flows of the project (for flow steps): id -> declared input names
         self.flows: dict[str, list[str]] = {}
+        # tool name -> ToolInfo (summary, parameters, approval)
+        self.tools: dict[str, Any] = {}
+        # Sub-folders of knowledge/ (for knowledge triggers)
+        self.knowledge_folders: list[str] = []
+        # trigger index -> (preview label, problems label, trigger id), see trigger_cards
+        self._trigger_headers: dict[int, tuple[Any, Any, str]] = {}
         # task_id -> (input_variables, output_schema fields)
         self._task_info: dict[str, tuple[list[str], list[str]]] = {}
         # Consistency check by the backend (debounced after every change)
@@ -86,6 +106,11 @@ class FlowEditor:
         self._pending_source: str | None = None
         self._source_error: str | None = None
         self._open: dict[str, bool] = {}  # step id -> card expanded
+        # Fields of the current cards by document path, and the one to focus
+        # after the next rebuild: a rename rebuilds all cards, which would
+        # otherwise drop the cursor the user just moved with TAB or ENTER
+        self._fields: dict[tuple, ui.input] = {}
+        self._refocus: tuple | None = None
 
         self.cards_box: ui.column | None = None
         self.dirty_badge: ui.label | None = None
@@ -121,17 +146,29 @@ class FlowEditor:
     async def _fetch_options(self) -> None:
         agents, _ = await self.api_client.agents.fetch_available()
         self.agents = [a.removesuffix(".md") for a in agents or []]
-        tasks, _ = await self.api_client.files.list_files("tasks")
-        self.tasks = [t.removesuffix(".md") for t in tasks or []]
+        # A task's id is its file name, also in a sub-folder: 'arbeitszeugnis/x.md' is task 'x'
+        paths, _ = await self.api_client.files.definition_paths("tasks")
+        if not paths:
+            files, _ = await self.api_client.files.list_files("tasks")
+            paths = {t.removesuffix(".md").rsplit("/", 1)[-1]: t for t in files or []}
+        self.task_labels = grouped_options({task: task for task in paths}, paths)
+        self.tasks = list(self.task_labels)
+        tools, _ = await self.api_client.tools.fetch_infos()
+        self.tools = {t.name: t for t in tools or []}
         flows, _ = await self.api_client.flows.list()
         self.flows = {
             f.id: [field.name for field in f.config.inputs] for f in flows or [] if f.id != self.flow.id
         }
+        status, _ = await self.api_client.knowledge.status()
+        self.knowledge_folders = list(status.folders) if status else []
 
     async def reload_options(self) -> None:
         """Agents or tasks were created/deleted: refresh the selectors."""
         before = (self.agents, self.tasks, self.flows)
         await self._fetch_options()
+        # Replaced while the options loaded (another flow opened): nothing to draw
+        if self.cards_box is not None and self.cards_box.is_deleted:
+            return
         if (self.agents, self.tasks, self.flows) != before:
             self._rebuild_cards()
 
@@ -153,7 +190,8 @@ class FlowEditor:
     async def _task_details(self, task_id: str) -> tuple[list[str], list[str]] | None:
         """input_variables and output fields of a task (cached)."""
         if task_id not in self._task_info:
-            text, err = await self.api_client.files.download_as_text("tasks", f"{task_id}.md")
+            text, err = await self.api_client.files.download_as_text(
+                "tasks", await definition_path(self.api_client, "tasks", task_id))
             if err:
                 return None
             self._task_info[task_id] = (task_variables(text or ""), task_output_fields(text or ""))
@@ -206,6 +244,16 @@ class FlowEditor:
                 "Revert", icon="undo", on_click=self.revert
             ).props("flat dense no-caps color=grey-8").classes("text-xs flex-none")
 
+        self._render_body()
+
+        ui.timer(0.4, self._apply_pending_source)
+        ui.timer(0.8, self._run_server_check)
+        self._check_pending = True
+        self._rebuild_cards()
+        self._update_toolbar()
+
+    def _render_body(self) -> None:
+        """The area the cards are rendered into (the block editor adds its library)."""
         with ui.column().classes(
             "w-full h-[calc(100vh-190px)] gap-0 flex-col no-wrap border border-slate-200 "
             "rounded-lg bg-slate-50 overflow-hidden"
@@ -218,23 +266,21 @@ class FlowEditor:
                 # The full file is edited in the flow inspector (right panel)
                 self.cards_box = ui.column().classes("w-full min-w-0 gap-2 p-2 items-stretch")
 
-        ui.timer(0.4, self._apply_pending_source)
-        ui.timer(0.8, self._run_server_check)
-        self._check_pending = True
-        self._rebuild_cards()
-        self._update_toolbar()
-
     def _rebuild_cards(self) -> None:
         if not self.cards_box:
             return
         self.cards_box.clear()
         self._error_labels = {}
         self._code_editors = {}
+        self._fields = {}
         with self.cards_box:
             self._render_header()
             steps = self.doc.get(["steps"]) or []
             self._render_step_list(steps if isinstance(steps, list) else [], ())
         self._show_errors()
+        target, self._refocus = self._fields.get(self._refocus), None
+        if target is not None:
+            target.run_method("focus")
 
     def _render_header(self) -> None:
         with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
@@ -259,6 +305,7 @@ class FlowEditor:
             output.tooltip(FIELD_HINTS["flow_output"])
             with output.add_slot("prepend"):
                 ui.icon("task_alt").classes("text-lg text-slate-500")
+            trigger_cards.render(self)
             self._header_errors = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
 
     def _render_step_list(self, steps: list[Any], parent: StepPath) -> None:
@@ -296,7 +343,10 @@ class FlowEditor:
         expansion = ui.expansion(value=self._open.get(step_id, False)).classes(
             "w-full border border-slate-200 rounded-lg bg-white shadow-xs text-xs"
         ).props("dense header-class='px-2 py-1'")
-        expansion.on_value_change(lambda e, sid=step_id: self._open.__setitem__(sid, e.value))
+        # The id is looked up when the card is toggled: it may have been renamed since
+        expansion.on_value_change(
+            lambda e, b=base: self._open.__setitem__(str(self.doc.get(b + ["id"])), e.value)
+        )
 
         with expansion.add_slot("header"):
             with ui.row().classes("w-full items-center gap-2 no-wrap min-w-0"):
@@ -320,43 +370,7 @@ class FlowEditor:
 
         with expansion:
             with ui.column().classes("w-full gap-2 p-2 border-t border-slate-100"):
-                with ui.row().classes("w-full gap-2 no-wrap"):
-                    self._text_field(
-                        base + ["id"], "Step id", classes="w-1/3", on_blur_only=True
-                    ).tooltip(FIELD_HINTS["id"])
-                    self._text_field(base + ["name"], "Display name", classes="flex-1").tooltip(
-                        FIELD_HINTS["name"]
-                    )
-                    ui.select(
-                        STEP_TYPES if step_type in STEP_TYPES else STEP_TYPES + [step_type],
-                        value=step_type or None,
-                        label="Type",
-                        on_change=lambda e, b=base: self._set_structural(b + ["type"], e.value),
-                    ).props("dense outlined options-dense").classes("w-28").tooltip(FIELD_HINTS["type"])
-
-                with ui.row().classes("w-full gap-2 items-center"):
-                    for key, label, widget, source in STEP_FIELDS.get(step_type, []):
-                        field = self._step_field(step, base, key, label, widget, source)
-                        if key in ("__loop_target__", "message", "show") and field is not None:
-                            self._reference_picker(field, path)
-                        elif key == "condition" and field is not None:
-                            self._reference_picker(field, path, bare=True)
-                    if step_type == "agent":
-                        self._history_select(step, base)
-
-                if step_type == "script":
-                    self._render_script_code(step)
-
-                if step_type == "hitl":
-                    self._render_form(step, base, path)
-
-                # Conditions and HITL steps rarely need extra variables
-                if step_type not in ("condition", "hitl") or step.get(inputs_key(step)):
-                    self._render_inputs(step, base, step_type, path)
-
-                self._error_labels[path] = ui.label("").classes(
-                    "text-xs text-rose-600 whitespace-pre-line"
-                )
+                self._render_card_fields(step, path)
 
                 for marker, nested in nested_lists(step):
                     if marker:
@@ -367,6 +381,57 @@ class FlowEditor:
                         self._render_step_list(
                             nested if isinstance(nested, list) else [], child_path(path, marker)
                         )
+
+    def _render_card_fields(self, step: dict[str, Any], path: StepPath, errors: bool = True) -> None:
+        """Everything of a step but its nested steps: id, name, type, the
+        fields of its type, form, questions, code, inputs (and its problems)."""
+        step_type = str(step.get("type", ""))
+        base = doc_path(path)
+        with ui.row().classes("w-full gap-2 no-wrap"):
+            self._text_field(
+                base + ["id"], "Step id", classes="w-1/3", on_blur_only=True,
+                tab_to=base + ["name"],
+            ).tooltip(FIELD_HINTS["id"])
+            self._text_field(base + ["name"], "Display name", classes="flex-1").tooltip(
+                FIELD_HINTS["name"]
+            )
+            ui.select(
+                STEP_TYPES if step_type in STEP_TYPES else STEP_TYPES + [step_type],
+                value=step_type or None,
+                label="Type",
+                on_change=lambda e, b=base: self._set_structural(b + ["type"], e.value),
+            ).props("dense outlined options-dense").classes("w-28").tooltip(FIELD_HINTS["type"])
+
+        with ui.row().classes("w-full gap-2 items-center"):
+            for key, label, widget, source in STEP_FIELDS.get(step_type, []):
+                field = self._step_field(step, base, key, label, widget, source)
+                if key in ("__loop_target__", "message", "show", "state") and field is not None:
+                    self._reference_picker(field, path)
+                elif key == "condition" and field is not None:
+                    self._reference_picker(field, path, bare=True)
+            if step_type == "agent":
+                self._history_select(step, base)
+
+        if step_type == "script":
+            self._render_script_code(step)
+
+        if step_type == "hitl":
+            self._render_form(step, base, path)
+
+        if step_type == "decision":
+            self._render_questions(step, base, path)
+
+        if step_type == "tool":
+            self._render_tool_info(step)
+
+        # Conditions and HITL steps rarely need extra variables
+        if step_type not in ("condition", "hitl") or step.get(inputs_key(step)):
+            self._render_inputs(step, base, step_type, path)
+
+        if errors:
+            self._error_labels[path] = ui.label("").classes(
+                "text-xs text-rose-600 whitespace-pre-line"
+            )
 
     def _render_inputs(
         self, step: dict[str, Any], base: list, step_type: str, path: StepPath
@@ -423,6 +488,86 @@ class FlowEditor:
                     on_click=lambda p=form_path, f=form: self._add_form_field(p, f),
                 ).props("flat dense size=sm color=primary no-caps").tooltip(FIELD_HINTS["form"])
 
+    def _render_questions(self, step: dict[str, Any], base: list, path: StepPath) -> None:
+        """The questions of a decision step: name, kind, the question, and
+        its options / levels one per line."""
+        questions = step.get("questions")
+        questions = questions if isinstance(questions, dict) else {}
+        q_path = base + ["questions"]
+        with ui.expansion(f"Questions ({len(questions)})", icon="rule", value=True).classes(
+            "w-full bg-slate-50 border border-slate-200 rounded-md"
+        ).props("dense"):
+            with ui.column().classes("w-full gap-1 p-1"):
+                ui.label(FIELD_HINTS["questions"]).classes("text-[11px] text-slate-500")
+                for name, question in questions.items():
+                    if not isinstance(question, dict):
+                        continue
+                    kind = str(question.get("type") or "yes_no")
+                    with ui.column().classes("w-full gap-1 p-1 bg-white border border-slate-200 rounded"):
+                        with ui.row().classes("w-full items-center gap-1 no-wrap"):
+                            ui.input("Name", value=str(name)).props("dense outlined").classes(
+                                "w-32 font-mono text-xs"
+                            ).tooltip("The answer is {{ steps.<step>.<name> }}").on(
+                                "blur", lambda e, n=name: self._rename_input(q_path + [n], e))
+                            ui.select(
+                                DECISION_TYPES if kind in DECISION_TYPES else DECISION_TYPES + [kind],
+                                value=kind, label="Kind",
+                                on_change=lambda e, n=name: self._set_question_type(q_path + [n], e.value),
+                            ).props("dense outlined options-dense").classes("w-28 text-xs")
+                            instructions = self._text_field(q_path + [name, "instructions"], "Question",
+                                                            classes="flex-1 min-w-[160px]")
+                            self._reference_picker(instructions, path)
+                            ui.button(
+                                icon="delete", on_click=lambda n=name: self._set_structural(q_path + [n], None),
+                            ).props("flat round dense size=sm color=red").tooltip("Remove question")
+                        label = {"choice": "Options, one per line (key: description)",
+                                 "score": "Levels, one per line, lowest first",
+                                 "yes_no": "Optional: 'yes: …' and 'no: …'"}.get(kind, "Criteria")
+                        ui.textarea(label, value=criteria_text(kind, question.get("criteria"))).props(
+                            "dense outlined autogrow").classes("w-full text-xs font-mono").tooltip(
+                            FIELD_HINTS["criteria"]).on(
+                            "blur", lambda e, n=name, k=kind: self._set_criteria(q_path + [n], k, e.sender.value))
+                        fields = ", ".join(f"{{{{ steps.{step.get('id')}.{name}.{f} }}}}"
+                                           for f in DECISION_FIELDS.get(kind, []))
+                        if fields:
+                            ui.label(f"Answer: {fields}").classes("text-[10px] text-slate-500 font-mono")
+                with ui.row().classes("gap-1"):
+                    for kind in DECISION_TYPES:
+                        ui.button(
+                            f"Add {kind.replace('_', '/')}", icon="add",
+                            on_click=lambda k=kind, qs=questions: self._add_question(q_path, qs, k),
+                        ).props("flat dense size=sm color=primary no-caps")
+
+    def _add_question(self, q_path: list, questions: dict, kind: str) -> None:
+        if not self._can_edit():
+            return
+        number = 1
+        while f"question_{number}" in questions:
+            number += 1
+        self.doc.set(q_path + [f"question_{number}"], new_question(kind))
+        self._changed(structural=True)
+
+    def _set_question_type(self, path: list, kind: str) -> None:
+        """Another kind needs other criteria: keep them only where they fit."""
+        if not self._can_edit():
+            return
+        criteria = self.doc.get(path + ["criteria"])
+        self.doc.set(path + ["type"], kind)
+        fits = (kind == "score" and isinstance(criteria, list)) or (kind == "choice" and criteria) or (
+            kind == "yes_no" and isinstance(criteria, dict) and not set(criteria) - {"yes", "no"})
+        if not fits:
+            template = new_question(kind).get("criteria")
+            if template is None:
+                self.doc.delete(path + ["criteria"])
+            else:
+                self.doc.set(path + ["criteria"], template)
+        self._changed(structural=True)
+
+    def _set_criteria(self, path: list, kind: str, text: str) -> None:
+        value = parse_criteria(kind, text)
+        if value != self.doc.get(path + ["criteria"]):
+            self._set_structural(path + ["criteria"], value)
+
     def _render_flow_inputs(self) -> None:
         """The flow's declared inputs (start form), same field editor."""
         fields = self.doc.get(["inputs"])
@@ -476,14 +621,15 @@ class FlowEditor:
             "w-full items-center gap-1 p-1 bg-white border border-slate-200 rounded"
         ):
             self._text_field(field_path + ["name"], "Name", classes="w-28", on_blur_only=True)
+            types = FORM_FIELD_TYPES if flow_input else HITL_FIELD_TYPES
             ui.select(
-                FORM_FIELD_TYPES if kind in FORM_FIELD_TYPES else FORM_FIELD_TYPES + [kind],
+                types if kind in types else types + [kind],
                 value=kind,
                 label="Type",
                 on_change=lambda e, p=field_path: self._set_structural(p + ["type"], e.value),
             ).props("dense outlined options-dense").classes("w-28 text-xs")
             self._text_field(field_path + ["label"], "Label", classes="flex-1 min-w-[120px]")
-            if kind == "choice":
+            if kind in ("choice", "buttons"):
                 options = spec.get("options")
                 ui.input(
                     "Options (comma-separated)",
@@ -543,15 +689,32 @@ class FlowEditor:
     # --- field widgets -------------------------------------------------------
 
     def _text_field(
-        self, path: list, label: str | None, classes: str = "", on_blur_only: bool = False
+        self, path: list, label: str | None, classes: str = "", on_blur_only: bool = False,
+        tab_to: list | None = None,
     ) -> ui.input:
+        """`on_blur_only`: applied on leaving the field or ENTER, not per key
+        (ids are references for other steps; only complete edits count).
+        Applying rebuilds the cards; the cursor then goes back to where the
+        user sent it: `tab_to` after TAB, the same field after ENTER."""
         value = self.doc.get(path)
         field = ui.input(label=label, value="" if value is None else str(value)).props(
             "dense outlined"
         ).classes(f"text-xs {classes}")
+        self._fields[tuple(path)] = field
         if on_blur_only:
-            # ids are references for other steps; only apply complete edits
-            field.on("blur", lambda e, p=path, f=field: self._set_structural(p, f.value or None))
+            def apply(focus: list | None = None, p: list = path, f: ui.input = field) -> None:
+                current = self.doc.get(p)
+                if (f.value or None) == (None if current is None else str(current)):
+                    self._refocus = None  # only passing through: the cursor moves on by itself
+                    return
+                self._refocus = tuple(focus) if focus else None
+                self._set_structural(p, f.value or None)
+
+            field.on("keydown.enter", lambda e: apply(path))
+            if tab_to:
+                field.on("keydown.tab", lambda e: None if e.args.get("shiftKey") else setattr(
+                    self, "_refocus", tuple(tab_to)), args=["shiftKey"])
+            field.on("blur", lambda e: apply(self._refocus))
         else:
             field.on_value_change(lambda e, p=path: self._set(p, e.value))
         return field
@@ -572,15 +735,23 @@ class FlowEditor:
             if hint:
                 number.tooltip(hint)
             return None
+        if widget == "bool":
+            box = ui.checkbox(label, value=bool(value), on_change=lambda e, p=path: self._set(
+                p, True if e.value else None)).props("dense").classes("text-xs")
+            if hint:
+                box.tooltip(hint)
+            return None
         if widget == "text":
             text = self._text_field(path, label, classes="flex-1 min-w-[140px]")
             if hint:
                 text.tooltip(hint)
             return text
 
-        options = self._options(source)
+        options: Any = self._options(source)
         if value is not None and str(value) not in options:
             options = options + [str(value)]
+        if source == "tasks":
+            options = {task: self.task_labels.get(task, task) for task in options}
         select = ui.select(
             options,
             value=None if value is None else str(value),
@@ -592,6 +763,7 @@ class FlowEditor:
             on_change=lambda e, p=path, s=source, st=step, b=base: (
                 self._on_task_selected(b, st, e.value) if s == "tasks"
                 else self._on_flow_selected(b, st, e.value) if s == "flows"
+                else self._on_tool_selected(b, st, e.value) if s == "tools"
                 else self._set_structural(p, e.value) if s == "agents"
                 else self._set(p, e.value)
             ),
@@ -729,6 +901,9 @@ class FlowEditor:
             return script_names(self.doc.body)
         if source == "flows":
             return sorted(self.flows)
+        if source == "tools":
+            # Tools for a model only (skills, sub agents) are not offered
+            return sorted(name for name, info in self.tools.items() if info.in_flows)
         return list(source or [])
 
     # --- document changes ----------------------------------------------------
@@ -752,6 +927,11 @@ class FlowEditor:
     def _set_structural(self, path: list, value: Any) -> None:
         if not self._can_edit():
             return
+        if path and path[-1] == "id":
+            # A renamed step keeps its card open (the state is kept by id)
+            old = str(self.doc.get(path))
+            if old in self._open and value is not None:
+                self._open[str(value)] = self._open.pop(old)
         if value is None:
             self.doc.delete(path)
         else:
@@ -816,11 +996,45 @@ class FlowEditor:
                         added.append(variable)
         if added:
             # Notify before the rebuild: it deletes the select this handler runs in
-            ui.notify(
-                f"Mapped {', '.join(added)} to flow inputs — adjust with the {{ }} picker.",
-                color="info",
-            )
+            self._notify_mapped(added)
         self._changed(structural=True)
+
+    def _notify_mapped(self, added: list[str]) -> None:
+        ui.notify(f"Mapped {', '.join(added)} to flow inputs — adjust them in the step.", color="info")
+
+    def _on_tool_selected(self, base: list, step: dict[str, Any], name: str | None) -> None:
+        """Like a task: selecting a tool maps its required arguments right
+        away (as flow inputs; many are constants, change them in place)."""
+        if not self._can_edit():
+            return
+        self.doc.set(base + ["tool"], name)
+        info = self.tools.get(name or "")
+        mapping_path = base + [inputs_key(step)]
+        mapping = self.doc.get(mapping_path) or {}
+        added = [p.name for p in (info.parameters if info else []) if p.required and p.name not in mapping]
+        for arg in added:
+            self.doc.set(mapping_path + [arg], f"{{{{ inputs.{arg} }}}}")
+        if added:
+            self._notify_mapped(added)
+        self._changed(structural=True)
+
+    def _render_tool_info(self, step: dict[str, Any]) -> None:
+        """What the selected tool does and takes, below its card fields."""
+        info = self.tools.get(str(step.get("tool") or ""))
+        if info is None:
+            return
+        with ui.column().classes("w-full gap-0 text-[11px] text-slate-500"):
+            ui.label(info.summary)
+            if info.parameters:
+                ui.label("Arguments: " + ", ".join(
+                    f"{p.name}{'' if p.required else '?'} ({p.type})" for p in info.parameters))
+            if info.data_note:
+                ui.label(f"Result: {info.data_note}").classes("text-slate-600")
+            if info.flow_note:
+                ui.label(("Not for flows: " if not info.in_flows else "") + info.flow_note).classes(
+                    "text-amber-700" if info.in_flows else "text-red-700")
+            if info.approval and not step.get("approve"):
+                ui.label(f"Needs approval: {info.approval} — set Approve for such calls.").classes("text-amber-700")
 
     def _on_flow_selected(self, base: list, step: dict[str, Any], flow_id: str | None) -> None:
         """Like a task: selecting a flow maps its declared inputs right away
@@ -842,10 +1056,7 @@ class FlowEditor:
         for name in added:
             self.doc.set(mapping_path + [name], f"{{{{ inputs.{name} }}}}")
         if added:
-            ui.notify(
-                f"Mapped {', '.join(added)} to flow inputs — adjust with the {{ }} picker.",
-                color="info",
-            )
+            self._notify_mapped(added)
         self._changed(structural=True)
 
     def _insert_step(self, parent: StepPath, index: int, step_type: str) -> None:
@@ -938,9 +1149,11 @@ class FlowEditor:
 
     def _problems_for(self, path: StepPath) -> list[tuple[str, str]]:
         """(severity, message) for a step path; () is the flow header."""
-        local = self._report.steps.get(path, []) if path else self._report.header
+        local = self._report.steps.get(path, []) if path else [
+            m for m in self._report.header if not is_trigger_problem(m)]
         items = [("error", m) for m in local]
-        items += [(p.severity, p.message) for p in self._server_problems if tuple(p.step_path) == path]
+        items += [(p.severity, p.message) for p in self._server_problems
+                  if tuple(p.step_path) == path and not (not path and is_trigger_problem(p.field or ""))]
         return items
 
     def _counts(self) -> tuple[int, int]:
@@ -949,6 +1162,7 @@ class FlowEditor:
         return errors, warnings
 
     def _show_errors(self) -> None:
+        trigger_cards.refresh(self, self._report.header, self._server_problems)
         targets = list(self._error_labels.items())
         if self._header_errors:
             targets.append(((), self._header_errors))

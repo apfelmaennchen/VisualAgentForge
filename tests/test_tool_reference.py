@@ -1,5 +1,6 @@
 """docs/reference/tools.md is generated from the tools' metadata and must be current."""
 
+import json
 from pathlib import Path
 
 from visual_agent_forge.backend.forge.tools import get_all_tools_map, get_tool_name
@@ -35,6 +36,14 @@ def test_conditional_approvals_are_explained():
     assert not unexplained, f"Add approval_note=... to @ollama_tool of: {unexplained}"
 
 
+def test_tools_kept_out_of_flows_say_why():
+    tools = get_all_tools_map().values()
+    silent = [get_tool_name(t) for t in tools if not getattr(t, "in_flows", True) and not getattr(t, "flow_note", None)]
+    assert not silent, f"Add flow_note=... to @ollama_tool of: {silent}"
+    assert {get_tool_name(t) for t in tools if not t.in_flows} == {
+        "load_skill_profile", "load_skill_resource", "run_sub_agent", "list_flows", "start_flow", "get_flow_run"}
+
+
 def test_every_tool_has_a_category():
     missing = [get_tool_name(t) for t in get_all_tools_map().values()
                if not isinstance(getattr(t, "category", None), ToolCategory)]
@@ -52,3 +61,27 @@ def test_tool_info_for_the_ui():
     # Grouped in the categories' order
     order = [i.category for i in reference.all_tool_infos()]
     assert order == sorted(order, key=list(ToolCategory).index)
+
+
+def test_tools_with_data_for_flows_say_what_it_holds():
+    """_json_output is for flows only: never in the model's schema, and the
+    reference and editor tell flow authors what the data holds."""
+    import inspect
+
+    offering = [t for t in get_all_tools_map().values() if "_json_output" in inspect.signature(t).parameters]
+    assert {get_tool_name(t) for t in offering} >= {
+        "analyze_tabular_file", "imap_read_emails", "imap_list_folders", "imap_download_attachments",
+        "websearch", "render_typst", "search_tabular_file_rows", "knowledge_search", "geocode_search",
+        "route_planner", "get_current_datetime", "download_file"}
+    for tool in offering:
+        assert getattr(tool, "data_note", None), get_tool_name(tool)
+        assert "_json_output" not in json.dumps(tool.ollama_schema), get_tool_name(tool)
+
+
+def test_every_tool_for_flows_says_what_it_gives():
+    """The builder and the flow check read a step's result from data_note:
+    without one, a wrong field (steps.read.text) only fails the run. Text
+    results say so ("text: ..."), data their fields ("{rows: [...]}")."""
+    missing = [get_tool_name(t) for t in get_all_tools_map().values()
+               if getattr(t, "in_flows", True) and not getattr(t, "data_note", None)]
+    assert not missing, f"Add data_note=... to @ollama_tool of: {missing}"

@@ -45,7 +45,7 @@ description: A long description that is definitely longer than eighty characters
 steps:
   - id: first   # inline comment
     type: agent
-    agent_id: "default_agent"
+    agent_id: "vaf_default"
     inputs:
       topic: "{{ topic }}"
 
@@ -64,7 +64,7 @@ def test_edit_changes_only_the_edited_value():
         data["steps"][0]["agent_id"] = "research_agent"
 
     out = round_trip(FLOW, edit)
-    expected = FLOW.replace('agent_id: "default_agent"', 'agent_id: "research_agent"')
+    expected = FLOW.replace('agent_id: "vaf_default"', 'agent_id: "research_agent"')
     assert out == expected
 
 

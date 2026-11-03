@@ -9,26 +9,50 @@ from nicegui import Client, ui
 
 from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
 from visual_agent_forge.frontend.components.chat_ui.file_staging import FileStaging
+from visual_agent_forge.schemas.flows import problems_text
 from visual_agent_forge.schemas.models import is_cloud_model
 from visual_agent_forge.frontend.components.render_message_step import render_message_step
-from visual_agent_forge.frontend.components.definition_text import extract_definition, name_of
+from visual_agent_forge.frontend.components.definition_text import extract_definitions
 from visual_agent_forge.frontend.components.chat_ui.render_telemetry import render_extended_telemetry
 from visual_agent_forge.frontend.components.definition_files import (
+    grouped_options,
     DEFINITIONS_CHANGED,
-    definition_slug,
     add_button,
     create_definition,
     delete_button,
     is_own_event,
+    take_over_buttons,
 )
 from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.file_preview import find_documents, render_document_chips
+from visual_agent_forge.frontend.components.knowledge_sources import render_source_chips
+from visual_agent_forge.schemas.knowledge_sources import find_sources
 from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
 from visual_agent_forge.frontend.components.chat_ui.session_job_store import SessionJobStore, JobState
 from visual_agent_forge.schemas.sessions import SESSION_NAME
 
+# Alt+Enter: a line break at the cursor, as Shift+Enter gives one; the input
+# event tells Vue (and so the server) about the new value
+NEW_LINE_JS = """(e) => {
+    e.preventDefault();
+    const t = e.target;
+    t.setRangeText("\\n", t.selectionStart, t.selectionEnd, "end");
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+}"""
+
 # The messages' height: the rest of the column is the top bar and the input bar
 FEED_HEIGHT = "h-[calc(100vh-200px)]"
+# Seconds between two draws of a streaming job (a chunk arrives far more often)
+STREAM_DRAW_INTERVAL = 0.2
 
+
+
+# What the "send the problems" button writes for the user; it stays in the
+# chat as their message
+PROBLEMS_PROMPT = ("The flow check finds these problems in the flow of your last answer:\n\n"
+                   "```text\n{problems}\n```\n\nFix them by changing only the places they name; "
+                   "keep everything else exactly as it was. Answer with the complete flow again "
+                   "(and its new task and agent files, if it has any).")
 
 class ChatUI:
     """NiceGUI Execution Feed component for interacting with the Visual Agent Forge backend."""
@@ -38,7 +62,7 @@ class ChatUI:
         api_client: BackendApiClient,
         job_store: SessionJobStore,
         app_instance: Any = None,
-        agent_id: str = "default_agent",
+        agent_id: str = "vaf_default",
         session_id: str = "default_session",
         on_session_change: Callable[[str], None] | None = None,
         on_agent_change: Callable[[str], None] | None = None,
@@ -48,6 +72,8 @@ class ChatUI:
         prepare_prompt: Callable[[str], Awaitable[str]] | None = None,
         above_feed: Callable[[], None] | None = None,
         task_button: bool = True,
+        fresh_runs: bool = False,
+        show_beside: bool = False,
     ):
         """`on_session_change` and `on_agent_change` are told the session and
         agent shown (e.g. to open them again next time). A detail view (e.g. Skills) passes `fixed=True`:
@@ -56,7 +82,13 @@ class ChatUI:
         is drawn into the input bar (e.g. an option), `prepare_prompt` may
         extend the prompt before it is sent (e.g. with the skill's text).
         `above_feed` draws something between the top bar and the messages
-        (e.g. a task's input form), sharing the messages' height."""
+        (e.g. a task's input form), sharing the messages' height.
+        `fresh_runs`: every message starts in an empty session (the history
+        is cleared, attached files stay), so a test run of an agent always
+        starts from the same point; `run_task(fresh=True)` does the same
+        for one task run. `show_beside`: an answer that has just come in
+        shows its first document (or source) in the inspector by itself,
+        unless the user opened something there (Rufus's view)."""
         self.api_client: BackendApiClient = api_client
         self.job_store: SessionJobStore = job_store
         self.app = app_instance
@@ -70,6 +102,9 @@ class ChatUI:
         self.prepare_prompt = prepare_prompt
         self.above_feed = above_feed
         self.task_button = task_button  # 📋 task as prompt: the Workbench only
+        self.fresh_runs = fresh_runs
+        self.show_beside = show_beside
+        self._show_next = False  # set when a turn ends here: its answer may show beside
 
         self.messages: list[dict[str, Any]] = []
 
@@ -84,6 +119,7 @@ class ChatUI:
         self.chat_container: ui.column | None = None
         self.live_stream_container: ui.column | None = None
         self._feed_container: ui.column | None = None
+        self._drawn_history: tuple | None = None  # _history_key of what the feed shows
         self.input_field: ui.input | None = None
         self.send_button: ui.button | None = None
         self.reset_button: ui.button | None = None
@@ -150,10 +186,8 @@ class ChatUI:
     async def _on_definitions_changed(self, data: Any) -> None:
         """Agents created or deleted in this tab (e.g. in the inspector)."""
         if is_own_event(data, self._client) and data["kind"] == "agents":
-            if data["action"] == "deleted" and data["name"] == self.agent_id:
-                self.agent_id = "default_agent"
-                if self.agent_select and self.agent_select._is_safe_to_interact():
-                    self.agent_select.set_value(self.agent_id)
+            # A deleted agent falls back to vaf_default there; a deleted
+            # project copy of a built-in agent leaves the agent in place
             await self.fetch_available_agents()
 
     # --- STORE OBSERVER & MAIN-THREAD POLLING ---
@@ -177,8 +211,15 @@ class ChatUI:
                 status,
             )
 
-            # When the store pushes an update (job_state is set), force an immediate redraw
-            force = job_state is not None or len(args) > 0 or kwargs.get("force", False)
+            # Streamed chunks arrive many times a second; drawing each one
+            # floods the browser (and a busy machine loses the connection).
+            # The timer draws them at its pace; only a job's end (answer,
+            # stop, failure) is drawn at once, before the store drops the job.
+            force = kwargs.get("force", False) or (
+                job_state is not None
+                and session_id == self.session_id
+                and (job_state.status != "running" or bool(job_state.final_answer))
+            )
 
             if force or self._last_cache_key != cache_key:
                 self._last_cache_key = cache_key
@@ -207,14 +248,31 @@ class ChatUI:
 
         bus.emit("open_inspector", event_data)
 
-    def _take_definition(self, kind: str, text: str) -> None:
-        """An agent, task or skill file from an answer into its inspector."""
-        if kind == "skill":
-            bus.emit("open_inspector", {"mode": "skill_config", "skill_id": name_of(text), "content": text})
-        elif kind == "task":
-            bus.emit("open_inspector", {"mode": "task_config", "task_id": definition_slug(name_of(text)), "content": text})
-        else:
-            bus.emit("open_inspector", {"mode": "agent_config", "agent_id": definition_slug(name_of(text)), "content": text})
+
+    async def _offer_flow_check(self, row: ui.row, flow_text: str, task_files: list[str],
+                                agent_files: list[str]) -> None:
+        """Checks the flow of the newest answer with the task and agent files it brings;
+        with errors, a button sends them to the agent as a message of the
+        user (visible in the chat)."""
+        problems, err = await self.api_client.flows.check(flow_text, whole=True, task_files=task_files,
+                                                          agent_files=agent_files)
+        errors = [p for p in problems or [] if p.severity == "error"]
+        if err or not errors or not row._is_safe_to_interact():
+            return
+        report = problems_text(problems or [])
+        with row:
+            ui.label(f"The check finds {len(errors)} error(s)").classes("text-xs text-red-700") \
+                .tooltip(report)
+            ui.button("Send the problems to the agent", icon="build",
+                      on_click=lambda: self._send_problems(report)) \
+                .props("dense flat no-caps color=negative").tooltip(report)
+
+    async def _send_problems(self, report: str) -> None:
+        active = self.job_store.get_active_job_for_session(self.session_id)
+        if not self.input_field or (active is not None and active.status == "running"):
+            return
+        self.input_field.set_value(PROBLEMS_PROMPT.format(problems=report))
+        await self.submit_prompt()
 
     def _emit_edit_agent(self) -> None:
         self._emit_inspector_event(mode="agent_config")
@@ -230,10 +288,15 @@ class ChatUI:
             self.agent_select.set_value(slug)
         self._emit_edit_agent()
 
-    def _scroll_to_bottom(self) -> None:
-        if self._feed_container and self._feed_container._is_safe_to_interact():
-            self._feed_container.run_method(
-                "scrollTo", {"top": 999999, "behavior": "instant"}
+    def _scroll_to_bottom(self, follow: bool = False) -> None:
+        """`follow`: only if the feed is already at the bottom, so a user
+        who scrolled up to read an earlier step stays there while it streams."""
+        feed = self._feed_container
+        if feed and feed._is_safe_to_interact():
+            near = "el.scrollHeight - el.scrollTop - el.clientHeight < 150" if follow else "true"
+            feed.client.run_javascript(
+                f"const el = getHtmlElement({feed.id}); "
+                f"if (el && {near}) el.scrollTo({{top: el.scrollHeight, behavior: 'instant'}});"
             )
 
     # --- WORKBENCH ACTIONS ---
@@ -312,10 +375,12 @@ class ChatUI:
             return
 
         if agents and self.agent_select and self.agent_select._is_safe_to_interact():
-            self.agent_select.options = agents
+            # Grouped by the sub-folder of agents/ a file sits in
+            paths, _ = await self.api_client.files.definition_paths("agents")
+            self.agent_select.options = grouped_options({a: a for a in agents}, paths or {})
             if self.agent_id not in agents and len(agents) > 0:
                 # A remembered agent may have been deleted meanwhile
-                self.agent_id = "default_agent" if "default_agent" in agents else agents[0]
+                self.agent_id = "vaf_default" if "vaf_default" in agents else agents[0]
                 self.agent_select.value = self.agent_id
             else:
                 self.agent_select.update()
@@ -392,21 +457,39 @@ class ChatUI:
             ):
                 elem.set_enabled(state)
 
+    def _history_key(self, job_is_live: bool) -> tuple:
+        """What the drawn history depends on: unchanged, a redraw would only
+        throw away what the user opened (and make the feed jump)."""
+        return (
+            self.session_id,
+            job_is_live,
+            tuple(
+                (m.get("role"), m.get("status"), m.get("content"), len(m.get("turn_sequence") or []))
+                for m in self.messages
+            ),
+        )
+
     def _render_messages(self) -> None:
         if not self.chat_container or not self.chat_container._is_safe_to_interact():
             return
 
+        # A running turn saves its steps as they happen; while its job is
+        # shown live below, the saved copy would show them twice
+        # (also while a stopped job's live area waits for its closed turn)
+        active_job = self.job_store.get_active_job_for_session(self.session_id)
+        job_is_live = (
+            active_job is not None and active_job.status == "running"
+        ) or self._live_job_id is not None
+        key = self._history_key(job_is_live)
+        if key == self._drawn_history:
+            return
+        self._drawn_history = key
+
         with self.chat_container:
             self.chat_container.clear()
 
-            # A running turn saves its steps as they happen; while its job is
-            # shown live below, the saved copy would show them twice
-            # (also while a stopped job's live area waits for its closed turn)
-            active_job = self.job_store.get_active_job_for_session(self.session_id)
-            job_is_live = (
-                active_job is not None and active_job.status == "running"
-            ) or self._live_job_id is not None
-
+            # The newest answer's flow gets checked (older ones were replaced)
+            newest = next((m for m in reversed(self.messages) if m.get("role") != "user"), None)
             # Render DB history (past turns, and running ones of other processes)
             for msg in self.messages:
                 role = msg.get("role")
@@ -425,7 +508,8 @@ class ChatUI:
                                 "text-[10px] font-bold text-slate-400 tracking-wider font-mono"
                             )
                             ui.markdown(msg.get("content", "")).classes(
-                                "text-sm text-slate-800 break-words whitespace-pre-wrap"
+                                "text-sm text-slate-800 break-words whitespace-pre-wrap "
+                                "[&_pre]:whitespace-pre-wrap [&_pre]:break-words"
                             )
                 else:
                     telemetry = msg.get("telemetry") or {}
@@ -485,16 +569,24 @@ class ChatUI:
                                     "w-full min-w-0 text-sm leading-relaxed "
                                     "text-slate-800 break-words whitespace-pre-wrap overflow-wrap-anywhere"
                                 )
-                                found = extract_definition(content)
-                                if found:
-                                    kind, text = found
-                                    ui.button(
-                                        f"{kind.title()} inspector", icon="east",
-                                        on_click=lambda k=kind, t=text: self._take_definition(k, t),
-                                    ).props("dense flat no-caps color=primary").classes("self-end").tooltip(
-                                        f"Open this {'SKILL.md' if kind == 'skill' else kind + ' file'} in the "
-                                        f"{kind} inspector (replaces its content; nothing is saved until you click Save)"
-                                    )
+                                take_over_buttons(content)
+                                found = extract_definitions(content)
+                                flows = [text for kind, text in found if kind == "flow"]
+                                if flows and msg is newest and status == "completed" and not job_is_live:
+                                    brought = {k: [t for kind, t in found if kind == k] for k in ("task", "agent")}
+                                    with ui.row().classes("self-end items-center gap-2") as row:
+                                        ui.timer(0.01, lambda r=row, f=flows[0], b=brought: self._offer_flow_check(
+                                            r, f, b["task"], b["agent"]), once=True)
+
+                        # Documents the turn created: shown in the inspector on click
+                        documents = find_documents([turn_sequence, content])
+                        render_document_chips(documents)
+                        # Knowledge files the answer drew on: their chunks in the inspector
+                        sources = find_sources(turn_sequence)
+                        render_source_chips(sources)
+                        if msg is newest and self._show_next:
+                            self._show_next = False
+                            self._show_beside(documents, sources)
 
                         if telemetry and status == "completed" and "phases" in telemetry:
                             # Unfinished turns only carry their job's ids
@@ -533,6 +625,7 @@ class ChatUI:
                     # Only clean up/render if no newer job has taken over the
                     # live area in the meantime.
                     if self._live_job_id == finished_job_id:
+                        self._show_next = self.show_beside
                         # Live area first: a turn still saved as running is
                         # only drawn from the history once it is gone
                         self._reset_live_job()
@@ -602,7 +695,23 @@ class ChatUI:
             return
         # The store keeps the answer apart from the steps (it arrives with the stop event)
         self._live_view.update(active_job.steps, answer=active_job.final_answer or None)
-        self._scroll_to_bottom()
+        self._scroll_to_bottom(follow=True)
+
+    def prefill(self, text: str) -> None:
+        """Puts a question into the message field (a start from the inspector)."""
+        if self.input_field:
+            self.input_field.set_value(text)
+            self.input_field.run_method("focus")
+
+    @staticmethod
+    def _show_beside(documents: list[tuple[str, str]], sources: list[Any]) -> None:
+        # auto: never over a file the user opened in the inspector
+        if documents:
+            folder, path = documents[0]
+            bus.emit("open_inspector", {"mode": "file_preview", "folder": folder, "path": path, "auto": True})
+        elif sources:
+            bus.emit("open_inspector", {"mode": "knowledge_source", "path": sources[0].path,
+                                        "chunk_id": sources[0].chunk_id, "auto": True})
 
     async def _load_task(self) -> None:
         # Imported here: the dialog uses the flow form widgets, which import the chat's step rendering
@@ -633,6 +742,9 @@ class ChatUI:
         )
         if self.prepare_prompt:
             full_payload = await self.prepare_prompt(full_payload)
+        if not await self._start_fresh():
+            self.input_field.value = user_text_cache
+            return
 
         user_msg = {"role": "user", "content": full_payload}
         self.messages.append(user_msg)
@@ -650,18 +762,35 @@ class ChatUI:
                 self.messages.remove(user_msg)
             self._update_ui_state()
 
+    async def _start_fresh(self, fresh: bool = False) -> bool:
+        """With `fresh_runs` (or `fresh`), clears the session's history
+        before a run (the attached files stay). False if that failed: the
+        run does not start on an old history unnoticed."""
+        if not (self.fresh_runs or fresh) or not self.messages:
+            return True
+        _, err = await self.api_client.sessions.clear_history(self.session_id, keep_files=True)
+        if err:
+            ui.notify(f"⚠️ Could not reset the test session: {err}", color="negative")
+            return False
+        self.messages.clear()
+        self._update_ui_state()
+        return True
+
     def is_running(self) -> bool:
         active_job = self.job_store.get_active_job_for_session(self.session_id)
         return active_job is not None and active_job.status == "running"
 
     async def run_task(
-        self, task_id: str, inputs: dict[str, Any], label: str, agent_id: str | None = None
+        self, task_id: str, inputs: dict[str, Any], label: str, agent_id: str | None = None,
+        fresh: bool = False,
     ) -> None:
         """Runs a task like a flow step (its prompt, inputs and answer
         format) in this chat's session; `label` stands for the prompt until
         the history shows the rendered one."""
         if self.is_running():
             ui.notify("A job is running in this session.", color="warning")
+            return
+        if not await self._start_fresh(fresh):
             return
         user_msg = {"role": "user", "content": label}
         self.messages.append(user_msg)
@@ -721,7 +850,7 @@ class ChatUI:
         if self.fixed:
             return
         config, _ = await self.api_client.agents.fetch_config(self.agent_id)
-        session = (config or {}).get("session")
+        session = config.session if config else None
         if not session or session == self.session_id:
             return
         if self.session_select and self.session_select._is_safe_to_interact():
@@ -747,6 +876,7 @@ class ChatUI:
 
     def render(self) -> None:
         self._client = ui.context.client
+        self._drawn_history = None  # new containers: nothing drawn yet
         if not self._subscribed:
             self.job_store.subscribe(self._poll_store_state)
             bus.on(DEFINITIONS_CHANGED, self._on_definitions_changed)
@@ -754,7 +884,7 @@ class ChatUI:
             self._client.on_delete(self.dispose)
 
         # Polling timer so live events are rendered smoothly on the main thread
-        ui.timer(0.1, self._poll_store_state)
+        ui.timer(STREAM_DRAW_INTERVAL, self._poll_store_state)
         # Jobs started elsewhere in this session (flow steps)
         ui.timer(2.0, self._follow_running_job)
 
@@ -836,6 +966,15 @@ class ChatUI:
                     )
                     self.btn_stop.set_enabled(False)
 
+                # FILES of this session, in the inspector
+                ui.button(
+                    icon="folder_open",
+                    on_click=lambda: bus.emit("open_inspector", {
+                        "mode": "file_browser", "area": "workbench", "path": self.session_id}),
+                ).props("flat round dense color=grey-7").tooltip(
+                    "Files of this session"
+                ).classes("flex-none")
+
                 # REFRESH WORKSPACE
                 ui.button(
                     icon="refresh",
@@ -892,13 +1031,16 @@ class ChatUI:
                     ).tooltip("Task as prompt: choose a task and fill in its inputs")
 
                 # Multi-line (task prompts, pasted text): Enter sends,
-                # Shift+Enter starts a new line
+                # Shift+Enter starts a new line (the browser's own), and so
+                # does Alt+Enter (the browser does nothing with it)
                 self.input_field = (
                     ui.textarea(placeholder="Type message or attach files...")
                     .props("borderless dense autogrow rows=1")
                     .classes("flex-grow px-2 max-h-60 overflow-y-auto")
+                    .tooltip("Enter sends · Shift+Enter or Alt+Enter: new line")
                 )
                 self.input_field.on("keydown.enter.exact.prevent", self.submit_prompt)
+                self.input_field.on("keydown.enter.alt", js_handler=NEW_LINE_JS)
                 if self.input_addon:
                     self.input_addon()
 

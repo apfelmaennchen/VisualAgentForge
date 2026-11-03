@@ -14,6 +14,9 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import (
+    builtin_badge,
+    builtin_state,
+    definition_path,
     delete_button,
     delete_definition,
     notify_changed,
@@ -51,6 +54,8 @@ class TaskInspectorEditor:
         self._hint: ui.label | None = None
         self._notes: ui.label | None = None
         self.exists = False
+        # Build a flow's tasks ship with VAF; a saved one is the project's copy
+        self.builtin = self.copy = False
 
     def text_of(self, task_id: str) -> str | None:
         """The text shown for `task_id`, with unsaved edits; None if the
@@ -65,10 +70,13 @@ class TaskInspectorEditor:
         that does not exist yet."""
         self.current_task_id = task_id
         self.container.clear()
-        filename = f"{task_id}.md"
+        # Tasks may sit in sub-folders of tasks/; the id is the file name
+        filename = await definition_path(self.api_client, "tasks", task_id)
 
         saved, err = await self.api_client.files.download_as_text("tasks", filename)
-        self.exists = not err and saved is not None
+        # A built-in task (Build a flow's) reads from VAF until saving makes a project copy
+        self.builtin, self.copy = await builtin_state(self.api_client, "tasks", task_id)
+        self.exists = not err and saved is not None and (not self.builtin or self.copy)
         if content is None:
             content = saved
         with self.container:
@@ -78,8 +86,10 @@ class TaskInspectorEditor:
                 return
             notes = []
             if content is not saved:
-                notes.append("Taken over from the chat, not saved yet.")
-            if not self.exists:
+                notes.append("Taken over (from a chat or a build), not saved yet.")
+            if self.builtin and not self.copy:
+                notes.append("Built into VAF: saving creates a project copy that replaces it.")
+            elif not self.exists:
                 notes.append(f"New task: saving creates tasks/{filename}.")
             self._notes = None
             if notes:
@@ -120,12 +130,15 @@ class TaskInspectorEditor:
             with ui.row().classes("items-center gap-2"):
                 ui.label("TASK").classes("text-xs font-bold text-slate-400 tracking-wider")
                 ui.label(f"tasks/{filename}").classes("text-[10px] font-mono text-slate-400")
+                if self.builtin:
+                    builtin_badge(self.copy, "task")
             with ui.row().classes("items-center gap-1"):
                 ui.button("Save", icon="save", on_click=lambda: self.save(filename)).props(
                     "dense flat color=primary"
                 ).classes("text-xs font-semibold")
                 if self.exists:
-                    delete_button(self.delete, "Delete this task")
+                    delete_button(self.delete, "Reset to built-in: delete the project copy"
+                                  if self.copy else "Delete this task")
                 ui.button(icon="close", on_click=lambda: self.container.set_visibility(False)).props(
                     "flat round dense color=grey-7"
                 ).tooltip("Close panel")
@@ -134,6 +147,9 @@ class TaskInspectorEditor:
         if self.current_task_id and await delete_definition(
             self.api_client, "tasks", self.current_task_id
         ):
+            if self.copy:
+                await self.render(self.current_task_id)  # the built-in task is back
+                return
             self.card = None
             self.container.clear()
             self.container.set_visibility(False)
@@ -152,5 +168,6 @@ class TaskInspectorEditor:
                 self._notes.set_visibility(False)  # saved: no longer "not saved yet"
             created = not self.exists
             self.exists = True
+            self.copy = self.builtin
             # e.g. the Tasks view rebuilds its form for changed inputs
             notify_changed("tasks", filename.removesuffix(".md"), "created" if created else "saved")

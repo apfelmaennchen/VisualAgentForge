@@ -19,7 +19,10 @@ the user is running.
 
 1. Choose the page from the map below and load it with
    `load_skill_resource` (skill_name `vaf_help`, resource_path as listed).
-   Load a second page only if the first does not answer the question.
+   A long page comes as its outline (headings with their size): load the
+   one section that answers (`section`: its heading), not the next and
+   the next. Load a second page only if the first does not answer the
+   question.
 2. Answer from the page. Copy commands, file fields, setting names, exit
    codes and defaults exactly as written; never invent options or settings.
 3. Keep it short and practical: the steps or the snippet the user needs,
@@ -32,15 +35,20 @@ the user is running.
 | Questions about | Page |
 |---|---|
 | Installing, first start, the sidebar (forge, temper, unleash), the log file and log view, first chat (tasks as prompt, multi-line input) and flow, the dashboard (what runs, what waits, model usage), choosing models, troubleshooting | `getting-started.md` |
-| Overview of all pages, what changed recently | `README.md` |
-| Flows: steps, templates, inputs and the start form, review steps, conditions, loops (errors: `on_error`), sub-flows (`flow` steps), the result (`output`), sessions, restarting runs | `concepts/flows.md` |
-| The knowledge base: which files, upload/delete, folders, indexing (update, rebuild), file status, chunks, how the search works, the Knowledge view | `concepts/knowledge.md` |
+| Overview of all pages, what changed recently (section *Recent changes*, one `###` per day) | `README.md` |
+| Flows: writing one with the assistant (two ways: the agent `vaf_builder` in a chat, or the built-in flow *Build a flow* (`vaf_build_flow`, *Builder* in the flow editor) that drafts, checks, runs a trial with example inputs, corrects and optionally has the design reviewed), sub-folders for agents, tasks and flows, steps, templates, inputs and the start form, review steps, conditions, loops (errors: `on_error`), sub-flows (`flow` steps), the result (`output`), sessions, restarting runs, triggers (`triggers:` schedule, every, folder, mail, watch a read-only tool, webhook URL, after another flow and error flows, documents indexed; switching on, Fire now, catch-up) | `concepts/flows.md` |
+| The knowledge base: which files, upload/delete, web pages (Wikipedia), folders, indexing (update, rebuild), file status, chunks, how the search works, the Knowledge view | `concepts/knowledge.md` |
 | Agents: agent files (model, tools, skills, preload, approvals, prompt), the Agents view (try an agent, write one with the assistant, → Agent inspector) | `concepts/agents.md` |
 | Tasks: task files (inputs, answer format, output schema), the Tasks view (run a task like a flow step), writing a task with the assistant (→ Task inspector), a task as prompt in the Workbench | `concepts/tasks.md` |
 | Skills: what a skill is, SKILL.md fields, how agents load skills, the skill picker, writing skills in the Skills view with the assistant, the skill inspector, built-in skills | `concepts/skills.md` |
 | Tools in general: which tools exist, approvals, `auto_approve`, the tool call log and stopped turns, safety rules, files, sub-agents, images | `concepts/tools.md` |
 | One tool in detail: its parameters, approval rule, settings | `reference/tools.md` |
-| The `vaf` command: running flows from a terminal or cron, exit codes, `vaf setup`, `vaf tools`, `vaf tool-calls` | `reference/cli.md` |
+| Which models work as agents, measured with `vaf bench`: speed, tool calls, multi-token prediction, mixture of experts, models whose template drops the tools | `reference/model_benchmarks.md` |
+| The `vaf` command: running flows from a terminal or cron, exit codes, `vaf triggers`, `vaf setup`, `vaf tools`, `vaf tool-calls` | `reference/cli.md` |
 | Settings: `VAF_*`, `OLLAMA_HOST`, model aliases (`model: default`), the project `.env` (IMAP, SMTP, API keys, cloud models, local hosts) | `reference/configuration.md` |
 | What is planned, what is not built yet | `plans/roadmap.md` |
 | Plans and status of the flow engine | `plans/flows_roadmap.md` |
+| Plans for flow triggers (schedule, folder, mail, watch, webhook): what is planned, in which order | `plans/triggers_roadmap.md` |
+| Manual tests with a real Ollama: what to check by hand for the latest changes | `plans/test_plan.md` |
+| Build a flow with small models: what went wrong in real runs, what changed, which model for which role, from a draft to an example flow | `plans/builder_journey.md` |
+| Testing a release: the whole product along the ways a user takes (install, first steps, template flows, safety, failures, long runs), for testers new to VAF | `plans/release_test_plan.md` |

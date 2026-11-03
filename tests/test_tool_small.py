@@ -20,10 +20,11 @@ from visual_agent_forge.backend.forge.tools.library.linkedin_search_tool import 
 from visual_agent_forge.backend.forge.tools.library.osm_route_planner import parse_coordinates, route_planner
 
 
-def call(tool, **args):
+def call(tool, json_output=False, **args):
+    """`json_output`: as a flow's tool step calls it (data, not text)."""
     from visual_agent_forge.backend.forge.tools import ToolExecutor
 
-    return ToolExecutor([tool]).execute(get_tool_name(tool), args)
+    return ToolExecutor([tool], context={"_json_output": json_output}).execute(get_tool_name(tool), args)
 
 
 # --- calculator -------------------------------------------------------------------------
@@ -178,7 +179,9 @@ FILE_TOOLS = {
     "imap_download_attachments": "test_tool_mail",
     "smtp_send_email": "test_tool_mail",
     "load_skill_resource": "test_tool_knowledge_memory_skills",
+    "knowledge_file_outline": "test_tool_knowledge_memory_skills",
     "run_sub_agent": "test_tool_sub_agent",
+    "render_typst": "test_tool_typst",
     "analyze_tabular_file": "test_tool_tabular",
     "compare_tabular_files": "test_tool_tabular",
     "update_tabular_file_cell": "test_tool_tabular",
@@ -187,13 +190,15 @@ FILE_TOOLS = {
     "add_tabular_column": "test_tool_tabular",
     "append_tabular_rows": "test_tool_tabular",
     "knowledge_search": "test_tool_knowledge_memory_skills",  # sub_path: DB filter
+    "move_file": "test_tool_filing",
+    "list_files": "test_tool_filing",
 }
 FILE_PARAM = re.compile(r"(path|file|attachment|image|filename)", re.IGNORECASE)
 
 
 def test_every_tool_is_described_and_file_tools_are_covered():
     names = [get_tool_name(tool) for tool in get_all_tools()]
-    assert len(names) == len(set(names)) == 39
+    assert len(names) == len(set(names)) == 53
     for tool in get_all_tools():
         name = get_tool_name(tool)
         assert re.fullmatch(r"[a-z][a-z0-9_]*", name), name
@@ -201,3 +206,52 @@ def test_every_tool_is_described_and_file_tools_are_covered():
         file_params = [p for p in inspect.signature(tool).parameters if not p.startswith("_") and FILE_PARAM.search(p)]
         if file_params:
             assert name in FILE_TOOLS, f"{name} takes {file_params}: add path-rule tests and list it in FILE_TOOLS"
+
+
+# --- data for flows ------------------------------------------------------------------------
+
+
+def test_flows_get_data(monkeypatch):
+    import datetime
+
+    now = call(get_current_datetime, json_output=True).data
+    saturday = datetime.date.fromisoformat(now["saturday"])
+    assert now["date"] == datetime.date.today().isoformat() and saturday.weekday() == 5
+    assert 0 <= (saturday - datetime.date.today()).days <= 6 and now["sunday"] == (saturday + datetime.timedelta(days=1)).isoformat()
+
+    monkeypatch.setattr(ddgs_websearch_tool, "DDGS", FakeDDGS)
+    FakeDDGS.queries = []
+    found = call(ddgs_websearch_tool.websearch, json_output=True, query="vaf", max_results=2).data
+    assert found == {"results": [{"title": "T0", "url": "https://x/0", "snippet": "b"},
+                                 {"title": "T1", "url": "https://x/1", "snippet": "b"}]}
+
+    mock_http(monkeypatch, lambda r: httpx.Response(200, json=[
+        {"display_name": "Hamburg", "lat": "53.55", "lon": "9.99", "category": "place", "type": "city"}]))
+    monkeypatch.setattr(osm_geocode_search, "MIN_INTERVAL_SECONDS", 0)
+    places = call(osm_geocode_search.geocode_search, json_output=True, query="Hamburg").data
+    assert places == {"places": [{"name": "Hamburg", "lat": 53.55, "lon": 9.99, "coords": "53.55,9.99", "type": "place/city"}]}
+
+    mock_http(monkeypatch, lambda r: httpx.Response(200, json={"code": "Ok", "routes": [{"distance": 12345, "duration": 4000}]}))
+    route = call(route_planner, json_output=True, origin_coords="53.55,9.99", destination_coords="53.6,10.0").data
+    assert route == {"distance_km": 12.3, "duration_min": 67, "duration": "1 h 7 min", "mode": "driving"}
+    mock_http(monkeypatch, lambda r: httpx.Response(200, json={"code": "NoRoute", "routes": []}))
+    assert call(route_planner, json_output=True, origin_coords="1,1", destination_coords="2,2").is_error  # a flow step fails
+
+
+def test_websearch_without_hits_is_an_empty_list(monkeypatch):
+    """The ddgs library raises when it finds nothing: a flow's search loop
+    failed on a query without hits (qwen3.8:27b's trial run). Nothing found
+    is an answer; a rate limit stays an error."""
+    from ddgs.exceptions import DDGSException, RatelimitException
+
+    class Raising(FakeDDGS):
+        error: Exception = DDGSException("No results found.")
+
+        def text(self, query, max_results=None):
+            raise Raising.error
+
+    monkeypatch.setattr(ddgs_websearch_tool, "DDGS", Raising)
+    assert call(ddgs_websearch_tool.websearch, json_output=True, query="nichts").data == {"results": []}
+    assert "No web results for 'nichts'" in call(ddgs_websearch_tool.websearch, query="nichts")
+    Raising.error = RatelimitException("202 Ratelimit")
+    assert "Ratelimit" in str(call(ddgs_websearch_tool.websearch, json_output=True, query="x"))

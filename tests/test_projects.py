@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from visual_agent_forge.backend.api.v1.endpoints import projects as projects_endpoint
 from visual_agent_forge.backend.core import project_loader
 from visual_agent_forge.backend.core.vaf_exceptions import InvalidAPIKeyError, ProjectConfigError
-from visual_agent_forge.backend.schemas.project import CreateProjectRequest
+from visual_agent_forge.schemas.projects import CreateProjectRequest
 from visual_agent_forge.config import settings
 
 
@@ -31,7 +31,7 @@ def test_new_project_from_the_template(vaf_home):
     created = create()
     folder = vaf_home / "projects" / "kunde"
     assert created.path == str(folder)
-    assert (folder / "agents" / "default_agent.md").is_file() and (folder / ".gitignore").is_file()
+    assert (folder / "agents" / "vaf_default.md").is_file() and (folder / ".gitignore").is_file()
     assert (folder / ".env").read_text().startswith("# Settings and secrets of the project 'Kunde'")
     assert (folder / "knowledge").is_dir() and (folder / ".forge" / "workbench").is_dir()
     registry = json.loads(settings.PROJECTS_JSON.read_text())["projects"]

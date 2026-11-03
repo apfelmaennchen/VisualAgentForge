@@ -30,7 +30,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from email.header import decode_header, make_header
 from email.message import Message
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
+from pathlib import Path
 
 from pydantic import Field
 
@@ -251,130 +252,29 @@ def _text_body(message: Message) -> str:
     return re.sub(r"[ \t]+", " ", re.sub(r"\n\s*\n+", "\n\n", without_tags)).strip()
 
 
-# --- tools --------------------------------------------------------------------------
-
-
-@ollama_tool(
-    category=ToolCategory.MAIL,
-    name="imap_list_folders",
-    description=(
-        "Lists the mail folders on the IMAP server. Only needed for folders other than "
-        "INBOX or when another tool reports that a folder does not exist."
-    ),
-)
-def imap_list_folders(_project: ProjectContext) -> str:
-    with imap_connection(_project) as imap:
-        folders = _list_folders(imap)
-    if not folders:
-        return "No folders found."
-    lines = []
-    for flags, name in folders:
-        special = [f[1:].capitalize() for f in flags & {"\\trash", "\\sent", "\\drafts", "\\junk", "\\archive"}]
-        lines.append(f"- {name}" + (f" ({', '.join(special)})" if special else ""))
-    return "Folders:\n" + "\n".join(lines)
-
-
-@ollama_tool(
-    category=ToolCategory.MAIL,
-    name="imap_read_emails",
-    description=(
-        "DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another "
-        "folder), newest first: ID, date, sender, subject, attachment hint. With "
-        "include_body=true it also returns the text of each email (shortened). Reading "
-        "does not mark emails as seen."
-    ),
-)
-def imap_read_emails(
-    _project: ProjectContext,
-    folder: Annotated[str, Field(default="INBOX", description="Folder to read, default INBOX")] = "INBOX",
-    search_criteria: Annotated[
-        str,
-        Field(
-            default="ALL",
-            description='IMAP search, e.g. ALL, UNSEEN, FROM "anna@example.com", SUBJECT "invoice", SINCE 01-Sep-2026, UID 1234',
-        ),
-    ] = "ALL",
-    limit: Annotated[int, Field(default=10, description=f"Maximum number of emails (1-{MAX_EMAILS})")] = 10,
-    include_body: Annotated[
-        bool, Field(default=False, description="Also return the text of each email")
-    ] = False,
-) -> str:
-    criteria = clean_criteria(search_criteria)
-    count = min(max(int(limit or 10), 1), MAX_EMAILS)
-    with imap_connection(_project) as imap:
-        _select(imap, folder, readonly=True)
-        try:
-            criteria.encode("ascii")
-            status, data = imap.uid("SEARCH", None, criteria)
-        except UnicodeEncodeError:
-            status, data = imap.uid("SEARCH", "CHARSET", "UTF-8", criteria.encode("utf-8"))
-        _ok(status, data, f"Search '{criteria}'")
-        uids = (data[0] or b"").split() if data else []
-        if not uids:
-            return f"No emails matching '{criteria}' in '{folder}'."
-
-        what = "(UID RFC822.SIZE BODYSTRUCTURE BODY.PEEK[])" if include_body else "(UID RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER])"
-        entries = []
-        for uid in reversed(uids[-count:]):
-            status, fetched = imap.uid("FETCH", uid, what)
-            if status != "OK":
-                continue
-            for part in fetched or []:
-                if not isinstance(part, tuple):
-                    continue
-                meta = part[0].decode(errors="replace").lower()
-                message = email.message_from_bytes(part[1], policy=email.policy.compat32)
-                has_attachment = "attachment" in meta or '("name"' in meta
-                entry = (
-                    f"ID: {uid.decode()}\n"
-                    f"Date: {message.get('Date', 'unknown')}\n"
-                    f"From: {decode_mime_header(message.get('From'))}\n"
-                    f"To: {decode_mime_header(message.get('To'))}\n"
-                    f"Subject: {decode_mime_header(message.get('Subject')) or '(no subject)'}"
-                    + (" [has attachments]" if has_attachment else "")
-                )
-                if include_body:
-                    body = _text_body(message)
-                    if len(body) > MAX_BODY_CHARS:
-                        body = body[:MAX_BODY_CHARS] + "\n... [text shortened]"
-                    entry += f"\n\n{body or '(no text)'}"
-                entries.append(entry)
-    more = f"\n\n({len(uids)} emails match; showing the newest {count}.)" if len(uids) > count else ""
-    return ("\n---\n".join(entries) or "No emails could be read.") + more
-
-
-@ollama_tool(
-    category=ToolCategory.MAIL,
-    name="imap_download_attachments",
-    description=(
-        "Saves the attachments of one email into the session's work folder and returns "
-        "their file names for other tools (e.g. analyze_pdf_file). Existing files are not overwritten."
-    ),
-)
-def imap_download_attachments(
-    _project: ProjectContext,
-    _session_id: str,
-    email_id: Annotated[str, Field(description="Email ID as returned by imap_read_emails")],
-    folder: Annotated[str, Field(default="INBOX", description="Folder of the email")] = "INBOX",
-) -> str:
-    uid = check_uid(email_id)
-    target_dir = session_dir(_project, _session_id, create=True)
-    with imap_connection(_project) as imap:
-        _select(imap, folder, readonly=True)
-        status, data = imap.uid("FETCH", uid, "(RFC822.SIZE)")
-        _ok(status, data, f"Email {email_id}")
-        size_match = re.search(rb"RFC822\.SIZE (\d+)", data[0] if data and isinstance(data[0], bytes) else b"")
-        if not size_match:
-            raise ValueError(f"Email {email_id} not found in '{folder}'.")
-        if int(size_match.group(1)) > MAX_MESSAGE_MB * 1024 * 1024:
-            raise ValueError(f"Email {email_id} is larger than {MAX_MESSAGE_MB} MB.")
-        status, data = imap.uid("FETCH", uid, "(BODY.PEEK[])")
-        _ok(status, data, f"Email {email_id}")
-        raw = next((part[1] for part in data or [] if isinstance(part, tuple)), None)
+def fetch_message(imap: imaplib.IMAP4, uid: bytes, folder: str) -> Message:
+    """One email of the selected folder, without marking it read;
+    ValueError if it is gone or larger than MAX_MESSAGE_MB."""
+    email_id = uid.decode()
+    status, data = imap.uid("FETCH", uid, "(RFC822.SIZE)")
+    _ok(status, data, f"Email {email_id}")
+    size_match = re.search(rb"RFC822\.SIZE (\d+)", data[0] if data and isinstance(data[0], bytes) else b"")
+    if not size_match:
+        raise ValueError(f"Email {email_id} not found in '{folder}'.")
+    if int(size_match.group(1)) > MAX_MESSAGE_MB * 1024 * 1024:
+        raise ValueError(f"Email {email_id} is larger than {MAX_MESSAGE_MB} MB.")
+    status, data = imap.uid("FETCH", uid, "(BODY.PEEK[])")
+    _ok(status, data, f"Email {email_id}")
+    raw = next((part[1] for part in data or [] if isinstance(part, tuple)), None)
     if raw is None:
         raise ValueError(f"Email {email_id} not found in '{folder}'.")
+    return email.message_from_bytes(raw, policy=email.policy.compat32)
 
-    message = email.message_from_bytes(raw, policy=email.policy.compat32)
+
+def save_attachments(message: Message, target_dir: Path) -> tuple[list[Path], list[str]]:
+    """Writes the email's attachments into `target_dir` (names made safe,
+    existing files not overwritten); returns the files and what was skipped."""
+    target_dir.mkdir(parents=True, exist_ok=True)
     saved, skipped = [], []
     for part in message.walk():
         if part.get_content_maintype() == "multipart":
@@ -391,8 +291,145 @@ def imap_download_attachments(
             continue
         target = unique_path(target_dir, name)
         target.write_bytes(payload)
-        saved.append(display_path(_project, target))
+        saved.append(target)
+    return saved, skipped
 
+
+# --- tools --------------------------------------------------------------------------
+
+
+@ollama_tool(
+    category=ToolCategory.MAIL,
+    name="imap_list_folders",
+    description=(
+        "Lists the mail folders on the IMAP server. Only needed for folders other than "
+        "INBOX or when another tool reports that a folder does not exist."
+    ),
+    data_note="{folders: [{name, special}]}, special e.g. 'Trash' or ''",
+    read_only=True,
+)
+def imap_list_folders(_project: ProjectContext, _json_output: bool = False) -> str | dict[str, Any]:
+    with imap_connection(_project) as imap:
+        folders = _list_folders(imap)
+    result = []
+    for flags, name in folders:
+        special = sorted(f[1:].capitalize() for f in flags & {"\\trash", "\\sent", "\\drafts", "\\junk", "\\archive"})
+        result.append({"name": name, "special": ", ".join(special)})
+    if _json_output:
+        return {"folders": result}
+    if not result:
+        return "No folders found."
+    return "Folders:\n" + "\n".join(f"- {f['name']}" + (f" ({f['special']})" if f["special"] else "") for f in result)
+
+
+@ollama_tool(
+    category=ToolCategory.MAIL,
+    name="imap_read_emails",
+    description=(
+        "DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another "
+        "folder), newest first: ID, date, sender, subject, attachment hint. With "
+        "include_body=true it also returns the text of each email (shortened). Reading "
+        "does not mark emails as seen."
+    ),
+    data_note="{emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}; body only with include_body",
+    read_only=True,
+)
+def imap_read_emails(
+    _project: ProjectContext,
+    folder: Annotated[str, Field(default="INBOX", description="Folder to read, default INBOX")] = "INBOX",
+    search_criteria: Annotated[
+        str,
+        Field(
+            default="ALL",
+            description='IMAP search, e.g. ALL, UNSEEN, FROM "anna@example.com", SUBJECT "invoice", SINCE 01-Sep-2026, UID 1234',
+        ),
+    ] = "ALL",
+    limit: Annotated[int, Field(default=10, description=f"Maximum number of emails (1-{MAX_EMAILS})")] = 10,
+    include_body: Annotated[
+        bool, Field(default=False, description="Also return the text of each email")
+    ] = False,
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
+    criteria = clean_criteria(search_criteria)
+    count = min(max(int(limit or 10), 1), MAX_EMAILS)
+    with imap_connection(_project) as imap:
+        _select(imap, folder, readonly=True)
+        try:
+            criteria.encode("ascii")
+            status, data = imap.uid("SEARCH", None, criteria)
+        except UnicodeEncodeError:
+            status, data = imap.uid("SEARCH", "CHARSET", "UTF-8", criteria.encode("utf-8"))
+        _ok(status, data, f"Search '{criteria}'")
+        uids = (data[0] or b"").split() if data else []
+        if not uids:
+            return {"emails": [], "matches": 0} if _json_output else f"No emails matching '{criteria}' in '{folder}'."
+
+        what = "(UID RFC822.SIZE BODYSTRUCTURE BODY.PEEK[])" if include_body else "(UID RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER])"
+        entries, records = [], []
+        for uid in reversed(uids[-count:]):
+            status, fetched = imap.uid("FETCH", uid, what)
+            if status != "OK":
+                continue
+            for part in fetched or []:
+                if not isinstance(part, tuple):
+                    continue
+                meta = part[0].decode(errors="replace").lower()
+                message = email.message_from_bytes(part[1], policy=email.policy.compat32)
+                has_attachment = "attachment" in meta or '("name"' in meta
+                record = {
+                    "email_id": uid.decode(), "date": message.get("Date", ""),
+                    "sender": decode_mime_header(message.get("From")), "to": decode_mime_header(message.get("To")),
+                    "subject": decode_mime_header(message.get("Subject")), "has_attachments": has_attachment,
+                }
+                entry = (
+                    f"ID: {uid.decode()}\n"
+                    f"Date: {message.get('Date', 'unknown')}\n"
+                    f"From: {decode_mime_header(message.get('From'))}\n"
+                    f"To: {decode_mime_header(message.get('To'))}\n"
+                    f"Subject: {decode_mime_header(message.get('Subject')) or '(no subject)'}"
+                    + (" [has attachments]" if has_attachment else "")
+                )
+                if include_body:
+                    body = _text_body(message)
+                    if len(body) > MAX_BODY_CHARS:
+                        body = body[:MAX_BODY_CHARS] + "\n... [text shortened]"
+                    entry += f"\n\n{body or '(no text)'}"
+                    record["body"] = body
+                entries.append(entry)
+                records.append(record)
+    if _json_output:
+        return {"emails": records, "matches": len(uids)}
+    more = f"\n\n({len(uids)} emails match; showing the newest {count}.)" if len(uids) > count else ""
+    return ("\n---\n".join(entries) or "No emails could be read.") + more
+
+
+@ollama_tool(
+    category=ToolCategory.MAIL,
+    name="imap_download_attachments",
+    description=(
+        "Saves the attachments of one email into the session's work folder and returns "
+        "their file names for other tools (e.g. analyze_pdf_file). Existing files are not overwritten."
+    ),
+    data_note="{files: [file names for other tools], paths: [workbench/... paths], skipped: [...]}",
+)
+def imap_download_attachments(
+    _project: ProjectContext,
+    _session_id: str,
+    email_id: Annotated[str, Field(description="Email ID as returned by imap_read_emails")],
+    folder: Annotated[str, Field(default="INBOX", description="Folder of the email")] = "INBOX",
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
+    uid = check_uid(email_id)
+    target_dir = session_dir(_project, _session_id, create=True)
+    with imap_connection(_project) as imap:
+        _select(imap, folder, readonly=True)
+        message = fetch_message(imap, uid, folder)
+    targets, skipped = save_attachments(message, target_dir)
+    saved = [display_path(_project, target) for target in targets]
+    names = [target.name for target in targets]
+
+    if _json_output:
+        return {"files": names, "paths": saved, "skipped": skipped}
     if not saved and not skipped:
         return f"Email {email_id} has no attachments."
     lines = [f"Saved {len(saved)} attachment(s) from email {email_id}:"] + [f"- {p}" for p in saved]
@@ -404,6 +441,7 @@ def imap_download_attachments(
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_create_folder",
+    data_note='text: created, or that it already exists',
     description="Creates a new mail folder on the IMAP server.",
 )
 def imap_create_folder(
@@ -414,6 +452,9 @@ def imap_create_folder(
         raise ValueError("Folder name is empty.")
     with imap_connection(_project) as imap:
         status, data = imap.create(encode_folder(folder_name.strip()))
+        # A flow creates its folders on every run: one that is there is fine
+        if status != "OK" and "exist" in str(data).lower():
+            return f"Folder '{folder_name.strip()}' already exists."
         _ok(status, data, f"Creating folder '{folder_name}'")
     return f"Folder '{folder_name.strip()}' created."
 
@@ -440,6 +481,7 @@ def _move(imap: imaplib.IMAP4, uid: bytes, target: str) -> None:
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_move_email",
+    data_note='text: which emails were moved and which were not found',
     description=(
         "Moves emails (a list of IDs, up to 50) from a source folder to a target folder "
         "in one go."
@@ -466,6 +508,7 @@ def imap_move_email(
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_set_flags",
+    data_note='text: which emails were flagged and which were not found',
     description=(
         "Adds or removes an IMAP flag (\\Seen, \\Answered, \\Flagged, \\Draft, \\Deleted) "
         "on emails (a list of IDs, up to 50). Setting \\Deleted needs a person's approval."
@@ -502,6 +545,7 @@ def imap_set_flags(
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_delete_email",
+    data_note='text: which emails were deleted and which were not found',
     description=(
         "Deletes emails (a list of IDs, up to 50): moves them to the trash folder if the "
         "server has one, otherwise marks them as deleted. A person approves each call "
@@ -515,7 +559,9 @@ def imap_delete_email(
         list[str] | str,
         Field(description="One or more email IDs as returned by imap_read_emails, e.g. [\"4711\", \"4712\"]"),
     ],
-    folder: Annotated[str, Field(default="INBOX", description="Folder of the email")] = "INBOX",
+    folder: Annotated[str, Field(
+        default="INBOX", description="Folder the emails are in now (not the trash: they are moved there)",
+    )] = "INBOX",
 ) -> str:
     uids = check_uids(email_ids)
     with imap_connection(_project) as imap:

@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import threading
 import time
-from typing import Annotated
+from typing import Annotated, Any
 
 import httpx
 from pydantic import Field
@@ -58,6 +58,8 @@ def country_codes(value: str | None) -> str | None:
         "Finds the coordinates (latitude/longitude) and address of a place name, address, "
         "landmark or POI via OpenStreetMap. Use it before route_planner."
     ),
+    data_note="{places: [{name, lat, lon, coords, type}]}, coords as 'lat,lon' for route_planner",
+    read_only=True,
 )
 def geocode_search(
     query: Annotated[str, Field(description="Place, e.g. 'Elbphilharmonie Hamburg' or 'Alexanderplatz Berlin'")],
@@ -65,7 +67,8 @@ def geocode_search(
     country_code: Annotated[
         str | None, Field(default=None, description="Optional ISO country code(s), e.g. 'de' or 'de,at'")
     ] = None,
-) -> str:
+    _json_output: bool = False,
+) -> str | dict[str, Any]:
     text = str(query or "").strip()
     if not text:
         raise ValueError("The place to search for is empty.")
@@ -84,6 +87,13 @@ def geocode_search(
         response = client.get(NOMINATIM_URL, params=params)
         response.raise_for_status()
         results = response.json()
+    if _json_output:
+        # coords as route_planner takes them
+        return {"places": [
+            {"name": p.get("display_name"), "lat": float(p["lat"]), "lon": float(p["lon"]),
+             "coords": f"{p['lat']},{p['lon']}", "type": f"{p.get('category', '')}/{p.get('type', '')}"}
+            for p in results or []
+        ]}
     if not results:
         return f"No places found for '{text}'."
 

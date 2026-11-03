@@ -20,6 +20,8 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.flow_ui import step_telemetry
+from visual_agent_forge.frontend.components.flow_ui.readable import readable
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.approval_card import Decider
 from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
@@ -47,10 +49,12 @@ AUTO_EXPAND = ("running", "failed", "awaiting_input")
 TYPE_ICON = {
     "agent": "smart_toy",
     "script": "terminal",
+    "tool": "build",
     "flow": "account_tree",
     "loop": "repeat",
     "condition": "call_split",
     "hitl": "front_hand",
+    "decision": "rule",
 }
 
 
@@ -90,9 +94,11 @@ def format_value(value: Any) -> tuple[str, bool]:
     return text, is_md
 
 
-def render_value(label: str, value: Any, tone: str = "slate") -> None:
+def render_value(label: str, value: Any, tone: str = "slate", readable_data: bool = False) -> None:
+    """A value in a card; `readable_data` shows data as tables and fields
+    (for a person to review) instead of JSON."""
     ui.label(label).classes("text-[10px] font-bold uppercase tracking-wider text-slate-500")
-    text, is_md = format_value(value)
+    text, is_md = (readable(value), True) if readable_data else format_value(value)
     if is_md:
         ui.markdown(text).classes(
             f"w-full text-sm text-slate-800 bg-white border border-{tone}-200 "
@@ -193,6 +199,8 @@ class StepCard:
             return f"agent: {d.agent_id} · task: {d.task_id}"
         if d.type.value == "script":
             return f"script: {d.script} ({d.execution_mode})"
+        if d.type.value == "tool":
+            return f"tool: {d.tool}" + (" · approved in the flow" if d.approve else "")
         if d.type.value == "flow":
             return f"flow: {d.flow_ref}"
         if d.type.value == "loop":
@@ -203,6 +211,8 @@ class StepCard:
             return text + (f" · on error: {d.on_error}" if d.on_error != "fail" else "")
         if d.type.value == "condition":
             return f"if {d.condition}"
+        if d.type.value == "decision":
+            return f"decision · {', '.join(d.questions or {})}" + (f" · {d.model}" if d.model else "")
         if d.type.value == "hitl":
             fields = ", ".join(f.name for f in d.form or [])
             return f"human input · {fields}" if fields else "human confirmation"
@@ -302,6 +312,8 @@ class StepCard:
             parts.append(f"→ {state.inputs['branch']}")
         if state.duration is not None:
             parts.append(f"{state.duration:.1f}s")
+        if step_telemetry.short(state.telemetry):
+            parts.append(step_telemetry.short(state.telemetry))
         if state.attempt > 1:
             parts.append(f"attempt {state.attempt}")
         return " · ".join(parts)
@@ -325,6 +337,11 @@ class StepCard:
             if state.status.value == "completed" and self.step_type not in ("loop", "condition"):
                 label = "Answer" if self.step_type == "hitl" else "Result"
                 render_value(label, state.result, tone="emerald")
+            telemetry = step_telemetry.lines(state.telemetry)
+            if telemetry:
+                with ui.column().classes("w-full gap-0 bg-slate-50 border border-slate-200 rounded-md px-2 py-1"):
+                    for line in telemetry:
+                        ui.label(line).classes("text-[11px] text-slate-600")
             if state.job_id and self.step_type == "agent":
                 ui.label(f"job {state.job_id} · session {state.session_id}").classes(
                     "text-[10px] font-mono text-slate-400"
@@ -338,7 +355,13 @@ class FormFields:
 
     def __init__(self, fields: list[dict[str, Any]], values: dict[str, Any] | None = None) -> None:
         self._fields: dict[str, tuple[str, Any]] = {}
+        # A 'buttons' field: (name, options), drawn by the HITL form as its
+        # send buttons instead of a widget here
+        self.buttons: tuple[str, list[str]] | None = None
         for spec in fields:
+            if spec.get("type") == "buttons" and self.buttons is None:
+                self.buttons = (spec["name"], [str(o) for o in spec.get("options") or []])
+                continue
             self._field(spec, (values or {}).get(spec["name"], spec.get("default")))
 
     def __bool__(self) -> bool:
@@ -403,21 +426,34 @@ class HitlForm:
             if request.get("message"):
                 ui.markdown(str(request["message"])).classes("w-full text-sm text-slate-800")
             if request.get("show") is not None:
-                render_value("To review", request["show"], tone="amber")
+                render_value("To review", request["show"], tone="amber", readable_data=True)
             self.form = FormFields(request.get("form") or [])
-            label = "Submit" if self.form else "Continue"
-            self.button = ui.button(label, icon="send", on_click=self._submit).props(
-                "unelevated dense color=primary"
-            ).classes("self-end px-3")
+            self.buttons: list[Any] = []
+            if self.form.buttons:
+                # Each option is its own button: the click is the answer
+                name, options = self.form.buttons
+                with ui.row().classes("self-end gap-2"):
+                    for index, option in enumerate(options):
+                        self.buttons.append(ui.button(
+                            option, on_click=lambda o=option: self._submit({name: o})
+                        ).props(f"unelevated dense no-caps {'color=primary' if index == 0 else 'outline color=primary'}"
+                                ).classes("px-3"))
+            else:
+                label = "Submit" if self.form else "Continue"
+                self.buttons.append(ui.button(label, icon="send", on_click=lambda: self._submit({})).props(
+                    "unelevated dense color=primary"
+                ).classes("self-end px-3"))
 
     def values(self) -> dict[str, Any]:
         return self.form.values()
 
-    async def _submit(self) -> None:
+    async def _submit(self, extra: dict[str, Any]) -> None:
         if self._on_submit is None:
             return
-        self.button.disable()
-        err = await self._on_submit(self.path, self.values())
+        for button in self.buttons:
+            button.disable()
+        err = await self._on_submit(self.path, self.values() | extra)
         if err:
             ui.notify(err, color="negative", multi_line=True)
-            self.button.enable()
+            for button in self.buttons:
+                button.enable()

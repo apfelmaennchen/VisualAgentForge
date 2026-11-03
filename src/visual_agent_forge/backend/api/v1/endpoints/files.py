@@ -1,7 +1,13 @@
-"""Files of a project for the UI: definition files (agents, tasks, flows,
-skills; Markdown only), knowledge files and a session's workbench files."""
+"""The project's file system for the UI, in one place: definition files
+(agents, tasks, flows, skills; Markdown only), knowledge files and folders,
+a session's work files and folders. Knowledge files go through the
+knowledge service, so the search index stays in step (a deleted file leaves
+it, nothing changes while an indexing run is on). The other APIs are JSON
+only."""
 
+import asyncio
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -18,11 +24,22 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 
+from visual_agent_forge.backend.core import definition_paths
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.forge.tools.path_resolver import session_dir
-from visual_agent_forge.backend.schemas.files import FileType, UploadResponse
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.knowledge import knowledge_status
+from visual_agent_forge.backend.services.knowledge.knowledge_status import IngestionBusy, KnowledgePathError
+from visual_agent_forge.schemas.files import (
+    FileEntry,
+    FileType,
+    FolderListing,
+    FolderDeleteResponse,
+    FolderRequest,
+    FolderResponse,
+    UploadResponse,
+)
 
 router = APIRouter()
 
@@ -60,6 +77,19 @@ def _get_target_file_path(
     return target_path, Path(project.path).resolve()
 
 
+def _builtin_file(file_type: FileType, filename: str) -> Path | None:
+    """The built-in flow or task of that name, if VAF ships one (read when
+    the project has no copy of it; saving writes the copy)."""
+    from visual_agent_forge.backend.core import task_loader
+    from visual_agent_forge.backend.services.flows.flow_loader_service import BUILTIN_FLOWS_DIR
+
+    folder = {FileType.FLOWS: BUILTIN_FLOWS_DIR, FileType.TASKS: task_loader.BUILTIN_TASKS_DIR}.get(file_type)
+    if folder is None or Path(filename).name != filename:
+        return None
+    path = folder / filename
+    return path if path.is_file() else None
+
+
 def _log_change(file_type: FileType, project: ProjectContext, path: Path, action: str) -> None:
     """Agents, tasks, flows and skills: which file changed when (git has
     the change itself). Work files of sessions are content, not logged."""
@@ -75,6 +105,209 @@ def _validate_extension(file_type: FileType, filename: str) -> None:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Only '.md' markdown files are allowed for {file_type.value}.",
         )
+
+
+def _knowledge_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, IngestionBusy):
+        return HTTPException(status.HTTP_409_CONFLICT, detail=str(exc))
+    return HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+# --- previews (before the file routes: '/preview/…' is no file type) ------------
+
+PREVIEW_TYPES = {".pdf", ".png", ".jpg", ".jpeg", ".svg"}
+PREVIEW_DPI = 110
+IMAGE_MEDIA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml"}
+
+
+def render_preview(path: Path, page: int) -> tuple[bytes, str, int]:
+    """(image bytes, media type, page count): a PDF page as PNG, an image
+    as it is."""
+    suffix = path.suffix.lower()
+    if suffix != ".pdf":
+        return path.read_bytes(), IMAGE_MEDIA[suffix], 1
+    import pymupdf
+
+    with pymupdf.open(path) as document:
+        count = document.page_count
+        if not 1 <= page <= count:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                                detail=f"Page {page} does not exist; the document has {count}.")
+        return document[page - 1].get_pixmap(dpi=PREVIEW_DPI).tobytes("png"), "image/png", count
+
+
+@router.get("/preview/{file_type}/{filename:path}", summary="A document page or an image to show",
+            responses={200: {"content": {"image/png": {}}, "description": "The page count is in X-Page-Count."}})
+async def preview_file(
+    file_type: FileType,
+    project: CurrentProject,
+    filename: str,
+    session_id: Annotated[str | None, Query()] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+) -> Response:
+    """For the inspector: page `page` of a PDF as PNG, or a PNG, JPEG or SVG
+    as it is, from the work or knowledge folder (same path rules as the
+    download)."""
+    if file_type not in (FileType.WORKBENCH, FileType.KNOWLEDGE):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Previews are for work and knowledge files.")
+    relative = Path(filename)
+    target, _ = _get_target_file_path(
+        file_type=file_type, filename=relative.name, project=project,
+        sub_path=str(relative.parent) if relative.parent != Path(".") else None, session_id=session_id,
+    )
+    if target.suffix.lower() not in PREVIEW_TYPES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"No preview for '{target.suffix}' files (PDF, PNG, JPEG, SVG).")
+    if not target.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"File '{filename}' not found.")
+    content, media_type, pages = await asyncio.to_thread(render_preview, target, page)
+    return Response(content=content, media_type=media_type, headers={"X-Page-Count": str(pages)})
+
+
+# --- folders (before the file routes: '/folders/…' is no file type) ------------
+
+
+@router.post("/folders/{file_type}", response_model=FolderResponse, status_code=status.HTTP_201_CREATED,
+             summary="Create a folder in knowledge/ or a session's work folder")
+async def create_folder(
+    file_type: FileType,
+    req: FolderRequest,
+    project: CurrentProject,
+    session_id: Annotated[str | None, Query()] = None,
+) -> FolderResponse:
+    if file_type == FileType.KNOWLEDGE:
+        try:
+            return FolderResponse(path=await asyncio.to_thread(knowledge_status.create_folder, project, req.path))
+        except KnowledgePathError as exc:
+            raise _knowledge_error(exc) from exc
+    base = _folder_base(file_type, project, session_id)
+    target = _inside(base, req.path)
+    if target.exists():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"'{req.path}' exists already.")
+    target.mkdir(parents=True)
+    return FolderResponse(path=target.relative_to(base).as_posix())
+
+
+@router.delete("/folders/{file_type}", response_model=FolderDeleteResponse,
+               summary="Delete a folder with its files (knowledge: and their index entries)")
+async def delete_folder(
+    file_type: FileType,
+    project: CurrentProject,
+    path: Annotated[str, Query()],
+    session_id: Annotated[str | None, Query()] = None,
+) -> FolderDeleteResponse:
+    if file_type == FileType.KNOWLEDGE:
+        try:
+            removed = await asyncio.to_thread(knowledge_status.delete_folder, project, path)
+        except (KnowledgePathError, IngestionBusy) as exc:
+            raise _knowledge_error(exc) from exc
+        return FolderDeleteResponse(removed_from_index=removed)
+    target = _inside(_folder_base(file_type, project, session_id), path)
+    if not target.is_dir():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=f"No folder '{path}'.")
+    shutil.rmtree(target)
+    return FolderDeleteResponse()
+
+
+def _folder_base(file_type: FileType, project: ProjectContext, session_id: str | None) -> Path:
+    """Folders are for knowledge/ and a session's work folder; definitions
+    are single files in their folders."""
+    if file_type != FileType.WORKBENCH:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="Folders exist in knowledge/ and in the work folder.",
+        )
+    # Without a session: the whole work folder (the file browser's paths)
+    base = _base_dir(file_type, project, session_id)
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def _inside(base: Path, path: str) -> Path:
+    """A folder below `base` (never `base` itself or outside it)."""
+    relative = Path(str(path or "").replace("\\", "/").strip("/"))
+    target = (base / relative).resolve()
+    if target == base or not target.is_relative_to(base) or any(p.startswith(".") for p in relative.parts):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"'{path}' is not a valid folder.")
+    return target
+
+
+# --- listing (before the file routes: '/list/…' is no file type) -----------------
+
+BROWSABLE = (FileType.WORKBENCH, FileType.KNOWLEDGE)
+HIDDEN = {"__pycache__", "node_modules"}
+
+
+def list_folder(base: Path, path: str) -> tuple[str, list[FileEntry], bool]:
+    """(clean path, entries, exists) of a folder below `base`; hidden names
+    (starting with '.') are left out and never listed into."""
+    relative = Path(str(path or "").replace("\\", "/").strip("/"))
+    if any(part in ("..", "") or part.startswith(".") for part in relative.parts):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"'{path}' is not a valid folder.")
+    target = (base / relative).resolve()
+    if not target.is_relative_to(base):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"'{path}' is not a valid folder.")
+    clean = relative.as_posix() if relative.parts else ""
+    if not target.is_dir():
+        return clean, [], False
+    entries = []
+    for child in target.iterdir():
+        if child.name.startswith(".") or child.name in HIDDEN or child.is_symlink():
+            continue
+        stat = child.stat()
+        is_dir = child.is_dir()
+        entries.append(FileEntry(
+            name=child.name,
+            path=(relative / child.name).as_posix(),
+            is_dir=is_dir,
+            size=sum(1 for c in child.iterdir() if not c.name.startswith(".")) if is_dir else stat.st_size,
+            modified_at=datetime.fromtimestamp(stat.st_mtime, timezone.utc),
+        ))
+    entries.sort(key=lambda e: (not e.is_dir, e.name.lower()))
+    return clean, entries, True
+
+
+@router.get("/list/{file_type}", response_model=FolderListing, summary="The files and folders of a folder")
+async def list_files(
+    file_type: FileType,
+    project: CurrentProject,
+    path: Annotated[str, Query()] = "",
+) -> FolderListing:
+    """For the file browser: one folder of the work folder (all sessions'
+    folders, '' is the workbench itself) or of knowledge/. Paths are
+    relative to that area, as the download, preview and delete routes take
+    them without session_id."""
+    if file_type not in BROWSABLE:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Browsing is for work and knowledge files.")
+    base = _base_dir(file_type, project, None)
+    clean, entries, exists = await asyncio.to_thread(list_folder, base, path)
+    return FolderListing(area=file_type, path=clean, entries=entries, exists=exists)
+
+
+# Ids the definition files are found by, and the suffix an id may carry
+_DEFINITION_SUFFIXES = {FileType.AGENTS: (), FileType.TASKS: (".task",), FileType.FLOWS: (".flow",)}
+
+
+@router.get("/ids/{file_type}", response_model=dict[str, str], summary="Definition files by their id")
+async def definition_files_by_id(file_type: FileType, project: CurrentProject) -> dict[str, str]:
+    """Agents, tasks or flows: id → path below the folder (e.g.
+    'zeugnis_pruefer' → 'arbeitszeugnis/zeugnis_pruefer.md'). Files may sit in
+    sub-folders; the id is the file name, the first file of a name counts."""
+    if file_type not in _DEFINITION_SUFFIXES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Ids are for agents, tasks and flows.")
+    base_dir = Path(getattr(project, f"{file_type.value}_dir"))
+    found = await asyncio.to_thread(definition_paths.files_by_id, base_dir, _DEFINITION_SUFFIXES[file_type])
+    ids = {key: definition_paths.relative_name(base_dir, path) for key, path in found.items()}
+    # Built-in flows and tasks the project has no copy of (their copy would go to the top)
+    from visual_agent_forge.backend.core import task_loader
+    from visual_agent_forge.backend.services.flows.flow_loader_service import builtin_flow_files
+
+    shipped = {FileType.FLOWS: list(builtin_flow_files()), FileType.TASKS: task_loader.builtin_task_ids()}
+    return {**{key: f"{key}.md" for key in shipped.get(file_type, [])}, **ids}
+
+
+# --- files ------------------------------------------------------------------------
 
 
 @router.get("/{file_type}", response_model=list[str])
@@ -100,8 +333,23 @@ async def upload_file(
     sub_path: Annotated[str | None, Form()] = None,
     session_id: Annotated[str | None, Form()] = None,
 ):
-    """Upload a new file using multipart form-data."""
-    filename = Path(file.filename).name
+    """Upload a new file using multipart form-data; one of that name is
+    replaced. Knowledge files: any type (only some are indexed), in the
+    folder `sub_path`; nothing is indexed yet."""
+    filename = Path(file.filename or "").name
+    if file_type == FileType.KNOWLEDGE:
+        content = await file.read()
+        await file.close()
+        try:
+            result = await asyncio.to_thread(
+                knowledge_status.save_uploads, project, sub_path or "", [(filename, content)])
+        except (KnowledgePathError, IngestionBusy) as exc:
+            raise _knowledge_error(exc) from exc
+        return UploadResponse(
+            filename=Path(result.saved[0]).name, file_type=file_type,
+            relative_path=f"{Path(project.knowledge_dir).name}/{result.saved[0]}",
+            project_id=str(project.id), replaced=bool(result.replaced),
+        )
     _validate_extension(file_type, filename)
 
     target_path, project_root = _get_target_file_path(
@@ -113,6 +361,7 @@ async def upload_file(
     )
 
     target_path.parent.mkdir(parents=True, exist_ok=True)
+    replaced = target_path.is_file()
 
     try:
         with target_path.open("wb") as buffer:
@@ -131,6 +380,7 @@ async def upload_file(
         relative_path=target_path.relative_to(project_root).as_posix(),
         project_id=str(project.id),
         session_id=session_id,
+        replaced=replaced,
     )
 
 
@@ -154,6 +404,8 @@ async def download_file(
         session_id=session_id,
     )
 
+    if not target_path.is_file() and not sub_path:
+        target_path = _builtin_file(file_type, actual_filename) or target_path
     if not target_path.is_file():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -223,7 +475,14 @@ async def delete_file(
     filename: str,
     session_id: Annotated[str | None, Query()] = None,
 ):
-    """Delete a file from the server."""
+    """Delete a file from the server; a knowledge file also leaves the index
+    (also one that is only left in the index)."""
+    if file_type == FileType.KNOWLEDGE:
+        try:
+            await asyncio.to_thread(knowledge_status.delete_file, project, filename)
+        except (KnowledgePathError, IngestionBusy) as exc:
+            raise _knowledge_error(exc) from exc
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     file_path_obj = Path(filename)
     actual_filename = file_path_obj.name
     sub_path = str(file_path_obj.parent) if file_path_obj.parent != Path(".") else None

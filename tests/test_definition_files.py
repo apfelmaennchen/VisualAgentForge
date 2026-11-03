@@ -1,6 +1,6 @@
 """New/delete helpers for agents, tasks and flows (frontend/components/definition_files.py)."""
 
-from visual_agent_forge.backend.schemas.agents import AgentConfig
+from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 from visual_agent_forge.frontend.components.definition_files import (
     PROTECTED,
     definition_slug,
@@ -56,4 +56,4 @@ def test_flows_using_finds_nested_steps():
 
 
 def test_fallback_agent_is_protected():
-    assert ("agents", "default_agent") in PROTECTED
+    assert ("agents", "vaf_default") in PROTECTED

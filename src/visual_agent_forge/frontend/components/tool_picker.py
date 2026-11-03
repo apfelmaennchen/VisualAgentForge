@@ -24,6 +24,10 @@ def tool_item(info: ToolInfo) -> PickItem:
         badges.append(Badge("approval", "warning", f"Waits for your approval: {info.approval}"))
     if info.settings:
         badges.append(Badge("needs settings", "grey-6", "Project .env: " + ", ".join(info.settings)))
+    if info.prompt_tokens:
+        badges.append(Badge(f"≈ {info.prompt_tokens:,} tok", "blue-grey-4",
+                            "Its description is in every call of an agent that has it: about this many tokens "
+                            "(estimated from length; models render tools differently, the inspector measures)"))
     return PickItem(
         name=info.name,
         group=info.category_label or "Other",

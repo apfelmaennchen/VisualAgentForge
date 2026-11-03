@@ -1,11 +1,12 @@
 # Visual Agent Forge Roadmap
 
-> Status: draft · Last update: 2026-09-24
+> Status: draft · Last update: 2026-10-05
 
 This is the project-level plan. It groups the open work into workstreams and
 suggests an order. Detailed plans live in their own files:
 
 - Flows: [`flows_roadmap.md`](flows_roadmap.md)
+- Flow triggers: [`triggers_roadmap.md`](triggers_roadmap.md)
 
 ---
 
@@ -107,6 +108,11 @@ Follow-ups:
 2. ✅ Knowledge search quality: the full-text part searched the whole query
    as one phrase and kept arbitrary matches; now significant words (OR,
    BM25), best matches first, a larger candidate pool for RRF.
+   Later (2026-10-02): weak keyword hits cut, substring (trigram) full
+   text for compounds, the embeddings' query instruction, 260/320-token
+   chunks, and ✅ `vaf knowledge eval` to measure the search with known
+   questions (next: a set of questions over more documents, then decide
+   whether Rerank becomes the default and whether agents rerank too).
 3. Verify the OSM tools against the live services (Nominatim, FOSSGIS
    routing); the sandbox could not reach them.
 4. ✅ Approval gate for sensitive tools: `@ollama_tool(requires_approval=...)`,
@@ -214,6 +220,57 @@ vaf knowledge reindex [--project P] [--folder F]
     `VAF_HISTORY_TURNS` (5, was 10) turns, older tool results shortened,
     and a note when older turns exist. Open: summaries by the model
     (the compression is shortening, nothing is summarized away).
+  - **Ollama's cache across turns** (measured 2026-10-05, Strix Halo,
+    `vaf bench` model calls): within a turn each call reads only what is
+    new; the first call of the next turn read the whole previous turn
+    again (12b: 12 s instead of well under 1). ✅ The history gives a
+    round's tool calls back as one assistant message, as the model saw
+    them, and leaves earlier thinking out when the agent says
+    `include_thinking_history: false` (it was sent anyway). Open:
+    shorten older tool results only when the context gets full (e.g. above
+    75 % of `num_ctx`), not at every new turn: each shortening changes the
+    history and costs one full read; `session_history_read` brings the
+    full result back when needed.
+  - **Prewarm the cache after a turn** (idea, 2026-10-05): with
+    `include_thinking_history: false` (gemma4's guidelines: earlier
+    thinking stays out of the history) the next turn's history differs
+    from what the model saw during the turn, so the first call of a
+    follow-up reads the previous turn again (12b on the Ryzen: about
+    10 s). Instead, right after an answer, while the user reads, VAF sends
+    the history as the next turn will have it to Ollama with
+    `num_predict: 1`; the follow-up then reads only the new question.
+    - A setting `VAF_PREWARM_HISTORY` (off by default until measured) and
+      only for chats (a flow's next step has another agent or prompt);
+      only for agents with `include_thinking_history: false` (with
+      `true`, e.g. qwen3, the history already is what the model saw).
+    - Not when another job waits for the model (job slots): the prewarm
+      gives way, it never delays real work; a job that takes the model in
+      between makes it useless, which costs nothing but the GPU time.
+    - The same history builder as the real turn (one function), or the
+      cache does not match; measured with `vaf bench` (prompt 2's first
+      call) and in the chat's telemetry.
+- **Debug mode: the exact requests to Ollama** (idea, 2026-10-06). What
+  reaches the model is built from the agent file, the history (shortened
+  results, thinking left out, rounds), the skills' summaries and a few
+  texts the code adds (the tool limit's announcement, the note on older
+  turns). The bugs found on 2026-10-05 sat exactly there. Rather than a
+  view that rebuilds the request (and could differ from it), VAF writes
+  the request itself, right before it goes to Ollama:
+  - `VAF_DEBUG_REQUESTS=true` (off by default: only when looking for a
+    problem), one JSON line per model call in
+    `~/VisualAgentForge/log/requests/<date>.jsonl`: time, job, session,
+    agent, model, options, `think`, messages, tool names, and with the
+    answer's telemetry (prompt tokens, prefill seconds) on the same line.
+  - Every call that goes to a model: the agent loop, sub-agents, flow
+    steps, reranking, decisions, `vaf bench` (its report could point to
+    the lines of its run).
+  - Tool descriptions once per file and agent (by hash), not in every
+    line; images as name and size, not as base64.
+  - The log holds what the agent read (mails, documents): it stays on
+    this computer, files older than `VAF_DEBUG_REQUESTS_DAYS` (7) are
+    deleted; API keys never reach a prompt, so none reach the log.
+  - Later, if it proves useful: the telemetry under an answer links to
+    its lines ("Requests of this turn").
   - Already there as mid-term memory: the memory service
     (`memory_store_fact` / `memory_retrieve_fact`), facts that outlive a
     session.
@@ -226,6 +283,237 @@ vaf knowledge reindex [--project P] [--folder F]
   `generic_api_request`, OSM), cloud models, model pulls; the tools say
   why instead of failing on the network. Plus a list in the docs of every
   connection VAF can make.
+
+### D4. Several Ollama servers
+
+Not a bigger model, but more small ones in parallel: a Mac mini, an old
+gaming PC and the laptop each run an 8B model, and VAF spreads the work.
+Parallel work exists already (flow loops with `concurrency`,
+`vaf_knowledge_analyzer` handing chunk windows to helpers, several chats); with
+one Ollama it only queues. It suits the concept: one server process, so
+the process knows every server's load without any coordination, and the
+job places (`VAF_MAX_PARALLEL_JOBS`) already limit how many turns run.
+
+Small in code: the model is called in three places (`react_orchestrator.py`,
+`ollama.Client()` per turn; `embeddings.py`, `ollama.embed`; `reranker.py`,
+`ollama.chat`), model lists and pulls in `setup_check`, `model_setup` and
+the dashboard. All get their server from one module.
+
+- **Setting:** `VAF_OLLAMA_HOSTS`, e.g.
+  `http://gpu-box:11434 [4], http://mini:11434 [1]` with each server's
+  capacity (its `OLLAMA_NUM_PARALLEL`); without it `OLLAMA_HOST` as today.
+  Pinning in the list, not in agent files (agents stay portable), e.g. the
+  vision model only on the machine with the big GPU.
+- **Route per turn, not per call:** a ReAct turn sends its growing context
+  several times; on the same server Ollama reuses the part it has
+  processed and keeps the model loaded. A session prefers the server of
+  its last turn.
+- **Choice:** servers that have the model (`/api/tags`), then those where
+  it is loaded (`/api/ps`: no load time), then the fewest calls running
+  relative to capacity.
+- **Places:** the job places become the sum of the servers' capacities; a
+  turn waits for a place on a server that has its model.
+- **Embeddings must match exactly:** vectors of different builds of a
+  model cannot be compared. Embeddings run on servers with the identical
+  model digest (from `/api/tags`), else on one fixed server; the index
+  records the digest that built it.
+- **Failover:** the conversation lives in our messages, not on the
+  server: a server that does not answer is marked down, the call goes to
+  the next one, checked again later.
+- **Visible:** the dashboard lists the servers (up, models, calls running,
+  capacity); a turn's telemetry names its server.
+- **Security:** Ollama has no login: servers in your own network only,
+  documented.
+- **Not a proxy:** LiteLLM balances Ollama too, but as a service of its own
+  translating to the OpenAI format (`think`, `format`, `options` would
+  have to survive it); small Ollama proxies know nothing about loaded
+  models or our places. Built in, it is about 200 lines.
+
+### D5. Chat commands
+
+Commands typed into the chat input that VAF carries out itself, without a
+model: no tokens, no wrong guesses, no approval card for something you
+started yourself. Their results go into the chat (and, as session notes,
+to the model's next turn), so the conversation knows what happened.
+Commands are for things where you know exactly what should happen;
+anything that needs judgment ("summarize", "answer the mail") stays with
+the model or a flow.
+
+**Shared, built with the first command:**
+
+- A command palette: typing `/` lists the commands with a short help;
+  names are completed (flows, agents, tasks, skills, triggers).
+- A command calls the same API as the UI's buttons: one logic, the same
+  validation and rules.
+- Results appear in the chat and go to the model as a session note
+  (Rufus knows that you just rebuilt the index or stored a fact).
+- Destructive commands (`/rebuild`, `/forget`) ask first.
+
+**The commands** (suggested order in bold; each a small item of its own):
+
+| Area | Command | What it does |
+|---|---|---|
+| Flows | **`/flow`** | `/flow` lists the flows; `/flow write_invoice` opens its typed start form in the chat; `/flow write_invoice client=miller amount=120` starts it right away if the values pass. The run appears as a line with a link; its result comes back as a session note when it ends (the mechanism of Rufus's `start_flow`) |
+| Session | **`/new`** | A new session with the same agent |
+| Knowledge | **`/search question`** | The Knowledge search without a model: hits with source chips; to see whether something is found at all before asking the model |
+| Knowledge | **`/reindex [folder]`**, **`/rebuild`** | Update the index (new and changed files) or rebuild it completely (asks first); progress as a line in the chat |
+| Memory | **`/remember key: value`**, **`/memory`**, `/forget key` | Store a fact, list all facts, forget one (asks first): the memory tools, exactly as typed |
+| Tools | **`/tool name args`** | Calls a tool without a model, e.g. `/tool websearch Ollama 0.12`, `/tool get_current_datetime`: to test tools and settings (IMAP, API keys); tools that need approval still show their approval card |
+| System | **`/help [question]`** | Lists the commands; with a question it answers from the docs (built-in skill `vaf_help`), the only command that uses a model |
+| Session | `/find text` | Searches earlier turns of this session (like `session_history_search`) |
+| Session | `/export` | Downloads the chat as Markdown, tool calls on request |
+| Session | `/rename name` | Renames the session (to find it in the session manager) |
+| Agents | `/agent name` | Switches the agent in the Workbench |
+| Tasks | `/task name [key=value …]` | Loads a task as prompt (today a picker), with values starts it at once |
+| Skills | `/skill name` | Loads a skill into the conversation for sure instead of hoping the model does (small local models) |
+| Agents | `/think off\|medium\|high` | Thinking for the next answer |
+| Flows | `/runs` | The latest runs of this session or project, with status and link |
+| Triggers | `/triggers [flow]`, `/fire flow trigger` | The triggers with on/off; a test fire like ⚡ in the Flows view |
+| System | `/status` | Ollama, models, turns running and queued (job places), triggers on: the dashboard in one line |
+| Files | `/files` | Opens the file browser |
+
+**The start form when an agent starts a flow** (with `/flow`, same form):
+today Rufus asks for each input in the chat and then shows the approval
+card for `start_flow` with the inputs as JSON. Instead, the approval card
+for `start_flow` becomes the flow's typed start form (the one of the Run
+view: one field per declared input, multi-line where the input is text,
+required ones marked), filled with what the agent took from the
+conversation. You correct or add, then *Start* approves. The agent asks
+less (only what it cannot guess), long inputs (a letter, an address) are
+typed in a text field instead of the chat line, and what starts is what
+you saw. The changed values go back to the agent with the approval, so
+its next turn knows what was started.
+
+### D6. Decisions (Ollama System One) — first version ✅
+
+Ollama's `/v1/systemone` (server v0.35+, `ollama` Python package 0.6.3+,
+a System One model such as `nimble`) answers questions about a state with
+probabilities instead of generated text: `choice` (one of 2-26 options),
+`noul` (probability of true), `score` (a place on a scale). Flows are where
+this pays off: a chat UI shows an answer, a flow can route on it and on how
+sure it is.
+
+1. ✅ Step type `decision` (`state`, `questions` with `choice` / `yes_no` /
+   `score`, `model`; `VAF_DECISION_MODEL`), result per question with
+   probabilities, conditions route on `.choice` / `.yes` / `.confidence`;
+   flow check, editor card with a questions editor, references for the
+   steps after it.
+2. ✅ Tested against the real endpoint with `nimble` (2026-10-03): the
+   answer format matched; `probability` for choice, score probabilities
+   by level and a `confidence` for yes_no (System One's measure: 1 minus
+   the normalised entropy) were added from what the real answers showed.
+3. ✅ `vaf setup` reports a server older than v0.35 and the decision model
+   (optional, `--with-decisions`); the first start and the UI do not ask
+   for it.
+4. ✅ (experiment) The knowledge reranker with System One: `rerank_decision`,
+   one yes/no question per candidate, sorted by the probability of yes;
+   a choice in the Knowledge search, `vaf knowledge eval --rerank-decision`
+   next to `--rerank`. Measured (2026-10-03): slower than the chat model's
+   rerank, the same top hit; not worth it with `nimble` for now.
+5. Answer evaluation for `vaf knowledge eval --answers` (`yes_no`: does
+   the answer match the expected one?).
+6. Natural-language conditions for watch triggers (`when:` as a
+   `yes_no` question on the tool's result).
+7. ✅ Template: the example flow *Triage a message* (decision → route
+   when sure, review when not) and *Compare decision and agent* (the same
+   message by both kinds of step, side by side); a mail-trigger variant
+   later.
+
+### D7. Skill packages and a skill library (idea, decide after the release tests)
+
+Why: what an agent carries costs time in every new chat. Measured
+2026-10-05 (gemma4:12b MTP, Ryzen AI Max 385): "Why is the sky blue?" took
+22 s with an empty agent and 39 s with `vaf_default` (5,655 tokens of
+prompt, skills and 28 tools prefilled, generation 12 % slower); a
+one-tool agent called its tool and answered in 5 s. Delegating to a
+sub-agent keeps tools out of the caller's context, and `vaf_slim` with
+the `delegate_*` skills showed that gemma4:12b delegates reliably.
+
+Not tools that change during a turn: the chat template puts the tools at
+the start of the prompt, so changing them throws Ollama's cache away, and
+the history would hold calls of tools the next turn no longer has.
+
+1. **Skill packages:** a skill folder may bring its own sub-agent
+   (`agent.md`: model, tools, `num_ctx`, prompt) next to `SKILL.md` and
+   `references/`. `run_sub_agent(agent="<skill>")` runs it, in the
+   caller's sub-session as now, allowed only for the caller's skills. The
+   caller needs `run_sub_agent` and one line of description per skill;
+   loading the skill first is only needed when the description is not
+   enough to decide. The skill inspector shows the agent with the agent
+   form. First case: weather (`geocode_search`, `generic_api_request` and
+   the Open-Meteo instructions), which takes the two most expensive tools
+   out of `vaf_default`; measured before/after with the inspector and
+   `vaf bench`.
+   - Compatibility rule: `SKILL.md` stays complete on its own (an agent
+     with the tools can follow it without the sub-agent); engines that do
+     not know `agent.md` ignore it, as they ignore what they do not use
+     in `references/`. Tool names are VAF's anyway.
+   - Skills naming agents in `agents/` (the `delegate_*` skills) stay:
+     `email_manager` is also used directly in the Workbench.
+2. **Skill library for all projects:** `~/VisualAgentForge/skills/` as a
+   level between the project's skills and the built-in ones (lookup:
+   project → library → built-in, the pattern built-in agents and skills
+   already follow). The library can be a git repository: sharing is
+   cloning, no marketplace, no server.
+   - A package brings prompts and tool rights: importing someone else's
+     is like running their code. Importing stays a deliberate step
+     (copy or clone, visible in the skill inspector as *library*), and
+     approvals apply as for every tool.
+
+### D8. From a chat to a flow ("Record & Forge")
+
+Why: a flow is the durable form of work, but writing steps, templates and
+reviews is a hurdle for people who are not developers. The work itself
+often happens first in a chat: the user does it once with Rufus or an
+agent, sees that it works, and wants it again. The chat already holds what
+a flow needs: the tool calls with their arguments (`tool_calls` log), the
+order (rounds in the history), the approvals, the delegations
+(sub-sessions). A chat is not a clean recording though: it has detours,
+errors and corrections, so the result is a **checked first draft** the
+user reviews, never a flow that is saved or run by itself.
+
+1. ✅ **The skill `flow_authoring`** for `vaf_builder` (2026-10-09):
+   design rules, step types, templates, reviews, triggers, the output
+   format, and how to turn chat work into a flow. **→ Flow editor** under
+   an answer opens the flow in *Flows › Edit*, unsaved; an answer with a
+   flow and its task offers both. Already works from a chat: switch the
+   session's agent to `vaf_builder` and ask for the flow.
+2. **Session trace:** a module `session_trace.py` (module functions) that
+   turns a session into a compact list of steps: tool calls with
+   arguments and a shortened result (keys and columns, not the full data),
+   the user's messages, approvals, delegations with their sub-session.
+   Found without a model:
+   - **Data flow:** an argument that appears literally in an earlier
+     tool result becomes a reference `{{ steps.<id>... }}`.
+   - **Input candidates:** values the user typed (a file, a name, an
+     amount) that later appear in arguments.
+   - **Review candidates:** where the user corrected or confirmed
+     something, and every approval.
+   Schema in `schemas/`, endpoint `GET /sessions/{id}/trace`; tests with
+   recorded sessions.
+3. **Draft:** a skeleton without a model (tool calls → `tool` steps,
+   delegations → `agent` steps with that agent, approvals →
+   `approve: true` after a review step), then `vaf_builder` fills in
+   names, prompts and the tasks the agent steps need, from the trace and
+   the skill. The consistency check runs on the result; its problems go
+   back to the model once. The trace the model got stays visible (what
+   went to the model is never hidden).
+4. **UI: "Turn into a flow"** in the chat. A dialog lists the found
+   steps: keep or drop each, a value fixed or a flow input, "review
+   before this step?", and at the end "when should it run?" (none, a
+   schedule, a folder, a mail folder). The draft opens in *Flows › Edit*,
+   unsaved, as in step 1.
+5. Docs (flows page, test plan with real sessions and models).
+
+Open questions:
+- Long sessions: the trace must fit the builder's context; results are
+  shortened to their shape.
+- Not every tool call is a fixed step: a call whose arguments came from
+  the model's judgment ("which of these mails are invoices?") belongs in
+  an agent or decision step. The heuristic marks such calls; the dialog
+  lets the user decide.
+- A tool that lists the project's agents and tasks would let the builder
+  reuse them instead of writing new tasks (also useful in step 1).
 
 ### E. Code review and tests
 
@@ -387,6 +675,23 @@ user perspective first, developer perspective last. Examples should run
 end-to-end on a typical laptop model (e.g. proposal from a tender, weekly
 client report, research brief, mail triage).
 
+A tutorial in the getting started guide that leads through building
+*Synthesize documents* with *Build a flow* (request, check and trial, the
+run record, a change request, a step by hand), next to or instead of some
+example flows: a user gets the example and learns how to get there. Its
+material: [builder_journey.md](builder_journey.md).
+
+Shorter pages before the release: *Recent changes* keeps the last weeks,
+older days move to a changelog page; the triggers get a page of their own
+next to flows. Agents read long pages by section already (2026-11-01), so
+this is for people reading them.
+
+Before the release (decided 2026-11-01): few examples, in English except
+the German *Arbeitszeugnis* pack. Still German: the flow and task
+`text_korrigieren` and agent `lektor` (pack *text*), and the pack titles and
+descriptions in `templates/examples.yaml`. Choose the packs that go into
+the release first, then translate only those.
+
 Launch polish: a version number that is shown and released, CI running the
 tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 
@@ -406,6 +711,12 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 8 | ✅ A/M2 sub-flow, loop `on_error` | Real flows need them |
 | 9 | F Audit trail | Builds on runs, HITL and RAG provenance |
 | 10 | A/M5 Dynamic sub-flows | After HITL, so generated flows can be reviewed |
+| 11 | Flow triggers ([plan](triggers_roadmap.md)), phases 0–6 ✅ | Flows that start themselves: schedule, folder, mail |
+| 12 | D4 Several Ollama servers | Unattended and parallel flows pay off with more than one model server |
+| 13 | D5 Chat commands, `/flow` first | Known flows from the chat without a model turn |
+| 14 | D6 Decisions, ✅ step type; real-endpoint test, setup check, reranker next | Routing with probabilities: what a flow can do and a chat cannot |
+| 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
+| 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).

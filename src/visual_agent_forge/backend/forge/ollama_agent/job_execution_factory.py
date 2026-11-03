@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.schemas.jobs import JobRequest
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.schemas.task import TaskConfig
+from visual_agent_forge.backend.schemas.task_files import TaskConfig
 
 
 def generate_job_id(prefix: str = "job") -> str:
@@ -48,6 +48,11 @@ class JobContext:
     # Approval function of a calling job (sub-agents ask where the user
     # watches, i.e. in the parent job); None = the job asks itself
     approve: Any = None
+    # A sub-agent: runs in its caller's job slot, since the caller only waits
+    # for it (see job_slots)
+    nested: bool = False
+    # The turn's telemetry once the job completed: a flow step keeps a summary
+    telemetry: Any = None
 
 
 def render_task_prompt(task_config: TaskConfig, inputs: dict[str, Any]) -> str:
@@ -88,10 +93,12 @@ def resolve_job(project: ProjectContext,
 
         final_prompt = render_task_prompt(task_config, task_inputs or {})
 
+        # Ollama's `format`: a JSON schema, or "json" for any JSON. OpenAI's
+        # {"type": "json_object"} would be read as a schema of an unknown type
         if task_config.output_schema:
             response_format = task_config.output_schema
         elif task_config.output_format == "json":
-            response_format = {"type": "json_object"}
+            response_format = "json"
 
     else:
         final_prompt = prompt

@@ -11,11 +11,13 @@ the docs cannot drift from the code.
 from __future__ import annotations
 
 import inspect
+import json
 import re
 from collections.abc import Callable
 from typing import Any
 
 from visual_agent_forge.backend.forge.tools import get_all_tools_map, get_tool_name
+from visual_agent_forge.schemas.agents import estimate_tokens
 from visual_agent_forge.schemas.tools import ToolCategory, ToolInfo, ToolParameter
 
 # Tools without a category (e.g. added by a test); the library's all have one
@@ -38,6 +40,18 @@ def approval_rule(tool: Callable) -> str | None:
     if callable(flag):
         return getattr(tool, "approval_note", None) or "depends on the arguments"
     return "always" if flag else None
+
+
+def in_flows(tool: Callable) -> bool:
+    return getattr(tool, "in_flows", True)
+
+
+def flow_rule(tool: Callable) -> str | None:
+    """The reference's line on flows: only for tools with something to say."""
+    note = getattr(tool, "flow_note", None)
+    if not in_flows(tool):
+        return "not in a tool step" + (f". {note}" if note else "")
+    return note
 
 
 def settings_used(tool: Callable) -> list[str]:
@@ -105,7 +119,12 @@ def tool_info(tool: Callable) -> ToolInfo:
         category_label=category.label if category else OTHER_AREA,
         approval=approval_rule(tool),
         settings=settings_used(tool),
+        in_flows=in_flows(tool),
+        flow_note=getattr(tool, "flow_note", None),
+        data_note=getattr(tool, "data_note", None),
+        read_only=getattr(tool, "read_only", False),
         parameters=[ToolParameter(**row) for row in parameters(tool)],
+        prompt_tokens=estimate_tokens(json.dumps(tool.ollama_schema)),
     )
 
 
@@ -123,6 +142,13 @@ def render_tool(tool: Callable, heading: str = "###") -> str:
     used = settings_used(tool)
     if used:
         facts.append("**Settings:** " + ", ".join(f"`{s}`" for s in used))
+    flows = flow_rule(tool)
+    if flows:
+        facts.append(f"**Flows:** {flows}")
+    if getattr(tool, "data_note", None):
+        facts.append(f"**Data in flows:** {tool.data_note}")
+    if getattr(tool, "read_only", False):
+        facts.append("**Read-only:** usable in watch triggers")
     if facts:
         lines += [" · ".join(facts), ""]
     rows = parameters(tool)
@@ -174,6 +200,6 @@ def render_text(name: str | None = None) -> str:
     for area, grouped in tools_by_area().items():
         lines.append(area)
         for tool in grouped:
-            mark = " (approval)" if approval_rule(tool) else ""
+            mark = (" (approval)" if approval_rule(tool) else "") + ("" if in_flows(tool) else " (not in flows)")
             lines.append(f"  {get_tool_name(tool):<32} {tool.get_summary(70)}{mark}")
     return "\n".join(lines) + "\n"

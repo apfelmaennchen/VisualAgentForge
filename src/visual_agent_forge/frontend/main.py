@@ -21,6 +21,10 @@ from visual_agent_forge.backend.core.database import (
     close_all_engines,
 )
 from visual_agent_forge.backend.core.logger import logger, setup_logger
+from visual_agent_forge.backend.services.flows import trigger_webhook
+from visual_agent_forge.backend.services.flows.trigger_service import trigger_service
+from visual_agent_forge.frontend.components.file_browser import FileBrowser
+from visual_agent_forge.frontend.components.file_preview import FilePreview
 from visual_agent_forge.frontend.components.project_selector import (
     open_project_dialog,
     render_project_selector,
@@ -31,8 +35,9 @@ from visual_agent_forge.frontend.components.agent_inspector import AgentInspecto
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.view_memory import recall, remember
 from visual_agent_forge.frontend.components.dashboard import DashboardUI
-from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI
+from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI, render_source
 from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.rufus_welcome import render_welcome
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
 from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
 from visual_agent_forge.frontend.components.task_inspector import TaskInspectorEditor
@@ -46,27 +51,31 @@ from visual_agent_forge.frontend.components.frontmatter_form import (
 
 # Views that use the inspector column for their own content
 VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills", "tasks", "agents")
-KNOWN_VIEWS = ("dashboard", "workbench", "flows", "agents", "tasks", "skills", "knowledge")
-# Below the dashboard, the sidebar in the order users grow into it: chat with
-# an agent and shape it, give it skills and knowledge, then let agents work
-# together in flows. (title, tooltip, [(label, icon, view)])
+KNOWN_VIEWS = ("dashboard", "rufus", "workbench", "flows", "agents", "tasks", "skills", "knowledge")
+# The companion: a chat of its own, fixed agent and session, no selectors (in
+# the Workbench it was easy to go on in his session with another agent).
+# Shown when the project has the agent.
+COMPANION = "rufus"
+# Below the dashboard, the sidebar: first what you work with (Rufus, when
+# the project has him, then your documents and your flows), below a line
+# the forge, the workshop where agents, tasks and skills are tried and
+# shaped. (title or None, tooltip, [(label, icon, view)])
 SIDEBAR_GROUPS = (
-    ("Forge the Agents", "Talk to agents, shape your own and give them reusable tasks", (
+    (None, "Your documents, and the flows that do the work (also a flow that builds flows)", (
+        ("Knowledge", "menu_book", "knowledge"),
+        ("Flows", "account_tree", "flows"),
+    )),
+    ("The Forge", "The workshop: talk to agents, shape them, give them tasks and skills", (
         ("Workbench", "build", "workbench"),
         ("Agents", "smart_toy", "agents"),
         ("Tasks", "assignment", "tasks"),
-    )),
-    ("Temper the Engine", "Give your agents procedures (skills) and documents (knowledge)", (
         ("Skills", "extension", "skills"),
-        ("Knowledge", "menu_book", "knowledge"),
-    )),
-    ("Unleash the Crew", "Let several agents work together, step by step, also on a schedule", (
-        ("Flows", "account_tree", "flows"),
     )),
 )
 # The very first start: just chat. Later the view used last opens again
 # (except the dashboard, reached from its icon).
-FIRST_VIEW = "workbench"
+FIRST_VIEW = COMPANION  # a chat is what most people expect first
+FIRST_VIEW_WITHOUT_COMPANION = "workbench"
 
 # Projects known to the UI (API keys in settings.PROJECT_KEYS_JSON); one
 # API client and job/flow-run store per project
@@ -82,7 +91,11 @@ async def lifespan(app: FastAPI):
     # Each project's database is cleaned up after a stop when it is first
     # opened, not all of them now (most may not be used in this session)
     enable_orphan_cleanup()
+    # Flows with switched-on triggers start on their own while the server runs
+    trigger_webhook.mask_access_log()  # hook tokens never appear in the access log
+    await trigger_service.start()
     yield
+    await trigger_service.stop()
     close_all_engines()
     logger.info("Visual Agent Forge Backend shutting down...")
 
@@ -102,11 +115,24 @@ async def health_check():
 
 
 @ui.page('/')
-async def main_dashboard():
+async def main_dashboard(flow: str | None = None, run: str | None = None):
+    """`?flow=<id>&run=<execution id>` opens that flow run in Flows, e.g. the
+    builder panel's build run in a second tab: that tab remembers nothing,
+    so the first one comes back where it was."""
     ui.colors(primary='#0284c7')
 
     bundle = await projects.active()
     api_client = bundle.api_client if bundle else None
+    agent_ids, _ = await api_client.agents.fetch_available() if api_client else ([], None)
+    has_companion = COMPANION in (agent_ids or [])
+
+    def companion_header() -> None:
+        with ui.row().classes("items-center gap-2 flex-1 min-w-0 no-wrap"):
+            ui.icon("face", size="sm").classes("text-sky-600")
+            ui.label(COMPANION.capitalize()).classes("text-sm font-bold text-slate-700")
+            ui.label("one ongoing conversation; he remembers you").classes(
+                "text-xs text-slate-500 truncate"
+            )
 
     # State variable for active view tracking
     active_view: dict[str, object] = {"name": "dashboard"}
@@ -117,17 +143,38 @@ async def main_dashboard():
 
     editors: dict[str, Any] = {}
 
+    def prefill_companion(text: str) -> None:
+        component = active_view.get("component")
+        if isinstance(component, ChatUI):
+            component.prefill(text)
+
     async def set_inspector(view_name: str) -> None:
         """The dashboard (system information, statistics) and the knowledge
         view (chunks of a file) fill the inspector column themselves; leaving
         them brings back the default agent's file."""
-        if view_name in VIEWS_WITH_OWN_INSPECTOR:
+        # Every view has the same columns (the chat 55 %, the inspector beside
+        # it): Rufus's had the full width, and a file he showed in the
+        # inspector pushed the page sideways. Beside him: his own file.
+        if view_name == COMPANION:
+            # What he can do and where the project stands, until he shows
+            # something there; his file is one click away
+            await render_welcome(inspector_panel, api_client, on_prompt=prefill_companion,
+                                 on_file=lambda: bus.emit("open_inspector", {"mode": "agent_config",
+                                                                             "agent_id": COMPANION}))
+            inspector_state["open"] = ("rufus_welcome", None)
+            inspector_panel.set_visibility(True)
+        elif view_name in VIEWS_WITH_OWN_INSPECTOR:
             inspector_panel.clear()
             inspector_state["open"] = ("system", None)
             inspector_panel.set_visibility(True)
-        elif inspector_state.get("open") in (("system", None), None) or inspector_state["open"][0] == "flow_result":
-            await editors["agent"].render(agent_id="default_agent")
-            inspector_state["open"] = ("agent_config", "default_agent")
+        elif view_name == "flows":
+            pass  # the view shows its flow or a run's result once it has loaded
+        elif (inspector_state.get("open") in (("system", None), ("agent_config", COMPANION),
+                                              ("rufus_welcome", None), None)
+              # The Flows view's panels belong to it (and its controller is gone)
+              or inspector_state["open"][0] in ("flow_result", "flow_config", "flow_builder")):
+            await editors["agent"].render(agent_id="vaf_default")
+            inspector_state["open"] = ("agent_config", "vaf_default")
             inspector_panel.set_visibility(True)
         # Shown by the page, not opened by the user: a flow result may replace it
         inspector_state["explicit"] = False
@@ -149,7 +196,8 @@ async def main_dashboard():
             return
 
         active_view["name"] = view_name
-        if bundle:
+        transient = bool(target.pop("transient", False))
+        if bundle and not transient:
             # After a reload (e.g. a restart with VAF_ENV=development) the
             # page opens this view again instead of the dashboard
             remember("last_view", bundle.project.id, view_name)
@@ -169,11 +217,13 @@ async def main_dashboard():
                 # dashboard or a flow result opens a session)
                 for key, view_key in (("session_id", "workbench"), ("agent_id", "workbench_agent")):
                     remembered = recall(view_key, project_id)
-                    if key not in chat_target and isinstance(remembered, str) and remembered:
+                    if key not in chat_target and isinstance(remembered, str) and remembered and "/" not in remembered:
                         chat_target[key] = remembered
                 chat = ChatUI(
                     api_client=api_client, job_store=bundle.job_store,
-                    on_session_change=lambda sid, pid=project_id: remember("workbench", pid, sid),
+                    # A sub-session opened from the dashboard (for audit) is not the session
+                    # to come back to: the selectors list none
+                    on_session_change=lambda sid, pid=project_id: "/" in sid or remember("workbench", pid, sid),
                     on_agent_change=lambda aid, pid=project_id: remember("workbench_agent", pid, aid),
                     **chat_target,
                 )
@@ -191,11 +241,23 @@ async def main_dashboard():
                     run_store=bundle.flow_run_store,
                     flow_id=target.get("flow_id"),
                     execution_id=target.get("execution_id"),
-                    on_state_change=lambda state, pid=project_id: remember("flows", pid, state),
+                    on_state_change=(lambda state: None) if transient else
+                    (lambda state, pid=project_id: remember("flows", pid, state)),
+                    draft=target.get("draft"),
                 )
                 active_view["component"] = flow
                 flow.render()
                 await flow.initialize()
+            elif view_name == COMPANION:
+                config, _ = await api_client.agents.fetch_config(COMPANION)
+                chat = ChatUI(
+                    api_client=api_client, job_store=bundle.job_store,
+                    agent_id=COMPANION, session_id=(config.session if config else None) or COMPANION,
+                    fixed=True, task_button=False, header=companion_header, show_beside=True,
+                )
+                active_view["component"] = chat
+                chat.render()
+                await chat.initialize()
             elif view_name == "agents":
                 project_id = bundle.project.id
                 remembered = recall("agents", project_id)
@@ -270,17 +332,24 @@ async def main_dashboard():
 
             ui.separator()
 
-            def nav(label: str, icon: str, view: str) -> None:
-                ui.button(label, icon=icon, on_click=lambda: switch_view(view)).props(
+            def nav(label: str, icon: str, view: str) -> ui.button:
+                return ui.button(label, icon=icon, on_click=lambda: switch_view(view)).props(
                     'flat align=left color=grey-9'
                 ).classes('w-full ml-1 rounded-lg hover:bg-slate-200/60')
 
-            # The way into AI step by step: forge an agent, temper it, unleash the crew
-            for title, hint, entries in SIDEBAR_GROUPS:
+            for index, (title, hint, entries) in enumerate(SIDEBAR_GROUPS):
+                if index:
+                    ui.separator()
                 with ui.column().classes('w-full gap-1'):
-                    ui.label(title.upper()).classes(
-                        'text-[10px] font-bold text-slate-400 tracking-wider pl-3'
-                    ).tooltip(hint)
+                    if title:
+                        ui.label(title.upper()).classes(
+                            'text-[10px] font-bold text-slate-400 tracking-wider pl-3'
+                        ).tooltip(hint)
+                    # The companion first: the friendliest way in
+                    if index == 0 and has_companion:
+                        nav(COMPANION.capitalize(), 'face', COMPANION).tooltip(
+                            'Talk with Rufus: he gets to know you and remembers you, one ongoing conversation'
+                        )
                     for label, icon, view in entries:
                         nav(label, icon, view)
 
@@ -315,8 +384,8 @@ async def main_dashboard():
             with ui.card().classes("w-full p-6 gap-3 items-start"):
                 ui.label("Welcome to Visual Agent Forge").classes("text-lg font-bold")
                 ui.label(
-                    "Create your first project. It comes with example agents, tasks, "
-                    "skills and flows to start from."
+                    "Create your first project. It comes with the agents for chat and Rufus; tick the "
+                    "example packs you want to start from (Mail, Arbeitszeugnis, Dokumente …)."
                 ).classes("text-sm text-slate-600")
                 ui.button("Create project", icon="add_circle",
                           on_click=lambda: open_project_dialog(projects)).props("color=primary")
@@ -369,8 +438,12 @@ async def main_dashboard():
             "task_config": data.get("task_id"),
             "flow_config": data.get("flow_id"),
             "flow_result": data.get("execution_id"),
+            "flow_builder": data.get("flow_id"),
             "skill_config": data.get("skill_id"),
-        }.get(mode, data.get("agent_id", "default_agent"))
+            "file_preview": f"{data.get('folder')}/{data.get('path')}",
+            "knowledge_source": f"{data.get('path')}#{data.get('chunk_id')}",
+            "file_browser": f"{data.get('area')}/{data.get('path') or ''}",
+        }.get(mode, data.get("agent_id", "vaf_default"))
         auto = bool(data.get("auto"))
 
         if auto:
@@ -387,7 +460,24 @@ async def main_dashboard():
             inspector_state["open"] = None
             return
         if mode == "flow_result" and data.get("controller"):
+            inspector_state["result"] = data  # what a preview opened from it goes back to
             await data["controller"].render_result(inspector_panel)
+        elif mode == "file_preview":
+            # A document opened from a run's result: its close button goes
+            # back to that result instead of closing the panel
+            current = inspector_state.get("open")
+            result = inspector_state.get("result") if current and current[0] == "flow_result" else None
+            back = None
+            if result is not None:
+                async def back(result: dict = result) -> None:
+                    await handle_open_inspector({**result, "auto": False, "keep_open": True})
+            await FilePreview(inspector_panel, api_client, data["folder"], data["path"], on_back=back).render()
+        elif mode == "file_browser":
+            await FileBrowser(inspector_panel, api_client, data.get("area") or "workbench", data.get("path") or "").render()
+        elif mode == "knowledge_source":
+            await render_source(inspector_panel, api_client, data["path"], data.get("chunk_id"))
+        elif mode == "flow_builder" and data.get("controller"):
+            await data["controller"].render_builder(inspector_panel)
         elif mode == "flow_config" and data.get("controller"):
             await data["controller"].render_inspector(inspector_panel, FrontmatterForm)
         elif mode == "task_config" and target:
@@ -402,8 +492,10 @@ async def main_dashboard():
         inspector_panel.set_visibility(True)
 
     async def handle_close_flow_result(data: dict):
-        """Flows shows a flow or run without a result: a result of another
-        run in the inspector goes back to the default agent's file."""
+        """Flows shows a flow or run without a result: the inspector shows
+        that flow (instead of another run's result or what the page put
+        there), but never replaces what the user opened (a task taken
+        over, the builder)."""
         try:
             sender = ui.context.client
         except RuntimeError:
@@ -411,11 +503,21 @@ async def main_dashboard():
         if sender is not None and sender is not page_client:
             return
         current = inspector_state.get("open")
-        if not current or current[0] != "flow_result" or current[1] == data.get("keep"):
+        flow_id, controller = data.get("flow_id"), data.get("controller")
+        if current and current[0] == "flow_result" and current[1] == data.get("keep"):
             return
-        await editors["agent"].render(agent_id="default_agent")
-        inspector_state["open"] = ("agent_config", "default_agent")
+        if current == ("flow_config", flow_id):
+            return
+        if inspector_state.get("explicit") and current and current[0] not in ("flow_result", "flow_config"):
+            return
+        if controller is not None and flow_id:
+            await controller.render_inspector(inspector_panel, FrontmatterForm)
+            inspector_state["open"] = ("flow_config", flow_id)
+        else:
+            await editors["agent"].render(agent_id="vaf_default")
+            inspector_state["open"] = ("agent_config", "vaf_default")
         inspector_state["explicit"] = False
+        inspector_panel.set_visibility(True)
 
     async def handle_switch_view(data: dict):
         """Another view asks to show a view (e.g. a flow result's session in
@@ -441,10 +543,25 @@ async def main_dashboard():
     # Workbench. After the bus handlers: views open their inspector at start.
     last_view = recall("last_view", bundle.project.id) if bundle else None
     # The dashboard is a look at the project, not a place to come back to
-    await switch_view(last_view if last_view in KNOWN_VIEWS and last_view != "dashboard" else FIRST_VIEW)
+    usable = last_view in KNOWN_VIEWS and last_view != "dashboard" and (last_view != COMPANION or has_companion)
+    first = FIRST_VIEW if has_companion else FIRST_VIEW_WITHOUT_COMPANION
+    if flow and bundle:
+        await switch_view("flows", flow_id=flow, execution_id=run, transient=True)
+    else:
+        await switch_view(last_view if usable else first)
 
 
-ui.run_with(app, title="Visual Agent Forge", storage_secret="visual_agent_forge_secret_key")
+# NiceGUI reloads a page whose connection was gone longer than this. While
+# a local model keeps the machine busy the browser can miss a few seconds;
+# the default (3 s) then reloads the page in the middle of a run.
+RECONNECT_TIMEOUT = 15.0
+
+ui.run_with(
+    app,
+    title="Visual Agent Forge",
+    storage_secret="visual_agent_forge_secret_key",
+    reconnect_timeout=RECONNECT_TIMEOUT,
+)
 
 if __name__ in {"__main__", "__mp_main__"}:
     import uvicorn

@@ -93,7 +93,8 @@ if __name__ == "__main__":
     except Exception as exc:
         result_out.write(json.dumps({"error": f"{type(exc).__name__}: {exc}{where(exc, payload)}"}))
         sys.exit(1)
-    result_out.write(text)
+    # UTF-8 bytes whatever the console's code page (Windows: cp1252, no emoji)
+    result_out.buffer.write(text.encode("utf-8"))
 '''
 
 
@@ -241,6 +242,21 @@ async def _run(
     return decode(out), decode(err), proc.returncode if proc.returncode is not None else -1
 
 
+def command_found(script_name: str, project_dir: Path, project_env: dict[str, str]) -> bool:
+    """Whether a script step that is no Python function would find what it
+    runs: a file in scripts/ or the command's program on the PATH the run
+    uses (the check asks before a run, the run would fail there)."""
+    scripts_dir = (project_dir / settings.SCRIPTS_DIRNAME).resolve()
+    candidate = (scripts_dir / script_name).resolve()
+    if candidate.is_relative_to(scripts_dir) and (candidate.is_file() or candidate.with_suffix(".py").is_file()):
+        return True
+    try:
+        command = split_command(script_name)
+    except ValueError:  # an unclosed quote
+        return False
+    return bool(command) and shutil.which(command[0], path=_environment(project_env)["PATH"]) is not None
+
+
 def split_command(text: str) -> list[str]:
     """A command line into its words, quotes grouping. On Windows backslashes
     are path separators, not escapes: POSIX splitting made C:\\Tools\\x.exe
@@ -271,6 +287,9 @@ def _environment(project_env: dict[str, str]) -> dict[str, str]:
     env = {key: os.environ[key] for key in SYSTEM_ENV_KEYS if key in os.environ}
     env.update(project_env)
     env["PYTHONUNBUFFERED"] = "1"
+    # Python scripts talk UTF-8 through the pipes, as VAF reads them; on
+    # Windows they would use the code page (cp1252: umlauts garbled, emoji fail)
+    env["PYTHONIOENCODING"] = "utf-8"
     user_bin = str(Path.home() / ".local" / "bin")
     if user_bin not in env.get("PATH", "").split(os.pathsep):
         env["PATH"] = os.pathsep.join(p for p in (user_bin, env.get("PATH", "")) if p)

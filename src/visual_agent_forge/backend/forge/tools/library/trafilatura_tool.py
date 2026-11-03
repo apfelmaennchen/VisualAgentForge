@@ -49,10 +49,12 @@ def fetch_page(url: str, project: ProjectContext | None) -> bytes | None:
 @ollama_tool(
     category=ToolCategory.WEB,
     name="scrape_website",
+    data_note="text: the page's main text (cut at max_chars, with a note)",
     description=(
         "Reads the main text of a web page (http/https) as Markdown, without menus and "
         "ads. Use it after websearch to read a result in full."
     ),
+    read_only=True,
 )
 def scrape_website(
     _project: ProjectContext,

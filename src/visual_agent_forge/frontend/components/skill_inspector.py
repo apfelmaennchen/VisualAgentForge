@@ -102,7 +102,7 @@ class SkillInspectorEditor:
                 return
             notes = []
             if content is not None:
-                notes.append("Taken over from the chat, not saved yet.")
+                notes.append("Taken over (from a chat or a build), not saved yet.")
             if builtin:
                 notes.append("Built into VAF: saving creates a project copy that replaces it.")
             elif not self.exists:

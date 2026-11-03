@@ -5,7 +5,8 @@ The project's knowledge base (files in knowledge/, indexed for the agents'
 knowledge_search tool):
 
 - Files: every file of a folder with its index status, upload and delete,
-  (re)indexing with progress. The folder selector in the top bar chooses
+  web pages added by URL (kept as Markdown with their headings; Wikipedia
+  with its tables), (re)indexing with progress. The folder selector in the top bar chooses
   the folder the list, indexing and search work on (with new and delete
   folder); the chunks of a file open in the inspector column.
 - Search: the same hybrid search the agents use, with the rank of both
@@ -15,6 +16,7 @@ knowledge_search tool):
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from nicegui import ui
@@ -23,6 +25,7 @@ from visual_agent_forge.frontend.components.dashboard import ago, plural, size
 from visual_agent_forge.frontend.components.definition_files import add_button, delete_button
 from visual_agent_forge.schemas.knowledge import (
     SUPPORTED_SUFFIXES,
+    WEB_FOLDER,
     FileChunks,
     FolderInfo,
     KnowledgeFileInfo,
@@ -42,12 +45,15 @@ STATUS_STYLE: dict[str, tuple[str, str]] = {
 }
 STATUS_HELP = {
     "queued": "The rebuild running now has not reached this file yet.",
-    "changed": "The file changed after it was indexed; updating the index (🔍) indexes it again.",
+    "changed": "The file, or how VAF cuts files into chunks, changed after it was indexed; updating the index "
+               "(🔍) indexes it again.",
     "not_indexed": "Not in the index yet; updating the index (🔍) adds it.",
-    "unsupported": "Only .md, .txt, .pdf, .docx and .odt files are indexed (old .doc files: save them as .docx).",
+    "unsupported": f"Only {', '.join(SUPPORTED_SUFFIXES)} files are indexed (old .doc/.ppt files: save them as .docx/.pptx).",
     "missing": "Still in the index, but the file is gone; updating the index (🔍) removes it.",
 }
 LIMITS = {5: "5 hits", 10: "10 hits", 20: "20 hits"}
+RERANK_CHOICES = {"off": "No rerank", "model": "Rerank: model", "decision": "Rerank: decision",
+                  "reranker": "Rerank: reranker"}
 POLL_RUNNING = 1.0
 POLL_IDLE = 10.0
 SNIPPET = 320
@@ -80,7 +86,11 @@ def short_path(path: str, folder: str) -> str:
 
 
 def score_line(hit: SearchHit) -> str:
-    parts = [f"score {hit.rrf_score:.4f}"]
+    parts = []
+    if hit.rank_before is not None:
+        judged = f"rerank {hit.rerank_score:g}/10" if hit.rerank_score is not None else "rerank: –"
+        parts.append(f"{judged} (was #{hit.rank_before})")
+    parts.append(f"score {hit.rrf_score:.4f}")
     parts.append(
         f"meaning #{hit.rank_vec} (distance {hit.distance:.3f})" if hit.rank_vec is not None
         else "meaning: –"
@@ -119,6 +129,8 @@ class KnowledgeUI:
         self.chunks_box: ui.column | None = None
         self.query_input: ui.input | None = None
         self.limit_select: ui.select | None = None
+        self.rerank_select: ui.select | None = None
+        self.search_info: ui.label | None = None
         self.timer: ui.timer | None = None
 
     # --- lifecycle ---------------------------------------------------------
@@ -146,6 +158,9 @@ class KnowledgeUI:
                     ui.button(icon="upload_file").props("flat round dense size=sm color=primary").tooltip(
                         "Upload files into this folder"
                     ).on("click.stop", self._upload_dialog)
+                    ui.button(icon="travel_explore").props("flat round dense size=sm color=primary").tooltip(
+                        "Add a web page: kept as Markdown with its headings, Wikipedia with tables and infobox"
+                    ).on("click.stop", self._web_page_dialog)
                     # Not an arrow icon: 'refresh' next to it only reloads the view
                     ui.button(icon="manage_search").props("flat round dense size=sm color=primary").tooltip(
                         "Update index: index new and changed files of the folder, remove deleted ones"
@@ -176,12 +191,22 @@ class KnowledgeUI:
                             self.limit_select = ui.select(LIMITS, value=5).props(
                                 "dense options-dense outlined"
                             ).classes("w-28")
+                            self.rerank_select = ui.select(
+                                RERANK_CHOICES, value="off"
+                            ).props("dense options-dense outlined").classes("w-44 text-xs").tooltip(
+                                "Experimental, costs seconds. Rerank: model - the chat model (VAF_RERANK_MODEL, "
+                                "else the default model) scores the best candidates (VAF_RERANK_CANDIDATES, 10) 0-10. Rerank: decision - "
+                                "System One (VAF_DECISION_MODEL) answers 'does it answer the question?' per "
+                                "candidate; the score is the probability of yes (9.4 = 94 %). Rerank: reranker - a "
+                                "dedicated reranking model (VAF_RERANKER_MODEL), the probability of yes per candidate."
+                            )
                             ui.button(icon="search", on_click=self.search).props("color=primary dense")
                         ui.label(
                             "The same hybrid search as the knowledge_search tool, in the selected folder: "
                             "'meaning' is the rank by embeddings, 'keywords' the full-text rank (BM25); "
-                            "the score combines both."
+                            "the score combines both. With Rerank, 'was #n' is a hit's place before."
                         ).classes("text-xs text-slate-500")
+                        self.search_info = ui.label("").classes("text-xs text-slate-500")
                     self.results_box = ui.column().classes("w-full gap-2 items-stretch")
 
         if self.side is not None:
@@ -233,6 +258,9 @@ class KnowledgeUI:
         if not force and as_json == self._last_json:
             return
         self._last_json = as_json
+        if self.status is None and self.rerank_select is not None and status.rerank in RERANK_CHOICES:
+            # The agents' setting as the preset, once; the choice is free afterwards
+            self.rerank_select.value = status.rerank
         self.status = status
         self._render_folders()
         self._render_progress()
@@ -277,8 +305,8 @@ class KnowledgeUI:
             ui.label("Rebuild the whole index?").classes("text-sm font-bold")
             ui.label(
                 "Every file of knowledge/ (all folders) is converted, chunked and embedded again, "
-                "also the unchanged ones. Needed after changing the embeddings model or the chunk "
-                "size; takes a while for many files."
+                "also the unchanged ones. Needed after changing the embeddings model (a changed chunk "
+                "setting only needs an update); takes a while for many files."
             ).classes("text-xs text-slate-600")
             with ui.row().classes("w-full justify-end gap-2"):
                 ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
@@ -303,14 +331,16 @@ class KnowledgeUI:
 
             async def handle(e: Any) -> None:
                 content = await e.file.read()
-                result, err = await self.api_client.knowledge.upload(self.folder, [(e.file.name, content)])
+                result, err = await self.api_client.files.upload_file(
+                    "knowledge", e.file.name, content, sub_path=self.folder or None, timeout=120.0)
                 if err or result is None:
                     ui.notify(f"{e.file.name}: {err}", color="negative")
                     return
-                saved.extend(result.saved)
-                note = " (replaced)" if result.replaced else ""
+                path = result["relative_path"].split("/", 1)[-1]  # below knowledge/
+                saved.append(path)
+                note = " (replaced)" if result.get("replaced") else ""
                 with done_box:
-                    ui.label(f"✔ {result.saved[0]}{note}").classes("text-xs text-slate-700")
+                    ui.label(f"✔ {path}{note}").classes("text-xs text-slate-700")
 
             ui.upload(multiple=True, auto_upload=True, on_upload=handle,
                       label="Drop files here or click +").props("flat bordered").classes("w-full")
@@ -324,6 +354,47 @@ class KnowledgeUI:
             await self.refresh(force=True)
             if index_after.value:
                 await self.start_indexing(False)
+
+    async def _web_page_dialog(self) -> None:
+        # Into the selected folder; from the top level into web/, apart from the documents
+        folder = self.folder or WEB_FOLDER
+        added: list[str] = []
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 w-[520px] max-w-full"):
+            ui.label(f"Add a web page to {breadcrumb(folder)}").classes("text-sm font-bold")
+            ui.label(
+                "The page is kept as a Markdown file with its headings (every chunk knows its section), "
+                "without menus and link URLs, and indexed. Wikipedia articles come with their tables and "
+                "infobox. The same page again replaces its file."
+            ).classes("text-xs text-slate-500")
+            url = ui.input("URL", placeholder="https://de.wikipedia.org/wiki/Apollo_11").props(
+                "dense outlined autofocus clearable").classes("w-full")
+            done_box = ui.column().classes("w-full gap-0 max-h-40 overflow-y-auto")
+
+            async def add() -> None:
+                if not (url.value or "").strip():
+                    return
+                button.props("loading")
+                result, err = await self.api_client.knowledge.add_web_page(url.value.strip(), folder)
+                button.props(remove="loading")
+                if err or result is None:
+                    ui.notify(err, color="negative", multi_line=True)
+                    return
+                added.append(result.path)
+                note = " (replaced)" if result.replaced else ""
+                with done_box:
+                    ui.label(f"✔ {result.title} → {result.path}{note}, {result.characters:,} characters").classes(
+                        "text-xs text-slate-700")
+                url.value = ""
+
+            url.on("keydown.enter", add)
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Done", on_click=lambda: dialog.submit(True)).props("flat")
+                button = ui.button("Add", icon="travel_explore", on_click=add).props("color=primary")
+        await dialog
+        dialog.delete()
+        if added:
+            self._was_running = True
+            await self.refresh(force=True)
 
     async def _delete_file_dialog(self, info: KnowledgeFileInfo) -> None:
         gone = info.status == "missing"
@@ -341,7 +412,7 @@ class KnowledgeUI:
         dialog.delete()
         if not confirmed:
             return
-        err = await self.api_client.knowledge.delete_file(info.path)
+        _, err = await self.api_client.files.delete_file("knowledge", info.path)
         if err:
             ui.notify(err, color="negative")
             return
@@ -366,8 +437,8 @@ class KnowledgeUI:
         value = (value or "").strip().strip("/")
         if not value:
             return
-        path, err = await self.api_client.knowledge.create_folder(
-            f"{self.folder}/{value}" if self.folder else value
+        path, err = await self.api_client.files.create_folder(
+            "knowledge", f"{self.folder}/{value}" if self.folder else value
         )
         if err:
             ui.notify(err, color="negative")
@@ -395,7 +466,7 @@ class KnowledgeUI:
         if not confirmed:
             return
         folder = self.folder
-        _, err = await self.api_client.knowledge.delete_folder(folder)
+        _, err = await self.api_client.files.delete_folder("knowledge", folder)
         if err:
             ui.notify(err, color="negative")
             return
@@ -407,9 +478,19 @@ class KnowledgeUI:
         query = (self.query_input.value or "").strip() if self.query_input else ""
         if not query:
             return
+        mode = (self.rerank_select.value if self.rerank_select else None) or "off"
+        rerank = mode != "off"
+        if self.search_info:
+            self.search_info.set_text("Searching and reranking…" if rerank else "Searching…")
+        started = time.monotonic()
         hits, err = await self.api_client.knowledge.search(
-            query, sub_path=self.folder or None, limit=int(self.limit_select.value or 5)
+            query, sub_path=self.folder or None, limit=int(self.limit_select.value or 5), rerank=rerank,
+            rerank_with=mode if rerank else "model",
         )
+        if self.search_info:
+            took = f"{time.monotonic() - started:.1f} s"
+            done = f" (reranked: {mode})" if rerank and not err else ""
+            self.search_info.set_text(f"{len(hits or [])} hits in {took}{done}")
         self.results_box.clear()
         with self.results_box:
             if err:
@@ -431,7 +512,7 @@ class KnowledgeUI:
             if err or data is None:
                 ui.label(err or "No chunks.").classes("text-xs text-rose-600")
                 return
-            self._render_chunks(data, chunk_id)
+            render_chunks(data, chunk_id)
 
     # --- rendering ---------------------------------------------------------
 
@@ -498,7 +579,7 @@ class KnowledgeUI:
         with self.list_box:
             if not self.status.files:
                 ui.label(
-                    "No files here yet. Add documents (.md, .txt, .pdf, .docx, .odt) with the upload button, "
+                    "No files here yet. Add documents (PDF, Word, PowerPoint, Excel, text, …) with the upload button, "
                     "or copy them into this folder and update the index (🔍)."
                 ).classes("text-xs text-slate-500 p-2")
             for info in files:
@@ -554,31 +635,56 @@ class KnowledgeUI:
                 "text-xs text-slate-600"
             )
 
-    def _render_chunks(self, data: FileChunks, selected: int | None) -> None:
-        sizes = [approx_tokens(c.content) for c in data.chunks]
-        ui.label(data.path).classes("text-sm font-bold text-slate-800 break-all")
-        if not data.chunks:
-            ui.label("Not in the index.").classes("text-xs text-slate-500")
+
+
+def render_chunks(data: FileChunks, selected: int | None) -> None:
+    """A file's chunks as cards, the `selected` one marked and scrolled to."""
+    sizes = [approx_tokens(c.content) for c in data.chunks]
+    ui.label(data.path).classes("text-sm font-bold text-slate-800 break-all")
+    if not data.chunks:
+        ui.label("Not in the index.").classes("text-xs text-slate-500")
+        return
+    ui.label(
+        f"{plural(len(data.chunks), 'chunk')} · ≈ {round(sum(sizes) / len(sizes))} tokens on average, "
+        f"{min(sizes)}–{max(sizes)}"
+    ).classes("text-xs text-slate-500")
+    target = None
+    for chunk, tokens in zip(data.chunks, sizes):
+        chosen = chunk.id == selected
+        with ui.card().classes(
+            "w-full p-2 gap-1 shadow-xs " + ("ring-2 ring-sky-400" if chosen else "")
+        ) as card:
+            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                ui.badge(str(chunk.chunk_index), color="primary" if chosen else "grey-6")
+                ui.label(chunk.header_path or "(no heading)").classes("text-xs text-slate-600 truncate flex-1")
+                ui.label(f"≈ {tokens} tokens · id {chunk.id}").classes("text-[11px] text-slate-400 flex-none")
+            ui.label(chunk.content).classes("text-xs text-slate-800 whitespace-pre-wrap break-words")
+        if chosen:
+            target = card
+    if target is not None:
+        element_id = target.id
+        ui.timer(0.3, lambda: ui.run_javascript(
+            f"getHtmlElement({element_id})?.scrollIntoView({{behavior: 'smooth', block: 'center'}})"
+        ), once=True)
+
+
+async def render_source(container: ui.column, api_client: Any, path: str, chunk_id: int | None) -> None:
+    """The inspector for a source chip in the chat: the file's chunks, the
+    one the agent read marked."""
+    container.clear()
+    with container:
+        with ui.row().classes(
+            "w-full items-center justify-between pb-2 border-b border-slate-200 flex-none h-[42px] no-wrap"
+        ):
+            with ui.row().classes("items-center gap-2 min-w-0 no-wrap"):
+                ui.label("SOURCE").classes("text-xs font-bold text-slate-400 tracking-wider")
+                ui.label(f"knowledge/{path}").classes("text-[10px] font-mono text-slate-400 truncate")
+            ui.button(icon="close", on_click=lambda: container.set_visibility(False)).props(
+                "flat round dense color=grey-7").tooltip("Close panel")
+        body = ui.column().classes("w-full flex-1 overflow-y-auto gap-2 items-stretch no-wrap")
+    data, err = await api_client.knowledge.chunks(path)
+    with body:
+        if err or data is None:
+            ui.label(err or "No chunks.").classes("text-xs text-rose-600")
             return
-        ui.label(
-            f"{plural(len(data.chunks), 'chunk')} · ≈ {round(sum(sizes) / len(sizes))} tokens on average, "
-            f"{min(sizes)}–{max(sizes)}"
-        ).classes("text-xs text-slate-500")
-        target = None
-        for chunk, tokens in zip(data.chunks, sizes):
-            chosen = chunk.id == selected
-            with ui.card().classes(
-                "w-full p-2 gap-1 shadow-xs " + ("ring-2 ring-sky-400" if chosen else "")
-            ) as card:
-                with ui.row().classes("w-full items-center gap-2 no-wrap"):
-                    ui.badge(str(chunk.chunk_index), color="primary" if chosen else "grey-6")
-                    ui.label(chunk.header_path or "(no heading)").classes("text-xs text-slate-600 truncate flex-1")
-                    ui.label(f"≈ {tokens} tokens · id {chunk.id}").classes("text-[11px] text-slate-400 flex-none")
-                ui.label(chunk.content).classes("text-xs text-slate-800 whitespace-pre-wrap break-words")
-            if chosen:
-                target = card
-        if target is not None:
-            element_id = target.id
-            ui.timer(0.3, lambda: ui.run_javascript(
-                f"getHtmlElement({element_id})?.scrollIntoView({{behavior: 'smooth', block: 'center'}})"
-            ), once=True)
+        render_chunks(data, chunk_id)

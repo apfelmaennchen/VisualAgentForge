@@ -1,4 +1,4 @@
-"""Sub-client for all /api/v1/flows/... endpoints (flow definitions and runs)."""
+"""Sub-client for all /api/v1/flows/... endpoints (flow definitions, runs and triggers)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from visual_agent_forge.schemas.flow_runs import (
     FlowStreamEvent,
     FlowStreamEventAdapter,
     FlowRunStatus,
+    RunRecordResponse,
 )
 from visual_agent_forge.schemas.flows import (
     FlowCheckRequest,
@@ -26,6 +27,7 @@ from visual_agent_forge.schemas.flows import (
     FlowInfo,
     FlowProblem,
 )
+from visual_agent_forge.schemas.triggers import TriggerFireInfo, TriggerInfo, TriggerUpdateRequest
 from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_detail, error_text
 
 T = TypeVar("T")
@@ -33,6 +35,7 @@ Result = tuple[T | None, str | None]
 
 _FlowInfoList = TypeAdapter(list[FlowInfo])
 _RunSummaryList = TypeAdapter(list[FlowRunSummary])
+_TriggerList = TypeAdapter(list[TriggerInfo])
 
 
 class FlowsClient:
@@ -74,17 +77,36 @@ class FlowsClient:
     async def get(self, flow_id: str) -> Result[FlowInfo]:
         return await self._call("GET", f"/{flow_id}", FlowInfo.model_validate)
 
+    # --- triggers ---
+
+    async def triggers(self, flow_id: str) -> Result[list[TriggerInfo]]:
+        return await self._call("GET", f"/{flow_id}/triggers", _TriggerList.validate_python)
+
+    async def set_trigger(self, flow_id: str, trigger_id: str, enabled: bool) -> Result[TriggerInfo]:
+        return await self._call("PUT", f"/{flow_id}/triggers/{trigger_id}", TriggerInfo.model_validate,
+                                json=TriggerUpdateRequest(enabled=enabled))
+
+    async def rotate_trigger(self, flow_id: str, trigger_id: str) -> Result[TriggerInfo]:
+        return await self._call("POST", f"/{flow_id}/triggers/{trigger_id}/rotate", TriggerInfo.model_validate)
+
+    async def fire_trigger(self, flow_id: str, trigger_id: str) -> Result[TriggerFireInfo]:
+        return await self._call("POST", f"/{flow_id}/triggers/{trigger_id}/fire", TriggerFireInfo.model_validate)
+
     # --- runs ---
 
     async def check(
-        self, text: str, flow_id: str | None = None, inputs: dict[str, Any] | None = None
+        self, text: str, flow_id: str | None = None, inputs: dict[str, Any] | None = None,
+        whole: bool = False, task_files: list[str] | None = None, agent_files: list[str] | None = None,
     ) -> Result[list[FlowProblem]]:
-        """Consistency check of (possibly unsaved) flow file content."""
+        """Consistency check of (possibly unsaved) flow file content; `whole`
+        adds YAML and schema errors (for a flow not in the editor yet), and
+        checks the `task_files` and `agent_files` it brings along."""
         response, err = await self._call(
             "POST",
             "/check",
             FlowCheckResponse.model_validate,
-            json=FlowCheckRequest(text=text, flow_id=flow_id, inputs=inputs),
+            json=FlowCheckRequest(text=text, flow_id=flow_id, inputs=inputs, whole=whole,
+                                  task_files=task_files or [], agent_files=agent_files or []),
         )
         return (response.problems if response else None), err
 
@@ -131,6 +153,11 @@ class FlowsClient:
     async def delete_run(self, execution_id: str) -> Result[bool]:
         return await self._call(
             "DELETE", f"/executions/{execution_id}", lambda _body: True
+        )
+
+    async def run_record(self, execution_id: str) -> Result[RunRecordResponse]:
+        return await self._call(
+            "POST", f"/executions/{execution_id}/record", RunRecordResponse.model_validate
         )
 
     async def pause(self, execution_id: str) -> Result[FlowRunResponse]:

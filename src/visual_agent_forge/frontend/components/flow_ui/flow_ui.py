@@ -21,13 +21,19 @@ from nicegui import Client, background_tasks, ui
 
 from visual_agent_forge.frontend.components.definition_files import (
     DEFINITIONS_CHANGED,
+    builtin_badge,
+    grouped_options,
     delete_definition,
     is_own_event,
 )
+from visual_agent_forge.frontend.components.definition_text import name_of
+from visual_agent_forge.frontend.components import view_memory
 from visual_agent_forge.frontend.components.event_bus import bus
+from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_inspector import FlowInspector
-from visual_agent_forge.frontend.components.flow_ui.flow_result import FlowResultView
+from visual_agent_forge.frontend.components.flow_ui.build_progress import BUILD_FLOW
+from visual_agent_forge.frontend.components.flow_ui.flow_result import FlowResultView, show_record
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     new_flow_text,
     slugify,
@@ -37,6 +43,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_run_store import (
     RunView,
 )
 from visual_agent_forge.frontend.components.flow_ui.step_card import FormFields, StepCard
+from visual_agent_forge.frontend.components.flow_ui.trigger_panel import TriggerPanel
 from visual_agent_forge.schemas.flow_runs import FlowRunStatus
 from visual_agent_forge.schemas.flows import FlowInfo, FlowStep
 
@@ -109,10 +116,12 @@ class FlowUI:
         flow_id: str | None = None,
         execution_id: str | None = None,
         on_state_change: Callable[[dict[str, str]], None] | None = None,
+        draft: str | None = None,
     ):
         """`flow_id` / `execution_id` open that flow and run (from the
         dashboard, or the ones open last) instead of the first flow and its
-        latest run. `on_state_change` is told the flow and run shown."""
+        latest run. `on_state_change` is told the flow and run shown.
+        `draft`: a flow file from a chat answer, opened in Edit unsaved."""
         self.api_client = api_client
         self.store = run_store
         self.app = app_instance
@@ -121,10 +130,15 @@ class FlowUI:
         self.flow_id: str | None = flow_id
         self._open_run: str | None = execution_id
         self.on_state_change = on_state_change
+        self._draft = draft
+        # The builder panel beside the editor (flow Build a flow); its last run per flow
+        self._builder: Any = None
+        self._builder_runs: dict[str, str] = {}
         self.execution_id: str | None = None
         self.inputs: dict[str, str] = {}
         self.declared_inputs: list[dict[str, Any]] = []
         self.start_form: FormFields | None = None
+        self.triggers = TriggerPanel(api_client, on_run_started=self._show_triggered_run)
 
         self._client: Client | None = None
         self._subscribed = False
@@ -134,9 +148,14 @@ class FlowUI:
         self._last_status: FlowRunStatus | None = None
         self.mode = "run"  # "run" | "edit"
         self.session_choice = NEW_SESSION
+        # The flow the session was chosen with: a session picked with another
+        # flow's run belongs to that flow (runs would land in its work folder)
+        self._session_flow: str | None = None
         self._run_sessions: dict[str, str] = {}  # execution_id -> session_id
         self._run_select_guard = False
         self.editor: FlowEditor | None = None
+        # Blocks (sentences, pills, action library) or the cards with every field
+        self.editor_style = view_memory.recall("flow_editor_style", "all") or "blocks"
         self._inspector: FlowInspector | None = None
         self.btn_result: ui.button | None = None
         # (run, status) whose result was shown last: shown once per finish
@@ -168,6 +187,37 @@ class FlowUI:
     async def initialize(self) -> None:
         await self._refresh_sessions()
         await self.refresh_flows()
+        draft, self._draft = self._draft, None
+        if draft:
+            await self.take_draft(draft)
+
+    async def take_draft(self, text: str) -> None:
+        """A flow file written in the chat: into the editor of the flow of
+        its name, unsaved, so the user checks it and saves (or reverts). A
+        new name gets the file a new flow gets (the editor edits files)."""
+        name = name_of(text).strip() or "New flow"
+        slug = slugify(name)
+        if not slug:
+            return
+        if slug == BUILD_FLOW:
+            slug = f"{slug}_copy"  # a draft never replaces the flow that builds flows
+        if slug not in self.flows:
+            _, err = await self.api_client.files.save_file_content("flows", f"{slug}.md", new_flow_text(name))
+            if err:
+                ui.notify(f"Could not create flow: {err}", color="negative")
+                return
+        self.flow_id = slug
+        await self.refresh_flows()
+        self.mode = "edit"
+        if self.mode_toggle:
+            self.mode_toggle.set_value("edit")
+        await self._open_editor()
+        self._apply_mode()
+        self._open_flow_inspector()
+        if self.editor:
+            self.editor.apply_text_now(text)
+            ui.notify(f"flows/{slug}.md taken over: not saved yet. Check it, then Save (or Revert).",
+                      color="info")
 
     async def _refresh_sessions(self, select: str | None = None) -> None:
         """Offers the top-level sessions (loop iterations run in
@@ -185,6 +235,10 @@ class FlowUI:
             options[wanted] = wanted  # e.g. a new named session not used yet
         self.session_select.set_options(options, value=wanted)
         self.session_choice = wanted
+        self._session_flow = self.flow_id
+
+    def _on_session_picked(self, e: Any) -> None:
+        self.session_choice, self._session_flow = e.value or NEW_SESSION, self.flow_id
 
     async def _new_session(self) -> None:
         with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[320px]"):
@@ -229,7 +283,7 @@ class FlowUI:
             return
         self.flows = {f.id: f for f in flows or []}
         if self.flow_select:
-            self.flow_select.set_options({f.id: f.name for f in self.flows.values()})
+            self.flow_select.set_options(self._flow_options())
         if self._open_run and self.flow_id not in self.flows:
             # A run of a flow file that was deleted or renamed since
             ui.notify(f"The flow '{self.flow_id}' of this run no longer exists.", color="warning")
@@ -242,10 +296,23 @@ class FlowUI:
             self.flow_select.set_value(self.flow_id)
         await self._load_flow()
 
+    def _flow_options(self) -> dict[str, str]:
+        """The flows by name, grouped by the sub-folder of flows/ they sit in."""
+        return grouped_options({f.id: f.name for f in self.flows.values()},
+                               {f.id: f.file_name for f in self.flows.values()})
+
     async def _load_flow(self) -> None:
+        if self._session_flow != self.flow_id:
+            # Whatever opened this flow (the selector, a new flow, a flow
+            # taken over from the builder): a run of it starts in a session of
+            # its own, not in the one picked with the flow open before
+            self.session_choice, self._session_flow = NEW_SESSION, self.flow_id
+            await self._refresh_sessions(select=NEW_SESSION)
         self.execution_id = None
         self._result_key = None
         self._build_flow()
+        info = self.flows.get(self.flow_id) if self.flow_id else None
+        await self.triggers.load(self.flow_id, bool(info and info.config.triggers))
         wanted, self._open_run = self._open_run, None
         if wanted and not await self._run_exists(wanted):
             wanted = None  # e.g. the run open last was deleted meanwhile
@@ -257,7 +324,7 @@ class FlowUI:
                 await self._refresh_sessions(select=session)
         if not self.execution_id:
             self._remember()  # a flow without runs yet
-            bus.emit("close_flow_result", {"keep": None})
+            self._show_flow_beside()
 
     async def _refresh_runs(self, select_latest: bool = False) -> None:
         if not self.flow_id or not self.run_select:
@@ -283,6 +350,11 @@ class FlowUI:
         if select_latest and options:
             await self._select_run(next(iter(options)))
         self._update_controls()
+
+    async def _show_triggered_run(self, execution_id: str) -> None:
+        """A run a trigger started (a test fire, a click on its last fire)."""
+        await self._refresh_runs()
+        await self._select_run(execution_id)
 
     async def _run_exists(self, execution_id: str) -> bool:
         run, err = await self.api_client.flows.get_run(execution_id)
@@ -471,7 +543,10 @@ class FlowUI:
                     ui.label(info.name).classes("text-sm font-bold text-slate-800")
                     if info.config.description:
                         ui.label(info.config.description).classes("text-xs text-slate-600")
-                    ui.label(info.file_name).classes("text-[10px] font-mono text-slate-400")
+                    with ui.row().classes("items-center gap-2"):
+                        ui.label(info.file_name).classes("text-[10px] font-mono text-slate-400")
+                        if info.builtin:
+                            builtin_badge(info.overridden, "flow")
                     if info.config.documentation:
                         with ui.expansion("Documentation", icon="menu_book").classes(
                             "w-full text-xs"
@@ -660,8 +735,8 @@ class FlowUI:
             self._show_result(auto=True)
         elif not finished and (run is not None or not self.execution_id):
             # No result for what is shown now (no run, or it has not ended):
-            # the inspector must not keep another run's result
-            bus.emit("close_flow_result", {"keep": self.execution_id})
+            # the inspector shows the flow, not another run's result
+            self._show_flow_beside(keep=self.execution_id)
         if status != self._last_status:
             # Keep the run selector labels ("… · completed") current
             if self._last_status is not None:
@@ -700,7 +775,7 @@ class FlowUI:
             self.btn_pause.props(f"icon={'pause' if running else 'play_circle'}")
             if self.pause_tooltip:
                 self.pause_tooltip.set_text(
-                    "Pause after current step" if running else "Resume run"
+                    "Pause after the step running now (also inside a loop)" if running else "Resume run"
                 )
         if self.btn_stop:
             self.btn_stop.set_enabled(
@@ -765,6 +840,8 @@ class FlowUI:
     async def _open_editor(self) -> None:
         if not self.edit_box:
             return
+        # Another flow (or the same anew): its own builder panel
+        self._dispose_builder()
         self.edit_box.clear()
         if self.edit_controls:
             self.edit_controls.clear()
@@ -773,7 +850,8 @@ class FlowUI:
             with self.edit_box:
                 ui.label("No flow selected.").classes("text-xs text-slate-500 italic")
             return
-        self.editor = FlowEditor(self.api_client, info, on_saved=self._after_save)
+        editor_class = BlockEditor if self.editor_style == "blocks" else FlowEditor
+        self.editor = editor_class(self.api_client, info, on_saved=self._after_save)
         self.editor.on_text_changed = self._editor_text_changed
         err = await self.editor.load()
         with self.edit_box:
@@ -781,6 +859,67 @@ class FlowUI:
                 ui.label(f"Cannot edit {info.file_name}: {err}").classes("text-xs text-rose-600")
                 return
             self.editor.render(toolbar=self.edit_controls)
+        if self.edit_controls:
+            with self.edit_controls:
+                ui.button("Builder", icon="auto_awesome", on_click=self._open_builder).props(
+                    "dense flat no-caps color=primary").classes("flex-none text-xs").tooltip(
+                    "Describe the flow: Build a flow drafts, checks and corrects it, then it goes into "
+                    "the blocks (in the inspector)")
+                ui.toggle({"blocks": "Blocks", "cards": "Cards"}, value=self.editor_style,
+                          on_change=lambda e: self._switch_editor_style(e.value)).props(
+                    "dense no-caps size=sm toggle-color=primary").classes("flex-none").tooltip(
+                    "Blocks: steps as sentences, references as pills, an action library · "
+                    "Cards: every field of every step")
+
+    # --- builder panel (block editor) ------------------------------------------
+
+    def _open_builder(self) -> None:
+        bus.emit("open_inspector", {"mode": "flow_builder", "flow_id": self.flow_id, "controller": self})
+
+    async def render_builder(self, container: Any) -> None:
+        """Called by the page's inspector handler for mode "flow_builder": the
+        flow Build a flow beside the blocks (see flow_builder_panel)."""
+        from visual_agent_forge.frontend.components.flow_ui.flow_builder_panel import BuilderPanel
+
+        self._dispose_builder()
+        self._builder = BuilderPanel(self.api_client, self.flow_id or "new", self._flow_for_builder,
+                                     self._take_from_builder, self._builder_runs)
+        await self._builder.render(container, on_close=lambda: container.set_visibility(False),
+                                   on_file=self._open_flow_inspector)
+
+    def _dispose_builder(self) -> None:
+        if self._builder is not None:
+            self._builder.dispose()
+            self._builder = None
+
+    def _flow_for_builder(self) -> str:
+        """The flow as the blocks show it (unsaved changes too), when it has
+        steps: the builder changes what you see. Empty for a new flow, and
+        beside Build a flow itself: from there it builds a new one."""
+        if not self.editor or not self.editor.doc.get(["steps"]) or self.flow_id == BUILD_FLOW:
+            return ""
+        return self.editor.doc.text
+
+    async def _take_from_builder(self, text: str) -> None:
+        if not self.editor or self.flow_id == BUILD_FLOW:
+            # Never into Build a flow itself: a flow built beside it is a new one
+            await self.take_draft(text)
+            return
+        # Into the open flow (unsaved), whatever name the builder gave it
+        self.editor.apply_text_now(text)
+        ui.notify("The builder's flow is in the blocks, not saved yet: check it, then Save (or Revert).",
+                  color="info")
+
+    async def _switch_editor_style(self, style: str) -> None:
+        """Same flow, other editor; unsaved changes come along."""
+        if style == self.editor_style:
+            return
+        text, dirty = (self.editor.doc.text, self.editor.dirty) if self.editor else (None, False)
+        self.editor_style = style
+        view_memory.remember("flow_editor_style", "all", style)
+        await self._open_editor()
+        if dirty and text is not None and self.editor:
+            self.editor.apply_text_now(text)
 
     # --- run result (right panel) ---------------------------------------------
 
@@ -811,13 +950,28 @@ class FlowUI:
         run = view.run
         info = self.flows.get(run.flow_id)
         retry = self.toggle_pause if run.status.can_resume else None
-        FlowResultView(container, run, info.name if info else run.flow_id,
-                       on_open_session=self._open_session, on_retry=retry)
+        result = FlowResultView(container, run, info.name if info else run.flow_id,
+                                on_open_session=self._open_session, on_retry=retry,
+                                on_record=lambda: self._show_record(run.execution_id),
+                                api_client=self.api_client)
+        await result.show_documents(self.api_client, run)
+
+    async def _show_record(self, execution_id: str) -> None:
+        record, err = await self.api_client.flows.run_record(execution_id)
+        if err or record is None:
+            ui.notify(f"No run record: {err}", color="negative")
+            return
+        show_record(record.markdown, record.path)
 
     async def _open_session(self, session_id: str) -> None:
         bus.emit("switch_view", {"view": "workbench", "session_id": session_id})
 
     # --- flow inspector (right panel) -----------------------------------------
+
+    def _show_flow_beside(self, keep: str | None = None) -> None:
+        """Beside a flow without a result to show: the flow itself (what it
+        does, its inputs), unless the user opened something there."""
+        bus.emit("close_flow_result", {"keep": keep, "flow_id": self.flow_id, "controller": self})
 
     def _open_flow_inspector(self) -> None:
         if self.flow_id:
@@ -858,6 +1012,8 @@ class FlowUI:
         if flow_id == self.flow_id and view and view.run.status is FlowRunStatus.RUNNING:
             ui.notify("Cancel the running run before deleting its flow.", color="warning")
             return
+        # A built-in flow's copy: deleting it brings the built-in one back, which stays selected
+        builtin = bool(self.flows.get(flow_id) and self.flows[flow_id].builtin)
         if not await delete_definition(self.api_client, "flows", file_name.removesuffix(".md")):
             return
         if self._inspector:
@@ -866,7 +1022,7 @@ class FlowUI:
             self._inspector = None
         if self.editor and self.editor.flow.id == flow_id:
             self.editor = None  # nothing left to save
-        if self.flow_id == flow_id:
+        if self.flow_id == flow_id and not builtin:
             self.flow_id = None
         await self.refresh_flows()
         if self.mode == "edit":
@@ -902,11 +1058,14 @@ class FlowUI:
         if not err:
             self.flows = {f.id: f for f in flows or []}
             if self.flow_select:
-                self.flow_select.set_options({f.id: f.name for f in self.flows.values()})
+                self.flow_select.set_options(self._flow_options())
                 self.flow_select.set_value(self.flow_id)
             if self.editor and self.flow_id in self.flows:
                 self.editor.flow = self.flows[self.flow_id]
             self._build_flow()
+            # Triggers may have been added, renamed or removed
+            info = self.flows.get(self.flow_id) if self.flow_id else None
+            await self.triggers.load(self.flow_id, bool(info and info.config.triggers))
             self._dirty = True
 
     async def _on_refresh(self) -> None:
@@ -947,6 +1106,8 @@ class FlowUI:
         self.mode_toggle.set_value("edit")
         await self._open_editor()
         self._apply_mode()
+        # A new, empty flow: the builder beside it, to describe what it should do
+        self._open_builder()
 
     async def _on_run_changed(self, e: Any) -> None:
         if self._run_select_guard:
@@ -996,6 +1157,7 @@ class FlowUI:
                         "text-slate-700 shadow-xs"
                     ):
                         self.inputs_box = ui.column().classes("w-full gap-2 p-2 font-normal")
+                    self.triggers.render()
                     self.steps_box = ui.column().classes("w-full gap-2 items-stretch")
 
                 with ui.row().classes(
@@ -1057,7 +1219,7 @@ class FlowUI:
                     options={NEW_SESSION: "New session per run"},
                     value=NEW_SESSION,
                     label="Session",
-                    on_change=lambda e: setattr(self, "session_choice", e.value or NEW_SESSION),
+                    on_change=self._on_session_picked,
                 ).props("dense options-dense outlined bg-white").classes("flex-1 min-w-[150px]")
                 with self.session_select.add_slot("append"):
                     ui.button(icon="add_circle", on_click=self._new_session).props(
@@ -1084,7 +1246,7 @@ class FlowUI:
                         "flat round dense color=warning size=md"
                     )
                     with self.btn_pause:
-                        self.pause_tooltip = ui.tooltip("Pause after current step")
+                        self.pause_tooltip = ui.tooltip("Pause after the step running now (also inside a loop)")
                     self.btn_stop = ui.button(icon="stop", on_click=self.cancel_run).props(
                         "flat round dense color=negative size=md"
                     ).tooltip("Cancel run")

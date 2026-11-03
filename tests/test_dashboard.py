@@ -61,7 +61,7 @@ def add_run(db, execution_id, status, created, steps=(), total=2, index=0, error
     ))
 
 
-def add_job(db, job_id, session, status, created, agent="default_agent", error=None):
+def add_job(db, job_id, session, status, created, agent="vaf_default", error=None):
     db.add(AgentJob(id=job_id, session_id=session, agent_id=agent, status=status,
                     error_message=error, created_at=created, updated_at=created))
 
@@ -92,11 +92,11 @@ def fill(project):
     add_job(db, "j-live", "session-2", "started", ago(minutes=1), agent="mail_agent")
     add_job(db, "j-err", "session-3", "error", ago(hours=1), error="model not found")
     add_job(db, "j-old", "session-4", "completed", ago(days=10))
-    add_turn(db, "session-1", ago(hours=2), "default_agent", "qwen3.5:9b",
+    add_turn(db, "session-1", ago(hours=2), "vaf_default", "qwen3.5:9b",
              [phase(1000, 100, 2.0), phase(1200, 50, 1.0)])
-    add_turn(db, "flow-r-done", ago(hours=5), "default_agent", "qwen3.5:9b", [phase(500, 20, 1.0)])
+    add_turn(db, "flow-r-done", ago(hours=5), "vaf_default", "qwen3.5:9b", [phase(500, 20, 1.0)])
     add_turn(db, "session-2", ago(minutes=1), "mail_agent", "gpt-oss:120b-cloud", [phase(300, 30, 4.0)])
-    add_turn(db, "session-4", ago(days=10), "default_agent", "qwen3.5:9b", [phase(9, 9, 9.0)])
+    add_turn(db, "session-4", ago(days=10), "vaf_default", "qwen3.5:9b", [phase(9, 9, 9.0)])
     db.commit()
     db.close()
 
@@ -125,7 +125,23 @@ def test_activity_merges_runs_and_chat_jobs(tmp_path):
     assert by_id["j-err"].error == "model not found"
     assert by_id["j-live"].finished_at is None and by_id["j-chat"].finished_at is not None
     assert by_id["j-chat"].started_at.tzinfo is not None
-    assert dash.counts.model_dump() == {"running": 1, "waiting": 1, "failed": 2, "completed": 2}
+    assert dash.counts.model_dump() == {"running": 1, "queued": 0, "waiting": 1, "failed": 2, "completed": 2}
+
+
+def test_queued_jobs_of_the_project_are_listed(tmp_path):
+    """Jobs waiting for a slot are not recorded yet: the slot registry names them."""
+    from visual_agent_forge.backend.services.job_slots import QueuedJob
+
+    project = make_project(tmp_path)
+    queued = [
+        QueuedJob("j-wait", "chat-1", "rufus", str(project.db_path), since=NOW),
+        QueuedJob("j-sub", "chat-1/items_0", "rufus", str(project.db_path), since=NOW),  # part of a run
+        QueuedJob("j-other", "chat-9", "rufus", str(tmp_path / "other.db"), since=NOW),
+    ]
+    dash = build_dashboard(project.db_path, [], days=7, now=NOW, queued=queued)
+    assert [(a.id, a.status) for a in dash.activity] == [("j-wait", "queued")]
+    assert dash.counts.queued == 1 and dash.counts.running == 0
+    assert view.duration(dash.activity[0], NOW) == ""
 
 
 def test_limit_cuts_the_list_but_not_the_counts(tmp_path):
@@ -176,11 +192,11 @@ def test_usage_per_agent_and_model(tmp_path):
     fill(project)
     dash = build_dashboard(project.db_path, [], days=7, now=NOW)
     usage = {(u.agent_id, u.model): u for u in dash.usage}
-    assert set(usage) == {("default_agent", "qwen3.5:9b"), ("mail_agent", "gpt-oss:120b-cloud")}
-    local = usage[("default_agent", "qwen3.5:9b")]
+    assert set(usage) == {("vaf_default", "qwen3.5:9b"), ("mail_agent", "gpt-oss:120b-cloud")}
+    local = usage[("vaf_default", "qwen3.5:9b")]
     assert (local.turns, local.prompt_tokens, local.output_tokens, local.wall_seconds) == (2, 2700, 170, 4.0)
     assert local.avg_seconds == 2.0
-    assert dash.usage[0].agent_id == "default_agent"  # most turns first
+    assert dash.usage[0].agent_id == "vaf_default"  # most turns first
 
 
 def test_empty_project(tmp_path):
@@ -233,11 +249,11 @@ def test_times_and_numbers():
 
 
 def test_filter_and_targets():
-    items = [item(), item(id="j1", kind="chat_job", title="default_agent", status="failed")]
+    items = [item(), item(id="j1", kind="chat_job", title="vaf_default", status="failed")]
     assert [i.id for i in view.filter_activity(items, "failed", "all")] == ["j1"]
     assert [i.id for i in view.filter_activity(items, "all", "flow_run")] == ["r1"]
     assert view.open_target(items[0]) == {"view": "flows", "flow_id": "report", "execution_id": "r1"}
-    assert view.open_target(items[1]) == {"view": "workbench", "session_id": "s", "agent_id": "default_agent"}
+    assert view.open_target(items[1]) == {"view": "workbench", "session_id": "s", "agent_id": "vaf_default"}
     approval = WaitingItem(kind="approval", title="mail_agent", detail="smtp_send_email", session_id="s2")
     assert view.open_target(approval) == {"view": "workbench", "session_id": "s2", "agent_id": "mail_agent"}
     review = WaitingItem(kind="review", title="f", detail="check", session_id="s3",
@@ -275,7 +291,7 @@ def test_project_stats(tmp_path):
 
     stats = project_stats(project)
     assert (stats.agents, stats.tasks, stats.flows) == (2, 1, 2)
-    assert (stats.skills, stats.builtin_skills) == (1, 4)  # reporting; vaf_help and the three authoring skills
+    assert (stats.skills, stats.builtin_skills) == (1, 6)  # reporting; vaf_help, run_flows and the four authoring skills
     assert (stats.knowledge_files, stats.indexed_files, stats.chunks) == (2, 2, 4)
     # session-1, flow-r-done, session-2, session-4; not the sub-agent's session
     assert stats.sessions == 4

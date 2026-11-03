@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, status
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.core import task_loader
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
-from visual_agent_forge.backend.schemas.task import TaskConfig
+from visual_agent_forge.backend.schemas.task_files import TaskConfig
 from visual_agent_forge.schemas.tasks import (
     TaskPromptRequest,
     TaskPromptResponse,
@@ -39,9 +39,12 @@ def list_tasks(project: CurrentProject) -> TaskSummaryListResponse:
         TaskSummary(
             task_id=info.task_id,
             name=info.config.name,
+            file_name=info.file_name,
             description=info.config.description or "",
             input_variables=[str(v) for v in info.config.input_variables],
             output_format=info.config.output_format,
+            builtin=info.builtin or task_loader.is_builtin(info.task_id),
+            overridden=not info.builtin and task_loader.is_builtin(info.task_id),
         )
         for info in task_loader.list_tasks(project.tasks_dir)
     ])

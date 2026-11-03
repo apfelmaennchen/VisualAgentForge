@@ -1,0 +1,27 @@
+{
+  "lang": "en",
+  "currency": "EUR",
+  "number": "2026-017",
+  "date": "2026-09-29",
+  "due_date": "2026-10-13",
+  "sender": {
+    "name": "Anna Example",
+    "address": ["1 Sample Street", "20095 Hamburg"],
+    "email": "anna@example.com",
+    "phone": "+49 40 123456",
+    "tax_id": "DE123456789",
+    "bank": {"name": "Sample Bank", "iban": "DE02 1203 0000 0000 2020 51", "bic": "BYLADEM1001"}
+  },
+  "recipient": {
+    "name": "Customer Ltd",
+    "address": ["Attn. Mr Meier", "7 Client Road", "80331 Munich"],
+    "customer_id": "C-104"
+  },
+  "items": [
+    {"description": "Consulting *project kick-off*", "quantity": 6, "unit": "h", "price": 95},
+    {"description": "Workshop, half day", "quantity": 1, "price": 480},
+    {"description": "Travel costs (flat rate)", "quantity": 1, "price": 64.5}
+  ],
+  "tax_rate": 19,
+  "notes": "Service period: September 2026."
+}

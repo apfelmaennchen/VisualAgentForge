@@ -17,7 +17,7 @@ run tasks as steps; the Tasks view runs them with a form for the inputs.
 
 ```yaml
 ---
-name: Mail summary                 # display name; the file name is its slug
+name: mail_summary                 # the task's id: lower case, underscores; the file name, a flow's task_id
 description: Summarizes a customer mail with sender, topic and urgency.
 input_variables:                   # every {{ placeholder }} of the prompt
   - mail_text
@@ -51,6 +51,9 @@ output_schema:                     # only with json: the answer's structure
   boolean, array, object) and ideally a `description`; `enum` for fixed
   choices; `items` for arrays; `required` for mandatory fields. Keep it
   flat where possible — small models follow flat schemas better.
+- A value with `: ` in it (often the description) goes in quotes:
+  `description: "Sorts a mail: todo, delete or later"`; without them
+  the file does not load.
 
 ## The prompt
 

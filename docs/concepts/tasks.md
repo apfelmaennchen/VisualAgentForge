@@ -15,8 +15,10 @@ output_format: text          # or json (with output_schema), yaml, markdown, csv
 Please provide a weather forecast for {{ location }}.
 ```
 
-Files live in `tasks/` (directly, not in sub-folders); the file name
-without `.md` is the task's id.
+Files live in `tasks/`, directly or in sub-folders
+(`tasks/arbeitszeugnis/zeugnis_form_pruefen.md`); the file name without
+`.md` is the task's id, wherever the file is (see
+[flows](flows.md#keeping-things-together-sub-folders)).
 
 ## When to use it
 
@@ -36,8 +38,24 @@ without `.md` is the task's id.
 3. The task runs **like a flow step**: its prompt with your inputs and its
    answer format; a JSON task with an `output_schema` must answer in that
    schema. The chat below shows the run; ask follow-up questions there.
-4. Each task has its own chat session (`task-<id>`), so earlier runs stay
-   visible.
+
+**How a JSON answer comes about.** Ollama's `format` makes the model write
+JSON in the task's `output_schema` (or any JSON for `output_format: json`
+without a schema). An agent without tools answers in one call with that
+format. An agent with tools first works in its loop as usual (no format,
+tools may be called); then the same conversation goes on with one more
+message and the format, without tools and without thinking:
+
+> [SYSTEM ANNOUNCEMENT: Now give the result as JSON in the required format,
+> from everything above: your answer and the tool results. No tool calls,
+> no text around the JSON.]
+
+So the JSON is made from everything the model saw and wrote, and Ollama
+reuses its cache for the conversation. The chat shows the JSON, not the
+text answer before it; that message is not kept in the session history.
+4. Each task has its own chat session (`task-<id>`). Every run starts it
+   afresh (the history is cleared, attached files stay), so runs are
+   comparable; follow-up questions in the chat continue the run.
 
 ## Writing a task with the assistant
 

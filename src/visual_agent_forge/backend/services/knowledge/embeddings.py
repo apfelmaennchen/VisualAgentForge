@@ -20,6 +20,17 @@ from visual_agent_forge.config import settings
 
 BATCH_SIZE = 32
 
+# Embeddings models trained to see search queries with an instruction in
+# front (documents without one): a bare question lands farther from the
+# passages that answer it. By model name prefix; only models whose
+# documents need no prefix of their own are listed (that would need a
+# rebuild). Qwen3-Embedding: "Instruct: <task>\nQuery: <query>".
+QUERY_INSTRUCTIONS = {
+    "qwen3-embedding": "Instruct: Given a question, retrieve passages of the documents that answer it\nQuery: ",
+    "mxbai-embed-large": "Represent this sentence for searching relevant passages: ",
+    "snowflake-arctic-embed": "Represent this sentence for searching relevant passages: ",
+}
+
 
 @dataclass
 class EmbedStats:
@@ -62,3 +73,17 @@ def embed(texts: list[str], model: str | None = None, stats: EmbedStats | None =
 
 def embed_one(text: str, model: str | None = None) -> list[float]:
     return embed([text], model)[0]
+
+
+def query_text(query: str, model: str | None = None) -> str:
+    """The query as the embeddings model expects it (see QUERY_INSTRUCTIONS)."""
+    name = (model or settings.DEFAULT_EMBEDDINGS_MODEL).lower().split("/")[-1]
+    for prefix, instruction in QUERY_INSTRUCTIONS.items():
+        if name.startswith(prefix):
+            return instruction + query
+    return query
+
+
+def embed_query(query: str, model: str | None = None) -> list[float]:
+    """The vector of a search query (with the model's query instruction)."""
+    return embed_one(query_text(query, model), model)

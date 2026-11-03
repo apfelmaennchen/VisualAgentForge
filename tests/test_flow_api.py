@@ -77,7 +77,8 @@ def parse_sse(text):
 def test_list_and_get_flow_use_file_name_as_id(env):
     app, *_ = env
     listed = call(app, "GET", "/flows").json()
-    assert [f["id"] for f in listed] == ["demo"]
+    # Build a flow is built in: listed, marked
+    assert [(f["id"], f["builtin"]) for f in listed] == [("demo", False), ("vaf_build_flow", True)]
     assert listed[0]["name"] == "Demo Flow"
     assert call(app, "GET", "/flows/demo").json()["config"]["steps"][0]["id"] == "first"
     assert call(app, "GET", "/flows/nope").status_code == 404
@@ -310,3 +311,28 @@ def test_hitl_waits_validates_and_continues(env, caplog):
     assert done["steps"]["route.then.send"]["inputs"] == {"body": "Edited"}
     # the draft was not produced twice
     assert [c[0] for c in echo.calls] == ["draft", "route.then.send"]
+
+
+def test_build_a_flow_is_built_in_and_a_project_copy_replaces_it(env):
+    """Like the built-in agents: listed and readable without a file in the
+    project; saving makes a copy that replaces it; deleting the copy
+    brings the built-in one back."""
+    from visual_agent_forge.backend.api.v1.endpoints import files as files_endpoint
+
+    app, _, _, project = env
+    app.include_router(files_endpoint.router, prefix="/files")
+    built_in = call(app, "GET", "/flows/vaf_build_flow").json()
+    assert (built_in["builtin"], built_in["overridden"], built_in["file_name"]) == (True, False, "vaf_build_flow.md")
+    text = call(app, "GET", "/files/flows/vaf_build_flow.md").text
+    assert "DESIGN_CHECKLIST" in text and not (project.flows_dir / "vaf_build_flow.md").exists()
+    assert call(app, "GET", "/files/ids/flows").json()["vaf_build_flow"] == "vaf_build_flow.md"
+    # Its tasks too
+    assert "name: vaf_draft_flow" in call(app, "GET", "/files/tasks/vaf_draft_flow.md").text
+
+    (project.flows_dir / "vaf_build_flow.md").write_text(text.replace("name: Build a flow", "name: My builder"))
+    copy = call(app, "GET", "/flows/vaf_build_flow").json()
+    assert (copy["name"], copy["builtin"], copy["overridden"]) == ("My builder", True, True)
+    assert call(app, "DELETE", "/files/flows/vaf_build_flow.md").status_code == 204
+    assert call(app, "GET", "/flows/vaf_build_flow").json()["name"] == "Build a flow"
+    # The built-in file itself is not the project's to delete
+    assert call(app, "DELETE", "/files/flows/vaf_build_flow.md").status_code == 404

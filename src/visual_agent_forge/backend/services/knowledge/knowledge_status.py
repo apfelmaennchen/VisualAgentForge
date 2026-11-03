@@ -11,7 +11,6 @@ Synchronous functions; call them from a worker thread.
 
 from __future__ import annotations
 
-import asyncio
 import shutil
 import threading
 from datetime import datetime, timezone
@@ -22,7 +21,7 @@ from sqlalchemy import func
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor, forget_file
+from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor, current_chunking, forget_file
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file, normalize_sub_path
 from visual_agent_forge.config import settings
@@ -117,6 +116,7 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
         rebuild = None
     rebuild_prefix = f"{rebuild.folder}/" if rebuild and rebuild.folder else ""
     target = base
+    current = current_chunking()
 
     db = get_session_by_path(project.db_path)
     try:
@@ -142,7 +142,9 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
             elif record is not None and record.error:
                 status = "failed"
             elif record is not None:
-                changed = record.size != stat.st_size or record.mtime != stat.st_mtime
+                # The file, or how VAF cleans and cuts files, changed since
+                changed = (record.size != stat.st_size or record.mtime != stat.st_mtime
+                           or record.chunking != current)
                 status = "changed" if changed else "indexed"
             else:
                 # Indexed before VAF kept track: chunks, but no record
@@ -188,6 +190,7 @@ def knowledge_status(project: ProjectContext, folder: str = "") -> KnowledgeStat
         counts=count_files(files),
         ingestion=ingestion_tracker.get(project.id),
         embeddings_model=settings.DEFAULT_EMBEDDINGS_MODEL,
+        rerank=settings.KNOWLEDGE_RERANK,
     )
 
 
@@ -257,6 +260,27 @@ def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, by
     if result.saved:
         logger.info(f"Knowledge: uploaded {', '.join(result.saved)} ({project.slug}).")
     return result
+
+
+def add_work_file(project: ProjectContext, path: str, folder: str = "") -> tuple[UploadResult, bool]:
+    """Copies a file of the work folder into `folder` of knowledge/ and
+    starts an index update of that folder in the background: the chat that
+    attached the file reads it directly meanwhile; later chats and flows
+    find it by search. (result, whether indexing started; False: a run is
+    going on, the next update takes the file.)"""
+    root = Path(project.workbench_dir).resolve()
+    source = (root / str(path or "").replace("\\", "/").strip("/")).resolve()
+    if not source.is_relative_to(root) or not source.is_file():
+        raise KnowledgePathError(f"No work file '{path}'.")
+    if source.suffix.lower() not in SUPPORTED_SUFFIXES:
+        raise KnowledgePathError(
+            f"'{source.name}' would not be searchable: the knowledge base indexes {', '.join(SUPPORTED_SUFFIXES)}.")
+    result = save_uploads(project, folder, [(source.name, source.read_bytes())])
+    try:
+        ingestion_tracker.start(project, folder, False)
+    except IngestionBusy:
+        return result, False
+    return result, True
 
 
 def delete_file(project: ProjectContext, path: str) -> None:
@@ -349,7 +373,11 @@ class IngestionTracker:
             state = IngestionState(folder=relative, force=force, running=True,
                                    started_at=datetime.now(timezone.utc))
             self._states[project.id] = state
-        asyncio.get_running_loop().run_in_executor(None, self._run, project, state)
+        # A thread of its own, not the event loop's executor: callers run in
+        # worker threads too (adding a work file or a web page), where there
+        # is no event loop. Not a daemon: a shutdown waits for the file
+        # being indexed, as the executor did
+        threading.Thread(target=self._run, args=(project, state), name=f"knowledge-index-{project.slug}").start()
         return state.model_copy()
 
     def _run(self, project: ProjectContext, state: IngestionState) -> None:

@@ -20,13 +20,19 @@ from visual_agent_forge.frontend.components.frontmatter_document import (
 )
 from visual_agent_forge.schemas.flows import FlowConfig
 
-STEP_TYPES = ["agent", "script", "flow", "loop", "condition", "hitl"]
+STEP_TYPES = ["agent", "tool", "script", "flow", "loop", "condition", "decision", "hitl"]
+DECISION_TYPES = ["choice", "yes_no", "score"]
+# What a decision answer holds, per question type (see decision_handler)
+DECISION_FIELDS = {"choice": ["choice", "probability", "confidence"], "yes_no": ["yes", "probability", "confidence"],
+                   "score": ["score", "level", "confidence"]}
 
 # Container steps and the keys of their nested step lists. Loop bodies are
 # addressed without marker ((2, 0) = steps[2].steps[0]), branches with one
 # ((2, "then", 0) = steps[2].then[0]); the backend check uses the same paths.
 BRANCHES = ("then", "else")
 FORM_FIELD_TYPES = ["text", "textarea", "number", "bool", "choice", "list"]
+# Only review (hitl) forms: one send button per option
+HITL_FIELD_TYPES = [*FORM_FIELD_TYPES, "buttons"]
 
 INPUT_KEYS = ("inputs", "task_inputs", "input_mapping")
 LOOP_TARGET_KEYS = ("over", "loop_over", "items")
@@ -36,6 +42,10 @@ STEP_FIELDS: dict[str, list[tuple[str, str, str, Any]]] = {
     "agent": [
         ("agent_id", "Agent", "select", "agents"),
         ("task_id", "Task", "select", "tasks"),
+    ],
+    "tool": [
+        ("tool", "Tool", "select", "tools"),
+        ("approve", "Approve", "bool", None),
     ],
     "script": [
         ("script", "Script", "select", "scripts"),
@@ -55,6 +65,10 @@ STEP_FIELDS: dict[str, list[tuple[str, str, str, Any]]] = {
     ],
     "condition": [
         ("condition", "Condition", "text", None),
+    ],
+    "decision": [
+        ("state", "What is decided about", "text", None),
+        ("model", "Model (empty: VAF_DECISION_MODEL)", "text", None),
     ],
     "hitl": [
         ("message", "Message to the reviewer", "text", None),
@@ -83,7 +97,8 @@ FIELD_HINTS: dict[str, str] = {
     "only sees its task prompt. Single agent steps can override this.",
     "id": "Unique id of the step. Later steps use its result as {{ steps.<id> }}.",
     "name": "Optional label shown on the card and in the run view.",
-    "type": "agent: an agent works on a task · script: a Python function or CLI "
+    "type": "agent: an agent works on a task · tool: one tool call without a model "
+    "(the inputs are its arguments) · script: a Python function or CLI "
     "command · flow: runs another flow of the project as one step · loop: runs "
     "the nested steps once per item · condition: runs the "
     "'then' or 'else' steps · hitl: waits for a person to review and answer.",
@@ -92,6 +107,12 @@ FIELD_HINTS: dict[str, str] = {
     "Selecting a task maps its input variables.",
     "step_session_history": "Flow default: use the flow setting · Expose: the agent "
     "also sees the session's earlier messages · Isolated: only its task prompt.",
+    "tool": "A tool of VAF (the same the agents use): called once, without a model; the "
+    "inputs are its arguments. Its result is the tool's value: data if the tool returns "
+    "data, otherwise its text. Try a tool with an agent in the chat first.",
+    "approve": "Tools that need a person's approval (sending or deleting mail, API calls "
+    "other than GET) run in a flow only when this is set: the call is written in the flow. "
+    "Put a review step before it, so a person sees what will happen.",
     "script": "Inline Python function of this flow (arguments = the inputs), or a "
     "script from scripts/ / a CLI command.",
     "execution_mode": "auto: inline function, then scripts/ file, then CLI command · "
@@ -115,6 +136,14 @@ FIELD_HINTS: dict[str, str] = {
     "message": "What the reviewer is asked; templates allowed, e.g. "
     "Please check the offer for {{ inputs.customer }}.",
     "show": "What the reviewer should look at, e.g. {{ steps.draft }}.",
+    "state": "What the questions are about: text or a result, e.g. {{ inputs.body }} or {{ steps.mail }}.",
+    "model": "A System One model of Ollama (v0.35 or later), e.g. nimble. Empty: VAF_DECISION_MODEL.",
+    "questions": "Questions answered with probabilities, in one call (no text is generated). "
+    "choice: one of 2-26 options · yes_no: the probability of yes · score: a place on a scale of 2-26 levels. "
+    "A condition after it routes on the answer and can ask how sure it is, e.g. "
+    "steps.triage.team.choice == 'billing' and steps.triage.team.confidence > 0.7.",
+    "criteria": "choice: one option per line, 'key: description' (or just the key) · score: one level per "
+    "line, lowest first · yes_no: optional 'yes: …' and 'no: …' lines.",
     "form": "Fields the reviewer fills in. The step result is a dict of their values, "
     "e.g. {{ steps.<id>.decision }}. Without fields the reviewer just continues.",
     "form_default": "Pre-filled value, e.g. {{ steps.draft }} to let the reviewer edit a draft.",
@@ -295,8 +324,8 @@ def new_step(
     """Template for a new step; `previous_id` (the step before it) is used
     where a new step typically refers to the previous result."""
     base = {
-        "agent": "agent_step", "script": "script_step", "flow": "sub_flow", "loop": "loop",
-        "condition": "check", "hitl": "review",
+        "agent": "agent_step", "tool": "tool_step", "script": "script_step", "flow": "sub_flow", "loop": "loop",
+        "condition": "check", "hitl": "review", "decision": "decide",
     }[step_type]
     previous = previous_id or "previous_step"
     number = 1
@@ -304,7 +333,9 @@ def new_step(
         number += 1
     step_id = f"{base}_{number}"
     if step_type == "agent":
-        return {"id": step_id, "type": "agent", "agent_id": "default_agent", "task_id": "", "inputs": {}}
+        return {"id": step_id, "type": "agent", "agent_id": "vaf_default", "task_id": "", "inputs": {}}
+    if step_type == "tool":
+        return {"id": step_id, "type": "tool", "tool": "", "inputs": {}}
     if step_type == "script":
         # Prefill with the first inline function, if the flow has one
         return {"id": step_id, "type": "script", "script": (scripts or ["my_script"])[0]}
@@ -317,6 +348,14 @@ def new_step(
             "condition": f"steps.{previous} == 'yes'",
             "then": [],
             "else": [],
+        }
+    if step_type == "decision":
+        return {
+            "id": step_id,
+            "type": "decision",
+            "state": f"{{{{ steps.{previous} }}}}",
+            "questions": {"answer": {"type": "choice", "instructions": "Which fits best?",
+                                     "criteria": {"first": "The first option", "second": "The second option"}}},
         }
     if step_type == "hitl":
         return {
@@ -388,12 +427,55 @@ def available_references(
     return refs
 
 
+def result_fields(step: dict[str, Any], output_fields: dict[str, list[str]]) -> list[str]:
+    """Known fields of a step's result (see _result_fields)."""
+    return _result_fields(step, output_fields)
+
+
 def _result_fields(step: dict[str, Any], output_fields: dict[str, list[str]]) -> list[str]:
-    """Known fields of a step's result: task output_schema or HITL form."""
+    """Known fields of a step's result: task output_schema, HITL form, or
+    the answers of a decision (team.choice, team.confidence)."""
+    if step.get("type") == "decision":
+        questions = step.get("questions") or {}
+        return [f"{name}.{field}" for name, question in questions.items() if isinstance(question, dict)
+                for field in DECISION_FIELDS.get(str(question.get("type")), [])]
     if step.get("type") == "hitl":
         form = step.get("form") or []
         return [str(f["name"]) for f in form if isinstance(f, dict) and f.get("name")]
     return output_fields.get(str(step.get("task_id") or ""), [])
+
+
+def criteria_text(question_type: str, criteria: Any) -> str:
+    """A decision question's criteria as the editor shows them: one per line."""
+    if isinstance(criteria, dict):
+        return "\n".join(f"{key}: {value}" if value else str(key) for key, value in criteria.items())
+    if isinstance(criteria, list):
+        return "\n".join(str(item) for item in criteria)
+    return ""
+
+
+def parse_criteria(question_type: str, text: str) -> Any:
+    """The editor's lines back into criteria: {key: description} for choice
+    and yes_no, a list for score; None when empty."""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    if not lines:
+        return None
+    if question_type == "score":
+        return lines
+    criteria: dict[str, str | None] = {}
+    for line in lines:
+        key, _, description = line.partition(":")
+        criteria[key.strip()] = description.strip() or None
+    return criteria
+
+
+def new_question(question_type: str) -> dict[str, Any]:
+    if question_type == "choice":
+        return {"type": "choice", "instructions": "Which fits best?",
+                "criteria": {"first": "The first option", "second": "The second option"}}
+    if question_type == "score":
+        return {"type": "score", "instructions": "How much?", "criteria": ["low", "medium", "high"]}
+    return {"type": "yes_no", "instructions": "Is it so?"}
 
 
 def dump_frontmatter_values(doc: FrontmatterDocument) -> str:
@@ -419,18 +501,15 @@ def slugify(name: str) -> str:
 
 
 def new_flow_text(name: str) -> str:
+    """A new flow without steps: they come from the editor's library (an
+    example step would name a task the project may not have, and start the
+    flow with an error)."""
     return (
         "---\n"
         f"name: {name}\n"
         "description: \n"
         "session_history: false\n"
-        "steps:\n"
-        "  - id: first_step\n"
-        "    type: agent\n"
-        "    agent_id: default_agent\n"
-        "    task_id: websearch_task\n"
-        "    inputs:\n"
-        '      topic: "{{ inputs.topic }}"\n'
+        "steps: []\n"
         "---\n\n"
         f"# {name}\n\n"
         "Describe what this flow does. Inline ```python blocks define script steps.\n"
