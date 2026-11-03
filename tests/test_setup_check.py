@@ -142,9 +142,16 @@ def test_one_model_for_chat_and_vision_is_listed_once(monkeypatch):
     monkeypatch.setattr(settings, "DEFAULT_MODEL", "gemma4:12b")
     monkeypatch.setattr(settings, "DEFAULT_VISION_MODEL", "gemma4:12b")
     monkeypatch.setattr(settings, "DEFAULT_EMBEDDINGS_MODEL", "qwen3-embedding:4b")
+    monkeypatch.setattr(settings, "BUILDER_MODEL_SETTING", "")
     models = setup_check.required_models()
     assert [(m.role, m.name, m.required) for m in models] == [
-        ("chat + vision", "gemma4:12b", True), ("embeddings", "qwen3-embedding:4b", True)]
+        ("chat + builder + vision", "gemma4:12b", True), ("embeddings", "qwen3-embedding:4b", True)]
+    # A builder of its own is required too: Build a flow needs it
+    monkeypatch.setattr(settings, "BUILDER_MODEL_SETTING", "qwen3.8:27b")
+    models = setup_check.required_models()
+    assert [(m.role, m.name, m.required) for m in models] == [
+        ("chat + vision", "gemma4:12b", True), ("embeddings", "qwen3-embedding:4b", True),
+        ("builder", "qwen3.8:27b", True)]
 
 
 
@@ -178,7 +185,7 @@ def run_first_start(answers):
 def test_the_first_start_asks_for_the_models_and_saves_them(first_time, tmp_path):
     # Installed (sorted): 1) llama3:latest 2) qwen3-embedding:4b
     # chat, vision, embeddings; then: pull the embeddings model? yes; the optional vision model? no
-    status, questions, lines = run_first_start(["1", "", "qwen3-embedding:0.6b", "y", "n"])
+    status, questions, lines = run_first_start(["4", "1", "", "", "qwen3-embedding:0.6b", "y", "n"])
     assert "Chat model: agents with model: default [qwen3.5:9b]: " in questions
     assert any("1) llama3:latest" in line for line in lines)
     env = (tmp_path / ".env").read_text()
@@ -192,8 +199,8 @@ def test_the_first_start_asks_for_the_models_and_saves_them(first_time, tmp_path
 
 
 def test_a_cloud_model_asks_whether_cloud_models_are_allowed(first_time, tmp_path):
-    status, questions, _ = run_first_start(["gemma4:31b-cloud", "", "", "y", "n"])
-    assert "Allow cloud models for all projects?" in questions[3]
+    status, questions, _ = run_first_start(["4", "gemma4:31b-cloud", "", "", "", "y", "n"])
+    assert "Allow cloud models for all projects?" in questions[5]
     env = (tmp_path / ".env").read_text()
     assert "VAF_DEFAULT_MODEL=gemma4:31b-cloud" in env and "ALLOW_CLOUD_MODELS=true" in env
     assert "VAF_DEFAULT_VISION_MODEL=gemma3:12b" in env
@@ -202,7 +209,7 @@ def test_a_cloud_model_asks_whether_cloud_models_are_allowed(first_time, tmp_pat
 
 def test_asked_once_and_never_without_a_terminal(first_time):
     setup_check.first_start(interactive=False, ask=lambda q: pytest.fail("must not ask"), out=lambda line: None)
-    run_first_start(["", "", "", "n", "n", "n"])
+    run_first_start(["", "n", "n", "n"])
     def no_model_questions(question):
         assert "model:" not in question.split("?")[0].lower() or question.startswith("Pull "), "asked again"
         return "n"  # pull questions for missing models still come
@@ -213,7 +220,7 @@ def test_asked_once_and_never_without_a_terminal(first_time):
 
 def test_a_model_that_cannot_do_the_job_is_asked_about(first_time, tmp_path):
     # 2) qwen3-embedding:4b as chat model: refused once, then 1) llama3
-    status, questions, lines = run_first_start(["2", "", "1", "", "", "n"])
+    status, questions, lines = run_first_start(["4", "2", "", "1", "", "", "", "n"])
     assert any("2) qwen3-embedding:4b  (embeddings)" in line for line in lines)
     assert any("1) llama3:latest  (chat, tools)" in line for line in lines)
     assert any("qwen3-embedding:4b cannot chat (probably an embeddings model). Use it anyway?" in q for q in questions)
@@ -228,12 +235,39 @@ def test_a_vision_model_like_the_chat_model_is_not_saved(first_time, tmp_path, m
     monkeypatch.setattr(settings, "VISION_MODEL_SETTING", "")
     (tmp_path / ".env").write_text("VAF_DEFAULT_VISION_MODEL=old-vision\n")
     # vision: Enter = the chat model; the fake llama3 sees no images: use it anyway
-    run_first_start(["llama3:latest", "", "y", "", "n", "n"])
+    run_first_start(["4", "llama3:latest", "", "", "y", "", "n", "n"])
     env = (tmp_path / ".env").read_text()
     assert "VAF_DEFAULT_MODEL=llama3:latest" in env and "VAF_DEFAULT_VISION_MODEL" not in env
     assert settings.DEFAULT_VISION_MODEL == "llama3:latest"
     monkeypatch.setattr(settings, "DEFAULT_MODEL", "gemma4:26b")
     assert settings.DEFAULT_VISION_MODEL == "gemma4:26b"  # follows a later change too
+
+
+def test_a_size_sets_the_measured_models(first_time, tmp_path):
+    """Large: gemma4:26b for the agents, qwen3.8:27b for the builder (the
+    one that built right flows); nothing hidden, the settings in .env."""
+    status, questions, lines = run_first_start(["9", "3", "n", "n", "n", "n"])
+    assert questions[:2] == ["Choice [2]: ", "Choice [2]: "]  # 9 is no choice: asked again
+    assert any("3  Large    32 GB or more: agents gemma4:26b, builder qwen3.8:27b" in line for line in lines)
+    env = (tmp_path / ".env").read_text()
+    assert "VAF_DEFAULT_MODEL=gemma4:26b" in env and "VAF_BUILDER_MODEL=qwen3.8:27b" in env
+    assert "VAF_DEFAULT_VISION_MODEL" not in env  # follows the chat model
+    assert settings.BUILDER_MODEL == "qwen3.8:27b"
+    assert any(q.startswith("Pull qwen3.8:27b (builder) now?") for q in questions)
+
+
+def test_enter_takes_standard_and_the_builder_follows_the_chat_model(first_time, tmp_path):
+    run_first_start(["", "n", "n"])
+    env = (tmp_path / ".env").read_text()
+    assert "VAF_DEFAULT_MODEL=gemma4:12b" in env and "VAF_BUILDER_MODEL" not in env
+    assert settings.BUILDER_MODEL == "gemma4:12b"
+
+
+def test_an_agent_with_model_default_builder_gets_the_builder_model(monkeypatch):
+    from visual_agent_forge.schemas.models import resolve_model
+
+    assert resolve_model("default-builder", "gemma4:26b", "gemma4:26b", "qwen3.8:27b") == "qwen3.8:27b"
+    assert resolve_model("default", "gemma4:26b", "gemma4:26b", "qwen3.8:27b") == "gemma4:26b"
 
 
 def test_vaf_setup_reports_what_decision_steps_need(ollama, monkeypatch, capsys):

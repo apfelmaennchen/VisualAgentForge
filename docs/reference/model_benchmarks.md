@@ -21,7 +21,8 @@ What the runs below measured, as a choice (November 2026):
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
 
-A flow built on a big computer runs on a small one: the builder is
+The first start offers these as sizes (*Small*, *Standard*, *Large*),
+which only fill in `VAF_DEFAULT_MODEL` and `VAF_BUILDER_MODEL`. A flow built on a big computer runs on a small one: the builder is
 needed once, the flow every day. Read a built flow before you trust it
 (the check and the trial catch the form, not every mistake of meaning):
 [As flow builders](#as-flow-builders-vaf-bench-build-2026-11-02).

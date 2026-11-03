@@ -47,6 +47,7 @@ the installed version's defaults, your `.env` stays as it is.
 | `VAF_DIR` | `~/VisualAgentForge` | Data folder: projects, `projects.json`, `project_keys.json`, logs |
 | `OLLAMA_HOST` | `http://localhost:11434` | The Ollama server, same variable as for the `ollama` command (`0.0.0.0:11434` or a bare host name work too) |
 | `VAF_DEFAULT_MODEL` | `gemma4:12b` | What `model: default` in an agent file means. With about 19 GB to spare, `gemma4:26b` (a mixture of experts, 4B active, also with a draft head) writes better and is faster: 53–60 tokens/s writing against 41–46 on a Ryzen AI Max 385. Ollama's `gemma4:12b` has multi-token prediction (a draft head: about twice the writing speed of `gemma4:12b-it-qat`, the same answers); pull it again after an Ollama update |
+| `VAF_BUILDER_MODEL` | `VAF_DEFAULT_MODEL` | What `model: default-builder` means: the model of `vaf_builder`, which writes flows, agents and tasks (in the Workbench and in *Build a flow*). Unset, it is the default model. Writing a flow asks more of a model than running it: `qwen3.8:27b` built right flows every time, smaller models' flows passed the check and did not always do the job ([model benchmarks](model_benchmarks.md#in-short-which-model-for-what)). The first start's size *Large* sets it |
 | `VAF_DEFAULT_VISION_MODEL` | `VAF_DEFAULT_MODEL` | What `model: default-vision` means (image analyzer). Unset, it is the default model (one download serves both, and changing the default model changes it too); set it for a separate vision model |
 | `VAF_DECISION_MODEL` | `nimble` | The model of the flows' [decision steps](../concepts/flows.md#decisions-decision): a System One model of Ollama (v0.35 or later); a step's `model:` overrides it |
 | `VAF_KNOWLEDGE_RERANK` | `off` | Whether the agents' `knowledge_search` reranks its hits: `off`, `model` (the chat model scores the best candidates, `VAF_RERANK_MODEL`), `decision` (System One, `VAF_DECISION_MODEL`) or `reranker` (a dedicated reranking model, `VAF_RERANKER_MODEL`). Costs a model call per search; also the Knowledge view's preset ([knowledge](../concepts/knowledge.md)) |
@@ -81,6 +82,7 @@ alias that follows the app settings:
 
 - `model: default` → `VAF_DEFAULT_MODEL`
 - `model: default-vision` → `VAF_DEFAULT_VISION_MODEL`
+- `model: default-builder` → `VAF_BUILDER_MODEL` (the built-in `vaf_builder`)
 
 The example agents of a new project use the aliases, so they run with the
 models you pulled. The inspector shows what an alias resolves to and marks

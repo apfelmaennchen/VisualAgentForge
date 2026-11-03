@@ -141,11 +141,13 @@ Pull gemma4:12b? [Y/n]
    ✔ gemma4:12b installed
 ```
 
-The models are `VAF_DEFAULT_MODEL`, `VAF_DEFAULT_EMBEDDINGS_MODEL` and
-`VAF_DEFAULT_VISION_MODEL` (see [configuration](configuration.md#app-settings)).
-`vaf setup --models` asks for them (the installed ones are listed, the
-defaults suggested, cloud models allowed on request) and saves them in
-`~/VisualAgentForge/.env`, as the first start does.
+The models are `VAF_DEFAULT_MODEL`, `VAF_BUILDER_MODEL`,
+`VAF_DEFAULT_EMBEDDINGS_MODEL` and `VAF_DEFAULT_VISION_MODEL` (see
+[configuration](configuration.md#app-settings)). `vaf setup --models` asks
+for them as the first start does: a size (*Small*, *Standard*, *Large*:
+the models measured for that much GPU memory) or *Custom* (the installed
+ones are listed, the defaults suggested, cloud models allowed on request),
+and saves them in `~/VisualAgentForge/.env`.
 By default chat and vision use the same model (`gemma4:12b`), listed and
 pulled once; a different vision model is optional (`--with-vision`). Cloud models (`…-cloud`)
 are never pulled. Without a terminal, `vaf setup` only reports unless you

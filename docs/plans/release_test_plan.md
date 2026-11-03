@@ -57,10 +57,15 @@ On a computer (or a fresh user account) without VAF; Ollama may be there.
 
 ## B. First start and setup
 
-- [ ] First start in a terminal → it asks for the chat, vision and
-      embeddings model, lists the models already in Ollama with what they
-      can do, suggests `gemma4:12b` and `qwen3-embedding:4b`; Enter takes
-      the defaults.
+- [ ] First start in a terminal → it offers the sizes *Small*,
+      *Standard*, *Large* (with the models of each) and *Custom*; Enter
+      takes *Standard* (`gemma4:12b`, no `VAF_BUILDER_MODEL` in `.env`).
+- [ ] *Large* → `.env` has `VAF_DEFAULT_MODEL=gemma4:26b` and
+      `VAF_BUILDER_MODEL=qwen3.8:27b`; it offers to pull both; *Build a
+      flow* then drafts with qwen3.8:27b (its run record names the model).
+- [ ] *Custom* → it asks for the chat, builder, vision and embeddings
+      model, lists the models already in Ollama with what they can do,
+      suggests `gemma4:12b` and `qwen3-embedding:4b`.
 - [ ] Choose an embeddings model as chat model → VAF questions the choice
       before saving it.
 - [ ] Missing models → it offers to pull them (`Pull gemma4:12b now?`) and

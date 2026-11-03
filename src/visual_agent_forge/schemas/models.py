@@ -9,10 +9,11 @@ suffix (e.g. "gpt-oss:120b-cloud"). Prompts sent to them leave the machine,
 so projects must allow them explicitly (ALLOW_CLOUD_MODELS=true in the
 project's .env).
 
-Model aliases: an agent file may say ``model: default`` or
-``model: default-vision`` instead of a model name; they stand for the app
-settings VAF_DEFAULT_MODEL and VAF_DEFAULT_VISION_MODEL. The example agents
-use them, so they run with whatever model the user has pulled.
+Model aliases: an agent file may say ``model: default``,
+``model: default-vision`` or ``model: default-builder`` instead of a model
+name; they stand for the app settings VAF_DEFAULT_MODEL,
+VAF_DEFAULT_VISION_MODEL and VAF_BUILDER_MODEL. The example agents use
+them, so they run with whatever model the user has pulled.
 """
 
 from __future__ import annotations
@@ -31,10 +32,11 @@ def is_cloud_model(model: str | None) -> bool:
 
 DEFAULT_ALIAS = "default"
 VISION_ALIAS = "default-vision"
-MODEL_ALIASES = (DEFAULT_ALIAS, VISION_ALIAS)
+BUILDER_ALIAS = "default-builder"
+MODEL_ALIASES = (DEFAULT_ALIAS, VISION_ALIAS, BUILDER_ALIAS)
 
 
-def resolve_model(model: str | None, default_model: str, vision_model: str) -> str:
+def resolve_model(model: str | None, default_model: str, vision_model: str, builder_model: str) -> str:
     """Model name for an agent's `model` value (aliases resolved; empty
     means the default model)."""
     name = str(model or "").strip()
@@ -42,6 +44,8 @@ def resolve_model(model: str | None, default_model: str, vision_model: str) -> s
         return default_model
     if name.lower() == VISION_ALIAS:
         return vision_model
+    if name.lower() == BUILDER_ALIAS:
+        return builder_model
     return name
 
 

@@ -329,7 +329,7 @@ def test_build_a_flow_is_built_in_and_a_project_copy_replaces_it(env):
     # Its tasks too
     assert "name: vaf_draft_flow" in call(app, "GET", "/files/tasks/vaf_draft_flow.md").text
 
-    (project.flows_dir / "vaf_build_flow.md").write_text(text.replace("name: Build a flow", "name: My builder"))
+    (project.flows_dir / "vaf_build_flow.md").write_text(text.replace("name: Build a flow", "name: My builder"), encoding="utf-8")
     copy = call(app, "GET", "/flows/vaf_build_flow").json()
     assert (copy["name"], copy["builtin"], copy["overridden"]) == ("My builder", True, True)
     assert call(app, "DELETE", "/files/flows/vaf_build_flow.md").status_code == 204

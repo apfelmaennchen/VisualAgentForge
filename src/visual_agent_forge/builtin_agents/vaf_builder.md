@@ -1,6 +1,6 @@
 ---
 name: "vaf_builder"
-model: "default"
+model: "default-builder"
 max_tool_turns: 10
 include_thinking_history: false
 tools:

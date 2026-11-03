@@ -77,8 +77,8 @@ class AgentConfig(BaseModel):
     @field_validator("model", mode="before")
     @classmethod
     def _resolve_model_alias(cls, value: Any) -> str:
-        """'default' / 'default-vision' -> the configured models."""
-        return resolve_model(value, settings.DEFAULT_MODEL, settings.DEFAULT_VISION_MODEL)
+        """'default' / 'default-vision' / 'default-builder' -> the configured models."""
+        return resolve_model(value, settings.DEFAULT_MODEL, settings.DEFAULT_VISION_MODEL, settings.BUILDER_MODEL)
 
     @field_validator("session", mode="before")
     @classmethod

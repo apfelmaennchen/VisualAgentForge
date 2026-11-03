@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-03
+- First start: choose a size (*Small*, *Standard*, *Large*) or each model
+  yourself. *Large* takes `gemma4:26b` for the agents and `qwen3.8:27b`
+  for the builder. The builder has a setting of its own,
+  `VAF_BUILDER_MODEL` (`model: default-builder`); unset, it is the default
+  model, as before.
 - [Model benchmarks](reference/model_benchmarks.md) start with a choice per
   role: `qwen3.8:27b` builds flows (six of six right); without its memory
   build on another computer or with a cloud model, and run the flow on

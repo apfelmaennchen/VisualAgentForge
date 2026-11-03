@@ -2319,6 +2319,20 @@ question as in section 50.
       (for an error), does it act on the warning too? A warning alone
       starts none.
 
+## 64. Model sizes on the first start, a builder model of its own (2026-11-03)
+
+- [ ] `vaf setup --models` → the sizes *Small*, *Standard*, *Large*,
+      *Custom*; *Large* writes `VAF_DEFAULT_MODEL=gemma4:26b` and
+      `VAF_BUILDER_MODEL=qwen3.8:27b` and offers to pull both.
+- [ ] *Build a flow* afterwards: the draft step's run record names
+      qwen3.8:27b, a chat with Rufus gemma4:26b.
+- [ ] The inspector of `vaf_builder` shows `default-builder` and what it
+      resolves to; a project copy with another model still wins.
+- [ ] *Standard* (Enter): no `VAF_BUILDER_MODEL` in `.env`, the banner
+      lists one model for chat, builder and vision.
+- [ ] On the RTX 5060 (8 GB): *Small* runs; *Standard*'s gemma4:12b with
+      32k context: `ollama ps` shows how much went to the CPU.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

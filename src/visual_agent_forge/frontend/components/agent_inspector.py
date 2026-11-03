@@ -242,10 +242,10 @@ class AgentInspectorEditor:
         available_tools = [ALL] + [info.name for info in tool_infos]
 
         # 3. Validate if current model is installed locally; the aliases
-        # 'default' / 'default-vision' stand for the configured models
+        # 'default' / 'default-vision' / 'default-builder' stand for the configured models
         requested_model = self._extract_requested_model(md_content)
         resolved_model = resolve_model(
-            requested_model, settings.DEFAULT_MODEL, settings.DEFAULT_VISION_MODEL
+            requested_model, settings.DEFAULT_MODEL, settings.DEFAULT_VISION_MODEL, settings.BUILDER_MODEL
         ) if requested_model else None
         all_model_options = list(MODEL_ALIASES) + sorted(local_models)
         is_missing = False
