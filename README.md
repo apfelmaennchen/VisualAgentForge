@@ -23,7 +23,18 @@ And every run can be followed: each step, each input, each model call. VAF is no
 
 - **Visual:** every flow is a column of blocks (*Ask an agent*, *Repeat with each*, *Ask a person*, *Run a script* …) with pills that show where each value comes from, or the same file as YAML. Both edit the same Markdown file.
 - **Forge:** VAF builds flows with a flow of its own. *Build a flow* hands `vaf_builder` the project's agents, tasks and tools, checks the draft (YAML, names, tool arguments, the fields of tool data, a review before every step that sends or deletes) and lets the builder correct what the check finds. You see every round, a checklist for the design, and you decide.
-- **Transparent:** agents, tasks, skills and flows are Markdown and YAML files in git; there are no hidden prompts. Every flow run leaves a run record: each step with what went in and came out, the agents' instructions, tool calls and approvals.
+- **Transparent:** a project is a folder (`agents/`, `tasks/`, `flows/`, `skills/`, `scripts/`, `knowledge/`), and agents, tasks, skills and flows in it are Markdown files with YAML frontmatter, ready for git; there are no hidden prompts. Every flow run leaves a run record: each step with what went in and came out, the agents' instructions, tool calls and approvals.
+
+### Why flows, not one agent that does it all
+
+An agent that decides every next step itself (a ReAct loop) is flexible:
+that is what a chat with Rufus is, and it is right for a question. For work
+that should run the same way every time it fits less well: a local model
+loses its way, calls a tool again and again or stops early, and afterwards
+it is hard to tell why. A flow fixes the order of the steps; each agent gets
+one small job inside it (rate this page, write this letter), scripts and
+tools carry the data between the steps, and the check knows what each step
+gives. The model's judgment goes where it is needed, not into the plumbing.
 
 ---
 
