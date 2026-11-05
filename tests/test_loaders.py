@@ -53,7 +53,7 @@ def test_agent_file_and_system_prompt(project):
     # The whole body is the system prompt, also after a Markdown rule
     assert config.system_prompt == "You write.\n\n---\n\nMore rules."
     # Files in sub-folders count by their name, plus the built-in agents
-    assert agent_loader.agent_ids(project.agents_dir) == ["nested", "rufus", "vaf_builder", "vaf_flow_reviewer", "writer"]
+    assert agent_loader.agent_ids(project.agents_dir) == ["nested", "trico", "vaf_builder", "vaf_flow_reviewer", "writer"]
     assert agent_loader.agent_file(project, "nested")[1] == project.agents_dir / "sub" / "nested.md"
     # A path is not an id
     for bad in ("sub/nested", "../tasks/mail", "missing"):
@@ -92,8 +92,8 @@ def test_agents_api(project):
     app.dependency_overrides[get_current_project] = lambda: project
     client = TestClient(app)
     assert client.get("/agents").json() == {
-        "agents": ["nested", "rufus", "vaf_builder", "vaf_flow_reviewer", "writer"], "count": 5,
-        "builtin": ["rufus", "vaf_builder", "vaf_flow_reviewer"]}
+        "agents": ["nested", "trico", "vaf_builder", "vaf_flow_reviewer", "writer"], "count": 5,
+        "builtin": ["trico", "vaf_builder", "vaf_flow_reviewer"]}
     assert client.get("/agents/writer").json()["system_prompt"].endswith("More rules.")
     assert client.get("/agents/missing").status_code == 404
     assert client.get("/agents/sub/nested").status_code == 404
@@ -102,22 +102,22 @@ def test_agents_api(project):
 
 
 def test_builtin_agents_and_project_copies(project):
-    """Rufus and vaf_builder ship with VAF; a project file of the same id
+    """Trico and vaf_builder ship with VAF; a project file of the same id
     replaces one, deleting it brings the built-in back."""
     app = FastAPI()
     app.include_router(agents_endpoint.router, prefix="/agents")
     app.dependency_overrides[get_current_project] = lambda: project
     client = TestClient(app)
 
-    _, path = agent_loader.agent_file(project, "rufus")
+    _, path = agent_loader.agent_file(project, "trico")
     assert path.parent == agent_loader.BUILTIN_AGENTS_DIR
-    built_in = client.get("/agents/rufus/file").json()
-    assert built_in["builtin"] and not built_in["overridden"] and "You are Rufus" in built_in["content"]
-    assert client.get("/agents/rufus").json()["session"] == "rufus"
+    built_in = client.get("/agents/trico/file").json()
+    assert built_in["builtin"] and not built_in["overridden"] and "You are Trico" in built_in["content"]
+    assert client.get("/agents/trico").json()["session"] == "trico"
 
-    (project.agents_dir / "rufus.md").write_text("---\nname: rufus\n---\nMy own Rufus.\n", encoding="utf-8")
-    copy = client.get("/agents/rufus/file").json()
-    assert copy["builtin"] and copy["overridden"] and "My own Rufus." in copy["content"]
+    (project.agents_dir / "trico.md").write_text("---\nname: trico\n---\nMy own Trico.\n", encoding="utf-8")
+    copy = client.get("/agents/trico/file").json()
+    assert copy["builtin"] and copy["overridden"] and "My own Trico." in copy["content"]
     assert client.get("/agents/writer/file").json() == {
         "agent_id": "writer", "content": (project.agents_dir / "writer.md").read_text(encoding="utf-8"),
         "builtin": False, "overridden": False}

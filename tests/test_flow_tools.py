@@ -181,13 +181,13 @@ class Recorder:
 
 def test_next_turn_gets_the_note_as_system_information(project, monkeypatch):
     project.agents_dir.mkdir(parents=True)
-    (project.agents_dir / "rufus.md").write_text("---\nname: rufus\nmodel: m\n---\nHi.\n")
+    (project.agents_dir / "trico.md").write_text("---\nname: trico\nmodel: m\n---\nHi.\n")
     monkeypatch.setattr(agent_factory.AgentFactory, "create_from_file",
                         lambda self, agent_file_path, tool_context=None, **kw: Recorder())
     session_notices.add(project.db_path, "chat", "run-1", "Flow 'Greeting' (execution_id run-1) completed.")
 
     def turn(prompt):
-        job = resolve_job(project=project, session_id="chat", agent_id="rufus", prompt=prompt, isolated=False)
+        job = resolve_job(project=project, session_id="chat", agent_id="trico", prompt=prompt, isolated=False)
         asyncio.run(job_service.run_agent_worker(job))
         return Recorder.messages[-1]["content"]
 

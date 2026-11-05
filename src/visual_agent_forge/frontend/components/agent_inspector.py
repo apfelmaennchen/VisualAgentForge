@@ -300,7 +300,7 @@ class AgentInspectorEditor:
                 'label': 'Preload skills',
                 'type': 'checkbox',
             },
-            # `session:` (an agent's own conversation, e.g. Rufus's) has no
+            # `session:` (an agent's own conversation, e.g. Trico's) has no
             # field: rarely needed, typed in the text below where it is
         ]
 

@@ -225,7 +225,7 @@ sub-agent's steps stream live like any other turn's.
 
 ## Flows from the chat
 
-An agent can hand a job to a flow of the project (Rufus does, with the
+An agent can hand a job to a flow of the project (Trico does, with the
 built-in skill `run_flows`):
 
 - `list_flows`: the flows with what they do and their inputs (type,

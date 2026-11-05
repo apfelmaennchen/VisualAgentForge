@@ -59,7 +59,7 @@ itself: `git clone …`, `uv sync`, `uv run visual-agent-forge`.
 Click ➕ next to *Active Project* in the sidebar, enter a name, tick the
 example packs you want, *OK*. The project is a folder in
 `~/VisualAgentForge/projects/<name>/` and a git repository, with the agents
-for chat and Rufus and the packs you ticked:
+for chat and Trico and the packs you ticked:
 
 ```text
 <project>/
@@ -79,7 +79,7 @@ add them when you need them, also later:
 
 | Pack | What it brings |
 |---|---|
-| `mail` | `email_manager` and its skills: find, sort and answer mail (Rufus hands mail work to it); *Answer an email*, *Sort inbox* |
+| `mail` | `email_manager` and its skills: find, sort and answer mail (Trico hands mail work to it); *Answer an email*, *Sort inbox* |
 | `arbeitszeugnis` | Check German employment references, bring them to a target grade, revise them; a test set to measure |
 | `dokumente` | `document_designer` (Typst PDFs), *Write an invoice*, *Serial letters* |
 | `tabellen` | `tabular_file_agent`: read, compare and change CSV and Excel files |
@@ -104,10 +104,10 @@ and what waits for you; below it:
 
 | Part | Views | What you do |
 |---|---|---|
-| What you work with | Rufus, [Knowledge](concepts/knowledge.md), [Flows](concepts/flows.md) | Talk with Rufus, ask your documents, let flows do the work (and build new ones with the flow *Build a flow*) |
+| What you work with | Trico, [Knowledge](concepts/knowledge.md), [Flows](concepts/flows.md) | Talk with Trico, ask your documents, let flows do the work (and build new ones with the flow *Build a flow*) |
 | **The Forge** | Workbench, [Agents](concepts/agents.md), [Tasks](concepts/tasks.md), [Skills](concepts/skills.md) | The workshop: try any agent, shape your own, turn a recurring request into a task, give agents procedures |
 
-Rufus opens when you start VAF the first time (the Workbench in a project
+Trico opens when you start VAF the first time (the Workbench in a project
 without him), later the view you used last (except the dashboard). Agents, Tasks and Skills work alike:
 **Run** uses the thing (try an agent, run a task), **Edit** lets the
 builder agent `vaf_builder` write it with you; **→ … inspector** takes its
@@ -115,8 +115,8 @@ answer into the inspector, where you save it.
 
 ## First chat
 
-**Rufus**, at the top of the sidebar, is the easiest start: a chat of its
-own with the agent `rufus`, one ongoing conversation (he looks up earlier
+**Trico**, at the top of the sidebar, is the easiest start: a chat of its
+own with the agent `trico`, one ongoing conversation (he looks up earlier
 turns and remembers what matters), no selectors to get wrong. Beside him
 the panel says what he can do (a click puts a question into the message
 field) and where the project stands (documents, flows, what waits for
@@ -124,8 +124,8 @@ you). A document he makes or the knowledge file he answers from then
 shows there by itself; his file is behind the 📄 icon.
 
 *Workbench* is the chat with any agent and any session. Pick an agent and
-ask, e.g. `vaf_default` for work with all tools. Picking Rufus there opens
-his own session `rufus` too; any session can be opened, or started, by typing its name
+ask, e.g. `vaf_default` for work with all tools. Picking Trico there opens
+his own session `trico` too; any session can be opened, or started, by typing its name
 into *Session Context* (➕ starts one with a generated name). The chat
 opens the session and agent you had open last (per project and browser),
 unless you come from the dashboard or a flow result, which open their session. You

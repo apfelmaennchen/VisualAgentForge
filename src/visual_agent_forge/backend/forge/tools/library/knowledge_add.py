@@ -3,7 +3,7 @@ Visual Agent Forge - Knowledge Base Tool: Add
 =============================================
 Takes a web page, a file behind a URL or a file of the work folder into
 knowledge/ and starts an index update in the background: what the globe
-icon and the book icon of the UI do, for an agent (Rufus: "take this page
+icon and the book icon of the UI do, for an agent (Trico: "take this page
 into Knowledge") or a flow (collect sources, file them).
 
 It changes the project, so a call needs a person's approval; a page of the

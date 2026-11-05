@@ -346,14 +346,14 @@ the model or a flow.
 - A command calls the same API as the UI's buttons: one logic, the same
   validation and rules.
 - Results appear in the chat and go to the model as a session note
-  (Rufus knows that you just rebuilt the index or stored a fact).
+  (Trico knows that you just rebuilt the index or stored a fact).
 - Destructive commands (`/rebuild`, `/forget`) ask first.
 
 **The commands** (suggested order in bold; each a small item of its own):
 
 | Area | Command | What it does |
 |---|---|---|
-| Flows | **`/flow`** | `/flow` lists the flows; `/flow write_invoice` opens its typed start form in the chat; `/flow write_invoice client=miller amount=120` starts it right away if the values pass. The run appears as a line with a link; its result comes back as a session note when it ends (the mechanism of Rufus's `start_flow`) |
+| Flows | **`/flow`** | `/flow` lists the flows; `/flow write_invoice` opens its typed start form in the chat; `/flow write_invoice client=miller amount=120` starts it right away if the values pass. The run appears as a line with a link; its result comes back as a session note when it ends (the mechanism of Trico's `start_flow`) |
 | Session | **`/new`** | A new session with the same agent |
 | Knowledge | **`/search question`** | The Knowledge search without a model: hits with source chips; to see whether something is found at all before asking the model |
 | Knowledge | **`/reindex [folder]`**, **`/rebuild`** | Update the index (new and changed files) or rebuild it completely (asks first); progress as a line in the chat |
@@ -373,7 +373,7 @@ the model or a flow.
 | Files | `/files` | Opens the file browser |
 
 **The start form when an agent starts a flow** (with `/flow`, same form):
-today Rufus asks for each input in the chat and then shows the approval
+today Trico asks for each input in the chat and then shows the approval
 card for `start_flow` with the inputs as JSON. Instead, the approval card
 for `start_flow` becomes the flow's typed start form (the one of the Run
 view: one field per declared input, multi-line where the input is text,
@@ -464,7 +464,7 @@ the history would hold calls of tools the next turn no longer has.
 
 Why: a flow is the durable form of work, but writing steps, templates and
 reviews is a hurdle for people who are not developers. The work itself
-often happens first in a chat: the user does it once with Rufus or an
+often happens first in a chat: the user does it once with Trico or an
 agent, sees that it works, and wants it again. The chat already holds what
 a flow needs: the tool calls with their arguments (`tool_calls` log), the
 order (rounds in the history), the approvals, the delegations

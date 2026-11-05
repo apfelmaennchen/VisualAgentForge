@@ -36,7 +36,7 @@ New projects get three, from small to large, so the choice is visible:
 **One context size for all agents:** every agent VAF ships has `num_ctx:
 default`, which is `VAF_DEFAULT_CONTEXT` (32768), as `model: default` is
 `VAF_DEFAULT_MODEL`. Ollama reloads a model whose `num_ctx` changes: with
-different sizes, every hand-over between agents of the same model (Rufus
+different sizes, every hand-over between agents of the same model (Trico
 to `email_manager` and back) cost a reload, seconds each way. On a small
 GPU set `VAF_DEFAULT_CONTEXT=16384` for all of them (measured on the Ryzen
 test machine, 2026-10-05: a sub-agent's *Load* went from seconds to 0.01 s).
@@ -137,41 +137,43 @@ too. An agent file changed later (another model for a test) does not
 change what an older turn shows. Turns from before 2026-10-05 show the
 model, not yet the options.
 
-**Rufus**, built into VAF (see below), is made for conversation. He
-gets to know you: asks for your name early and, over time, about your
+**Trico**, built into VAF (see below), is made for conversation. His
+name says what he does: *tri*, three, brought together (*co*): the
+model's judgment, the tools' work and your decision; like *tricot*, many
+threads knitted into one piece. He gets to know you: asks for your name early and, over time, about your
 work, interests and how you like answers, and keeps that in memory, one
 fact per key (`family_son_bruno_age`), so he knows you in the next
 conversation too (ask him what he knows about you,
 or to forget something). He has his own entry at the top of the sidebar: a
 calm chat with only him (his file in the inspector beside it, where the
-documents he shows open too), always in his session `rufus`, one ongoing
+documents he shows open too), always in his session `trico`, one ongoing
 conversation instead of a new one each time (picking him in the Workbench
 opens the same session) (the short history and the session history tools
 keep it light, however long it gets). Any agent can have that:
 `session: <name>` in its file (typed into the text; the form has no field
 for it). The
-*Agents* view keeps its own test session per agent (`agent-rufus`), and
+*Agents* view keeps its own test session per agent (`agent-trico`), and
 every message there starts it afresh (history cleared, attached files
 stay), so a test always starts from the same point; conversations over
 several turns belong in the Workbench.
 
 ### Built-in agents
 
-`rufus`, `vaf_builder` (the assistant that writes agents, tasks,
+`trico`, `vaf_builder` (the assistant that writes agents, tasks,
 skills and flows) and `vaf_flow_reviewer` (answers the design checklist of
 *Build a flow* when you ask for a design review) ship with VAF, like the built-in skills: every project has them,
 and they improve with every update. `vaf_builder` runs on `model: default-builder`, the
 app setting `VAF_BUILDER_MODEL` (unset: the default model): writing flows asks more of a
 model than running them. The inspector marks them *built-in*.
 Saving one there (e.g. with another model) writes a **project copy**
-(`agents/rufus.md`) that replaces the built-in agent in this project; the
+(`agents/trico.md`) that replaces the built-in agent in this project; the
 inspector marks it *project copy*, and ↺ *Reset to built-in* deletes the
-copy. Projects from before this had their own `agents/rufus.md` and
+copy. Projects from before this had their own `agents/trico.md` and
 `agents/vaf_builder.md`: those count as project copies; reset them to get
 the current versions. The flow *Build a flow* and its tasks are built in
 the same way (see [Flows](flows.md)).
 
-Rufus can also start the project's flows for you (after your approval)
+Trico can also start the project's flows for you (after your approval)
 and hears back when they stop; see [flows from the chat](tools.md#flows-from-the-chat).
 
 ### Delegation: no sub-agent without a skill
@@ -200,18 +202,18 @@ The template brings one delegation skill per agent worth handing work to:
 `delegate_email` (email_manager), `delegate_documents` (document_designer),
 `delegate_images` (vaf_image_analyzer), `delegate_history` (vaf_session_summarizer),
 `delegate_knowledge` (vaf_knowledge_analyzer) and `delegate_general`
-(vaf_default, for one part of a bigger job). Rufus lists them all; those
+(vaf_default, for one part of a bigger job). Trico lists them all; those
 a project lacks are left out. For your own agent: write a skill like these
 and add it to the delegating agent's skills.
 
-Rufus is livelier on `gemma4:26b`: `ollama pull gemma4:26b`, then set
+Trico is livelier on `gemma4:26b`: `ollama pull gemma4:26b`, then set
 `model: gemma4:26b` in his file (or pick it in the inspector). He starts on
 the default model (gemma4:12b), which every project has; there he is a bit
 drier. His prompt gives him a personality: warm, curious, a light touch of
 humour, his own view.
 
 **Thinking:** `think` under `options` sets how much a thinking model
-reasons before answering: `false` (off) or `true` (Rufus), or a level
+reasons before answering: `false` (off) or `true` (Trico), or a level
 for models that have them. Which ones a model knows, `ollama show <model>`
 lists under *Capabilities › thinking › levels* (qwen3.8:27b: `false`,
 `low`, `medium`, `xhigh`, default `medium`); `false, true` there means

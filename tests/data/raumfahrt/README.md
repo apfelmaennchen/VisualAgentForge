@@ -11,13 +11,13 @@ The articles were loaded with the Knowledge view's globe icon (`vaf
 knowledge add <url>`), so they keep their headings and tables: every chunk
 carries its section ("Apollo 11 > Flugverlauf > Auf dem Mond").
 
-Use it in a project (from the root of VAF's source; replace `rufus-viii`
+Use it in a project (from the root of VAF's source; replace `my-project`
 with your project):
 
 ```bash
-cp -r tests/data/raumfahrt/knowledge/raumfahrt ~/VisualAgentForge/projects/rufus-viii/knowledge/
-uv run vaf knowledge reindex -p rufus-viii
-uv run vaf knowledge eval -p rufus-viii --file tests/data/raumfahrt/knowledge_eval.yaml --rerank
+cp -r tests/data/raumfahrt/knowledge/raumfahrt ~/VisualAgentForge/projects/my-project/knowledge/
+uv run vaf knowledge reindex -p my-project
+uv run vaf knowledge eval -p my-project --file tests/data/raumfahrt/knowledge_eval.yaml --rerank
 ```
 
 Remove earlier copies of the same articles from the project first (the

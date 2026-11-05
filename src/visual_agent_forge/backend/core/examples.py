@@ -2,7 +2,7 @@
 Visual Agent Forge - Example packs
 ==================================
 A new project gets the core of the project template (the agents for chat
-and Rufus); the examples come as packs on request (Mail, Arbeitszeugnis,
+and Trico); the examples come as packs on request (Mail, Arbeitszeugnis,
 Dokumente …), at creation or later with `vaf examples add`.
 
 templates/examples.yaml names per pack only what a user would choose: its
@@ -113,7 +113,7 @@ def resolve(entry: dict[str, Any]) -> Selection:
                         selection.files.add(path.relative_to(root).as_posix())
                     continue
                 if kind == "agents" and agent_loader.is_builtin(name):
-                    continue  # ships with VAF (vaf_builder, rufus), not a project file
+                    continue  # ships with VAF (vaf_builder, trico), not a project file
                 folder = {"agents": settings.AGENTS_DIRNAME, "tasks": "tasks", "flows": "flows"}[kind]
                 path = definition_paths.find(root / folder, name)
                 if not path:

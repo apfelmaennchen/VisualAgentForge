@@ -28,7 +28,7 @@ not build VAF.
 | B. First start and setup | models, banner, `vaf setup` | 15 min |
 | C. The README walkthrough | the nine steps of *Your first run* | 60 min |
 | D. Template flows | every flow a new project brings | 60 min |
-| E. Rufus and the chat | memory, delegation, files | 30 min |
+| E. Trico and the chat | memory, delegation, files | 30 min |
 | F. Building agents, tasks, skills | the builders and inspectors | 30 min |
 | G. Knowledge base | formats, scans, web pages, search | 45 min |
 | H. Safety | approvals, local only, secrets, cloud models | 30 min |
@@ -94,16 +94,16 @@ invoice: the README promises about fifteen minutes.
 - [ ] **1. Project** → ➕ creates it; `~/VisualAgentForge/projects/<name>/`
       exists with `agents/`, `tasks/`, `skills/`, `flows/`, `knowledge/`,
       `.env.example` and a git history (`git log` shows a first commit).
-- [ ] **2. Rufus** → answers; tell him your name and job, open a new
+- [ ] **2. Trico** → answers; tell him your name and job, open a new
       browser tab later and ask what he knows about you → he remembers.
 - [ ] **3. Invoice** → the run stops with the items as a table; *create*
       → a PDF under *Documents*, the preview opens; sums, VAT and due date
       are right; *Language* `de` gives a German invoice.
-- [ ] **4. Documents** → upload a PDF, update the index (🔍), ask Rufus
+- [ ] **4. Documents** → upload a PDF, update the index (🔍), ask Trico
       about it → he answers from the document and names it; *Summarize a
       document* gives part summaries and an overview.
 - [ ] **4b. Web page** → globe icon, a Wikipedia URL → a file in
-      `knowledge/web/` with the article's headings; Rufus answers a
+      `knowledge/web/` with the article's headings; Trico answers a
       question about it.
 - [ ] **5. Weekend trip planner** → routes and weather per place, a table
       with ☀️/🌧️ at the review step; your choice leads to an indoor or
@@ -169,7 +169,7 @@ makes sense, and the steps can be opened and read.
 - [ ] A run stopped with *Stop* in the middle → it ends as cancelled;
       *restart from a step* continues from there with the earlier results.
 
-## E. Rufus and the chat
+## E. Trico and the chat
 
 - [ ] A question that needs a tool (weather, a web search) → the tool call
       shows live, the answer uses its result.

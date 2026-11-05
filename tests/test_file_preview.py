@@ -94,7 +94,7 @@ def test_documents_are_found_in_tool_results():
 
 
 def test_example_paths_in_skills_and_thinking_are_no_documents():
-    """Rufus loaded run_flows, whose instructions show an example path: the
+    """Trico loaded run_flows, whose instructions show an example path: the
     answer got a chip for a file that does not exist."""
     steps = [
         {"type": "tool", "name": "load_skill_profile", "args": {"skill_name": "run_flows"},

@@ -28,7 +28,7 @@ And every run can be followed: each step, each input, each model call. VAF is no
 ### Why flows, not one agent that does it all
 
 An agent that decides every next step itself (a ReAct loop) is flexible:
-that is what a chat with Rufus is, and it is right for a question. For work
+that is what a chat with Trico is, and it is right for a question. For work
 that should run the same way every time it fits less well: a local model
 loses its way, calls a tool again and again or stops early, and afterwards
 it is hard to tell why. A flow fixes the order of the steps; each agent gets
@@ -45,8 +45,8 @@ gives. The model's judgment goes where it is needed, not into the plumbing.
 - 🛑 **Human in the loop:** review steps pause a flow for your decision; tools that send, delete or call outside services need your approval, and a flow that would run them unasked does not pass the check.
 - 🧾 **Run records:** every run writes a Markdown record of what happened into its work folder: the audit trail of local AI.
 - 🔄 **Triggers:** flows start on a schedule, for files dropped into a folder, for new mail (IMAP), from a webhook, or when the knowledge base is reindexed.
-- 💬 **Rufus:** a companion who remembers you, answers from your documents, starts your flows and points you to *Build a flow* when a job should become one.
-- 📚 **Local knowledge base:** hybrid search over your documents (`sqlite-vec` embeddings plus BM25 full-text search, optionally reranked), for Rufus and for flows.
+- 💬 **Trico** (*tri*, three, brought together: the model's judgment, the tools' work and your decision): a companion who remembers you, answers from your documents, starts your flows and points you to *Build a flow* when a job should become one.
+- 📚 **Local knowledge base:** hybrid search over your documents (`sqlite-vec` embeddings plus BM25 full-text search, optionally reranked), for Trico and for flows.
 - 🔒 **Local and private:** Ollama and your own file system; your data stays on your machine unless you allow a cloud model or a tool that goes online.
 - 🚀 **Made for Ollama:** cache-friendly history, one context size for all agents (no reloads), and `vaf bench` to measure which model suits your hardware.
 
@@ -74,8 +74,8 @@ dossier agent got.
 - **A dossier from your documents:** every paper in a folder read in full, one dossier on your question with sources, contradictions and open questions, its numbers and citations checked by code.
 - **Reviewing documents:** an employment reference graded sentence by sentence, with a decision model sorting first and an agent only for the unsure ones.
 
-![Rufus beside his welcome panel](docs/img/rufus.png)
-*Rufus opens first: what he can do, where the project stands, and a click puts a question into the message field.*
+![Trico beside his welcome panel](docs/img/trico.png)
+*Trico opens first: what he can do, where the project stands, and a click puts a question into the message field.*
 
 ![A flow waits for a person to review the research](docs/img/flow-review.png)
 *A running flow: an agent drafted the research, a person reviews and decides, the flow carries on.*
@@ -111,17 +111,17 @@ Update any time with `uv tool upgrade visual-agent-forge`.
 ## 🧭 First steps
 
 1. **Create a project:** click ➕ next to the project selector. VAF sets up a git repository with the core agents and the flow *Build a flow*; example packs (mail, invoices, references …) come on request.
-2. **Meet Rufus:** he opens first, remembers you, and answers from your documents.
+2. **Meet Trico:** he opens first, remembers you, and answers from your documents.
 3. **Build a flow:** *Flows* › *Edit* › ➕ a new flow; the builder opens beside it. Describe the job, press *Build*, watch the rounds, check the design, take it into the blocks and save.
 4. **Run it:** *Run*, fill in the inputs, press ▶; review steps wait for you, the result and its run record follow.
-5. **Add documents:** *Knowledge*, upload PDFs or web pages, then ask Rufus about them or use them in a flow.
+5. **Add documents:** *Knowledge*, upload PDFs or web pages, then ask Trico about them or use them in a flow.
 6. **Measure your models:** `vaf bench gemma4:12b gemma4:26b` compares speed and correct tool use on your hardware.
 
 The [getting started guide](docs/getting-started.md) walks through all of it, including mail, triggers and your own agents.
 
 ## 📖 Documentation
 
-The full guides are in [`docs/`](docs/README.md); Rufus knows them too and answers questions about VAF.
+The full guides are in [`docs/`](docs/README.md); Trico knows them too and answers questions about VAF.
 
 - [Getting started](docs/getting-started.md)
 - [Agents and delegation](docs/concepts/agents.md)

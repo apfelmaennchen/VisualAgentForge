@@ -24,7 +24,7 @@ knowledge/
   the attached file: a copy goes into `knowledge/` and is indexed in the
   background (the file browser does the same for any work file). Search
   finds it once it is indexed; the chat that attached it does not wait.
-- Or ask Rufus: "take this page into Knowledge" (a URL, a PDF link, a
+- Or ask Trico: "take this page into Knowledge" (a URL, a PDF link, a
   file you attached). His tool `knowledge_add` does what the globe and
   book icons do, after you approve the call; a flow can use it too (with
   `approve: true` and a review step before it).
@@ -141,8 +141,8 @@ click opens the file's chunks in the inspector, the one the agent read
 marked. Counted is what the agent read (the text around a hit, a range of
 chunks); if it only searched, the files its search found. A sub-agent's
 reading counts too: `run_sub_agent` ends its answer with the knowledge
-the sub-agent used, so when Rufus hands a question to
-`vaf_knowledge_analyzer`, the sources appear under Rufus's answer (and he can
+the sub-agent used, so when Trico hands a question to
+`vaf_knowledge_analyzer`, the sources appear under Trico's answer (and he can
 name them).
 
 ## How it works

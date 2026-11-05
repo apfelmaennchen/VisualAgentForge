@@ -71,7 +71,7 @@ class AgentConfig(BaseModel):
     session: Optional[str] = Field(
         default=None,
         description="The agent's own conversation: picking the agent in the Workbench opens this "
-        "session (created on first use), e.g. 'rufus'. Letters, digits, '-', '_' and '.'",
+        "session (created on first use), e.g. 'trico'. Letters, digits, '-', '_' and '.'",
     )
 
     @field_validator("model", mode="before")

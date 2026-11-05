@@ -54,7 +54,7 @@ async def open_project_dialog(workspace: ProjectWorkspace) -> None:
                 lambda e: folder.set_text(f"projects/{project_slug(e.value)}/" if project_slug(e.value) else "")
             )
             ui.label(
-                "Comes with the agents for chat and Rufus, a git repository and its own .env. "
+                "Comes with the agents for chat and Trico, a git repository and its own .env. "
                 "Examples to add (later too: vaf examples add):"
             ).classes("text-xs text-slate-500")
             chosen: dict[str, Any] = {}

@@ -1,7 +1,7 @@
 """
-Visual Agent Forge - Rufus's welcome
+Visual Agent Forge - Trico's welcome
 ====================================
-The inspector beside Rufus until he needs it for something else (a
+The inspector beside Trico until he needs it for something else (a
 document he made, a source he cites): what he can do, a few questions to
 start with, and where the project stands. A first impression, so it says
 what is there rather than what could be.
@@ -37,16 +37,16 @@ ABILITIES = (
 
 async def render_welcome(container: Any, api_client: Any, on_prompt: Callable[[str], None],
                          on_file: Callable[[], Any]) -> None:
-    config, _ = await api_client.agents.fetch_config("rufus")
+    config, _ = await api_client.agents.fetch_config("trico")
     has = set(config.tools or []) | set(config.skills or []) if config else set()
     container.clear()
     with container:
         with ui.row().classes("w-full items-center justify-between pb-2 border-b border-slate-200 flex-none"):
-            ui.label("RUFUS").classes("text-xs font-bold text-slate-400 tracking-wider")
+            ui.label("TRICO").classes("text-xs font-bold text-slate-400 tracking-wider")
             ui.button(icon="description", on_click=on_file).props("flat round dense color=grey-7").tooltip(
                 "His file: model, tools, skills and instructions")
         with ui.column().classes("w-full gap-3 overflow-y-auto"):
-            ui.markdown("Talk with Rufus as with a colleague who knows this project. "
+            ui.markdown("Talk with Trico as with a colleague who knows this project. "
                         "One ongoing conversation: he remembers what you told him. "
                         "What he shows you appears here.").classes("text-sm text-slate-700")
             abilities = [a for a in ABILITIES if a[0] in has]

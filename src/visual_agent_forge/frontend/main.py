@@ -37,7 +37,7 @@ from visual_agent_forge.frontend.components.view_memory import recall, remember
 from visual_agent_forge.frontend.components.dashboard import DashboardUI
 from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI, render_source
 from visual_agent_forge.frontend.components.event_bus import bus
-from visual_agent_forge.frontend.components.rufus_welcome import render_welcome
+from visual_agent_forge.frontend.components.trico_welcome import render_welcome
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
 from visual_agent_forge.frontend.components.model_setup import ModelSetupBanner
 from visual_agent_forge.frontend.components.task_inspector import TaskInspectorEditor
@@ -51,12 +51,12 @@ from visual_agent_forge.frontend.components.frontmatter_form import (
 
 # Views that use the inspector column for their own content
 VIEWS_WITH_OWN_INSPECTOR = ("dashboard", "knowledge", "skills", "tasks", "agents")
-KNOWN_VIEWS = ("dashboard", "rufus", "workbench", "flows", "agents", "tasks", "skills", "knowledge")
+KNOWN_VIEWS = ("dashboard", "trico", "workbench", "flows", "agents", "tasks", "skills", "knowledge")
 # The companion: a chat of its own, fixed agent and session, no selectors (in
 # the Workbench it was easy to go on in his session with another agent).
 # Shown when the project has the agent.
-COMPANION = "rufus"
-# Below the dashboard, the sidebar: first what you work with (Rufus, when
+COMPANION = "trico"
+# Below the dashboard, the sidebar: first what you work with (Trico, when
 # the project has him, then your documents and your flows), below a line
 # the forge, the workshop where agents, tasks and skills are tried and
 # shaped. (title or None, tooltip, [(label, icon, view)])
@@ -153,7 +153,7 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
         view (chunks of a file) fill the inspector column themselves; leaving
         them brings back the default agent's file."""
         # Every view has the same columns (the chat 55 %, the inspector beside
-        # it): Rufus's had the full width, and a file he showed in the
+        # it): Trico's had the full width, and a file he showed in the
         # inspector pushed the page sideways. Beside him: his own file.
         if view_name == COMPANION:
             # What he can do and where the project stands, until he shows
@@ -161,7 +161,7 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
             await render_welcome(inspector_panel, api_client, on_prompt=prefill_companion,
                                  on_file=lambda: bus.emit("open_inspector", {"mode": "agent_config",
                                                                              "agent_id": COMPANION}))
-            inspector_state["open"] = ("rufus_welcome", None)
+            inspector_state["open"] = ("trico_welcome", None)
             inspector_panel.set_visibility(True)
         elif view_name in VIEWS_WITH_OWN_INSPECTOR:
             inspector_panel.clear()
@@ -170,7 +170,7 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
         elif view_name == "flows":
             pass  # the view shows its flow or a run's result once it has loaded
         elif (inspector_state.get("open") in (("system", None), ("agent_config", COMPANION),
-                                              ("rufus_welcome", None), None)
+                                              ("trico_welcome", None), None)
               # The Flows view's panels belong to it (and its controller is gone)
               or inspector_state["open"][0] in ("flow_result", "flow_config", "flow_builder")):
             await editors["agent"].render(agent_id="vaf_default")
@@ -348,7 +348,7 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
                     # The companion first: the friendliest way in
                     if index == 0 and has_companion:
                         nav(COMPANION.capitalize(), 'face', COMPANION).tooltip(
-                            'Talk with Rufus: he gets to know you and remembers you, one ongoing conversation'
+                            'Talk with Trico: he gets to know you and remembers you, one ongoing conversation'
                         )
                     for label, icon, view in entries:
                         nav(label, icon, view)
@@ -384,7 +384,7 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
             with ui.card().classes("w-full p-6 gap-3 items-start"):
                 ui.label("Welcome to Visual Agent Forge").classes("text-lg font-bold")
                 ui.label(
-                    "Create your first project. It comes with the agents for chat and Rufus; tick the "
+                    "Create your first project. It comes with the agents for chat and Trico; tick the "
                     "example packs you want to start from (Mail, Arbeitszeugnis, Dokumente …)."
                 ).classes("text-sm text-slate-600")
                 ui.button("Create project", icon="add_circle",
