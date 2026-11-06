@@ -2370,12 +2370,16 @@ challenge was missing.
 
 ## 68. Changing only a task with Build a flow (2026-11-06)
 
-- [ ] A flow open in the editor, *Builder*: "Im Task <name>: … Ändere
-      nichts anderes." → one round, the answer only the task file, the
-      check without errors, a warning that it replaces the project's task;
-      *Take over all* saves the task, the flow in the editor is unchanged.
-- [ ] The flow's file name and its `name:` differ (minutes.md,
+- [x] A flow open in the editor, *Builder*: "Im Task <name>: …" → one
+      round (qwen3.8:27b, 3 min 20 s, before: 16 min and a rewritten
+      flow), the answer only the task file with two new lines, the check
+      without errors, the warning that it replaces the project's task.
+- [x] The flow's file name and its `name:` differ (minutes.md,
       `name: besprechung_aufgaben`): no `_v2` demanded.
+- [ ] *Take over all* saves the task, the flow in the editor is
+      unchanged; then the flow with gemma4:26b and e2b: the two open tasks
+      found? (The design review voiced a false concern about the file's
+      folder: `read_file` looks in the work and the knowledge folder.)
 
 ## 69. The long meeting (2026-11-06; not run yet)
 
