@@ -349,6 +349,16 @@ here better (the flow gave the till access to the wrong person). What the
 flow adds is not in this test: a review whose corrections the mails
 follow, the same form every time, a long transcript in parts, and the
 next meeting with one click.
+
+**With a small model the flow pays off already here.** `gemma4:e2b` in
+the same chat (12 s): the agenda, "Clara summarises", the SSL certificate
+(done) and "Anna asks Ben for an estimate" as tasks; the open tasks given
+to people and listed as open too; Ben's backup test as open; Anna's
+question about photos given to David; and mails written by each person
+("hier sind meine Aufgaben"), Clara's being the meeting's summary. In the
+flow the same model found 10 of 13 with every person right: one small
+job per step (find the tasks, merge them, read the list back, write one
+mail) is what a small model can do; the whole job at once is not.
 `gemma4:e2b` writes 160–225 tokens/s here, short prompts in a fresh
 context each step.
 
