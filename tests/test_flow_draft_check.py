@@ -1246,3 +1246,23 @@ def test_an_empty_answer_says_so(project):
     data = run_tool(check_flow_draft, project, json_output=True, flow_text="").data
     assert data["errors"] == 1 and "The answer is empty" in data["report"] and "num_ctx" in data["report"]
     assert "Field required" not in data["report"]
+
+
+def test_an_answer_with_only_the_changed_task_keeps_the_flow(project):
+    """"Change only this task": qwen3.8 answered with the task alone, and
+    the check asked for a flow file and took the flow it was changing (file
+    minutes.md, name besprechung_aufgaben) for another flow using the task.
+    With the flow being changed, the task replaces the project's file."""
+    project.flows_dir.mkdir(parents=True, exist_ok=True)
+    flow = ("---\nname: besprechung_aufgaben\nsteps:\n  - id: a\n    type: agent\n    agent_id: zeugnis_pruefer\n"
+            "    task_id: satz_bewerten\n    inputs:\n      satz: x\n      bereich: y\n---\n")
+    (project.flows_dir / "minutes.md").write_text(flow, encoding="utf-8")
+    task = "---\nname: satz_bewerten\ninput_variables: [satz, bereich]\n---\nBewerte genauer: {{ satz }} ({{ bereich }})\n"
+    answer = f"Only the task changes.\n\n```markdown\n{task}```\n"
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer, current_flow=flow).data
+    assert data["errors"] == 0, data["report"]
+    assert "replaces tasks/satz_bewerten.md when it is taken over" in data["report"]
+    assert data["flow"] == flow and data["task_files"] == [task]
+    # Without the flow being changed it stays an answer without a flow
+    alone = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
+    assert "The answer has no flow file" in alone["report"]

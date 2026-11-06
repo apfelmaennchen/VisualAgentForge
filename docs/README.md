@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
+- Build a flow: a change request that touches only a task or an agent
+  ("Im Task extract_meeting_tasks: …") may be answered with just that
+  file. The check used to ask for a flow file and took the flow being
+  changed for another flow using the task (a copy `_v2` demanded); it now
+  checks the answer with the flow as it is.
 - New tool `read_file`: any document the knowledge base reads (text,
   Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books) as Markdown,
   without indexing it, from the work or knowledge folder. A flow gets the

@@ -48,6 +48,7 @@ steps:
     inputs:
       flow_text: "{{ steps.draft }}"
       example_inputs: "{{ inputs.example_inputs }}"
+      current_flow: "{{ inputs.current_flow }}"
   # Each correction gets only the last draft and its problems, not the
   # rounds before: a small model then changes those places and keeps the rest
   - id: round_2
@@ -70,6 +71,7 @@ steps:
         inputs:
           flow_text: "{{ steps.correction_1 }}"
           example_inputs: "{{ inputs.example_inputs }}"
+          current_flow: "{{ inputs.current_flow }}"
       - id: round_3
         type: condition
         condition: steps.check_2.errors > 0
@@ -90,6 +92,7 @@ steps:
             inputs:
               flow_text: "{{ steps.correction_2 }}"
               example_inputs: "{{ inputs.example_inputs }}"
+              current_flow: "{{ inputs.current_flow }}"
   # Optional: a second model answers the design checklist; the facts it
   # judges (outline, files) come from the last check that ran
   - id: review

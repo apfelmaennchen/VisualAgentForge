@@ -217,6 +217,10 @@ def check_flow_draft(
                     "them as a trial (reading tools and its Python scripts; agents, sending and reviews as "
                     "samples), and what fails there counts as an error"
     )] = None,
+    current_flow: Annotated[str | None, Field(
+        description="The flow file the answer changes, if it changes one: an answer that only changes a task "
+                    "or an agent of it is checked with this flow as it is"
+    )] = None,
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
     from visual_agent_forge.backend.services.flows.flow_check_service import (
@@ -237,6 +241,10 @@ def check_flow_draft(
         flow_text, repaired = repair_draft(flow_text)
     parts = draft_parts(flow_text)
     flow, task_files = parts.flow, parts.tasks
+    if not parts.found_flow and (current_flow or "").strip() and (parts.tasks or parts.agents):
+        # "Change only this task" answered with the task alone: the flow stays
+        # as it is (qwen3.8 did right, and the check asked it for a flow file)
+        flow = (current_flow or "").strip() + "\n"
     if task_text.strip():
         task_files = draft_parts(task_text).tasks or [task_text.strip()]
     tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}

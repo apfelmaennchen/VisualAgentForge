@@ -2365,6 +2365,15 @@ challenge was missing.
 - [ ] In a flow: `read_file` → `split_text` → a loop over the parts; the
       run record shows the whole text in the first step.
 
+## 68. Changing only a task with Build a flow (2026-11-06)
+
+- [ ] A flow open in the editor, *Builder*: "Im Task <name>: … Ändere
+      nichts anderes." → one round, the answer only the task file, the
+      check without errors, a warning that it replaces the project's task;
+      *Take over all* saves the task, the flow in the editor is unchanged.
+- [ ] The flow's file name and its `name:` differ (minutes.md,
+      `name: besprechung_aufgaben`): no `_v2` demanded.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

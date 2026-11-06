@@ -667,6 +667,7 @@ Checks a flow file you drafted, as the Flows editor would, before you give it to
 | `task_text` | text |  | `` | The complete new task file your answer brings along (frontmatter and prompt), if any |
 | `new_tasks` | text |  | `` | Ids of further new tasks your answer brings, comma-separated; they count as existing |
 | `example_inputs` | text or object |  |  | Values for the flow's inputs as 'name: value' lines: a flow without errors then runs on them as a trial (reading tools and its Python scripts; agents, sending and reviews as samples), and what fails there counts as an error |
+| `current_flow` | text |  |  | The flow file the answer changes, if it changes one: an answer that only changes a task or an agent of it is checked with this flow as it is |
 
 ### `flow_building_blocks`
 

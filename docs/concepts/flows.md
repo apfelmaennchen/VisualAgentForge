@@ -242,7 +242,8 @@ or `"…".join()`.
 change* the builder gets the files of the project's agents and tasks that
 flow uses (step `blocks`); to change one (an agent's `think: false`, a
 task's prompt or fields) it answers with the complete file under the same
-name. The check names each such file with a warning ("replaces
+name; when only that file changes, with just that file (the flow stays as
+it is, and the check takes it as it is in the editor). The check names each such file with a warning ("replaces
 agents/source_rater.md when it is taken over"), and **Take over all**
 saves over it: git keeps the old version. A file **another flow uses
 too** is not changed: the change goes into a copy, `rate_source_v2` (the

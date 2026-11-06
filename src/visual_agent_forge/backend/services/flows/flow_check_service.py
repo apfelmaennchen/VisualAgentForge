@@ -1038,6 +1038,8 @@ class DraftParts:
     flow: str
     tasks: list[str] = field(default_factory=list)
     agents: list[str] = field(default_factory=list)
+    # False: no code block was a flow, `flow` is the whole answer
+    found_flow: bool = True
 
 
 def draft_parts(answer: str) -> DraftParts:
@@ -1062,6 +1064,7 @@ def draft_parts(answer: str) -> DraftParts:
         elif keys & _TASK_KEYS:
             parts.tasks.append(body + "\n")
     parts.flow = flow if flow is not None else (answer or "").strip()
+    parts.found_flow = flow is not None
     return parts
 
 
