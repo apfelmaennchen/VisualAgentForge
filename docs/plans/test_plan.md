@@ -2381,7 +2381,7 @@ challenge was missing.
       found? (The design review voiced a false concern about the file's
       folder: `read_file` looks in the work and the knowledge folder.)
 
-## 69. The long meeting (2026-11-06; not run yet)
+## 69. The long meeting (2026-11-06; first run with gemma4:12b: flow 26 of 29, chat 23 of 29)
 
 - [ ] The minutes flow on `besprechung_lang.txt` (in `bench_data/`, not a
       bench task: the flow is the same, only the input grows) with

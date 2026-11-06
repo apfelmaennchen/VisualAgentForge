@@ -367,6 +367,21 @@ tasks: the SSL certificate and the references to Grün (done), the photos
 tracking and a plugin list (next meeting), a chatbot and a customer survey
 (ideas, not now).
 
+First run on it (2026-11-06, gemma4:12b, `think: false`, the flow after
+the change request):
+
+| | Flow (3 parts) | One chat message |
+|---|---|---|
+| Time | 2 min 22 s | 25 s |
+| Found | **26 of 29** | 23 of 29 |
+| Missed | the move date, write access for Emil, the stand's cost | the maintenance offer, the social media post, holidays for everyone, Ben reading the estimate, write access, the stand's cost |
+| Not merged | the offer to Krume (twice), Ben's estimate for Anna (twice), Clara's mail (twice); Ben's estimate for Grün kept beside Emil's | – |
+| Traps | 27 November ✔, the Christmas party Emil's ✔, post and blog article two ✔, the three open ones ✔ | 27 November ✔, the Christmas party Emil's ✔, the three open ones ✔ |
+
+The parts find more (five of the six the summary leaves out); merging
+across parts is the flow's weak step: what the review is for, four lines
+to delete. The chat is quicker and tidier and misses more.
+
 **Running qwen3.8's flow** (2026-11-06, the same transcript, every agent
 step on one model, `think: false`): the list the review showed, against
 the 13 tasks of the meeting (11 with a person, 2 nobody took on).
