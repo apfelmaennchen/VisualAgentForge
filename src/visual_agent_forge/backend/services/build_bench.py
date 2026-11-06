@@ -68,6 +68,12 @@ R-106,Studio Licht,mail@licht.example,75.00,2026-08-31,yes
 # date only today's date resolves ("bis nächsten Freitag"), a person with
 # tasks in several parts, and things that are no task (done, undecided)
 MEETING = (Path(__file__).parent / "bench_data" / "besprechung.txt").read_text(encoding="utf-8")
+# The same kind of meeting, five people and about 3,900 words, the traps
+# spread over all of it, and more: a task handed to someone else, a date
+# corrected and then said wrong in the summary, an open task someone takes
+# on at the end, a task for everyone, two similar tasks that are two, and
+# tasks the summary leaves out
+MEETING_LONG = (Path(__file__).parent / "bench_data" / "besprechung_lang.txt").read_text(encoding="utf-8")
 
 TASKS = {
     "sources": BuildTask(
@@ -129,6 +135,21 @@ TASKS = {
         ),
         example_inputs="file: besprechung.txt",
         files={"besprechung.txt": MEETING},
+    ),
+    "minutes_long": BuildTask(
+        id="minutes_long",
+        title="Tasks from a long meeting (the minutes request, about 3,900 words, more traps)",
+        request=(
+            "Ein Flow für Besprechungen: Aus einem Transkript (Textdatei im Arbeitsordner, kann lang sein) alle "
+            "Aufgaben herausziehen, also wer, was und bis wann. Lange Transkripte in Abschnitten verarbeiten, nicht "
+            "am Stück. Dieselbe Aufgabe, die in mehreren Abschnitten vorkommt, nur einmal aufführen. Mir die Liste "
+            "zur Prüfung zeigen; ich korrigiere Verantwortliche und Termine oder lösche Einträge. Danach pro Person "
+            "einen kurzen Mail-Entwurf mit genau ihren Aufgaben, wie ich sie freigegeben habe. Aufgaben ohne "
+            "Verantwortlichen kommen in eine eigene Liste \"offen\" und bekommen keine Mail. Nichts senden. Am Ende "
+            "ein Überblick: Aufgaben pro Person, die offenen, die Entwürfe."
+        ),
+        example_inputs="file: besprechung_lang.txt",
+        files={"besprechung_lang.txt": MEETING_LONG},
     ),
 }
 

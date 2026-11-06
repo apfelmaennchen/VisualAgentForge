@@ -251,7 +251,8 @@ the work folder: a script, a review, one draft per customer) and
 `minutes`, the hardest: tasks from a meeting transcript the bench puts
 into the work folder (parts, merging, a review that edits the list, one
 draft per person, tasks nobody took on; what a right flow does:
-[model benchmarks](model_benchmarks.md#the-minutes-challenge)). Each build
+[model benchmarks](model_benchmarks.md#the-minutes-challenge)), and
+`minutes_long`, the same request on a long meeting with more traps. Each build
 gets the request's example inputs, so a draft without errors gets a
 trial. `--reviewer MODEL` adds a design review by that model to every
 build; `--option` and `--num-ctx` set the builder's Ollama options.

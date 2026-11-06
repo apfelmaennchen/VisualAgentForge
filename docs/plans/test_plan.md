@@ -2377,6 +2377,15 @@ challenge was missing.
 - [ ] The flow's file name and its `name:` differ (minutes.md,
       `name: besprechung_aufgaben`): no `_v2` demanded.
 
+## 69. The long meeting (2026-11-06; not run yet)
+
+- [ ] `vaf bench-build qwen3.8:27b --task minutes_long`; then the built
+      flow with gemma4:12b and gemma4:e2b, and the same as one chat
+      message: the 29 tasks on the model benchmarks page, above all the
+      corrected date, the task handed over, the Christmas party (open,
+      then Emil's), the post and the blog article (two), and the six the
+      summary leaves out.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

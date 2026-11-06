@@ -306,8 +306,9 @@ flow:
 - shows the list in a review the person can edit, and the steps after it
   read the edited list (the check warns when they do not);
 - groups by person: Anna (offer, ask for the till system access,
-  reference list, flyer texts), Ben (estimate by Thursday, staging by
-  Wednesday, backup test by 20 November, propose the move date), David
+  reference list, flyer texts), Ben (look at the till system's interface,
+  estimate by Thursday, staging by Wednesday, backup test by 20 November,
+  propose the move date), David
   (stand booking by the end of the month, flyer draft), Clara (budget by
   15 November, mail to the three customers once the date is set);
 - keeps the tasks nobody took on apart, without a mail: the privacy
@@ -326,6 +327,42 @@ First run (2026-11-06, Ollama 0.40.13):
 
 Neither resolved "bis nächsten Freitag" with today's date: the request
 did not ask, and the date stays as said.
+
+**The long meeting** (`--task minutes_long`, the same request): five
+people, about 3,900 words, the traps spread over all of it, and more. 29
+tasks:
+
+- Anna: offer to Krume (by next Friday; said three times), ask for the
+  till access (tomorrow morning), fix the first meeting with Grün (by the
+  end of the week), offer a maintenance contract to Studio Licht (by the
+  end of November), reference list (by the fair), flyer texts (after the
+  offer);
+- Ben: the till system's interface, estimate for Krume (by Tuesday),
+  staging (by Wednesday), backup test (**27 November**: corrected from
+  the 20th, which Clara's summary says again and Ben corrects), propose
+  the move date, read Emil's estimate (Monday), the security updates on
+  six customer sites (this week), write access to the tickets for Emil
+  (right after the meeting);
+- David: book the stand (by the end of the month), send Clara its cost,
+  flyer draft, the social media post when the pre-order is live, the blog
+  article on Krume (by mid-December): **two tasks**, not one;
+- Clara: budget (by 15 November), mail to the three customers (once the
+  date is set), the lawyer checks the contract for Grün (after the first
+  meeting);
+- Emil: the estimate for Grün's shop (by Tuesday; **first Ben's**, handed
+  to Emil), close the old tickets (by the end of the month), the Christmas
+  party (**open first**, Emil takes it on near the end);
+- everyone: holidays into the team calendar by Friday;
+- open: the privacy policy, catering at the stand, accessibility of the
+  own site.
+
+Clara's summary leaves out six of them (the maintenance offer, the
+security updates, write access, the post, the blog article, the old
+tickets): a flow that takes the summary for the list misses them. No
+tasks: the SSL certificate and the references to Grün (done), the photos
+(settled), the coffee machine (ordered), a new post (undecided), time
+tracking and a plugin list (next meeting), a chatbot and a customer survey
+(ideas, not now).
 
 **Running qwen3.8's flow** (2026-11-06, the same transcript, every agent
 step on one model, `think: false`): the list the review showed, against
