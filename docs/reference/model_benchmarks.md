@@ -358,7 +358,12 @@ question about photos given to David; and mails written by each person
 ("hier sind meine Aufgaben"), Clara's being the meeting's summary. In the
 flow the same model found 10 of 13 with every person right: one small
 job per step (find the tasks, merge them, read the list back, write one
-mail) is what a small model can do; the whole job at once is not.
+mail) is what a small model can do; the whole job at once is not. With
+thinking on (and `temperature` 1.0, 17 s) the chat got better (no done
+or past things as tasks, the move date found) and still not right: the
+open tasks given to Clara, Clara's mail to the customers also on Ben's
+list, "the new post" as an open task, and the same mails each person
+writes to themselves.
 `gemma4:e2b` writes 160–225 tokens/s here, short prompts in a fresh
 context each step.
 
