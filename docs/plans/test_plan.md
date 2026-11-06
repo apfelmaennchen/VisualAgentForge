@@ -2343,16 +2343,25 @@ question as in section 50.
 
 ## 66. The minutes challenge (2026-11-06; not run yet)
 
-Open before a run: no tool reads a text file from the work folder yet
-(PDFs, tables and images have one; scripts run in the project folder), so
-no builder can read the transcript. A tool `read_text_file`, or the
-transcript as a `textarea` input: to decide.
+The transcript is read with `read_file` (2026-11-06), the tool this
+challenge was missing.
 
 - [ ] `vaf bench-build qwen3.8:27b gemma4:26b --task minutes`: the
       transcript lands in the work folder, the trial reads it.
 - [ ] The flows against the list on the model benchmarks page (*The
       minutes challenge*): merged duplicates, the open list without a
       mail, the edited review read on, a draft per person.
+
+## 67. read_file (2026-11-06)
+
+- [ ] In a chat: "read meeting.docx" (a real Word file in the work
+      folder) → the text as Markdown, headings kept; a file over 16,000
+      characters comes in pieces, the agent asks for the rest with
+      `start`.
+- [ ] A PowerPoint and an `.odt`: slides with "(slide n)" headings, the
+      text of the document.
+- [ ] In a flow: `read_file` → `split_text` → a loop over the parts; the
+      run record shows the whole text in the first step.
 
 ## Worth writing down while testing
 

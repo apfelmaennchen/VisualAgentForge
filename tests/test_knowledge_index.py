@@ -560,7 +560,7 @@ def test_slides_sheets_web_pages_and_books_are_converted(project):
 
     sheets = MarkdownChunker().chunk_markdown(MarkItDown().convert(str(project.knowledge_dir / "prices.xlsx")).text_content)
     assert [c["header_path"] for c in sheets] == ["2026", "Extras"]
-    from visual_agent_forge.backend.services.knowledge.ingestor import _slide_headings
+    from visual_agent_forge.backend.services.knowledge.file_text import slide_headings as _slide_headings
 
     slides = _slide_headings("<!-- Slide number: 1 -->\n# Roadmap\nLaunch\n\n### Notes:\nSay hi\n\n"
                              "<!-- Slide number: 2 -->\nNo title here\n")

@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
+- New tool `read_file`: any document the knowledge base reads (text,
+  Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books) as Markdown,
+  without indexing it, from the work or knowledge folder. A flow gets the
+  whole text, a chat 16,000 characters per call. The knowledge base and
+  the tool share one conversion.
 - `vaf bench-build --task minutes`: a harder request, tasks from a
   made-up meeting transcript (parts, merging, a review that edits the
   list, one draft per person, tasks nobody took on); what a right flow

@@ -174,6 +174,7 @@ def test_bad_coordinates(value):
 # Tools with file-like parameters and the test module that checks their path rules
 FILE_TOOLS = {
     "analyze_pdf_file": "test_tool_pdf_ocr",
+    "read_file": "test_tool_read_file",
     "ocr_image_file": "test_tool_pdf_ocr",
     "download_file": "test_tool_http",
     "imap_download_attachments": "test_tool_mail",
@@ -198,7 +199,7 @@ FILE_PARAM = re.compile(r"(path|file|attachment|image|filename)", re.IGNORECASE)
 
 def test_every_tool_is_described_and_file_tools_are_covered():
     names = [get_tool_name(tool) for tool in get_all_tools()]
-    assert len(names) == len(set(names)) == 53
+    assert len(names) == len(set(names)) == 54
     for tool in get_all_tools():
         name = get_tool_name(tool)
         assert re.fullmatch(r"[a-z][a-z0-9_]*", name), name
