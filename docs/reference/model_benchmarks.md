@@ -426,7 +426,10 @@ everyone, three open ones), proper mails; only the maintenance offer and
 the stand's cost missing. A model that holds the whole meeting needs no
 parts: the minutes flow does the same with `max_words` above the
 transcript's length (one part), and keeps what a chat lacks, the review
-the mails follow.
+the mails follow. Tried (`max_words: 5000`, 2 min 21 s): **25 of 29**,
+nothing wrong, no duplicate, every trap right; missing the maintenance
+offer, the stand's cost, the move date and the social media post. As
+clean as the chat, two fewer (one run each; we saw runs differ more).
 
 **Running qwen3.8's flow** (2026-11-06, the same transcript, every agent
 step on one model, `think: false`): the list the review showed, against
