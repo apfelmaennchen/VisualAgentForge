@@ -410,6 +410,16 @@ extracting, the parts are what has to change: smaller parts, and a rule
 that "ich" is whoever is speaking. Until then: gemma4:12b for every step
 (2 min 22 s, 26 of 29).
 
+`gemma4:26b` in one chat message (`think: false`, 32 s, 7,000 tokens of
+context) did best of all: **27 of 29**, nothing wrong, no duplicate, no
+task that is none, every trap right (the 27th, the estimate handed to
+Emil, the Christmas party Emil's, post and blog article two, holidays for
+everyone, three open ones), proper mails; only the maintenance offer and
+the stand's cost missing. A model that holds the whole meeting needs no
+parts: the minutes flow does the same with `max_words` above the
+transcript's length (one part), and keeps what a chat lacks, the review
+the mails follow.
+
 **Running qwen3.8's flow** (2026-11-06, the same transcript, every agent
 step on one model, `think: false`): the list the review showed, against
 the 13 tasks of the meeting (11 with a person, 2 nobody took on).
