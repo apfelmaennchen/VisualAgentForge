@@ -161,7 +161,9 @@ editor stays as it is; any run opens that way with
 `/?flow=<flow id>&run=<run id>`. **Take over all** saves the
 task and agent files (a changed one over the project's file, where it is;
 the message names it, git keeps the old version) and puts the flow into the open editor, unsaved: its check then
-finds them, *Revert* undoes the flow. **→ Flow editor**, **→ Task
+finds them, *Revert* undoes the flow. A run starts the saved file, so
+leaving the editor with unsaved changes (to *Run*, another flow) asks:
+*Save*, *Discard* or *Keep editing*. **→ Flow editor**, **→ Task
 inspector** and **→ Agent inspector** take one file each; the *Builder*
 button brings the panel back with the last build. The result of a *Build a
 flow* run in *Run* has the same buttons. Beside *Build a flow* itself the

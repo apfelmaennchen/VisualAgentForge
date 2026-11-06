@@ -802,18 +802,31 @@ class FlowUI:
     # --- edit mode ---------------------------------------------------------
 
     async def _confirm_discard(self) -> bool:
+        """Leaving an editor with unsaved changes: save them (the usual wish:
+        after Take over all the flow looked done, and a run without saving
+        ran the old file), discard them, or stay."""
         if not (self.editor and self.editor.dirty):
             return True
-        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3"):
-            ui.label(f"Discard unsaved changes to {self.editor.flow.file_name}?").classes("text-sm")
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[460px]"):
+            ui.label(f"{self.editor.flow.file_name} has unsaved changes").classes("text-sm font-bold")
+            ui.label("A run starts the saved file: without saving, it runs the flow as it was.").classes(
+                "text-xs text-slate-600")
             with ui.row().classes("w-full justify-end gap-2"):
-                ui.button("Keep editing", on_click=lambda: dialog.submit(False)).props("flat")
-                ui.button("Discard", on_click=lambda: dialog.submit(True)).props("color=negative")
-        result = await dialog
+                ui.button("Keep editing", on_click=lambda: dialog.submit("stay")).props("flat")
+                ui.button("Discard", on_click=lambda: dialog.submit("discard")).props("flat color=negative")
+                ui.button("Save", on_click=lambda: dialog.submit("save")).props("color=primary")
+        choice = await dialog
         dialog.delete()
-        if result:
+        if choice == "save":
+            await self.editor.save()
+            if self.editor.dirty:  # not saved (YAML errors): the editor said why
+                return False
             self.editor = None
-        return bool(result)
+            return True
+        if choice == "discard":
+            self.editor = None
+            return True
+        return False
 
     async def _on_mode_changed(self, e: Any) -> None:
         if e.value == self.mode:

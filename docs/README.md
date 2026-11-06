@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
+- Flows: leaving the editor with unsaved changes offers *Save* (before:
+  only *Discard* or *Keep editing*), and *Take over all* says that a run
+  starts the saved file. A flow taken over from the builder and run
+  without saving ran the old file.
 - [The builder journey](plans/builder_journey.md) has a second story: which
   models build flows (measured), the minutes challenge, a change request
   the check got in the way of, and a flow against a chat; next, two passes.

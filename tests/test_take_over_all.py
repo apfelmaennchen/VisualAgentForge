@@ -40,5 +40,6 @@ def test_a_changed_agent_replaces_the_projects_file_a_new_task_is_added(monkeypa
     asyncio.run(definition_files.take_over_all(client, found, on_flow=take))
     # Where the file is, in its sub-folder; the new one at the top
     assert client.files.saved == ["agents/research/source_rater.md", "tasks/rate_source.md"]
-    assert notes == ["Saved tasks/rate_source.md. Replaced agents/research/source_rater.md (git has the old version)."]
+    assert notes == ["Saved tasks/rate_source.md. Replaced agents/research/source_rater.md (git has the old version). "
+                     "The flow is in the editor, not saved yet: check it, then Save; a run starts the saved file."]
     assert flows == ["---\nname: Collect\n---\n"]

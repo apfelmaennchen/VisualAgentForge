@@ -2391,6 +2391,15 @@ challenge was missing.
       then Emil's), the post and the blog article (two), and the six the
       summary leaves out.
 
+## 70. Save before a run (2026-11-06)
+
+- [x] Edit a flow, switch to *Run*: the dialog "… has unsaved changes"
+      with *Keep editing*, *Discard*, *Save*; *Save* writes the file and
+      switches (browser check).
+- [ ] After *Take over all* beside the editor: the message ends with
+      "not saved yet: check it, then Save; a run starts the saved file".
+- [ ] A flow with YAML errors: *Save* refuses, the editor stays open.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

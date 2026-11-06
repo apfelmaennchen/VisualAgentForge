@@ -96,8 +96,10 @@ async def take_over_all(api_client: Any, found: list[tuple[str, str]],
              f"Replaced {', '.join(replaced)} (git has the old version)." if replaced else ""]
     if kept:
         parts.append(f"Not saved: {', '.join(path for _, _, path in kept)}.")
-    if on_flow is None:
-        parts.append("The flow opens in the editor, not saved yet: check it, then Save.")
+    if flow is not None:
+        # Beside the editor too: the flow looked done there, and a run started
+        # the old file (the minutes flow's second pass, never saved)
+        parts.append("The flow is in the editor, not saved yet: check it, then Save; a run starts the saved file.")
     ui.notify(" ".join(p for p in parts if p), color="positive" if not kept else "warning", multi_line=True)
     if flow is not None:
         if on_flow is not None:
