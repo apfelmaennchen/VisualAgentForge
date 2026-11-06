@@ -2341,6 +2341,19 @@ question as in section 50.
       project, Trico is there beside it (built in).
 - [ ] A new screenshot `docs/img/trico.png` (the file is still Rufus's).
 
+## 66. The minutes challenge (2026-11-06; not run yet)
+
+Open before a run: no tool reads a text file from the work folder yet
+(PDFs, tables and images have one; scripts run in the project folder), so
+no builder can read the transcript. A tool `read_text_file`, or the
+transcript as a `textarea` input: to decide.
+
+- [ ] `vaf bench-build qwen3.8:27b gemma4:26b --task minutes`: the
+      transcript lands in the work folder, the trial reads it.
+- [ ] The flows against the list on the model benchmarks page (*The
+      minutes challenge*): merged duplicates, the open list without a
+      mail, the edited review read on, a draft per person.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

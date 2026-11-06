@@ -34,6 +34,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-06
+- `vaf bench-build --task minutes`: a harder request, tasks from a
+  made-up meeting transcript (parts, merging, a review that edits the
+  list, one draft per person, tasks nobody took on); what a right flow
+  does is on the [model benchmarks page](reference/model_benchmarks.md#the-minutes-challenge).
+
 ### 2026-11-05
 - Rufus is now **Trico**: Amazon's shopping assistant is called Rufus. The
   built-in agent `trico` (his own session `trico`) brings three together,

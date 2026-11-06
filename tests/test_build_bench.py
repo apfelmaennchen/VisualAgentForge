@@ -63,7 +63,7 @@ def test_a_build_is_measured_round_by_round(tmp_path, no_ollama):
 
 
 def test_unknown_tasks_are_named():
-    with pytest.raises(ValueError, match="Tasks: sources, reminders"):
+    with pytest.raises(ValueError, match="Tasks: sources, reminders, minutes"):
         build_bench.task_ids("sources,poems")
 
 
@@ -111,3 +111,11 @@ class _NoClient:
 
     def __exit__(self, *exc):
         return False
+
+
+def test_the_minutes_task_brings_its_transcript():
+    """A made-up meeting with the traps the request does not spell out."""
+    task = build_bench.TASKS["minutes"]
+    text = task.files["besprechung.txt"]
+    assert task.example_inputs == "file: besprechung.txt" and "bis nächsten Freitag" in text
+    assert "müsste mal jemand prüfen" in text and "Das Angebot geht dann wie besprochen über mich raus" in text

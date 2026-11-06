@@ -63,6 +63,12 @@ R-105,Gärtnerei Grün,kontakt@gruen.example,310.00,2099-01-31,no
 R-106,Studio Licht,mail@licht.example,75.00,2026-08-31,yes
 """
 
+# A team meeting, made up for the bench, with what a builder must handle
+# without being told: one task said three ways, tasks nobody takes on, a
+# date only today's date resolves ("bis nächsten Freitag"), a person with
+# tasks in several parts, and things that are no task (done, undecided)
+MEETING = (Path(__file__).parent / "bench_data" / "besprechung.txt").read_text(encoding="utf-8")
+
 TASKS = {
     "sources": BuildTask(
         id="sources",
@@ -108,6 +114,21 @@ TASKS = {
         ),
         example_inputs="file: invoices.csv",
         files={"invoices.csv": INVOICES},
+    ),
+    "minutes": BuildTask(
+        id="minutes",
+        title="Tasks from meeting minutes (parts, merge, a review that edits, a draft per person)",
+        request=(
+            "Ein Flow für Besprechungen: Aus einem Transkript (Textdatei im Arbeitsordner, kann lang sein) alle "
+            "Aufgaben herausziehen, also wer, was und bis wann. Lange Transkripte in Abschnitten verarbeiten, nicht "
+            "am Stück. Dieselbe Aufgabe, die in mehreren Abschnitten vorkommt, nur einmal aufführen. Mir die Liste "
+            "zur Prüfung zeigen; ich korrigiere Verantwortliche und Termine oder lösche Einträge. Danach pro Person "
+            "einen kurzen Mail-Entwurf mit genau ihren Aufgaben, wie ich sie freigegeben habe. Aufgaben ohne "
+            "Verantwortlichen kommen in eine eigene Liste \"offen\" und bekommen keine Mail. Nichts senden. Am Ende "
+            "ein Überblick: Aufgaben pro Person, die offenen, die Entwürfe."
+        ),
+        example_inputs="file: besprechung.txt",
+        files={"besprechung.txt": MEETING},
     ),
 }
 

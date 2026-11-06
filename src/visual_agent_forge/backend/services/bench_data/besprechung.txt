@@ -1,0 +1,92 @@
+Teambesprechung Agentur Nordlicht, Dienstag
+Anwesend: Clara (Leitung), Anna (Vertrieb), Ben (Technik), David (Marketing)
+
+Clara: Guten Morgen zusammen. Wir haben heute vier Themen: das Angebot für die Bäckerei Krume, den Serverumzug, die Messe in Hamburg und das Budget fürs nächste Quartal. Ich würde gern pünktlich um elf fertig sein, Ben muss danach zum Kunden.
+
+Ben: Passt, danke.
+
+Clara: Dann fangen wir mit Krume an. Anna, wie ist der Stand?
+
+Anna: Ich hatte letzte Woche das zweite Gespräch mit Frau Krume. Sie will die Website neu, mit Online-Vorbestellung für Torten, und sie will das Ganze vor Weihnachten live haben. Das ist sportlich, aber machbar, wenn wir uns jetzt einig werden. Sie wartet auf ein Angebot.
+
+Clara: Was brauchst du dafür noch?
+
+Anna: Von Ben eine Schätzung für die Bestellfunktion, der Rest ist Standard. Wenn ich die bis Donnerstag habe, kann ich das Angebot bis nächsten Freitag rausschicken.
+
+Ben: Die Schätzung schaffe ich bis Donnerstag. Ich würde aber gern vorher einmal in ihr Kassensystem schauen, ob es eine Schnittstelle gibt. Dafür brauche ich Zugang.
+
+Anna: Den frage ich bei ihr an, das ist kein Problem.
+
+Clara: Gut. Ben, richtest du für Krume auch schon mal eine Staging-Umgebung ein, damit wir ihr nach der Zusage gleich etwas zeigen können?
+
+Ben: Mache ich, bis Mittwoch steht die.
+
+David: Eine Frage zu Krume: Sollen wir die Fotos der Torten selbst machen oder nimmt sie ihre eigenen? Die auf ihrer jetzigen Seite sind ziemlich dunkel.
+
+Anna: Das habe ich nicht gefragt. Nehme ich mit ins Gespräch.
+
+Clara: Dann zum Serverumzug. Ben?
+
+Ben: Der neue Server läuft seit Freitag. Das SSL-Zertifikat habe ich letzte Woche schon erneuert, das ist erledigt. Offen ist noch der Test mit den Backups: Ich will einmal ein vollständiges Backup auf dem neuen Server einspielen, bevor wir umziehen. Das mache ich bis zum 20. November.
+
+Clara: Und der eigentliche Umzug?
+
+Ben: Danach, in einer ruhigen Nacht. Den Termin schlage ich vor, wenn der Test durch ist.
+
+David: Müssen wir die Kunden informieren?
+
+Ben: Nur die drei mit eigener Domain bei uns. Eine kurze Mail reicht.
+
+Clara: Die schreibe ich, sobald Ben den Termin hat. Ach, und die Datenschutzerklärung auf unserer eigenen Seite müsste mal jemand prüfen, da steht noch der alte Hoster drin.
+
+Ben: Hm.
+
+Anna: Hm.
+
+Clara: Okay, das klären wir später. Nächstes Thema: die Messe.
+
+David: Die Messe ist Ende Januar in Hamburg. Ich würde gern wieder einen Stand haben, diesmal etwas größer, mit einer kleinen Ecke für Gespräche. Die Buchung muss bis Ende des Monats raus, sonst sind die guten Plätze weg.
+
+Clara: Machst du die Buchung?
+
+David: Ja, ich kümmere mich um die Standbuchung.
+
+Anna: Für die Messe bräuchten wir auch eine aktuelle Referenzliste. Die alte ist von vor zwei Jahren, da fehlen die letzten Projekte.
+
+Clara: Stellst du die zusammen?
+
+Anna: Ja, bis zur Messe ist die fertig.
+
+David: Und einen Flyer. Ich würde das Layout machen, aber die Texte sollte jemand aus dem Vertrieb schreiben.
+
+Anna: Die Texte übernehme ich, aber erst nach dem Krume-Angebot.
+
+David: Dann mache ich den Flyer-Entwurf mit Platzhaltern und du füllst die Texte ein, wenn du Luft hast.
+
+Clara: Was ist mit Bewirtung am Stand? Letztes Mal hatten wir gar nichts, das war schade.
+
+David: Wer kümmert sich darum?
+
+Clara: Das klären wir nächste Woche, da will ich erst das Budget kennen.
+
+Ben: Kurz zurück zu Krume: Anna, die Zugangsdaten für das Kassensystem brauche ich wirklich vor Donnerstag, sonst wird die Schätzung ungenau.
+
+Anna: Verstanden, ich rufe sie heute noch an.
+
+Clara: Gut. Letztes Thema: Budget. Ich habe noch keine Zahlen von der Geschäftsführung für das nächste Quartal. Ohne die können wir weder die Messe noch eine neue Stelle planen. Ich kläre das mit der Geschäftsführung bis zum 15. November.
+
+David: Ist eine neue Stelle denn im Gespräch?
+
+Clara: Im Gespräch ja, entschieden nichts. Ich sage euch Bescheid, sobald ich mehr weiß.
+
+Anna: Noch was zum Angebot für Krume: Das Angebot geht dann wie besprochen über mich raus, ich setze Clara in Kopie.
+
+Clara: Danke. Dann fasse ich zusammen, damit nichts verloren geht. Anna schickt das Angebot an Krume und fragt den Zugang zum Kassensystem an. Ben schätzt die Bestellfunktion bis Donnerstag, richtet die Staging-Umgebung bis Mittwoch ein und testet das Backup bis zum 20. November. David bucht den Messestand bis Ende des Monats und macht den Flyer-Entwurf. Anna stellt die Referenzliste zusammen und schreibt später die Flyer-Texte. Ich kläre das Budget und schreibe die Mail an die drei Kunden, sobald der Umzugstermin steht.
+
+Ben: Und die Datenschutzerklärung?
+
+Clara: Steht noch ohne Namen auf der Liste. Wie die Bewirtung.
+
+David: Das sind ja schon zwei offene Punkte.
+
+Clara: Dafür haben wir die Liste. Danke euch, bis nächste Woche.

@@ -832,7 +832,8 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("models", nargs="+", metavar="model", help="Ollama models to build with, one after the other")
     build.add_argument("--task", metavar="TASK,TASK",
                        help="the requests to build (default all): sources (Collect sources: search, read, rate, "
-                       "review), reminders (payment reminders from a CSV)")
+                       "review), reminders (payment reminders from a CSV), minutes (tasks from meeting minutes: parts, merge, a "
+                       "review that edits, a draft per person)")
     build.add_argument("--reviewer", metavar="MODEL",
                        help="also a design review in each build, by this model as vaf_flow_reviewer")
     build.add_argument("--num-ctx", type=int, metavar="N", help="context size for the builder (default its own)")

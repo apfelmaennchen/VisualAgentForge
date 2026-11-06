@@ -290,6 +290,31 @@ read by hand afterwards: does the flow do what the request asks?
   invoices), its letters in English. The quick way to a draft on a small
   computer, if the request may go to the cloud.
 
+### The minutes challenge
+
+`vaf bench-build … --task minutes`: a made-up team meeting (775 words,
+four people) and a request that names the goal, not the steps. A right
+flow:
+
+- splits the transcript (`split_text`) and finds the tasks part by part
+  (a loop, an agent with a JSON answer: who, what, until when);
+- merges them by script: the offer to Krume is said three times (by Anna,
+  "geht über mich raus", in Clara's summary), the stand booking twice;
+- resolves "bis nächsten Freitag" with today's date (`get_current_datetime`);
+- shows the list in a review the person can edit, and the steps after it
+  read the edited list (the check warns when they do not);
+- groups by person: Anna (offer, ask for the till system access,
+  reference list, flyer texts), Ben (estimate by Thursday, staging by
+  Wednesday, backup test by 20 November, propose the move date), David
+  (stand booking by the end of the month, flyer draft), Clara (budget by
+  15 November, mail to the three customers once the date is set);
+- keeps the tasks nobody took on apart, without a mail: the privacy
+  policy, catering at the stand;
+- leaves out what is no task: the SSL certificate (done), a new post
+  (nothing decided);
+- drafts one mail per person in a loop, sends nothing, and ends with an
+  overview as the flow's `output`.
+
 ### ROCm against Vulkan (2026-11-06)
 
 The same four models with Ollama on ROCm (Ollama 0.40.13): all right

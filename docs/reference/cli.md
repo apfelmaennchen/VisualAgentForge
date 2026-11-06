@@ -246,8 +246,12 @@ $ vaf bench-build gemma4:26b --task reminders --reviewer gemma4:26b
 The requests (`--task`, default all): `sources` (*Collect sources*:
 search, read, rate, a review, `knowledge_add`; its trial searches the
 web; the project copy has no example *Collect sources*, so nothing is
-copied) and `reminders` (payment reminders from a CSV the bench puts into
-the work folder: a script, a review, one draft per customer). Each build
+copied), `reminders` (payment reminders from a CSV the bench puts into
+the work folder: a script, a review, one draft per customer) and
+`minutes`, the hardest: tasks from a meeting transcript the bench puts
+into the work folder (parts, merging, a review that edits the list, one
+draft per person, tasks nobody took on; what a right flow does:
+[model benchmarks](model_benchmarks.md#the-minutes-challenge)). Each build
 gets the request's example inputs, so a draft without errors gets a
 trial. `--reviewer MODEL` adds a design review by that model to every
 build; `--option` and `--num-ctx` set the builder's Ollama options.
