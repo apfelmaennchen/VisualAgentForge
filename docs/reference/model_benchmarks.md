@@ -328,7 +328,9 @@ First run (2026-11-06, Ollama 0.40.13):
 Neither resolved "bis nächsten Freitag" with today's date: the request
 did not ask, and the date stays as said.
 
-**The long meeting**: a flow built for the minutes request is the same
+#### The long meeting
+
+A flow built for the minutes request is the same
 for a long meeting, only its input grows, so this is not a build task but
 a file to run the flow (and a chat) on:
 `src/visual_agent_forge/backend/services/bench_data/besprechung_lang.txt`.
@@ -417,6 +419,37 @@ first estimate for Grün stayed beside Emil's, and the privacy policy went
 to Clara instead of the open list; the budget went to David in one of
 the two runs with 750. What crosses parts (a correction, a hand-over,
 "nobody") is beyond e2b; a long meeting wants gemma4:12b or bigger.
+
+**A second pass** (2026-11-06, gemma4:12b): after merging, an agent per
+part compares the part with the numbered list and reports changes (number
+and old text) and new tasks; a script applies a change only when number
+and old text match and a value really changes, a new task only when no
+similar one is listed. 3 min 19 s, 27 of 29 (the move date found), but
+worse: Clara's summary in the last part read as corrections (Ben's
+estimate for Anna became Anna's, Ben's reading moved from Monday to
+Tuesday), and four restated tasks came in as new ("Backup-Test" beside
+"Test mit den Backups …": words do not tell a paraphrase). The script
+caught the copies; a wrong change with the right number it cannot see.
+
+**One chat message with thinking** (2026-11-06, `think: true`; the whole
+transcript is about 6,000 tokens, a quarter of 32k):
+
+| | Time | Found | Wrong | Mails |
+|---|---|---|---|---|
+| `gemma4:e2b` | 23 s | about 24 of 29 | 5 (the Christmas party, privacy and accessibility also Clara's, screenshots to David, holidays only Anna's) | each to the whole team, with everyone's tasks |
+| `gemma4:12b` (`think: false`: 25 s, 23) | 1 min 5 s | 26 of 29 (not: write access, the stand's cost, holidays for everyone) | 0 | one per person |
+| `gemma4:31b` | 2 min 41 s | **28 of 29** (not: the stand's cost) | 0 | one per person, holidays in each |
+
+e2b missed the offer to Krume, said three times: what is missing a review
+does not show. The stand's cost ("Die genaue Zahl schicke ich dir", a
+side remark) only the e2b flow with small parts found.
+
+**So:** while a transcript fits the context, one call with thinking beats
+parts: the model sees the summary and the turns it corrects at once, which
+no merging gives back, and the quality follows the model's size. A flow
+earns its place with the review, the mails after it and nothing sent, not
+with parts: one part (`max_words` above the transcript's length) and an
+agent with `think: true`; parts only for what does not fit.
 
 `gemma4:26b` in one chat message (`think: false`, 32 s, 7,000 tokens of
 context) did best of all: **27 of 29**, nothing wrong, no duplicate, no

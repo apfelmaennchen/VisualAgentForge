@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
+- Model benchmarks: the long meeting with a second pass (worse) and in one
+  chat with thinking (e2b, 12b, 31b: 28 of 29); one part with thinking
+  while the transcript fits.
 - *Build a flow* with a flow to change: the corrections get that flow
   too and keep what the request does not change (one rebuilt the review's
   buttons and renamed steps from a cut-off draft); `vaf_builder` has
