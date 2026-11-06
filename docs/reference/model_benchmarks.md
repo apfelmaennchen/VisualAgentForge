@@ -327,6 +327,21 @@ First run (2026-11-06, Ollama 0.40.13):
 Neither resolved "bis nächsten Freitag" with today's date: the request
 did not ask, and the date stays as said.
 
+**Running qwen3.8's flow** (2026-11-06, the same transcript, every agent
+step on one model, `think: false`): the list the review showed, against
+the 13 tasks of the meeting (11 with a person, 2 nobody took on).
+
+| Model | Time | Tasks found | Mistakes |
+|---|---|---|---|
+| **`gemma4:12b`** (bvassie's QAT with draft head) | 51 s | 12 of 13, both open ones as *offen* | one wrong person (Ben asks for the till access; Anna does); "propose the move date" missing |
+| `gemma4:26b` | 1 min 33 s | 10 of 13 | **both open ones dropped**; the move date missing |
+| `gemma4:e2b` | 20 s | 10 of 13 | both open ones dropped; the offer without its date (it took the later mention) |
+| `gpt-oss:20b` | 8 min 29 s, once restarted | 13 of 13, but | the open ones given to Clara (who chaired), a duplicate not merged, the wrong person for the till access, the offer without its date, "a new post" as a task; it thinks whatever `think: false` says (4,000 tokens for one part) and ran into a loop once |
+
+The open tasks are the hardest trap: only gemma4:12b kept them apart.
+`gemma4:e2b` writes 160–225 tokens/s here, short prompts in a fresh
+context each step.
+
 ### ROCm against Vulkan (2026-11-06)
 
 The same four models with Ollama on ROCm (Ollama 0.40.13): all right
