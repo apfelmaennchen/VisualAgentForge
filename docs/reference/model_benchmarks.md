@@ -380,6 +380,17 @@ the 13 tasks of the meeting (11 with a person, 2 nobody took on).
 
 The open tasks are the hardest trap: only gemma4:12b kept them apart.
 
+**After one change request** (two sentences in the task
+`extract_meeting_tasks`, built by qwen3.8:27b in one round: a task nobody
+takes on has no `who`; chairing or summing up does not make one
+responsible): `gemma4:26b` now keeps **both** open tasks apart (before:
+none), `gemma4:12b` still both, `gemma4:e2b` one (it gave the privacy
+policy to Ben; with thinking on it did worse), `gemma4:e4b` one. Still
+wrong in 12b and 26b: the till access goes to Ben, who needs it, not to
+Anna, who said she would ask; and the review shows "bis bis Donnerstag"
+(the task's date and the list's pattern both say "bis"). `gpt-oss:20b`
+with `think: "low"` ran into a loop again and was stopped.
+
 **The same in one chat message** (gemma4:12b, `think: false`, the request
 and the transcript pasted, no tools): 29 s, 2,015 tokens of context, **12
 of 13**, every person right, both open ones as *offen*, the duplicates
