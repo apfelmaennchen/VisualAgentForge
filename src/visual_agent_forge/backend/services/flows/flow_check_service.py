@@ -916,6 +916,14 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
     if not text.lstrip().startswith("---") and "```" in text:
         # No code block was a flow (draft_parts took the whole answer): the
         # YAML error about the answer's first line would say nothing useful
+        blocks = _code_blocks_closed(text)
+        if blocks and not blocks[-1][1]:
+            # qwen3.8 wrote 14k tokens of a changed flow into a full 32k
+            # context: the flow block broke off before its frontmatter ended
+            return [FlowProblem(severity="error", field="answer", message=(
+                "The answer ends inside a code block: it was cut off, most likely because the context (num_ctx) "
+                "was full. Write the whole flow file again, shorter: no explanations around it, short comments, "
+                "and keep every part the request does not change as it is. (Or give the agent a larger num_ctx.)"))]
         return [FlowProblem(severity="error", field="answer", message=(
             "The answer has no flow file: none of its code blocks starts with a frontmatter that holds "
             "'steps:' ('---', name, inputs, steps, '---'). Write the flow in one ````markdown block like that, "
@@ -987,6 +995,10 @@ _INNER_OPEN = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*(?!markdown\b|md\b|yaml\b)[
 
 
 def _code_blocks(answer: str) -> list[str]:
+    return [body for body, _ in _code_blocks_closed(answer)]
+
+
+def _code_blocks_closed(answer: str) -> list[tuple[str, bool]]:
     """The contents of an answer's code blocks. A block closes at a line
     with just its own fence (a flow in four backticks keeps its ```python
     blocks inside); one the model did not close runs to the end, as the
@@ -995,7 +1007,9 @@ def _code_blocks(answer: str) -> list[str]:
     the fence closes, and the same fence opening a markdown or yaml block
     ends the one before. A flow in three backticks with a ```python block
     inside: the inner block opens and closes within it (its closing fence
-    is not the flow's end)."""
+    is not the flow's end). With each block whether it ended before the
+    answer did: one that runs to the end may be an answer cut off at the
+    context limit."""
     lines, blocks, index = answer.split("\n"), [], 0
     while index < len(lines):
         opening = _FENCE_LINE.match(lines[index])
@@ -1003,7 +1017,7 @@ def _code_blocks(answer: str) -> list[str]:
             index += 1
             continue
         fence = opening.group(1)
-        body, index, inner = [], index + 1, 0
+        body, index, inner, closed = [], index + 1, 0, False
         while index < len(lines):
             line = lines[index]
             if line.strip() == fence:
@@ -1012,8 +1026,10 @@ def _code_blocks(answer: str) -> list[str]:
                     inner -= 1
                     body.append(line)
                     continue
+                closed = True
                 break
             if _NEXT_FILE.match(line) and _NEXT_FILE.match(line).group(1) == fence:
+                closed = True
                 break  # the next file's opening line: read it as such
             if _INNER_OPEN.match(line) and _INNER_OPEN.match(line).group(1) == fence:
                 inner += 1
@@ -1023,10 +1039,11 @@ def _code_blocks(answer: str) -> list[str]:
             if not inner and line.rstrip().endswith(fence) and not line.rstrip().endswith(fence + fence[0]):
                 body.append(line.rstrip()[: -len(fence)])
                 index += 1
+                closed = True
                 break
             body.append(line)
             index += 1
-        blocks.append("\n".join(body).strip())
+        blocks.append(("\n".join(body).strip(), closed))
     return blocks
 
 

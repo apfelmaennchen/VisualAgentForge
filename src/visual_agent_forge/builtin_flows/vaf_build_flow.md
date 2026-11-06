@@ -61,6 +61,7 @@ steps:
         task_id: vaf_correct_flow
         inputs:
           request: "{{ inputs.request }}"
+          current_flow: "{{ inputs.current_flow }}"
           draft: "{{ steps.check_1.answer }}"
           problems: "{{ steps.check_1.report }}"
           building_blocks: "{{ steps.blocks }}"
@@ -82,6 +83,7 @@ steps:
             task_id: vaf_correct_flow
             inputs:
               request: "{{ inputs.request }}"
+              current_flow: "{{ inputs.current_flow }}"
               draft: "{{ steps.check_2.answer }}"
               problems: "{{ steps.check_2.report }}"
               building_blocks: "{{ steps.blocks }}"
@@ -136,7 +138,7 @@ problems, which correction).
 | `blocks` | `flow_building_blocks`: the project's agents, tasks, flows, and the tools with their arguments and data fields; with *Flow to change*, the files of the agents and tasks it uses, so the builder can change them too |
 | `draft` | `vaf_builder` writes the flow (and a new task or agent, if it needs one) |
 | `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file; with *Example inputs* and no errors also a trial run on them (the result names what ran) |
-| `round_2` | With errors: a correction with only these problems, then the check again |
+| `round_2` | With errors: a correction with only these problems (and, with *Flow to change*, that flow, so a cut-off draft gets its missing parts from it), then the check again |
 | `round_3` | Still errors: a second correction and a last check |
 | `review` | Only with *Design review*: `vaf_flow_reviewer` answers the questions of `DESIGN_CHECKLIST` from the request, the outline, the files and what the flow's tools give (task `vaf_review_flow`) |
 | `result` | The flow, task and agent as code blocks, what the last check found, and the design checklist: the steps as facts (what runs on a model, with how many tools; what a loop goes over; where a person reviews) and the questions in `DESIGN_CHECKLIST`, with the review's answers beside them |

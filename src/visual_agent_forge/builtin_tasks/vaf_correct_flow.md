@@ -3,6 +3,7 @@ name: vaf_correct_flow
 description: "vaf_builder corrects the problems the flow check found in a flow draft (flow Build a flow)."
 input_variables:
   - request
+  - current_flow
   - draft
   - problems
   - building_blocks
@@ -14,7 +15,13 @@ You wrote this flow for the request below. The flow check finds problems in it.
 <request>
 {{ request }}
 </request>
-{% if example_inputs %}
+{% if current_flow %}
+The request changes this flow. Keep everything of it the request does not ask to change: its steps, ids, names, scripts, reviews and buttons. When your draft lacks parts of it (an answer cut off at the context limit), take them from here unchanged instead of writing them anew.
+
+<current_flow>
+{{ current_flow }}
+</current_flow>
+{% endif %}{% if example_inputs %}
 The person will try the flow on these values; declare its inputs with exactly these names:
 
 <example_inputs>

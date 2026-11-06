@@ -2417,6 +2417,18 @@ challenge was missing.
 - [ ] Switching flows and back: the groups opened stay open while the
       editor is open.
 
+## 73. The builder with a long flow to change (2026-11-06)
+
+- [ ] *Build a flow* with the two-pass minutes flow as *Flow to change*
+      and a request for one part of it: the draft's card shows a context
+      under 65,536 and no "cut off"; the flow it gives keeps the other
+      steps, ids, scripts, review and buttons.
+- [ ] Ollama `ps` while the builder runs: the builder's model with 64k;
+      the next chat reloads it with 32k (once, seconds).
+- [ ] A cut-off draft (`num_ctx: 16384` in a copy of `vaf_builder`): the
+      check says "it was cut off … num_ctx", the correction takes the
+      missing parts from the flow to change.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

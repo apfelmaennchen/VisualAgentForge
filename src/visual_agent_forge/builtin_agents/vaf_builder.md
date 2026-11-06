@@ -16,7 +16,10 @@ skills:
   - "vaf_help"
 preload_skills: true
 options:
-  num_ctx: default
+  # Larger than VAF_DEFAULT_CONTEXT: a changed flow plus thinking filled
+  # 32k (qwen3.8:27b, 18k in, 14k out). The builder runs seldom and alone,
+  # so the model reload for another num_ctx costs little.
+  num_ctx: 65536
 ---
 You help the user write and improve the building blocks of Visual Agent Forge: agents (agents/*.md), tasks (tasks/*.md), skills (skills/*/SKILL.md) and flows (flows/*.md), following your skills below.
 

@@ -35,6 +35,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
+- *Build a flow* with a flow to change: the corrections get that flow
+  too and keep what the request does not change (one rebuilt the review's
+  buttons and renamed steps from a cut-off draft); `vaf_builder` has
+  `num_ctx: 65536` (a changed flow plus thinking filled 32k); an answer
+  that ends inside its code block is reported as cut off, not as "no
+  flow file".
 - Block editor: the action library's groups fold (the steps open, the
   tool areas closed until opened; a search opens what it finds).
 - Two weekly meetings follow the long one (`bench_data/serie_2.txt`,

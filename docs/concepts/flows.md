@@ -214,7 +214,11 @@ every tool with its arguments and data fields), so `vaf_builder` takes
 names instead of guessing them when it writes a draft (task
 `vaf_draft_flow`); a tool step `check_flow_draft` checks it,
 and with errors a correction (task `vaf_correct_flow`) gets only that draft
-and its problems, up to two times; then the check again. Every round is a
+and its problems (and the *Flow to change*, whose parts the request leaves
+alone it keeps; a draft cut off at the context limit gets its missing
+parts from there), up to two times; then the check again. An answer that
+ends inside its code block is reported as cut off (`vaf_builder` has
+`num_ctx: 65536` for that reason). Every round is a
 step you can open, and the run record shows how the flow came about. The
 result is the flow and its new task as code blocks with what the last
 check found; **→ Flow editor** and **→ Task inspector** under it take them

@@ -1234,6 +1234,19 @@ def test_a_step_list_without_its_key_and_without_a_flow_block(project):
     assert "The answer has no flow file" in none["report"] and "found character" not in none["report"]
 
 
+def test_an_answer_cut_off_inside_its_flow_block_says_so(project):
+    """qwen3.8 thought 14k tokens into a full 32k context: the flow block
+    broke off in the frontmatter ('... in einen neuen Abschnitt zer'), and
+    the check said only 'no flow file'."""
+    cut = ("So umgebaut:\n\n`````markdown\n---\nname: f\ninputs:\n  - name: max_words\n"
+           "    description: \"Wann das Transkript in einen neuen Abschnitt zer")
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=cut).data
+    assert data["errors"] == 1 and "it was cut off" in data["report"] and "num_ctx" in data["report"]
+    # A closed block without a flow is still 'no flow file'
+    closed = run_tool(check_flow_draft, project, json_output=True, flow_text=cut + "\n`````\n").data
+    assert "The answer has no flow file" in closed["report"]
+
+
 def test_a_new_agent_the_draft_does_not_bring_is_named(project):
     text = "---\nname: f\nsteps:\n  - id: a\n    type: agent\n    agent_id: reminder_writer\n    task_id: x\n---\n"
     data = run_tool(check_flow_draft, project, json_output=True, flow_text=text).data

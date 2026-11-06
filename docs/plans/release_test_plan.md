@@ -218,6 +218,9 @@ makes sense, and the steps can be opened and read.
 - [ ] *Flows › Build a flow* in a new project: describe a small job → the run
       drafts, checks, corrects; the result's **→ Flow editor** and **→ Task
       inspector** take flow and task; save both, run the flow.
+- [ ] *Build a flow* with a *Flow to change* and a request for one part:
+      the result changes that part and keeps the rest (steps, names,
+      review buttons).
 - [ ] The builder's answer: its steps show `check_flow_draft`; the flow it
       gives has no errors, or it names the ones it could not fix.
 - [ ] The inspector: change an agent's model and tools, save → the next

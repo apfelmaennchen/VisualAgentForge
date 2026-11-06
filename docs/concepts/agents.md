@@ -41,7 +41,9 @@ to `email_manager` and back) cost a reload, seconds each way. On a small
 GPU set `VAF_DEFAULT_CONTEXT=16384` for all of them (measured on the Ryzen
 test machine, 2026-10-05: a sub-agent's *Load* went from seconds to 0.01 s).
 A number in an agent file is still possible, for an agent that really
-needs another size and whose reload you accept. To keep two sizes loaded
+needs another size and whose reload you accept: `vaf_builder` has 65536,
+because a changed flow plus its thinking filled 32k (qwen3.8:27b: 18k in,
+14k out, the flow file broke off), and it runs seldom and alone. To keep two sizes loaded
 at once, make a second Ollama model for the large one (a Modelfile `FROM
 gemma4:12b` with `PARAMETER num_ctx 65536`, `ollama create gemma4-64k -f
 …`) and give that agent this model: Ollama loads both side by side (each
