@@ -2341,13 +2341,15 @@ question as in section 50.
       project, Trico is there beside it (built in).
 - [ ] A new screenshot `docs/img/trico.png` (the file is still Rufus's).
 
-## 66. The minutes challenge (2026-11-06; not run yet)
+## 66. The minutes challenge (2026-11-06)
 
 The transcript is read with `read_file` (2026-11-06), the tool this
 challenge was missing.
 
-- [ ] `vaf bench-build qwen3.8:27b gemma4:26b --task minutes`: the
-      transcript lands in the work folder, the trial reads it.
+- [x] `vaf bench-build qwen3.8:27b gemma4:26b --task minutes`: the
+      transcript lands in the work folder, the trial reads it
+      (`read_file`). qwen3.8:27b right at the first draft; gemma4:26b
+      splits by paragraph, so a part is one turn without its context.
 - [ ] The flows against the list on the model benchmarks page (*The
       minutes challenge*): merged duplicates, the open list without a
       mail, the edited review read on, a draft per person.

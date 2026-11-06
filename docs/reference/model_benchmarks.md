@@ -298,8 +298,10 @@ flow:
 
 - splits the transcript (`split_text`) and finds the tasks part by part
   (a loop, an agent with a JSON answer: who, what, until when);
-- merges them by script: the offer to Krume is said three times (by Anna,
-  "geht über mich raus", in Clara's summary), the stand booking twice;
+- merges them: the offer to Krume is said three times (by Anna, "geht
+  über mich raus", in Clara's summary), the stand booking twice; in other
+  words each time, so a model has to see that they are one (a script that
+  compares the text finds none);
 - resolves "bis nächsten Freitag" with today's date (`get_current_datetime`);
 - shows the list in a review the person can edit, and the steps after it
   read the edited list (the check warns when they do not);
@@ -314,6 +316,16 @@ flow:
   (nothing decided);
 - drafts one mail per person in a loop, sends nothing, and ends with an
   overview as the flow's `output`.
+
+First run (2026-11-06, Ollama 0.40.13):
+
+| Model | Minutes | Errors per check | The flow |
+|---|---|---|---|
+| **`qwen3.8:27b`** | 10.4 | 0 | right at the first draft: parts of up to 1,500 words by script (whole turns stay together), an agent per part, a second agent merges the duplicates, the review as an editable list with *freigeben* / *abbrechen* and a condition, an agent reads the edited list back into data, a script groups by person and keeps the open ones apart, a draft per person, an overview as `output`; four new tasks, German |
+| `gemma4:26b` | 4.8 | 3 → 0 | the shape is right (review read on, open ones without a mail, a draft per person), the parts are not: `split_text` by paragraph gives one part per turn (about 50 agent calls), and "Ben: Mache ich" alone says nothing; duplicates are merged only where the words are the same |
+
+Neither resolved "bis nächsten Freitag" with today's date: the request
+did not ask, and the date stays as said.
 
 ### ROCm against Vulkan (2026-11-06)
 
