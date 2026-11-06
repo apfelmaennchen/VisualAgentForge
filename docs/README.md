@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
+- [The builder journey](plans/builder_journey.md) has a second story: which
+  models build flows (measured), the minutes challenge, a change request
+  the check got in the way of, and a flow against a chat; next, two passes.
 - A long made-up meeting for the minutes flow (five people, about 3,900
   words, 29 tasks; `bench_data/besprechung_lang.txt`) with more traps: a
   task handed over, a date corrected and said wrong again, an open task

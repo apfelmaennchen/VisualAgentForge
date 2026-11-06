@@ -5,7 +5,10 @@ in) was tried on three real requests with local models of 12 to 31B, and
 every failure changed VAF a little. This page keeps the story: what went
 wrong, what it taught, what changed. The runs themselves, with times and
 models, are in [the test plan](test_plan.md) (sections 37 to 50, the
-requests in section 44).
+requests in section 44). A second story, November 2 to 6, measured
+which models build and asked when a flow beats a chat
+([below](#a-second-story-tasks-from-a-meeting-november-2-to-6); the
+numbers in [model benchmarks](../reference/model_benchmarks.md)).
 
 The short version: a 27B model does not write the perfect flow, but with a
 check, a trial run and a correction round it writes a **usable** one, and
@@ -167,6 +170,121 @@ a flow worth shipping:
 The flow's documentation says so: designed with *Build a flow*, extended by
 hand.
 
+## A second story: tasks from a meeting (November 2 to 6)
+
+Five models built two flows overnight with `vaf bench-build`, and one
+request became a challenge: tasks from a meeting transcript, with traps
+the request does not spell out. What it taught is less about building
+than about **when a flow is worth it**.
+
+### Which model builds: measured
+
+Every build ended with 0 errors and a trial that ran; reading the flows
+showed the difference. `qwen3.8:27b` built every flow right (seven of
+seven, with and without an example to copy); the fast mixtures of experts
+(`qwen3.6:35b`, `gpt-oss:20b`) and the models without thinking
+(`devstral-small-2`, `granite4.2:30b` with `think: false`) built flows
+that pass the check and do not do the job. Each failure became a check:
+a review answer no step reads, a script that runs nothing, a frontmatter
+closed too early, an empty answer, an agent named and never written. The
+first start now offers sizes, and *Large* gives the builder `qwen3.8:27b`
+of its own (`VAF_BUILDER_MODEL`).
+
+### The challenge
+
+"Aus einem Transkript alle Aufgaben herausziehen, wer, was, bis wann;
+Doppeltes einmal; mir die Liste zur Prüfung zeigen; pro Person einen
+Mail-Entwurf; Aufgaben ohne Verantwortlichen in eine Liste *offen*." A
+made-up meeting of 775 words holds the traps: one task said three ways,
+two nobody takes on, things that are no task.
+
+The first lesson came before any model: **a flow could not read a text
+file**. PDFs, tables and images had a tool, a `.txt` none. The tool
+`read_file` came from it, sharing the knowledge base's conversion (Word,
+PowerPoint, OpenDocument too).
+
+`qwen3.8:27b` built it right at the first draft, in ten minutes: parts of
+up to 1,500 words (`max_words`), an agent per part, a second agent
+merging, the review as an editable list with a condition, an agent
+reading the edited list back, a script grouping by person. `gemma4:26b`
+built the same shape, but split by paragraph: "Ben: Mache ich" alone
+says nothing.
+
+### A change request, and a check that got in the way
+
+Run on four models, the flow showed one mistake again and again: the two
+tasks nobody took on were dropped or given to Clara, who chaired. The
+change request was two sentences, "a task nobody takes on has no `who`;
+chairing or summing up does not make one responsible". `qwen3.8`
+answered with the changed task alone, as asked, and **our check** asked
+for a flow file and took the flow it was changing (file `minutes.md`,
+name `besprechung_aufgaben`) for another flow using the task: a copy
+`_v2` demanded, two corrections rewrote the flow, 16 minutes. Fixed, the
+same request took one round and 3 minutes; `gemma4:26b` then kept both
+open tasks apart (before: none). The next sentence ("responsible is who
+says *I will*, not who needs it") went in by hand: when you know where a
+line belongs, the builder is the slow way.
+
+### Flow against chat
+
+The honest part. The same request as one chat message, the transcript
+pasted:
+
+| | Short meeting (775 words) | Long meeting (3,900 words, 29 tasks) |
+|---|---|---|
+| `gemma4:12b`, chat | 12 of 13, all right, 29 s | 23 of 29, clean, 25 s |
+| `gemma4:12b`, flow | 12 of 13, one person wrong, 51 s | **26 of 29**, four duplicates, 2 min 22 s |
+| `gemma4:26b`, chat | | **27 of 29, nothing wrong**, 32 s |
+| `gemma4:26b`, flow in one part | | 25 of 29, nothing wrong, 2 min 21 s |
+| `gemma4:e2b`, chat | unusable | about 25, as much wrong |
+| `gemma4:e2b`, flow | 10 of 13, every person right | breaks down, at any part size |
+
+- A short text needs no flow: a chat with a mid-sized model does as
+  well. (That `gemma4:e2b` needs the flow for it is true, and nobody
+  would run it that way.)
+- For `gemma4:12b`, **the flow pays off with length**: its parts find
+  more (five of the six tasks the meeting's own summary leaves out), and
+  the review takes the four duplicates.
+- A model that holds the whole meeting (`gemma4:26b`) needs no parts:
+  one part, and the flow keeps what a chat lacks, the review the mails
+  follow and the same form every time.
+- **Merging is the weak step.** What crosses parts, a date corrected in
+  a later part, a task handed to someone else, an open task someone takes
+  on at the end, is where small models fail, and a bigger model for the
+  merging did not help: a wrong person from the extraction ("Ich kläre
+  das Budget", given to the last name said) cannot be repaired later.
+
+### What we take from this one
+
+- **Measure the flow against a chat**, not only against other flows. A
+  flow earns its place by what a chat cannot do: a review that counts,
+  the same form, the next meeting with one click, a text longer than one
+  look holds.
+- **A mistake is fixed where it is made**: the extraction, not the
+  merging.
+- **The check must not punish what was asked.** A false report cost 16
+  minutes and a rewritten flow.
+- **The builder for the open question, the hand for the known line.**
+
+### Next: two passes
+
+What crosses parts is known only at the end of the text: like a compiler
+that cannot resolve a forward reference in its first pass. A second pass
+would carry it:
+
+1. **Pass 1, per part, as now**, and beside the tasks a second list:
+   *changes*, each with its place in the text: "the backup test is now
+   the 27th", "Emil takes over the estimate", "Emil takes on the Christmas
+   party". A small model can see these in its part; it cannot apply them
+   to a task in another part.
+2. **Pass 2, by code**: a script applies the changes in the order they
+   were said, to the merged list (date, person, open → taken). What code
+   can do, code does; the model only says what changed.
+
+A meeting's summary at its end is then just more changes, and a
+correction said in the summary wins because it comes last. Worth trying
+with `gemma4:12b` and `gemma4:e2b` on the long meeting.
+
 ## What we take from it
 
 - **Name what a model would guess.** Tools, fields, divide and conquer,
@@ -199,3 +317,6 @@ hand.
   and does the dossier get better?
 - Request C as a flow worth shipping: run it on real searches, how many
   sources survive the filter, how many are useful?
+- **Two passes for the minutes flow** ([above](#next-two-passes)): the
+  changes a meeting makes to its own tasks found per part, applied by a
+  script in the order they were said.
