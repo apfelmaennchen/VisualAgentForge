@@ -195,7 +195,7 @@ def test_an_agent_can_have_its_own_session():
 
     from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 
-    assert AgentConfig(name="rufus", system_prompt="Hi", session="rufus").session == "rufus"
+    assert AgentConfig(name="trico", system_prompt="Hi", session="trico").session == "trico"
     assert AgentConfig(name="a", system_prompt="Hi", session=" ").session is None
     for bad in ("../other", "a/b", "/abs"):
         with pytest.raises(ValidationError, match="plain name"):

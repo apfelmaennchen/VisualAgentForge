@@ -229,7 +229,7 @@ this documentation), `skill_authoring` (how to write a skill),
 `task_authoring` (how to write a task, see [tasks](tasks.md)),
 `agent_authoring` (how to write an agent, see [agents](agents.md)),
 `flow_authoring` (how to write a flow, see
-[flows](flows.md#writing-flows-with-the-assistant)) and `run_flows` (how Rufus starts flows). A
+[flows](flows.md#writing-flows-with-the-assistant)) and `run_flows` (how Trico starts flows). A
 project skill with the same name replaces a built-in one.
 
 ## Walkthrough: writing a skill with an assistant

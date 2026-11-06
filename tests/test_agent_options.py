@@ -32,7 +32,7 @@ def test_a_new_agent_file_shows_its_context_size(tmp_path):
 
 
 def test_every_shipped_agent_uses_the_one_context_size(monkeypatch):
-    """Ollama reloads a model whose num_ctx changes: delegating from Rufus
+    """Ollama reloads a model whose num_ctx changes: delegating from Trico
     (32k) to an agent with 64k cost a reload each way. VAF_DEFAULT_CONTEXT
     sets the size for all of them."""
     import re

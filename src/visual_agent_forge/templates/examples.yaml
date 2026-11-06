@@ -6,7 +6,7 @@
 
 core:
   title: Basis
-  description: Die Agenten für Chat und Rufus ohne Sachgebiet
+  description: Die Agenten für Chat und Trico ohne Sachgebiet
   agents: [vaf_default, vaf_slim, vaf_max, vaf_image_analyzer, vaf_session_summarizer, vaf_knowledge_analyzer]
   skills: [delegate_images, delegate_history, delegate_knowledge, delegate_general]
   files: [.env.example, .gitignore]
@@ -14,7 +14,7 @@ core:
 packs:
   mail:
     title: Mail
-    description: Postfach lesen, sortieren und beantworten (IMAP/SMTP); Rufus gibt Mailarbeit an email_manager ab
+    description: Postfach lesen, sortieren und beantworten (IMAP/SMTP); Trico gibt Mailarbeit an email_manager ab
     agents: [email_manager]
     skills: [delegate_email]
     flows: [answer_email, sort_inbox]
@@ -26,7 +26,7 @@ packs:
     files: [knowledge/examples/zeugnis_testsatz.csv]
   dokumente:
     title: Dokumente
-    description: Rechnungen und Serienbriefe als PDF (Typst); Rufus gibt Dokumente an document_designer ab
+    description: Rechnungen und Serienbriefe als PDF (Typst); Trico gibt Dokumente an document_designer ab
     agents: [document_designer]
     skills: [delegate_documents]
     flows: [write_invoice, serial_letters]

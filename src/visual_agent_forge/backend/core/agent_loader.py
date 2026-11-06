@@ -8,7 +8,7 @@ The id is the file name without `.md`. Files may sit in sub-folders of
 agents/ to keep what belongs together (see definition_paths); the id stays
 the file name, so references do not change when a file moves.
 
-Built-in agents ship with VAF (BUILTIN_AGENTS_DIR: Rufus, vaf_builder) and
+Built-in agents ship with VAF (BUILTIN_AGENTS_DIR: Trico, vaf_builder) and
 improve with every update. A project file with the same id replaces one (it
 is what saving a built-in agent in the inspector writes); deleting that
 file brings the built-in back. Like built-in skills.

@@ -47,7 +47,7 @@ are independent.
       path.
 - [ ] A text with `m²` or similar keeps the superscript (`m2`), only
       bracketed footnotes are gone.
-- [ ] Ask Rufus in **German** about something that is only in the
+- [ ] Ask Trico in **German** about something that is only in the
       **English** PDF. Open the `knowledge_search` tool call:
   - [ ] the result starts with "Languages of the knowledge base: German
         (…), English (…)";
@@ -101,7 +101,7 @@ are independent.
 
 ## 5. Sub-agents: Stop and live steps
 
-- [ ] Ask Rufus for something that makes him delegate to
+- [ ] Ask Trico for something that makes him delegate to
       `vaf_knowledge_analyzer` (e.g. "Summarize the Apollo document chapter by
       chapter"). While the `run_sub_agent` call runs, press **Stop**:
   - [ ] the turn ends within the current model call (seconds, not the
@@ -109,7 +109,7 @@ are independent.
   - [ ] the dashboard shows no sub-agent still running afterwards; the
         log shows the sub-agent's job cancelled.
 - [ ] Let a delegation finish: the answer ends with *Knowledge the
-      sub-agent used*, and the source chips under Rufus's answer name
+      sub-agent used*, and the source chips under Trico's answer name
       those files.
 - [ ] Optional: open the sub-agent's session while it runs (Dashboard ›
       Sessions, `…/sub_…`): its steps appear without delay (before today
@@ -119,14 +119,14 @@ are independent.
 
 Set `VAF_MAX_PARALLEL_JOBS=1` in `~/VisualAgentForge/.env`, restart.
 
-- [ ] Start a long chat in *Rufus*, then quickly one in the *Workbench*:
+- [ ] Start a long chat in *Trico*, then quickly one in the *Workbench*:
       the second shows **"Waiting for a free place: 1 agent turn running
       … number 1 in line"**; when the first ends, the notice disappears
       and the second runs.
 - [ ] Dashboard meanwhile: the running tile says "running · 1 queued",
       the waiting chat is listed as *queued*.
 - [ ] Stop a waiting chat: it never starts.
-- [ ] **No deadlock with one place:** Rufus delegates to
+- [ ] **No deadlock with one place:** Trico delegates to
       `vaf_knowledge_analyzer` (a sub-agent runs in its caller's place): the
       delegation works with `VAF_MAX_PARALLEL_JOBS=1`.
 - [ ] A flow with a loop and `concurrency: 3`: the passes run one after
@@ -453,7 +453,7 @@ knowledge tools (`knowledge_file_outline`, `knowledge_fetch_chunks`).
       *Scheduled* only when a trigger is on.
 - [ ] A flow without decision steps and the step editor for the other step
       types work as before (add, move, delete a step).
-- [ ] Knowledge search in the Knowledge view and Rufus's `knowledge_search`
+- [ ] Knowledge search in the Knowledge view and Trico's `knowledge_search`
       answer as fast as before (the substring table is larger).
 
 ## 10. Knowledge search (2026-10-02; mostly tested by you already)
@@ -747,10 +747,10 @@ every file recording how it was cut.
       fusion (2026-10-03): rerank 53/68 on place 1 (48 with the old
       fusion), 66/68 in the top 5, MRR 0.87.
 - [ ] `VAF_KNOWLEDGE_RERANK=model` and a restart: the Knowledge view's
-      search starts on *Rerank: model*; ask Rufus something from the
+      search starts on *Rerank: model*; ask Trico something from the
       Raumfahrt articles: the tool result shows "Rerank: n/10" per hit;
       how many seconds more per search? With a reranking model that is not
-      pulled (`VAF_RERANK_MODEL=nope`): Rufus still gets hits, the log
+      pulled (`VAF_RERANK_MODEL=nope`): Trico still gets hits, the log
       warns.
 - [ ] A reranker: `ollama pull B-A-M-N/Qwen3-Reranker-4B` and
       `B-A-M-N/qwen3-reranker-0.6b-fp16` (user-provided on ollama.com), set
@@ -774,7 +774,7 @@ every file recording how it was cut.
 - [ ] Knowledge view, *Rerank: reranker*: the hits show "rerank n/10";
       without `VAF_RERANKER_MODEL` the error names the setting.
 - [ ] A Markdown note of your own with a link: the chunk shows
-      the link text; Rufus still finds the note, and reads the file when
+      the link text; Trico still finds the note, and reads the file when
       he needs the URL.
 
 ## 15. App settings example (2026-10-04; not tested yet)
@@ -816,13 +816,13 @@ Model in the telemetry (2026-10-05; not tested yet):
 - [ ] `~/VisualAgentForge/log/vaf.log`: *Job … started: agent
       vaf_default (model, num_ctx …)*.
 
-Rufus and the knowledge base (2026-10-05; not tested yet):
+Trico and the knowledge base (2026-10-05; not tested yet):
 
 - [ ] "What does my lease say about the notice period?" → one
       `knowledge_search`, answer with the file named.
-- [x] (2026-10-05: Rufus does what he should.) "Compare the two offers in my knowledge base" → he loads
+- [x] (2026-10-05: Trico does what he should.) "Compare the two offers in my knowledge base" → he loads
       `delegate_knowledge` and hands it to vaf_knowledge_analyzer; the answer
-      names the sources. The inspector's estimate for Rufus is lower
+      names the sources. The inspector's estimate for Trico is lower
       than before (three tools less).
 
 One context size (2026-10-05; not tested yet):
@@ -835,14 +835,14 @@ One context size (2026-10-05; not tested yet):
 - [ ] `VAF_KNOWLEDGE_RERANK=model`: a search right after a chat answer
       does not reload the chat model.
 
-Rufus's view (2026-10-05; not tested yet):
+Trico's view (2026-10-05; not tested yet):
 
-- [ ] Rufus: chat and inspector side by side like the Workbench; a PDF he
+- [ ] Trico: chat and inspector side by side like the Workbench; a PDF he
       names opens in the inspector without scrolling sideways.
 
 Document chips (2026-10-05; not tested yet):
 
-- [ ] Ask Rufus to start a flow: no chip `invoice-2026-018.pdf` under
+- [ ] Ask Trico to start a flow: no chip `invoice-2026-018.pdf` under
       his answer; when the run's documents come back in a later turn,
       their chips open the real files.
 
@@ -1186,7 +1186,7 @@ review names sentences that still have another grade than the target
 
 ## 28. Mail: IDs through delegation (2026-10-26; not tested yet)
 
-- [ ] Rufus: "Was kam heute rein?", then "Lösch die Newsletter davon": the
+- [ ] Trico: "Was kam heute rein?", then "Lösch die Newsletter davon": the
       second `run_sub_agent` task names IDs and folder (sub-session in the
       Workbench); `email_manager` calls `imap_delete_email` with those IDs
       without a new search; the approval shows the right mails.
@@ -1197,10 +1197,10 @@ review names sentences that still have another grade than the target
 
 ## 29. Example packs (2026-10-26; not tested yet)
 
-- [ ] New project with no box ticked: agents for chat and Rufus only, no
-      flows; Rufus answers; delegating mail says the agent is missing.
+- [ ] New project with no box ticked: agents for chat and Trico only, no
+      flows; Trico answers; delegating mail says the agent is missing.
 - [ ] New project with *Mail* and *Arbeitszeugnis*: their flows pass the
-      check in the Flows view; Rufus hands mail to `email_manager`.
+      check in the Flows view; Trico hands mail to `email_manager`.
 - [ ] `vaf examples add dokumente` in that project: the invoice flow runs.
 - [ ] Change a pack file (e.g. `agents/lektor.md`), then `vaf examples
       update`: the changed file is listed as kept, the others unchanged.
@@ -1232,7 +1232,7 @@ review names sentences that still have another grade than the target
       `inbox/` and the work folder are empty; the folder was created.
 - [ ] The same file name again → `ablage/test/<name> (2).pdf`, the first
       one unchanged; with `on_conflict: skip` it stays in the work folder.
-- [ ] Ask Rufus (with both tools) to file a document of the knowledge
+- [ ] Ask Trico (with both tools) to file a document of the knowledge
       folder into `ablage/` → it lists the folders first; ask for
       `agents/` or `.forge` as target → refused.
 - [ ] Windows: a target with backslashes (`ablage\rechnungen`) works.
@@ -1447,7 +1447,7 @@ review names sentences that still have another grade than the target
 
 ## 38. Sidebar with a focus (2026-10-30; not tested yet)
 
-- [ ] Rufus, Knowledge, Flows on top (Rufus only when the project has
+- [ ] Trico, Knowledge, Flows on top (Trico only when the project has
       him), a line, then *The Forge* with Workbench, Agents, Tasks, Skills;
       the tooltip of *The Forge* says what it is for. Does a newcomer find
       the way in?
@@ -1455,13 +1455,13 @@ review names sentences that still have another grade than the target
       with one the result; another flow: its file; a task taken over from
       the builder stays until you close it. Workbench afterwards: the file
       of `vaf_default`. *New flow*: the builder opens beside it.
-- [ ] Rufus's panel: abilities and project lines on a new project; a
+- [ ] Trico's panel: abilities and project lines on a new project; a
       click on an ability puts its question into the field. Real Ollama:
       ask a question Knowledge answers: its source shows beside the chat by
       itself; ask for an invoice (pack dokumente): the PDF shows there; a
       file you opened yourself stays. "I want to automate X": does he point
       to *Build a flow*?
-- [ ] A new VAF home (first start): Rufus opens; a project without him
+- [ ] A new VAF home (first start): Trico opens; a project without him
       opens the Workbench; later the view used last.
 
 ## 39. Step telemetry in flows; rows as a count (2026-10-31; not tested yet)
@@ -1555,20 +1555,20 @@ task `vaf_review_flow` and the new version of *Build a flow*).
 - [ ] A flow that sends or moves mail: nothing is sent or moved in the
       trial (the tool call log shows only reading tools).
 
-## 42. Rufus takes sources into Knowledge (2026-10-31; not tested yet)
+## 42. Trico takes sources into Knowledge (2026-10-31; not tested yet)
 
 - [ ] "Nimm diese Seite in Knowledge auf: <a Wikipedia URL>": an approval
       card for `knowledge_add`; after it the file in `knowledge/web/` with
       headings and infobox, *Knowledge* shows it indexed a minute later,
-      and Rufus finds a fact from it with `knowledge_search`.
+      and Trico finds a fact from it with `knowledge_search`.
 - [ ] A PDF link (`…/paper.pdf`) and "in den Ordner papers": the PDF in
       `knowledge/papers/` (folder created), indexed.
 - [ ] A PDF attached in the chat, "behalte das in Knowledge": the same
       file in `knowledge/`; the same name again replaces it (he says so).
-- [ ] Rejecting the card: nothing saved, Rufus does not retry.
+- [ ] Rejecting the card: nothing saved, Trico does not retry.
 - [ ] The welcome panel lists "Takes web pages and files into Knowledge".
 
-## 43. Rufus says only what he did (2026-11-01; not tested yet)
+## 43. Trico says only what he did (2026-11-01; not tested yet)
 
 - [ ] "Suche mir frei verfügbare Volltext-Artikel zu <Thema>": every link
       comes from a `websearch` hit (compare with the tool steps), links he
@@ -1951,7 +1951,7 @@ the four papers indexed in a knowledge folder.
 
 ## 51. Help pages by section (2026-11-01; not tested yet)
 
-- [x] Rufus on gemma4:12b (2026-11-02): "Was kannst Du mir zu Build a flow
+- [x] Trico on gemma4:12b (2026-11-02): "Was kannst Du mir zu Build a flow
       sagen?" `load_skill_profile`, the outline of `concepts/flows.md`,
       then `section: Build a flow`: as meant, 45 s (96 s). The answer is
       right now (built-in flow, building blocks, check, two corrections,
@@ -1972,10 +1972,10 @@ the four papers indexed in a knowledge folder.
 
 ## 52. Context bar in the chat: the fullest call (2026-11-02; not tested yet)
 
-- [ ] Rufus, a new conversation: "Wie lautet das heutige Datum?" The bar
+- [ ] Trico, a new conversation: "Wie lautet das heutige Datum?" The bar
       shows about half of the 29 % before; the line "The fullest of 2 model
       calls" under it; the prefill tokens as before (both calls).
-- [ ] Rufus on *Build a flow* again (four calls): the bar near the size of
+- [ ] Trico on *Build a flow* again (four calls): the bar near the size of
       the last call (prompt about 5,000 tokens plus profile, outline and
       section), not 82 %.
 - [ ] A turn without a tool: one call, no such line, the same value as
@@ -2325,13 +2325,21 @@ question as in section 50.
       *Custom*; *Large* writes `VAF_DEFAULT_MODEL=gemma4:26b` and
       `VAF_BUILDER_MODEL=qwen3.8:27b` and offers to pull both.
 - [ ] *Build a flow* afterwards: the draft step's run record names
-      qwen3.8:27b, a chat with Rufus gemma4:26b.
+      qwen3.8:27b, a chat with Trico gemma4:26b.
 - [ ] The inspector of `vaf_builder` shows `default-builder` and what it
       resolves to; a project copy with another model still wins.
 - [ ] *Standard* (Enter): no `VAF_BUILDER_MODEL` in `.env`, the banner
       lists one model for chat, builder and vision.
 - [ ] On the RTX 5060 (8 GB): *Small* runs; *Standard*'s gemma4:12b with
       32k context: `ollama ps` shows how much went to the CPU.
+
+## 65. Rufus is now Trico (2026-11-05)
+
+- [ ] The sidebar's entry, the welcome panel and the inspector say Trico;
+      his session is `trico`; he introduces himself as Trico.
+- [ ] A project with a copy `agents/rufus.md`: it stays as an agent of the
+      project, Trico is there beside it (built in).
+- [ ] A new screenshot `docs/img/trico.png` (the file is still Rufus's).
 
 ## Worth writing down while testing
 

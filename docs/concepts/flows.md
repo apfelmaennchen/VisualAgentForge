@@ -169,7 +169,7 @@ builder makes a new flow and never puts its result into that file.
 
 *Build a flow* and its tasks (`vaf_draft_flow`, `vaf_correct_flow`,
 `vaf_review_flow`) are **built in**, like the agents `vaf_builder` and
-Rufus: every project has them, they improve with every update of VAF, and
+Trico: every project has them, they improve with every update of VAF, and
 the Flows view and the task inspector mark them *built-in*. They are
 files you can read like any other (the flow in the editor, the tasks in
 the task inspector). Saving one, e.g. with a question of your own in the
@@ -569,7 +569,7 @@ flows, unmapped required inputs and inputs the sub-flow does not declare.
 
 ### Started from the chat
 
-An agent with the tools `start_flow` and `get_flow_run` (Rufus, with the
+An agent with the tools `start_flow` and `get_flow_run` (Trico, with the
 skill `run_flows`) starts a flow for you after your approval, e.g. "write
 an invoice to Müller, 6 hours consulting at 95 €". The run appears under
 Flows like any other, with its own session; when it stops, the agent's
@@ -952,7 +952,7 @@ register.
   ends; `status:` which ends count: `completed` (default), `failed`,
   `cancelled`, `any`, or a list. `after: "*"` means any other flow.
 - **An error flow** is `after: "*"` with `status: failed`: it gets every
-  failure of the project, e.g. to mail the error or note it for Rufus.
+  failure of the project, e.g. to mail the error or note it for Trico.
 - The inputs are templates on the run that ended: `run.flow_id`,
   `run.status`, `run.output` (its result), `run.error`, `run.results` (every
   step's result), `run.inputs`, `run.session_id`, `run.execution_id`.

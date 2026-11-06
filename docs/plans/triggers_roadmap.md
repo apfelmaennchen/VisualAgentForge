@@ -42,7 +42,7 @@ of local agents whose every step is a visible, versioned file and a session.
 | Manual: *Run* in the Flows view, the start form | ✅ |
 | VAF API: `POST /api/v1/flows/{flow_id}/run` (the UI uses it) | ✅ |
 | Terminal / cron / systemd timer: `vaf flow run` with locks and exit codes | ✅ ([CLI](../reference/cli.md)) |
-| LLM tool call: Rufus's `start_flow` (with approval), `get_flow_run`, a session notice when the run ends | ✅ |
+| LLM tool call: Trico's `start_flow` (with approval), `get_flow_run`, a session notice when the run ends | ✅ |
 | Sub-flow: a `flow` step starts another flow | ✅ |
 
 `start_flow` is already the universal trigger: anything an agent can notice
@@ -62,7 +62,7 @@ is missing is everything that happens **while nobody chats**.
 | `webhook` | the request body, mapped | One URL per flow and trigger, with a token; a mapping from the body to inputs; also for bookmarklets and "share to VAF" | 5 |
 | `flow` | the other run's status and result | A flow finished or failed → start this one (chaining); an **error flow** per project for failed runs | 6 |
 | `knowledge` | the file's path | A document was indexed (summarize it, classify it) | 6 |
-| Chat command `/flow name` | form values | Start from the chat input without asking Rufus; moved to the main [roadmap](roadmap.md) as D5 *Chat commands* (not a trigger, and more commands will come) | – |
+| Chat command `/flow name` | form values | Start from the chat input without asking Trico; moved to the main [roadmap](roadmap.md) as D5 *Chat commands* (not a trigger, and more commands will come) | – |
 | `mqtt` | topic and payload | Home automation, sensors; the event bus of choice when a real one is needed | later |
 | `calendar` | the event | ICS / CalDAV: before a meeting, prepare a brief | later |
 | `idle` / night | – | Heavy runs when the machine is idle or at night (the GPU belongs to the user during the day) | later |

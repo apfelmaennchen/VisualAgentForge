@@ -88,7 +88,7 @@ class ChatUI:
         starts from the same point; `run_task(fresh=True)` does the same
         for one task run. `show_beside`: an answer that has just come in
         shows its first document (or source) in the inspector by itself,
-        unless the user opened something there (Rufus's view)."""
+        unless the user opened something there (Trico's view)."""
         self.api_client: BackendApiClient = api_client
         self.job_store: SessionJobStore = job_store
         self.app = app_instance
@@ -396,7 +396,7 @@ class ChatUI:
         if self.session_select and self.session_select._is_safe_to_interact():
             self._known_sessions = list(sessions)
             # Sessions are listed once they have a turn: a new or not yet used
-            # one (e.g. Rufus's before the first message) stays open, empty,
+            # one (e.g. Trico's before the first message) stays open, empty,
             # instead of jumping to another session
             if self.session_id not in sessions:
                 sessions = [*sessions, self.session_id]
@@ -845,7 +845,7 @@ class ChatUI:
 
     async def _open_agent_session(self) -> None:
         """An agent with its own conversation (`session:` in its file, e.g.
-        Rufus) opens it when picked; created on first use. Views that choose
+        Trico) opens it when picked; created on first use. Views that choose
         their session themselves (`fixed`) keep theirs."""
         if self.fixed:
             return
@@ -903,7 +903,7 @@ class ChatUI:
                         value=self.session_id,
                         label="Session Context",
                         with_input=True,
-                        # A typed name opens that session, or starts it (e.g. "rufus")
+                        # A typed name opens that session, or starts it (e.g. "trico")
                         new_value_mode="add-unique",
                         on_change=lambda e: self._on_session_selected(e.value),
                     )

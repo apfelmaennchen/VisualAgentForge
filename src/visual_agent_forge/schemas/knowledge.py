@@ -144,7 +144,7 @@ class AddWorkFileRequest(BaseModel):
     """A file of the work folder (e.g. one attached in the chat) copied
     into knowledge/ and indexed in the background."""
 
-    path: str = Field(..., description="Relative to the work folder, e.g. 'rufus/offer.pdf'")
+    path: str = Field(..., description="Relative to the work folder, e.g. 'trico/offer.pdf'")
     folder: str = Field(default="", description="Folder of knowledge/ to put it in, '' for the top")
 
 

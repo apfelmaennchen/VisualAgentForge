@@ -12,7 +12,7 @@ from visual_agent_forge.config import settings
 
 TEMPLATE = Path(settings.TEMPLATES_DIR)
 SKILLS_DIR = TEMPLATE / "skills"
-# The template's agents and the built-in ones (Rufus, vaf_builder)
+# The template's agents and the built-in ones (Trico, vaf_builder)
 AGENTS = sorted((TEMPLATE / "agents").rglob("*.md")) + sorted(agent_loader.BUILTIN_AGENTS_DIR.glob("*.md"))
 
 

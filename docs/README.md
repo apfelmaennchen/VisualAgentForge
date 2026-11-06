@@ -34,6 +34,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-05
+- Rufus is now **Trico**: Amazon's shopping assistant is called Rufus. The
+  built-in agent `trico` (his own session `trico`) brings three together,
+  the model's judgment, the tools' work and your decision. A project copy
+  `agents/rufus.md` stays an agent of the project, now beside Trico.
+
 ### 2026-11-03
 - First start: choose a size (*Small*, *Standard*, *Large*) or each model
   yourself. *Large* takes `gemma4:26b` for the agents and `qwen3.8:27b`
@@ -167,7 +173,7 @@ Newest first. Details are in the pages above and in the git log.
 - Chat telemetry: the context bar shows the fullest model call of the
   turn, as the flow steps do. It added up all calls, and every tool round
   sends the whole conversation again: "what is today's date?" showed 29 %
-  where the context held about 15 %, Rufus on *Build a flow* (four calls)
+  where the context held about 15 %, Trico on *Build a flow* (four calls)
   82 %. A line says how many calls the turn made.
 - README: n8n and Dify in the comparison, and an example of what sets VAF
   apart: a dossier from local documents (chat with documents, NotebookLM
@@ -177,7 +183,7 @@ Newest first. Details are in the pages above and in the git log.
 ### 2026-11-01
 - `load_skill_resource` reads long Markdown files by section: over about
   4,000 tokens it gives the outline (headings with their size), `section`
-  loads one. Rufus asked "what is Build a flow?" loaded the whole page on
+  loads one. Trico asked "what is Build a flow?" loaded the whole page on
   flows (16,000 tokens) for an answer from 600 of them (52 s of prefill
   on gemma4:12b; the 106 % the chat showed was a sum, see 2026-11-02). The docs have
   headings where they lacked them (*Writing flows with the assistant* with
@@ -231,7 +237,7 @@ Newest first. Details are in the pages above and in the git log.
   are not filled with values). `websearch` without hits gives an empty
   list instead of an error (the search library raised).
 - *Build a flow* and its tasks are **built in**, like `vaf_builder` and
-  Rufus: every project has them and they improve with every update, no
+  Trico: every project has them and they improve with every update, no
   `vaf examples update` needed. Saving one makes a project copy (marked in
   the Flows view and the task inspector); deleting the copy resets it.
   Older projects' copies count as project copies: reset them.
@@ -248,7 +254,7 @@ Newest first. Details are in the pages above and in the git log.
   inside (the inner block's fence no longer ends the flow, which lost its
   scripts), and the check reports a `python` script step whose function
   no block and no `scripts/<name>.py` defines.
-- Rufus says only what he did (a search, a checked link, a remembered
+- Trico says only what he did (a search, a checked link, a remembered
   fact is a tool call in the same turn), gives links only from tool
   results, answers first without praise or sprint plans, and knows why
   flows, not delegation, make data fit a local model (`list_flows` before
@@ -257,7 +263,7 @@ Newest first. Details are in the pages above and in the git log.
 ### 2026-10-31
 - New tool `knowledge_add`: a web page, a file behind a URL (PDF, EPUB,
   …) or a work file into `knowledge/`, indexed in the background, after
-  approval. Rufus has it ("take this page into Knowledge"), his welcome
+  approval. Trico has it ("take this page into Knowledge"), his welcome
   panel lists it.
 - *Build a flow*: a new task or agent named like one the project has is an
   error (Take over all would keep the old one); the skill `flow_authoring`
@@ -322,15 +328,15 @@ Newest first. Details are in the pages above and in the git log.
   both of which would have failed the run).
 - The project **README** puts flows first: a flow that builds flows,
   blocks, run records; new screenshots of *Build a flow* beside the block
-  editor and of Rufus's panel.
-- **Sidebar** with a focus: first what you work with, Rufus, Knowledge and
+  editor and of Trico's panel.
+- **Sidebar** with a focus: first what you work with, Trico, Knowledge and
   Flows; below a line **The Forge**, the workshop: Workbench, Agents,
-  Tasks, Skills. The first start opens Rufus (the Workbench in a project
+  Tasks, Skills. The first start opens Trico (the Workbench in a project
   without him). See [getting started](getting-started.md#the-sidebar-what-you-work-with-and-the-forge).
-- **Beside Rufus** a panel says what he can do (following his file; a
+- **Beside Trico** a panel says what he can do (following his file; a
   click puts a question into the message field) and where the project
   stands (documents, own flows, what waits); a document he makes or the
-  knowledge file he answers from replaces it by itself. Rufus knows the
+  knowledge file he answers from replaces it by itself. Trico knows the
   panel and points users to *Build a flow* for jobs no flow does yet.
 - Flows: the inspector beside a flow shows that flow (or the shown run's
   result) instead of the file of `vaf_default`; a new, empty flow opens the
@@ -341,7 +347,7 @@ Newest first. Details are in the pages above and in the git log.
   `vaf_slim`, `vaf_max`, `vaf_image_analyzer`, `vaf_session_summarizer`,
   `vaf_knowledge_analyzer` (were `default_agent`, `default_slim`, …). A
   project made before keeps its files; flows and skills there still name
-  the old ids. `rufus` and the agents of the example packs keep their names.
+  the old ids. `trico` and the agents of the example packs keep their names.
 - **The builder corrects its own flows:** `vaf_builder` checks a flow draft
   with the new tool `check_flow_draft` before it answers and fixes the
   errors (at most three rounds; the same problems twice: it stops and names
@@ -472,20 +478,20 @@ Newest first. Details are in the pages above and in the git log.
   whole time span (limit 50 instead of 10), names the span it searched and
   puts what the request asks for (ToDos, what can be deleted) first. Its
   old answer format (date · sender · subject) won over the agent's rule, so
-  Rufus got no IDs for a next step.
+  Trico got no IDs for a next step.
 - New agent `zeugnis_schreiber` for the writing steps of the Arbeitszeugnis
   flows (sentence to a target grade, section revised); the checks stay on
   `zeugnis_pruefer`. Both use the default model; give the writer a larger
   one if a fast model writes poorly.
 - **Example packs:** a new project gets only the core (the agents for chat
-  and Rufus, and the flow *Build a flow*); the examples come as packs you tick in the new-project dialog
+  and Trico, and the flow *Build a flow*); the examples come as packs you tick in the new-project dialog
   or add later with `vaf examples add` (Mail, Arbeitszeugnis, Dokumente,
   Tabellen, Text, Entscheidungen, Ausflug, Code-Review). What a pack needs
   is found from the files. `vaf examples update` brings them up to date and
   keeps files you changed; see [getting started](getting-started.md#first-project)
   and [CLI](reference/cli.md).
-- Mail via Rufus: `email_manager` returns every mail with its ID and
-  folder, `delegate_email` tells Rufus to name mails by ID and folder in a
+- Mail via Trico: `email_manager` returns every mail with its ID and
+  folder, `delegate_email` tells Trico to name mails by ID and folder in a
   next step (delete, move, answer) instead of by subject, and
   `email_manager` acts on given IDs without searching again. Before, a
   delete after a check went by subject and could hit the wrong mail.
@@ -585,7 +591,7 @@ Newest first. Details are in the pages above and in the git log.
 - `zeugnis_pruefer` no longer sets a temperature (was 0.2), so the model's
   default applies (gemma4: 1.0): with 0.2, gemma4:26b's thinking went in
   circles on the redaction until the context ran over; 0.8 already
-  worked. Rufus and `trip_planner` say `think: true` instead of `"low"`,
+  worked. Trico and `trip_planner` say `think: true` instead of `"low"`,
   which gemma4 does not know (it knows only on/off).
 - Review steps: a form field of type `buttons` shows each option as a
   button that sends the form (no separate *Submit*); see
@@ -667,19 +673,19 @@ Newest first. Details are in the pages above and in the git log.
   seconds, generated tokens), to see where Ollama's cache served a call;
   a memory number below what the model's weights take is marked (MTP
   models: Ollama reports the draft head).
-- Rufus keeps one knowledge tool, `knowledge_search`, for a quick fact;
+- Trico keeps one knowledge tool, `knowledge_search`, for a quick fact;
   reading documents, comparing and summarizing go to `vaf_knowledge_analyzer`
   (`delegate_knowledge`). Three tool descriptions less in each of his calls.
 - One context size for all agents: `num_ctx: default` is the new setting
   `VAF_DEFAULT_CONTEXT` (32768); every agent VAF ships and new agent files
   use it, reranking with the chat model too. Ollama reloads a model whose
   `num_ctx` changes, which cost seconds on every hand-over between agents
-  (Rufus 32k → vaf_knowledge_analyzer 64k and back; a rerank at 8k on every
+  (Trico 32k → vaf_knowledge_analyzer 64k and back; a rerank at 8k on every
   search). Your own agents: set `num_ctx: default` to spare the reloads.
-- Rufus's view has the same columns as the others: the chat beside the
+- Trico's view has the same columns as the others: the chat beside the
   inspector, which shows his file. Before, his chat took the full width
   and a document he showed in the inspector pushed the page sideways.
-- Rufus has the built-in skill `vaf_help` (and `load_skill_resource` to
+- Trico has the built-in skill `vaf_help` (and `load_skill_resource` to
   read its pages): questions about VAF itself are answered from the
   installed version's documentation, as the release test plan expects.
 - Chat input: Alt+Enter starts a new line too (like Shift+Enter; Enter
@@ -948,15 +954,15 @@ Newest first. Details are in the pages above and in the git log.
 - Sources in the chat: under an answer that used the knowledge base, a
   chip per file it read; a click shows the file's chunks in the inspector
   with the one read marked. A sub-agent's reading counts too:
-  `run_sub_agent` ends its answer with the knowledge it used, so Rufus's
+  `run_sub_agent` ends its answer with the knowledge it used, so Trico's
   answers show the sources `vaf_knowledge_analyzer` read.
 - Knowledge indexes presentations (.pptx, .odp), spreadsheets (.xlsx,
   .xls, .ods, .csv), web pages (.html, .htm) and e-books (.epub) too,
   Microsoft Office with markitdown, OpenDocument with odfpy: slides with
   their number and speaker notes, every sheet under its name as a table.
-- Rufus starts flows: new tools `list_flows`, `start_flow` (with your
+- Trico starts flows: new tools `list_flows`, `start_flow` (with your
   approval) and `get_flow_run`, and the built-in skill `run_flows`. The run
-  works in the background; when it stops, Rufus's chat gets a note that
+  works in the background; when it stops, Trico's chat gets a note that
   his next turn receives as system information (shown as an info line).
 - A document opened from a flow result's thumbnails: ✕ goes back to the
   result instead of closing the inspector.
@@ -981,19 +987,19 @@ Newest first. Details are in the pages above and in the git log.
   examples, and the sample contact list default to English; German stays
   one choice away (*Language* `de`, `"lang": "de"`).
 - The project README has one quickstart per system (macOS / Linux,
-  Windows), a guided first run (project, Rufus, an invoice, knowledge, a
+  Windows), a guided first run (project, Trico, an invoice, knowledge, a
   flow, your own agent, mail) and tips on models and `.env` secrets;
   architecture and CLI details live in these docs.
-- Built-in agents: `rufus` and `vaf_builder` ship with VAF (like the
+- Built-in agents: `trico` and `vaf_builder` ship with VAF (like the
   built-in skills) and update with it; saving one in the inspector makes
   a project copy, ↺ resets it. Existing projects' own files count as
-  copies: reset them to get the current Rufus. The inspector has no *Own
+  copies: reset them to get the current Trico. The inspector has no *Own
   session* field any more (`session:` stays in the file).
 - No sub-agent without a skill: `run_sub_agent` runs only agents a skill of
   the caller names (`agents:` in the skill's frontmatter; the error lists
   the covered ones), and `agent` is required. New template skills
   `delegate_email`, `delegate_documents`, `delegate_images`,
-  `delegate_history`, `delegate_knowledge`, `delegate_general`; Rufus and
+  `delegate_history`, `delegate_knowledge`, `delegate_general`; Trico and
   `vaf_knowledge_analyzer` use them, `tabular_file_operations` names its
   worker agent. Your own delegating agents need such a skill now.
 - Tools give flows data, models text: in a flow's tool step
@@ -1095,14 +1101,14 @@ Newest first. Details are in the pages above and in the git log.
   unused for N days), open, **archive** (kept whole, out of the session
   selectors) or delete them, one by one or several at once. The session
   selectors list no sub-sessions (`…/sub_…`, `…/items_0`) any more.
-- **Rufus** has his own entry at the top of the sidebar: a calm chat with
+- **Trico** has his own entry at the top of the sidebar: a calm chat with
   only him in his session, no agent or session selectors (in the
   Workbench it was easy to go on in his session with another agent). It
-  shows when the project has the agent `rufus`.
+  shows when the project has the agent `trico`.
 - Test runs start from a defined point: in the *Agents* view every message
   clears the agent's test session first, in the *Tasks* view every run
   (follow-up questions continue it). Attached files stay.
-- Rufus's prompt reworked: one fact per memory key with clear names
+- Trico's prompt reworked: one fact per memory key with clear names
   (`family_son_bruno_age`), all of them stored in the turn they come up
   and read in one call at the start; heavy work (inbox, documents,
   research, long history) goes to a named sub-agent (`vaf_default`,
@@ -1113,10 +1119,10 @@ Newest first. Details are in the pages above and in the git log.
 - `memory_retrieve_fact` reads several keys in one call (a list, up to
   20): an agent picks what matters from `memory_list_keys` and reads it at
   once, whether the facts are stored in one key or in many small ones.
-  Rufus reads his memory this way at the start of a conversation.
+  Trico reads his memory this way at the start of a conversation.
 - The Workbench remembers the agent too, not only the session: back from
-  the dashboard or the logs, Rufus is still Rufus. A session without
-  messages yet (Rufus's before the first one, a new one) no longer jumps
+  the dashboard or the logs, Trico is still Trico. A session without
+  messages yet (Trico's before the first one, a new one) no longer jumps
   to another session when you come back.
 - New example flow *Weekend trip planner* (`weekend_trip`) with its agent
   `trip_planner` and the tasks `check_destination` and `day_plan`: route and
@@ -1160,23 +1166,23 @@ Newest first. Details are in the pages above and in the git log.
 - Windows: the check whether a job's process still runs no longer uses
   `os.kill(pid, 0)`, which sends Ctrl+C there; the example flow gets its
   date from Python (`date` is no program on Windows).
-- Rufus thinks a little (`think: "low"`) and has a personality (warm,
+- Trico thinks a little (`think: "low"`) and has a personality (warm,
   curious, a light touch of humour). He is livelier on `gemma4:26b`: pull
   it and set it as his model; he starts on the default model.
 - Workbench: type a name into *Session Context* to open that session or
-  start a new one (e.g. `rufus`); session ids were only generated before.
-- Rufus answers without thinking (`think: false`) and with a shorter,
+  start a new one (e.g. `trico`); session ids were only generated before.
+- Trico answers without thinking (`think: false`) and with a shorter,
   decisive prompt: telling him your name and asking for the weather made
   the model plan its two tool calls in circles.
-- An agent can have its own conversation: `session: rufus` in its file (or
+- An agent can have its own conversation: `session: trico` in its file (or
   *Own session* in the inspector) makes the Workbench open that session
-  when the agent is picked. Rufus has one.
+  when the agent is picked. Trico has one.
 - Memory is kept for the project: a fact an agent stores (the user's name,
   a preference) is known in every later conversation, shared or private
   to the agent, and survives deleting a session. New tool
-  `memory_delete_fact`. Rufus now gets to know the user (name, work,
+  `memory_delete_fact`. Trico now gets to know the user (name, work,
   interests, preferred answers) and remembers it.
-- New example agents: `rufus`, a conversation partner who searches the
+- New example agents: `trico`, a conversation partner who searches the
   session history, reads turns in full and keeps facts in memory, and
   `vaf_session_summarizer`, which he calls for summaries of longer stretches.
   The session history tools of a sub-agent read its caller's conversation.

@@ -88,32 +88,32 @@ def test_agent_skill_limits_apply_to_builtin_skills(skills_dir):
         skill_loader.load_skill_profile("vaf_help", skills_dir, allowed=["reporting"])
 
 
-def test_rufus_answers_questions_about_vaf_from_the_docs():
+def test_trico_answers_questions_about_vaf_from_the_docs():
     """He is where users ask "how do I …" first (release test plan E)."""
     from visual_agent_forge.backend.core import agent_loader
 
-    rufus = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "rufus.md")
-    assert "vaf_help" in rufus.skills
-    assert {"load_skill_profile", "load_skill_resource"} <= set(rufus.tools)
+    trico = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "trico.md")
+    assert "vaf_help" in trico.skills
+    assert {"load_skill_profile", "load_skill_resource"} <= set(trico.tools)
 
 
 
-def test_rufus_searches_the_knowledge_base_but_delegates_reading():
+def test_trico_searches_the_knowledge_base_but_delegates_reading():
     """One search for a quick fact; reading documents goes to vaf_knowledge_analyzer
-    (its tools' descriptions stay out of every Rufus call)."""
+    (its tools' descriptions stay out of every Trico call)."""
     from visual_agent_forge.backend.core import agent_loader
 
-    rufus = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "rufus.md")
-    knowledge = {t for t in rufus.tools if t.startswith("knowledge_")}
+    trico = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "trico.md")
+    knowledge = {t for t in trico.tools if t.startswith("knowledge_")}
     # knowledge_add files a source (after approval), it reads nothing
-    assert knowledge == {"knowledge_search", "knowledge_add"} and "delegate_knowledge" in rufus.skills
-    assert "run_sub_agent" in rufus.tools
+    assert knowledge == {"knowledge_search", "knowledge_add"} and "delegate_knowledge" in trico.skills
+    assert "run_sub_agent" in trico.tools
 
 
 def test_every_section_fits_one_read():
     """A local model reads a long page by its outline, then one section: a
     section whose own text (before its first sub-heading) is longer than
-    one read cannot be read at all. Rufus loaded the whole page on flows
+    one read cannot be read at all. Trico loaded the whole page on flows
     (16,000 tokens) to answer from 600 of them."""
     too_long = []
     for page in sorted(DOCS.rglob("*.md")):

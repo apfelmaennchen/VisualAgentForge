@@ -134,9 +134,9 @@ def test_queued_jobs_of_the_project_are_listed(tmp_path):
 
     project = make_project(tmp_path)
     queued = [
-        QueuedJob("j-wait", "chat-1", "rufus", str(project.db_path), since=NOW),
-        QueuedJob("j-sub", "chat-1/items_0", "rufus", str(project.db_path), since=NOW),  # part of a run
-        QueuedJob("j-other", "chat-9", "rufus", str(tmp_path / "other.db"), since=NOW),
+        QueuedJob("j-wait", "chat-1", "trico", str(project.db_path), since=NOW),
+        QueuedJob("j-sub", "chat-1/items_0", "trico", str(project.db_path), since=NOW),  # part of a run
+        QueuedJob("j-other", "chat-9", "trico", str(tmp_path / "other.db"), since=NOW),
     ]
     dash = build_dashboard(project.db_path, [], days=7, now=NOW, queued=queued)
     assert [(a.id, a.status) for a in dash.activity] == [("j-wait", "queued")]

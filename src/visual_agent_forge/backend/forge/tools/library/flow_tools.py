@@ -1,7 +1,7 @@
 """
 Visual Agent Forge - Flow Tools
 ===============================
-Lets an agent (e.g. Rufus) hand a job to a flow of the project: see which
+Lets an agent (e.g. Trico) hand a job to a flow of the project: see which
 flows there are and what they need (list_flows), start one (start_flow,
 with the user's approval) and read a run's state (get_flow_run); and
 checks a flow draft (check_flow_draft): an agent before it answers, or the

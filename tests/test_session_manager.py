@@ -18,13 +18,13 @@ def project(tmp_path):
     project = make_project(tmp_path)
     project.ensure_directories()
     with get_session_by_path(project.db_path) as db:
-        for session, prompt in (("rufus", "Hi, I am Stefan"), ("rufus", "Weather?"), ("rufus/sub_0123abcd", "Summarize"),
+        for session, prompt in (("trico", "Hi, I am Stefan"), ("trico", "Weather?"), ("trico/sub_0123abcd", "Summarize"),
                                 ("flow-review-1a2b3c4d", "Research heat pumps"), ("agent-vaf_default", "test")):
             save_turn_history(db, session, 1, prompt, [{"type": "content", "content": "ok"}])
-        db.add(AgentJob(id="job-1", session_id="rufus/sub_0123abcd", agent_id="x", status="started"))
+        db.add(AgentJob(id="job-1", session_id="trico/sub_0123abcd", agent_id="x", status="started"))
         db.commit()
-    (project.workbench_dir / "rufus").mkdir(parents=True)
-    (project.workbench_dir / "rufus" / "notes.txt").write_text("12345")
+    (project.workbench_dir / "trico").mkdir(parents=True)
+    (project.workbench_dir / "trico" / "notes.txt").write_text("12345")
     (project.workbench_dir / "only-files").mkdir()
     (project.workbench_dir / "only-files" / "a.pdf").write_bytes(b"x" * 10)
     return project
@@ -39,13 +39,13 @@ def client(project):
 
 def test_overview(project):
     sessions = {s["session_id"]: s for s in client(project).get("/sessions/overview").json()["sessions"]}
-    assert set(sessions) == {"rufus", "flow-review-1a2b3c4d", "agent-vaf_default", "only-files"}
-    rufus = sessions["rufus"]
-    assert (rufus["kind"], rufus["turns"], rufus["sub_sessions"], rufus["files"], rufus["bytes"]) == ("chat", 3, 1, 1, 5)
-    assert rufus["first_prompt"] == "Hi, I am Stefan" and rufus["running"]  # a sub-agent runs in it
+    assert set(sessions) == {"trico", "flow-review-1a2b3c4d", "agent-vaf_default", "only-files"}
+    trico = sessions["trico"]
+    assert (trico["kind"], trico["turns"], trico["sub_sessions"], trico["files"], trico["bytes"]) == ("chat", 3, 1, 1, 5)
+    assert trico["first_prompt"] == "Hi, I am Stefan" and trico["running"]  # a sub-agent runs in it
     # Listed under its session for audit: which agent, what it was asked
-    assert [(s["session_id"], s["agent_id"], s["turns"], s["first_prompt"]) for s in rufus["subs"]] == [
-        ("rufus/sub_0123abcd", "x", 1, "Summarize")]
+    assert [(s["session_id"], s["agent_id"], s["turns"], s["first_prompt"]) for s in trico["subs"]] == [
+        ("trico/sub_0123abcd", "x", 1, "Summarize")]
     assert sessions["flow-review-1a2b3c4d"]["subs"] == []
     assert sessions["flow-review-1a2b3c4d"]["kind"] == "flow" and sessions["agent-vaf_default"]["kind"] == "test"
     assert sessions["only-files"]["turns"] == 0 and sessions["only-files"]["last_at"]  # files only: still listed
@@ -53,13 +53,13 @@ def test_overview(project):
 
 def test_archived_sessions_leave_the_selectors_and_come_back(project):
     api = client(project)
-    assert api.get("/sessions").json()["sessions"] == ["agent-vaf_default", "flow-review-1a2b3c4d", "rufus"]
-    assert api.put("/sessions/rufus/archive").status_code == 204
-    assert "rufus" not in api.get("/sessions").json()["sessions"]  # sub-sessions were never listed
+    assert api.get("/sessions").json()["sessions"] == ["agent-vaf_default", "flow-review-1a2b3c4d", "trico"]
+    assert api.put("/sessions/trico/archive").status_code == 204
+    assert "trico" not in api.get("/sessions").json()["sessions"]  # sub-sessions were never listed
     overview = {s["session_id"]: s for s in api.get("/sessions/overview").json()["sessions"]}
-    assert overview["rufus"]["archived"] and overview["rufus"]["turns"] == 3  # kept whole
-    assert api.delete("/sessions/rufus/archive").status_code == 204
-    assert "rufus" in api.get("/sessions").json()["sessions"]
+    assert overview["trico"]["archived"] and overview["trico"]["turns"] == 3  # kept whole
+    assert api.delete("/sessions/trico/archive").status_code == 204
+    assert "trico" in api.get("/sessions").json()["sessions"]
 
 
 def test_deleting_an_archived_session_removes_it_everywhere(project):
@@ -91,4 +91,4 @@ def test_a_search_for_a_sub_agent_finds_the_sessions_that_used_it(project):
 
     sessions = [SessionSummary.model_validate(s) for s in client(project).get("/sessions/overview").json()["sessions"]]
     found = [s.session_id for s in sessions if matches(s, "summarize", "all", 0, False)]
-    assert found == ["rufus"]
+    assert found == ["trico"]
