@@ -131,3 +131,16 @@ def test_the_long_meeting_is_test_material_with_its_traps():
     assert "minutes_long" not in build_bench.TASKS and len(text.split()) > 3_500
     assert "realistisch ist der 27. November" in text and "macht den Backup-Test bis zum 20. November" in text
     assert "übernimmst du die Schätzung für den Webshop von Grün" in text and "Ich würde das gern übernehmen" in text
+
+
+def test_the_series_continues_the_long_meeting():
+    """Two weekly meetings after the long one: last week's tasks done,
+    moved, dropped, taken on."""
+    from pathlib import Path
+
+    data = Path(build_bench.__file__).parent / "bench_data"
+    second = (data / "serie_2.txt").read_text(encoding="utf-8")
+    third = (data / "serie_3.txt").read_text(encoding="utf-8")
+    assert "Realistisch ist jetzt der 4. Dezember" in second and "Den Post machen wir also nicht" in second
+    assert "Dann übernimmst du die Datenschutzerklärung, Emil" in second
+    assert "Das übernehme ich, das gehört ja zum Stand" in third and "Das streiche ich" in third

@@ -2400,6 +2400,14 @@ challenge was missing.
       "not saved yet: check it, then Save; a run starts the saved file".
 - [ ] A flow with YAML errors: *Save* refuses, the editor stays open.
 
+## 71. A series of three meetings (2026-11-06; not run yet)
+
+- [ ] A minutes flow that keeps a list over weeks (last week's list and
+      the new transcript in, changes applied by a script): meeting 1 the
+      long one, then `serie_2.txt`, `serie_3.txt`; the state after each
+      against the lists on the model benchmarks page (done, moved,
+      dropped, open ones taken on, new ones).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

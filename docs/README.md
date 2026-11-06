@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
+- Two weekly meetings follow the long one (`bench_data/serie_2.txt`,
+  `serie_3.txt`): tasks done, moved, dropped, taken on; the state after
+  each is on the model benchmarks page, for a flow that keeps a task list
+  over weeks.
 - Flows: leaving the editor with unsaved changes offers *Save* (before:
   only *Discard* or *Keep editing*), and *Take over all* says that a run
   starts the saved file. A flow taken over from the builder and run

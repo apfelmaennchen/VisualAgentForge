@@ -431,6 +431,56 @@ nothing wrong, no duplicate, every trap right; missing the maintenance
 offer, the stand's cost, the move date and the social media post. As
 clean as the chat, two fewer (one run each; we saw runs differ more).
 
+**A series of three meetings**: the long meeting is the first; two
+weekly *Jour fixe* meetings follow (`serie_2.txt`, about 1,000 words,
+and `serie_3.txt`, about 900, in `bench_data/`). They go through last
+week's list: tasks done, dates moved, a task dropped, open tasks someone
+takes on, new ones. A flow that keeps a list over weeks gets last week's
+list and the new transcript; the state it should reach:
+
+After meeting 2 (open tasks):
+
+- Anna: fix the kick-off with Krume (by Wednesday; new), hold the first
+  meeting with Grün (Tuesday; was "fix the date"), the maintenance offer
+  (by the end of November; not mentioned, still open), reference list
+  (by the fair), flyer texts (after the offer);
+- Ben: backup test (**4 December**, moved again), propose the move date,
+  the update for Studio Licht (by Monday; five of six sites done), read
+  Emil's privacy policy draft, a reminder for the till system's key
+  (new);
+- David: flyer draft, blog article (by mid-December);
+- Clara: budget (**22 November**, moved), mail to the three customers
+  (after the move date), the contract for Grün to the lawyer;
+- Emil: old tickets (by the end of the month), the Christmas party
+  (reserve the restaurant by Friday), the privacy policy draft (by the
+  end of next week; **was open**);
+- open: catering at the stand, accessibility.
+- Done: the offer to Krume, the till access, the interface, the
+  estimate, staging, five of six updates, write access, the estimate for
+  Grün and its reading, the stand (booked, provisionally) and its cost,
+  holidays. **Dropped**: the social media post (Mrs Krume declined). No
+  task: a screen at the stand (an idea, waits for the budget).
+
+After meeting 3 (open tasks):
+
+- Anna: offer to Grün (by 5 December; new), flyer texts (**by 4
+  December**), reference list (by the fair), Studio Licht's question about
+  the hours (by phone);
+- Ben: offers for the accessibility check (by the end of the month;
+  **was open**), read the privacy policy (by Monday), build Krume's
+  pre-order (by mid-December; new), the move (night of 9 to 10 December),
+  the four tickets Emil passed on (next week);
+- David: catering (by mid-December; **was open**), book the stand for
+  good (today), blog article (**by the end of January**);
+- Clara: mail to the customers (by Friday), the contract for Grün to the
+  lawyer (this week);
+- Emil: invitations to the Christmas party (by Friday);
+- open: none.
+- Done: budget, kick-off, first meeting with Grün, maintenance offer,
+  backup test, update for Studio Licht, the key's reminder, flyer draft,
+  old tickets, the privacy policy draft, the restaurant. **Dropped**: the
+  screen at the stand. No task: a new post (not in the budget).
+
 **Running qwen3.8's flow** (2026-11-06, the same transcript, every agent
 step on one model, `think: false`): the list the review showed, against
 the 13 tasks of the meeting (11 with a person, 2 nobody took on).

@@ -1,0 +1,108 @@
+Jour fixe Agentur Nordlicht, Donnerstag, eine Woche nach der Quartalsplanung
+Anwesend: Clara, Anna, Ben, David, Emil
+
+Clara: Guten Morgen. Heute ist Jour fixe, also kurz: Wir gehen die Liste von letzter Woche durch, und dann schauen wir, was neu ist. Ich habe sie hier offen. Anna, fang du an, bei dir war am meisten los.
+
+Anna: Gern. Also, das Angebot für Krume ist raus, letzten Freitag, wie geplant. Und die gute Nachricht: Frau Krume hat es gestern angenommen. Sie will so schnell wie möglich anfangen.
+
+David: Sehr gut.
+
+Clara: Glückwunsch. Was heißt das jetzt konkret für uns?
+
+Anna: Wir brauchen ein Kickoff mit ihr, damit wir die Details für die Vorbestellung festzurren, also welche Torten, welche Vorlaufzeiten, wie die Abholung läuft. Den Kickoff-Termin mache ich mit ihr bis Mittwoch fest.
+
+Clara: Gut. Den Zugang zur Kasse hattest du ja auch angefragt?
+
+Anna: Ja, das hat geklappt, gleich am Freitag. Ben hat die Zugangsdaten.
+
+Ben: Genau, und ich habe mir die Kasse angeschaut. Es gibt eine Schnittstelle, eine ganz ordentliche sogar. Das macht die Bestellfunktion deutlich einfacher, als ich befürchtet hatte. Die Schätzung hat Anna bekommen, die war ja die Grundlage für das Angebot. Und die Staging-Umgebung steht auch, seit Mittwoch.
+
+Clara: Prima. Dann ist bei Krume von der letzten Liste alles erledigt, oder?
+
+David: Fast. Der Social-Media-Post zur Vorbestellung, den ich machen wollte, fällt weg. Ich habe Frau Krume gefragt, ob sie einverstanden ist, und sie möchte das nicht. Sie hat schlechte Erfahrungen mit Kommentaren gemacht und will auf Social Media gar nicht auftauchen. Den Post machen wir also nicht.
+
+Clara: Verstehe. Und der Blogartikel?
+
+David: Für den Blog hat sie zugestimmt, das ist für sie etwas anderes. Der bleibt, bis Mitte Dezember, wie gesagt.
+
+Clara: Gut. Dann Grün. Anna?
+
+Anna: Den Termin für das Erstgespräch habe ich festgemacht. Ich bin am Dienstag bei Herrn Grün in der Gärtnerei. Das Gespräch führe ich dann also am Dienstag.
+
+Emil: Die Schätzung für den Shop ist fertig. Ich habe sie Ben am Montag geschickt, er hat gegengelesen, und Anna hat sie seit gestern.
+
+Ben: Ja, die war gut, ich musste nur an zwei Stellen etwas ändern. Emil hat sich da richtig reingekniet.
+
+Anna: Die nehme ich am Dienstag mit, dann kann ich Herrn Grün gleich eine Größenordnung nennen.
+
+Clara: Sehr schön. Dann Technik. Ben, wie sieht es mit dem Backup-Test aus?
+
+Ben: Da habe ich leider eine schlechte Nachricht. Der Hoster hat die Festplatte noch einmal verschoben. Jetzt heißt es Anfang Dezember. Den Backup-Test schaffe ich damit nicht bis zum 27. November. Realistisch ist jetzt der 4. Dezember.
+
+Clara: Ärgerlich. Hängt da sonst noch etwas dran?
+
+Ben: Der Umzugstermin, wie gehabt, den schlage ich danach vor. Und damit verschiebt sich auch deine Mail an die drei Kunden.
+
+Clara: Gut, dann bleibt das alles so, nur später. Was ist mit den Sicherheitsupdates?
+
+Ben: Fünf von sechs Kundenseiten sind erledigt, Freitagabend, wie geplant, ohne Probleme. Bei Studio Licht bin ich nicht durchgekommen, da hat ein anderes Plugin nicht mitgespielt. Das Update für Studio Licht hole ich bis Montag nach.
+
+Clara: Das ist wichtig, weil die Lücke ja bekannt ist.
+
+Ben: Ich weiß, Montag ist es erledigt. Emil, die Schreibrechte im Ticketsystem hast du ja, oder?
+
+Emil: Ja, danke, die gingen gleich nach der Runde.
+
+Clara: Und wie weit bist du mit den alten Tickets?
+
+Emil: Etwa die Hälfte. Bis Ende des Monats schaffe ich den Rest, wie gesagt.
+
+Clara: Gut. David, die Messe?
+
+David: Den Stand habe ich gebucht, unter Vorbehalt, wie besprochen. Und die genauen Kosten habe ich dir geschickt, Clara.
+
+Clara: Hab ich, danke. Die hängen jetzt an meinem Budget, und da muss ich euch leider vertrösten. Die Geschäftsführung hat den Termin verschoben, ich bekomme die Zahlen erst nächste Woche. Das Budget kläre ich jetzt bis zum 22. November, nicht bis zum 15.
+
+David: Dann warte ich mit allem, was Geld kostet. Am Flyer arbeite ich aber weiter, der Entwurf ist zur Hälfte fertig.
+
+Anna: Und die Referenzliste?
+
+David: Das ist deine, Anna.
+
+Anna: Stimmt, hab ich noch nicht angefangen. Bis zur Messe ist ja noch Zeit, das bleibt so.
+
+Clara: Gut. Dann zu den offenen Punkten von letzter Woche. Die Datenschutzerklärung stand noch ohne Namen auf der Liste.
+
+Emil: Ich hätte da eine Idee. Ich habe im Studium gerade Datenschutzrecht gehabt. Ich könnte einen Entwurf für die neue Datenschutzerklärung schreiben, und Ben liest ihn technisch gegen, also ob die Angaben zum Hoster und zu den Diensten stimmen.
+
+Clara: Das wäre großartig. Dann übernimmst du die Datenschutzerklärung, Emil. Bis wann?
+
+Emil: Bis Ende nächster Woche habe ich einen Entwurf.
+
+Ben: Und ich lese gegen, wenn er da ist.
+
+Clara: Gut. Die Bewirtung am Messestand und die Barrierefreiheit bleiben erst mal offen, beides hängt am Budget.
+
+David: Wo wir bei der Messe sind: Ich habe mir überlegt, ob wir auf dem Stand einen Bildschirm mit unseren Referenzen laufen lassen. So eine kleine Präsentation, die sich wiederholt.
+
+Clara: Klingt gut, aber auch das hängt am Budget. Merk es dir für nächste Woche.
+
+David: Mache ich.
+
+Clara: Emil, die Weihnachtsfeier?
+
+Emil: Ich habe mir den Teamkalender angeschaut, die meisten haben ihren Urlaub eingetragen. Der beste Termin wäre der 12. Dezember. Ich frage beim Restaurant am Hafen an und reserviere, wenn sie Platz haben. Das mache ich bis Freitag.
+
+Clara: Wunderbar. Und der Urlaub: Haben jetzt alle eingetragen?
+
+Anna: Ich ja.
+
+Ben: Ich auch.
+
+David: Ich habe meinen Platzhalter drin, wie gesagt.
+
+Clara: Dann ist das erledigt. Noch etwas Neues?
+
+Ben: Eine Sache noch, die mir bei Krume aufgefallen ist. Die Schnittstelle der Kasse braucht einen eigenen Schlüssel, und der läuft nach einem Jahr ab. Das muss sich jemand im Kalender notieren, sonst funktioniert die Bestellfunktion nächstes Jahr plötzlich nicht mehr. Ich trage mir die Verlängerung als Erinnerung ein, für Oktober nächsten Jahres.
+
+Clara: Danke, so etwas vergisst man sonst garantiert. Gut, dann fasse ich kurz zusammen. Neu ist: Anna macht den Kickoff mit Krume fest und führt am Dienstag das Erstgespräch bei Grün. Ben macht den Backup-Test jetzt bis zum 4. Dezember und holt das Update für Studio Licht bis Montag nach. Ich kläre das Budget bis zum 22. Emil schreibt den Entwurf der Datenschutzerklärung, Ben liest gegen, und Emil reserviert das Restaurant für die Weihnachtsfeier. Der Social-Media-Post für Krume entfällt. Alles andere bleibt, wie es war. Danke euch.

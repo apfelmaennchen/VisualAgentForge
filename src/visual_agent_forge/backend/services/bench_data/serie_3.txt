@@ -1,0 +1,80 @@
+Jour fixe Agentur Nordlicht, Donnerstag, zwei Wochen nach der Quartalsplanung
+Anwesend: Clara, Anna, Ben, David, Emil
+
+Clara: Morgen zusammen. Jour fixe, gleiche Reihenfolge wie letzte Woche. Ich fange diesmal selbst an, weil ich die wichtigste Nachricht habe: Das Budget ist da. Die Geschäftsführung hat gestern zugestimmt, und zwar im Wesentlichen so, wie wir es geplant hatten. Der größere Messestand ist drin, und auch etwas für die Bewirtung.
+
+David: Endlich.
+
+Clara: Ja. Die neue Stelle in der Technik ist allerdings nicht drin, die wird frühestens im Frühjahr wieder besprochen. Das nur, damit ihr Bescheid wisst. Dann zur Bewirtung: Jetzt, wo wir das Geld haben, braucht das jemanden.
+
+David: Das übernehme ich, das gehört ja zum Stand. Ich kümmere mich um Kaffee und eine Kleinigkeit zu essen und frage beim Caterer vom letzten Jahr an. Bis Mitte Dezember steht das.
+
+Clara: Danke, David. Und den Stand kannst du jetzt fest buchen, nicht mehr nur unter Vorbehalt.
+
+David: Mache ich heute noch.
+
+Clara: Dann die Barrierefreiheit. Die Geschäftsführung möchte, dass wir die Prüfung extern vergeben, weil wir das selbst nicht sauber können. Ben, kannst du dafür Angebote einholen? Zwei oder drei Anbieter reichen.
+
+Ben: Kann ich machen. Bis Ende des Monats habe ich zwei, drei Angebote.
+
+Clara: Gut. Dann reihum. Anna?
+
+Anna: Der Kickoff mit Krume war am Dienstag, lief sehr gut. Wir haben alle Details, Ben hat die Notizen. Und das Erstgespräch bei Grün war auch am Dienstag, gleich danach. Herr Grün ist sehr angetan, das Sortiment ist aber größer als gedacht, fast dreihundert Pflanzen. Ich schreibe ihm jetzt ein Angebot, das schicke ich bis zum 5. Dezember raus.
+
+Clara: Dann kann ich auch den Vertrag für Grün vom Anwalt prüfen lassen, jetzt wissen wir ja, was wir anbieten. Ich schicke ihm den Entwurf diese Woche.
+
+Anna: Und der Wartungsvertrag für Studio Licht ist raus, schon letzte Woche. Herr Licht will ihn unterschreiben, er hat nur noch eine Frage zum Stundenkontingent, die kläre ich mit ihm am Telefon.
+
+Clara: Gut, das ist dann aber eine Kleinigkeit. Ben?
+
+Ben: Gute Nachricht beim Backup: Die Festplatte kam doch schon am Montag, der Hoster war schneller als angekündigt. Den Backup-Test habe ich gestern gemacht, alles kam sauber wieder hoch. Damit kann ich jetzt den Umzugstermin vorschlagen: Ich würde in der Nacht vom 9. auf den 10. Dezember umziehen, das ist ein Dienstag.
+
+Clara: Sehr gut. Dann schreibe ich die Mail an die drei Kunden jetzt, bis Freitag, damit sie über eine Woche Vorlauf haben.
+
+Ben: Das passt. Und das Update für Studio Licht ist auch erledigt, am Montag, wie versprochen. Das Plugin-Problem war schnell gelöst.
+
+Clara: Prima. Emil?
+
+Emil: Die alten Tickets sind durch, alle vierzig. Die meisten waren erledigt, vier habe ich an Ben weitergegeben, zwei an Anna.
+
+Ben: Hab ich gesehen, die schaue ich mir nächste Woche an.
+
+Emil: Den Entwurf für die Datenschutzerklärung habe ich gestern fertig gemacht. Ben, der liegt bei dir.
+
+Ben: Den lese ich bis Montag gegen.
+
+Emil: Und das Restaurant am Hafen hat Platz am 12. Dezember, ich habe reserviert. Jetzt schicke ich noch die Einladung an alle, bis Freitag.
+
+Clara: Wunderbar. David, dein Rest?
+
+David: Der Flyer-Entwurf ist fertig, mit Platzhaltern. Anna, jetzt bist du mit den Texten dran.
+
+Anna: Ja, jetzt, wo das Krume-Angebot durch ist, habe ich Luft. Die Flyer-Texte schreibe ich bis zum 4. Dezember.
+
+David: Und noch was zum Blogartikel über Krume: Den schiebe ich auf Januar. Mit der Messe und der Bewirtung wird mir das im Dezember zu viel, und du hattest ja gesagt, lieber schieben als halb machen.
+
+Clara: Genau, so war es gemeint. Dann also Januar, ohne festen Tag?
+
+David: Bis Ende Januar.
+
+Clara: Gut. Die Idee mit dem Bildschirm auf dem Stand, David?
+
+David: Ehrlich gesagt lassen wir das. Es kostet mehr, als ich dachte, und mit der Bewirtung haben wir am Stand schon genug zu tun. Das streiche ich.
+
+Clara: Einverstanden. Anna, die Referenzliste?
+
+Anna: Noch nicht angefangen, aber die mache ich parallel zu den Flyer-Texten, das gehört zusammen. Bis zur Messe, wie gehabt.
+
+Clara: Gut. Ben, sonst noch etwas bei Krume?
+
+Ben: Die Erinnerung für den Schlüssel der Kasse ist eingetragen, für Oktober. Und die Bestellfunktion fange ich nächste Woche an zu bauen, auf Basis der Kickoff-Notizen. Bis Mitte Dezember soll sie auf der Staging-Umgebung laufen, damit Frau Krume testen kann, bevor das Weihnachtsgeschäft losgeht.
+
+Clara: Das ist eng, aber machbar, oder?
+
+Ben: Machbar, ja. Wenn ich mich darauf konzentrieren kann.
+
+Clara: Dann gebe ich dir Rückendeckung, und Emil übernimmt bei Fragen zu den Tickets, wo es geht.
+
+Emil: Klar.
+
+Clara: Gut, dann kurz zusammengefasst, was diese Woche neu ist oder sich geändert hat. David macht die Bewirtung bis Mitte Dezember und bucht den Stand heute fest. Ben holt Angebote für die Barrierefreiheit bis Ende des Monats ein, liest die Datenschutzerklärung bis Montag gegen und baut die Bestellfunktion für Krume bis Mitte Dezember. Der Umzug ist in der Nacht vom 9. auf den 10. Dezember, ich schreibe die Mail an die Kunden bis Freitag. Anna schickt das Angebot an Grün bis zum 5. Dezember und schreibt die Flyer-Texte bis zum 4. Dezember. Ich schicke den Vertrag für Grün diese Woche an den Anwalt. Emil schickt die Einladung zur Weihnachtsfeier bis Freitag. Der Blogartikel ist jetzt bis Ende Januar, und der Bildschirm am Stand entfällt. Danke euch, bis nächste Woche.
