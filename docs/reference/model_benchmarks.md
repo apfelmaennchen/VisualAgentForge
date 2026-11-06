@@ -290,6 +290,19 @@ read by hand afterwards: does the flow do what the request asks?
   invoices), its letters in English. The quick way to a draft on a small
   computer, if the request may go to the cloud.
 
+### ROCm against Vulkan (2026-11-06)
+
+The same four models with Ollama on ROCm (Ollama 0.40.13): all right
+both times, prefill about as fast, **writing slower**: `gemma4:26b`
+50–53.5 tokens/s (Vulkan 53–60), `gemma4:12b` 31.7–32.4 (41–46),
+`qwen3.8:27b` 14.8–16.2 (23–24), `gemma4:31b` 13.9–14.4 (18–20). Every
+model fit (100 % on the GPU, one at a time), so ROCm's smaller view of the
+memory (32 GB against Vulkan's 47 GB) is not the reason here; whether the
+draft head or the backend's kernels are, a run with
+`--option draft_num_predict=0` on both would tell. It counts when two big
+models stay loaded (*Large*: builder and agents, about 33 GB together).
+On this machine: Vulkan.
+
 ### For VAF on this machine
 
 | Role | Model |
