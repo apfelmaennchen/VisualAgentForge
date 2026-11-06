@@ -63,7 +63,7 @@ def test_a_build_is_measured_round_by_round(tmp_path, no_ollama):
 
 
 def test_unknown_tasks_are_named():
-    with pytest.raises(ValueError, match="Tasks: sources, reminders, minutes, minutes_long"):
+    with pytest.raises(ValueError, match="Tasks: sources, reminders, minutes"):
         build_bench.task_ids("sources,poems")
 
 
@@ -121,10 +121,13 @@ def test_the_minutes_task_brings_its_transcript():
     assert "müsste mal jemand prüfen" in text and "Das Angebot geht dann wie besprochen über mich raus" in text
 
 
-def test_the_long_meeting_has_its_traps():
-    task = build_bench.TASKS["minutes_long"]
-    text = task.files["besprechung_lang.txt"]
-    assert task.request == build_bench.TASKS["minutes"].request
-    assert len(text.split()) > 3_500
+
+def test_the_long_meeting_is_test_material_with_its_traps():
+    """Not a bench task: the minutes flow is the same for a long meeting,
+    only its input grows. The flow and a chat run on it."""
+    from pathlib import Path
+
+    text = (Path(build_bench.__file__).parent / "bench_data" / "besprechung_lang.txt").read_text(encoding="utf-8")
+    assert "minutes_long" not in build_bench.TASKS and len(text.split()) > 3_500
     assert "realistisch ist der 27. November" in text and "macht den Backup-Test bis zum 20. November" in text
     assert "übernimmst du die Schätzung für den Webshop von Grün" in text and "Ich würde das gern übernehmen" in text

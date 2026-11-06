@@ -2383,8 +2383,9 @@ challenge was missing.
 
 ## 69. The long meeting (2026-11-06; not run yet)
 
-- [ ] `vaf bench-build qwen3.8:27b --task minutes_long`; then the built
-      flow with gemma4:12b and gemma4:e2b, and the same as one chat
+- [ ] The minutes flow on `besprechung_lang.txt` (in `bench_data/`, not a
+      bench task: the flow is the same, only the input grows) with
+      gemma4:12b, gemma4:26b and gemma4:e2b, and the same as one chat
       message: the 29 tasks on the model benchmarks page, above all the
       corrected date, the task handed over, the Christmas party (open,
       then Emil's), the post and the blog article (two), and the six the

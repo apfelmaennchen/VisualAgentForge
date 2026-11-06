@@ -35,10 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
-- `vaf bench-build --task minutes_long`: the minutes request on a long
-  made-up meeting (five people, about 3,900 words, 29 tasks) with more
-  traps: a task handed over, a date corrected and said wrong again, an
-  open task someone takes on, tasks the summary leaves out.
+- A long made-up meeting for the minutes flow (five people, about 3,900
+  words, 29 tasks; `bench_data/besprechung_lang.txt`) with more traps: a
+  task handed over, a date corrected and said wrong again, an open task
+  someone takes on, tasks the summary leaves out.
 - Build a flow: a change request that touches only a task or an agent
   ("Im Task extract_meeting_tasks: …") may be answered with just that
   file. The check used to ask for a flow file and took the flow being

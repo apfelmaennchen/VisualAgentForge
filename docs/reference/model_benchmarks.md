@@ -328,9 +328,12 @@ First run (2026-11-06, Ollama 0.40.13):
 Neither resolved "bis nächsten Freitag" with today's date: the request
 did not ask, and the date stays as said.
 
-**The long meeting** (`--task minutes_long`, the same request): five
-people, about 3,900 words, the traps spread over all of it, and more. 29
-tasks:
+**The long meeting**: a flow built for the minutes request is the same
+for a long meeting, only its input grows, so this is not a build task but
+a file to run the flow (and a chat) on:
+`src/visual_agent_forge/backend/services/bench_data/besprechung_lang.txt`.
+Five people, about 3,900 words, the traps spread over all of it, and
+more. 29 tasks:
 
 - Anna: offer to Krume (by next Friday; said three times), ask for the
   till access (tomorrow morning), fix the first meeting with Grün (by the
