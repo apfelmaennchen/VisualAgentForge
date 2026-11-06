@@ -85,7 +85,9 @@ changes come along:
   between two blocks (also into a repeat or an *If*), or click it to add
   it at the blue line (click between two blocks to move that line).
   Each tool is an entry of its own, grouped by area (Mail, Spreadsheets,
-  Documents …): tools are given by VAF. A task is not in the library, it
+  Documents …): tools are given by VAF. The areas fold away (the steps
+  are open, the tool areas closed until you open one, with the number of
+  entries beside them); a search opens every group it finds something in. A task is not in the library, it
   is what an agent does: *Ask an agent* first asks which task (or *New
   task …*), *Run another flow* which flow, so the block comes complete;
   cancelling adds nothing. Blocks are **moved with the mouse**: drag one

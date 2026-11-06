@@ -77,6 +77,9 @@ class BlockEditor(FlowEditor):
         self._dragging: StepPath | None = None  # the block being dragged
         self._dragging_action: Action | None = None  # or an action from the library
         self._inputs_open = False  # the input block's editor shown
+        # Library groups the user opened: the steps open, the tool areas
+        # (some 50 tools) closed until wanted; a search opens all it finds
+        self._open_groups: set[str] = {"Steps"}
         self._in_input_block = False  # the flow inputs render there, not in the header
 
     # --- layout --------------------------------------------------------------
@@ -103,23 +106,38 @@ class BlockEditor(FlowEditor):
 
     @ui.refreshable
     def _library_view(self) -> None:
+        searching = bool(self._query.strip())
         for group, actions in library(self.tools, self._query):
-            ui.label(group).classes("text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2 mb-1")
-            for action in actions:
-                color = TYPE_COLOR.get(action.step_type, "slate")
-                # Clicked: added at the blue line; dragged: added where it is dropped
-                with ui.row().classes(
-                    "w-full items-center gap-2 no-wrap px-1 py-[3px] rounded-md cursor-grab hover:bg-slate-100"
-                ).props('draggable="true"').on("click", lambda _, a=action: self._add_action(a)).on(
-                    "dragstart", lambda _, a=action: setattr(self, "_dragging_action", a),
-                    js_handler="(e) => { e.dataTransfer.setData('text/plain', 'action'); "
-                               "e.dataTransfer.effectAllowed = 'copy'; emit(); }",
-                ).on("dragend", lambda _: setattr(self, "_dragging_action", None)) as row:
-                    ui.icon(TYPE_ICON.get(action.step_type, "add")).classes(
-                        f"text-sm text-white bg-{color}-500 rounded p-[3px] flex-none")
-                    ui.label(action.label).classes("text-xs text-slate-800 truncate")
-                if action.description:
-                    row.tooltip(action.description)
+            expansion = ui.expansion(
+                f"{group} ({len(actions)})", value=searching or group in self._open_groups,
+                on_value_change=lambda e, g=group: self._toggle_group(g, e.value),
+            ).props("dense dense-toggle header-class='px-1 py-0 min-h-0 text-[10px] font-bold uppercase "
+                    "tracking-wider text-slate-500'").classes("w-full")
+            # The expansion's own content spaces its children: a column keeps the rows tight
+            with expansion, ui.column().classes("w-full gap-0"):
+                self._library_actions(actions)
+
+    def _toggle_group(self, group: str, opened: bool) -> None:
+        if self._query.strip():
+            return  # a search opens what it finds; it does not change what the user opened
+        (self._open_groups.add if opened else self._open_groups.discard)(group)
+
+    def _library_actions(self, actions: list[Action]) -> None:
+        for action in actions:
+            color = TYPE_COLOR.get(action.step_type, "slate")
+            # Clicked: added at the blue line; dragged: added where it is dropped
+            with ui.row().classes(
+                "w-full items-center gap-2 no-wrap px-1 py-[3px] rounded-md cursor-grab hover:bg-slate-100"
+            ).props('draggable="true"').on("click", lambda _, a=action: self._add_action(a)).on(
+                "dragstart", lambda _, a=action: setattr(self, "_dragging_action", a),
+                js_handler="(e) => { e.dataTransfer.setData('text/plain', 'action'); "
+                           "e.dataTransfer.effectAllowed = 'copy'; emit(); }",
+            ).on("dragend", lambda _: setattr(self, "_dragging_action", None)) as row:
+                ui.icon(TYPE_ICON.get(action.step_type, "add")).classes(
+                    f"text-sm text-white bg-{color}-500 rounded p-[3px] flex-none")
+                ui.label(action.label).classes("text-xs text-slate-800 truncate")
+            if action.description:
+                row.tooltip(action.description)
 
     def _search(self, value: str | None) -> None:
         self._query = value or ""

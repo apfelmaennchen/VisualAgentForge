@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
+- Block editor: the action library's groups fold (the steps open, the
+  tool areas closed until opened; a search opens what it finds).
 - Two weekly meetings follow the long one (`bench_data/serie_2.txt`,
   `serie_3.txt`): tasks done, moved, dropped, taken on; the state after
   each is on the model benchmarks page, for a flow that keeps a task list

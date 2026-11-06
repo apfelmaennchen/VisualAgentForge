@@ -2408,6 +2408,15 @@ challenge was missing.
       against the lists on the model benchmarks page (done, moved,
       dropped, open ones taken on, new ones).
 
+## 72. The action library folds (2026-11-06)
+
+- [x] Block editor: *Steps (7)* open, the tool areas closed with their
+      counts; one opened stays open; a search ("pdf") shows only the
+      groups with hits, open; cleared, the groups are as before (browser
+      check).
+- [ ] Switching flows and back: the groups opened stay open while the
+      editor is open.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
