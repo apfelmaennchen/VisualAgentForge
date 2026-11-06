@@ -390,6 +390,16 @@ Mrs Krume given to Clara, Ben's screenshots to David, the privacy policy
 both open and Clara's; and mails each person writes to everyone
 ("Hallo zusammen … Meine Aufgaben"). A list to clean up line by line.
 
+The flow with `gemma4:e2b` (1 min 25 s) did no better here: its three
+parts were found well enough, but the merging step (one agent call over
+about 45 found tasks) failed: 42 lines, Clara's summary added as a
+second set of tasks (the backup test with the 20th and the 27th, the
+budget and the customers' mail given to David), the security updates for
+Emil and Ben, no open task left. **Merging is the step a small model
+cannot do**, extracting it can. A flow can give each step its own agent:
+extraction on `gemma4:e2b`, the merging on `gemma4:12b` or bigger, is the
+next thing to try.
+
 **Running qwen3.8's flow** (2026-11-06, the same transcript, every agent
 step on one model, `think: false`): the list the review showed, against
 the 13 tasks of the meeting (11 with a person, 2 nobody took on).
