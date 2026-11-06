@@ -298,6 +298,19 @@ empty value is skipped), the positions are counted in a JSON list rather
 than shown as numbers, and a task the list has in other words may come
 back as new.
 
+Run (after saving it: the first runs started the old file, and the
+editor now offers *Save* when you leave it), it made things worse. With
+`gemma4:12b` the backup test got its 27th, and the list broke: the
+second pass reported entries it had not changed, with positions one off
+("index 10" for the 9th entry), and the script wrote them in, so the
+offer went to Ben, staging to Anna, the flyer draft and the reference
+list swapped; `new_tasks` brought back four tasks the list had in other
+words, and one that was done. `gemma4:e2b` doubled whole entries. The
+idea holds, the hand-over between model and script does not: a model
+names a change, **code must check it** before writing it (does the entry
+it names say what the model says it said? does the value really
+change? is the "new" task really new?).
+
 ## What we take from it
 
 - **Name what a model would guess.** Tools, fields, divide and conquer,
