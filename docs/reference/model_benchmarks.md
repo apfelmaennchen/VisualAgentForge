@@ -382,6 +382,14 @@ The parts find more (five of the six the summary leaves out); merging
 across parts is the flow's weak step: what the review is for, four lines
 to delete. The chat is quicker and tidier and misses more.
 
+`gemma4:e2b` in one chat (thinking on, 30 s) found surprisingly much, about
+25 of 29 with the 27th and the Christmas party right, and added as much
+that is wrong: Clara's thoughts about time tracking, her summary and the
+SSL certificate (done) as tasks, Emil's chatbot idea, David's question to
+Mrs Krume given to Clara, Ben's screenshots to David, the privacy policy
+both open and Clara's; and mails each person writes to everyone
+("Hallo zusammen … Meine Aufgaben"). A list to clean up line by line.
+
 **Running qwen3.8's flow** (2026-11-06, the same transcript, every agent
 step on one model, `think: false`): the list the review showed, against
 the 13 tasks of the meeting (11 with a person, 2 nobody took on).
