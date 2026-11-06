@@ -48,6 +48,19 @@ data (a table, a mailbox, a long document):
    an agent step only when the summary itself needs judgment, and then on
    the short results, not on the raw data.
 
+**One text that fits: no parts.** A text whose judgment depends on all of
+it (a meeting transcript, a contract, an article: who promised what, what
+a later line corrects) goes whole to one agent step when it fits: below
+half of the agent's context, about 8,000 words for 32k (German: about 1.5
+tokens a word). Leave that agent's thinking on (no `think: false`): it is
+the step that judges. Parts lose what crosses them (a correction, a
+hand-over, a summary that says it all again), and no merging step gets it
+back; measured on a 3,900-word meeting, one call with thinking found more
+and wrong nothing, three parts plus merging left duplicates. Split only
+what does not fit (a book, a long report, a folder), and when the length
+varies, split in a script by words with the part size as an input whose
+default holds a usual text whole.
+
 **A document in Knowledge** (a report, a book): the person names it as an
 input (its path; no search for it). `knowledge_file_outline` plans the
 reading portions (`windows`, at most `max_chunks` chunks of about 260

@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
+- Skill `flow_authoring`: a text that fits the context goes whole to one
+  agent with thinking on; parts only for what does not fit (a meeting in
+  parts lost corrections and left duplicates).
 - Model benchmarks: the long meeting with a second pass (worse) and in one
   chat with thinking (e2b, 12b, 31b: 28 of 29); one part with thinking
   while the transcript fits.

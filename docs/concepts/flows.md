@@ -313,7 +313,11 @@ item or group, a script that joins the results. An agent step gets only
 what it needs for its judgment, its prompt and answer below about half of
 its context; the building blocks give each agent's `num_ctx` so the
 builder can size a step, and the step's card shows afterwards how full
-the context got. A task the draft
+the context got. One text whose judgment depends on all of it (a meeting
+transcript, a contract) goes whole to one agent with thinking on while it
+fits; parts only for what does not (a book, a folder): parts lose what
+crosses them, a correction or a summary (measured on the model benchmarks
+page, *The long meeting*). A task the draft
 brings counts under the file name the task inspector gives it
 (`name: Categorize Emails` → `categorize_emails`), and invalid header fields
 (`inputs`, `output`) do not hide the steps' problems. When no agent of the

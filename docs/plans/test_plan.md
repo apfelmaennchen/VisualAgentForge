@@ -2429,6 +2429,15 @@ challenge was missing.
       check says "it was cut off … num_ctx", the correction takes the
       missing parts from the flow to change.
 
+## 74. Parts only when a text does not fit (2026-11-06)
+
+- [ ] *Build a flow* with the minutes request (a meeting transcript, tasks
+      per person, a review, mails): the flow gives the transcript whole to
+      one agent (or splits with a part size whose default holds it), the
+      agent without `think: false`.
+- [ ] *Build a flow* for a book in Knowledge: still parts
+      (`knowledge_file_outline`, a loop, a joining step).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
