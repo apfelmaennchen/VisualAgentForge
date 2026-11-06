@@ -311,6 +311,65 @@ names a change, **code must check it** before writing it (does the entry
 it names say what the model says it said? does the value really
 change? is the "new" task really new?).
 
+### The second pass, checked by code, and a chat that thinks
+
+The next request said what code must check: the list goes to the agent
+numbered ("7. Ben – Backup-Test – 20. November"), a change names the
+number and the entry's old text, the script writes it only when both
+match and a value really changes, a new task only when no similar one is
+listed, and what it leaves out the review shows as "nicht eingetragen".
+
+**The builder ran out of room first.** Its draft broke off in the middle
+of the flow's frontmatter: 18,400 tokens in and 14,367 out, most of it
+thinking, filled the 32k context. The check said only "no flow file", and
+the correction, which saw nothing but the cut-off draft, wrote the rest
+anew: the review lost its buttons, steps got new names. Three changes
+came of it: `vaf_builder` runs with `num_ctx: 65536` (it runs seldom and
+alone, a reload costs little); the check says when an answer ends inside
+its code block; a correction gets the flow being changed and keeps what
+the request does not touch. Built again with 64k: 0 errors in one round,
+10 minutes, everything else kept. (The same run would have fitted 32k
+this time, with 2,900 tokens to spare: how long a model thinks varies.)
+One thing still needed a hand: the numbered list came from the merging
+agent's text, the check from the script's list; a script step
+`numbered` makes both the same.
+
+**Run on the long meeting, the checks worked and were not enough.** With
+`gemma4:12b` (3 min 19 s) the script turned down about ten "changes"
+that only restated an entry and the new tasks that were copies; the move
+date came in as the one real find (27 of 29). But the last part is
+Clara's summary, and the agent read it as corrections: Ben's estimate
+"for Anna" became Anna's, Ben's reading moved from Monday to Tuesday.
+Number and old text matched, the value changed: no code can see that
+"Anna" is wrong. And four tasks came back in other words ("Backup-Test"
+beside "Test mit den Backups …", "Messestand buchen" beside
+"Standbuchung"): comparing words does not tell a paraphrase.
+
+**Then the plain way, one chat message with thinking on**, the whole
+transcript (about 6,000 tokens, a quarter of 32k):
+
+| | Time | Found (of 29) | Wrong | Mails |
+|---|---|---|---|---|
+| `gemma4:e2b` | 23 s | about 24 (the offer to Krume missing, said three times) | 5 | each to the whole team |
+| `gemma4:12b` | 1 min 5 s | 26 | 0 | one per person |
+| `gemma4:31b` | 2 min 41 s | **28** | 0 | one per person, the holidays in each |
+
+The model sees the summary and the turns it corrects at once: what the
+parts lost, and no merging gave back. With thinking, `gemma4:12b` in one
+call equals the flow's parts (26) without their duplicates; `gemma4:31b`
+misses only a side remark ("Die genaue Zahl schicke ich dir").
+
+So the two-pass flow, which cost an afternoon, has no edge over a chat
+in finding tasks. What a flow adds stays the same: a review before
+anything goes on, mails only for what was released, nothing sent, the
+same form every meeting. The skill `flow_authoring` now says it: a text
+whose judgment depends on all of it goes whole to one agent with
+thinking on while it fits (below half the context, about 8,000 words for
+32k); parts only for what does not, like the book and the documents of
+the first story. 32k to 64k hold a meeting of one to two hours; for
+longer ones, summarizing first and extracting from the summaries is an
+idea not yet tried.
+
 ## What we take from it
 
 - **Name what a model would guess.** Tools, fields, divide and conquer,
@@ -328,6 +387,12 @@ change? is the "new" task really new?).
   running want different models.
 - **Run records make it comparable**: steps, inputs, tokens and times of
   a run, as a file to keep next to the flow.
+- **Try the plain way first.** One call with thinking on a text that fits
+  beat parts, merging and a second pass; a flow is for what a chat cannot
+  do (review, the same form, many items, texts that do not fit), not for
+  doing the same in more steps.
+- **A long thinking model needs room.** Thinking and a whole flow file
+  together filled 32k; the builder runs with 64k.
 
 ## Next
 
@@ -341,6 +406,10 @@ change? is the "new" task really new?).
   task, a script that adds it to the dossier), and the parts of a
   question in sections of their own. Does the builder keep a change small,
   and does the dossier get better?
+- **Meetings, continued:** the meeting flow rebuilt from a person's
+  request with the new skill (does the builder keep the transcript whole?);
+  a series of meetings (`serie_2.txt`, `serie_3.txt`) with last week's list
+  as input; summarizing first for meetings that do not fit.
 - Request C as a flow worth shipping: run it on real searches, how many
   sources survive the filter, how many are useful?
 - **Two passes for the minutes flow** ([above](#next-two-passes)): the

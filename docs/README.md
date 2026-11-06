@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-06
+- Builder journey: the checked second pass, the cut-off builder, and the
+  meeting in one chat with thinking (no edge for parts while a text fits).
 - Skill `flow_authoring`: a text that fits the context goes whole to one
   agent with thinking on; parts only for what does not fit (a meeting in
   parts lost corrections and left duplicates).
