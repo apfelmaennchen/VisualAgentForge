@@ -2346,6 +2346,9 @@ question as in section 50.
 The transcript is read with `read_file` (2026-11-06), the tool this
 challenge was missing.
 
+- [x] The same as one chat message (gemma4:12b): 12 of 13 in 29 s, as
+      good as the flow for 775 words. Next: a transcript of about 5,000
+      words, where a chat has to hold it all at once.
 - [x] `vaf bench-build qwen3.8:27b gemma4:26b --task minutes`: the
       transcript lands in the work folder, the trial reads it
       (`read_file`). qwen3.8:27b right at the first draft; gemma4:26b

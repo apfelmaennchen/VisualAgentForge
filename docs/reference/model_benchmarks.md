@@ -339,6 +339,16 @@ the 13 tasks of the meeting (11 with a person, 2 nobody took on).
 | `gpt-oss:20b` | 8 min 29 s, once restarted | 13 of 13, but | the open ones given to Clara (who chaired), a duplicate not merged, the wrong person for the till access, the offer without its date, "a new post" as a task; it thinks whatever `think: false` says (4,000 tokens for one part) and ran into a loop once |
 
 The open tasks are the hardest trap: only gemma4:12b kept them apart.
+
+**The same in one chat message** (gemma4:12b, `think: false`, the request
+and the transcript pasted, no tools): 29 s, 2,015 tokens of context, **12
+of 13**, every person right, both open ones as *offen*, the duplicates
+merged, no task that is none; only "propose the move date" missing, as in
+the flow. For a transcript this short a chat does as well as the flow,
+here better (the flow gave the till access to the wrong person). What the
+flow adds is not in this test: a review whose corrections the mails
+follow, the same form every time, a long transcript in parts, and the
+next meeting with one click.
 `gemma4:e2b` writes 160–225 tokens/s here, short prompts in a fresh
 context each step.
 
