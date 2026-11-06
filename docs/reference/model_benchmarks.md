@@ -410,6 +410,14 @@ extracting, the parts are what has to change: smaller parts, and a rule
 that "ich" is whoever is speaking. Until then: gemma4:12b for every step
 (2 min 22 s, 26 of 29).
 
+Smaller parts did not help e2b either (four runs, `max_words` 500, 750
+twice, 1,000; 4 to 8 parts, 1 to 2.5 min): in every run the backup test
+kept the 20th (the correction is in another part than the date), Ben's
+first estimate for Grün stayed beside Emil's, and the privacy policy went
+to Clara instead of the open list; the budget went to David in one of
+the two runs with 750. What crosses parts (a correction, a hand-over,
+"nobody") is beyond e2b; a long meeting wants gemma4:12b or bigger.
+
 `gemma4:26b` in one chat message (`think: false`, 32 s, 7,000 tokens of
 context) did best of all: **27 of 29**, nothing wrong, no duplicate, no
 task that is none, every trap right (the 27th, the estimate handed to
