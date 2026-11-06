@@ -285,6 +285,19 @@ A meeting's summary at its end is then just more changes, and a
 correction said in the summary wins because it comes last. Worth trying
 with `gemma4:12b` and `gemma4:e2b` on the long meeting.
 
+Asked in a person's words ("ein zweiter Durchlauf … gleicht nochmals
+gegen die Aufgabenliste ab und ändert Einträge bei Widerspruch; was
+später gesagt wird, gilt"), without saying who changes what, `qwen3.8`
+built it that way by itself, in one round (12 minutes, 0 errors): its
+thinking noted that a loop's iterations cannot pass a list on to each
+other, so a loop `reconcile` has a new task report changes per part
+(the entry's position, only the fields that change, and tasks the list
+lacks), and a script `apply_changes` writes them in the order of the
+parts. Left open: a change cannot make a task open again or drop it (an
+empty value is skipped), the positions are counted in a JSON list rather
+than shown as numbers, and a task the list has in other words may come
+back as new.
+
 ## What we take from it
 
 - **Name what a model would guess.** Tools, fields, divide and conquer,
