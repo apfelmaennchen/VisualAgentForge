@@ -400,6 +400,16 @@ cannot do**, extracting it can. A flow can give each step its own agent:
 extraction on `gemma4:e2b`, the merging on `gemma4:12b` or bigger, is the
 next thing to try.
 
+Tried (1 min 46 s, agent `data_merger` on gemma4:12b for merging and
+reading back, the rest on e2b): hardly better. The mistakes come from the
+extraction, and no merging repairs a wrong person: in Clara's summary
+("Ich kläre das Budget … schreibe die Mail …") e2b gave her tasks to
+David, the last name before them; the summary's tasks stayed beside the
+earlier ones (the backup test with the 20th and the 27th). With e2b
+extracting, the parts are what has to change: smaller parts, and a rule
+that "ich" is whoever is speaking. Until then: gemma4:12b for every step
+(2 min 22 s, 26 of 29).
+
 **Running qwen3.8's flow** (2026-11-06, the same transcript, every agent
 step on one model, `think: false`): the list the review showed, against
 the 13 tasks of the meeting (11 with a person, 2 nobody took on).
