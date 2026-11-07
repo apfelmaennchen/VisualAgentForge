@@ -249,6 +249,26 @@ def test_fire_now_takes_the_oldest_new_file(tmp_path, started, monkeypatch):
     assert busy.outcome == "skipped" and "still running" in busy.reason
 
 
+def test_a_run_waiting_for_a_review_lets_the_next_file_start(tmp_path, started, monkeypatch):
+    """Three transcripts dropped at once: while the first waits for its
+    review, the model would idle; the second runs up to its own review. A
+    run still working, or a trigger with a fixed session, keeps the order."""
+    monkeypatch.setattr(trigger_folder, "SETTLE_SECONDS", 0)
+    project = make_project(tmp_path)
+    write_flow(project, "  - folder: inbox\n")
+    write(tmp_path / "inbox", "a.txt", mtime=OLD + 1)
+    write(tmp_path / "inbox", "b.txt", mtime=OLD + 2)
+
+    async def fire():
+        return await TriggerService().fire_now(project, "scans", "folder")
+
+    assert asyncio.run(fire()).subject == "a.txt"
+    assert "still running" in asyncio.run(fire()).reason  # working: b.txt waits
+    run = FlowRunState(execution_id="run-1", flow_id="scans", session_id="s", status=FlowRunStatus.AWAITING_INPUT)
+    repo.save_run(project.db_path, run, run.model_dump_json())
+    assert asyncio.run(fire()).subject == "b.txt"
+
+
 def test_a_deleted_folder_is_reported(tmp_path, started):
     project = make_project(tmp_path)
     write_flow(project, "  - folder: inbox\n")

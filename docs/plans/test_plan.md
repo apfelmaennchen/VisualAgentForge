@@ -2466,8 +2466,9 @@ challenge was missing.
 
 - [ ] The meeting flow with `folder: .forge/inbox/besprechungen`,
       `pattern: "*.txt"`, `move: true`: switch on (the folder is created),
-      drop three transcripts at once: one run at a time, the next after
-      the review of the previous was answered; `git status` stays clean.
+      drop three transcripts at once: one run works at a time; when it
+      waits for its review, the next starts, so three reviews can wait
+      together; `git status` stays clean.
 - [ ] `folder: .forge/workbench` is refused (check and trigger editor).
 
 ## Worth writing down while testing

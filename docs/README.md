@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Triggers of a queue (folder, mail, watch, after, knowledge): a run waiting
+  for its review no longer holds up the next item, so the model does not
+  idle while you read; schedules still skip.
 - Folder triggers may watch `.forge/inbox/...` (git ignores `.forge`):
   scans and transcripts stay out of the project's history; the examples
   use it.

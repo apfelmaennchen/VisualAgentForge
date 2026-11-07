@@ -1105,8 +1105,10 @@ file in, a run starts with it.
   unfinished downloads (`.part`, `.crdownload`) are ignored, sub-folders
   too.
 - One run after the other: with ten files dropped at once, the next starts
-  when the previous run ended (or its review was answered); the Triggers
-  section shows how many wait. A run that cannot start (check errors)
+  when the previous run ended or **waits for its review**: while you read
+  one, the next runs up to its own review, so the model does not idle
+  (with a fixed `session:` the next waits until the review was answered).
+  The Triggers section shows how many wait. A run that cannot start (check errors)
   puts a moved file back and logs why; that file is not retried until it
   changes.
 - The folder is inside the project, created when you switch the trigger
@@ -1133,7 +1135,8 @@ file in, a run starts with it.
   cron instead.
 - **One run at a time:** while the trigger's previous run is still going
   (running, paused, waiting for a review), the next time is skipped and
-  logged with the reason.
+  logged with the reason. Triggers of a queue (folder, mail, watch, after,
+  knowledge) do not wait for a review, only for a run still working.
 - **Unattended approvals:** a tool that needs approval waits for you on
   the dashboard (*Waiting for you*) until `VAF_APPROVAL_TIMEOUT_SECONDS`;
   `auto_approve` on the agent lets a triggered flow send mail on its own.
