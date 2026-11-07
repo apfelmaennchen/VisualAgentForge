@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- *Build a flow*: an example input given as just a value now reaches a flow's
+  only input also when the builder gave that input a default (the trial
+  did not start).
 - Triggers of a queue (folder, mail, watch, after, knowledge): a run waiting
   for its review no longer holds up the next item, so the model does not
   idle while you read; schedules still skip.

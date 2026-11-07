@@ -97,6 +97,10 @@ def parse_inputs(text: str | dict[str, Any] | None, fields: list[Any] | None = N
     if isinstance(data, dict):
         return {str(k): v for k, v in data.items()}
     needed = [f.name for f in fields or [] if f.default is None]
+    if len(needed) != 1 and len(fields or []) == 1:
+        # The one input has a default (the builder put the example there):
+        # the value is still meant for it
+        needed = [fields[0].name]
     if len(needed) == 1:
         return {needed[0]: text.strip()}
     raise ValueError("write the example inputs as 'name: value' lines, one per input of the flow "
