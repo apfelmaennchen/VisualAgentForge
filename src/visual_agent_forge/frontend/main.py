@@ -33,7 +33,7 @@ from visual_agent_forge.frontend.project_workspace import ProjectKeyring, Projec
 from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClient
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
-from visual_agent_forge.frontend.components.view_memory import recall, remember
+from visual_agent_forge.frontend.components.view_memory import forget, recall, remember
 from visual_agent_forge.frontend.components.dashboard import DashboardUI
 from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI, render_source
 from visual_agent_forge.frontend.components.event_bus import bus
@@ -255,6 +255,9 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
                     draft=target.get("draft"),
                     builder_runs=recall("flow_builder_runs", project_id) or {},
                     on_builder_run=lambda runs, pid=project_id: remember("flow_builder_runs", pid, runs),
+                    unsaved=recall("flow_unsaved", project_id) or {},
+                    on_unsaved=lambda texts, pid=project_id: (
+                        remember("flow_unsaved", pid, texts) if texts else forget("flow_unsaved", pid)),
                 )
                 active_view["component"] = flow
                 flow.render()

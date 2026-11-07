@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Unsaved flow edits survive leaving the view and reloads (restored in the
+  editor), and starting a run with them asks: *Save and run*, *Run the saved
+  file* or *Cancel*. A build taken over and not saved ran the old flow.
 - Inspectors: the file editor fills the panel down to its bottom (it was
   too short in the task inspector and ran out of the frame in others).
 - The agent's token estimate counts preloaded skills whole (`preload_skills:

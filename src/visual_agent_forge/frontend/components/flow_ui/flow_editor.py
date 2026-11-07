@@ -124,6 +124,9 @@ class FlowEditor:
         # Called with the full file text after every change made here; the
         # flow inspector (file view) listens to stay in sync
         self.on_text_changed: Callable[[str], None] | None = None
+        # Called with the text while it differs from the file, with None once
+        # saved or reverted: the flow view keeps it across leaving and reloads
+        self.on_dirty: Callable[[str | None], None] | None = None
 
     # --- loading / saving ----------------------------------------------------
 
@@ -208,6 +211,7 @@ class FlowEditor:
             ui.notify(f"Could not save: {err}", color="negative")
             return
         self.dirty = False
+        self._report_dirty()
         self._update_toolbar()
         errors, _ = self._counts()
         ui.notify(
@@ -222,6 +226,7 @@ class FlowEditor:
         if err:
             ui.notify(err, color="negative")
             return
+        self._report_dirty()
         self._source_error = None
         self._push_source()
         self._rebuild_cards()
@@ -1086,8 +1091,13 @@ class FlowEditor:
         self.doc.remove(list_path(path), path[-1])
         self._changed(structural=True)
 
+    def _report_dirty(self) -> None:
+        if self.on_dirty:
+            self.on_dirty(self.doc.text if self.dirty else None)
+
     def _changed(self, structural: bool) -> None:
         self.dirty = True
+        self._report_dirty()
         self._push_source()
         self._validate()
         if structural:
@@ -1124,6 +1134,7 @@ class FlowEditor:
             return
         self._source_error = None
         self.dirty = True
+        self._report_dirty()
         self._validate()
         self._rebuild_cards()
         self._update_toolbar()

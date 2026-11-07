@@ -226,7 +226,10 @@ into their editors, unsaved. Give it *Flow to change* (a flow's complete
 file) to change a flow, or *Name of the new flow* for the name it gets
 (the builder beside a new, empty flow fills it in, and the flow taken
 over keeps that name: one flow, not a second one of the builder's
-naming). The builder panel remembers its last run per flow across
+naming). Unsaved edits in the editor (a build taken over, an edit) are kept per
+flow across leaving the view and reloads and come back when the editor
+opens; starting a run with such edits asks first: *Save and run*, *Run
+the saved file* or *Cancel* (a run always starts the saved file). The builder panel remembers its last run per flow across
 reloads: come back after a long build, open the flow's *Edit ›
 Builder*, and its result goes into that flow. In a flow, `check_flow_draft` returns data:
 `{errors, warnings, report, answer, flow, task_files, agent_files, outline}`.

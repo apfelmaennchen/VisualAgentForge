@@ -2493,6 +2493,15 @@ challenge was missing.
 - [ ] The agent and task inspectors show "Used in 2 flows: …" or "Used in
       no flow."
 
+## 80. Unsaved flow edits are not lost and not run by mistake (2026-11-07)
+
+- [x] Edit a flow (add a step), leave Flows without saving, reload, open
+      Flows: ▶ asks "has unsaved changes" (*Save and run*, *Run the saved
+      file*, *Cancel*); *Edit* restores the change with a notice (browser
+      check).
+- [ ] Take over all from the builder, go elsewhere, come back, ▶ *Save and
+      run*: the run has the new steps.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

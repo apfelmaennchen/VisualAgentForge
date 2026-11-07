@@ -31,6 +31,18 @@ def recall(view: str, project_id: str, storage: MutableMapping[str, Any] | None 
     return ((storage.get(KEY) or {}).get(view) or {}).get(project_id)
 
 
+def forget(view: str, project_id: str, storage: MutableMapping[str, Any] | None = None) -> None:
+    """Drops what a view remembered for a project (remember() ignores empty values)."""
+    storage = _user_storage() if storage is None else storage
+    if storage is None:
+        return
+    memory = dict(storage.get(KEY) or {})
+    entries = dict(memory.get(view) or {})
+    if entries.pop(project_id, None) is not None:
+        memory[view] = entries
+        storage[KEY] = memory
+
+
 def remember(view: str, project_id: str, value: Any, storage: MutableMapping[str, Any] | None = None) -> None:
     storage = _user_storage() if storage is None else storage
     if storage is None or value in (None, "", {}):
