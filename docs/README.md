@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Model benchmarks: `OLLAMA_NUM_PARALLEL=2` works on Vulkan (factor 1.8 for
+  short calls in a loop with `concurrency: 2`); embeddings models get one
+  slot regardless.
 - Model benchmarks and builder journey: the meeting flow in one part with a
   model per step (31b or 26b extracting with thinking, e4b for the rest,
   mails in parallel): as fast and as good as the best chat.

@@ -601,6 +601,25 @@ draft head or the backend's kernels are, a run with
 models stay loaded (*Large*: builder and agents, about 33 GB together).
 On this machine: Vulkan.
 
+### Two calls at once: `OLLAMA_NUM_PARALLEL=2` (2026-11-07)
+
+On Vulkan it works now (earlier tries did not): Ollama loads the chat
+models with two slots (`n_slots = 2` in its log), and a flow loop with
+`concurrency: 2` runs two agent calls at once. Six short mails with
+`gemma4:12b`: 22.6 s of calls in 12.4 s, a factor of 1.8; with
+`gemma4:e4b` under 7 s. It pays where a flow makes many short,
+independent calls of one model (a sentence, a mail, a source, a
+recipient each); a single long step gains nothing. Each slot gets its
+own context (`n_ctx_slot = 32768`), so a loaded model needs more memory;
+`ollama ps` shows whether it still runs 100 % on the GPU.
+
+**Embeddings models get one slot anyway**: Ollama loaded the embeddings
+model with `n_seq_max = 1`, `n_slots = 1` while `OLLAMA_NUM_PARALLEL=2`
+was set, and its log shows the texts of one request one after another
+(32 chunks in about 1.25 s). Sending two batches at once from VAF would
+only queue them. What runs side by side is indexing next to a chat or a
+flow: another model, its own slot (`OLLAMA_MAX_LOADED_MODELS=3`).
+
 ### For VAF on this machine
 
 | Role | Model |
