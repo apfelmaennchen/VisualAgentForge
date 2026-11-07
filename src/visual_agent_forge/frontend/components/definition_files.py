@@ -214,22 +214,29 @@ async def _leftovers(api_client: Any, flow_id: str) -> dict[str, list[str]]:
     return result
 
 
-async def usage_text(api_client: Any, kind: str, name: str) -> str:
-    """'Used in 2 flows: A, B' for an agent or task in its inspector: what
-    an edit changes (or that no flow uses it). Empty if flows cannot be read."""
+async def flows_of(api_client: Any, kind: str, name: str) -> list[str] | None:
+    """The flows that use an agent or task (None if flows cannot be read)."""
     flows, err = await api_client.flows.list()
-    if err:
-        return ""
-    used = flows_using(flows or [], kind, name)
-    if not used:
-        return "Used in no flow."
-    return f"Used in {len(used)} flow{'s' if len(used) > 1 else ''}: {', '.join(used)}"
+    return None if err else flows_using(flows or [], kind, name)
 
 
-def usage_label(text: str) -> None:
-    if text:
-        ui.label(text).classes("w-full text-[11px] text-slate-500 -mt-2 mb-1").tooltip(
-            "An edit here changes these flows too; deleting the flow offers to delete what only it uses")
+# A small outlined chip in an inspector's header: a number at a glance,
+# the details on a click (the inspector's room goes to the editor)
+CHIP_PROPS = "flat dense no-caps padding='0 8px' color=grey-8"
+CHIP_CLASSES = "border border-slate-300 rounded-full text-[11px] leading-5 min-h-0 h-6 flex-none"
+
+
+def usage_badge(names: list[str] | None) -> None:
+    """'2 flows' in the header; a click lists them."""
+    if names is None:
+        return
+    label = f"{len(names)} flow{'s' if len(names) != 1 else ''}"
+    with ui.button(label).props(CHIP_PROPS).classes(CHIP_CLASSES).tooltip(
+            "The flows that use it: an edit changes them too"):
+        with ui.menu().props("auto-close"), ui.column().classes("p-2 gap-1"):
+            ui.label("Used in" if names else "Used in no flow").classes("text-xs font-bold text-slate-600")
+            for name in names:
+                ui.label(name).classes("text-xs text-slate-700")
 
 
 def notify_changed(kind: str, name: str, action: str) -> None:

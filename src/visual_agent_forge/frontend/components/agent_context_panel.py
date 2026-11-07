@@ -65,9 +65,21 @@ class ContextCostPanel:
         self.estimate_label: ui.label | None = None
         self.result: ui.column | None = None
         self.button: ui.button | None = None
+        self.chip: ui.button | None = None
+
+    def render_badge(self, agent_text: str) -> None:
+        """A chip in the inspector's header ('≈ 2,400 tok · 7 %'); a click
+        opens the details and *Measure*."""
+        from visual_agent_forge.frontend.components.definition_files import CHIP_CLASSES, CHIP_PROPS
+
+        with ui.button("").props(CHIP_PROPS).classes(CHIP_CLASSES).tooltip(
+                "What the agent costs before the first question; click for details and Measure") as chip:
+            self.chip = chip
+            with ui.menu(), ui.column().classes("w-[360px] p-1 gap-0"):
+                self.render(agent_text)
 
     def render(self, agent_text: str) -> None:
-        with ui.column().classes("w-full gap-1 p-2 mb-2 rounded-md bg-slate-50 border border-slate-200"):
+        with ui.column().classes("w-full gap-1 p-2 rounded-md bg-slate-50 border border-slate-200"):
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
                 ui.icon("data_usage", color="grey-7").classes("text-base")
                 ui.label("Before the first question").classes("text-xs font-semibold text-slate-700")
@@ -87,6 +99,9 @@ class ContextCostPanel:
             self.estimate_label.set_text("")
             return
         total = parts["prompt"] + parts["skills"] + parts["tools"]
+        if self.chip is not None:
+            share = f" · {total / parts['num_ctx']:.0%}" if parts["num_ctx"] else ""
+            self.chip.set_text(f"≈ {total:,} tok{share}")
         self.estimate_label.set_text(
             f"Estimate: ≈ {of_context(total, parts['num_ctx'])} · prompt ≈ {parts['prompt']:,} · "
             f"skills ≈ {parts['skills']:,} · tools ≈ {parts['tools']:,} ({parts['tool_count']}). "

@@ -14,8 +14,8 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import (
-    usage_label,
-    usage_text,
+    flows_of,
+    usage_badge,
     builtin_badge,
     builtin_state,
     definition_path,
@@ -81,10 +81,9 @@ class TaskInspectorEditor:
         self.exists = not err and saved is not None and (not self.builtin or self.copy)
         if content is None:
             content = saved
-        usage = await usage_text(self.api_client, "tasks", task_id)
+        self._used_in = await flows_of(self.api_client, "tasks", task_id)
         with self.container:
             self._render_header(filename)
-            usage_label(usage)
             if content is None:
                 ui.label(f"Cannot open tasks/{filename}: {err}").classes("text-xs text-rose-600")
                 return
@@ -134,6 +133,7 @@ class TaskInspectorEditor:
             with ui.row().classes("items-center gap-2"):
                 ui.label("TASK").classes("text-xs font-bold text-slate-400 tracking-wider")
                 ui.label(f"tasks/{filename}").classes("text-[10px] font-mono text-slate-400")
+                usage_badge(getattr(self, "_used_in", None))
                 if self.builtin:
                     builtin_badge(self.copy, "task")
             with ui.row().classes("items-center gap-1"):

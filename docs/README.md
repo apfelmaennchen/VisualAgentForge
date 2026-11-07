@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Agent and task inspectors: the flows using the file and the agent's token
+  cost are chips in the header ("3 flows", "≈ 1,288 tok · 4 %"); a click
+  shows the details and *Measure*; the editor gets the room.
 - *Build a flow* leads the flow list (where new flows come from).
 - Builder journey: a foreword on what the page is (observations from real
   runs, not statistics) and why the check is the builder's real value.
