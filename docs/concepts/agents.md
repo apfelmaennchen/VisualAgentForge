@@ -49,6 +49,11 @@ gemma4:12b` with `PARAMETER num_ctx 65536`, `ollama create gemma4-64k -f
 …`) and give that agent this model: Ollama loads both side by side (each
 takes its own memory; `OLLAMA_MAX_LOADED_MODELS` limits how many).
 
+**Which flows use it:** under the inspector's header, "Used in 2 flows:
+…" (an edit changes them too) or "Used in no flow". Deleting a flow
+offers to delete its tasks and agents no other flow uses; agents are not
+ticked, as they also work in the chat and as sub-agents.
+
 **What an agent costs before the first question:** the inspector shows
 it above the form: system prompt, skills' summaries and tools'
 descriptions, in tokens and as a share of `num_ctx`. While you edit, an

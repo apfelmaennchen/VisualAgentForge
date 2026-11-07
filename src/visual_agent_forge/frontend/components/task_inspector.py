@@ -14,6 +14,8 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import (
+    usage_label,
+    usage_text,
     builtin_badge,
     builtin_state,
     definition_path,
@@ -79,8 +81,10 @@ class TaskInspectorEditor:
         self.exists = not err and saved is not None and (not self.builtin or self.copy)
         if content is None:
             content = saved
+        usage = await usage_text(self.api_client, "tasks", task_id)
         with self.container:
             self._render_header(filename)
+            usage_label(usage)
             if content is None:
                 ui.label(f"Cannot open tasks/{filename}: {err}").classes("text-xs text-rose-600")
                 return

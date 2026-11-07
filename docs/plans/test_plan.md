@@ -2485,6 +2485,14 @@ challenge was missing.
 - [ ] `vaf flow run lesen --input file=uploads/transkript.txt`: same result.
 - [ ] A value outside the workbench (`../.env`) is refused with "no file".
 
+## 79. Leftovers of a deleted flow, usage in the inspector (2026-11-07)
+
+- [ ] Delete a flow whose task no other flow uses: the dialog lists it
+      ticked (and its own agents unticked); after Delete both files are
+      gone, a task another flow uses was not offered.
+- [ ] The agent and task inspectors show "Used in 2 flows: …" or "Used in
+      no flow."
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

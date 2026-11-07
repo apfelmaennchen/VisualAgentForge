@@ -4,6 +4,10 @@
 inputs and the answer format it expects. Flows run tasks as steps; you can
 try and run them on their own in the Tasks view.**
 
+The task inspector says which flows use a task ("Used in 2 flows: …", or
+"Used in no flow"); deleting a flow offers to delete its tasks no other flow
+uses.
+
 ```markdown
 ---
 name: Weather Forecast

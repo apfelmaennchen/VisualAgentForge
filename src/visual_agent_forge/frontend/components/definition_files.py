@@ -182,6 +182,55 @@ def flows_using(flows: Iterable[Any], kind: str, name: str) -> list[str]:
     ]
 
 
+def only_used_by(flows: Iterable[Any], flow_id: str) -> dict[str, list[str]]:
+    """The agents and tasks the flow's steps name that no other flow uses:
+    what deleting the flow would leave behind unused."""
+    flows = list(flows)
+    flow = next((f for f in flows if f.id == flow_id), None)
+    if flow is None:
+        return {"agents": [], "tasks": []}
+    others = [f for f in flows if f.id != flow_id]
+    found: dict[str, list[str]] = {"agents": [], "tasks": []}
+    for step in _walk_steps(flow.config.steps):
+        for kind, name in (("agents", step.agent_id), ("tasks", step.task_id)):
+            if name and name not in found[kind] and not flows_using(others, kind, name):
+                found[kind].append(name)
+    return found
+
+
+async def _leftovers(api_client: Any, flow_id: str) -> dict[str, list[str]]:
+    """The flow's own agents and tasks that are files of this project (not
+    built into VAF, not protected) and used by no other flow."""
+    flows, err = await api_client.flows.list()
+    if err:
+        return {"agents": [], "tasks": []}
+    found = only_used_by(flows or [], flow_id)
+    result: dict[str, list[str]] = {}
+    for kind, names in found.items():
+        paths, err = await api_client.files.definition_paths(kind)
+        files = (paths or {}) if not err else {}
+        result[kind] = [n for n in names if n in files and (kind, n) not in PROTECTED]
+    return result
+
+
+async def usage_text(api_client: Any, kind: str, name: str) -> str:
+    """'Used in 2 flows: A, B' for an agent or task in its inspector: what
+    an edit changes (or that no flow uses it). Empty if flows cannot be read."""
+    flows, err = await api_client.flows.list()
+    if err:
+        return ""
+    used = flows_using(flows or [], kind, name)
+    if not used:
+        return "Used in no flow."
+    return f"Used in {len(used)} flow{'s' if len(used) > 1 else ''}: {', '.join(used)}"
+
+
+def usage_label(text: str) -> None:
+    if text:
+        ui.label(text).classes("w-full text-[11px] text-slate-500 -mt-2 mb-1").tooltip(
+            "An edit here changes these flows too; deleting the flow offers to delete what only it uses")
+
+
 def notify_changed(kind: str, name: str, action: str) -> None:
     try:
         client = ui.context.client
@@ -255,6 +304,10 @@ async def delete_definition(api_client: Any, kind: str, name: str) -> bool:
         flows, err = await api_client.flows.list()
         if not err:
             used_in = flows_using(flows or [], kind, name)
+    # A flow's own agents and tasks: offered for deletion with it, or the
+    # project fills up with files no flow uses
+    leftovers = await _leftovers(api_client, name) if kind == "flows" else {}
+    also: dict[tuple[str, str], Any] = {}
 
     with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[400px]"):
         ui.label(f"Delete {kind}/{name}.md?").classes("text-sm font-bold")
@@ -267,6 +320,15 @@ async def delete_definition(api_client: Any, kind: str, name: str) -> bool:
             ui.label(
                 "Its run history stays, but runs cannot be restarted without the file."
             ).classes("text-xs text-slate-500")
+            if any(leftovers.values()):
+                ui.label("No other flow uses these; delete them too?").classes("text-xs font-bold pt-1")
+                for task in leftovers.get("tasks", []):
+                    also[("tasks", task)] = ui.checkbox(f"tasks/{task}", value=True).props("dense")
+                for agent in leftovers.get("agents", []):
+                    also[("agents", agent)] = ui.checkbox(f"agents/{agent}", value=False).props("dense")
+                if leftovers.get("agents"):
+                    ui.label("Agents also work in the chat and as sub-agents: off unless you tick them."
+                             ).classes("text-[11px] text-slate-500")
         ui.label(
             "The file is removed from the project folder; if the project is a git "
             "repository and the file was committed, git can restore it."
@@ -286,6 +348,16 @@ async def delete_definition(api_client: Any, kind: str, name: str) -> bool:
         return False
     ui.notify(f"Deleted {kind}/{path}", color="positive")
     notify_changed(kind, name, "deleted")
+    for (other_kind, other), box in also.items():
+        if not box.value:
+            continue
+        other_path = await definition_path(api_client, other_kind, other)
+        _, err = await api_client.files.delete_file(other_kind, other_path)
+        if err:
+            ui.notify(f"Could not delete {other_kind}/{other_path}: {err}", color="negative")
+            continue
+        ui.notify(f"Deleted {other_kind}/{other_path}", color="positive")
+        notify_changed(other_kind, other, "deleted")
     return True
 
 

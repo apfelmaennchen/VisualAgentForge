@@ -4,6 +4,8 @@ from ruamel.yaml import YAML
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import (
+    usage_label,
+    usage_text,
     definition_path,
     delete_button,
     delete_definition,
@@ -304,9 +306,11 @@ class AgentInspectorEditor:
             # field: rarely needed, typed in the text below where it is
         ]
 
+        usage = await usage_text(self.api_client, "agents", agent_id)
         # 5. Build UI inside container
         with self.container:
             self.render_header(filename)
+            usage_label(usage)
             self._notes = None
             if notes:
                 self._notes = ui.label(" ".join(notes)).classes(
