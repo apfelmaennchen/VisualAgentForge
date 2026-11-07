@@ -630,6 +630,29 @@ The meeting flow of the builder (one part, `gemma4:12b` extracting with
 thinking, `gemma4:e4b` for the rest; 2026-11-07, 1 min 21 s): **7 of 7**,
 both small follow-ups missing, nothing wrong.
 
+A shorter one in the same form, also by Gemini (`crm_meeting.txt`, about
+700 words, four people). 10 tasks:
+
+- Michael: a short technical plan for the CRM webhook and whether the
+  HubSpot API limits suffice, by next Wednesday; agree on the mandatory
+  fields with Sarah this afternoon; mail the three freelancers today with
+  a deadline on the 15th; the steps in the internal wiki by Friday;
+- Sarah: the mandatory fields as a table; **plan B for the vector
+  graphics**: her working student Anna (not in the meeting) does them if
+  the agency has not delivered by tomorrow morning, Sarah passes them on;
+- Lisa: call the agency right after the meeting; forward the raw files to
+  Sarah at once; the shift plan to everyone tonight;
+- everyone: answers and changes to the shift plan into the calendar by
+  Friday.
+
+"Wer bis dahin nicht umgestellt ist, wird temporär gesperrt" is a
+consequence, not a task. The summary leaves out four (the call, the raw
+files, the freelancers' mail, the calendar for everyone) and names plan B.
+
+The same flow (`gemma4:26b` extracting, 1 min 16 s): **9 of 10**, nothing
+wrong; plan B was missing, a task that depends on a condition and goes to
+someone who was not there, though the summary names it.
+
 ### Two calls at once: `OLLAMA_NUM_PARALLEL=2` (2026-11-07)
 
 On Vulkan it works now (earlier tries did not): Ollama loads the chat

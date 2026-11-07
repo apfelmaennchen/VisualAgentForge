@@ -154,3 +154,5 @@ def test_a_meeting_of_another_kind():
     text = (Path(build_bench.__file__).parent / "bench_data" / "strategie_meeting.txt").read_text(encoding="utf-8")
     assert "Lass uns lieber Montagvormittag festhalten" in text and "Da bin ich der Falsche" in text
     assert "Ich stelle euch den Entwurf bis Freitagmittag ins interne Dokumenten-Portal" in text
+    crm = (Path(build_bench.__file__).parent / "bench_data" / "crm_meeting.txt").read_text(encoding="utf-8")
+    assert "falls die Agentur bis morgen früh nicht liefert" in crm and "temporär gesperrt" in crm

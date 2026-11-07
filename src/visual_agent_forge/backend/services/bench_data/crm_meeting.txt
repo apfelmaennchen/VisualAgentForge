@@ -1,0 +1,59 @@
+Teilnehmer:
+
+[Thomas] – Geschäftsführung / Moderation
+
+[Sarah] – Vertrieb & Key Account
+
+[Michael] – IT / DevOps
+
+[Lisa] – Marketing
+
+[Thomas] (00:01): Guten Morgen allerseits. Danke für die pünktliche Teilnahme. Unser heutiges Meeting hat drei Schwerpunkte: Das Feedback zum Q3-Abschluss, die Neuausrichtung unseres CRM-Systems und die Planung der kommenden Hausmesse im November. Sarah, möchtest du mit dem Vertriebsbericht starten?
+
+[Sarah] (00:25): Moin zusammen. Ja, gerne. Der Q3-Abschluss lief im Großen und Ganzen solide, allerdings hängen wir bei den Bestandskunden im Mid-Market-Segment hinterher. Der Grund ist meistens, dass die Onboarding-Phase zu lange dauert und die Kunden vorher abspringen. Wir verlieren hier im Schnitt zwei Wochen, bis die Accounts voll einsatzbereit sind.
+
+[Thomas] (00:52): Woran liegt das genau? Ist das ein Prozess- oder ein Softwareproblem?
+
+[Sarah] (00:58): Eher eine Mischung. Die Verträge müssen manuell vom Vertrieb an die Technik übergeben werden, und erst dann startet Michael das Setup. Das ist fehleranfällig und dauert zu lange. Ich würde vorschlagen, dass wir diesen Prozess automatisieren.
+
+[Michael] (01:18): Das kriegen wir hin. Wir können über einen einfachen Webhook direkt aus unserem CRM (HubSpot) einen automatischen Trigger an das Provisionierungsskript senden lassen, sobald der Status auf „Closed-Won“ springt. Dann läuft das Setup im Hintergrund durch.
+
+[Thomas] (01:42): Das klingt nach einer echten Verbesserung. Michael, kannst du dazu bis kommenden Mittwoch einen kurzen technischen Umsetzungsplan schreiben und prüfen, ob unsere HubSpot-API-Limits dafür ausreichen?
+
+[Michael] (01:58): Mach ich. Ich setz mich heute Nachmittag noch kurz mit Sarah zusammen, um die genauen Pflichtfelder im CRM abzustimmen, damit wir keine fehlerhaften Daten übergeben.
+
+[Sarah] (02:14): Perfekt, schreib mir einfach kurz, wann es dir passt. Ich trage die Pflichtfelder auch noch mal tabellarisch zusammen.
+
+[Thomas] (02:26): Gut, halten wir das als festes Ziel fest. Michael liefert den technischen Plan bis Mittwoch, Saraharbeitet die Pflichtfelder zu. Kommen wir zum zweiten Punkt: CRM-Migration. Michael, wie steht es um den Wechsel auf die neue Instanz?
+
+[Michael] (02:49): Die Migration der historischen Daten ist im Grunde abgeschlossen. Was uns noch Kopfzerbrechen bereitet, ist die Benutzerauthentifizierung via SSO. Wir haben noch drei Altkonten von externen Freelancern, die nicht über das zentrale Azure AD laufen.
+
+[Thomas] (03:14): Die externen Konten müssen bis zum Stichtag Ende des Monats entweder migriert oder deaktiviert werden. Wir können aus Sicherheitsgründen keine Ausnahmen dulden.
+
+[Michael] (03:30): Verstanden. Ich werde die betreffenden Personen heute noch per Mail kontaktieren und ihnen eine Frist bis zum 15. setzen. Wer bis dahin nicht umgestellt ist, wird temporär gesperrt.
+
+[Thomas] (03:48): Sehr konsequent, aber notwendig. Bitte dokumentiere die Schritte auch kurz im internen Wiki, falls das Problem bei künftigen Onboardings nochmal auftaucht.
+
+[Michael] (04:02): Geht klar, mache ich bis Freitag fertig.
+
+[Thomas] (04:08): Kommen wir zu Lisa und dem Marketing. Wie sieht es mit der Hausmesse im November aus? Die Zeit rennt uns etwas davon.
+
+[Lisa] (04:22): Hallo zusammen. Ja, die Planungen laufen, aber wir haben ein Engpass-Thema beim Infomaterial. Die Druckerei braucht die finalen Vektorgrafiken für unsere neuen Produkt-Flyer bis spätestens Freitagmittag, sonst schaffen die das zeitlich nicht mehr vor dem Event.
+
+[Thomas] (04:48): Wer liefert die Vektorgrafiken? Eigentlich sollte die Agentur das übernehmen.
+
+[Lisa] (04:54): Die Agentur hat geschlampt und nur PNGs geschickt. Ich telefoniere gleich im Anschluss mit denen, aber wir brauchen zur Not einen Plan B.
+
+[Thomas] (05:08): Sarah, du hast doch in deinem Team jemanden, der sich gut mit Illustrator auskennt, oder? Könntet ihr zur Not einspringen?
+
+[Sarah] (05:18): Ja, unsere Werkstudentin Anna kann das machen, falls die Agentur bis morgen früh nicht liefert. Lisa, schick mir die Rohdaten am besten direkt rüber, dann gebe ich das intern weiter.
+
+[Lisa] (05:32): Super, das rettet uns den Tag. Ich leite dir die Dateien sofort weiter. Außerdem muss ich noch den Standdienst für die Messe koordinieren. Der Schichtplan steht im Entwurf, ich schicke ihn heute Abend an alle Beteiligten per Mail.
+
+[Thomas] (05:58): Alles klar. Bitte setzt alle Antworten und Änderungswünsche zum Schichtplan bis Freitag in den Kalender ein, damit Lisa Planungssicherheit hat.
+
+[Lisa] (06:14): Danke, Thomas. Von meiner Seite wars das erst mal.
+
+[Thomas] (06:20): Gut. Wenn es keine weiteren akuten Punkte gibt, fassen wir zusammen: Michael kümmert sich um den CRM-Webhook-Plan (Mittwoch) und klärt die SSO-Frage für die Externen (Freitag Wiki-Eintrag). Sarah und Michael stimmen sich wegen der CRM-Pflichtfelder ab, und Sarah fängt im Notfall den Flyer-Druck über ihre Werkstudentin ab. Lisa finalisiert den Schichtplan für die Messe.
+
+Vielen Dank euch allen, einen erfolgreichen Resttag!
