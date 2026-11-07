@@ -2,8 +2,9 @@
 Visual Agent Forge - Flow Inspector
 ===================================
 Shows a flows/*.md file in the right-side inspector panel, like the agent
-and task inspectors: form fields for the flow header (id, name, description,
-output, session_history) on top, the complete file below.
+and task inspectors: fields only for what is chosen (the result step, the
+session history), the complete file below; name and description are
+typed in the file, where long text fits.
 
 When the flow is open in the editor, the inspector is a second view of the
 editor's document: edits go both ways immediately and Save saves the
@@ -18,15 +19,25 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import delete_button
+from visual_agent_forge.frontend.components.definition_text import frontmatter_at
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import FIELD_HINTS
 
-FLOW_FIELDS = [
-    {"key": "id", "label": "Flow id (metadata)", "type": "text"},
-    {"key": "name", "label": "Flow name", "type": "text"},
-    {"key": "description", "label": "Description", "type": "text"},
-    {"key": "output", "label": "Result (output)", "type": "text"},
-    {"key": "session_history", "label": "Expose session history by default", "type": "checkbox"},
-]
+# Only choices get a field: a text field above an editor with the same
+# text was a second, narrower place to type it (and a long description did
+# not fit). The result is one of the top-level steps.
+def flow_fields(text: str) -> list[dict[str, Any]]:
+    return [
+        {"key": "output", "label": "Result (output)", "type": "select", "options": top_level_steps(text),
+         "new_value_mode": "add-unique"},
+        {"key": "session_history", "label": "Expose session history by default", "type": "checkbox"},
+    ]
+
+
+def top_level_steps(text: str) -> list[str]:
+    """The ids of the flow's top-level steps: what `output` may name."""
+    found = frontmatter_at((text or "").splitlines(), 0)
+    steps = (found[0].get("steps") if found else None) or []
+    return [str(s["id"]) for s in steps if isinstance(s, dict) and s.get("id")]
 
 
 class FlowInspector:
@@ -68,23 +79,30 @@ class FlowInspector:
                 ui.label(
                     "Linked to the flow editor: changes show up in the cards right away."
                 ).classes("text-[10px] text-slate-400 -mt-2 mb-1")
-            self.card = card_cls(fields=FLOW_FIELDS, initial_content=text, on_change=self._changed)
-            hints = {"name": "flow_name", "description": "flow_description",
-                     "output": "flow_output", "session_history": "session_history"}
+            self.card = card_cls(fields=flow_fields(text), initial_content=text, on_change=self._changed,
+                                 editor_height="h-[calc(100vh-270px)]")
+            hints = {"output": "flow_output", "session_history": "session_history"}
             for key, hint in hints.items():
                 if key in self.card.inputs:
                     self.card.inputs[key].tooltip(FIELD_HINTS[hint])
-            self.card.inputs["id"].tooltip(
-                "Optional metadata; the flow is addressed by its file name."
-            )
 
     @property
     def alive(self) -> bool:
         return not self.card.is_deleted
 
     def _changed(self, text: str) -> None:
+        self._refresh_steps(text)
         if not self._pushing:
             self._on_change(text)
+
+    def _refresh_steps(self, text: str) -> None:
+        """A step added or renamed in the file: the result's choices follow."""
+        select = self.card.inputs.get("output") if hasattr(self, "card") else None
+        if select is not None:
+            options = top_level_steps(text)
+            if select.value and select.value not in options:
+                options.append(select.value)
+            select.set_options(options, value=select.value)
 
     def set_text(self, text: str) -> None:
         """Update from the editor (no echo back to it)."""
@@ -92,6 +110,7 @@ class FlowInspector:
             self._pushing = True
             try:
                 self.card.set_content(text)
+                self._refresh_steps(text)
             finally:
                 self._pushing = False
 

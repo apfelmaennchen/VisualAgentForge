@@ -27,8 +27,11 @@ class FrontmatterForm(ui.card):
     for standard frontmatter fields while maintaining a fully synchronized CodeMirror editor.
     """
 
-    def __init__(self, fields: list, initial_content: str = "", on_change=None, **kwargs):
+    def __init__(self, fields: list, initial_content: str = "", on_change=None,
+                 editor_height: str = "h-[calc(100vh-410px)]", **kwargs):
         super().__init__(**kwargs)
+        # Fewer fields above it (the flow inspector): the editor takes the room
+        self.editor_height = editor_height
         self.classes('w-full p-4 bg-white border border-slate-200 rounded-lg shadow-none')
 
         self.fields = fields
@@ -129,7 +132,7 @@ class FrontmatterForm(ui.card):
                 # Long prompt lines and descriptions: read without scrolling sideways
                 line_wrapping=True,
                 on_change=lambda e: self._update_from_editor(e.value)
-            ).classes('h-[calc(100vh-410px)] w-full border border-slate-200 rounded-md shadow-none')
+            ).classes(f'{self.editor_height} w-full border border-slate-200 rounded-md shadow-none')
 
     async def _open_picker(self, key: str, picker) -> None:
         current = self.inputs[key].value

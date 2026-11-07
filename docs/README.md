@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Flow inspector: fields only for choices (the result step as a list of the
+  top-level steps, the session history); name and description are typed
+  in the file, which now gets the room.
 - The flow check: an input with `default: ""` must say `required: false`
   (the start form refused it empty).
 - The inspector's text editor wraps long lines; the block editor's library
