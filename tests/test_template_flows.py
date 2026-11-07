@@ -389,7 +389,13 @@ def test_serial_letters_write_check_render_send(project, mail):
     flow = load(project, "serial_letters")
     executor, agent = FlowExecutorService(), Answers(personal_letter=letter)
     executor.register_custom_handler(StepType.AGENT, agent)
-    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="letters", inputs=start_inputs(flow, {}))
+    from visual_agent_forge.backend.services.flows.flow_files import take_files
+
+    # The example list is a work file in the workbench (examples/contacts.csv),
+    # copied into the run as the start does for a file input
+    inputs = take_files(project, flow.inputs, start_inputs(flow, {}), "letters")
+    assert inputs["contacts"] == "contacts.csv"
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="letters", inputs=inputs)
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
     # One row per call, never the list

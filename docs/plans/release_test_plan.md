@@ -139,7 +139,9 @@ makes sense, and the steps can be opened and read.
       moved before you confirm; moved mails are where the table said.
 - [ ] **Answer an email**: the draft fits the mail and your intent; *Reject*
       with a note → a new draft that follows the note.
-- [ ] **Personal serial letters**: `examples/contacts.csv` → one PDF per
+- [ ] **Personal serial letters**: the contact list is a file input, its
+      default the example list in the workbench (`examples/contacts.csv`) →
+      one PDF per
       contact, each with its personal line; the review shows them first.
 - [ ] **Research with review**: a topic of yours → sources, a review step,
       the condition picks the next step after your decision.

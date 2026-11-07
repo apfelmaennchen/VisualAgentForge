@@ -30,7 +30,7 @@ packs:
     agents: [document_designer]
     skills: [delegate_documents]
     flows: [write_invoice, serial_letters]
-    files: [knowledge/examples/contacts.csv]
+    files: [workbench/examples/contacts.csv]
   tabellen:
     title: Tabellen
     description: CSV- und Excel-Dateien lesen, vergleichen und ändern

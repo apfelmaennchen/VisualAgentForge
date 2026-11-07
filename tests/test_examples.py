@@ -130,3 +130,12 @@ def test_cli_adds_and_updates(vaf_home, capsys):
     args = cli.build_parser().parse_args(["examples", "update", "--project", "a"])
     asyncio.run(args.func(args))
     assert "0 added, 0 updated, 0 kept" in capsys.readouterr().out
+
+
+def test_a_work_file_of_a_pack_goes_into_the_workbench(tmp_path):
+    """The serial letters' contact list is a work file, not knowledge to
+    search: workbench/... in the template lands in .forge/workbench/."""
+    examples.install(tmp_path, ["dokumente"], with_core=True)
+    assert (tmp_path / ".forge" / "workbench" / "examples" / "contacts.csv").is_file()
+    assert not (tmp_path / "knowledge" / "examples" / "contacts.csv").exists()
+    assert not (tmp_path / "workbench").exists()

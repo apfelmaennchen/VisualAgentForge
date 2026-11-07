@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- The serial letters' example contact list is a work file: in the workbench
+  (`.forge/workbench/examples/contacts.csv`), not in `knowledge/`; the flow's
+  input is a file field. A pack's `workbench/...` files land there.
 - Agent and task inspectors: the flows using the file and the agent's token
   cost are chips in the header ("3 flows", "≈ 1,288 tok · 4 %"); a click
   shows the details and *Measure*; the editor gets the room.
