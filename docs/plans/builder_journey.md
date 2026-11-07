@@ -1,5 +1,26 @@
 # Build a flow with small models: what we learned
 
+**A word first.** What follows are observations from real runs on one
+machine (a Ryzen AI Max 385 with 64 GB, Ollama, models of 2 to 31B), not
+statistics: often one run per setting, sometimes two or three, and runs
+of the same setting vary. Every statement hangs on a run record you
+could open. We kept the variation in sight rather than smoothing it
+("once 27, once 25, a different task missing each time"), and where more
+runs come, they are added, not swapped in. The aim was not a benchmark
+but what someone meets who uses local models for real work: a meeting
+transcript, a folder of documents, a list of sources.
+
+Two things we took from it at the start. "The AI builds it all for you"
+is not what local models do, and the ready-made tools on the market meet
+the same limits; what helps is a builder that is checked. The most
+useful part of *Build a flow* turned out not to be the model but VAF's
+check around it: it knows every tool's arguments and result fields,
+every agent's model and context, what a review returns and who reads
+it, and it says so before anything runs, with a trial run on example
+data after that. A model's draft that passes it can still be weak; one
+that fails it never reaches a run. That check is what makes a 27B
+builder usable, and it is not something one gets elsewhere.
+
 October 29 to November 1, 2026: *Build a flow* (`vaf_build_flow`, built
 in) was tried on three real requests with local models of 12 to 31B, and
 every failure changed VAF a little. This page keeps the story: what went

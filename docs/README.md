@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Builder journey: a foreword on what the page is (observations from real
+  runs, not statistics) and why the check is the builder's real value.
 - Builder journey and model benchmarks: the meeting flow built in one go
   with deadlines; `gemma4:12b` extracting found 7/7, 7/10 and 26/29 with
   nothing wrong.
