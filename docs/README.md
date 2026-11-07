@@ -34,6 +34,11 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-07
+- *Build a flow*: the building blocks mark an agent with `think: false`
+  "thinking off"; the skill has the builder copy it with thinking on for
+  a step that judges a whole text.
+
 ### 2026-11-06
 - Builder journey: the checked second pass, the cut-off builder, and the
   meeting in one chat with thinking (no edge for parts while a text fits).

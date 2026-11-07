@@ -239,6 +239,11 @@ def test_the_building_blocks_name_what_the_project_has(project):
 
     text = run_tool(flow_building_blocks, project)
     assert "- zeugnis_pruefer (no tools: text in, text out; context: Ollama's default)" in text
+    agent = project.agents_dir / "zeugnis_pruefer.md"
+    agent.write_text(agent.read_text(encoding="utf-8").replace("---\n", "---\noptions:\n  think: false\n", 1),
+                     encoding="utf-8")
+    assert "- zeugnis_pruefer (no tools: text in, text out; context: Ollama's default; thinking off)" in run_tool(
+        flow_building_blocks, project)
     assert "- satz_bewerten(satz, bereich) -> text" in text
     assert "- imap_move_email(email_ids*, target_folder*, source_folder=\"INBOX\"):" in text
     assert "-> {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}" in text

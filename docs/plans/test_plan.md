@@ -2435,6 +2435,9 @@ challenge was missing.
       per person, a review, mails): the flow gives the transcript whole to
       one agent (or splits with a part size whose default holds it), the
       agent without `think: false`.
+- [ ] The building blocks show `data_extractor (…; thinking off)`; the
+      flow for a meeting gives the extraction an agent without
+      `think: false` (a copy in its own block).
 - [ ] *Build a flow* for a book in Knowledge: still parts
       (`knowledge_file_outline`, a loop, a joining step).
 

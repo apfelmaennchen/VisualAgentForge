@@ -52,8 +52,9 @@ data (a table, a mailbox, a long document):
 it (a meeting transcript, a contract, an article: who promised what, what
 a later line corrects) goes whole to one agent step when it fits: below
 half of the agent's context, about 8,000 words for 32k (German: about 1.5
-tokens a word). Leave that agent's thinking on (no `think: false`): it is
-the step that judges. Parts lose what crosses them (a correction, a
+tokens a word). That agent thinks: it is the step that judges. One the building blocks
+mark "thinking off" gets a copy of its own without `think: false` (its
+file in a block of its own, under a new name). Parts lose what crosses them (a correction, a
 hand-over, a summary that says it all again), and no merging step gets it
 back; measured on a 3,900-word meeting, one call with thinking found more
 and wrong nothing, three parts plus merging left duplicates. Split only

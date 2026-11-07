@@ -351,6 +351,14 @@ def flow_building_blocks(
             # How much one call may hold: the builder sizes a step's data by it
             num_ctx = agent.options.num_ctx if agent.options else None
             tools += f"; context {num_ctx:,} tokens" if num_ctx else "; context: Ollama's default"
+            # The skill wants thinking on for the agent that judges a whole
+            # text: without this the builder took data_extractor (think:
+            # false) for a meeting transcript, unseen
+            think = getattr(agent.options, "think", None) if agent.options else None
+            if think is False:
+                tools += "; thinking off"
+            elif think not in (None, True):
+                tools += f"; thinking {think}"
         except Exception:
             tools = "file does not load"
         lines.append(f"- {agent_id} ({tools})")
