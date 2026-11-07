@@ -1305,7 +1305,7 @@ def test_build_a_flow_ends_with_the_design_checklist(project):
     review = run.results["result"].split("**Before you save: the design**")[1]
     # The steps as facts: what runs on a model and with how many tools
     assert "- `parts`: tool `split_text`, no model" in review
-    assert "- `sort`: model: agent `part_sorter` (no tools), task `sort_part`" in review
+    assert f"- `sort`: model: agent `part_sorter` ({settings.DEFAULT_MODEL}, no tools), task `sort_part`" in review
     assert "- A model only where judgment is needed" in review
 
 
@@ -1343,7 +1343,7 @@ def test_build_a_flow_with_the_design_review_as_an_option(project, on):
     # The reviewer sees what the person sees: the request, the outline, the files, the numbered questions
     sent = agent.review_inputs
     assert sent["request"] == "Split a text and sort each part"
-    assert "- `sort`: model: agent `part_sorter` (no tools), task `sort_part`" in sent["outline"]
+    assert f"- `sort`: model: agent `part_sorter` ({settings.DEFAULT_MODEL}, no tools), task `sort_part`" in sent["outline"]
     assert "name: part_sorter" in sent["files"] and "name: sort_part" in sent["files"]
     assert sent["questions"].startswith("1. A model only where judgment is needed")
     # What the flow's tools give, so the reviewer does not guess it

@@ -169,6 +169,10 @@ DESIGN_CHECKLIST = [
     "A model only where judgment is needed: filtering, comparing dates or numbers, grouping and "
     "counting belong in a script step, reading files in a tool step.",
     "Each agent fits its step: no tools for text work, only the tools it needs otherwise.",
+    "Thinking and the largest model only in the step that judges (reads a whole text, decides who, "
+    "what, which); small models without thinking for the steps that rephrase or fill in.",
+    "Text the flow writes in a fixed form (a list for a review) is written and read back by scripts, "
+    "not by agents.",
     "The loops go over what the request means: 'per customer' is not 'per invoice'.",
     "Each agent step gets one piece (an item, a group, a short summary), not all the data: "
     "prepare in a script, one agent call per item in a loop, join in a script; its card shows "

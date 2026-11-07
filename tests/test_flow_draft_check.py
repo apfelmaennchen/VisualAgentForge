@@ -600,16 +600,17 @@ steps:
         approve: true
 ---
 """
-AGENT = "---\nname: reminder_agent\nmodel: default\ntools: [analyze_tabular_file]\n---\nYou read invoices.\n"
+AGENT = ("---\nname: reminder_agent\nmodel: m1\ntools: [analyze_tabular_file]\noptions:\n  think: false\n---\n"
+         "You read invoices.\n")
 
 
 def test_the_outline_shows_what_runs_on_a_model(project):
     from visual_agent_forge.backend.services.flows.flow_check_service import outline
 
     assert outline(INVOICES, project, [AGENT]) == [
-        "- `analyze`: model: agent `reminder_agent` (1 tool(s)), task `analyze_invoices`",
+        "- `analyze`: model: agent `reminder_agent` (m1, thinking off, 1 tool(s)), task `analyze_invoices`",
         "- `loop_drafts`: repeats for each item of {{ steps.analyze.overdue_invoices }}",
-        "  - `draft`: model: agent `reminder_agent` (1 tool(s)), task `draft_reminder`",
+        "  - `draft`: model: agent `reminder_agent` (m1, thinking off, 1 tool(s)), task `draft_reminder`",
         "- `decide`: if steps.analyze.overdue_invoices | length > 0",
         "  then:",
         "    - `ok`: a person reviews",

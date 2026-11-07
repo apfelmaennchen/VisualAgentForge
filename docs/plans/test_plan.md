@@ -2459,6 +2459,9 @@ challenge was missing.
       thinking, the mails a small one without and `concurrency: 2`; the
       list after the review is read back by a script; merging only runs
       with several parts.
+- [ ] Under the result, *What the flow does* shows e.g. "model: agent
+      `data_extractor` (gemma4:12b, thinking off, no tools)"; the two new
+      design questions are listed (and answered with *Design review*).
 - [ ] The same request on the second transcript (`knowledge/transkript.txt`):
       the flow works unchanged.
 

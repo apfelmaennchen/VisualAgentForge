@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- *Build a flow*: the outline under the result shows each agent step's
+  model and "thinking off"; two new design questions (thinking and the large
+  model only where it judges; fixed formats by scripts).
 - *Build a flow*: an example input given as just a value now reaches a flow's
   only input also when the builder gave that input a default (the trial
   did not start).

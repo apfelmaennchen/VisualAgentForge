@@ -1392,23 +1392,32 @@ def outline(text: str, project: ProjectContext, agent_files: list[str] | None = 
         flow = FlowLoaderService().load_flow_from_text(text, "draft")
     except Exception:
         return []
-    tools_of: dict[str, int] = {}
+    agents: dict[str | None, Any] = {}
     for agent_text in agent_files or []:
         try:
             agent = agent_loader.load_from_text(agent_text, _name_in(agent_text) or "agent")
-            tools_of[agent.name] = tools_of[definition_slug(agent.name)] = len(agent.tools)
+            agents[agent.name] = agents[definition_slug(agent.name)] = agent
         except Exception:
             continue
     lines: list[str] = []
 
     def agent_tools(agent_id: str | None) -> str:
-        if agent_id not in tools_of:
+        """Model, thinking and tools: whether the judging step got the large
+        model with thinking and the rest small ones is seen before saving."""
+        if agent_id not in agents:
             try:
-                tools_of[agent_id] = len(agent_loader.load_from_file(agent_loader.agent_file(project, agent_id)[1]).tools)
+                agents[agent_id] = agent_loader.load_from_file(agent_loader.agent_file(project, agent_id)[1])
             except Exception:
                 return "unknown agent"
-        count = tools_of[agent_id]
-        return "no tools" if count == 0 else f"{count} tool(s)"
+        agent = agents[agent_id]
+        think = getattr(agent.options, "think", None) if agent.options else None
+        parts = [agent.model] if agent.model else []
+        if think is False:
+            parts.append("thinking off")
+        elif think not in (None, True):
+            parts.append(f"thinking {think}")
+        parts.append("no tools" if not agent.tools else f"{len(agent.tools)} tool(s)")
+        return ", ".join(parts)
 
     def walk(steps: list[FlowStep], depth: int, reviewed: bool) -> None:
         indent = "  " * depth

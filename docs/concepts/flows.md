@@ -234,9 +234,12 @@ Builder*, and its result goes into that flow. In a flow, `check_flow_draft` retu
 The check finds what is wrong, not whether the design is good: a date
 filter on an agent instead of a script, reminders per invoice where the
 request said per customer. So the result ends with **Before you save: the
-design**: the steps as facts (what runs on a model and with how many
-tools, what a loop goes over, where a person reviews, what runs without
-asking) and a few questions to check them against. The questions are the
+design**: the steps as facts (what runs on which model, whether it
+thinks, with how many tools, what a loop goes over, where a person
+reviews, what runs without asking) and a few questions to check them
+against, among them whether thinking and the largest model sit only in
+the step that judges, and whether text in a fixed form is written and
+read back by scripts. The questions are the
 list `DESIGN_CHECKLIST` in the flow's `result` script: change or add your
 own there.
 
