@@ -135,6 +135,8 @@ received mail or on a scraped page) cannot turn an agent against you:
   unreachable; `..` and symlinks are resolved first. New files go into the
   session folder; shared files (knowledge, parent sessions) are copied before
   they are changed. A sub-agent works with its caller's files and rights.
+  A file the person gives in a form (`type: file`) is copied into the
+  run's folder first: the person chooses it, not a model.
 - **Filing** (`move_file`, `list_files`) also reaches the project's own
   folders (`inbox/`, `ablage/`, `knowledge/` …), but never `agents/`,
   `tasks/`, `skills/`, `flows/`, `scripts/` (what runs) or anything hidden

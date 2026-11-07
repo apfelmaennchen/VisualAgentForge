@@ -31,6 +31,7 @@ from visual_agent_forge.frontend.components import view_memory
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
+from visual_agent_forge.frontend.components.flow_ui.file_field import FileSource
 from visual_agent_forge.frontend.components.flow_ui.flow_inspector import FlowInspector
 from visual_agent_forge.frontend.components.flow_ui.build_progress import BUILD_FLOW
 from visual_agent_forge.frontend.components.flow_ui.flow_result import FlowResultView, show_record
@@ -575,7 +576,7 @@ class FlowUI:
         self.inputs_box.clear()
         if self.declared_inputs:
             with self.inputs_box:
-                self.start_form = FormFields(self.declared_inputs)
+                self.start_form = FormFields(self.declared_inputs, files=FileSource(self.api_client))
             return
         self.start_form = None
         with self.inputs_box:
@@ -631,7 +632,12 @@ class FlowUI:
                     on_submit=self.submit_input,
                     on_decide=self.decide_approval,
                     code=self._script_code(step),
+                    files=self._run_files(),
                 )
+
+    def _run_files(self) -> FileSource:
+        """A review step's file field uploads into the shown run's folder."""
+        return FileSource(self.api_client, lambda: self._run_sessions.get(self.execution_id or ""))
 
     def _script_code(self, step: FlowStep | None) -> str | None:
         info = self.flows.get(self.flow_id) if self.flow_id else None
@@ -691,6 +697,7 @@ class FlowUI:
                 on_decide=self.decide_approval,
                 compact=True,
                 code=self._script_code(sub_def),
+                files=self._run_files(),
             )
         self._cards[path] = card
         return card

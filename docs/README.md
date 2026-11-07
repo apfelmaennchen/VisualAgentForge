@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Form fields of `type: file` (start form and review steps): upload a file
+  or pick one from the workbench; the run gets it in its work folder (the
+  start form's uploads go to `.forge/workbench/uploads/`).
 - Skill `flow_authoring`: the Knowledge reading recipe (outline, windows,
   merging) only for a document that does not fit; one that fits is read
   whole wherever it lies.

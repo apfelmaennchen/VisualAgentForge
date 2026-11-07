@@ -2474,6 +2474,17 @@ challenge was missing.
       together; `git status` stays clean.
 - [ ] `folder: .forge/workbench` is refused (check and trigger editor).
 
+## 78. A file field in a form (2026-11-07)
+
+- [x] A flow with an input `type: file` and a `read_file` step: the start
+      form shows the field with *upload* and *pick*; an upload lands in
+      `uploads/`, the run gets a copy in its folder and reads it (browser
+      check); *pick* lists the workbench (run folders, `uploads/`).
+- [ ] A review step with a file field: an upload goes into the run's
+      folder, the next step reads it.
+- [ ] `vaf flow run lesen --input file=uploads/transkript.txt`: same result.
+- [ ] A value outside the workbench (`../.env`) is refused with "no file".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

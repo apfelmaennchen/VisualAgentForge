@@ -46,6 +46,9 @@ class FormFieldType(str, Enum):
     # A choice shown as one button per option in a HITL form: the click is
     # the answer and sends the form, so there is no separate Submit
     BUTTONS = "buttons"
+    # A file the person uploads or picks from the workbench; the run gets it
+    # in its work folder and the value is its name there (flow_files.py)
+    FILE = "file"
 
 
 class FormField(BaseModel):

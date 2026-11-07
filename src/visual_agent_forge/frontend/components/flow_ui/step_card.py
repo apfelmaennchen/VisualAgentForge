@@ -21,6 +21,7 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.flow_ui import step_telemetry
+from visual_agent_forge.frontend.components.flow_ui.file_field import FileField, FileSource
 from visual_agent_forge.frontend.components.flow_ui.readable import readable
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.approval_card import Decider
@@ -121,8 +122,10 @@ class StepCard:
         on_decide: Decider | None = None,
         compact: bool = False,
         code: str | None = None,
+        files: FileSource | None = None,
     ) -> None:
         self.path = path
+        self._files = files
         self.step_def = step_def
         self.step_type = step_type
         self.compact = compact
@@ -333,7 +336,7 @@ class StepCard:
             if state.error:
                 render_value("Error", state.error, tone="rose")
             if state.status.value == "awaiting_input" and self.step_type == "hitl" and state.request:
-                HitlForm(state.path, state.request, self._on_submit)
+                HitlForm(state.path, state.request, self._on_submit, self._files)
             if state.status.value == "completed" and self.step_type not in ("loop", "condition"):
                 label = "Answer" if self.step_type == "hitl" else "Result"
                 render_value(label, state.result, tone="emerald")
@@ -353,8 +356,12 @@ class FormFields:
     flow's start form. values() returns the raw values; the backend checks
     and converts them (validate_form_values)."""
 
-    def __init__(self, fields: list[dict[str, Any]], values: dict[str, Any] | None = None) -> None:
+    def __init__(self, fields: list[dict[str, Any]], values: dict[str, Any] | None = None,
+                 files: FileSource | None = None) -> None:
         self._fields: dict[str, tuple[str, Any]] = {}
+        # Where a 'file' field uploads to and picks from; without it a file
+        # field is a plain text field (a name in the workbench)
+        self._files = files
         # A 'buttons' field: (name, options), drawn by the HITL form as its
         # send buttons instead of a widget here
         self.buttons: tuple[str, list[str]] | None = None
@@ -389,13 +396,16 @@ class FormFields:
                 element = ui.select(options, label=label, value=value).props("dense outlined")
         elif kind == "number":
             element = ui.number(label, value=default).props("dense outlined")
+        elif kind == "file" and self._files is not None:
+            element = FileField(label, str(default or ""), self._files)
         elif kind in ("textarea", "list"):
             element = ui.textarea(label, value=default or "").props("dense outlined autogrow")
             if kind == "list":
                 element.props('placeholder="One item per line"')
         else:
             element = ui.input(label, value=default or "").props("dense outlined")
-        element.classes("w-full" if kind not in ("bool", "choice") else "")
+        if not isinstance(element, FileField):
+            element.classes("w-full" if kind not in ("bool", "choice") else "")
         if spec.get("description"):
             ui.label(spec["description"]).classes("text-[11px] text-slate-500 -mt-1")
         self._fields[name] = (kind, element)
@@ -413,6 +423,7 @@ class HitlForm:
         path: str,
         request: dict[str, Any],
         on_submit: Callable[[str, dict[str, Any]], Awaitable[str | None]] | None,
+        files: FileSource | None = None,
     ) -> None:
         self.path = path
         self._on_submit = on_submit
@@ -427,7 +438,7 @@ class HitlForm:
                 ui.markdown(str(request["message"])).classes("w-full text-sm text-slate-800")
             if request.get("show") is not None:
                 render_value("To review", request["show"], tone="amber", readable_data=True)
-            self.form = FormFields(request.get("form") or [])
+            self.form = FormFields(request.get("form") or [], files=files)
             self.buttons: list[Any] = []
             if self.form.buttons:
                 # Each option is its own button: the click is the answer

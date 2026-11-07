@@ -23,7 +23,7 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.processes import owned_elsewhere
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services import session_notices
-from visual_agent_forge.backend.services.flows import flow_report, run_record
+from visual_agent_forge.backend.services.flows import flow_files, flow_report, run_record
 from visual_agent_forge.backend.services.flows import flow_run_repository as repo
 from visual_agent_forge.backend.services.flows.flow_executor_service import (
     FlowExecutorService,
@@ -199,10 +199,16 @@ class FlowRunManager:
                 # Nothing is started: better now than after the first steps
                 # already spent LLM time
                 raise FlowCheckFailed(errors)
+        session_id = request.session_id or f"flow-{flow_ref}-{uuid.uuid4().hex[:8]}"
+        try:
+            # A file the person chose: into the run's work folder, where its tools read
+            inputs = await asyncio.to_thread(flow_files.take_files, project, flow_config.inputs, inputs, session_id)
+        except (ValueError, PermissionError) as exc:
+            raise FlowInputInvalid(f"Flow inputs: {exc}") from exc
         run = FlowRunState(
             execution_id=str(uuid.uuid4()),
             flow_id=flow_ref,
-            session_id=request.session_id or f"flow-{flow_ref}-{uuid.uuid4().hex[:8]}",
+            session_id=session_id,
             inputs=inputs,
             auto_pause_after_step=request.auto_pause_after_step,
             notify_session_id=request.notify_session_id,
@@ -263,7 +269,9 @@ class FlowRunManager:
             raise FlowRunConflict(f"Step '{request.path}' is not awaiting input.")
         try:
             answer = validate_answer(state.request.get("form") or [], request.values)
-        except ValueError as exc:
+            answer = await asyncio.to_thread(flow_files.take_files, project, state.request.get("form") or [],
+                                             answer, run.session_id)
+        except (ValueError, PermissionError) as exc:
             raise FlowInputInvalid(str(exc)) from exc
 
         state.result = answer

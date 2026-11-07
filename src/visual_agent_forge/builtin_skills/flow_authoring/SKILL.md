@@ -67,6 +67,11 @@ fixed form (numbered lines "1. Name – task – date" in a review, a CSV, a
 `key: value` list) goes back into data in a script step, not an agent:
 the same answer every time, in no time.
 
+**A file the person gives** (a transcript, a scan, a table) is an input of
+`type: file`: the start form lets them upload it or pick it from the
+workbench, the run gets it in its work folder and the value is its name,
+for `read_file` and the other tools. Not a text field with a path.
+
 **One text that fits: no parts.** A text whose judgment depends on all of
 it (a meeting transcript, a contract, an article: who promised what, what
 a later line corrects) goes whole to one agent step when it fits: below
@@ -123,7 +128,7 @@ description: An agent drafts a reply, you check it, the flow sends it.
 session_history: false             # true: agent steps see the session's chat
 inputs:                            # the start form
   - name: email
-    type: text                     # text, textarea, number, bool, choice (with options), list
+    type: text                     # text, textarea, number, bool, choice (with options), list, file
     label: Which email
     description: A search like FROM "anna@example.com", or an email ID
   - name: intent

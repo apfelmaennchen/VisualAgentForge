@@ -655,10 +655,22 @@ inputs:
 | Field | Meaning |
 |---|---|
 | `name` | Used as `{{ inputs.<name> }}` |
-| `type` | `text` (default), `textarea`, `number`, `bool`, `choice` (with `options`), `list` (one item per line, commas or a JSON array) |
+| `type` | `text` (default), `textarea`, `number`, `bool`, `choice` (with `options`), `list` (one item per line, commas or a JSON array), `file` (a file the person uploads or picks from the workbench; see below) |
 | `label`, `description` | Shown in the start form |
 | `default` | Used when the field is left empty |
 | `required` | Default `true` (a `bool` is never empty) |
+
+**A file from the person** (`type: file`, in the start form and in a
+review step's form): the field has two buttons, *upload* (from this
+computer) and *pick* (a file of the workbench: any run's work folder or
+`uploads/`). The start form uploads to the workbench folder `uploads/`;
+when the run starts, the file is copied into the run's work folder and
+the input's value is its name there, so `read_file` and the other tools
+read it (they reach only the run's own files). A review step's form
+uploads straight into the run's folder. Nothing outside the workbench can
+be taken. From `vaf flow run` or the API the value is a path in the
+workbench (`uploads/transkript.txt`). A folder trigger fills a `file`
+input the same way.
 
 When a run starts, values are converted to their type, defaults applied, and
 missing or unknown inputs refused — nothing runs with bad inputs. The check
