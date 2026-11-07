@@ -13,6 +13,7 @@ check names the mistake.
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -118,6 +119,22 @@ def extract_definition(text: str) -> tuple[str, str] | None:
 def name_of(text: str) -> str:
     found = frontmatter_at(text.splitlines(), 0)
     return str(found[0]["name"]) if found else ""
+
+
+def with_name(text: str, name: str) -> str:
+    """The file with `name:` in its frontmatter set to `name` (quoted when
+    YAML needs it); the text unchanged without a frontmatter name line."""
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return text
+    value = json.dumps(name, ensure_ascii=False) if re.search(r"[:#'\"\[\]{}&*!|>%@`]|^\s|\s$", name) else name
+    for index in range(1, len(lines)):
+        if lines[index].strip() == "---":
+            break
+        if re.match(r"name:", lines[index]):
+            lines[index] = f"name: {value}"
+            return "\n".join(lines)
+    return text
 
 
 def take_over_label(kind: str, name: str, several: bool = False) -> tuple[str, str]:

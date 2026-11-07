@@ -208,6 +208,8 @@ makes sense, and the steps can be opened and read.
 - [ ] *Flows › Edit › Builder* (Build a flow beside the blocks): the rounds
       show as they run, the result lands in the blocks; a change request on
       the edited flow starts from it.
+- [ ] *New flow* "Besprechung", the builder beside it: the result keeps
+      that name; after Save the flow list has one flow, not two.
 - [ ] *Builder* with *Example inputs* (`file: <a CSV in the work folder>`):
       the flow's inputs have that name, *Check 1* includes the trial run,
       and nothing is sent or moved by it.

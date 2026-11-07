@@ -4,6 +4,7 @@ description: "vaf_builder corrects the problems the flow check found in a flow d
 input_variables:
   - request
   - current_flow
+  - flow_name
   - draft
   - problems
   - building_blocks
@@ -21,6 +22,8 @@ The request changes this flow. Keep everything of it the request does not ask to
 <current_flow>
 {{ current_flow }}
 </current_flow>
+{% endif %}{% if flow_name %}
+The flow's name stays "{{ flow_name }}" (`name:` in the frontmatter): the person created the flow under this name.
 {% endif %}{% if example_inputs %}
 The person will try the flow on these values; declare its inputs with exactly these names:
 

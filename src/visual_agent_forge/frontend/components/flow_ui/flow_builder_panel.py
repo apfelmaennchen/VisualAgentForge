@@ -7,7 +7,8 @@ checks and corrects, and you watch its rounds here; its result (the files
 and the design checklist) takes the flow into the open editor, unsaved.
 
 The open flow goes along as `current_flow` when it has steps, so the
-builder changes what you see. The last run of each flow is remembered for
+builder changes what you see; a new, empty flow sends its name
+(`flow_name`), so the builder's flow is that one. The last run of each flow is remembered for
 the browser tab: closing the panel (or taking a task over) and opening it
 again shows that run.
 """
@@ -46,12 +47,14 @@ class BuilderPanel:
         current_flow: Callable[[], str],
         take_flow: Callable[[str], Awaitable[None]],
         last_runs: dict[str, str],
+        flow_name: Callable[[], str] = lambda: "",
     ) -> None:
         self.api_client = api_client
         self.flow_id = flow_id
         self.current_flow = current_flow
         self.take_flow = take_flow
         self.last_runs = last_runs
+        self.flow_name = flow_name
         self.execution_id: str | None = last_runs.get(flow_id)
         self.request: ui.textarea | None = None
         self.example_inputs: ui.textarea | None = None
@@ -118,7 +121,7 @@ class BuilderPanel:
         if not text:
             ui.notify("Describe the flow first.", color="warning")
             return
-        inputs = {"request": text, "current_flow": self.current_flow() or "",
+        inputs = {"request": text, "current_flow": self.current_flow() or "", "flow_name": self.flow_name() or "",
                   "example_inputs": (self.example_inputs.value or "") if self.example_inputs else "",
                   "design_review": bool(self.design_review and self.design_review.value)}
         response, err, _ = await self.api_client.flows.run(BUILD_FLOW, FlowRunRequest(inputs=inputs))

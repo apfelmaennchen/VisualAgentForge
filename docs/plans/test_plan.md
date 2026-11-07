@@ -2441,6 +2441,14 @@ challenge was missing.
 - [ ] *Build a flow* for a book in Knowledge: still parts
       (`knowledge_file_outline`, a loop, a joining step).
 
+## 75. A new flow keeps its name (2026-11-07)
+
+- [x] *Flows › New flow* "Besprechung": the builder opens beside it; a
+      build sends `flow_name: Besprechung` (run record; browser check).
+- [ ] With Ollama: the result's flow is named *Besprechung*; *Take over
+      all* puts it into `flows/besprechung.md`, Save; the flow list shows
+      one flow, no second one under the builder's name.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

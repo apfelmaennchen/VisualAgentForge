@@ -26,7 +26,7 @@ from visual_agent_forge.frontend.components.definition_files import (
     delete_definition,
     is_own_event,
 )
-from visual_agent_forge.frontend.components.definition_text import name_of
+from visual_agent_forge.frontend.components.definition_text import name_of, with_name
 from visual_agent_forge.frontend.components import view_memory
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
@@ -896,7 +896,7 @@ class FlowUI:
 
         self._dispose_builder()
         self._builder = BuilderPanel(self.api_client, self.flow_id or "new", self._flow_for_builder,
-                                     self._take_from_builder, self._builder_runs)
+                                     self._take_from_builder, self._builder_runs, self._name_for_builder)
         await self._builder.render(container, on_close=lambda: container.set_visibility(False),
                                    on_file=self._open_flow_inspector)
 
@@ -913,11 +913,21 @@ class FlowUI:
             return ""
         return self.editor.doc.text
 
+    def _name_for_builder(self) -> str:
+        """The name a new, empty flow was given: the builder writes it, so
+        its flow is this one and not a second flow of the builder's naming."""
+        if not self.editor or self.editor.doc.get(["steps"]) or self.flow_id == BUILD_FLOW:
+            return ""
+        return name_of(self.editor.doc.text).strip()
+
     async def _take_from_builder(self, text: str) -> None:
         if not self.editor or self.flow_id == BUILD_FLOW:
             # Never into Build a flow itself: a flow built beside it is a new one
             await self.take_draft(text)
             return
+        if name := self._name_for_builder():
+            # A model may still name it its own way: the open flow keeps its name
+            text = with_name(text, name)
         # Into the open flow (unsaved), whatever name the builder gave it
         self.editor.apply_text_now(text)
         ui.notify("The builder's flow is in the blocks, not saved yet: check it, then Save (or Revert).",

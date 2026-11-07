@@ -4,6 +4,7 @@ description: "vaf_builder writes a flow file from a description, or changes an e
 input_variables:
   - request
   - current_flow
+  - flow_name
   - building_blocks
   - example_inputs
 output_format: text
@@ -13,7 +14,7 @@ output_format: text
 <current_flow>
 {{ current_flow }}
 </current_flow>
-{% else %}Write a flow for Visual Agent Forge that does what is described below.
+{% else %}Write a flow for Visual Agent Forge that does what is described below.{% if flow_name %} Its name is "{{ flow_name }}" (`name:` in the frontmatter): the person created the flow under this name.{% endif %}
 {% endif %}
 <request>
 {{ request }}

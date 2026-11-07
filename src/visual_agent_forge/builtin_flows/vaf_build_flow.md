@@ -13,6 +13,12 @@ inputs:
     description: The complete file of a flow this one should change; empty for a new flow.
     required: false
     default: ""
+  - name: flow_name
+    type: text
+    label: Name of the new flow (optional)
+    description: "The name the flow gets (its file is named after it); empty: the builder names it. The builder panel of a new, empty flow fills it in."
+    required: false
+    default: ""
   - name: example_inputs
     type: textarea
     label: Example inputs for a trial run (optional)
@@ -40,6 +46,7 @@ steps:
     inputs:
       request: "{{ inputs.request }}"
       current_flow: "{{ inputs.current_flow }}"
+      flow_name: "{{ inputs.flow_name }}"
       building_blocks: "{{ steps.blocks }}"
       example_inputs: "{{ inputs.example_inputs }}"
   - id: check_1
@@ -62,6 +69,7 @@ steps:
         inputs:
           request: "{{ inputs.request }}"
           current_flow: "{{ inputs.current_flow }}"
+          flow_name: "{{ inputs.flow_name }}"
           draft: "{{ steps.check_1.answer }}"
           problems: "{{ steps.check_1.report }}"
           building_blocks: "{{ steps.blocks }}"
@@ -84,6 +92,7 @@ steps:
             inputs:
               request: "{{ inputs.request }}"
               current_flow: "{{ inputs.current_flow }}"
+              flow_name: "{{ inputs.flow_name }}"
               draft: "{{ steps.check_2.answer }}"
               problems: "{{ steps.check_2.report }}"
               building_blocks: "{{ steps.blocks }}"

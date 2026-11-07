@@ -223,7 +223,10 @@ step you can open, and the run record shows how the flow came about. The
 result is the flow and its new task as code blocks with what the last
 check found; **→ Flow editor** and **→ Task inspector** under it take them
 into their editors, unsaved. Give it *Flow to change* (a flow's complete
-file) to change a flow. In a flow, `check_flow_draft` returns data:
+file) to change a flow, or *Name of the new flow* for the name it gets
+(the builder beside a new, empty flow fills it in, and the flow taken
+over keeps that name: one flow, not a second one of the builder's
+naming). In a flow, `check_flow_draft` returns data:
 `{errors, warnings, report, answer, flow, task_files, agent_files, outline}`.
 
 The check finds what is wrong, not whether the design is good: a date

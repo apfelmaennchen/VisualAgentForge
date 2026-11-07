@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- *Build a flow* beside a new, empty flow: the builder gets the flow's name
+  (new input *Name of the new flow*) and the flow taken over keeps it, so
+  no second flow of the builder's naming.
 - *Build a flow*: the building blocks mark an agent with `think: false`
   "thinking off"; the skill has the builder copy it with thinking on for
   a step that judges a whole text.
