@@ -12,6 +12,7 @@ from visual_agent_forge.backend.services.flows.flow_check_service import check_f
 from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.backend.services.flows.step_handlers import BaseStepHandler
+from visual_agent_forge.backend.services.flows.flow_files import take_files
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus, StepRunStatus
 from visual_agent_forge.schemas.flows import StepType, validate_form_values
@@ -925,6 +926,7 @@ def test_zeugnis_testsatz_counts_hits_per_method(project, with_agent):
     executor.register_custom_handler(StepType.DECISION, decision)
     executor.register_custom_handler(StepType.AGENT, agent)
     inputs = validate_form_values(flow.inputs, {"agent": with_agent}, use_defaults=True)
+    inputs = take_files(project, flow.inputs, inputs, "s")  # the example list from the workbench
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
@@ -963,6 +965,7 @@ def test_zeugnis_testsatz_takes_only_the_chosen_areas(project):
     executor, decision = FlowExecutorService(), SatzDecision()
     executor.register_custom_handler(StepType.DECISION, decision)
     inputs = validate_form_values(flow.inputs, {"bereiche": "Verhalten"}, use_defaults=True)
+    inputs = take_files(project, flow.inputs, inputs, "s")
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error

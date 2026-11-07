@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- The Arbeitszeugnis test set (`zeugnis_testsatz.csv`) is a work file too: in
+  the workbench, the flow's input a file field.
 - The serial letters' example contact list is a work file: in the workbench
   (`.forge/workbench/examples/contacts.csv`), not in `knowledge/`; the flow's
   input is a file field. A pack's `workbench/...` files land there.

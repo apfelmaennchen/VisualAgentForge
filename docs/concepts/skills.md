@@ -201,7 +201,7 @@ Per confidence band it shows how often the decision model hits (and the
 agent on the same sentences), and with the agent per threshold what
 sorting first would give and how many sentences would go to the agent:
 the table to pick the *Schwelle* of the check for your models. The example file
-`knowledge/examples/zeugnis_testsatz.csv` has 16 sentences from the
+`examples/zeugnis_testsatz.csv` in the workbench has 16 sentences from the
 skills' tables; guidebooks with a few hundred graded sentences make a
 real test set (keep their lists in your project, they are their authors'
 work). So a change to a skill or to the decision criteria is measured,
