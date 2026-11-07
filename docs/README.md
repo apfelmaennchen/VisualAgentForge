@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Inspectors: the file editor fills the panel down to its bottom (it was
+  too short in the task inspector and ran out of the frame in others).
 - The agent's token estimate counts preloaded skills whole (`preload_skills:
   true`; `vaf_builder` was off by 7,700 tokens); after *Measure* the chip
   shows the measured count.

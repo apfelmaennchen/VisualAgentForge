@@ -28,11 +28,12 @@ class FrontmatterForm(ui.card):
     """
 
     def __init__(self, fields: list, initial_content: str = "", on_change=None,
-                 editor_height: str = "h-[calc(100vh-410px)]", **kwargs):
+                 **kwargs):
         super().__init__(**kwargs)
-        # Fewer fields above it (the flow inspector): the editor takes the room
-        self.editor_height = editor_height
-        self.classes('w-full p-4 bg-white border border-slate-200 rounded-lg shadow-none')
+        # The card fills the inspector down to its bottom and the editor the
+        # card: a fixed calc(100vh - …) was too short in one inspector and ran
+        # out of the frame in another (more fields, notes, a chip row)
+        self.classes('w-full flex-1 min-h-0 p-4 bg-white border border-slate-200 rounded-lg shadow-none')
 
         self.fields = fields
         self.on_change_callback = on_change
@@ -132,7 +133,7 @@ class FrontmatterForm(ui.card):
                 # Long prompt lines and descriptions: read without scrolling sideways
                 line_wrapping=True,
                 on_change=lambda e: self._update_from_editor(e.value)
-            ).classes(f'{self.editor_height} w-full border border-slate-200 rounded-md shadow-none')
+            ).classes('flex-1 min-h-[12rem] w-full border border-slate-200 rounded-md shadow-none')
 
     async def _open_picker(self, key: str, picker) -> None:
         current = self.inputs[key].value

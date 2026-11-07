@@ -79,8 +79,7 @@ class FlowInspector:
                 ui.label(
                     "Linked to the flow editor: changes show up in the cards right away."
                 ).classes("text-[10px] text-slate-400 -mt-2 mb-1")
-            self.card = card_cls(fields=flow_fields(text), initial_content=text, on_change=self._changed,
-                                 editor_height="h-[calc(100vh-270px)]")
+            self.card = card_cls(fields=flow_fields(text), initial_content=text, on_change=self._changed)
             hints = {"output": "flow_output", "session_history": "session_history"}
             for key, hint in hints.items():
                 if key in self.card.inputs:
