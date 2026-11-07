@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Model benchmarks: a second meeting of another kind (`strategie_meeting.txt`,
+  written by Gemini) with its 7 tasks; the builder's meeting flow found all.
 - *Build a flow*: the building blocks give each agent's model; the skill
   `flow_authoring` asks for a model per step (the judging step large with
   thinking, the rest small without, loops `concurrency: 2`), a merging step

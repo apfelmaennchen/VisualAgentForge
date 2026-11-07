@@ -601,6 +601,35 @@ draft head or the backend's kernels are, a run with
 models stay loaded (*Large*: builder and agents, about 33 GB together).
 On this machine: Vulkan.
 
+#### A meeting of another kind
+
+So the flow is not fitted to one text: a transcript written by Gemini in
+another form (`[Name] (12:18):` with times, roles, a moderator handing
+out tasks, a person joining late, passages left out):
+`src/visual_agent_forge/backend/services/bench_data/strategie_meeting.txt`,
+about 1,100 words. 7 tasks:
+
+- Michael: the SSL certificates and the firewall today (at 10); the
+  production migration **next Tuesday** (moved up for his conference);
+  product photos in the hall on Wednesday, in the shared folder by 2 pm
+  (hesitant, then yes);
+- Sarah: the discount matrix by **Monday morning** (first "tomorrow
+  afternoon", corrected for a workshop); reading the landing page texts on
+  **Wednesday morning** (not "this afternoon");
+- David: check and adapt the data processing agreements, the draft in the
+  portal by Friday noon (**Michael declines**, David takes it);
+- Lisa: the landing page's final release by the end of the week.
+
+Two small follow-ups count only for a strict reading: Michael sends
+Thomas a note after the fix ("Mach ich."), Lisa fetches the raw photos.
+Unlike the long meeting, the moderator's summary names all seven with the
+corrections in: this text tests corrections and hand-overs, the long one
+also tasks no summary names.
+
+The meeting flow of the builder (one part, `gemma4:12b` extracting with
+thinking, `gemma4:e4b` for the rest; 2026-11-07, 1 min 21 s): **7 of 7**,
+both small follow-ups missing, nothing wrong.
+
 ### Two calls at once: `OLLAMA_NUM_PARALLEL=2` (2026-11-07)
 
 On Vulkan it works now (earlier tries did not): Ollama loads the chat

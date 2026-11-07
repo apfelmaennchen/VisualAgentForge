@@ -144,3 +144,13 @@ def test_the_series_continues_the_long_meeting():
     assert "Realistisch ist jetzt der 4. Dezember" in second and "Den Post machen wir also nicht" in second
     assert "Dann übernimmst du die Datenschutzerklärung, Emil" in second
     assert "Das übernehme ich, das gehört ja zum Stand" in third and "Das streiche ich" in third
+
+
+def test_a_meeting_of_another_kind():
+    """A Gemini transcript in another form: a corrected date, a task
+    declined and handed to someone who joined late."""
+    from pathlib import Path
+
+    text = (Path(build_bench.__file__).parent / "bench_data" / "strategie_meeting.txt").read_text(encoding="utf-8")
+    assert "Lass uns lieber Montagvormittag festhalten" in text and "Da bin ich der Falsche" in text
+    assert "Ich stelle euch den Entwurf bis Freitagmittag ins interne Dokumenten-Portal" in text
