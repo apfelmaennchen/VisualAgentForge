@@ -2462,6 +2462,14 @@ challenge was missing.
 - [ ] The same request on the second transcript (`knowledge/transkript.txt`):
       the flow works unchanged.
 
+## 77. A folder trigger on .forge/inbox (2026-11-07)
+
+- [ ] The meeting flow with `folder: .forge/inbox/besprechungen`,
+      `pattern: "*.txt"`, `move: true`: switch on (the folder is created),
+      drop three transcripts at once: one run at a time, the next after
+      the review of the previous was answered; `git status` stays clean.
+- [ ] `folder: .forge/workbench` is refused (check and trigger editor).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

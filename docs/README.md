@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Folder triggers may watch `.forge/inbox/...` (git ignores `.forge`):
+  scans and transcripts stay out of the project's history; the examples
+  use it.
 - Model benchmarks: two meetings of another kind (`strategie_meeting.txt`, `crm_meeting.txt`,
   written by Gemini) with their tasks; the builder's meeting flow found 7 of 7
   and 9 of 10.

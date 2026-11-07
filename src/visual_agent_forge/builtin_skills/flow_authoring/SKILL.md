@@ -305,7 +305,7 @@ user wants that, with the inputs each run gets:
 triggers:
   - schedule: "0 7 * * 1"          # cron: Mondays at 7:00
     inputs: {topic: weekly}
-  - folder: inbox/scans            # a run per new file
+  - folder: .forge/inbox/scans     # a run per new file (git ignores .forge)
     pattern: "*.pdf"
   - mail: VAF/Invoices             # a run per mail moved into this folder
 ```

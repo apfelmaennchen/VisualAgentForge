@@ -907,7 +907,7 @@ triggers:
     session: weekly-miller    # optional: all its runs in one session
   - every: 15m                # or an interval: 15m, 2h, 1d (at least 1m)
     catch_up: none            # missed runs: last (default) or none
-  - folder: inbox/scans       # or a folder of the project: a run per new file
+  - folder: .forge/inbox/scans   # or a folder of the project: a run per new file
     pattern: "*.pdf"          # optional: which files (a list works too)
     move: true                # optional: move the file into the run (default: copy)
   - mail: VAF/Invoices        # or a mail folder: a run per new mail
@@ -1109,8 +1109,12 @@ file in, a run starts with it.
   section shows how many wait. A run that cannot start (check errors)
   puts a moved file back and logs why; that file is not retried until it
   changes.
-- The folder is inside the project (e.g. `inbox/scans`, created when you
-  switch the trigger on); VAF's own `.forge` is not allowed. ⚡ *Fire now*
+- The folder is inside the project, created when you switch the trigger
+  on. Best under `.forge/inbox/` (e.g. `.forge/inbox/scans`): git ignores
+  `.forge`, so scans and transcripts (private, and only passing through)
+  never end up in the project's history. The rest of `.forge` (VAF's own
+  data) is not allowed. In Finder `.forge` is hidden (Cmd+Shift+. shows
+  it); a scanner or a folder action is set up once anyway. ⚡ *Fire now*
   takes the oldest new file.
 
 - **Off until you switch it on.** The *Triggers* section of the run view

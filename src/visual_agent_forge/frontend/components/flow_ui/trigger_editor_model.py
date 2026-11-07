@@ -70,7 +70,7 @@ FIELDS: dict[str, list[TriggerField]] = {
         _CATCH_UP, _SESSION,
     ],
     "folder": [
-        TriggerField(("folder",), "Project folder", hint="A folder of the project, e.g. 'inbox/scans': every "
+        TriggerField(("folder",), "Project folder", hint="A folder of the project, e.g. '.forge/inbox/scans' (git ignores .forge): every "
                      "new file starts a run with a copy of it in the run's work folder."),
         TriggerField(("pattern",), "Only files like", "list", hint="e.g. '*.pdf' or '*.pdf, *.jpg'; empty: all."),
         TriggerField(("input",), "Input for the file name", "select", "inputs",

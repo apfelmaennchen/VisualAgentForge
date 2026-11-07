@@ -41,10 +41,18 @@ def write_flow(project, trigger_yaml, inputs_yaml=""):
 
 # --- the field ------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("folder", ["../outside", "/etc", "C:/Users", "~/Downloads", ".forge/db", ".git", ""])
+@pytest.mark.parametrize("folder", ["../outside", "/etc", "C:/Users", "~/Downloads", ".forge/db", ".forge/inbox",
+                                    ".forge/workbench/x", ".git", ""])
 def test_folders_outside_the_project_are_refused(folder):
     with pytest.raises(ValueError, match="folder"):
         FlowConfig(id="f", name="f", steps=[], triggers=[{"folder": folder}])
+
+
+def test_the_inbox_in_forge_may_be_watched():
+    """Transcripts and scans are temporary and private: under .forge, which
+    git ignores, not in a folder of their own that git would keep."""
+    trigger = FlowConfig(id="f", name="f", steps=[], triggers=[{"folder": ".forge/inbox/besprechungen"}]).triggers[0]
+    assert trigger.spec == ".forge/inbox/besprechungen"
 
 
 def test_folder_options_belong_to_folder_triggers():
