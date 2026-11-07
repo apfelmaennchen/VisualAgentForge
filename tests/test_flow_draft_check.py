@@ -1298,3 +1298,15 @@ def test_an_agent_file_no_step_uses_is_named(project):
     assert any("brings the agent file 'task_reconciler', but no step uses it" in m for m in messages)
     used = flow.replace("zeugnis_pruefer", "task_reconciler")
     assert not any("no step uses it" in p.message for p in check_text(used, project, new_tasks={"x"}, agent_files=[agent]))
+
+
+def test_an_input_with_an_empty_default_must_be_optional(project):
+    """The meeting flow's date 'can stay empty' had default: "" without
+    required: false: the start form refused it, the trial did not start."""
+    flow = ("---\nname: f\ninputs:\n  - name: day\n    type: text\n    default: \"\"\nsteps:\n"
+            "  - id: s\n    type: script\n    script: noop\n    execution_mode: python\n    inputs:\n"
+            "      d: \"{{ inputs.day }}\"\n---\n```python\ndef noop(d):\n    return d\n```\n")
+    messages = [p.message for p in check_text(flow, project) if p.severity == "error"]
+    assert any("has the empty default" in m and "required: false" in m for m in messages)
+    optional = flow.replace('default: ""', 'default: ""\n    required: false')
+    assert not [p for p in check_text(optional, project) if p.severity == "error"]

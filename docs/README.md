@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- The flow check: an input with `default: \"\"` must say `required: false`
+  (the start form refused it empty).
 - The inspector's text editor wraps long lines; the block editor's library
   shows "Tools" once above the tool areas, then only their names.
 - Deleting a flow offers to delete its tasks (ticked) and agents (not

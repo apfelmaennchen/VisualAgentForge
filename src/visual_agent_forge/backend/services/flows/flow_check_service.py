@@ -151,6 +151,15 @@ class FlowChecker:
         self._check_output()
         self._check_triggers()
         for field in self.flow.inputs:
+            if field.required and field.type.value != "bool" and field.default == "":
+                # qwen3.8 wrote 'can stay empty' in the description and
+                # default: "", which the start form refuses as missing
+                self._add(
+                    "error",
+                    f"Flow input '{field.name}' has the empty default \"\" but is required, so the start "
+                    "refuses it empty. If it may stay empty, add `required: false`.",
+                    field_name=f"inputs.{field.name}",
+                )
             if field.name not in self._used_inputs:
                 self._add(
                     "warning",
