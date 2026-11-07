@@ -653,6 +653,21 @@ The same flow (`gemma4:26b` extracting, 1 min 16 s): **9 of 10**, nothing
 wrong; plan B was missing, a task that depends on a condition and goes to
 someone who was not there, though the summary names it.
 
+#### The builder's meeting flow on all three (2026-11-07)
+
+Built by `qwen3.8:27b` from the person's request with deadlines (one
+part, a script for the review list and reading it back, a mail per
+person, two at a time); the extraction on **`gemma4:12b` with thinking**:
+
+| Transcript | Extraction | Found | Wrong | Deadlines |
+|---|---|---|---|---|
+| `strategie_meeting.txt` | 1 min 04 s | **7 of 7** | 0 | all as dates and right, from the date in the text |
+| `crm_meeting.txt` | 2 min 04 s | 7 of 10 (plan B found; the agreement this afternoon, the call to the agency, the raw files missing) | 0 | wording only (no meeting date) |
+| `besprechung_lang.txt` | 2 min 49 s | **26 of 29** (Ben's interface, write access, the question to Mrs Krume, the stand's cost missing) | 0 | wording only (no meeting date) |
+
+A good result for 12b: nothing wrong on any of the three, as many as a
+12b chat with thinking, and a flow around it that a chat does not give.
+
 ### Two calls at once: `OLLAMA_NUM_PARALLEL=2` (2026-11-07)
 
 On Vulkan it works now (earlier tries did not): Ollama loads the chat

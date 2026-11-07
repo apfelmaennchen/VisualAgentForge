@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Builder journey and model benchmarks: the meeting flow built in one go
+  with deadlines; `gemma4:12b` extracting found 7/7, 7/10 and 26/29 with
+  nothing wrong.
 - Flow inspector: fields only for choices (the result step as a list of the
   top-level steps, the session history); name and description are typed
   in the file, which now gets the room.

@@ -396,6 +396,66 @@ where the overview counts, small ones in parallel for the many small
 pieces, scripts for what needs no judgment. A chat has one model for
 everything, and it has to be the big one.
 
+### Built in one go, with the deadlines
+
+The rebuilds in between were uneven: the same request, the same builder,
+once parts and merging, once the book recipe (the example lay under
+`knowledge/`), once the small model as builder (`VAF_BUILDER_MODEL` had
+followed the default model: English tasks, a mail per task, the
+schema not kept; and a later build reused those saved tasks, so a weak
+build leaves its building blocks behind). What came of it, each from a
+run record:
+
+- the building blocks name each agent's model and "thinking off";
+- the outline under the result names model and thinking per step, and
+  the design checklist asks whether thinking and the largest model sit in
+  the judging step and whether a fixed list is written and read back by
+  scripts; the design review flagged exactly the weak points from then on;
+- the skill `flow_authoring`: a model per step, merging only for parts,
+  scripts for fixed formats, the Knowledge recipe only for what does not
+  fit, `type: file` for a file the person gives;
+- form fields of `type: file` (upload or pick from the workbench, copied
+  into the run), since tools read only the run's own files;
+- the check: a drafted file no step uses, an input with an empty default
+  that is still required.
+
+Then the whole request in a person's words, with the deadlines ("Die
+Fristen will ich als echte Daten … Wo eine Frist nicht eindeutig ist …
+will ich das sehen … Der Wortlaut soll stehen bleiben") and "Was für
+alle gilt, gehört zu jeder Person", built by `qwen3.8:27b` in 18 minutes
+with no correction round:
+
+- the transcript as `type: file`, read whole by a new agent
+  `transcript_extractor` with thinking (the largest model the project has
+  is `gemma4:12b`);
+- a script writes the review list ("Name – task – date (Wortlaut: „…")"
+  or "unklare Frist („…")"), a script reads it back; "alle" goes into each
+  person's mail, "offen" gets none;
+- a mail per person in a loop, two at a time, in German; nothing sent;
+- the meeting date from the transcript or the start form; the model gives
+  each deadline as a date where it is clear, always with its wording.
+
+One flaw: the date input "may stay empty" had `default: ""` without
+`required: false`, so the start refused it; fixed by hand, and the check
+now reports it.
+
+Run with **`gemma4:12b` extracting** on the three test meetings:
+
+| Transcript | Extraction | Found | Wrong | Deadlines |
+|---|---|---|---|---|
+| `strategie_meeting.txt` (date in the text) | 1 min 04 s | **7 of 7** | 0 | all as dates, all right (Monday morning → 9 Nov, next Tuesday → 10 Nov, …) |
+| `crm_meeting.txt` | 2 min 04 s | 7 of 10 | 0 | "unklare Frist" with the wording (no date given) |
+| `besprechung_lang.txt` | 2 min 49 s | **26 of 29** | 0 | "unklare Frist" with the wording (no date given) |
+
+For a 12b model that is a good result: nothing wrong, the traps right
+(corrections, hand-overs, the Christmas party taken on at the end, the
+conditional plan B found for the first time), as many tasks as a chat
+with the same model and thinking, plus the review, a mail per person and
+dates for the calendar. Next, in a person's words: when neither the
+transcript nor the start form gives the date, ask for it before the
+deadlines are worked out; a date said as a date ("27. November") is
+always entered.
+
 ## What we take from it
 
 - **Name what a model would guess.** Tools, fields, divide and conquer,
@@ -417,6 +477,9 @@ everything, and it has to be the big one.
   beat parts, merging and a second pass; a flow is for what a chat cannot
   do (review, the same form, many items, texts that do not fit), not for
   doing the same in more steps.
+- **A weak build leaves building blocks behind.** Tasks saved from a
+  small model's build were reused by the next, stronger one; delete what
+  a discarded flow alone used (the delete dialog now offers it).
 - **A model per step.** Thinking and the big model in the one step that
   judges, small models (in parallel) for the rest: the meeting flow went
   from 6 minutes to under 3 at the same quality.
