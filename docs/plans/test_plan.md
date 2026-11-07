@@ -2451,6 +2451,17 @@ challenge was missing.
 - [x] Reload during or after a build: *Edit › Builder* of the flow shows
       that run again (browser check, a run that failed without Ollama).
 
+## 76. A model per step from the builder (2026-11-07)
+
+- [ ] The building blocks show `data_extractor (model gemma4:…; …)`.
+- [ ] *Build a flow* with the person's meeting request (not the old flow):
+      the extraction gets an agent with the largest listed model and
+      thinking, the mails a small one without and `concurrency: 2`; the
+      list after the review is read back by a script; merging only runs
+      with several parts.
+- [ ] The same request on the second transcript (`knowledge/transkript.txt`):
+      the flow works unchanged.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

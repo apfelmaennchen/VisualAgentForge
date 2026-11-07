@@ -238,11 +238,11 @@ def test_the_building_blocks_name_what_the_project_has(project):
     from visual_agent_forge.backend.forge.tools.library.flow_tools import flow_building_blocks
 
     text = run_tool(flow_building_blocks, project)
-    assert "- zeugnis_pruefer (no tools: text in, text out; context: Ollama's default)" in text
+    assert "- zeugnis_pruefer (model " in text and "; no tools: text in, text out; context: Ollama's default)" in text
     agent = project.agents_dir / "zeugnis_pruefer.md"
     agent.write_text(agent.read_text(encoding="utf-8").replace("---\n", "---\noptions:\n  think: false\n", 1),
                      encoding="utf-8")
-    assert "- zeugnis_pruefer (no tools: text in, text out; context: Ollama's default; thinking off)" in run_tool(
+    assert "; no tools: text in, text out; context: Ollama's default; thinking off)" in run_tool(
         flow_building_blocks, project)
     assert "- satz_bewerten(satz, bereich) -> text" in text
     assert "- imap_move_email(email_ids*, target_folder*, source_folder=\"INBOX\"):" in text
@@ -776,7 +776,7 @@ def test_the_building_blocks_give_each_agents_context(project):
 
     (project.agents_dir / "leser.md").write_text(
         "---\nname: leser\nmodel: m\ntools: [analyze_tabular_file]\noptions:\n  num_ctx: 16384\n---\nHi\n")
-    assert "- leser (1 tool(s); context 16,384 tokens)" in run_tool(flow_building_blocks, project)
+    assert "- leser (model m; 1 tool(s); context 16,384 tokens)" in run_tool(flow_building_blocks, project)
 
 
 # The book summary of a real run (0 errors, but it did not run): the chapter's

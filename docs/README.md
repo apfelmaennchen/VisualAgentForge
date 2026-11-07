@@ -35,6 +35,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- *Build a flow*: the building blocks give each agent's model; the skill
+  `flow_authoring` asks for a model per step (the judging step large with
+  thinking, the rest small without, loops `concurrency: 2`), a merging step
+  only for several parts, and a script to read back a fixed format.
 - Model benchmarks: `OLLAMA_NUM_PARALLEL=2` works on Vulkan (factor 1.8 for
   short calls in a loop with `concurrency: 2`); embeddings models get one
   slot regardless.

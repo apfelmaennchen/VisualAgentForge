@@ -46,15 +46,33 @@ data (a table, a mailbox, a long document):
    item or group, with a small prompt.
 3. **Reduce:** a script joins the loop's results (a list, a sum, a table);
    an agent step only when the summary itself needs judgment, and then on
-   the short results, not on the raw data.
+   the short results, not on the raw data. A merging step after parts runs
+   only when there are several (a `condition` on the number of parts, e.g.
+   `steps.split | length > 1`): with one part it can only lose or change
+   what the part found.
+
+**A model per step.** The building blocks give each agent's model and
+whether it thinks. The step that judges (reads a whole text, decides who,
+what, which) gets the largest model they show, with thinking on: a copy of
+an agent with that `model` and without `think: false`, in a block of its
+own under a new name, when no agent fits. Steps that only rephrase or
+fill in (a mail from a finished list, a short note per item) get a small
+model without thinking, and in a loop `concurrency: 2` (two calls at once
+where Ollama allows it). Measured on a meeting flow: thinking in the
+read-back and the mails cost minutes and gained nothing; in the
+extraction it found four tasks more.
+
+**A fixed format is read by a script.** Text the flow wrote itself in a
+fixed form (numbered lines "1. Name – task – date" in a review, a CSV, a
+`key: value` list) goes back into data in a script step, not an agent:
+the same answer every time, in no time.
 
 **One text that fits: no parts.** A text whose judgment depends on all of
 it (a meeting transcript, a contract, an article: who promised what, what
 a later line corrects) goes whole to one agent step when it fits: below
 half of the agent's context, about 8,000 words for 32k (German: about 1.5
-tokens a word). That agent thinks: it is the step that judges. One the building blocks
-mark "thinking off" gets a copy of its own without `think: false` (its
-file in a block of its own, under a new name). Parts lose what crosses them (a correction, a
+tokens a word). That agent thinks: it is the step that judges (see *A
+model per step*). Parts lose what crosses them (a correction, a
 hand-over, a summary that says it all again), and no merging step gets it
 back; measured on a 3,900-word meeting, one call with thinking found more
 and wrong nothing, three parts plus merging left duplicates. Split only

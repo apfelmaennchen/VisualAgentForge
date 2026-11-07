@@ -348,6 +348,9 @@ def flow_building_blocks(
         try:
             agent = agent_loader.load_from_file(agent_loader.agent_file(_project, agent_id)[1])
             tools = f"{len(agent.tools)} tool(s)" if agent.tools else "no tools: text in, text out"
+            # Which model: the builder gives the judging step the largest one
+            # and the rest small ones (skill flow_authoring, a model per step)
+            tools = f"model {agent.model}; {tools}" if agent.model else tools
             # How much one call may hold: the builder sizes a step's data by it
             num_ctx = agent.options.num_ctx if agent.options else None
             tools += f"; context {num_ctx:,} tokens" if num_ctx else "; context: Ollama's default"
