@@ -117,11 +117,15 @@ class FlowUI:
         execution_id: str | None = None,
         on_state_change: Callable[[dict[str, str]], None] | None = None,
         draft: str | None = None,
+        builder_runs: dict[str, str] | None = None,
+        on_builder_run: Callable[[dict[str, str]], None] | None = None,
     ):
         """`flow_id` / `execution_id` open that flow and run (from the
         dashboard, or the ones open last) instead of the first flow and its
         latest run. `on_state_change` is told the flow and run shown.
-        `draft`: a flow file from a chat answer, opened in Edit unsaved."""
+        `draft`: a flow file from a chat answer, opened in Edit unsaved.
+        `builder_runs`: the builder panel's last run per flow, remembered
+        across reloads (`on_builder_run` is told when it changes)."""
         self.api_client = api_client
         self.store = run_store
         self.app = app_instance
@@ -133,7 +137,10 @@ class FlowUI:
         self._draft = draft
         # The builder panel beside the editor (flow Build a flow); its last run per flow
         self._builder: Any = None
-        self._builder_runs: dict[str, str] = {}
+        # Kept across reloads: a build runs for half an hour, and its result
+        # should still land in this flow, not as a second one from the run view
+        self._builder_runs: dict[str, str] = dict(builder_runs or {})
+        self._on_builder_run = on_builder_run or (lambda runs: None)
         self.execution_id: str | None = None
         self.inputs: dict[str, str] = {}
         self.declared_inputs: list[dict[str, Any]] = []
@@ -896,7 +903,8 @@ class FlowUI:
 
         self._dispose_builder()
         self._builder = BuilderPanel(self.api_client, self.flow_id or "new", self._flow_for_builder,
-                                     self._take_from_builder, self._builder_runs, self._name_for_builder)
+                                     self._take_from_builder, self._builder_runs, self._name_for_builder,
+                                     on_run=lambda: self._on_builder_run(dict(self._builder_runs)))
         await self._builder.render(container, on_close=lambda: container.set_visibility(False),
                                    on_file=self._open_flow_inspector)
 

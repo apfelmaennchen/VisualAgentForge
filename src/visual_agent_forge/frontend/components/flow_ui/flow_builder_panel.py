@@ -8,9 +8,10 @@ and the design checklist) takes the flow into the open editor, unsaved.
 
 The open flow goes along as `current_flow` when it has steps, so the
 builder changes what you see; a new, empty flow sends its name
-(`flow_name`), so the builder's flow is that one. The last run of each flow is remembered for
-the browser tab: closing the panel (or taking a task over) and opening it
-again shows that run.
+(`flow_name`), so the builder's flow is that one. The last run of each flow is remembered per
+project and browser, across reloads: closing the panel (or taking a task
+over, or coming back later) and opening it again shows that run, and its
+result goes into this flow.
 """
 
 from __future__ import annotations
@@ -48,6 +49,7 @@ class BuilderPanel:
         take_flow: Callable[[str], Awaitable[None]],
         last_runs: dict[str, str],
         flow_name: Callable[[], str] = lambda: "",
+        on_run: Callable[[], None] = lambda: None,
     ) -> None:
         self.api_client = api_client
         self.flow_id = flow_id
@@ -55,6 +57,7 @@ class BuilderPanel:
         self.take_flow = take_flow
         self.last_runs = last_runs
         self.flow_name = flow_name
+        self.on_run = on_run
         self.execution_id: str | None = last_runs.get(flow_id)
         self.request: ui.textarea | None = None
         self.example_inputs: ui.textarea | None = None
@@ -129,6 +132,7 @@ class BuilderPanel:
             ui.notify(f"Cannot start the builder: {err}", color="negative")
             return
         self.execution_id = self.last_runs[self.flow_id] = response.execution_id
+        self.on_run()
         await self.refresh()
 
     async def cancel(self) -> None:

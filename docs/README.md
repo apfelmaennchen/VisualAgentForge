@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- The builder panel remembers its last run per flow across reloads (per
+  project and browser): a long build's result still goes into its flow.
 - *Build a flow* beside a new, empty flow: the builder gets the flow's name
   (new input *Name of the new flow*) and the flow taken over keeps it, so
   no second flow of the builder's naming.

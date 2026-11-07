@@ -2448,6 +2448,8 @@ challenge was missing.
 - [ ] With Ollama: the result's flow is named *Besprechung*; *Take over
       all* puts it into `flows/besprechung.md`, Save; the flow list shows
       one flow, no second one under the builder's name.
+- [x] Reload during or after a build: *Edit › Builder* of the flow shows
+      that run again (browser check, a run that failed without Ollama).
 
 ## Worth writing down while testing
 

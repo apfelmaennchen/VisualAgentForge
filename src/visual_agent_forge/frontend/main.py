@@ -244,6 +244,8 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
                     on_state_change=(lambda state: None) if transient else
                     (lambda state, pid=project_id: remember("flows", pid, state)),
                     draft=target.get("draft"),
+                    builder_runs=recall("flow_builder_runs", project_id) or {},
+                    on_builder_run=lambda runs, pid=project_id: remember("flow_builder_runs", pid, runs),
                 )
                 active_view["component"] = flow
                 flow.render()
