@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Skill `flow_authoring`: the Knowledge reading recipe (outline, windows,
+  merging) only for a document that does not fit; one that fits is read
+  whole wherever it lies.
 - *Build a flow*: the check names a task or agent file the draft brings but
   no step uses (Take over all would save it); an example input given as just
   a value goes to the flow's first input.

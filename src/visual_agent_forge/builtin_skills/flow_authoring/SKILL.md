@@ -80,8 +80,11 @@ what does not fit (a book, a long report, a folder), and when the length
 varies, split in a script by words with the part size as an input whose
 default holds a usual text whole.
 
-**A document in Knowledge** (a report, a book): the person names it as an
-input (its path; no search for it). `knowledge_file_outline` plans the
+**A document in Knowledge that does not fit** (a long report, a book): a
+file that fits is read whole with `read_file`, in `knowledge/` or not (a
+transcript example under `knowledge/` once led to windows, a loop and a
+merging step for a text of 1,800 tokens). For one that does not fit, the
+person names it as an input (its path; no search for it). `knowledge_file_outline` plans the
 reading portions (`windows`, at most `max_chunks` chunks of about 260
 tokens: size it to the reading agent's context, e.g. 18 for 32k, or make it
 an input; small chapters share a window, a long one comes in parts; loop
