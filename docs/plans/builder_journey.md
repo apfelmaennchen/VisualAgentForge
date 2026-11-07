@@ -370,6 +370,32 @@ the first story. 32k to 64k hold a meeting of one to two hours; for
 longer ones, summarizing first and extracting from the summaries is an
 idea not yet tried.
 
+### The flow, rebuilt, and a model per step
+
+Asked again in a person's words ("Nach unseren Besprechungen habe ich
+ein Transkript … Die Besprechungen dauern meist ein bis zwei Stunden"),
+`qwen3.8` built a flow in one round (24 minutes, 26,700 tokens out: 64k
+were needed): read, split at 4,000 words (two hours would not fit, it
+reasoned; the test meeting is one part), extract, merge, review with
+*weiter* / *abbrechen*, read back, a mail per person, nothing sent. It
+took `data_extractor` for the extraction, which has `think: false`; the
+building blocks did not say so, now they do ("thinking off"), and the
+skill has the builder copy such an agent for a judging step.
+
+Run with the model per step chosen by hand: the extraction with thinking
+on a big model, everything else on `gemma4:e4b` (the mails two at a time,
+`OLLAMA_NUM_PARALLEL=2`): `gemma4:31b` 2 min 48 s and 27 of 29,
+`gemma4:26b` about 2 minutes and 25, nothing wrong in either. Thinking
+in the wrong steps had cost minutes: reading the list back with 31b and
+thinking 2 min 13 s (e4b: 8 s), the mails with 12b and thinking 2 min 20 s.
+The flow is then as fast and as good as the best chat (31b, 2 min 41 s,
+28) and keeps what the chat lacks. (Details: the model benchmarks page.)
+
+That is what a flow is for: **the right model per step**, a big one only
+where the overview counts, small ones in parallel for the many small
+pieces, scripts for what needs no judgment. A chat has one model for
+everything, and it has to be the big one.
+
 ## What we take from it
 
 - **Name what a model would guess.** Tools, fields, divide and conquer,
@@ -391,6 +417,9 @@ idea not yet tried.
   beat parts, merging and a second pass; a flow is for what a chat cannot
   do (review, the same form, many items, texts that do not fit), not for
   doing the same in more steps.
+- **A model per step.** Thinking and the big model in the one step that
+  judges, small models (in parallel) for the rest: the meeting flow went
+  from 6 minutes to under 3 at the same quality.
 - **A long thinking model needs room.** Thinking and a whole flow file
   together filled 32k; the builder runs with 64k.
 

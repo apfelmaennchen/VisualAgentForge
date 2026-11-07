@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Model benchmarks and builder journey: the meeting flow in one part with a
+  model per step (31b or 26b extracting with thinking, e4b for the rest,
+  mails in parallel): as fast and as good as the best chat.
 - The builder panel remembers its last run per flow across reloads (per
   project and browser): a long build's result still goes into its flow.
 - *Build a flow* beside a new, empty flow: the builder gets the flow's name

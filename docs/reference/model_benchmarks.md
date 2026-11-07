@@ -451,6 +451,29 @@ earns its place with the review, the mails after it and nothing sent, not
 with parts: one part (`max_words` above the transcript's length) and an
 agent with `think: true`; parts only for what does not fit.
 
+**The flow in one part** (2026-11-07; built by `qwen3.8:27b` from a
+person's request, the transcript as one part; times without the person's
+review; the mails two at a time with `OLLAMA_NUM_PARALLEL=2` and a loop
+`concurrency: 2`, which works on Vulkan now):
+
+| Extraction | The rest | Time | Found (of 29) | Wrong |
+|---|---|---|---|---|
+| `gemma4:12b`, no thinking | 12b, mails with thinking | about 3 min 40 s | 22 | 1 |
+| `gemma4:12b`, thinking | 12b, all with thinking | about 6 min 30 s | 26 | 2, 1 duplicate |
+| `gemma4:31b`, thinking | 31b reads the list back, mails `gemma4:e4b` | about 5 min 50 s | 27 | 1 |
+| `gemma4:31b`, thinking | **`gemma4:e4b` for everything else** | **2 min 48 s** | 27 | 0, 1 near duplicate |
+| `gemma4:26b`, thinking | `gemma4:e4b` for everything else | **about 2 min** | 25 | 0 |
+
+Thinking and the big model belong to the one step that judges: reading
+the edited list back into data with 31b and thinking took 2 min 13 s,
+with e4b 8 s; six mails with e4b two at a time 7 s, with 12b thinking
+2 min 20 s. So set up, the flow is as fast and as good as the best chat
+(31b, 2 min 41 s, 28) and adds the review, mails only for what was
+released, nothing sent and the same form each time. The misses vary from
+run to run (`temperature` 1.0 with thinking); twice the offer to Krume
+was missing, said as "Ich würde das Angebot … rausschicken" and clear
+only in the summary, which the request said brings no new tasks.
+
 `gemma4:26b` in one chat message (`think: false`, 32 s, 7,000 tokens of
 context) did best of all: **27 of 29**, nothing wrong, no duplicate, no
 task that is none, every trap right (the 27th, the estimate handed to
