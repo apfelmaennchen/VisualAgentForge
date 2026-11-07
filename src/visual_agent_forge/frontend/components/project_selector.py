@@ -27,7 +27,7 @@ def render_project_selector(workspace: ProjectWorkspace, active_id: str | None) 
     select = ui.select(
         options={p.id: p.name for p in projects},
         value=active_id,
-        label="Active Project",
+        label="Project",  # short: the sidebar is only as wide as its entries
         on_change=switch,
     ).props("dense options-dense outlined bg-white").classes("w-full text-xs")
     with select.add_slot("append"):

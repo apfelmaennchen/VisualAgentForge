@@ -56,6 +56,10 @@ KNOWN_VIEWS = ("dashboard", "trico", "workbench", "flows", "agents", "tasks", "s
 # the Workbench it was easy to go on in his session with another agent).
 # Shown when the project has the agent.
 COMPANION = "trico"
+# Sidebar width in px (Quasar's default was 300); MAIN_GIVES keeps the main
+# view as wide as before: 55 % of the 300-80 px won are 44 px
+SIDEBAR_WIDTH = 220
+MAIN_GIVES = round(0.55 * (300 - SIDEBAR_WIDTH))
 # Below the dashboard, the sidebar: first what you work with (Trico, when
 # the project has him, then your documents and your flows), below a line
 # the forge, the workshop where agents, tasks and skills are tried and
@@ -140,6 +144,9 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
     # Dynamic UI container references
     main_view_container: ui.column | None = None
     inspector_panel: ui.column | None = None
+    # What the inspector shows; defined here, not after the no-project page
+    # returns: a view switch there read it before it existed (NameError)
+    inspector_state: dict[str, Any] = {"open": None}
 
     editors: dict[str, Any] = {}
 
@@ -192,7 +199,9 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
     async def switch_view(view_name: str, **target: Any) -> None:
         """Swaps out the active UI component inside main_view_container.
         `target` opens a given session (workbench) or run (flows)."""
-        if not main_view_container:
+        if not main_view_container or bundle is None:
+            # No project yet: the welcome card stays (the sidebar's entries
+            # raised errors there)
             return
 
         active_view["name"] = view_name
@@ -314,8 +323,10 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
                 await dashboard.initialize()
 
     # 1. SIDEBAR
-    with ui.left_drawer(value=True).classes(
-            'bg-slate-50 border-r border-slate-200 p-4 w-64 flex flex-col justify-between'):
+    # As wide as its longest entry (Knowledge) needs: the room goes to the
+    # inspector, which edits agents, tasks and texts
+    with ui.left_drawer(value=True).props(f'width={SIDEBAR_WIDTH}').classes(
+            'bg-slate-50 border-r border-slate-200 p-4 flex flex-col justify-between'):
         with ui.column().classes('w-full gap-4 items-stretch'):
             ui.image('/assets/img/vaf_logo.png').classes(
                 'w-full h-auto object-contain py-2 border-b border-slate-200')
@@ -372,11 +383,14 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
     # 2. MAIN WORKSPACE (55 / 45 Split)
     with ui.row().classes('w-full h-[calc(100vh-50px)] p-2 bg-slate-50 gap-2 items-stretch no-wrap justify-start'):
         # Left Column: Dynamic Main View (ChatUI or FlowUI) - 55% width
-        main_view_container = ui.column().classes('w-[55%] h-full flex-none')
+        # The same width as with the wider sidebar before: what the sidebar
+        # gave up goes to the inspector
+        main_view_container = ui.column().classes(f'w-[calc(55%-{MAIN_GIVES}px)] h-full flex-none')
 
         # Right Column: Inspector Panel (45% width minus gap)
         inspector_panel = ui.column().classes(
-            'w-[calc(45%-0.5rem)] h-full bg-white border border-slate-200 rounded-lg p-4 flex-none gap-3 items-stretch'
+            f'w-[calc(45%+{MAIN_GIVES}px-0.5rem)] h-full bg-white border border-slate-200 rounded-lg p-4 '
+            'flex-none gap-3 items-stretch'
         )
 
     if bundle is None:
@@ -403,8 +417,6 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
 
     ui.timer(10.0, update_waiting_badge)
     ui.timer(0.5, update_waiting_badge, once=True)
-
-    inspector_state: dict[str, Any] = {"open": None}
 
     # Instantiate the editor manager
     agent_editor = AgentInspectorEditor(

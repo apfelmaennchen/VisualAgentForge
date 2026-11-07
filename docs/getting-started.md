@@ -56,7 +56,7 @@ itself: `git clone …`, `uv sync`, `uv run visual-agent-forge`.
 
 ## First project
 
-Click ➕ next to *Active Project* in the sidebar, enter a name, tick the
+Click ➕ next to *Project* in the sidebar, enter a name, tick the
 example packs you want, *OK*. The project is a folder in
 `~/VisualAgentForge/projects/<name>/` and a git repository, with the agents
 for chat and Trico and the packs you ticked:

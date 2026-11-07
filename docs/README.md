@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Narrower sidebar (as wide as *Knowledge* needs, 220 px): the room goes to
+  the inspector, for editing agents, tasks and texts.
 - Form fields of `type: file` (start form and review steps): upload a file
   or pick one from the workbench; the run gets it in its work folder (the
   start form's uploads go to `.forge/workbench/uploads/`).
