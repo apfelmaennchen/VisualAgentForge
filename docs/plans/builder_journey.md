@@ -477,6 +477,50 @@ transcript nor the start form gives the date, ask for it before the
 deadlines are worked out; a date said as a date ("27. November") is
 always entered.
 
+### The meeting date, in three change requests
+
+Each a short request in a person's words, each ending "Sonst nichts
+ändern", each taken over with the rest of the flow untouched:
+
+1. **Ask when it is missing.** `qwen3.8` (23 minutes, one correction for a
+   YAML slip) added a script `check_date`, a condition and a review step
+   that asks only when neither the transcript nor the start form gives a
+   date, and had the extraction always enter dates said as dates. On
+   `crm_meeting.txt` it asked, and from the date given every deadline was
+   right (next Wednesday, Friday, "bis zum 15.", tonight); 9 of 10 tasks,
+   the most yet.
+2. **A silent mistake in code.** On `besprechung_lang.txt` it did not
+   ask: the script took the first date anywhere in the text, Ben's
+   deadline "bis zum 20. November" (which he later moves to the 27th), as
+   the meeting date, and all relative deadlines were worked out from it,
+   plausible and wrong. The check sees that a script runs and what it
+   returns, not whether its logic is right.
+3. **Always confirm, and say where it came from.** "Zeig mir das Datum
+   der Besprechung vor dem Ausrechnen der Fristen immer zur Bestätigung,
+   vorausgefüllt … Ein Datum zählt nur, wenn es als Datum der Besprechung
+   dasteht": 13 minutes, no correction. The script now reads only lines
+   marked as the date ("Datum:", "Besprechungsdatum" …) and names its
+   source (start form, transcript, unknown); one review step always shows
+   it prefilled; the condition is gone. Run by hand on the five test
+   transcripts the script was right every time. In the run on
+   `besprechung_lang.txt` it found nothing ("unbekannt – nirgends
+   gefunden"); the date typed as "5.11.2027" (not the asked YYYY-MM-DD)
+   the model read anyway, and the deadlines followed: next Friday 12 Nov,
+   tomorrow morning 6 Nov, Tuesday 9 Nov, "27. November", "Mitte
+   Dezember", even "bis zur Messe" as the end of January from the talk.
+   Two borderline ones to fix in the review ("bis Freitag" said on a
+   Friday became that day; "Ende der Woche" a Sunday); 25 of 29 tasks,
+   nothing wrong.
+
+The lesson of the three: where a mistake can slip through silently, one
+click of a person beats a cleverer script. A missing date shows; a wrong
+one that looks right does not, unless someone is asked.
+
+Along the way, twice, a build taken over and not saved ran the old flow
+for minutes. Unsaved edits now survive leaving the view and reloads, and
+starting a run with them asks: *Save and run*, *Run the saved file* or
+*Cancel*.
+
 ## What we take from it
 
 - **Name what a model would guess.** Tools, fields, divide and conquer,
@@ -498,6 +542,9 @@ always entered.
   beat parts, merging and a second pass; a flow is for what a chat cannot
   do (review, the same form, many items, texts that do not fit), not for
   doing the same in more steps.
+- **A person confirms what could be wrong unseen.** The builder's own
+  scripts can be wrong in ways no check sees (a deadline taken for the
+  meeting date); a prefilled confirmation costs a click and catches it.
 - **A weak build leaves building blocks behind.** Tasks saved from a
   small model's build were reused by the next, stronger one; delete what
   a discarded flow alone used (the delete dialog now offers it).

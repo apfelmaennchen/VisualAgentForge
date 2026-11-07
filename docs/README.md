@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- Builder journey: the meeting date in three change requests (ask when
+  missing, a silent mistake in the builder's script, always confirm).
 - Unsaved flow edits survive leaving the view and reloads (restored in the
   editor), and starting a run with them asks: *Save and run*, *Run the saved
   file* or *Cancel*. A build taken over and not saved ran the old flow.
