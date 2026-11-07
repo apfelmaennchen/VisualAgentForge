@@ -376,7 +376,9 @@ Kategorien: delete, todo: later
 
 def test_in_a_flow_a_colon_in_a_value_is_quoted_and_the_rest_checked_at_once(project):
     data = run_tool(check_flow_draft, project, flow_text=COLONS, json_output=True).data
-    assert data["errors"] == 1 and data["warnings"] == 2, data["report"]
+    # The task no step uses yet (the flow was cut before its step) is named too
+    assert data["errors"] == 1 and data["warnings"] == 3, data["report"]
+    assert "brings the task file 'Triage Email', but no step uses it" in data["report"]
     assert "output: 'route' is not a top-level step (read_emails)." in data["report"]
     assert "Put the value of 'description' in the file 'Triage Email' in quotes" in data["report"]
     assert '    description: "Optional. Beispiel: FROM \\"newsletter\\" oder \\"Unread\\""' in data["flow"]
@@ -1285,3 +1287,14 @@ def test_an_answer_with_only_the_changed_task_keeps_the_flow(project):
     # Without the flow being changed it stays an answer without a flow
     alone = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
     assert "The answer has no flow file" in alone["report"]
+
+
+def test_an_agent_file_no_step_uses_is_named(project):
+    """The merging step got data_merger, the agent task_reconciler written
+    for it stayed unused; Take over all would have saved it."""
+    flow = "---\nname: f\nsteps:\n  - id: a\n    type: agent\n    agent_id: zeugnis_pruefer\n    task_id: x\n---\n"
+    agent = "---\nname: task_reconciler\nmodel: default\n---\nYou merge.\n"
+    messages = [p.message for p in check_text(flow, project, new_tasks={"x"}, agent_files=[agent])]
+    assert any("brings the agent file 'task_reconciler', but no step uses it" in m for m in messages)
+    used = flow.replace("zeugnis_pruefer", "task_reconciler")
+    assert not any("no step uses it" in p.message for p in check_text(used, project, new_tasks={"x"}, agent_files=[agent]))

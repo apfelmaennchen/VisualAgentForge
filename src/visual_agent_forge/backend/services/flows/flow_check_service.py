@@ -955,9 +955,11 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
         # Saved by the task inspector as <slug>.md: 'Categorize Emails' is categorize_emails
         drafted[task.name] = drafted[definition_slug(task.name)] = task
     loader = FlowLoaderService()
+    whole = True  # False: parts of the flow were left out to check the rest
     try:
         config = loader.load_flow_from_text(text, flow_id or "flow")
     except ValidationError as exc:
+        whole = False
         problems += [_schema_problem(error) for error in exc.errors()]
         # Invalid fields only (in the header: inputs, output, ...; in a step:
         # on_error on a tool step): check the flow without them, so the next
@@ -983,7 +985,31 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
     checker._tasks.update(drafted)
     checker.drafted = {"task": list(dict.fromkeys(t.name for t in drafted.values())),
                        "agent": [n for n in dict.fromkeys(_name_in(a) for a in agent_files or []) if n]}
-    return problems + checker.run()
+    # Unused only when every step was read: a left-out step may be the user
+    return problems + checker.run() + (_unused_files(config.steps, checker.drafted) if whole else [])
+
+
+def _unused_files(steps: list[FlowStep], drafted: dict[str, list[str]]) -> list[FlowProblem]:
+    """A task or agent file the draft brings that no step names: qwen3.8
+    wrote an agent for the merging step and then gave the step another
+    one; Take over all would have saved the unused file."""
+    named: dict[str, set[str]] = {"agent": set(), "task": set()}
+
+    def walk(items: list[FlowStep] | None) -> None:
+        for step in items or []:
+            for kind, value in (("agent", step.agent_id), ("task", step.task_id)):
+                if value:
+                    named[kind] |= {value, definition_slug(value)}
+            walk(step.steps)
+            walk(step.then_steps)
+            walk(step.else_steps)
+
+    walk(steps)
+    return [FlowProblem(severity="warning", field=f"{kind} file", message=(
+        f"The draft brings the {kind} file '{name}', but no step uses it: give it to the step it was "
+        f"written for ({kind}_id: {definition_slug(name)}) or leave the file out."))
+        for kind in ("agent", "task") for name in drafted.get(kind, [])
+        if name not in named[kind] and definition_slug(name) not in named[kind]]
 
 
 # Top-level keys of a frontmatter, to tell flow, task and agent files apart

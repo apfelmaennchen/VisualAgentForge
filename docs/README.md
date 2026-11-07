@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- *Build a flow*: the check names a task or agent file the draft brings but
+  no step uses (Take over all would save it); an example input given as just
+  a value goes to the flow's first input.
 - *Build a flow*: the outline under the result shows each agent step's
   model and "thinking off"; two new design questions (thinking and the large
   model only where it judges; fixed formats by scripts).

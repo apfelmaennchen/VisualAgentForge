@@ -93,7 +93,7 @@ class BuilderPanel:
                 label="Example inputs for a trial run (optional)",
                 placeholder="file: rechnungen.csv",
             ).props("outlined dense autogrow").classes("w-full text-sm font-mono")
-            self.example_inputs.tooltip("name: value lines, or just the value when the flow asks for one thing. "
+            self.example_inputs.tooltip("name: value lines, or just the value for the flow's first input (the file). "
                                         "The flow's inputs get these names, and a draft without "
                                         "errors runs on them: reading tools and its Python scripts for real, "
                                         "agents, sending and reviews as samples")

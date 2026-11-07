@@ -131,9 +131,11 @@ def test_just_the_value_for_the_one_input_that_has_a_default():
 
     fields = [SimpleNamespace(name="file", default="knowledge/transkript.txt")]
     assert parse_inputs("knowledge/transkript.txt", fields) == {"file": "knowledge/transkript.txt"}
-    two = fields + [SimpleNamespace(name="size", default=8000)]
+    # A second input, "optional" in words but without required: false
+    two = [SimpleNamespace(name="file", default=None), SimpleNamespace(name="meeting_date", default=None)]
+    assert parse_inputs("knowledge/transkript.txt", two) == {"file": "knowledge/transkript.txt"}
     with pytest.raises(ValueError, match="name: value"):
-        parse_inputs("knowledge/transkript.txt", two)
+        parse_inputs("knowledge/transkript.txt", [])
 
 
 def test_no_trial_without_example_inputs_or_with_check_errors(invoices):

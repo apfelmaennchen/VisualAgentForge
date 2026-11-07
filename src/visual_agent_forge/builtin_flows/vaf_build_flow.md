@@ -22,7 +22,7 @@ inputs:
   - name: example_inputs
     type: textarea
     label: Example inputs for a trial run (optional)
-    description: "Values to try the flow on, as 'name: value' lines (file: rechnungen.csv), or just the value when the flow asks for one thing. The builder names the flow's inputs after them, and a draft without errors runs on them: reading tools and its Python scripts for real (loops on their first two items), agents, sending and reviews as samples. What fails there goes into the next correction."
+    description: "Values to try the flow on, as 'name: value' lines (file: rechnungen.csv), or just the value for its first input (the file). The builder names the flow's inputs after them, and a draft without errors runs on them: reading tools and its Python scripts for real (loops on their first two items), agents, sending and reviews as samples. What fails there goes into the next correction."
     required: false
     default: ""
   - name: design_review
