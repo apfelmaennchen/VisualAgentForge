@@ -38,9 +38,13 @@ def estimate(agent_text: str, tools: list[ToolInfo], skills: list[SkillSummary])
     num_ctx = (doc.get(["options"]) or {}).get("num_ctx") if isinstance(doc.get(["options"]), dict) else None
     if num_ctx == "default":
         num_ctx = settings.DEFAULT_CONTEXT
+    # preload_skills puts the whole instructions in, not the summaries
+    # (vaf_builder: 353 estimated, 8,051 measured); never with skills: ['*']
+    preload = doc.get(["preload_skills"]) is True and "*" not in skill_names
     return {
         "prompt": estimate_tokens(doc.body),
-        "skills": sum(estimate_tokens(f"- {s.name}: {s.description}") for s in chosen_skills),
+        "skills": sum((s.instructions_tokens or estimate_tokens(s.description)) if preload
+                      else estimate_tokens(f"- {s.name}: {s.description}") for s in chosen_skills),
         "tools": sum(t.prompt_tokens for t in chosen),
         "tool_count": len(chosen),
         "num_ctx": num_ctx if isinstance(num_ctx, int) else None,
@@ -124,6 +128,10 @@ class ContextCostPanel:
             self._show(cost)
 
     def _show(self, cost: AgentContextCost) -> None:
+        if self.chip is not None:
+            # Measured: the chip says the count (no ≈) until the next edit
+            share = f" · {cost.total / cost.num_ctx:.0%}" if cost.num_ctx else ""
+            self.chip.set_text(f"{cost.total:,} tok{share}")
         ui.label(f"Measured with {cost.model}: {of_context(cost.total, cost.num_ctx)}").classes(
             "text-xs font-semibold text-slate-800")
         ui.label(f"prompt {cost.prompt:,} · skills {cost.skills:,} · tools {cost.tools:,} ({cost.tool_count})").classes(

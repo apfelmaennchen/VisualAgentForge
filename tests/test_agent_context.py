@@ -117,3 +117,16 @@ def test_the_inspector_estimates_while_the_file_is_edited():
     assert estimate(AGENT.replace("num_ctx: 16384", "num_ctx: default"), tools, skills)["num_ctx"] == settings.DEFAULT_CONTEXT
     assert of_context(4000, 16000) == "4,000 tokens of 16,000 (25%)" and "Ollama's default" in of_context(4000, None)
     assert settings.TEMPLATES_DIR.is_dir()
+
+
+def test_preloaded_skills_count_their_whole_instructions():
+    """vaf_builder preloads five skills: the estimate counted their
+    summaries (353 tokens), the model measured 8,051."""
+    skills = [SkillSummary(name="notes", file_path="notes/SKILL.md", description="Keep notes tidy.",
+                           instructions_tokens=2000)]
+    summary_only = estimate(AGENT, [], skills)["skills"]
+    preloaded = estimate(AGENT.replace("skills: [notes]", "skills: [notes]\npreload_skills: true"), [], skills)
+    assert summary_only < 50 and preloaded["skills"] == 2000
+    # Never with '*': the agent factory ignores preload_skills then
+    star = AGENT.replace("skills: [notes]", "skills: ['*']\npreload_skills: true")
+    assert estimate(star, [], skills)["skills"] < 50

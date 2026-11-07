@@ -21,6 +21,9 @@ class SkillSummary(BaseModel):
     version: str = "1.0.0"
     builtin: bool = Field(default=False, description="Shipped with VAF (not in the project's skills/)")
     preview: str = Field(default="", description=f"The start of the instructions (up to {PREVIEW_CHARS} characters)")
+    instructions_tokens: int = Field(
+        default=0, description="Estimated tokens of the whole instructions: what `preload_skills` puts "
+        "into an agent's system prompt instead of the summary")
 
 
 class SkillSummaryListResponse(BaseModel):

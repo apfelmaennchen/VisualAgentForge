@@ -35,6 +35,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- The agent's token estimate counts preloaded skills whole (`preload_skills:
+  true`; `vaf_builder` was off by 7,700 tokens); after *Measure* the chip
+  shows the measured count.
 - The Arbeitszeugnis test set (`zeugnis_testsatz.csv`) is a work file too: in
   the workbench, the flow's input a file field.
 - The serial letters' example contact list is a work file: in the workbench
