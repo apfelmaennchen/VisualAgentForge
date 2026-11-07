@@ -251,6 +251,10 @@ def tool_groups(tools: dict[str, Any], query: str = "") -> list[tuple[str, list[
     return list(groups.items())
 
 
+# Group names of tool areas start with it; the view shows "Tools" once
+TOOLS_PREFIX = "Tools · "
+
+
 def library(tools: dict[str, Any], query: str = "") -> list[tuple[str, list[Action]]]:
     """The actions by group, filtered by `query` (words in name or
     description): the steps, and the tools a flow may call by area (they
@@ -258,7 +262,7 @@ def library(tools: dict[str, Any], query: str = "") -> list[tuple[str, list[Acti
     agent does, chosen with the agent."""
     actions = list(CONTROL)
     for label, entries in tool_groups(tools):
-        actions += [Action(name, summary, "tool", f"Tools · {label}", preset={"tool": name})
+        actions += [Action(name, summary, "tool", f"{TOOLS_PREFIX}{label}", preset={"tool": name})
                     for name, summary in entries]
     words = query.lower().split()
     if words:

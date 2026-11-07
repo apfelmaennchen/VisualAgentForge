@@ -30,6 +30,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import (
     PASSES_ON,
     SLOTS,
     TITLES,
+    TOOLS_PREFIX,
     TYPE_COLOR,
     Action,
     library,
@@ -107,12 +108,19 @@ class BlockEditor(FlowEditor):
     @ui.refreshable
     def _library_view(self) -> None:
         searching = bool(self._query.strip())
+        tools_heading = False
         for group, actions in library(self.tools, self._query):
+            # "Tools" once above the tool areas, then only their names
+            area = group.removeprefix(TOOLS_PREFIX)
+            if area != group and not tools_heading:
+                tools_heading = True
+                ui.label("Tools").classes(
+                    "w-full px-1 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400")
             expansion = ui.expansion(
-                f"{group} ({len(actions)})", value=searching or group in self._open_groups,
+                f"{area} ({len(actions)})", value=searching or group in self._open_groups,
                 on_value_change=lambda e, g=group: self._toggle_group(g, e.value),
-            ).props("dense dense-toggle header-class='px-1 py-0 min-h-0 text-[10px] font-bold uppercase "
-                    "tracking-wider text-slate-500'").classes("w-full")
+            ).props("dense dense-toggle header-class='py-0 min-h-0 text-[10px] font-bold uppercase "
+                    f"tracking-wider text-slate-500 {'pl-3 pr-1' if area != group else 'px-1'}'").classes("w-full")
             # The expansion's own content spaces its children: a column keeps the rows tight
             with expansion, ui.column().classes("w-full gap-0"):
                 self._library_actions(actions)

@@ -35,6 +35,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-07
+- The inspector's text editor wraps long lines; the block editor's library
+  shows "Tools" once above the tool areas, then only their names.
 - Deleting a flow offers to delete its tasks (ticked) and agents (not
   ticked: they also work in the chat) that no other flow uses; the agent
   and task inspectors say which flows use them.

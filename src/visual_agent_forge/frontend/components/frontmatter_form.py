@@ -126,7 +126,8 @@ class FrontmatterForm(ui.card):
             self.full_editor = ui.codemirror(
                 "",
                 language='Markdown',
-                line_wrapping=False,
+                # Long prompt lines and descriptions: read without scrolling sideways
+                line_wrapping=True,
                 on_change=lambda e: self._update_from_editor(e.value)
             ).classes('h-[calc(100vh-410px)] w-full border border-slate-200 rounded-md shadow-none')
 
