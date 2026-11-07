@@ -5,6 +5,7 @@ from visual_agent_forge.frontend.components.definition_files import (
     PROTECTED,
     definition_slug,
     flows_using,
+    grouped_options,
     only_used_by,
     new_agent_text,
     new_task_text,
@@ -70,3 +71,11 @@ def test_deleting_a_flow_offers_what_only_it_uses():
     ]
     assert only_used_by(flows, "minutes") == {"agents": ["extractor"], "tasks": ["extract", "mail"]}
     assert only_used_by(flows, "missing") == {"agents": [], "tasks": []}
+
+
+def test_build_a_flow_leads_the_flow_list():
+    """Where new flows come from: first, not between B and C."""
+    labels = {"a": "Angebote", "vaf_build_flow": "Build a flow", "z": "Zeugnis"}
+    paths = {"a": "a.md", "vaf_build_flow": "vaf_build_flow.md", "z": "zeugnis/z.md"}
+    assert list(grouped_options(labels, paths, first="vaf_build_flow")) == ["vaf_build_flow", "a", "z"]
+    assert list(grouped_options(labels, paths)) == ["a", "vaf_build_flow", "z"]

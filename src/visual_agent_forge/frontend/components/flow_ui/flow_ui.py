@@ -307,7 +307,7 @@ class FlowUI:
     def _flow_options(self) -> dict[str, str]:
         """The flows by name, grouped by the sub-folder of flows/ they sit in."""
         return grouped_options({f.id: f.name for f in self.flows.values()},
-                               {f.id: f.file_name for f in self.flows.values()})
+                               {f.id: f.file_name for f in self.flows.values()}, first=BUILD_FLOW)
 
     async def _load_flow(self) -> None:
         if self._session_flow != self.flow_id:

@@ -117,14 +117,15 @@ async def definition_path(api_client: Any, kind: str, name: str) -> str:
     return (paths or {}).get(name) or f"{name}.md"
 
 
-def grouped_options(labels: dict[str, str], paths: dict[str, str]) -> dict[str, str]:
+def grouped_options(labels: dict[str, str], paths: dict[str, str], first: str | None = None) -> dict[str, str]:
     """Selector options in folder order: the ones directly in the folder
-    first, then each sub-folder's, labelled 'folder › name'."""
+    first, then each sub-folder's, labelled 'folder › name'; `first` (Build
+    a flow, where new flows come from) ahead of all."""
     def folder(key: str) -> str:
         path = paths.get(key) or ""
         return path.rsplit("/", 1)[0] if "/" in path else ""
 
-    ordered = sorted(labels, key=lambda key: (folder(key), str(labels[key]).lower()))
+    ordered = sorted(labels, key=lambda key: (key != first, folder(key), str(labels[key]).lower()))
     return {key: f"{folder(key)} › {labels[key]}" if folder(key) else labels[key] for key in ordered}
 
 
