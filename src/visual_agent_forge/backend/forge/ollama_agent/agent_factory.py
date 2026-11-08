@@ -54,11 +54,13 @@ class AgentFactory:
                 logger.warning(f"Agent '{agent.name}': cannot preload skill '{name}': {err}")
         return profiles
 
-    def system_prompt(self, agent: AgentConfig, tool_executor: ToolExecutor | None, with_skills: bool = True) -> str:
+    def system_prompt(self, agent: AgentConfig, tool_executor: ToolExecutor | None, with_skills: bool = True,
+                      task: bool = False) -> str:
         """The agent's system prompt as the model gets it: its text with the
         summaries of its skills (or their instructions, if preloaded), and
-        the rule on outside content if a tool of it brings some (its results
-        come framed as data, see ToolExecutor). Without skills for measuring
+        the rule on outside content if a tool of it brings some or it runs
+        a task (results and a task's block inputs come framed as data, see
+        ToolExecutor and render_task_prompt). Without skills for measuring
         what they cost (agent_context)."""
         skills_summary = []
         if with_skills and self.project_dir and agent.skills:
@@ -77,7 +79,7 @@ class AgentFactory:
             preloaded=self._preloaded_skills(agent) if with_skills else [],
             can_load_skills="load_skill_profile" in registry,
         )
-        if any(getattr(tool, "external_content", False) for tool in registry.values()):
+        if task or any(getattr(tool, "external_content", False) for tool in registry.values()):
             prompt = prompt.rstrip() + "\n\n" + OUTSIDE_CONTENT_RULE + "\n"
         return prompt
 
@@ -108,7 +110,7 @@ class AgentFactory:
         # Resolve requested tool names into executable Callables and instantiate ToolExecutor
         callables = resolve_tools(agent.tools)
         tool_executor = ToolExecutor(tools=callables) if callables else None
-        system_instructions = self.system_prompt(agent, tool_executor)
+        system_instructions = self.system_prompt(agent, tool_executor, task=task_id is not None)
 
         # Fallback for agent_id if not explicitly provided in call
         resolved_agent_id = agent_id or agent.name

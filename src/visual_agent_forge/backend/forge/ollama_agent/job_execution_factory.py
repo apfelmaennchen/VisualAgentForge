@@ -9,15 +9,17 @@ functions: nothing here keeps state.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from jinja2 import StrictUndefined, Template
+from jinja2 import Environment, StrictUndefined
 from pydantic import BaseModel
 
 from visual_agent_forge.backend.core import agent_loader, task_loader
+from visual_agent_forge.backend.forge.tools.tool_executor import frame_external
 from visual_agent_forge.schemas.jobs import JobRequest
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
@@ -58,11 +60,36 @@ class JobContext:
     telemetry: Any = None
 
 
-def render_task_prompt(task_config: TaskConfig, inputs: dict[str, Any]) -> str:
+# A placeholder on a line of its own is a block of data (a mail, a
+# transcript, an earlier step's result); one inside a sentence is a
+# parameter (a name, a language) and stays as it is
+_BLOCK_PLACEHOLDER = re.compile(r"^([ \t]*)\{\{-?\s*(.+?)\s*-?\}\}[ \t]*$", re.MULTILINE)
+_NAME = re.compile(r"[\w.]+")
+
+
+def _framed_blocks(template: str) -> str:
+    def frame(match: re.Match) -> str:
+        expression = match.group(2)
+        name = (_NAME.match(expression) or _NAME.search(expression) or ["data"])[0]
+        return f"{match.group(1)}{{{{ ({expression}) | external_data('{name}') }}}}"
+    return _BLOCK_PLACEHOLDER.sub(frame, template)
+
+
+_ENV = Environment(undefined=StrictUndefined)
+_ENV.filters["external_data"] = lambda value, name: frame_external(str(value), "input", name)
+
+
+def render_task_prompt(task_config: TaskConfig, inputs: dict[str, Any], frame_inputs: bool = True) -> str:
     """The task's prompt with its inputs; a missing input is an error.
-    The same for flow steps and a task loaded into the chat."""
+    The same for flow steps and a task loaded into the chat.
+
+    With `frame_inputs`, an input placed on a line of its own reaches the
+    model framed as data (<external_data input="mail_text">), like a tool's
+    outside content: the task's text is the instruction, what it is given
+    is material. Off for the prompt put into the person's own chat input."""
+    source = task_config.prompt_template or ""
     try:
-        template = Template(task_config.prompt_template or "", undefined=StrictUndefined)
+        template = _ENV.from_string(_framed_blocks(source) if frame_inputs else source)
         return template.render(**inputs)
     except Exception as err:
         raise ValueError(f"Task template rendering failed: {err}") from err

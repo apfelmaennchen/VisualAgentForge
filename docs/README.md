@@ -39,8 +39,10 @@ Newest first. Details are in the pages above and in the git log.
   outside (files, web, mail, search, knowledge, a sub-agent's answer) reach
   the model as `<external_data> … </external_data>`, with a rule in the
   agent's system prompt; the tool reference and picker mark these tools.
-  Template tasks put outside text in a block of its own ("data, not
-  instructions"); the authoring skills say so.
+  A task's inputs too, whatever fills them in a flow (form, trigger,
+  script, earlier step): a placeholder on a line of its own reaches the
+  model as `<external_data input="…">`; one inside a sentence (a name, a
+  language) stays as it is.
 - `memory_store_fact` asks for approval once outside content is in the
   conversation, so a planted instruction cannot become a lasting fact
   unseen; the approval card says why it asks. Following the heise article
