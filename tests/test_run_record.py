@@ -207,3 +207,22 @@ def test_times_without_a_zone_are_utc(monkeypatch):
     finally:
         monkeypatch.undo()
         time.tzset()
+
+
+def test_a_kept_system_prompt_is_shown_once(tmp_path):
+    from visual_agent_forge.backend.services import job_service
+    from visual_agent_forge.backend.services.flows import run_record
+
+    turns = [run_record.AgentTurn(job_id=f"job-{i}", session_id="s", at=datetime.now(timezone.utc),
+                                  prompt="x", answer="y", status="completed",
+                                  telemetry={"system_prompt": "You rate sentences."}) for i in (1, 2)]
+    shown = {}
+    first = "\n".join(run_record._agent_section(turns[0], [], shown))
+    second = "\n".join(run_record._agent_section(turns[1], [], shown))
+    assert "System prompt (as sent):" in first and "You rate sentences." in first
+    assert "System prompt: the same as at `job-1`." in second and "You rate sentences." not in second
+    # Off by default, on with the project setting
+    project = make_project(tmp_path)
+    assert not job_service.record_system_prompts(project)
+    (tmp_path / ".env").write_text("RECORD_SYSTEM_PROMPTS=true\n", encoding="utf-8")
+    assert job_service.record_system_prompts(make_project(tmp_path))

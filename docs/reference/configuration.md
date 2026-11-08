@@ -98,6 +98,7 @@ the project's git history.
 | Setting | Used by | Meaning |
 |---|---|---|
 | `ALLOW_CLOUD_MODELS` | agents, flow check | `true` allows Ollama cloud models (`…-cloud`). Default: refused |
+| `RECORD_SYSTEM_PROMPTS` | agent turns, run records | `true` keeps the system prompt each agent turn was sent; run records show it. Default: not kept (it can be long) |
 | `ALLOW_PRIVATE_HOSTS` | web tools | Local hosts the web tools may call anyway, e.g. `nas.local, 192.168.178.20`. Default: public hosts only |
 | `IMAP_SERVER`, `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_USE_SSL`, `IMAP_PORT` | `imap_*` tools | Mailbox access (SSL on port 993 by default) |
 | `SMTP_SERVER`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_USE_TLS`, `SMTP_USE_SSL`, `SMTP_SENDER_EMAIL` | `smtp_send_email` | Sending mail (STARTTLS on port 587 by default; sender defaults to `SMTP_USER`) |

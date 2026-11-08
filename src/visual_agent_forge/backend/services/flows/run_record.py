@@ -45,7 +45,6 @@ TOOL_RESULT_CHARS = 500
 # What VAF does not keep yet, so a record cannot show it (said in every record)
 NOT_RECORDED = [
     "which version of the flow, agent, task, skill and script files ran (a file changed later is not seen)",
-    "the system prompt an agent was sent (its agent file and skill summaries as they were then)",
     "the exact model behind a name (its digest; a new `ollama pull` may change it)",
     "what a decision step was asked (the text and the criteria) and with which model",
 ]
@@ -70,6 +69,7 @@ class AgentTurn:
 class RecordData:
     turns: dict[str, list[AgentTurn]] = field(default_factory=dict)  # job id -> turns
     calls: dict[str, list[ToolCallLog]] = field(default_factory=dict)  # job id -> logged tool calls
+    shown_prompts: dict[str, str] = field(default_factory=dict)  # while rendering: system prompt -> where
 
 
 # --- collecting ---------------------------------------------------------------------------
@@ -169,7 +169,14 @@ def _tool_table(calls: list[ToolCallLog]) -> list[str]:
     return lines
 
 
-def _agent_section(turn: AgentTurn, calls: list[ToolCallLog]) -> list[str]:
+# Said instead of the system prompt when the project does not keep them
+PROMPT_NOT_KEPT = ("the system prompt an agent was sent (its agent file and skill summaries as they were "
+                   "then): set RECORD_SYSTEM_PROMPTS=true in the project's .env to keep it")
+
+
+def _agent_section(turn: AgentTurn, calls: list[ToolCallLog], shown: dict[str, str] | None = None) -> list[str]:
+    """`shown`: system prompts already in the record (text -> where), so a
+    prompt the same for every step of a loop is written out once."""
     telemetry = turn.telemetry
     phases = telemetry.get("phases") or []
     prompt_tokens = sum(int(p.get("prompt_tokens") or 0) for p in phases)
@@ -187,6 +194,14 @@ def _agent_section(turn: AgentTurn, calls: list[ToolCallLog]) -> list[str]:
         lines.append(f"- Options: {_cell(options, 300)}")
     if turn.status != "completed":
         lines.append(f"- Turn status: **{turn.status}**")
+    system_prompt = telemetry.get("system_prompt")
+    if system_prompt:
+        shown = {} if shown is None else shown
+        if system_prompt in shown:
+            lines += ["", f"System prompt: the same as at {shown[system_prompt]}."]
+        else:
+            shown[system_prompt] = f"`{turn.job_id}`"
+            lines += ["", "System prompt (as sent):", "", _block(system_prompt, 10 * PROMPT_CHARS)]
     lines += ["", "Instruction (as the agent got it, after the system prompt):", "", _block(turn.prompt, PROMPT_CHARS)]
     if turn.thinking:
         lines += ["", "Thinking:", "", _block(turn.thinking, THINKING_CHARS)]
@@ -264,7 +279,7 @@ def _step_section(state: StepRunState, data: RecordData, number: int) -> list[st
     turns = data.turns.get(state.job_id or "", [])
     if state.step_type == "agent" and turns:
         lines.append("")
-        lines += _agent_section(turns[-1], data.calls.get(state.job_id or "", []))
+        lines += _agent_section(turns[-1], data.calls.get(state.job_id or "", []), data.shown_prompts)
     elif state.step_type == "decision":
         table = _decision_section(state.result)
         if table:
@@ -337,12 +352,13 @@ def render(run: FlowRunState, flow_name: str, data: RecordData) -> str:
                   "Not the last attempt of a step, or a sub-agent:", ""]
         for turn in other:
             lines += [f"### `{turn.job_id}` · {_local(turn.at)}", ""]
-            lines += _agent_section(turn, data.calls.get(turn.job_id, []))
+            lines += _agent_section(turn, data.calls.get(turn.job_id, []), data.shown_prompts)
             lines.append("")
 
     lines += ["", "## Not in this record", "",
               "VAF does not keep these yet, so this record cannot show them:", ""]
-    lines += [f"- {item}" for item in NOT_RECORDED]
+    kept = any(t.telemetry.get("system_prompt") for turns in data.turns.values() for t in turns)
+    lines += [f"- {item}" for item in NOT_RECORDED + ([] if kept else [PROMPT_NOT_KEPT])]
     return "\n".join(lines) + "\n"
 
 

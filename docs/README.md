@@ -35,6 +35,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-08
+- Agent inspector: 👁 shows the system prompt as a run sends it (in the chat
+  or as a task / flow step), built by the same code, with a list of what VAF
+  adds to the agent file and why. `RECORD_SYSTEM_PROMPTS=true` in a
+  project's `.env` keeps each turn's system prompt; run records show it
+  once per distinct prompt (off by default: it can be long).
 - Outside content is framed as data: results of tools that bring text from
   outside (files, web, mail, search, knowledge, a sub-agent's answer) reach
   the model as `<external_data> … </external_data>`, with a rule in the

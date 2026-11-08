@@ -13,6 +13,7 @@ from visual_agent_forge.frontend.components.definition_files import (
 )
 from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument, FrontmatterError
 from visual_agent_forge.frontend.components.agent_context_panel import ContextCostPanel
+from visual_agent_forge.frontend.components.system_prompt_dialog import show_system_prompt
 from visual_agent_forge.frontend.components.skill_picker import SkillPicker
 from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
 from visual_agent_forge.config import settings
@@ -178,6 +179,10 @@ class AgentInspectorEditor:
                 usage_badge(used_in)
                 if getattr(self, "_context_panel", None) is not None:
                     self._context_panel.render_badge(md_content)
+                ui.button(icon="visibility", on_click=lambda: show_system_prompt(
+                    self.api_client, lambda: self.card.get_full_content())).props(
+                    "flat round dense size=sm color=grey-7").tooltip(
+                    "System prompt as sent: built as a run builds it, with what VAF adds to this file")
                 if self.builtin:
                     ui.badge('project copy' if self.exists else 'built-in', color='grey-6').props('outline').tooltip(
                         'Replaces the built-in agent of the same name; delete it to get the built-in one back'

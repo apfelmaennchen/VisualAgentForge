@@ -143,6 +143,7 @@ class AgentJobRun:
         self._saved_count = -1
         self._started = time.monotonic()
         self.options: dict[str, Any] = {}  # the turn's Ollama options, kept in its telemetry
+        self.system_prompt: str | None = None  # kept in its telemetry if the project wants it
         # Where outside content in the turn's context came from (see
         # tool_executor.EXTERNAL_SEEN_KEY); filled when the turn starts
         self.external_seen: set[str] = set(job_ctx.external_seen or ())
@@ -159,6 +160,8 @@ class AgentJobRun:
             turn_index, messages = self._start_turn()
             orchestrator = self._create_orchestrator()
             self.options = dict(getattr(orchestrator, "options", None) or {})
+            if record_system_prompts(ctx.project):
+                self.system_prompt = getattr(orchestrator, "system_instructions", None)
             origin = ", ".join(f"{k} {v}" for k, v in (("task", ctx.task_id), ("flow", ctx.flow_id)) if v)
             # The model by name: the agent file may say another one tomorrow
             logger.info(f"Job '{self.job_id}' started: agent {ctx.agent_id} ({getattr(orchestrator, 'model', '?')}"
@@ -320,6 +323,8 @@ class AgentJobRun:
                 telemetry.flow_exec_id = self.ctx.flow_exec_id
             if hasattr(telemetry, "options"):
                 telemetry.options = self.options
+            if self.system_prompt and hasattr(telemetry, "system_prompt"):
+                telemetry.system_prompt = self.system_prompt
             self.sequencer.set_telemetry(telemetry)
             self.ctx.telemetry = telemetry
         complete_turn_history(
@@ -443,6 +448,12 @@ class AgentJobRun:
         self._publish_steps()
         self._save_steps()
         return step
+
+
+def record_system_prompts(project: Any) -> bool:
+    """The project keeps each turn's system prompt (run records show it);
+    off by default: with preloaded skills it is thousands of tokens a turn."""
+    return str(project.get_env("RECORD_SYSTEM_PROMPTS") or "").strip().lower() in ("true", "1", "yes", "on")
 
 
 def external_results(messages: list[dict[str, Any]]) -> bool:

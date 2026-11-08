@@ -839,7 +839,8 @@ Markdown document:
   result, time and error; for agent steps the model, agent, task, options,
   tokens, the speed (prefill and generation in tokens per second: the
   same tokens taking much longer than in another run is the machine,
-  e.g. a second run on the same model), the instruction as the agent got it, its thinking, each tool
+  e.g. a second run on the same model), the system prompt (if the project
+  keeps them, see below), the instruction as the agent got it, its thinking, each tool
   call with arguments, approval decision and result (from the tool call
   log), and the answer; for decision steps answer, probability and
   confidence; for review steps what the person saw and answered, and when;
@@ -852,8 +853,17 @@ run ends (completed, failed or cancelled) it is written into the run's
 work folder as `run_record_<id>.md`, so it stays when the run is removed
 from the run history; *Run record* writes it anew with the state of now.
 Each record ends with what it cannot show yet: which version of the
-flow, agent, task and skill files ran, the system prompt an agent was
-sent, the exact model behind a name, and what a decision step was asked.
+flow, agent, task and skill files ran, the exact model behind a name, and
+what a decision step was asked.
+
+**System prompts in the record:** with `RECORD_SYSTEM_PROMPTS=true` in the
+project's `.env`, each agent turn keeps the system prompt it was sent (in
+its telemetry), and the record shows it with the agent step, once per
+distinct prompt ("the same as at …" for the other steps of a loop). Off by
+default: with preloaded skills it is thousands of tokens per turn, too
+much for runs kept only for benchmarks. Without it the record says so at
+its end. Before a run, the agent inspector's 👁 shows the prompt without
+keeping anything ([agents](agents.md)).
 
 Documents the run created (a PDF from `render_typst`, a chart as PNG or
 SVG, found in the results of all steps, also inside branches and loops) appear under **Documents** as

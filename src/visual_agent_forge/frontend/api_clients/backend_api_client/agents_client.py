@@ -2,7 +2,13 @@ from typing import List, Optional, Tuple
 
 import httpx
 
-from visual_agent_forge.schemas.agents import AgentContextCost, AgentFile, AgentInfo, AgentNameResponse
+from visual_agent_forge.schemas.agents import (
+    AgentContextCost,
+    AgentFile,
+    AgentInfo,
+    AgentNameResponse,
+    SystemPromptPreview,
+)
 
 
 class AgentsClient:
@@ -45,6 +51,22 @@ class AgentsClient:
             if res.status_code == 404:
                 return None, None
             return None, f"Failed to read agent '{agent_id}' ({res.status_code})"
+        except httpx.HTTPError as e:
+            return None, f"Error connecting to backend: {e}"
+
+    async def system_prompt(self, content: str, task: bool = False) -> Tuple[Optional[SystemPromptPreview], Optional[str]]:
+        """The system prompt a run sends the agent (its file's text, saved or
+        not), and what VAF adds to it; no model call."""
+        try:
+            res = await self._client.post(f"{self._base_url}/api/v1/agents/system-prompt",
+                                          json={"content": content, "task": task}, timeout=30.0)
+            if res.status_code == 200:
+                return SystemPromptPreview.model_validate(res.json()), None
+            try:
+                detail = res.json().get("detail")
+            except ValueError:
+                detail = None
+            return None, str(detail or f"Building the prompt failed ({res.status_code})")
         except httpx.HTTPError as e:
             return None, f"Error connecting to backend: {e}"
 

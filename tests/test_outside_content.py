@@ -194,3 +194,25 @@ def test_a_tasks_block_inputs_are_framed_and_inline_parameters_are_not(tmp_path)
     factory = AgentFactory(project_dir=tmp_path)
     assert OUTSIDE_CONTENT_RULE in factory.create_from_file(path, task_id="t").system_instructions
     assert OUTSIDE_CONTENT_RULE not in factory.create_from_file(path).system_instructions
+
+
+def test_the_preview_lists_what_vaf_adds_to_the_agent_file(tmp_path):
+    from visual_agent_forge.backend.services import agent_context
+
+    make_project(tmp_path)
+    folder = tmp_path / "skills" / "report"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text("---\nname: report\ndescription: Writes reports.\n---\n1. Read.\n")
+    project = make_project(tmp_path)
+    agent = agent_context.parse("---\nname: a\nmodel: m\ntools: [read_file]\nskills: [report]\n---\nWork.\n")
+    chat = agent_context.system_prompt_preview(project, agent)
+    assert chat.prompt.startswith("Work.") and OUTSIDE_CONTENT_RULE in chat.prompt
+    assert [a.title for a in chat.additions] == ["Available skills", "Outside content"]
+    assert "read_file" in chat.additions[1].reason and chat.tools == ["read_file"]
+    task = agent_context.system_prompt_preview(project, agent, task=True)
+    assert "task's inputs" in task.additions[-1].reason
+
+    bare = agent_context.parse("---\nname: b\nmodel: m\ntools: []\n---\nJust answer.\n")
+    assert agent_context.system_prompt_preview(project, bare).additions == []
+    empty = agent_context.system_prompt_preview(project, agent_context.parse("---\nname: c\nmodel: m\n---\n"))
+    assert empty.additions[0].title == "Default system prompt"
