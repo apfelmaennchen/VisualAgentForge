@@ -54,7 +54,7 @@ click lists them; an edit changes them too). Deleting a flow
 offers to delete its tasks and agents no other flow uses; agents are not
 ticked, as they also work in the chat and as sub-agents.
 
-**The system prompt as sent:** 👁 in the inspector's header builds the
+**The system prompt as sent:** The *System prompt* chip in the inspector's header builds the
 system prompt the way a run builds it, from the file as it is in the
 editor (saved or not), with no model call: *In the chat* or *As a task or
 flow step*. Above the text, a box lists what VAF adds to the file and

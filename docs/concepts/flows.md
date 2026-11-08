@@ -862,7 +862,7 @@ its telemetry), and the record shows it with the agent step, once per
 distinct prompt ("the same as at …" for the other steps of a loop). Off by
 default: with preloaded skills it is thousands of tokens per turn, too
 much for runs kept only for benchmarks. Without it the record says so at
-its end. Before a run, the agent inspector's 👁 shows the prompt without
+its end. Before a run, the agent inspector's *System prompt* chip shows the prompt without
 keeping anything ([agents](agents.md)).
 
 Documents the run created (a PDF from `render_typst`, a chart as PNG or

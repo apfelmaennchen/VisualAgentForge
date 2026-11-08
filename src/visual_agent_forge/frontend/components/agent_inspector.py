@@ -4,6 +4,8 @@ from ruamel.yaml import YAML
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import (
+    CHIP_CLASSES,
+    CHIP_PROPS,
     flows_of,
     usage_badge,
     definition_path,
@@ -179,9 +181,9 @@ class AgentInspectorEditor:
                 usage_badge(used_in)
                 if getattr(self, "_context_panel", None) is not None:
                     self._context_panel.render_badge(md_content)
-                ui.button(icon="visibility", on_click=lambda: show_system_prompt(
-                    self.api_client, lambda: self.card.get_full_content())).props(
-                    "flat round dense size=sm color=grey-7").tooltip(
+                ui.button("System prompt", on_click=lambda: show_system_prompt(
+                    self.api_client, lambda: self.card.get_full_content())).props(CHIP_PROPS).classes(
+                    CHIP_CLASSES).tooltip(
                     "System prompt as sent: built as a run builds it, with what VAF adds to this file")
                 if self.builtin:
                     ui.badge('project copy' if self.exists else 'built-in', color='grey-6').props('outline').tooltip(

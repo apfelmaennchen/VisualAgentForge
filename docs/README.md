@@ -35,7 +35,7 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-08
-- Agent inspector: 👁 shows the system prompt as a run sends it (in the chat
+- Agent inspector: a *System prompt* chip shows the system prompt as a run sends it (in the chat
   or as a task / flow step), built by the same code, with a list of what VAF
   adds to the agent file and why. `RECORD_SYSTEM_PROMPTS=true` in a
   project's `.env` keeps each turn's system prompt; run records show it

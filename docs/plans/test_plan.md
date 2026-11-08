@@ -2528,12 +2528,12 @@ challenge was missing.
 
 ## 82. The system prompt as sent (2026-11-08)
 
-- [ ] Agent inspector of Trico: 👁 → the prompt with "Available skills"
+- [ ] Agent inspector of Trico: *System prompt* → the prompt with "Available skills"
       and "Outside content (websearch, scrape_website, …)" listed as added
       by VAF; *As a task or flow step* adds "a task's inputs come framed".
 - [ ] An agent with `tools: []` and no skills: "All of it comes from the
       agent file" in the chat mode.
-- [ ] Edit the agent text without saving, 👁 shows the edited text.
+- [ ] Edit the agent text without saving, *System prompt* shows the edited text.
 - [ ] `RECORD_SYSTEM_PROMPTS=true`, run a flow with a loop of agent steps:
       the run record shows the system prompt once, the other steps "the
       same as at …"; without the setting the record ends with the hint.
