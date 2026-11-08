@@ -29,6 +29,7 @@ MAX_WINDOW = 50
 @ollama_tool(
     category=ToolCategory.KNOWLEDGE,
     name="knowledge_file_outline",
+    external_content=True,
     description=(
         "Returns the outline of an indexed knowledge file as JSON: total chunks, its sections "
         "(header, first_chunk, last_chunk, chunk_count) and 'windows': reading portions of at most "

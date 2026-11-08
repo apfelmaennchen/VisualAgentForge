@@ -144,7 +144,7 @@ def install_approval_decider(interactive: bool) -> None:
         approval_registry,
     )
 
-    def decide(tool: str, args: dict[str, Any]) -> ApprovalDecision:
+    def decide(tool: str, args: dict[str, Any], reason: str | None = None) -> ApprovalDecision:
         if not interactive:
             return ApprovalDecision(
                 approved=False, status="rejected",
@@ -152,6 +152,8 @@ def install_approval_decider(interactive: bool) -> None:
                 "or add the tool to the agent's auto_approve.",
             )
         print(f"\n⚠️  Approval needed: {tool}", file=sys.stderr)
+        if reason:
+            print(f"   ({reason})", file=sys.stderr)
         for key, value in args.items():
             print(f"   {key}: {value}", file=sys.stderr)
         answer = input("   Approve? [y/N] ").strip().lower()

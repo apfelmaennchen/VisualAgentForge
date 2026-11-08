@@ -57,6 +57,7 @@ def _clean_key(key: str) -> str:
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="memory_store_fact",
+    approval_after_external=True,
     data_note='text: a confirmation',
     description=(
         "Remembers a fact under a short key, for all later conversations too (the user's name, "

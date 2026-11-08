@@ -34,6 +34,18 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-08
+- Outside content is framed as data: results of tools that bring text from
+  outside (files, web, mail, search, knowledge, a sub-agent's answer) reach
+  the model as `<external_data> … </external_data>`, with a rule in the
+  agent's system prompt; the tool reference and picker mark these tools.
+  Template tasks put outside text in a block of its own ("data, not
+  instructions"); the authoring skills say so.
+- `memory_store_fact` asks for approval once outside content is in the
+  conversation, so a planted instruction cannot become a lasting fact
+  unseen; the approval card says why it asks. Following the heise article
+  on secure agent architecture ([tools](concepts/tools.md#outside-content-and-lasting-facts)).
+
 ### 2026-11-07
 - Builder journey: the meeting date in three change requests (ask when
   missing, a silent mistake in the builder's script, always confirm).

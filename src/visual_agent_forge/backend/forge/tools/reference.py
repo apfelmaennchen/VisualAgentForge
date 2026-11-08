@@ -36,6 +36,8 @@ def area_of(tool: Callable) -> str:
 
 
 def approval_rule(tool: Callable) -> str | None:
+    if getattr(tool, "approval_after_external", False):
+        return "when outside content is in the conversation (a file, page, mail ... read)"
     flag = getattr(tool, "requires_approval", False)
     if callable(flag):
         return getattr(tool, "approval_note", None) or "depends on the arguments"
@@ -123,6 +125,7 @@ def tool_info(tool: Callable) -> ToolInfo:
         flow_note=getattr(tool, "flow_note", None),
         data_note=getattr(tool, "data_note", None),
         read_only=getattr(tool, "read_only", False),
+        external_content=getattr(tool, "external_content", False),
         parameters=[ToolParameter(**row) for row in parameters(tool)],
         prompt_tokens=estimate_tokens(json.dumps(tool.ollama_schema)),
     )
@@ -149,6 +152,8 @@ def render_tool(tool: Callable, heading: str = "###") -> str:
         facts.append(f"**Data in flows:** {tool.data_note}")
     if getattr(tool, "read_only", False):
         facts.append("**Read-only:** usable in watch triggers")
+    if getattr(tool, "external_content", False):
+        facts.append("**Outside content:** the model reads the result framed as data")
     if facts:
         lines += [" · ".join(facts), ""]
     rows = parameters(tool)

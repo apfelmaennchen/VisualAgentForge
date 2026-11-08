@@ -22,6 +22,10 @@ def tool_item(info: ToolInfo) -> PickItem:
     badges = []
     if info.approval:
         badges.append(Badge("approval", "warning", f"Waits for your approval: {info.approval}"))
+    if info.external_content:
+        badges.append(Badge("outside content", "brown-5",
+                            "Brings text from outside (files, web, mail, search, other agents): the model reads "
+                            "it framed as data, not instructions"))
     if info.settings:
         badges.append(Badge("needs settings", "grey-6", "Project .env: " + ", ".join(info.settings)))
     if info.prompt_tokens:

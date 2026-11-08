@@ -47,6 +47,8 @@ def ollama_tool(
     flow_note: str | None = None,
     data_note: str | None = None,
     read_only: bool = False,
+    external_content: bool = False,
+    approval_after_external: bool = False,
 ):
     """
     Decorator that converts a Python function into an Ollama-compatible tool.
@@ -68,6 +70,13 @@ def ollama_tool(
     base) and changes nothing: a watch trigger may call it unattended.
     Needing no approval is not enough: moving mail or writing a table
     needs none either.
+    external_content: the result brings text from outside (a file, a web
+    page, a mail, a search hit, another agent's answer). The model gets it
+    framed as data (ToolExecutor), and from then on the run counts as
+    having outside content in its context.
+    approval_after_external: asks for a person's approval once outside
+    content is in the context (e.g. storing a lasting fact: a planted
+    instruction must not become memory unseen).
     """
     def decorator(func: Callable) -> Callable:
         tool_name = name or func.__name__
@@ -152,6 +161,8 @@ def ollama_tool(
         wrapper.flow_note = flow_note
         wrapper.data_note = data_note
         wrapper.read_only = read_only
+        wrapper.external_content = external_content
+        wrapper.approval_after_external = approval_after_external
 
         return wrapper
 

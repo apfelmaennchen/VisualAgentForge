@@ -67,6 +67,7 @@ def _mask(text: str, secret: str | None) -> str:
 @ollama_tool(
     category=ToolCategory.WEB,
     name="generic_api_request",
+    external_content=True,
     data_note='the response body: JSON is read as data (fields as the API gives them), other bodies as text',
     description=(
         "Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns "

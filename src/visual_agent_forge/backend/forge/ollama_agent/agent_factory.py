@@ -11,7 +11,7 @@ from visual_agent_forge.backend.forge.ollama_agent.system_prompt_builder import 
     SystemPromptBuilder,
 )
 from visual_agent_forge.backend.forge.tools import resolve_tools
-from visual_agent_forge.backend.forge.tools.tool_executor import ToolExecutor
+from visual_agent_forge.backend.forge.tools.tool_executor import OUTSIDE_CONTENT_RULE, ToolExecutor
 from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
 from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 from visual_agent_forge.config import settings
@@ -56,8 +56,10 @@ class AgentFactory:
 
     def system_prompt(self, agent: AgentConfig, tool_executor: ToolExecutor | None, with_skills: bool = True) -> str:
         """The agent's system prompt as the model gets it: its text with the
-        summaries of its skills (or their instructions, if preloaded).
-        Without skills for measuring what they cost (agent_context)."""
+        summaries of its skills (or their instructions, if preloaded), and
+        the rule on outside content if a tool of it brings some (its results
+        come framed as data, see ToolExecutor). Without skills for measuring
+        what they cost (agent_context)."""
         skills_summary = []
         if with_skills and self.project_dir and agent.skills:
             skills_dir = self.project_dir / settings.SKILLS_DIRNAME
@@ -67,13 +69,17 @@ class AgentFactory:
             skills_summary = skill_loader.get_skills_summary(
                 skills_list, skills_dir
             )
-        return SystemPromptBuilder.build_prompt(
+        registry = tool_executor.registry if tool_executor else {}
+        prompt = SystemPromptBuilder.build_prompt(
             base_prompt=agent.system_prompt,
             skills_list=skills_summary,
             max_tool_turns=agent.max_tool_turns,
             preloaded=self._preloaded_skills(agent) if with_skills else [],
-            can_load_skills="load_skill_profile" in (tool_executor.registry if tool_executor else {}),
+            can_load_skills="load_skill_profile" in registry,
         )
+        if any(getattr(tool, "external_content", False) for tool in registry.values()):
+            prompt = prompt.rstrip() + "\n\n" + OUTSIDE_CONTENT_RULE + "\n"
+        return prompt
 
     def create_from_file(
         self,

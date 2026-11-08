@@ -31,6 +31,7 @@ CHAT_CHARS = 16_000
 @ollama_tool(
     category=ToolCategory.DOCUMENTS,
     name="read_file",
+    external_content=True,
     description=(
         "Reads a document from the work or knowledge folder as text: Markdown and text as they are; Word, "
         "PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge "

@@ -26,6 +26,7 @@ MAX_TOTAL_CHARS = 20000
 @ollama_tool(
     category=ToolCategory.KNOWLEDGE,
     name="knowledge_fetch_context_window",
+    external_content=True,
     description=(
         "Reads the text around a search hit: the chunk (chunk_id from knowledge_search) with "
         "'before' and 'after' chunks of the same document; 0 and 0 for the chunk alone. To read a "

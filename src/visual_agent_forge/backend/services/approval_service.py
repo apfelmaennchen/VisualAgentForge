@@ -36,6 +36,7 @@ class PendingApproval:
     job_id: str
     tool: str
     args: dict[str, Any]
+    reason: str | None = None  # why it asks when the tool alone would not
     event: threading.Event = field(default_factory=threading.Event)
     decision: ApprovalDecision | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
@@ -44,12 +45,13 @@ class PendingApproval:
 class ApprovalRegistry:
     def __init__(self) -> None:
         self._pending: dict[str, PendingApproval] = {}
-        # (tool, args) -> decision; set by the CLI, None = wait for the UI
-        self.decider: Callable[[str, dict[str, Any]], ApprovalDecision] | None = None
+        # (tool, args, reason) -> decision; set by the CLI, None = wait for the UI
+        self.decider: Callable[[str, dict[str, Any], str | None], ApprovalDecision] | None = None
         self._lock = threading.Lock()
 
-    def register(self, job_id: str, tool: str, args: dict[str, Any]) -> PendingApproval:
-        pending = PendingApproval(approval_id=uuid.uuid4().hex[:12], job_id=job_id, tool=tool, args=args)
+    def register(self, job_id: str, tool: str, args: dict[str, Any], reason: str | None = None) -> PendingApproval:
+        pending = PendingApproval(approval_id=uuid.uuid4().hex[:12], job_id=job_id, tool=tool, args=args,
+                                  reason=reason)
         with self._lock:
             self._pending[pending.approval_id] = pending
         return pending

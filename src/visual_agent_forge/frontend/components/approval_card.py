@@ -79,6 +79,9 @@ class ApprovalCard:
             with ui.row().classes("items-center gap-2 no-wrap"):
                 ui.icon(icon).classes("text-lg text-slate-700")
                 ui.label(f"{label}: {step.get('tool')}").classes("text-sm font-bold text-slate-800")
+            if step.get("reason"):
+                # Why a tool that usually runs unasked asks this time
+                ui.label(str(step["reason"])).classes("text-xs text-amber-900")
             with ui.column().classes("w-full gap-1"):
                 for name, text in describe_args(str(step.get("tool")), step.get("args") or {}):
                     with ui.row().classes("w-full gap-2 no-wrap items-start"):

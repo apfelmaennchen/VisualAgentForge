@@ -51,6 +51,9 @@ class JobContext:
     # A sub-agent: runs in its caller's job slot, since the caller only waits
     # for it (see job_slots)
     nested: bool = False
+    # Where outside content in the job's context came from before its first
+    # tool call (a sub-agent: its caller's); see tool_executor.EXTERNAL_SEEN_KEY
+    external_seen: set[str] | None = None
     # The turn's telemetry once the job completed: a flow step keeps a summary
     telemetry: Any = None
 

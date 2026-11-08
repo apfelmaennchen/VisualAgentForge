@@ -52,7 +52,7 @@ def test_what_it_refuses_and_that_it_asks(workbench, indexing):  # noqa: F811
     (workbench.root.parent / "secret.pdf").write_bytes(b"%PDF")
     assert "not found" in run_tool(tool.knowledge_add, workbench.project, source="../secret.pdf")
     refused = run_tool(tool.knowledge_add, workbench.project, source="notes.zip",
-                       approve=lambda name, args: __import__(
+                       approve=lambda name, args, reason=None: __import__(
                            "visual_agent_forge.backend.services.approval_service", fromlist=["ApprovalDecision"]
                        ).ApprovalDecision(approved=False, status="denied"))
     assert "rejected this call" in refused

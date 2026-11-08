@@ -243,7 +243,7 @@ def test_executor_logs_every_call():
     entries = []
     executor = ToolExecutor([delete_mail, send_letter], context={
         "_tool_log": entries.append,
-        "_approve": lambda tool, args: ApprovalDecision(approved=False, status="rejected"),
+        "_approve": lambda tool, args, reason=None: ApprovalDecision(approved=False, status="rejected"),
     })
     executor.execute("delete_mail", {"email_id": "7", "_session_id": "spoofed"})
     executor.execute("send_letter", {"to": "Anna"})

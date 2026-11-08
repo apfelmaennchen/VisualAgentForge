@@ -325,6 +325,7 @@ def imap_list_folders(_project: ProjectContext, _json_output: bool = False) -> s
 @ollama_tool(
     category=ToolCategory.MAIL,
     name="imap_read_emails",
+    external_content=True,
     description=(
         "DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another "
         "folder), newest first: ID, date, sender, subject, attachment hint. With "
