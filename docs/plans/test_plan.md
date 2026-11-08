@@ -2505,9 +2505,11 @@ challenge was missing.
 ## 81. Outside content and lasting facts (2026-11-08)
 
 - [ ] Trico: "My name is Anna, remember it" → stored without asking.
-- [ ] Trico: scrape a page, then "remember the page's main point" → an
+- [x] Trico: scrape a page, then "remember the page's main point" → an
       approval card for `memory_store_fact` with "Outside content is in
       this conversation (scrape_website)"; *Reject* → nothing stored.
+      (2026-11-08: asked after a chat about the heise article; *Reject*
+      not tried yet.)
 - [ ] The next turn of that chat (the page still in the history): storing
       asks again ("an earlier turn"); a new chat does not.
 - [ ] The tool result in the chat shows the `<external_data …>` frame; a
