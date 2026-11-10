@@ -259,6 +259,16 @@ read by hand afterwards: does the flow do what the request asks?
 - In this run the project still had the example *Collect sources* (flow,
   `source_rater`, `rate_source`): every model reused the agent and task,
   and could see the flow. The bench now removes them for this request.
+- **`nemotron-3.5-lightning` builds nothing** (2026-11-10, its own
+  defaults: thinking on, temperature 1): no flow in three requests
+  (*sources* 33 minutes, *minutes* 27, *reminders* aborted after 8 by
+  Ollama's token repeat limit). Instead of writing the files it loaded the
+  builder's skills again and again (25 `load_skill_profile` calls in one
+  build, although `vaf_builder` has them in its system prompt already),
+  until the tool limit or the context ran out (up to 119 % of 64k, 18,000
+  to 58,000 tokens written a round), and sent the check a sentence ("I
+  need to write the files now …") instead of a flow. Good in the chat,
+  no builder.
 - **Again without the example** (2026-11-03, Ollama 0.40.13):
   `qwen3.8:27b` built *sources* twice more, with `think: "low"` (9.7 min,
   12,003 tokens out) and with its default `medium` (5.0 min, 4,367 tokens
@@ -763,6 +773,6 @@ flow: another model, its own slot (`OLLAMA_MAX_LOADED_MODELS=3`).
 |---|---|
 | Small computers (8–16 GB) | `gemma4:e4b` or `gemma4:e2b` (in *Synthesize documents* fast, but with a small model's slips) |
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
-| Drafting flows (*Build a flow*) | `qwen3.8:27b` (6 of 6 right); `gemma4:31b` or `gemma4:26b` if it must be, then read the review step; not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job) |
+| Drafting flows (*Build a flow*) | `qwen3.8:27b` (6 of 6 right); `gemma4:31b` or `gemma4:26b` if it must be, then read the review step; not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job), not `nemotron-3.5-lightning` (no flow at all) |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |
 | Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |
