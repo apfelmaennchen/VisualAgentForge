@@ -283,7 +283,7 @@ class FileBrowser:
         if err or result is None:
             ui.notify(err, color="negative")
             return
-        later = "indexed in the background" if result.indexing else "indexed with the next index update"
+        later = "indexed in the background" if result.indexing else "indexed right after the running index update"
         ui.notify(f"Added as knowledge/{result.path}, {later}.", color="positive")
 
     async def _new_folder_dialog(self) -> None:

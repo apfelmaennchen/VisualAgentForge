@@ -42,6 +42,9 @@ Newest first. Details are in the pages above and in the git log.
   the skills page); the concept pages use neutral examples and link it.
   It will not be in the release; example packs are to become installable
   from outside VAF ([roadmap](plans/roadmap.md)).
+- Knowledge: a file or page added while an index update runs is indexed
+  right after it (a run reads its file list when it starts; before, a
+  flow's sources after the first waited for *Update index*).
 - *Collect sources* reads the pages four at a time (`concurrency: 4` on
   `fetch`: only the network is waited for).
 - Model benchmarks: `OLLAMA_NUM_PARALLEL` with long prompts (*Collect

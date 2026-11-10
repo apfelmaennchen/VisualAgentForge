@@ -103,7 +103,7 @@ class FileStaging:
             ui.notify(f"⚠️ {err}", color="negative")
             return
         file_info["knowledge"] = True
-        later = "indexed in the background" if result.indexing else "indexed with the next index update"
+        later = "indexed in the background" if result.indexing else "indexed right after the running index update"
         # Before the chips are redrawn: the icon clicked is the notice's context
         ui.notify(f"Added to knowledge/{result.path}, {later}. This chat reads the attached file directly.",
                   color="positive")

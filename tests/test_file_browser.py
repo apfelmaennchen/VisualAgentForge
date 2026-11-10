@@ -107,7 +107,8 @@ def test_a_work_file_goes_into_the_knowledge_base(project, tmp_path, monkeypatch
         raise ks.IngestionBusy("running")
 
     monkeypatch.setattr(ks.ingestion_tracker, "start", busy)
-    assert ks.add_work_file(project, "trico/letters/a.md")[1] is False  # saved, indexed later
+    monkeypatch.setattr(ks.ingestion_tracker, "_queued", {})  # the queue stays this test's
+    assert ks.add_work_file(project, "trico/letters/a.md")[1] is False  # saved, indexed after the run
 
     for path, problem in (("trico/nothing.pdf", "No work file"), ("../.env", "No work file"),
                           ("trico/../../.env", "No work file")):

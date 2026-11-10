@@ -168,10 +168,10 @@ class AddWebPageResponse(BaseModel):
     wikipedia: bool = False
     characters: int = Field(default=0, description="Length of the text kept")
     replaced: bool = Field(default=False, description="A page of the same title was there and is replaced")
-    indexing: bool = Field(..., description="An index update started; False: one is running, update later")
+    indexing: bool = Field(..., description="An index update started; False: one is running, the file is indexed right after it")
 
 
 class AddWorkFileResponse(BaseModel):
     path: str = Field(..., description="Relative to knowledge/")
     replaced: bool = False
-    indexing: bool = Field(..., description="An index update started; False: one is running, update later")
+    indexing: bool = Field(..., description="An index update started; False: one is running, the file is indexed right after it")

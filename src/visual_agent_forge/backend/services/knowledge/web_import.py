@@ -40,7 +40,6 @@ from visual_agent_forge.backend.forge.tools.http_utils import validate_public_ur
 from visual_agent_forge.backend.forge.tools.library.trafilatura_tool import fetch_page
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
-    IngestionBusy,
     create_folder,
     ingestion_tracker,
     resolve_folder,
@@ -205,7 +204,7 @@ def add(project: ProjectContext, url: str, folder: str = WEB_FOLDER,
     """Loads the page, saves it into `folder` of knowledge/ (a page of the
     same title is replaced) and starts an index update of that folder in
     the background. (page, saved, whether indexing started; False: a run
-    is going on, the next update takes the file.)"""
+    is going on, the folder is indexed right after it.)"""
     page = fetch(url, project)
     if folder and not resolve_folder(project, None)[0].joinpath(folder.strip("/")).is_dir():
         create_folder(project, folder)  # web/ the first time; checks the name
@@ -213,9 +212,5 @@ def add(project: ProjectContext, url: str, folder: str = WEB_FOLDER,
     logger.info(f"Knowledge: web page {page.url} saved as {result.saved[0]} ({project.slug}).")
     if not index:
         return page, result, False
-    try:
-        ingestion_tracker.start(project, folder, False)
-    except IngestionBusy:
-        return page, result, False
-    return page, result, True
+    return page, result, ingestion_tracker.start_or_queue(project, folder)
 

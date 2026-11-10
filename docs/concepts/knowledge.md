@@ -28,6 +28,10 @@ knowledge/
   file you attached). His tool `knowledge_add` does what the globe and
   book icons do, after you approve the call; a flow can use it too (with
   `approve: true` and a review step before it).
+- A file added while an index update runs (a flow adding its sources one
+  by one) is indexed right after that run: a run reads the folder's file
+  list when it starts, so its folder gets one more run of its own. You do
+  not need to press *Update index* for them.
 
 The knowledge folder is part of the project, so it is versioned with git
 like everything else (large binaries may belong into `.gitignore`).

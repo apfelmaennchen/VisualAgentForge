@@ -267,7 +267,7 @@ def add_work_file(project: ProjectContext, path: str, folder: str = "") -> tuple
     starts an index update of that folder in the background: the chat that
     attached the file reads it directly meanwhile; later chats and flows
     find it by search. (result, whether indexing started; False: a run is
-    going on, the next update takes the file.)"""
+    going on, the file's folder is indexed right after it.)"""
     root = Path(project.workbench_dir).resolve()
     source = (root / str(path or "").replace("\\", "/").strip("/")).resolve()
     if not source.is_relative_to(root) or not source.is_file():
@@ -276,11 +276,7 @@ def add_work_file(project: ProjectContext, path: str, folder: str = "") -> tuple
         raise KnowledgePathError(
             f"'{source.name}' would not be searchable: the knowledge base indexes {', '.join(SUPPORTED_SUFFIXES)}.")
     result = save_uploads(project, folder, [(source.name, source.read_bytes())])
-    try:
-        ingestion_tracker.start(project, folder, False)
-    except IngestionBusy:
-        return result, False
-    return result, True
+    return result, ingestion_tracker.start_or_queue(project, folder)
 
 
 def delete_file(project: ProjectContext, path: str) -> None:
@@ -355,6 +351,9 @@ class IngestionTracker:
 
     def __init__(self) -> None:
         self._states: dict[str, IngestionState] = {}
+        # Folders a file was added to while a run went on: a run reads its
+        # file list when it starts, so they get a run of their own after it
+        self._queued: dict[str, tuple[ProjectContext, list[str]]] = {}
         self._lock = threading.Lock()
 
     def get(self, project_id: str) -> IngestionState | None:
@@ -380,6 +379,49 @@ class IngestionTracker:
         threading.Thread(target=self._run, args=(project, state), name=f"knowledge-index-{project.slug}").start()
         return state.model_copy()
 
+    def start_or_queue(self, project: ProjectContext, folder: str) -> bool:
+        """An update of `folder` for a file just added: started now (True),
+        or, while a run goes on, queued to run right after it (False)."""
+        try:
+            self.start(project, folder, False)
+            return True
+        except IngestionBusy:
+            with self._lock:
+                _, folders = self._queued.setdefault(project.id, (project, []))
+                if folder not in folders:
+                    folders.append(folder)
+                current = self._states.get(project.id)
+                if current is not None and current.running:
+                    return False
+            # The run ended in between: nothing will pick the folder up
+            self._start_queued(project.id)
+            return False
+
+    def _start_queued(self, project_id: str) -> None:
+        """Starts the next queued folder's run, if any and nothing runs."""
+        with self._lock:
+            entry = self._queued.get(project_id)
+            if not entry or not entry[1]:
+                self._queued.pop(project_id, None)
+                return
+            project, folders = entry
+            folder = folders.pop(0)
+            if not folders:
+                self._queued.pop(project_id, None)
+        try:
+            self.start(project, folder, False)
+            logger.info(f"Knowledge: indexing knowledge/{folder or ''} for files added during the last run "
+                        f"({project.slug}).")
+        except IngestionBusy:
+            # Another run started meanwhile (the UI): after that one
+            with self._lock:
+                _, rest = self._queued.setdefault(project_id, (project, []))
+                if folder not in rest:
+                    rest.insert(0, folder)
+        except Exception:
+            logger.exception(f"Knowledge: queued indexing of knowledge/{folder} could not start")
+            self._start_queued(project_id)
+
     def _run(self, project: ProjectContext, state: IngestionState) -> None:
         def progress(done: int, total: int, current: str | None) -> None:
             with self._lock:
@@ -402,6 +444,7 @@ class IngestionTracker:
             with self._lock:
                 state.running, state.current = False, None
                 state.finished_at = datetime.now(timezone.utc)
+            self._start_queued(project.id)
 
 
 ingestion_tracker = IngestionTracker()

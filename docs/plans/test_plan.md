@@ -2540,6 +2540,16 @@ challenge was missing.
       the run record shows the system prompt once, the other steps "the
       same as at …"; without the setting the record ends with the hint.
 
+## 83. Sources added during an index run (2026-11-10)
+
+- [ ] *Collect sources* with 20 or more kept pages: when the run ends and
+      the index runs settle, *Knowledge* shows every added page indexed
+      (none *new*), without *Update index*; the log names the follow-up
+      run ("for files added during the last run").
+- [ ] *Collect sources* fetches four pages at a time (the `fetch` loop is
+      shorter than before for the same queries); hits and texts still
+      match in the review table.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
