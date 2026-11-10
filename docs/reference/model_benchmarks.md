@@ -196,7 +196,12 @@ read again, so it is a comparison, not a pace.
   only one of three without a mistake (the weekday, the values, the
   summary), in about 45 s warm against 22 s for `gemma4:26b` (weekday
   wrong) and 47 s for `glm-4.7-flash` (a summary against its own table):
-  it writes as fast as gemma but nearly twice as many tokens.
+  it writes as fast as gemma but nearly twice as many tokens. With
+  `think=medium`, `draft_num_predict=2` and `temperature=0.6` (53.4 / 39.7
+  s) it wrote faster (68–69 tok/s: its draft head is made for 2, the
+  model's own default, not the 4 of `vaf_default`) but no shorter (2,100
+  and 1,700 tokens): `medium` does not cut the thinking here. For this
+  model an agent of its own with `draft_num_predict: 2`.
 - **`ripple-preview` (65B dense, made for agentic coding) fits, but
   crawls:** 39.3 GB at Q4_K_M ran 100 % on the GPU with a 32k context,
   right in both prompts, but writes 5.4 tokens/s and thinks long (1,100–
