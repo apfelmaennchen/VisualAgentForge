@@ -191,7 +191,12 @@ read again, so it is a comparison, not a pace.
   turn came from the cache (+2,900 tokens in 3.5 s). The small
   `nemotron-3-nano:4b` missed its first tool call; this one did not. A
   family of its own next to gemma and qwen, worth a run in a flow and as
-  builder (`vaf bench-build`).
+  builder (`vaf bench-build`). In the chat ("the weather tomorrow in
+  Munich and Hamburg", weather skill and `generic_api_request`) it was the
+  only one of three without a mistake (the weekday, the values, the
+  summary), in about 45 s warm against 22 s for `gemma4:26b` (weekday
+  wrong) and 47 s for `glm-4.7-flash` (a summary against its own table):
+  it writes as fast as gemma but nearly twice as many tokens.
 - **`ripple-preview` (65B dense, made for agentic coding) fits, but
   crawls:** 39.3 GB at Q4_K_M ran 100 % on the GPU with a 32k context,
   right in both prompts, but writes 5.4 tokens/s and thinks long (1,100–
