@@ -274,6 +274,22 @@ vaf knowledge reindex [--project P] [--folder F]
   - Already there as mid-term memory: the memory service
     (`memory_store_fact` / `memory_retrieve_fact`), facts that outlive a
     session.
+- *Build a flow* with weaker builders (after the release; from the bench
+  runs of 2026-11-10, see the
+  [model benchmarks](../reference/model_benchmarks.md#as-flow-builders-vaf-bench-build-2026-11-02)):
+  - **A warning of the trial starts a correction too**, not only an
+    error: "loop 'x' had nothing to go over" is nearly always a script
+    that reads a result wrongly. `qwen3-coder`'s *sources* flow ended with
+    exactly this warning and was not corrected (no page got through).
+    The correction gets the warning as its problem; a flow whose only
+    warnings remain after the last round ends as today.
+  - **An answer without a flow file gets a pointed reply**: when the
+    answer is prose (an announcement, "I've created a complete flow …", a
+    summary) and has no code block with a frontmatter, the correction is
+    told so plainly ("your answer described the flow; answer with the file
+    only, a ```markdown block starting with ---") instead of the check's
+    "Field required". `nemotron-3.5-lightning` and `qwen3-coder` lost
+    whole builds to rounds of announcements.
 
 ### D3. Offline mode (data protection)
 
