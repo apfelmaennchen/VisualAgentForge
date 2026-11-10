@@ -202,6 +202,13 @@ read again, so it is a comparison, not a pace.
   model's own default, not the 4 of `vaf_default`) but no shorter (2,100
   and 1,700 tokens): `medium` does not cut the thinking here. For this
   model an agent of its own with `draft_num_predict: 2`.
+- **`draft_num_predict`: the model's own value** (2026-11-10). gemma4:12b
+  and gemma4:26b bring 3 (`ollama show`), nemotron-3.5-lightning 2. For
+  gemma4:12b 3 and 4 wrote equally fast (40–40 against 40–44 tok/s, 45/48
+  against 40/52 s, the same answers), nemotron wrote faster with its 2 than
+  with 4. The agents VAF ships no longer set it (the measurements above
+  ran with 4); an agent sets it only for a model without a value of its
+  own or after measuring.
 - **`ripple-preview` (65B dense, made for agentic coding) fits, but
   crawls:** 39.3 GB at Q4_K_M ran 100 % on the GPU with a 32k context,
   right in both prompts, but writes 5.4 tokens/s and thinks long (1,100–

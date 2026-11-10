@@ -150,6 +150,15 @@ default" when an agent sets none. (Until 2026-10-05 VAF added `num_ctx:
 16384` and `num_thread: 1` unseen; agents of your own without `num_ctx`
 now get Ollama's default: add `num_ctx: 16384` to keep what they had.)
 
+What a model brings itself (`ollama show`, under *Parameters*: e.g.
+`draft_num_predict 3` and `temperature 1` for gemma4) applies unless the
+file names the option. The agents VAF ships leave `draft_num_predict` (how
+many tokens a draft head guesses ahead) to the model: for `gemma4:12b`
+its own 3 and the 4 VAF set until 2026-11-10 wrote equally fast, and
+`nemotron-3.5-lightning` writes faster with its own 2. Set it in an agent
+only for a model without a value of its own, or when you measured that
+another one is faster (`vaf bench … --option draft_num_predict=N`).
+
 **Which model answered:** the telemetry under an answer names the model in
 its header and lists the Ollama options the turn ran with (`num_ctx`,
 `think`, …); the log's line *Job … started* names model and context size

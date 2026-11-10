@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-10
+- The template's agents no longer set `draft_num_predict: 4`: each model
+  uses its own value (gemma4 3, nemotron-3.5-lightning 2; for gemma4:12b
+  3 and 4 measured equally fast, nemotron faster with 2). Existing
+  projects keep their agent files; `vaf examples update` or removing the
+  line brings the change.
 - `load_skill_profile` answers a preloaded skill with one line ("already
   in your system prompt") instead of its instructions again: as builder,
   `nemotron-3.5-lightning` loaded the four preloaded skills 25 times in

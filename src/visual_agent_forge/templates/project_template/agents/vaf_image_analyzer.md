@@ -8,7 +8,6 @@ skills: []
 options:
   num_gpu: 99
   num_ctx: default
-  draft_num_predict: 4
   temperature: 0.6
 ---
 You are a specialized Image Analysis and Computer Vision Agent. Your primary objective is to visually inspect provided images and deliver precise, objective, and detailed analytical reports based on user requests.
