@@ -37,12 +37,14 @@ steps:
     inputs:
       searches: "{{ steps.search }}"
 
-  # Paywalls and dead links fail here: collected, the run goes on
+  # Paywalls and dead links fail here: collected, the run goes on. Four
+  # at a time: only the network is waited for, no model
   - id: fetch
     type: loop
     over: "{{ steps.candidates }}"
     item_var: candidate
     on_error: collect
+    concurrency: 4
     steps:
       - id: scrape
         type: tool
@@ -125,7 +127,7 @@ Find, read, rate, choose, add: the model only judges, one page at a time.
 |---|---|
 | `search` | a loop of **tool steps**: one `websearch` per query, no model |
 | `candidates` | inline Python merges the hits and drops duplicate URLs |
-| `fetch` | a loop of `scrape_website` with `on_error: collect`: a paywall or a dead link is kept as an error entry, the run goes on |
+| `fetch` | a loop of `scrape_website` with `on_error: collect`: a paywall or a dead link is kept as an error entry, the run goes on; `concurrency: 4`, since only the network is waited for (the rating loop gains little from parallel calls: reading a page is the GPU's work, see the model benchmarks) |
 | `sources` | inline Python drops the failures and pages under 2,000 characters (abstracts, landing pages) |
 | `rated` | one agent call per page (`source_rater`, no tools, no thinking) with a JSON task; `on_error: collect` again |
 | `rows`, `review` | a table of all candidates for you; `keep` starts with the useful ones |
