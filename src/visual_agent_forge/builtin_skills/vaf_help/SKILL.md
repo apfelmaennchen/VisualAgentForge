@@ -43,6 +43,7 @@ the user is running.
 | Skills: what a skill is, SKILL.md fields, how agents load skills, the skill picker, writing skills in the Skills view with the assistant, the skill inspector, built-in skills | `concepts/skills.md` |
 | Tools in general: which tools exist, approvals, `auto_approve`, the tool call log and stopped turns, safety rules, files, sub-agents, images | `concepts/tools.md` |
 | One tool in detail: its parameters, approval rule, settings | `reference/tools.md` |
+| The German example pack Arbeitszeugnis: its skills and flows (check, bring to a target grade, revise), the test set, sorting first with a decision model | `examples/arbeitszeugnis.md` |
 | Which models work as agents, measured with `vaf bench`: speed, tool calls, multi-token prediction, mixture of experts, models whose template drops the tools | `reference/model_benchmarks.md` |
 | The `vaf` command: running flows from a terminal or cron, exit codes, `vaf triggers`, `vaf setup`, `vaf tools`, `vaf tool-calls` | `reference/cli.md` |
 | Settings: `VAF_*`, `OLLAMA_HOST`, model aliases (`model: default`), the project `.env` (IMAP, SMTP, API keys, cloud models, local hosts) | `reference/configuration.md` |

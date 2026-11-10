@@ -54,7 +54,7 @@ This lowers the risk, it does not remove it; what an agent can do at all is
 decided by its tools and approvals ([tools](tools.md#outside-content-and-lasting-facts)).
 
 Files live in `tasks/`, directly or in sub-folders
-(`tasks/arbeitszeugnis/zeugnis_form_pruefen.md`); the file name without
+(`tasks/invoices/invoice_items.md`); the file name without
 `.md` is the task's id, wherever the file is (see
 [flows](flows.md#keeping-things-together-sub-folders)).
 

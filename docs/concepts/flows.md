@@ -69,12 +69,12 @@ changes come along:
   block with a title bar in the colour of its type (*Ask an agent*, *Use a
   tool*, *Repeat with each*, *If* …), what it is (agent and task, tool,
   condition …) as labelled rows, and two columns: **IN**, each input as
-  *where it comes from → what the step calls it* (*saetze › parts → teile*),
-  and **OUT**, the result later steps use (→ *zuordnung*) with its known
+  *where it comes from → what the step calls it* (*sections › parts → parts*),
+  and **OUT**, the result later steps use (→ *summary*) with its known
   fields. Every value is a pill, its colour says where it comes from (a
-  legend above the blocks): green a flow input (*zeugnis*), blue the
-  result of a step (*Sätze zuordnen › saetze*, by the step's display name),
-  yellow the item of a repeat (*satz › bereich*), grey a fixed value; a
+  legend above the blocks): green a flow input (*document*), blue the
+  result of a step (*Split into sections › sections*, by the step's display name),
+  yellow the item of a repeat (*section › text*), grey a fixed value; a
   condition is a line of code with pills in it. A
   click on a value opens it for editing, with every reference the step may
   use one click away; a click on an agent, task, tool or flow opens a
@@ -348,28 +348,29 @@ reports it as an error, so the file you take over is the one that loads.
 
 A local model does better with several
 small, focused steps than with one long prompt. The template flow
-*Arbeitszeugnis prüfen* shows the pattern: four agent steps check one
-aspect each with a small skill, a script step adds them up, a review step
-lets you decide what comes next (see
-[skills](skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis)).
+*Summarize a document* shows the pattern: a tool step reads the
+document's outline, a script plans the parts, a loop reads and summarizes
+one part per agent call, and one more call combines the summaries.
+A larger example with small skills, scripts and a review step is the
+German pack [Arbeitszeugnis](../examples/arbeitszeugnis.md).
 
 ## Keeping things together: sub-folders
 
 Agents, tasks and flows may sit in sub-folders of `agents/`, `tasks/` and
 `flows/`, skills in a folder of `skills/`, so what belongs to one job is
-easy to find. The template keeps its Arbeitszeugnis parts like this:
+easy to find, for example:
 
 ```
-agents/arbeitszeugnis/zeugnis_pruefer.md
-tasks/arbeitszeugnis/zeugnis_satz_bewerten.md …
-flows/arbeitszeugnis/arbeitszeugnis_pruefen.md
-skills/arbeitszeugnis/zeugnis_leistung/SKILL.md …
+agents/invoices/invoice_reader.md
+tasks/invoices/invoice_items.md …
+flows/invoices/check_invoice.md
+skills/invoices/invoice_rules/SKILL.md …
 ```
 
-- **The name stays the id:** a step says `agent_id: zeugnis_pruefer` and
-  `task_id: zeugnis_form_pruefen`, wherever the files are. Moving a file
+- **The name stays the id:** a step says `agent_id: invoice_reader` and
+  `task_id: invoice_items`, wherever the files are. Moving a file
   to another folder (in the file manager or with git) breaks no
-  reference; a path (`arbeitszeugnis/zeugnis_pruefer`) is not an id.
+  reference; a path (`invoices/invoice_reader`) is not an id.
 - **Names are unique per kind:** of two files with the same name, the one
   nearer the top counts (then the first in name order); the other is
   ignored and the log says so.
@@ -559,9 +560,8 @@ original where a part was left out.
 passages after a given one) into the text word for word, tolerant of line
 breaks from a PDF, of quotation marks and of a comma between words, and lists what it did not find;
 `compare_texts` shows which sentences a model's revision changed, counts
-words and names passages that should have stayed. *Arbeitszeugnis prüfen*
-and *Arbeitszeugnis – redigieren* use all four: no model rewrites what it
-was not asked to.
+words and names passages that should have stayed. Together they let a
+flow change a text without a model rewriting what it was not asked to.
 
 The template flow **Text korrigieren** (`text_korrigieren`) shows the
 pattern at its smallest: spelling, grammar and punctuation of any text,
@@ -742,12 +742,12 @@ message*; the decision step took 6.5 s including loading the model.)
   for the unsure ones.
 - **Sorting first:** the decision answers every case, an agent (or a
   person) only those below a confidence threshold. Whether that works is
-  measured, not assumed: for Arbeitszeugnis sentences (six grades, 157
-  sentences) `nimble` hit 86 % at a confidence of 0.9 or more (the agent 87 %
-  on the same sentences) but about 45 % below 0.7; with a threshold of 0.8
-  half the sentences went to the agent and the result matched the agent
-  alone. *Arbeitszeugnis – Testsatz messen* computes this table for your
-  models; *Arbeitszeugnis prüfen* takes the threshold as an input.
+  measured, not assumed: in one test (six grades, 157 sentences) `nimble`
+  hit 86 % at a confidence of 0.9 or more (the agent 87 % on the same
+  sentences) but about 45 % below 0.7; with a threshold of 0.8 half the
+  cases went to the agent and the result matched the agent alone
+  ([example](../examples/arbeitszeugnis.md#sorting-first-measured)). Measure
+  it on cases of your own before you pick a threshold.
 - Why not an agent step that writes a category? A decision cannot answer
   outside the options, and its probabilities make thresholds possible
   ("only when it is sure"): an agent says "urgent: yes" where the decision

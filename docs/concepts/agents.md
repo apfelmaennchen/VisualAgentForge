@@ -17,7 +17,7 @@ You sort the user's mails into folders. …
 ```
 
 Files live in `agents/`, directly or in sub-folders that keep together what belongs together
-(`agents/arbeitszeugnis/zeugnis_pruefer.md`); the file name without `.md` is the agent's name,
+(`agents/invoices/invoice_reader.md`); the file name without `.md` is the agent's name,
 wherever the file is (see [flows](flows.md#keeping-things-together-sub-folders)). The whole text below the frontmatter is the system prompt.
 `vaf_default` is the fallback and cannot be deleted.
 

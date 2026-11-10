@@ -686,11 +686,23 @@ older days move to a changelog page; the triggers get a page of their own
 next to flows. Agents read long pages by section already (2026-11-01), so
 this is for people reading them.
 
-Before the release (decided 2026-11-01): few examples, in English except
-the German *Arbeitszeugnis* pack. Still German: the flow and task
-`text_korrigieren` and agent `lektor` (pack *text*), and the pack titles and
-descriptions in `templates/examples.yaml`. Choose the packs that go into
-the release first, then translate only those.
+Before the release (decided 2026-11-01): few examples, in English. Still
+German: the flow and task `text_korrigieren` and agent `lektor` (pack
+*text*), and the pack titles and descriptions in `templates/examples.yaml`.
+Choose the packs that go into the release first, then translate only those.
+
+The *Arbeitszeugnis* pack is not in the release (decided 2026-11-10: German
+only, an interest of its own). Its documentation is one page,
+[examples/arbeitszeugnis.md](../examples/arbeitszeugnis.md), so taking it
+out of the release branch means deleting that page, its pack entry and
+folders, its tests and a few links.
+
+Example packs installable from outside VAF (decided 2026-11-10, after the
+release): VAF keeps two or three basic examples; other packs live in
+repositories of their own and are added with e.g. `vaf examples add <folder
+or git URL>` (the pack format, `examples.yaml` and its folders, nearly
+allows it already). Examples then do not tie the code, its tests and its
+documentation to them.
 
 Launch polish: a version number that is shown and released, CI running the
 tests, screenshots in the README, `docs/developer/writing-tools.md` (B).

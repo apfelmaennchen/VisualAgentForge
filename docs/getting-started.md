@@ -80,7 +80,7 @@ add them when you need them, also later:
 | Pack | What it brings |
 |---|---|
 | `mail` | `email_manager` and its skills: find, sort and answer mail (Trico hands mail work to it); *Answer an email*, *Sort inbox* |
-| `arbeitszeugnis` | Check German employment references, bring them to a target grade, revise them; a test set to measure |
+| `arbeitszeugnis` | Check German employment references, bring them to a target grade, revise them; a test set to measure ([example](examples/arbeitszeugnis.md); German only, not in the release) |
 | `dokumente` | `document_designer` (Typst PDFs), *Write an invoice*, *Serial letters* |
 | `tabellen` | `tabular_file_agent`: read, compare and change CSV and Excel files |
 | `text` | *Text korrigieren* (agent `lektor`), *Summarize a document*, *Synthesize documents*, *Collect sources* |

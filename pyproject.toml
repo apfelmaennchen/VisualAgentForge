@@ -100,6 +100,7 @@ packages = ["src/visual_agent_forge"]
 "docs/concepts" = "visual_agent_forge/builtin_skills/vaf_help/docs/concepts"
 "docs/reference" = "visual_agent_forge/builtin_skills/vaf_help/docs/reference"
 "docs/plans" = "visual_agent_forge/builtin_skills/vaf_help/docs/plans"
+"docs/examples" = "visual_agent_forge/builtin_skills/vaf_help/docs/examples"
 
 [dependency-groups]
 dev = [

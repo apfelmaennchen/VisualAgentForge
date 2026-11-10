@@ -22,6 +22,8 @@ developer's.
 | [Configuration](reference/configuration.md): app settings, project `.env`, model aliases | written |
 | [Tool reference](reference/tools.md): every tool with its parameters, approval rule and settings | generated |
 | Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
+| **Examples** | |
+| [Arbeitszeugnis](examples/arbeitszeugnis.md): the German example pack (not in the release) | written |
 | **Guides** (task recipes, e.g. "process invoices from the inbox") | planned |
 | **Developer** (architecture, flow engine, writing tools) | planned |
 | [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md), [triggers roadmap](plans/triggers_roadmap.md), [manual test plan](plans/test_plan.md), [Build a flow: what we learned](plans/builder_journey.md), [release test plan](plans/release_test_plan.md) | kept current |
@@ -33,6 +35,16 @@ developers.
 ## Recent changes
 
 Newest first. Details are in the pages above and in the git log.
+
+### 2026-11-10
+- The German example pack *Arbeitszeugnis* has a page of its own,
+  [examples/arbeitszeugnis.md](examples/arbeitszeugnis.md) (moved from
+  the skills page); the concept pages use neutral examples and link it.
+  It will not be in the release; example packs are to become installable
+  from outside VAF ([roadmap](plans/roadmap.md)).
+- Flow run notes for the chat that started a run are written under a
+  thread lock: an asyncio lock bound to one event loop lost a note now
+  and then (seen on Windows CI).
 
 ### 2026-11-08
 - Agent inspector: a *System prompt* chip shows the system prompt as a run sends it (in the chat
@@ -699,7 +711,7 @@ Newest first. Details are in the pages above and in the git log.
 - New template flow **Arbeitszeugnis – Testsatz messen**: grades
   sentences with a known grade (CSV `bereich;note;satz`) with the decision
   model and, optionally, the agent, and counts hits per method and area;
-  see [skills](concepts/skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis).
+  see [the example](examples/arbeitszeugnis.md).
   New task `zeugnis_satz_bewerten`.
 - Arbeitszeugnis skills, with the grade ladders of Püttjer & Schnierda:
   partial grades go by "one intensifier less = one grade lower" against
@@ -791,7 +803,7 @@ Newest first. Details are in the pages above and in the git log.
   sentences at a target grade on request. Optional *Zweitmeinung*: a
   decision step (nimble) grades the key sentences with probabilities, and
   the report marks where it and the agent disagree. See
-  [skills](concepts/skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis).
+  [the example](examples/arbeitszeugnis.md).
 
 ### 2026-10-09
 - The assistant writes flows: `vaf_builder` has the new built-in skill
