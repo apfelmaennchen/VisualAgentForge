@@ -65,6 +65,9 @@ stand-in's numbers).
 | `qwen2.5-coder:32b` | 40.4 / 8.0 s | 10.5 tok/s | – | ✘ none | – | 28.8 GB |
 | `phi4-mini:3.8b` | 7.3 / 1.1 s | 57–60 tok/s | – | ✘ none | – | 7.5 GB |
 | `llama3.3:70b` | did not start: not enough GPU memory with num_ctx 32,768 | | | | | ~43 GB weights |
+| `glm-4.7-flash` (2026-11-10, Ollama 0.40.16) | 93.0 / 119.3 s | 21–27 tok/s | 320–324 tok/s, no cache | ✔ | ✔ | 20.8 GB |
+| `glm-4.7-flash`, `think=false`, `temperature=0.6` | 76.3 / 102.1 s | 21–27 tok/s | 332–336 tok/s, no cache | ✔ | ✔ | 20.8 GB |
+| `ripple-preview` (65B dense, 2026-11-10) | 481.0 / 311.3 s | 5.4 tok/s | 253–255 tok/s | ✔ (+calculator) | ✔ | 39.3 GB |
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
@@ -163,6 +166,22 @@ read again, so it is a comparison, not a pace.
   tools looked up all four cities; `qwen3.5:9b`, `mistral-nemo` and
   `llama3.2:3b` then named the wrong city as the warmest. The 3B model is
   by far the fastest (9–15 s) and fine for a lookup, not for a comparison.
+- **`glm-4.7-flash` reads the whole prompt again in every tool round**
+  (2026-11-10): the prompt grew by one tool result (+4,400 tokens), yet
+  it took a full prefill (30 s), with thinking and with `think=false`
+  alike, so the thinking of earlier rounds is not the cause. Its chat
+  template is built into Ollama (`renderer glm-4.7`), not readable with
+  `ollama show --template`; whether it changes something before the last
+  message or Ollama keeps no cache for this architecture (`glm4moelite`)
+  would show in Ollama's debug log. For a mixture of experts it is slow
+  here too (21–27 tok/s writing, about 330 reading, against 53–64 and
+  1,300–2,000 for `gemma4:26b` and `qwen3.6:35b`): no candidate on this
+  machine for now.
+- **`ripple-preview` (65B dense, made for agentic coding) fits, but
+  crawls:** 39.3 GB at Q4_K_M ran 100 % on the GPU with a 32k context,
+  right in both prompts, but writes 5.4 tokens/s and thinks long (1,100–
+  1,900 tokens an answer): 5 to 8 minutes where `gemma4:31b` needs about 2
+  for the same right answers.
 - **The memory a model needs is its weights plus the context's cache.**
   `llama3.3:70b` (about 43 GB at Q4_K_M) did not start with a 32k context
   on 64 GB of shared memory: "radv/amdgpu: Not enough memory". The bench
