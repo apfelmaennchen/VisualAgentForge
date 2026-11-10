@@ -68,6 +68,8 @@ stand-in's numbers).
 | `glm-4.7-flash` (2026-11-10, Ollama 0.40.16) | 93.0 / 119.3 s | 21–27 tok/s | 320–324 tok/s, no cache | ✔ | ✔ | 20.8 GB |
 | `glm-4.7-flash`, `think=false`, `temperature=0.6` | 76.3 / 102.1 s | 21–27 tok/s | 332–336 tok/s, no cache | ✔ | ✔ | 20.8 GB |
 | `ripple-preview` (65B dense, 2026-11-10) | 481.0 / 311.3 s | 5.4 tok/s | 253–255 tok/s | ✔ (+calculator) | ✔ | 39.3 GB |
+| `nemotron-3.5-lightning` (hybrid Mamba-Transformer MoE, 32.9B, 2026-11-10) | 49.2 / 36.9 s | 57–59 tok/s | 1,000–1,500 tok/s cold, later calls from the cache | ✔ | ✔ | 25.9 GB |
+| `gemma4:26b` again (2026-11-10, same session) | 36.3 / 33.6 s | 57–58 tok/s | 1,100–2,000 tok/s | ✔ | ✔ | ~19 GB |
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
@@ -181,6 +183,15 @@ read again, so it is a comparison, not a pace.
   mixture of experts it is slow here (21–35 tok/s writing, about 330
   reading without the cache, against 53–64 and 1,300–2,000 for
   `gemma4:26b` and `qwen3.6:35b`).
+- **`nemotron-3.5-lightning` keeps up with `gemma4:26b`** (2026-11-10):
+  a hybrid of Mamba and attention layers with experts (`nemotron_h_moe`,
+  32.9B, 25.9 GB), right in both prompts, writing as fast as gemma4:26b
+  (57–59 tok/s), within 15 s of it overall because it thinks longer
+  (1,300–1,800 tokens an answer against 770–1,080). Its later calls in a
+  turn came from the cache (+2,900 tokens in 3.5 s). The small
+  `nemotron-3-nano:4b` missed its first tool call; this one did not. A
+  family of its own next to gemma and qwen, worth a run in a flow and as
+  builder (`vaf bench-build`).
 - **`ripple-preview` (65B dense, made for agentic coding) fits, but
   crawls:** 39.3 GB at Q4_K_M ran 100 % on the GPU with a 32k context,
   right in both prompts, but writes 5.4 tokens/s and thinks long (1,100–
