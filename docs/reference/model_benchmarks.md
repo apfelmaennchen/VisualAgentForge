@@ -70,6 +70,7 @@ stand-in's numbers).
 | `ripple-preview` (65B dense, 2026-11-10) | 481.0 / 311.3 s | 5.4 tok/s | 253–255 tok/s | ✔ (+calculator) | ✔ | 39.3 GB |
 | `nemotron-3.5-lightning` (hybrid Mamba-Transformer MoE, 32.9B, 2026-11-10) | 49.2 / 36.9 s | 57–59 tok/s | 1,000–1,500 tok/s cold, later calls from the cache | ✔ | ✔ | 25.9 GB |
 | `gemma4:26b` again (2026-11-10, same session) | 36.3 / 33.6 s | 57–58 tok/s | 1,100–2,000 tok/s | ✔ | ✔ | ~19 GB |
+| `flint` (39.8B, NVFP4, 2026-11-10) | 53.9 / 33.4 s | 50–51 tok/s | 1,650–2,540 tok/s | ✔ (+get_current_datetime) | ✔ | 22.4 GB |
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
@@ -209,6 +210,13 @@ read again, so it is a comparison, not a pace.
   with 4. The agents VAF ships no longer set it (the measurements above
   ran with 4); an agent sets it only for a model without a value of its
   own or after measuring.
+- **`flint` is as fast as `gemma4:26b` warm** (2026-11-10): 39.8B in
+  NVIDIA's 4-bit format NVFP4, which ran 100 % on the GPU here (Vulkan,
+  AMD), 22.4 GB; right in both prompts, 33.4 s warm against gemma's 33.6 s,
+  writing 50–51 tok/s and reading fastest of the three (up to 2,540 tok/s);
+  the cache works within a turn. It thinks more than gemma (1,200–1,600
+  tokens an answer), so its cold start took 53.9 s. A third fast family
+  next to gemma4 and nemotron; as builder not measured yet.
 - **`ripple-preview` (65B dense, made for agentic coding) fits, but
   crawls:** 39.3 GB at Q4_K_M ran 100 % on the GPU with a 32k context,
   right in both prompts, but writes 5.4 tokens/s and thinks long (1,100–

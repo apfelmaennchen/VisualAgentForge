@@ -60,7 +60,7 @@ Newest first. Details are in the pages above and in the git log.
 - *Collect sources* reads the pages four at a time (`concurrency: 4` on
   `fetch`: only the network is waited for).
 - Model benchmarks: `glm-4.7-flash` (no prompt cache in the bench, but in
-  the chat; cause open), `nemotron-3.5-lightning` (as fast as `gemma4:26b`, right), and `ripple-preview` (65B, fits in 64 GB, 5 tok/s).
+  the chat; cause open), `nemotron-3.5-lightning` (as fast as `gemma4:26b`, right), `flint` (as fast as `gemma4:26b` warm, right), and `ripple-preview` (65B, fits in 64 GB, 5 tok/s).
 - Model benchmarks: `OLLAMA_NUM_PARALLEL` with long prompts (*Collect
   sources*: 1.15 with two slots, nothing more with three), `gemma4:e4b`
   against `gemma4:12b` as source rater, and the memory a slot costs for
