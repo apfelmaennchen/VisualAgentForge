@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-10
+- Flow check: `{{ loop.item }}` (as other flow tools write the current
+  item) is an error that names the loop's `item_var`, before any trial; a
+  run's error says it too. `flint` kept writing `loop.item.url` through
+  three corrections of *Build a flow*.
 - The template's agents no longer set `draft_num_predict: 4`: each model
   uses its own value (gemma4 3, nemotron-3.5-lightning 2; for gemma4:12b
   3 and 4 measured equally fast, nemotron faster with 2). Existing

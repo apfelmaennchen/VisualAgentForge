@@ -411,7 +411,7 @@ in every flow.
 | `execution_mode` | script | `auto` (default), `python` or `cli` |
 | `timeout` | script | Seconds |
 | `over` (or `loop_over`, `items`) | loop | The list to iterate, e.g. `"{{ steps.topics }}"` or `"{{ inputs.brands }}"` |
-| `item_var` | loop | Name of the current item (default `item`); `loop.index` is available too |
+| `item_var` | loop | Name of the current item (default `item`): `item_var: query` → `{{ query }}`. `loop` only counts: `loop.index`, `loop.index0`, `loop.total`, `loop.is_first`, `loop.is_last`; `loop.item` (as other flow tools write it) does not exist, the check says so |
 | `concurrency` | loop | Parallel iterations (default 1); useful up to Ollama's `OLLAMA_NUM_PARALLEL` |
 | `output_mode` | loop | `all` (default) or `last_only` |
 | `on_error` | loop | `fail` (default): a failed iteration fails the loop · `continue`: skip failed iterations (the result lists only the others) · `collect`: keep their place with `{error, failed_step, item}` |

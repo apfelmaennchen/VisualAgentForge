@@ -103,7 +103,7 @@ class InputResolverService:
         try:
             rendered = self.env.from_string(val).render(context).strip()
         except Exception as err:
-            raise TemplateResolveError(f"{label}: cannot render '{val}': {err}") from err
+            raise TemplateResolveError(f"{label}: cannot render '{val}': {err}{_loop_hint(str(val))}") from err
         return _parse_structured(rendered)
 
     def render_text(self, template: str, context: dict[str, Any], label: str = "text") -> str:
@@ -111,7 +111,7 @@ class InputResolverService:
         try:
             return self.env.from_string(template).render(context)
         except Exception as err:
-            raise TemplateResolveError(f"{label}: cannot render '{template}': {err}") from err
+            raise TemplateResolveError(f"{label}: cannot render '{template}': {err}{_loop_hint(str(template))}") from err
 
     def evaluate(self, expression: str, context: dict[str, Any], label: str = "expression") -> Any:
         """Evaluates one expression (with or without {{ }}) to a native value."""
@@ -125,7 +125,7 @@ class InputResolverService:
                 str(result)
             return result
         except Exception as err:
-            raise TemplateResolveError(f"{label}: cannot evaluate '{source}': {err}") from err
+            raise TemplateResolveError(f"{label}: cannot evaluate '{source}': {err}{_loop_hint(source)}") from err
 
 
 # An expression that ends in an explicit text conversion
@@ -146,3 +146,12 @@ def _parse_structured(rendered: str) -> Any:
             except Exception:
                 pass
     return rendered
+
+
+def _loop_hint(source: str) -> str:
+    """For `loop.item` and the like (other flow tools have them): what VAF
+    names the item, so a model correcting the flow knows what to write."""
+    if not re.search(r"(?<![\w.])loop\.(item|value|element|current|data|row|entry)\b", source):
+        return ""
+    return (". In VAF the current item of a loop is the name its item_var gives (item_var: query -> "
+            "'{{ query }}'); 'loop' only counts: loop.index, loop.index0, loop.total, loop.is_first, loop.is_last")

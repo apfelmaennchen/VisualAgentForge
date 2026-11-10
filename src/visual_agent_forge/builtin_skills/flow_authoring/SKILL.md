@@ -283,7 +283,8 @@ Values in `inputs`, `over`, `condition`, `message`, `show` and form
 `default`s are Jinja:
 
 - `{{ inputs.topic }}`: a flow input · `{{ steps.draft.body }}`: an
-  earlier result · inside a loop: the `item_var` and `loop.index`.
+  earlier result · inside a loop: the `item_var` (`item_var: query` →
+  `{{ query }}`, not `loop.item`) and `loop.index`.
 - A value that is one expression keeps its type: `"{{ steps.mails.emails }}"`
   is a list. Quote every value that starts with `{{`.
 - Conditions are expressions without braces: `steps.review.decision == 'send'`.

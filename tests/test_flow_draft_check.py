@@ -1310,3 +1310,31 @@ def test_an_input_with_an_empty_default_must_be_optional(project):
     assert any("has the empty default" in m and "required: false" in m for m in messages)
     optional = flow.replace('default: ""', 'default: ""\n    required: false')
     assert not [p for p in check_text(optional, project) if p.severity == "error"]
+
+
+def test_loop_item_names_the_loop_s_item_var(tmp_path):
+    """Other flow tools write the current item as `loop.item`; VAF names it
+    by item_var. The check says so before any trial, and a run's error
+    too (a model kept writing loop.item.url through three corrections)."""
+    from visual_agent_forge.backend.services.flows.input_resolver_service import (
+        InputResolverService,
+        TemplateResolveError,
+    )
+
+    project = make_project(tmp_path)
+    text = (
+        "---\nname: f\ninputs:\n  - name: urls\n    type: list\nsteps:\n"
+        "  - id: scrape\n    type: loop\n    over: \"{{ inputs.urls }}\"\n    item_var: candidate\n    steps:\n"
+        "      - id: one\n        type: tool\n        tool: scrape_website\n"
+        "        inputs:\n          url: \"{{ loop.item.url }}\"\n          max_chars: \"{{ 1000 * loop.index }}\"\n"
+        "  - id: listed\n    type: loop\n    over: \"{{ inputs.urls }}\"\n    steps:\n"
+        "      - id: two\n        type: tool\n        tool: scrape_website\n"
+        "        inputs:\n          url: \"{% for x in [item] %}{{ x }}{% if loop.first %}{% endif %}{% endfor %}\"\n"
+        "---\n")
+    messages = [p.message for p in check_text(text, project)]
+    assert any("'loop.item' does not exist: the current item is '{{ candidate }}'" in m for m in messages)
+    assert not any(m.startswith("'loop.index'") for m in messages)  # a real counter
+    assert not any("loop.first" in m for m in messages)  # Jinja's own loop inside {% for %}
+
+    with pytest.raises(TemplateResolveError, match="item_var gives"):
+        InputResolverService().evaluate("{{ loop.item.url }}", {"loop": {"index": 1}, "candidate": {"url": "u"}})
