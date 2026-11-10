@@ -45,7 +45,7 @@ def reset():
 
 
 def decide(approved, comment=None, status=None):
-    return lambda tool, args: ApprovalDecision(approved=approved, comment=comment, status=status or ("approved" if approved else "rejected"))
+    return lambda tool, args, reason=None: ApprovalDecision(approved=approved, comment=comment, status=status or ("approved" if approved else "rejected"))
 
 
 # --- policy ---------------------------------------------------------------------------
@@ -72,7 +72,7 @@ def test_without_approver_the_call_is_refused_and_not_executed():
 def test_rejection_and_approval():
     asked = []
 
-    def approver(tool, args):
+    def approver(tool, args, reason=None):
         asked.append((tool, args))
         return ApprovalDecision(approved=False, comment="wrong recipient", status="rejected")
 
@@ -89,7 +89,7 @@ def test_rejection_and_approval():
 
 def test_invalid_calls_are_not_put_before_a_person():
     asked = []
-    executor = ToolExecutor([send_letter], context={"_approve": lambda t, a: asked.append(a)})
+    executor = ToolExecutor([send_letter], context={"_approve": lambda t, a, r=None: asked.append(a)})
     result = executor.execute("send_letter", {"text": "no recipient"})
     assert result.is_error and "Invalid arguments" in result and not asked
 

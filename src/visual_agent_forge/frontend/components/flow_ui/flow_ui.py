@@ -26,11 +26,12 @@ from visual_agent_forge.frontend.components.definition_files import (
     delete_definition,
     is_own_event,
 )
-from visual_agent_forge.frontend.components.definition_text import name_of
+from visual_agent_forge.frontend.components.definition_text import name_of, with_name
 from visual_agent_forge.frontend.components import view_memory
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.flow_ui.flow_block_editor import BlockEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
+from visual_agent_forge.frontend.components.flow_ui.file_field import FileSource
 from visual_agent_forge.frontend.components.flow_ui.flow_inspector import FlowInspector
 from visual_agent_forge.frontend.components.flow_ui.build_progress import BUILD_FLOW
 from visual_agent_forge.frontend.components.flow_ui.flow_result import FlowResultView, show_record
@@ -117,11 +118,17 @@ class FlowUI:
         execution_id: str | None = None,
         on_state_change: Callable[[dict[str, str]], None] | None = None,
         draft: str | None = None,
+        builder_runs: dict[str, str] | None = None,
+        on_builder_run: Callable[[dict[str, str]], None] | None = None,
+        unsaved: dict[str, str] | None = None,
+        on_unsaved: Callable[[dict[str, str]], None] | None = None,
     ):
         """`flow_id` / `execution_id` open that flow and run (from the
         dashboard, or the ones open last) instead of the first flow and its
         latest run. `on_state_change` is told the flow and run shown.
-        `draft`: a flow file from a chat answer, opened in Edit unsaved."""
+        `draft`: a flow file from a chat answer, opened in Edit unsaved.
+        `builder_runs`: the builder panel's last run per flow, remembered
+        across reloads (`on_builder_run` is told when it changes)."""
         self.api_client = api_client
         self.store = run_store
         self.app = app_instance
@@ -133,7 +140,15 @@ class FlowUI:
         self._draft = draft
         # The builder panel beside the editor (flow Build a flow); its last run per flow
         self._builder: Any = None
-        self._builder_runs: dict[str, str] = {}
+        # Kept across reloads: a build runs for half an hour, and its result
+        # should still land in this flow, not as a second one from the run view
+        self._builder_runs: dict[str, str] = dict(builder_runs or {})
+        self._on_builder_run = on_builder_run or (lambda runs: None)
+        # Editor text not saved yet, per flow, kept across leaving the view
+        # and reloads: a run starts the saved file, and a build taken over but
+        # not saved ran the old flow for minutes unnoticed
+        self._unsaved: dict[str, str] = dict(unsaved or {})
+        self._on_unsaved = on_unsaved or (lambda texts: None)
         self.execution_id: str | None = None
         self.inputs: dict[str, str] = {}
         self.declared_inputs: list[dict[str, Any]] = []
@@ -299,7 +314,7 @@ class FlowUI:
     def _flow_options(self) -> dict[str, str]:
         """The flows by name, grouped by the sub-folder of flows/ they sit in."""
         return grouped_options({f.id: f.name for f in self.flows.values()},
-                               {f.id: f.file_name for f in self.flows.values()})
+                               {f.id: f.file_name for f in self.flows.values()}, first=BUILD_FLOW)
 
     async def _load_flow(self) -> None:
         if self._session_flow != self.flow_id:
@@ -389,8 +404,51 @@ class FlowUI:
 
     # --- actions -----------------------------------------------------------
 
+    def _set_unsaved(self, flow_id: str, text: str | None) -> None:
+        if text is None:
+            if self._unsaved.pop(flow_id, None) is None:
+                return
+        else:
+            self._unsaved[flow_id] = text
+        self._on_unsaved(dict(self._unsaved))
+
+    async def _unsaved_before_run(self) -> bool:
+        """The flow has edits not saved: save them first, run the saved file,
+        or stay. False: do not start."""
+        text = self._unsaved.get(self.flow_id or "")
+        info = self.flows.get(self.flow_id or "")
+        if text is None or info is None:
+            return True
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[480px]"):
+            ui.label(f"{info.file_name} has unsaved changes").classes("text-sm font-bold")
+            ui.label("A run starts the saved file. The changes in the editor (a build taken over, an edit) "
+                     "are not in it yet.").classes("text-xs text-slate-600")
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=lambda: dialog.submit("stay")).props("flat")
+                ui.button("Run the saved file", on_click=lambda: dialog.submit("old")).props("flat")
+                ui.button("Save and run", on_click=lambda: dialog.submit("save")).props("color=primary")
+        choice = await dialog
+        dialog.delete()
+        if choice == "old":
+            return True
+        if choice != "save":
+            return False
+        if self.editor and self.editor.flow.id == info.id:
+            await self.editor.save()
+            return not self.editor.dirty  # YAML errors: the editor said why
+        _, err = await self.api_client.files.save_file_content("flows", info.file_name, text)
+        if err:
+            ui.notify(f"Could not save {info.file_name}: {err}", color="negative")
+            return False
+        self._set_unsaved(info.id, None)
+        ui.notify(f"Saved {info.file_name}", color="positive")
+        await self._after_save()
+        return True
+
     async def start_run(self, skip_checks: bool = False) -> None:
         if not self.flow_id:
+            return
+        if not skip_checks and not await self._unsaved_before_run():
             return
         if self.start_form is not None:
             # Declared inputs: the backend checks types, required fields and
@@ -568,7 +626,7 @@ class FlowUI:
         self.inputs_box.clear()
         if self.declared_inputs:
             with self.inputs_box:
-                self.start_form = FormFields(self.declared_inputs)
+                self.start_form = FormFields(self.declared_inputs, files=FileSource(self.api_client))
             return
         self.start_form = None
         with self.inputs_box:
@@ -624,7 +682,12 @@ class FlowUI:
                     on_submit=self.submit_input,
                     on_decide=self.decide_approval,
                     code=self._script_code(step),
+                    files=self._run_files(),
                 )
+
+    def _run_files(self) -> FileSource:
+        """A review step's file field uploads into the shown run's folder."""
+        return FileSource(self.api_client, lambda: self._run_sessions.get(self.execution_id or ""))
 
     def _script_code(self, step: FlowStep | None) -> str | None:
         info = self.flows.get(self.flow_id) if self.flow_id else None
@@ -684,6 +747,7 @@ class FlowUI:
                 on_decide=self.decide_approval,
                 compact=True,
                 code=self._script_code(sub_def),
+                files=self._run_files(),
             )
         self._cards[path] = card
         return card
@@ -802,18 +866,32 @@ class FlowUI:
     # --- edit mode ---------------------------------------------------------
 
     async def _confirm_discard(self) -> bool:
+        """Leaving an editor with unsaved changes: save them (the usual wish:
+        after Take over all the flow looked done, and a run without saving
+        ran the old file), discard them, or stay."""
         if not (self.editor and self.editor.dirty):
             return True
-        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3"):
-            ui.label(f"Discard unsaved changes to {self.editor.flow.file_name}?").classes("text-sm")
+        with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 max-w-[460px]"):
+            ui.label(f"{self.editor.flow.file_name} has unsaved changes").classes("text-sm font-bold")
+            ui.label("A run starts the saved file: without saving, it runs the flow as it was.").classes(
+                "text-xs text-slate-600")
             with ui.row().classes("w-full justify-end gap-2"):
-                ui.button("Keep editing", on_click=lambda: dialog.submit(False)).props("flat")
-                ui.button("Discard", on_click=lambda: dialog.submit(True)).props("color=negative")
-        result = await dialog
+                ui.button("Keep editing", on_click=lambda: dialog.submit("stay")).props("flat")
+                ui.button("Discard", on_click=lambda: dialog.submit("discard")).props("flat color=negative")
+                ui.button("Save", on_click=lambda: dialog.submit("save")).props("color=primary")
+        choice = await dialog
         dialog.delete()
-        if result:
+        if choice == "save":
+            await self.editor.save()
+            if self.editor.dirty:  # not saved (YAML errors): the editor said why
+                return False
             self.editor = None
-        return bool(result)
+            return True
+        if choice == "discard":
+            self._set_unsaved(self.editor.flow.id, None)
+            self.editor = None
+            return True
+        return False
 
     async def _on_mode_changed(self, e: Any) -> None:
         if e.value == self.mode:
@@ -853,12 +931,19 @@ class FlowUI:
         editor_class = BlockEditor if self.editor_style == "blocks" else FlowEditor
         self.editor = editor_class(self.api_client, info, on_saved=self._after_save)
         self.editor.on_text_changed = self._editor_text_changed
+        self.editor.on_dirty = lambda text, fid=info.id: self._set_unsaved(fid, text)
         err = await self.editor.load()
         with self.edit_box:
             if err:
                 ui.label(f"Cannot edit {info.file_name}: {err}").classes("text-xs text-rose-600")
                 return
             self.editor.render(toolbar=self.edit_controls)
+        restored = self._unsaved.get(info.id)
+        if restored is not None and not err and restored != self.editor.doc.text:
+            # Left or reloaded with unsaved changes: they come back, unsaved
+            self.editor.apply_text_now(restored)
+            ui.notify(f"Unsaved changes to {info.file_name} restored: check them, then Save (or Revert).",
+                      color="warning", multi_line=True)
         if self.edit_controls:
             with self.edit_controls:
                 ui.button("Builder", icon="auto_awesome", on_click=self._open_builder).props(
@@ -883,7 +968,8 @@ class FlowUI:
 
         self._dispose_builder()
         self._builder = BuilderPanel(self.api_client, self.flow_id or "new", self._flow_for_builder,
-                                     self._take_from_builder, self._builder_runs)
+                                     self._take_from_builder, self._builder_runs, self._name_for_builder,
+                                     on_run=lambda: self._on_builder_run(dict(self._builder_runs)))
         await self._builder.render(container, on_close=lambda: container.set_visibility(False),
                                    on_file=self._open_flow_inspector)
 
@@ -900,11 +986,21 @@ class FlowUI:
             return ""
         return self.editor.doc.text
 
+    def _name_for_builder(self) -> str:
+        """The name a new, empty flow was given: the builder writes it, so
+        its flow is this one and not a second flow of the builder's naming."""
+        if not self.editor or self.editor.doc.get(["steps"]) or self.flow_id == BUILD_FLOW:
+            return ""
+        return name_of(self.editor.doc.text).strip()
+
     async def _take_from_builder(self, text: str) -> None:
         if not self.editor or self.flow_id == BUILD_FLOW:
             # Never into Build a flow itself: a flow built beside it is a new one
             await self.take_draft(text)
             return
+        if name := self._name_for_builder():
+            # A model may still name it its own way: the open flow keeps its name
+            text = with_name(text, name)
         # Into the open flow (unsaved), whatever name the builder gave it
         self.editor.apply_text_now(text)
         ui.notify("The builder's flow is in the blocks, not saved yet: check it, then Save (or Revert).",
@@ -1041,6 +1137,7 @@ class FlowUI:
         if err:
             ui.notify(f"Could not save: {err}", color="negative")
             return
+        self._set_unsaved(flow_id, None)  # the file saved here is newer than an old unsaved edit
         ui.notify(f"Saved {file_name}", color="positive")
         await self._after_save()
 

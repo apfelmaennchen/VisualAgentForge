@@ -63,6 +63,26 @@ class AgentContextRequest(BaseModel):
     content: str = Field(..., description="The agent file as the inspector has it (saved or not)")
 
 
+class SystemPromptRequest(BaseModel):
+    content: str = Field(..., description="The agent file as the inspector has it (saved or not)")
+    task: bool = Field(default=False, description="As a task or flow step runs it (else: as in the chat)")
+
+
+class PromptAddition(BaseModel):
+    title: str = Field(..., description="What VAF adds, e.g. 'Outside content'")
+    reason: str = Field(..., description="Why, from the agent file or the run")
+
+
+class SystemPromptPreview(BaseModel):
+    """The system prompt as VAF sends it, built by the same code as a run,
+    and what in it does not come from the agent file."""
+
+    prompt: str
+    additions: list[PromptAddition] = Field(default_factory=list)
+    tools: list[str] = Field(default_factory=list,
+                             description="Tools whose descriptions go along with every call (not in the text)")
+
+
 class ContextPart(BaseModel):
     name: str
     tokens: int

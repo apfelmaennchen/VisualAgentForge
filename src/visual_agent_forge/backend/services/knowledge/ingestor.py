@@ -2,55 +2,33 @@
 Visual Agent Forge - Knowledge Indexing
 =======================================
 Brings the index of the knowledge folder in line with its files: converts
-each new or changed file to Markdown (PDFs with pymupdf4llm, OCR for
-scanned ones; OpenDocument text, spreadsheets and presentations with
-odf_reader; Word, PowerPoint, Excel,
-CSV, HTML and e-books with markitdown; Markdown and text as they are),
-chunks it, embeds the chunks and writes them to the three index tables
+each new or changed file to Markdown (file_text, shared with the tool
+read_file), chunks it, embeds the chunks and writes them to the three index tables
 (chunks, full text, vectors). A KnowledgeIngestor lives for one indexing
 run and reports the embeddings' real token counts once at its end.
 """
 
 from __future__ import annotations
 
-import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-import pymupdf
-from markitdown import MarkItDown
-from pymupdf4llm.helpers import pymupdf_rag
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge import embeddings, language, markdown_cleanup, odf_reader, vector_index
+from visual_agent_forge.backend.services.knowledge import embeddings, file_text, language, markdown_cleanup, vector_index
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
-from visual_agent_forge.backend.services.ocr_service import ocr_service
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.knowledge import SUPPORTED_SUFFIXES
 
 ProgressCallback = Callable[[int, int, "str | None"], None]
-
-# markitdown marks slides with an HTML comment before the title heading
-_SLIDE_MARK = re.compile(r"<!--\s*Slide number:\s*(\d+)\s*-->[ \t]*\n?(?:#[ \t]+([^\n]+))?")
-
-
-def _slide_headings(markdown: str) -> str:
-    """The slide number goes into the slide's heading ("# Roadmap (slide 3)",
-    "# Slide 4" without a title): the chunks then carry it in their heading
-    path, and no chunk holds just the marker."""
-    def heading(match: re.Match) -> str:
-        number, title = match.group(1), (match.group(2) or "").strip()
-        return f"# {title} (slide {number})" if title else f"# Slide {number}\n"
-    return _SLIDE_MARK.sub(heading, markdown)
-
 
 def chunking(target_tokens: int, hard_max_tokens: int, overlap_tokens: int) -> str:
     """How a file is cleaned and cut, as recorded per file: "260/320,
@@ -109,7 +87,6 @@ class KnowledgeIngestor:
         overlap_tokens = settings.DEFAULT_CHUNK_OVERLAP_TOKENS if overlap_tokens is None else overlap_tokens
         self.db = db_session
         self.embedding_model = embedding_model
-        self.markitdown = MarkItDown()
         self.stats = embeddings.EmbedStats()
         self._full_rebuild = False
         # Seconds of the current file, for its log line
@@ -202,49 +179,13 @@ class KnowledgeIngestor:
             return
         raise RuntimeError(f"{problem}. {vector_index.REBUILD_HINT}")
 
-    def _to_text(self, file_path: Path) -> str:
-        """The file as Markdown for the chunker, whose chunks follow headings.
-
-        PDFs: pymupdf4llm finds headings (by font size) and ruled tables;
-        markitdown found neither (plain pdfminer text, tables as loose
-        words). Its table search is most of the time (a 450-page test book:
-        about 50 s, 5 s without tables), still well below embedding the
-        book. Its "layout" mode is not used: it found fewer headings and runs
-        its own OCR. Scans without a text layer go through our OCR."""
-        suffix = file_path.suffix.lower()
-        if suffix == ".pdf":
-            with pymupdf.open(file_path) as doc:
-                try:
-                    # Page by page: running headers and footers are found at the page edges
-                    pages = [page["text"] for page in pymupdf_rag.to_markdown(
-                        doc, show_progress=False, ignore_images=True, page_chunks=True)]
-                except Exception as err:  # a PDF it cannot lay out still has text
-                    logger.warning(f"Knowledge: {file_path.name}: no Markdown ({err}), indexing its plain text.")
-                    pages = [page.get_text() for page in doc]
-            if not "".join(pages).strip():
-                return ocr_service.extract_text_from_pdf(file_path)
-            return markdown_cleanup.clean_pdf(pages)
-        if suffix == ".txt":
-            return file_path.read_text(encoding="utf-8", errors="replace")
-        if suffix == ".md":
-            return markdown_cleanup.clean(file_path.read_text(encoding="utf-8", errors="replace"))
-        if suffix in (".odt", ".ods", ".odp"):
-            return markdown_cleanup.clean(odf_reader.to_markdown(file_path))
-        # Spreadsheets: one heading per sheet, each a Markdown table (the
-        # chunker repeats its header row in every piece); slides: title as
-        # heading, then text and speaker notes
-        text_content = self.markitdown.convert(str(file_path)).text_content or ""
-        if suffix == ".pptx":
-            text_content = _slide_headings(text_content)
-        return markdown_cleanup.clean(text_content)
-
     def _ingest_file(self, file_path: Path, rel_path: str, size: int, mtime: float) -> str | None:
         """Indexes one file and records the attempt; returns the error."""
         conn = self.db.connection()
         chunk_count = 0
         try:
             started = time.monotonic()
-            markdown_content = self._to_text(file_path)
+            markdown_content = file_text.to_markdown(file_path)
             self._convert_seconds = time.monotonic() - started
 
             if not markdown_content or not markdown_content.strip():

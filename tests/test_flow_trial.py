@@ -122,6 +122,22 @@ def test_just_the_value_when_the_flow_asks_for_one_thing(invoices):
         "No problems found."
 
 
+def test_just_the_value_for_the_one_input_that_has_a_default():
+    """qwen3.8 put the example path as the input's default, and the trial
+    asked for 'name: value' lines though the flow has one input."""
+    from types import SimpleNamespace
+
+    from visual_agent_forge.backend.services.flows.flow_trial import parse_inputs
+
+    fields = [SimpleNamespace(name="file", default="knowledge/transkript.txt")]
+    assert parse_inputs("knowledge/transkript.txt", fields) == {"file": "knowledge/transkript.txt"}
+    # A second input, "optional" in words but without required: false
+    two = [SimpleNamespace(name="file", default=None), SimpleNamespace(name="meeting_date", default=None)]
+    assert parse_inputs("knowledge/transkript.txt", two) == {"file": "knowledge/transkript.txt"}
+    with pytest.raises(ValueError, match="name: value"):
+        parse_inputs("knowledge/transkript.txt", [])
+
+
 def test_no_trial_without_example_inputs_or_with_check_errors(invoices):
     assert "Trial run" not in check(invoices.project, DRAFT.format(column="paid"), inputs="")["report"]
     broken = DRAFT.format(column="paid").replace("analyze_tabular_file", "analyze_table_file")

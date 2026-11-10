@@ -38,9 +38,13 @@ def estimate(agent_text: str, tools: list[ToolInfo], skills: list[SkillSummary])
     num_ctx = (doc.get(["options"]) or {}).get("num_ctx") if isinstance(doc.get(["options"]), dict) else None
     if num_ctx == "default":
         num_ctx = settings.DEFAULT_CONTEXT
+    # preload_skills puts the whole instructions in, not the summaries
+    # (vaf_builder: 353 estimated, 8,051 measured); never with skills: ['*']
+    preload = doc.get(["preload_skills"]) is True and "*" not in skill_names
     return {
         "prompt": estimate_tokens(doc.body),
-        "skills": sum(estimate_tokens(f"- {s.name}: {s.description}") for s in chosen_skills),
+        "skills": sum((s.instructions_tokens or estimate_tokens(s.description)) if preload
+                      else estimate_tokens(f"- {s.name}: {s.description}") for s in chosen_skills),
         "tools": sum(t.prompt_tokens for t in chosen),
         "tool_count": len(chosen),
         "num_ctx": num_ctx if isinstance(num_ctx, int) else None,
@@ -65,9 +69,21 @@ class ContextCostPanel:
         self.estimate_label: ui.label | None = None
         self.result: ui.column | None = None
         self.button: ui.button | None = None
+        self.chip: ui.button | None = None
+
+    def render_badge(self, agent_text: str) -> None:
+        """A chip in the inspector's header ('≈ 2,400 tok · 7 %'); a click
+        opens the details and *Measure*."""
+        from visual_agent_forge.frontend.components.definition_files import CHIP_CLASSES, CHIP_PROPS
+
+        with ui.button("").props(CHIP_PROPS).classes(CHIP_CLASSES).tooltip(
+                "What the agent costs before the first question; click for details and Measure") as chip:
+            self.chip = chip
+            with ui.menu(), ui.column().classes("w-[360px] p-1 gap-0"):
+                self.render(agent_text)
 
     def render(self, agent_text: str) -> None:
-        with ui.column().classes("w-full gap-1 p-2 mb-2 rounded-md bg-slate-50 border border-slate-200"):
+        with ui.column().classes("w-full gap-1 p-2 rounded-md bg-slate-50 border border-slate-200"):
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
                 ui.icon("data_usage", color="grey-7").classes("text-base")
                 ui.label("Before the first question").classes("text-xs font-semibold text-slate-700")
@@ -87,6 +103,9 @@ class ContextCostPanel:
             self.estimate_label.set_text("")
             return
         total = parts["prompt"] + parts["skills"] + parts["tools"]
+        if self.chip is not None:
+            share = f" · {total / parts['num_ctx']:.0%}" if parts["num_ctx"] else ""
+            self.chip.set_text(f"≈ {total:,} tok{share}")
         self.estimate_label.set_text(
             f"Estimate: ≈ {of_context(total, parts['num_ctx'])} · prompt ≈ {parts['prompt']:,} · "
             f"skills ≈ {parts['skills']:,} · tools ≈ {parts['tools']:,} ({parts['tool_count']}). "
@@ -109,6 +128,10 @@ class ContextCostPanel:
             self._show(cost)
 
     def _show(self, cost: AgentContextCost) -> None:
+        if self.chip is not None:
+            # Measured: the chip says the count (no ≈) until the next edit
+            share = f" · {cost.total / cost.num_ctx:.0%}" if cost.num_ctx else ""
+            self.chip.set_text(f"{cost.total:,} tok{share}")
         ui.label(f"Measured with {cost.model}: {of_context(cost.total, cost.num_ctx)}").classes(
             "text-xs font-semibold text-slate-800")
         ui.label(f"prompt {cost.prompt:,} · skills {cost.skills:,} · tools {cost.tools:,} ({cost.tool_count})").classes(

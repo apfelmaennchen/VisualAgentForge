@@ -1,6 +1,6 @@
 """Views open where the user left them, per project and browser."""
 
-from visual_agent_forge.frontend.components.view_memory import recall, remember
+from visual_agent_forge.frontend.components.view_memory import forget, recall, remember
 
 
 def test_per_view_and_project():
@@ -19,3 +19,14 @@ def test_per_view_and_project():
 def test_outside_a_page_nothing_is_stored():
     remember("workbench", "p1", "x")  # no user storage in tests: no error
     assert recall("workbench", "p1") is None
+
+
+def test_forget_drops_what_remember_cannot_clear():
+    """Unsaved flow edits: the last one saved leaves an empty dict, which
+    remember() ignores; forget() drops the entry."""
+    storage: dict = {}
+    remember("flow_unsaved", "p1", {"minutes": "---\nname: x\n---\n"}, storage)
+    remember("flow_unsaved", "p2", {"other": "y"}, storage)
+    forget("flow_unsaved", "p1", storage)
+    assert recall("flow_unsaved", "p1", storage) is None
+    assert recall("flow_unsaved", "p2", storage) == {"other": "y"}

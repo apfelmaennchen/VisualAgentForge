@@ -4,10 +4,10 @@ description: Bewertet Zeugnissätze mit bekannter Note, mit dem Decision-Modell,
 session_history: false
 inputs:
   - name: datei
-    type: text
+    type: file
     label: Testsatz (CSV)
     default: examples/zeugnis_testsatz.csv
-    description: "Eine CSV in knowledge/ mit den Spalten bereich;note;satz (weitere Spalten zählen nicht), höchstens 300 Zeilen"
+    description: "Eine CSV (hochladen oder aus der Workbench wählen) mit den Spalten bereich;note;satz (weitere Spalten zählen nicht), höchstens 300 Zeilen"
   - name: agent
     type: bool
     label: Auch den Agenten bewerten lassen
@@ -126,10 +126,10 @@ Satz bewerten und zählt.
 | `agent` | Nur mit *Auch den Agenten bewerten lassen*: `zeugnis_pruefer` bewertet den Satz mit `zeugnis_leistung` oder `zeugnis_verhalten`, wie im Prüf-Flow |
 | `auswertung` | Python: Treffer, eine Note daneben, zu gut oder zu streng, je Methode und je Bereich; je Konfidenzband, wie oft das Decision-Modell trifft (und der Agent bei denselben Sätzen); mit Agent je Schwelle, was Vorsortieren ergäbe (Decision ab der Schwelle, sonst der Agent) und wie viele Sätze an den Agenten gingen; die Sätze mit Abweichung |
 
-Die Beispieldatei `knowledge/examples/zeugnis_testsatz.csv` hat 16 Sätze aus
-den Tabellen der Skills; eine eigene Liste mit denselben Spalten legst du in
-`knowledge/` ab und trägst sie unter *Testsatz* ein (*Edit › Flow inputs ›
-Default*, damit sie bleibt). Ratgeber widersprechen sich in Einzelfällen um
+Die Beispieldatei `examples/zeugnis_testsatz.csv` in der Workbench hat 16
+Sätze aus den Tabellen der Skills; eine eigene Liste mit denselben Spalten
+lädst du unter *Testsatz* hoch oder wählst sie aus der Workbench (als
+Vorgabe: *Edit › Flow inputs › Default*, damit sie bleibt). Ratgeber widersprechen sich in Einzelfällen um
 eine Note: "eine daneben" ist deshalb so wichtig wie der Treffer.
 
 ```python

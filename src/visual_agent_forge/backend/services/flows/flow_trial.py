@@ -85,7 +85,7 @@ class Placeholder(str):
 
 def parse_inputs(text: str | dict[str, Any] | None, fields: list[Any] | None = None) -> dict[str, Any]:
     """Example inputs as the person writes them: YAML `name: value` lines,
-    or just the value when the flow asks for one thing (a path, a text)."""
+    or just the value for the flow's first input (a path, a text)."""
     if isinstance(text, dict):
         return {str(k): v for k, v in text.items()}
     if not (text or "").strip():
@@ -97,8 +97,12 @@ def parse_inputs(text: str | dict[str, Any] | None, fields: list[Any] | None = N
     if isinstance(data, dict):
         return {str(k): v for k, v in data.items()}
     needed = [f.name for f in fields or [] if f.default is None]
-    if len(needed) == 1:
-        return {needed[0]: text.strip()}
+    if fields:
+        # Just a value: it is meant for the flow's first input that needs one
+        # (the file), the others are reported missing if the trial needs them.
+        # The builder gave the one input a default, or wrote "optional" in a
+        # second one's description without `required: false`
+        return {(needed or [fields[0].name])[0]: text.strip()}
     raise ValueError("write the example inputs as 'name: value' lines, one per input of the flow "
                      f"({', '.join(f.name for f in fields or []) or 'it has none'})")
 

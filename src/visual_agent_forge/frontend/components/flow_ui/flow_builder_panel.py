@@ -7,9 +7,11 @@ checks and corrects, and you watch its rounds here; its result (the files
 and the design checklist) takes the flow into the open editor, unsaved.
 
 The open flow goes along as `current_flow` when it has steps, so the
-builder changes what you see. The last run of each flow is remembered for
-the browser tab: closing the panel (or taking a task over) and opening it
-again shows that run.
+builder changes what you see; a new, empty flow sends its name
+(`flow_name`), so the builder's flow is that one. The last run of each flow is remembered per
+project and browser, across reloads: closing the panel (or taking a task
+over, or coming back later) and opening it again shows that run, and its
+result goes into this flow.
 """
 
 from __future__ import annotations
@@ -46,12 +48,16 @@ class BuilderPanel:
         current_flow: Callable[[], str],
         take_flow: Callable[[str], Awaitable[None]],
         last_runs: dict[str, str],
+        flow_name: Callable[[], str] = lambda: "",
+        on_run: Callable[[], None] = lambda: None,
     ) -> None:
         self.api_client = api_client
         self.flow_id = flow_id
         self.current_flow = current_flow
         self.take_flow = take_flow
         self.last_runs = last_runs
+        self.flow_name = flow_name
+        self.on_run = on_run
         self.execution_id: str | None = last_runs.get(flow_id)
         self.request: ui.textarea | None = None
         self.example_inputs: ui.textarea | None = None
@@ -87,7 +93,7 @@ class BuilderPanel:
                 label="Example inputs for a trial run (optional)",
                 placeholder="file: rechnungen.csv",
             ).props("outlined dense autogrow").classes("w-full text-sm font-mono")
-            self.example_inputs.tooltip("name: value lines, or just the value when the flow asks for one thing. "
+            self.example_inputs.tooltip("name: value lines, or just the value for the flow's first input (the file). "
                                         "The flow's inputs get these names, and a draft without "
                                         "errors runs on them: reading tools and its Python scripts for real, "
                                         "agents, sending and reviews as samples")
@@ -118,7 +124,7 @@ class BuilderPanel:
         if not text:
             ui.notify("Describe the flow first.", color="warning")
             return
-        inputs = {"request": text, "current_flow": self.current_flow() or "",
+        inputs = {"request": text, "current_flow": self.current_flow() or "", "flow_name": self.flow_name() or "",
                   "example_inputs": (self.example_inputs.value or "") if self.example_inputs else "",
                   "design_review": bool(self.design_review and self.design_review.value)}
         response, err, _ = await self.api_client.flows.run(BUILD_FLOW, FlowRunRequest(inputs=inputs))
@@ -126,6 +132,7 @@ class BuilderPanel:
             ui.notify(f"Cannot start the builder: {err}", color="negative")
             return
         self.execution_id = self.last_runs[self.flow_id] = response.execution_id
+        self.on_run()
         await self.refresh()
 
     async def cancel(self) -> None:

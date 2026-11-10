@@ -28,6 +28,7 @@ MAX_TOTAL_CHARS = 60_000
 @ollama_tool(
     category=ToolCategory.KNOWLEDGE,
     name="knowledge_fetch_chunks",
+    external_content=True,
     description=(
         "Reads a section or a reading window of a knowledge file: from first_chunk to last_chunk "
         f"as knowledge_file_outline gives them, up to {MAX_CHUNKS} chunks, in order, with their "

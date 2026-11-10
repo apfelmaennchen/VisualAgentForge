@@ -23,14 +23,14 @@ packs:
     title: Arbeitszeugnis
     description: Deutsche Arbeitszeugnisse prüfen, auf eine Zielnote anpassen, redigieren; Testsatz zum Messen
     flows: [arbeitszeugnis_pruefen, zeugnis_testsatz]
-    files: [knowledge/examples/zeugnis_testsatz.csv]
+    files: [workbench/examples/zeugnis_testsatz.csv]
   dokumente:
     title: Dokumente
     description: Rechnungen und Serienbriefe als PDF (Typst); Trico gibt Dokumente an document_designer ab
     agents: [document_designer]
     skills: [delegate_documents]
     flows: [write_invoice, serial_letters]
-    files: [knowledge/examples/contacts.csv]
+    files: [workbench/examples/contacts.csv]
   tabellen:
     title: Tabellen
     description: CSV- und Excel-Dateien lesen, vergleichen und ändern

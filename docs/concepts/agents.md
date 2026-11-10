@@ -41,14 +41,34 @@ to `email_manager` and back) cost a reload, seconds each way. On a small
 GPU set `VAF_DEFAULT_CONTEXT=16384` for all of them (measured on the Ryzen
 test machine, 2026-10-05: a sub-agent's *Load* went from seconds to 0.01 s).
 A number in an agent file is still possible, for an agent that really
-needs another size and whose reload you accept. To keep two sizes loaded
+needs another size and whose reload you accept: `vaf_builder` has 65536,
+because a changed flow plus its thinking filled 32k (qwen3.8:27b: 18k in,
+14k out, the flow file broke off), and it runs seldom and alone. To keep two sizes loaded
 at once, make a second Ollama model for the large one (a Modelfile `FROM
 gemma4:12b` with `PARAMETER num_ctx 65536`, `ollama create gemma4-64k -f
 …`) and give that agent this model: Ollama loads both side by side (each
 takes its own memory; `OLLAMA_MAX_LOADED_MODELS` limits how many).
 
-**What an agent costs before the first question:** the inspector shows
-it above the form: system prompt, skills' summaries and tools'
+**Which flows use it:** a chip in the inspector's header ("3 flows"; a
+click lists them; an edit changes them too). Deleting a flow
+offers to delete its tasks and agents no other flow uses; agents are not
+ticked, as they also work in the chat and as sub-agents.
+
+**The system prompt as sent:** The *System prompt* chip in the inspector's header builds the
+system prompt the way a run builds it, from the file as it is in the
+editor (saved or not), with no model call: *In the chat* or *As a task or
+flow step*. Above the text, a box lists what VAF adds to the file and
+why: the skill list (`skills:`), preloaded skill instructions
+(`preload_skills: true`), the default prompt for a file without text, the
+rule on outside content (a tool that reads outside content, or a task
+run; see [tools](tools.md#outside-content-and-lasting-facts)). Below it,
+the tools whose descriptions go along with every call. Nothing the model
+reads before your question is missing from this view. To keep what a run
+really sent, set `RECORD_SYSTEM_PROMPTS=true` in the project's `.env`
+(see [flows](flows.md#the-run-record)).
+
+**What an agent costs before the first question:** a chip in the
+inspector's header ("≈ 1,288 tok · 4 %"); a click shows it in detail: system prompt, skills' summaries and tools'
 descriptions, in tokens and as a share of `num_ctx`. While you edit, an
 estimate from text length; *Measure* lets the agent's model count it
 (three short calls with one output token; it loads the model): each chat

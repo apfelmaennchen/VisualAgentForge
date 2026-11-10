@@ -45,7 +45,7 @@ def test_strings_stay_strings_and_broken_json_is_reported():
 def test_approval_and_log_see_the_decoded_arguments():
     asked, logged = [], []
     executor = ToolExecutor([post], context={
-        "_approve": lambda tool, args: asked.append(args) or ApprovalDecision(approved=True, status="approved"),
+        "_approve": lambda tool, args, reason=None: asked.append(args) or ApprovalDecision(approved=True, status="approved"),
         "_tool_log": logged.append,
     })
     assert executor.execute("post", {"url": "u", "json_body": '{"name": "Anna"}'}) == "sent {'name': 'Anna'}"

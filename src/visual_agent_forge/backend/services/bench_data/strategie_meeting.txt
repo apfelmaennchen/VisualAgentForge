@@ -1,0 +1,98 @@
+Strategie-Meeting „Digitalisierung & Plattform-Migration (Release 2.0)“
+Datum: 7. November 2026
+
+Teilnehmer:
+
+[Thomas] – Geschäftsführung / Moderation
+
+[Sarah] – Vertrieb & Key Account Management
+
+[Michael] – IT / DevOps & Infrastruktur
+
+[Lisa] – Marketing & PR
+
+[David] – Legal & Compliance (ab Minute 15 dazugeschaltet)
+
+[Thomas] (00:00): Guten Morgen zusammen. Danke, dass ihr alle da seid. Unser heutiges Meeting ist ein größeres Alignment-Meeting. Wir haben vier Kernblöcke auf der Agenda: Den Status der Infrastruktur-Migration, die Vertriebsprozesse für das kommende Quartal, das Budget für die Herbstkampagne und kurz das Thema Compliance bei unseren Cloud-Schnittstellen. Michael, lass uns direkt mit der Infrastruktur starten. Wo stehen wir beim Umzug auf die neue Server-Architektur?
+
+[Michael] (00:35): Moin. Der Umzug der Basis-Container läuft stabil. Allerdings haben wir ein Problem mit den SSL-Zertifikaten für die Subdomains der Kundenportale. Die laufen am Dienstag aus, und das automatische Let’s-Encrypt-Skript greift auf den neuen Servern wegen einer Firewall-Regel noch nicht.
+
+[Thomas] (01:02): Oh, das ist kritisch. Das darf auf keinen Fall schiefgehen, sonst bricht uns am Dienstag der Support ein. Michael, kannst du das heute noch fixen und die Firewall-Regeln anpassen?
+
+[Michael] (01:18): Ja, klar, mache ich direkt im Anschluss. Ich setze mich um 10 Uhr hin und schalte den Port frei.
+
+[Thomas] (01:28): Sehr gut. Bitte schreib mir kurz eine kurze Info, sobald das durch ist.
+
+[Michael] (01:36): Mach ich.
+
+(... 10 Minuten Diskussion über Datenbank-Backups ...)
+
+[Thomas] (11:15): Gut, das Backup-Thema ist damit auch geklärt. Kommen wir zu Sarah und dem Vertrieb. Sarah, du hattest im Vorgespräch angeregt, dass wir die Preislisten für die Enterprise-Kunden anpassen müssen.
+
+[Sarah] (11:42): Ja, genau. Wir verlieren aktuell im Enterprise-Segment Deals, weil unsere Rabattstaffeln zu starr sind. Ich würde mich bereit erklären, einen Entwurf für eine flexible Rabattmatrix zu schreiben. Ich schaffe das bis morgen Nachmittag, dann können wir das intern abstimmen.
+
+[Thomas] (12:10): Perfekt, Sarah übernimmt die Rabattmatrix bis morgen Nachmittag.
+
+[Sarah] (12:18): (Unterbricht kurz) Warte mal, mir fällt gerade ein: Morgen Nachmittag bin ich komplett im Ganztags-Workshop mit dem Großkunden aus Frankfurt. Das schaffe ich zeitlich beim besten Willen nicht. Lass uns lieber Montagvormittag festhalten, dann habe ich es in Ruhe durchgerechnet.
+
+[Thomas] (12:45): Ah, okay, verstanden. Also gut: Sarah liefert die Rabattmatrix stattdessen bis Montagvormittag. Bitte nicht früher stressen.
+
+[Sarah] (12:58): Danke dir, Montagvormittag passt perfekt.
+
+[Thomas] (13:05): Gut, halten wir das so fest. Michael, wo wir gerade bei den Enterprise-Kunden sind: Die Kunden wollen vertraglich zugesichert haben, dass ihre Daten ausschließlich in Deutschland liegen. Wir müssen unsere AGB und die Auftragsverarbeitungsverträge (AVV) entsprechend aktualisieren lassen. Kannst du das übernehmen, Michael? Du hast doch die technischen AVV-Vorlagen von unserem Hoster.
+
+[Michael] (13:50): Puh, rechtliche Texte? Da bin ich der Falsche. Ich bin DevOps, wenn ich da juristisch was formuliere, hauen uns die Anwälte die Hände über dem Kopf zusammen. Das muss jemand machen, der sich mit Compliance auskennt, oder wir müssen David dazuholen.
+
+[Thomas] (14:15): Stimmt, du hast recht. David müsste gleich um Viertel nach im Call sein. Ah, ich sehe, er ist eingewählt. David, hörst du uns?
+
+[David] (14:30): Ja, hallo zusammen, bin seit ein paar Minuten dabei. Grü grüß euch.
+
+[Thomas] (14:38): Hi David. Wir haben ein Thema mit den AVVs für die Enterprise-Kunden. Wir müssen vertraglich garantieren, dass alles in Deutschland liegt. Kannst du unsere bestehenden AVV-Vorlagen bis Freitag dahingehend prüfen und anpassen?
+
+[David] (15:02): Kriege ich hin. Ich schaue mir die Klauseln zum Speicherort an und baue einen sauberen Zusatz ein. Ich stelle euch den Entwurf bis Freitagmittag ins interne Dokumenten-Portal.
+
+[Thomas] (15:22): Hervorragend, danke dir, David.
+
+(... Übergang zum Marketing-Block ...)
+
+[Thomas] (15:45): Kommen wir zu Lisa und der Marketing-Kampagne im Herbst. Lisa, wie sieht es mit dem Budget aus? Haben wir da schon grüne Licht von der Finanzbuchhaltung?
+
+[Lisa] (16:05): Hallo in die Runde. Das Budget ist im Großen und Ganzen genehmigt, aber die Agentur für die Grafiken wartet immer noch auf die finalen Produktfotos. Ich habe die Bilder zwar vorliegen, aber die Auflösung reicht für die Plakate hinten und vorne nicht aus. Wir brauchen dringend neue Fotos vom Produkt in High-Res.
+
+[Thomas] (16:40): Wer kann die High-Res-Fotos machen? Haben wir da intern jemanden oder müssen wir einen Fotografen buchen?
+
+[Lisa] (16:55): Einen professionellen Fotografen zu buchen sprengt jetzt den Rahmen. Aber Michael, du hattest doch neulich erzählt, dass du dir eine Profi-Systemkamera gekauft hast und im Bereich Produktfotografie ganz fit bist, oder? Könntest du am Mittwoch kurz in die Lagerhalle gehen und die neuen Geräte ablichten?
+
+[Michael] (17:30): (Lacht) Oh, Moment. Ich habe eine Kamera, ja, aber Produktfotografie im Studio-Setup ist noch mal eine andere Hausnummer. Na gut, wenn es brennt: Ich kann am Mittwochmittag in der Mittagspause eine Stunde reinspringen und ein paar Aufnahmen machen. Aber versprecht mir keine Werbe-Awards dafür!
+
+[Lisa] (18:02): Das reicht völlig! Hauptsache, wir haben scharfe Konturen für die Druckerei. Lisa – äh, ich meine, ich lade mir die Rohdaten dann direkt von dir, Michael, sobald du sie auf dem Server abgelegt hast.
+
+[Michael] (18:25): Alles klar, ich schaufle sie dir am Mittwoch bis 14 Uhr in den Freigabe-Ordner.
+
+[Thomas] (18:35): Wunderbar, das löst das Foto-Problem. Lisa, was ist mit den Texten für die Landingpage? Stehen die?
+
+[Lisa] (18:50): Die Entwürfe stehen, aber ich braue noch das Feedback von Sarah, ob die Tonalität für die B2B-Kunden passt. Sarah, könntest du da heute Nachmittag mal kurz drüberlesen? Das dauert keine Viertelstunde.
+
+[Sarah] (19:15): Heute Nachmittag bin ich ja, wie gesagt, im ganztägigen Kunden-Workshop. Aber ich mache das direkt am Mittwochfrüh als allerstes, wenn ich den Rechner aufmache.
+
+[Lisa] (19:35): Mittwochfrüh reicht danke, das passt super, dann kann ich die Seite noch vor dem Wochenende live stellen.
+
+[Thomas] (19:50): Perfekt. Gibt es von irgendjemandem noch einen akuten Punkt, den wir heute übersehen haben?
+
+[Michael] (20:05): Nur zur Erinnerung: Ich bin nächste Woche Donnerstag und Freitag auf der DevOps-Konferenz in München. Da bin ich komplett offline. Das heißt, die Server-Migration der Produktivumgebung müssen wir entweder auf Anfang der Woche oder auf die Woche drauf legen.
+
+[Thomas] (20:30): Guter Hinweis. Dann ziehen wir die Produktiv-Migration auf kommenden Dienstag vor, direkt nachdem du die SSL-Zertifikate gefixkt hast. Michael, passt das für dich?
+
+[Michael] (20:50): Ja, Dienstag passt. Dann machen wir das direkt nach dem SSL-Fix.
+
+[Thomas] (21:02): Gut. Dann fasse ich kurz die Action Items zusammen:
+
+Michael kümmert sich heute noch um die SSL-Zertifikate/Firewall und zieht die Server-Migration auf kommenden Dienstag vor. Zudem macht er am Mittwoch bis 14 Uhr die Produktfotos in der Halle.
+
+Sarah liefert die überarbeitete Rabattmatrix bis Montagvormittag (nicht mehr morgen, wegen des Workshops) und liest Lisas Landingpage-Texte am Mittwochfrüh Korrektur.
+
+David prüft die AVV-Verträge und stellt den Entwurf bis Freitagmittag ins Portal.
+
+Lisa übernimmt nach Sarahs Feedback die finale Freigabe der Landingpage bis Ende der Woche.
+
+Vielen Dank euch allen, das war ein sehr produktives Meeting. Schönen Tag noch!

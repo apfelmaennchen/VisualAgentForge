@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from tool_helpers import run_tool, workbench  # noqa: F401
+from tool_helpers import run_tool, unframed, workbench  # noqa: F401
 from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.backend.core.job_broadcaster import broadcaster
 from visual_agent_forge.backend.forge.tools import get_all_tools_map, resolve_tools
@@ -197,7 +197,7 @@ def run_in_job_thread(workbench, loop, cancel_event, **args):
         "_project": workbench.project, "_session_id": "s1/child", "_approve": None,
         "_event_loop": loop, "_cancel_event": cancel_event,
     })
-    return executor.execute("run_sub_agent", args)
+    return unframed(executor.execute("run_sub_agent", args))
 
 
 def test_sub_agent_streams_on_the_server_loop(sub, monkeypatch):
@@ -273,3 +273,18 @@ def test_without_a_server_loop_async_tools_still_run(sub):
     """Tests and scripts call tools without a loop: a temporary one is used."""
     workbench, jobs = sub
     assert run_in_job_thread(workbench, None, None, prompt="x", agent="vaf_default") == '{"answer": "a cat"}'
+
+
+def test_outside_content_of_the_caller_counts_in_the_sub_agent(sub):
+    """The caller wrote the prompt with what it had read: a lasting write
+    of the sub-agent asks too."""
+    from visual_agent_forge.backend.forge.tools import ToolExecutor
+    from visual_agent_forge.backend.forge.tools.tool_executor import EXTERNAL_SEEN_KEY
+
+    workbench, jobs = sub
+    context = {"_project": workbench.project, "_session_id": "s1/child",
+               "_allowed_skills": ["delegate_test"]}
+    for seen, expected in ((set(), None), ({"scrape_website"}, {"the calling agent's context"})):
+        ToolExecutor([run_sub_agent], context={**context, EXTERNAL_SEEN_KEY: seen}).execute(
+            "run_sub_agent", {"prompt": "x", "agent": "vaf_default"})
+        assert jobs[-1].external_seen == expected

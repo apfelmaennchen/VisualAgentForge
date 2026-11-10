@@ -299,6 +299,7 @@ def _records(view: pd.DataFrame) -> list[dict[str, Any]]:
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="analyze_tabular_file",
+    external_content=True,
     description=(
         "Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. "
         "Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. "
@@ -581,6 +582,7 @@ def batch_update_tabular_rows(
 @ollama_tool(
     category=ToolCategory.SPREADSHEETS,
     name="search_tabular_file_rows",
+    external_content=True,
     description=(
         "Returns the rows of a table file whose column matches a value: 'exact' "
         "(ignoring case), 'contains' or 'fuzzy' (similar spelling)."

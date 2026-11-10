@@ -4,10 +4,10 @@ description: Letters to the contacts of a list (e.g. a CRM export), each with a 
 session_history: false
 inputs:
   - name: contacts
-    type: text
+    type: file
     label: Contact list
     default: examples/contacts.csv
-    description: A CSV or Excel file in knowledge/ with a header row (name, company, street, zip, city, email; German column names work too). Other columns are facts for the letter.
+    description: A CSV or Excel file (upload it, or pick one of the workbench) with a header row (name, company, street, zip, city, email; German column names work too). Other columns are facts for the letter.
   - name: purpose
     type: textarea
     label: What the letters are about
@@ -130,6 +130,7 @@ and invents nothing beyond it.
 | `review` | all drafts on one page; create, create and send, leave numbers out, or cancel |
 | `each` | per letter: `render_typst` with the template `letter` (it finds name, company and address in the row, German column names too), then optionally the mail with the PDF (`approve: true`) |
 
-Try it with `knowledge/examples/contacts.csv`; put your own details into the
+Try it with the example list (`examples/contacts.csv` in the workbench,
+the default); put your own details into the
 default of *sender* (Edit › Flow inputs). The PDFs appear under *Documents*
 in the result.

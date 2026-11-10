@@ -68,6 +68,7 @@ class StepApproval(BaseModel):
     job_id: str
     tool: str
     args: dict[str, Any] = Field(default_factory=dict)
+    reason: str | None = Field(default=None, description="Why it asks when the tool alone would not")
     status: Literal["pending", "approved", "rejected", "expired", "cancelled"] = "pending"
     comment: str | None = None
 

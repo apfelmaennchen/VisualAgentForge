@@ -4,6 +4,7 @@ description: "vaf_builder writes a flow file from a description, or changes an e
 input_variables:
   - request
   - current_flow
+  - flow_name
   - building_blocks
   - example_inputs
 output_format: text
@@ -13,7 +14,7 @@ output_format: text
 <current_flow>
 {{ current_flow }}
 </current_flow>
-{% else %}Write a flow for Visual Agent Forge that does what is described below.
+{% else %}Write a flow for Visual Agent Forge that does what is described below.{% if flow_name %} Its name is "{{ flow_name }}" (`name:` in the frontmatter): the person created the flow under this name.{% endif %}
 {% endif %}
 <request>
 {{ request }}
@@ -32,4 +33,4 @@ What this project has; use only these agents, tasks, flows and tools, with exact
 {{ building_blocks }}
 </building_blocks>
 
-Follow your skill flow_authoring. Answer with the complete flow file in one code block; if the flow needs a new task, the task file in a code block of its own; if no agent of the project fits a step (text work runs best on an agent without tools), a new agent file in a code block of its own. To change an agent or task the flow uses (its model options, its prompt, its fields), answer with its complete file: under the same name if only this flow uses it (it replaces the project's file), under the copy's name the building blocks give if another flow uses it too (rate_source_v2; use that name in this flow). A new one gets a name of its own. Do not call check_flow_draft or flow_building_blocks: you have the building blocks above, and the next step checks your draft.
+Follow your skill flow_authoring. Answer with the complete flow file in one code block; if the flow needs a new task, the task file in a code block of its own; if no agent of the project fits a step (text work runs best on an agent without tools), a new agent file in a code block of its own. To change an agent or task the flow uses (its model options, its prompt, its fields), answer with its complete file: under the same name if only this flow uses it (it replaces the project's file), under the copy's name the building blocks give if another flow uses it too (rate_source_v2; use that name in this flow). A new one gets a name of its own. When only an agent or a task changes, answer with just its file: the flow stays as it is. Do not call check_flow_draft or flow_building_blocks: you have the building blocks above, and the next step checks your draft.

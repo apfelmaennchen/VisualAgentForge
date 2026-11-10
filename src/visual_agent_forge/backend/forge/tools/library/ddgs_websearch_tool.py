@@ -24,6 +24,7 @@ MAX_RESULTS = 10
 @ollama_tool(
     category=ToolCategory.WEB,
     name="websearch",
+    external_content=True,
     description=(
         "Searches the public internet (DuckDuckGo) for current or external information: "
         "news, facts, companies, documentation. Returns links with title and snippet; read "

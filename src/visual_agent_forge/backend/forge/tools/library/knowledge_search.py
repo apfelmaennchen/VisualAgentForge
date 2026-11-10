@@ -103,6 +103,7 @@ def rerank(query: str, candidates: list[dict[str, Any]], count: int, mode: str) 
 @ollama_tool(
     category=ToolCategory.KNOWLEDGE,
     name="knowledge_search",
+    external_content=True,
     description=(
         "Searches the project's knowledge base (hybrid: meaning + keywords). Returns "
         "matching chunks with chunk_id, file, language, section and a snippet. Read the text around a "

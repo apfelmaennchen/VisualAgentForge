@@ -155,7 +155,7 @@ async def list_pending_approvals(project: CurrentProject, db: Session = Depends(
     pending = approval_registry.pending()
     own = _own_job_ids(db, {p.job_id for p in pending})
     return [
-        StepApproval(approval_id=p.approval_id, job_id=p.job_id, tool=p.tool, args=p.args)
+        StepApproval(approval_id=p.approval_id, job_id=p.job_id, tool=p.tool, args=p.args, reason=p.reason)
         for p in pending if p.job_id in own
     ]
 

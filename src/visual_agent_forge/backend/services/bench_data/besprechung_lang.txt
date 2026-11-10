@@ -1,0 +1,322 @@
+Quartalsplanung Agentur Nordlicht, Donnerstag
+Anwesend: Clara (Leitung), Anna (Vertrieb), Ben (Technik), David (Marketing), Emil (Werkstudent, Support)
+
+Clara: So, alle da? Emil, schön, dass du heute dabei bist, das ist deine erste große Runde. Wir haben uns zwei Stunden geblockt, und ich fürchte, die brauchen wir auch. Ich habe die Tagesordnung gestern rumgeschickt: Rückblick auf das dritte Quartal, dann Krume, dann das neue Projekt mit der Gärtnerei Grün, dann Technik und Serverumzug, dann die Messe, dann Personal und Urlaub, und am Ende Sonstiges. Wer etwas ergänzen will, jetzt oder nie.
+
+David: Bei Sonstiges hätte ich die Weihnachtsfeier.
+
+Clara: Notiert. Sonst noch was? Gut. Dann fangen wir mit dem Rückblick an. Ich mache das kurz, die Zahlen habt ihr alle bekommen. Das dritte Quartal war besser als geplant. Wir hatten drei neue Kunden, der Umsatz liegt etwa acht Prozent über dem Plan, und wir hatten keine einzige Reklamation, die über eine Woche offen war. Das ist vor allem euer Verdienst. Danke.
+
+Anna: Die acht Prozent kommen zu einem guten Teil vom Relaunch für Studio Licht. Der war größer als gedacht.
+
+Clara: Richtig. Und das bringt mich gleich zu dem, was nicht so gut lief: Wir haben bei Studio Licht zu spät gemerkt, dass der Aufwand wächst. Ich will, dass wir bei Projekten über einer bestimmten Größe öfter auf die Stunden schauen. Wie wir das machen, besprechen wir aber nicht heute, das kommt in die nächste Runde.
+
+Ben: Von der Technik her noch kurz zum Rückblick: Das SSL-Zertifikat für unsere eigene Seite habe ich letzte Woche erneuert, das war ja überfällig. Ist erledigt, läuft bis nächstes Jahr.
+
+Clara: Bevor wir zu Krume kommen, noch kurz Studio Licht, weil das ja unser größtes Projekt im Quartal war. Anna, wie ist da der Stand nach dem Relaunch?
+
+Anna: Gut, eigentlich. Herr Licht ist zufrieden, die Seite läuft, und die Anfragen über das Kontaktformular haben sich laut ihm fast verdoppelt. Er hat mich letzte Woche gefragt, ob wir die Seite auch weiter betreuen können, also Updates, kleine Änderungen, ab und zu ein neues Foto. Im Moment machen wir das auf Zuruf und schreiben die Stunden einzeln auf.
+
+Clara: Das ist auf Dauer unpraktisch, für beide Seiten.
+
+Anna: Genau. Ich würde ihm einen Wartungsvertrag anbieten, mit einem festen Stundenkontingent im Monat. Das haben wir bei zwei anderen Kunden auch, und das läuft gut. Ich würde das Angebot dafür bis Ende November machen, vorher komme ich wegen Krume nicht dazu.
+
+Clara: Einverstanden. Nimm als Grundlage den Vertrag, den wir mit dem Fitnessstudio haben, der ist am saubersten formuliert.
+
+Ben: Wie viele Stunden wären das im Monat, ungefähr?
+
+Anna: Ich dachte an vier bis sechs. In den letzten drei Monaten waren es im Schnitt fünf, aber mit Ausreißern nach oben.
+
+Ben: Dann lieber sechs. Bei Studio Licht kommen die Wünsche gern alle auf einmal, kurz vor einer Ausstellung.
+
+Anna: Guter Punkt, dann sechs.
+
+David: Dürfen wir Studio Licht eigentlich als Referenz nennen? Auf der Messe würde sich das gut machen, die Seite ist wirklich schön geworden.
+
+Anna: Er hat schon zugestimmt, das hatte ich im Abschlussgespräch gefragt.
+
+Clara: Sehr gut. Und bevor wir weitermachen, ein Wort zu dem, was ich vorhin angedeutet hatte, mit den Stunden. Bei Studio Licht haben wir am Ende fast vierzig Stunden mehr gebraucht als geschätzt, und wir haben es erst gemerkt, als das Projekt fast fertig war. Das darf uns nicht noch mal passieren, gerade wenn jetzt der Shop für Grün kommt.
+
+Ben: Das lag zum Teil an den Änderungswünschen in der letzten Phase. Da kam jede Woche etwas Neues.
+
+Clara: Ja, und die haben wir einfach gemacht, ohne zu sagen, dass das zusätzliche Arbeit ist. Das ist kein Vorwurf, das war meine Verantwortung genauso. Ich denke über zwei Dinge nach: Erstens, dass wir bei größeren Projekten jede Woche kurz auf die gebuchten Stunden schauen. Zweitens, dass wir Änderungswünsche ab einer bestimmten Größe schriftlich bestätigen lassen, mit einer Schätzung.
+
+Anna: Das Zweite finde ich gut, das macht es auch für den Kunden klarer. Viele wissen gar nicht, was eine kleine Änderung kostet.
+
+Ben: Das Erste ist bei uns schwierig, solange jeder die Stunden anders aufschreibt. Ich schreibe sie am Ende der Woche auf, David glaube ich täglich, und Anna gar nicht, oder?
+
+Anna: Ich schreibe sie auf, nur nicht im System, sondern in meinem Kalender. Ich übertrage sie dann am Monatsende.
+
+Clara: Genau das meine ich. Wir bräuchten eigentlich ein einheitliches Vorgehen. Aber ich will das heute nicht übers Knie brechen. Ich schlage vor, dass wir uns das in der nächsten Runde in Ruhe anschauen, mit Vorschlägen von jedem. Bis dahin bleibt es, wie es ist.
+
+David: Gibt es denn ein Werkzeug, das ihr im Auge habt? Ich habe neulich von einem gelesen, das die Zeiten automatisch aus dem Kalender übernimmt.
+
+Clara: Kann sein, dass so etwas passt. Wie gesagt, nächste Runde. Ich will heute nichts entscheiden, was wir nicht durchdacht haben.
+
+Emil: In meinem Praktikum hatten wir eine App, bei der man einfach Start und Stopp drückt. Das war ganz angenehm, aber man vergisst es auch gern.
+
+Ben: Das ist bei allen Systemen das Problem. Am Ende kommt es darauf an, dass man es macht.
+
+Clara: Eben. Gut, das war der Rückblick. Danke für die Diskussion, das hilft mir für die nächste Runde.
+
+Clara: Dann zum zweiten Punkt, Krume. Anna, du hast da den besten Überblick.
+
+Anna: Ja. Also, kurz zum Stand: Die neue Website für die Bäckerei Krume ist seit zwei Wochen online, und Frau Krume ist sehr zufrieden. Sie hat mich gestern angerufen und will jetzt die zweite Phase angehen, also die Online-Vorbestellung für Torten. Das war ja von Anfang an der Plan, wir hatten es nur aus Zeitgründen nach hinten geschoben. Sie möchte, dass das vor Weihnachten läuft, weil da das Tortengeschäft am größten ist.
+
+Clara: Vor Weihnachten ist sportlich.
+
+Anna: Ist es. Aber machbar, wenn wir jetzt zügig ein Angebot machen. Ich würde das Angebot für die zweite Phase bis nächsten Freitag rausschicken. Dafür brauche ich von Ben eine grobe Schätzung für die Bestellfunktion und die Anbindung an ihre Kasse.
+
+Ben: Die Schätzung kann ich machen, aber ich muss vorher wissen, was ihre Kasse überhaupt kann. Ich würde gern einmal in ihr Kassensystem schauen, ob es eine Schnittstelle gibt. Wenn nicht, wird es deutlich teurer, weil wir die Bestellungen dann von Hand übertragen müssten oder einen Umweg bauen.
+
+Anna: Den Zugang frage ich bei ihr an. Ich rufe sie morgen früh an, sie ist vormittags immer im Laden.
+
+Ben: Gut. Dann prüfe ich die Schnittstelle, sobald ich den Zugang habe, und die Schätzung gebe ich dir bis Dienstag.
+
+Anna: Das reicht mir, dann kann ich bis Freitag das Angebot fertig machen.
+
+David: Was ist eigentlich mit den Fotos? Letztes Mal war die Frage offen, ob wir die Torten selbst fotografieren oder ob sie ihre eigenen nimmt.
+
+Anna: Das ist geklärt, sie bringt ihre eigenen. Sie hat einen Fotografen in der Familie, der hat neue Bilder gemacht, und die sind wirklich gut. Da müssen wir nichts tun.
+
+David: Perfekt, eine Sorge weniger.
+
+Clara: Ben, für die zweite Phase brauchen wir auch wieder eine Staging-Umgebung, oder?
+
+Ben: Ja, die alte habe ich nach dem Go-live abgebaut. Ich richte eine neue für die Vorbestellung ein. Bis Mittwoch steht die.
+
+David: Und wenn die Vorbestellung live geht, würde ich gern einen Social-Media-Post dazu machen. Krume hat inzwischen ziemlich viele Follower, und das ist auch für uns gute Werbung. Den Post mache ich, sobald das Ding live ist.
+
+Clara: Gute Idee. Stimm den Text aber vorher mit Frau Krume ab.
+
+David: Klar.
+
+Clara: Gibt es zu Krume noch etwas? Nein? Dann kommen wir zum neuen Projekt, und das ist für mich heute der wichtigste Punkt. Die Gärtnerei Grün hat bei uns angefragt. Sie wollen einen Webshop für Pflanzen und Saatgut, mit Versand. Das wäre unser erster richtiger Shop seit Langem. Anna, du hattest den ersten Kontakt.
+
+Anna: Genau. Herr Grün hat sich über die Empfehlung von Frau Krume gemeldet, die beiden kennen sich vom Wochenmarkt. Es war nur ein kurzes Telefonat, ich weiß noch nicht viel. Ich würde gern ein richtiges Erstgespräch vereinbaren, am besten bei ihm vor Ort, damit wir sehen, wie groß das Sortiment ist und wie sie heute arbeiten. Den Termin mache ich bis Ende der Woche fest.
+
+Clara: Gut. Ben, kannst du dir parallel schon mal anschauen, welche Shop-Systeme in Frage kommen, und eine erste Schätzung machen?
+
+Ben: Kann ich machen, ja.
+
+Emil: Ich habe im Studium gerade ein Projekt mit einem Shop-System gemacht. Wenn ihr wollt, kann ich mir das anschauen.
+
+Clara: Interessant. Merken wir uns. Lass uns aber erst zu Ende besprechen, was wir überhaupt brauchen. Was müssen wir rechtlich beachten bei einem Shop mit Versand?
+
+Anna: Einiges. Widerrufsbelehrung, AGB, Versandkosten, und bei Saatgut gibt es meines Wissens noch besondere Regeln. Das sollten wir nicht selbst zusammenbasteln.
+
+Clara: Sehe ich auch so. Ich lasse den Vertragsentwurf für Grün von unserem Anwalt prüfen, sobald Anna das Erstgespräch hatte und wir wissen, was genau wir anbieten.
+
+David: Müssen wir für den Shop auch Texte schreiben, Produktbeschreibungen und so?
+
+Anna: Wahrscheinlich, aber das wissen wir erst nach dem Gespräch. Das nehme ich als Frage mit.
+
+Clara: Gut. Dann zum dritten Teil, Technik. Ben, wie sieht es mit dem Serverumzug aus?
+
+Ben: Der neue Server läuft seit zwei Wochen stabil. Was noch fehlt, ist der Test mit den Backups. Ich will einmal ein komplettes Backup auf dem neuen Server einspielen und schauen, ob alles wieder hochkommt, bevor wir wirklich umziehen. Das mache ich bis zum 20. November.
+
+Clara: Und danach der eigentliche Umzug?
+
+Ben: Genau. Den Termin für den Umzug schlage ich vor, sobald der Test durch ist. Das sollte in einer ruhigen Nacht passieren, am besten unter der Woche, nicht am Wochenende, weil dann bei manchen Kunden mehr los ist.
+
+David: Merken die Kunden etwas davon?
+
+Ben: Die meisten nicht. Betroffen sind nur die drei Kunden, deren Domain bei uns liegt. Die sollten vorher eine kurze Info bekommen, dass es in der Nacht eine kurze Unterbrechung geben kann.
+
+Clara: Die Mail an die drei schreibe ich, sobald Ben den Termin hat. Das ist eher eine Kundensache als eine technische.
+
+Ben: Danke, das ist mir recht.
+
+Clara: Und bei der Gelegenheit: Die Datenschutzerklärung auf unserer eigenen Seite müsste mal jemand prüfen. Da steht noch der alte Hoster drin, und mit dem Umzug ändert sich das ja sowieso.
+
+Ben: Hm. Inhaltlich ist das eher nichts für mich.
+
+Anna: Für mich auch nicht.
+
+Clara: Ich weiß. Dann bleibt das erst mal liegen, wir klären es, wenn der Umzug durch ist. Emil, du hattest noch einen Punkt zum Support?
+
+Emil: Ja, kurz. Im Ticketsystem liegen gut vierzig alte Tickets, die eigentlich erledigt sind, aber nie geschlossen wurden. Das macht die Übersicht schwierig. Ich würde die bis Ende des Monats durchgehen und schließen, was erledigt ist. Was nicht erledigt ist, gebe ich an die richtige Person weiter.
+
+Clara: Sehr gerne. Das ist genau die Art Aufräumen, zu der nie jemand kommt.
+
+Ben: Wenn du bei technischen Tickets unsicher bist, frag mich einfach.
+
+Emil: Mache ich.
+
+Clara: Ben, wo wir bei der Technik sind: Wie sieht es mit den Updates auf den Kundenseiten aus? Ich hatte letzte Woche eine Meldung gelesen, dass es für eines der Plugins, die wir oft verwenden, eine Sicherheitslücke gibt.
+
+Ben: Ja, das habe ich auch gesehen. Betroffen sind sechs unserer Kundenseiten. Das Update gibt es seit Dienstag, und eigentlich sollte man es zügig einspielen. Ich würde vorher jeweils ein Backup machen und danach kurz testen, ob alles noch funktioniert. Pro Seite ist das etwa eine halbe Stunde.
+
+Clara: Emil, wäre das nicht etwas, das du übernehmen könntest? Ben hat ja schon genug auf dem Tisch.
+
+Emil: Grundsätzlich gern, aber ich habe keine Zugänge zu den Kundenseiten. Und ehrlich gesagt würde ich das beim ersten Mal nicht allein machen wollen, wenn da etwas schiefgeht, ist die Seite eines Kunden kaputt.
+
+Ben: Das sehe ich auch so. Zugänge einrichten und Emil einarbeiten dauert länger, als die sechs Updates selbst zu machen. Ich mache die Sicherheitsupdates diese Woche noch, am besten Freitagabend, wenn auf den Seiten wenig los ist. Emil kann beim nächsten Mal dabei sein und zuschauen, dann kann er es danach.
+
+Clara: Einverstanden, dann bleiben die Updates bei dir, und beim nächsten Mal nimmst du Emil mit.
+
+Emil: Das fände ich gut.
+
+Anna: Müssen die Kunden davon wissen?
+
+Ben: Normalerweise nicht, das ist Teil der Wartung. Nur Studio Licht, weil die gerade keinen Wartungsvertrag haben. Da würde ich es trotzdem machen, Sicherheit geht vor, aber die Stunden müssten wir dann abrechnen oder eben nicht.
+
+Clara: Mach es, und rechne es nicht ab. Das ist ein gutes Argument für Annas Wartungsvertrag.
+
+Anna: Das schreibe ich gleich mit ins Angebot, als Beispiel, was ein Wartungsvertrag abdeckt.
+
+David: Gibt es bei uns eigentlich irgendeine Übersicht, welche Plugins auf welcher Kundenseite laufen? Bei so einer Meldung muss man ja erst mal suchen.
+
+Ben: Es gibt eine Tabelle, aber die ist nicht aktuell. Das ist eine gute Frage, aber auch wieder Arbeit. Lass uns das in der Runde mit den Stunden besprechen, da geht es ja auch um Ordnung in unseren Abläufen.
+
+Clara: Einverstanden, nächste Runde.
+
+Clara: Dann zur Messe. David?
+
+David: Die Messe ist Ende Januar in Hamburg, wie jedes Jahr. Ich möchte wieder einen Stand, diesmal etwas größer, mit einer kleinen Ecke für Gespräche. Letztes Jahr standen wir zu fünft auf neun Quadratmetern, das war zu eng. Die Standbuchung muss bis Ende des Monats raus, sonst sind die guten Plätze am Eingang weg. Die Buchung mache ich.
+
+Clara: Was kostet der größere Stand?
+
+David: Etwa ein Drittel mehr als letztes Jahr. Die genaue Zahl schicke ich dir.
+
+Clara: Das hängt am Budget, dazu komme ich gleich. Buch ihn trotzdem schon mal unter Vorbehalt, wenn das geht.
+
+David: Das geht, die Stornierung ist bis Mitte Dezember kostenlos.
+
+Anna: Für die Messe bräuchten wir auch eine aktuelle Referenzliste. Die alte ist von vor zwei Jahren, da fehlen Krume, Studio Licht und die anderen neuen.
+
+Clara: Stellst du die zusammen?
+
+Anna: Ja. Bis zur Messe ist die fertig, wahrscheinlich früher.
+
+David: Und einen Flyer. Ich würde das Layout machen, aber die Texte sollte jemand aus dem Vertrieb schreiben, der weiß, was die Kunden hören wollen.
+
+Anna: Die Texte übernehme ich, aber erst nach dem Krume-Angebot, vorher habe ich keinen Kopf dafür.
+
+David: Dann mache ich den Flyer-Entwurf mit Platzhaltern, und du füllst die Texte ein, wenn du Luft hast.
+
+Clara: Was ist mit der Bewirtung am Stand? Letztes Jahr hatten wir gar nichts, und alle anderen hatten wenigstens Kaffee. Das war ein bisschen peinlich.
+
+David: Wer kümmert sich darum?
+
+Clara: Gute Frage. Das klären wir, wenn ich das Budget kenne. Ich will nicht etwas zusagen, was wir dann wieder streichen.
+
+Emil: Wäre es nicht auch eine Idee, einen kleinen Chatbot auf der Messe zu zeigen? So etwas mit KI, das die Leute ausprobieren können?
+
+Clara: Darüber können wir mal nachdenken. Für diese Messe ist es mir zu knapp. Behalten wir es im Hinterkopf.
+
+Ben: Kurz zurück zum Serverumzug, mir ist gerade etwas eingefallen. Der neue Hoster hat mir gestern geschrieben, dass sie die zusätzliche Festplatte für die Backups erst Mitte November liefern. Den Backup-Test schaffe ich dann nicht bis zum 20., realistisch ist der 27. November. Lieber eine Woche später als ein Test, der nicht aussagekräftig ist.
+
+Clara: Verstanden, dann also der 27. Hängt da noch etwas dran?
+
+Ben: Nur der Umzugstermin, der verschiebt sich entsprechend. Und damit auch deine Mail an die drei Kunden.
+
+Clara: Kein Problem. Dann zum Budget, weil davon einiges abhängt. Ich habe für das nächste Quartal noch keine Zahlen von der Geschäftsführung. Ohne die können wir weder die Messe fest planen noch über eine neue Stelle reden. Ich kläre das Budget mit der Geschäftsführung bis zum 15. November.
+
+David: Ist die neue Stelle denn im Gespräch?
+
+Clara: Im Gespräch ja, entschieden ist nichts. Es gibt Überlegungen für eine zweite Person in der Technik, weil Ben eigentlich zu viel auf dem Tisch hat. Aber das ist noch völlig offen, und ich will da keine Erwartungen wecken. Ich sage euch Bescheid, wenn es etwas Konkretes gibt.
+
+Ben: Wo du gerade sagst, ich habe zu viel auf dem Tisch: Ehrlich gesagt bekomme ich die Schätzung für den Grün-Shop zusätzlich zu Krume und dem Umzug nicht ordentlich hin, jedenfalls nicht zeitnah.
+
+Clara: Dann machen wir es so, wie Emil vorhin angeboten hat. Emil, übernimmst du die Schätzung für den Webshop von Grün? Du hast dich ja gerade mit Shop-Systemen beschäftigt.
+
+Emil: Gern. Bis wann?
+
+Clara: Bis Dienstag wäre gut, dann hat Anna sie vor dem Erstgespräch.
+
+Emil: Bis Dienstag schaffe ich das.
+
+Ben: Ich lese die Schätzung gegen, bevor sie rausgeht. Emil, schick sie mir am Montag, dann habe ich einen Tag Zeit dafür.
+
+Emil: Mache ich.
+
+Clara: Gut, dann ist die Schätzung bei Emil, und Ben liest gegen.
+
+Clara: Bevor wir zum Personal kommen, noch ein Punkt, den David angemeldet hatte, zu unserer eigenen Seite.
+
+David: Ja. Unser Blog liegt seit dem Frühjahr brach. Der letzte Artikel ist von April, und das sieht nach außen so aus, als wäre bei uns nichts los. Dabei hatten wir gerade ein richtig gutes Quartal. Ich würde gern wieder regelmäßiger schreiben, nicht jede Woche, aber einmal im Monat.
+
+Anna: Finde ich gut. Kunden fragen mich durchaus, ob wir Beispiele für unsere Arbeit haben, und ein Blogartikel ist da besser als nur ein Link zur fertigen Seite.
+
+David: Genau das ist die Idee. Ich würde mit einem Artikel über das Projekt Krume anfangen, also wie wir die Seite neu aufgebaut haben, was die Herausforderungen waren, und was es Frau Krume gebracht hat. Den Blogartikel über Krume schreibe ich bis Mitte Dezember. Das ist übrigens etwas anderes als der Social-Media-Post zur Vorbestellung, der Post ist kurz und kommt erst, wenn die Vorbestellung live ist.
+
+Clara: Frag Frau Krume vorher, ob sie einverstanden ist, dass wir über das Projekt schreiben.
+
+David: Mache ich, wenn ich ihr den Post-Text schicke, frage ich das gleich mit.
+
+Ben: Wenn du Screenshots von der Seite brauchst, sag Bescheid, ich habe noch welche aus der Entwicklung, mit den alten und neuen Versionen nebeneinander.
+
+David: Super, die nehme ich gern.
+
+Emil: Könnte man so einen Artikel nicht auch für den Grün-Shop schreiben, wenn der fertig ist?
+
+David: Auf jeden Fall, aber das ist noch weit weg. Erst mal Krume.
+
+Clara: Dann sind wir uns einig. Ich finde es gut, dass das wieder in Gang kommt. Und David, wenn du merkst, dass es mit der Messe zu viel wird, sag es rechtzeitig, dann schieben wir den Blog lieber, als dass beides halb wird.
+
+David: Verstanden.
+
+Clara: Nächstes Thema: Personal und Urlaub. Das ist kurz. Wir müssen die Weihnachtszeit planen. Ich bitte alle, ihren Urlaub für Dezember und Januar bis Freitag in den Teamkalender einzutragen. Dann sehen wir, ob wir in jeder Woche genug Leute haben, gerade wegen Krume und der Messe.
+
+Anna: Auch den Januar schon komplett?
+
+Clara: Ja, so weit ihr es wisst. Lieber vorläufig eintragen als gar nicht.
+
+David: Ich weiß meinen noch nicht genau, trage aber einen Platzhalter ein.
+
+Clara: Reicht völlig. Dann zum Thema Barrierefreiheit, das hatte ich mir noch notiert. Ab dem nächsten Jahr gelten für viele Websites strengere Regeln zur Barrierefreiheit. Unsere eigene Seite sollten wir daraufhin mal prüfen lassen. Ich weiß aber ehrlich gesagt nicht, wer von uns das machen soll oder ob wir das extern vergeben.
+
+Ben: Technisch kann ich vieles prüfen, aber nicht alles. Und Zeit habe ich, wie gesagt, gerade keine.
+
+David: Für mich ist das zu technisch.
+
+Clara: Dann hängt das erst mal in der Luft. Ich nehme es mit in die Budgetrunde, vielleicht vergeben wir es. Nächster Punkt: Sonstiges. David, die Weihnachtsfeier.
+
+David: Ja. Wir haben noch keine Weihnachtsfeier geplant, und wenn wir nicht bald etwas buchen, ist alles voll. Letztes Jahr hatten wir das Restaurant am Hafen, das war schön. Die Frage ist nur, wer sich darum kümmert. Ich habe mit der Messe genug zu tun.
+
+Anna: Ich auch, mit Krume und Grün.
+
+Clara: Wer kümmert sich darum?
+
+Emil: Ich würde das gern übernehmen, wenn das in Ordnung ist. Bei der Weihnachtsfeier lernt man die Leute ja am besten kennen.
+
+Clara: Wunderbar, danke Emil. Dann organisierst du die Weihnachtsfeier. Sprich dich beim Termin mit dem Teamkalender ab, damit möglichst alle da sind.
+
+Emil: Klar, ich schaue, wenn alle ihren Urlaub eingetragen haben.
+
+Clara: Bevor wir zur Zusammenfassung kommen, hat noch jemand etwas, das nicht auf der Tagesordnung stand?
+
+David: Eine Idee noch, ganz kurz. Wir könnten unsere Kunden einmal im Jahr befragen, wie zufrieden sie sind. Eine kleine Umfrage, fünf Fragen, online. Das gibt uns Rückmeldung und wäre auch gutes Material für den Blog.
+
+Anna: Grundsätzlich ja, aber nicht jetzt. Die Kunden bekommen gerade zum Jahresende von allen Seiten Umfragen, da geht unsere unter.
+
+Clara: Sehe ich auch so. Eine Kundenumfrage machen wir in diesem Quartal nicht. Wenn, dann im Frühjahr, und darüber reden wir, wenn es so weit ist.
+
+David: Einverstanden, war nur eine Idee.
+
+Emil: Darf ich noch etwas fragen? Wo finde ich eigentlich die Zugänge für das Ticketsystem, wenn ich die alten Tickets durchgehe? Ich habe nur Leserechte.
+
+Ben: Ich gebe dir Schreibrechte, das dauert zwei Minuten. Mache ich gleich nach der Runde.
+
+Emil: Danke.
+
+Anna: Und weil wir gerade bei Kleinigkeiten sind: Herrn Grün habe ich unsere Referenzen schon geschickt, gestern Abend. Das ist erledigt, falls sich jemand fragt.
+
+Clara: Sehr gut. Dann noch eine letzte Sache von mir: Wir bekommen ab Januar eine neue Kaffeemaschine für die Küche, die alte ist endgültig kaputt. Die Bestellung ist schon raus, da muss niemand etwas tun.
+
+David: Endlich.
+
+Ben: Noch eine Kleinigkeit zu Krume, die vorhin untergegangen ist. Anna, den Zugang zur Kasse brauche ich wirklich vor Dienstag, sonst wird die Schätzung ungenau, und dann ist das Angebot am Freitag auch nur grob.
+
+Anna: Verstanden. Ich rufe sie morgen früh an, wie gesagt, dann hast du es bis Mittag.
+
+Clara: Gut. Dann fasse ich zusammen, damit nichts verloren geht. Anna schickt das Angebot für Krume bis nächsten Freitag raus und fragt morgen den Zugang zur Kasse an. Außerdem macht sie das Erstgespräch mit Grün fest, stellt die Referenzliste zusammen und schreibt später die Flyer-Texte. Ben prüft die Schnittstelle der Kasse, gibt Anna die Schätzung bis Dienstag, richtet die Staging-Umgebung bis Mittwoch ein und macht den Backup-Test bis zum 20. November, danach schlägt er den Umzugstermin vor. Emil macht die Schätzung für Grün bis Dienstag, Ben liest gegen, und Emil organisiert die Weihnachtsfeier. David bucht den Messestand bis Ende des Monats und macht den Flyer-Entwurf. Ich kläre das Budget bis zum 15. November, schreibe die Mail an die drei Kunden, sobald der Umzugstermin steht, und lasse den Vertrag für Grün prüfen. Und alle tragen bis Freitag ihren Urlaub ein.
+
+Ben: Kleine Korrektur: Der Backup-Test ist jetzt der 27. November, nicht der 20., wegen der Festplatte.
+
+Clara: Stimmt, du hast es gesagt. Also der 27. Und was noch ohne Namen ist: die Datenschutzerklärung, die Bewirtung am Messestand und die Barrierefreiheit.
+
+David: Das sind ja drei offene Punkte.
+
+Clara: Dafür haben wir die Liste. Und die Barrierefreiheit nehme ich wie gesagt mit in die Budgetrunde, aber zuständig ist dafür noch niemand. Danke euch allen, das war eine gute Runde. Bis nächste Woche.

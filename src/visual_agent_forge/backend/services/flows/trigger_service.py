@@ -10,6 +10,10 @@ A fire claims its slot in the project DB first (trigger_store.claim): only
 one process starts a run per slot, even with a second VAF server or a
 `vaf` process on the same project. A run of the same trigger that is still
 going (running, paused, waiting for a review) makes the next fire a skip.
+For the triggers of a queue (folder, mail, watch, after, knowledge) a run
+waiting for a review does not count: the next item runs up to its own
+review instead of the model idling (unless the trigger has a fixed
+session).
 
 Missed slots (VAF was not running, the computer slept): with `catch_up:
 last` the latest one fires when VAF runs again, with `none` it is recorded
@@ -91,6 +95,8 @@ LATE = timedelta(minutes=2)
 # computer that slept or a changed clock does not shift the schedule
 MAX_SLEEP_SECONDS = 60
 BUSY = (FlowRunStatus.RUNNING, FlowRunStatus.PAUSED, FlowRunStatus.AWAITING_INPUT)
+# Triggers that fire for a point in time, not for an item of a queue
+SLOT_KINDS = ("schedule", "every")
 # How often a folder trigger looks into its folder
 FOLDER_POLL_SECONDS = 5
 # How often an 'after' trigger looks for ended runs, and how long a chain may get
@@ -946,6 +952,12 @@ class TriggerService:
             return None
         run = await asyncio.to_thread(repo.load_run, project.db_path, execution_id)
         if run is None or run.status not in BUSY:
+            return None
+        if run.status is FlowRunStatus.AWAITING_INPUT and trigger.kind not in SLOT_KINDS and not trigger.session:
+            # A queue of files, mails, events: while a person reviews one, the
+            # model would idle; the next one runs up to its own review. A slot
+            # (schedule, every) still skips: a second daily report is not new
+            # work. A shared session keeps the order: one run at a time.
             return None
         status = "waiting for a review" if run.status is FlowRunStatus.AWAITING_INPUT else run.status.value
         return f"The previous run ({execution_id[:8]}) is still {status}."

@@ -217,6 +217,10 @@ def check_flow_draft(
                     "them as a trial (reading tools and its Python scripts; agents, sending and reviews as "
                     "samples), and what fails there counts as an error"
     )] = None,
+    current_flow: Annotated[str | None, Field(
+        description="The flow file the answer changes, if it changes one: an answer that only changes a task "
+                    "or an agent of it is checked with this flow as it is"
+    )] = None,
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
     from visual_agent_forge.backend.services.flows.flow_check_service import (
@@ -237,6 +241,10 @@ def check_flow_draft(
         flow_text, repaired = repair_draft(flow_text)
     parts = draft_parts(flow_text)
     flow, task_files = parts.flow, parts.tasks
+    if not parts.found_flow and (current_flow or "").strip() and (parts.tasks or parts.agents):
+        # "Change only this task" answered with the task alone: the flow stays
+        # as it is (qwen3.8 did right, and the check asked it for a flow file)
+        flow = (current_flow or "").strip() + "\n"
     if task_text.strip():
         task_files = draft_parts(task_text).tasks or [task_text.strip()]
     tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}
@@ -340,9 +348,20 @@ def flow_building_blocks(
         try:
             agent = agent_loader.load_from_file(agent_loader.agent_file(_project, agent_id)[1])
             tools = f"{len(agent.tools)} tool(s)" if agent.tools else "no tools: text in, text out"
+            # Which model: the builder gives the judging step the largest one
+            # and the rest small ones (skill flow_authoring, a model per step)
+            tools = f"model {agent.model}; {tools}" if agent.model else tools
             # How much one call may hold: the builder sizes a step's data by it
             num_ctx = agent.options.num_ctx if agent.options else None
             tools += f"; context {num_ctx:,} tokens" if num_ctx else "; context: Ollama's default"
+            # The skill wants thinking on for the agent that judges a whole
+            # text: without this the builder took data_extractor (think:
+            # false) for a meeting transcript, unseen
+            think = getattr(agent.options, "think", None) if agent.options else None
+            if think is False:
+                tools += "; thinking off"
+            elif think not in (None, True):
+                tools += f"; thinking {think}"
         except Exception:
             tools = "file does not load"
         lines.append(f"- {agent_id} ({tools})")

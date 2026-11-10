@@ -1,12 +1,12 @@
 # Tool reference
 
-**All 53 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 54 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
-- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
+- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`read_file`](#read_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
@@ -18,7 +18,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 
 DEFAULT tool for checking emails. Lists or searches emails in INBOX (or another folder), newest first: ID, date, sender, subject, attachment hint. With include_body=true it also returns the text of each email (shortened). Reading does not mark emails as seen.
 
-**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}; body only with include_body · **Read-only:** usable in watch triggers
+**Settings:** `IMAP_PASSWORD`, `IMAP_PORT`, `IMAP_SERVER`, `IMAP_USER`, `IMAP_USE_SSL` · **Data in flows:** {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}; body only with include_body · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -113,7 +113,7 @@ Sends an email to one or more recipients, as plain text or HTML, optionally with
 
 Reads a table file (CSV, TSV, XLSX, XLS, ODS) from the work or knowledge folder. Without 'rows'/'columns': overview (size, columns, sheets) and the first rows. With 'rows' (e.g. '0-20') and/or 'columns': those cells (max. 100 rows per call).
 
-**Data in flows:** {rows: [{'_row': n, column: value, ...}], total_rows, file, note}; all rows or those of 'rows', at most 100 (more is an error: read in ranges), empty cells "" · **Read-only:** usable in watch triggers
+**Data in flows:** {rows: [{'_row': n, column: value, ...}], total_rows, file, note}; all rows or those of 'rows', at most 100 (more is an error: read in ranges), empty cells "" · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -190,7 +190,7 @@ Changes one cell of a table file (row number from analyze_tabular_file, column n
 
 Returns the rows of a table file whose column matches a value: 'exact' (ignoring case), 'contains' or 'fuzzy' (similar spelling).
 
-**Data in flows:** {rows: [{'_row': n, column: value, ...}], matches}; at most 100 matches (more is an error: narrow the search) · **Read-only:** usable in watch triggers
+**Data in flows:** {rows: [{'_row': n, column: value, ...}], matches}; at most 100 matches (more is an error: narrow the search) · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -234,12 +234,23 @@ Downloads a file (CSV, Excel, PDF, JSON, image, ...) from an http(s) URL into th
 
 Reads a PDF file from the session's work folder or the knowledge folder. Without 'pages' it returns an overview (page count, title, author) and the first pages; with 'pages' it returns those pages (max. 10 per call). Pages come as Markdown: headings as #, tables as Markdown tables.
 
-**Data in flows:** text: the PDF's text, page by page · **Read-only:** usable in watch triggers
+**Data in flows:** text: the PDF's text, page by page · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name (e.g. 'offer.pdf') or path relative to the work or knowledge folder. |
 | `pages` | list of integer or integer or text |  |  | Pages to read, e.g. [8, 9] or '8-10'. |
+
+### `read_file`
+
+Reads a document from the work or knowledge folder as text: Markdown and text as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns at most 16,000 characters per call (call again with 'start' for the rest). Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub.
+
+**Data in flows:** text: the whole file as Markdown (from 'start' on, without it all of it) · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `file_path` | text | yes |  | File name (e.g. 'meeting.docx') or path relative to the work or knowledge folder |
+| `start` | integer |  | `0` | Character to start at, for the rest of a long file (the last call says where) |
 
 ### `render_typst`
 
@@ -333,7 +344,7 @@ Lists the sub-folders and files of a folder of the project ('.' for the project'
 
 Extracts the text from an image file (.png, .jpg, .jpeg, .bmp, .webp) in the session's work folder or the knowledge folder, e.g. screenshots, scanned documents or receipts. Returns only the recognised text, not a description of the picture.
 
-**Data in flows:** text: the text found in the image · **Read-only:** usable in watch triggers
+**Data in flows:** text: the text found in the image · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -355,7 +366,7 @@ Lists the folders of the project's knowledge base. Use it before searching to pa
 
 Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, language, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Keywords are only found in the language they are written in: when the knowledge base has documents in several languages (the result says which), put the question in each of them into 'alternatives', e.g. query 'EVA duration', alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words.
 
-**Data in flows:** {hits: [{chunk_id, file, language, section, score, text}]}, text is the whole chunk · **Read-only:** usable in watch triggers
+**Data in flows:** {hits: [{chunk_id, file, language, section, score, text}]}, text is the whole chunk · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -368,7 +379,7 @@ Searches the project's knowledge base (hybrid: meaning + keywords). Returns matc
 
 Reads the text around a search hit: the chunk (chunk_id from knowledge_search) with 'before' and 'after' chunks of the same document; 0 and 0 for the chunk alone. To read a whole section or a file part by part: knowledge_file_outline, then knowledge_fetch_chunks.
 
-**Data in flows:** text: the chunks around the hit; pass it on as {{ steps.<id> }} · **Read-only:** usable in watch triggers
+**Data in flows:** text: the chunks around the hit; pass it on as {{ steps.<id> }} · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -380,7 +391,7 @@ Reads the text around a search hit: the chunk (chunk_id from knowledge_search) w
 
 Returns the outline of an indexed knowledge file as JSON: total chunks, its sections (header, first_chunk, last_chunk, chunk_count) and 'windows': reading portions of at most max_chunks chunks (default 50), each to read with one knowledge_fetch_chunks call.
 
-**Data in flows:** {file_path, total_chunks, sections: [{header, first_chunk, last_chunk, chunk_count}], windows: [{title, headers, first_chunk, last_chunk, chunk_count}]}; small sections share a window, one larger than max_chunks comes in parts · **Read-only:** usable in watch triggers
+**Data in flows:** {file_path, total_chunks, sections: [{header, first_chunk, last_chunk, chunk_count}], windows: [{title, headers, first_chunk, last_chunk, chunk_count}]}; small sections share a window, one larger than max_chunks comes in parts · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -391,7 +402,7 @@ Returns the outline of an indexed knowledge file as JSON: total chunks, its sect
 
 Reads a section or a reading window of a knowledge file: from first_chunk to last_chunk as knowledge_file_outline gives them, up to 50 chunks, in order, with their headings. For the text around a search hit use knowledge_fetch_context_window.
 
-**Data in flows:** text: the chunks in order, each section under its heading; pass it on as {{ steps.<id> }} · **Read-only:** usable in watch triggers
+**Data in flows:** text: the chunks in order, each section under its heading; pass it on as {{ steps.<id> }} · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -415,7 +426,7 @@ Takes a source into the project's knowledge base, so later searches find it: a w
 
 Searches the public internet (DuckDuckGo) for current or external information: news, facts, companies, documentation. Returns links with title and snippet; read a page with scrape_website. For the project's own documents use knowledge_search.
 
-**Data in flows:** {results: [{title, url, snippet}]} · **Read-only:** usable in watch triggers
+**Data in flows:** {results: [{title, url, snippet}]} · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -426,7 +437,7 @@ Searches the public internet (DuckDuckGo) for current or external information: n
 
 Reads the main text of a web page (http/https) as Markdown, without menus and ads. Use it after websearch to read a result in full.
 
-**Settings:** `ALLOW_PRIVATE_HOSTS` · **Data in flows:** text: the page's main text (cut at max_chars, with a note) · **Read-only:** usable in watch triggers
+**Settings:** `ALLOW_PRIVATE_HOSTS` · **Data in flows:** text: the page's main text (cut at max_chars, with a note) · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -437,7 +448,7 @@ Reads the main text of a web page (http/https) as Markdown, without menus and ad
 
 Finds public LinkedIn profiles by role, company or industry and location (X-ray search via DuckDuckGo, no login), e.g. for lead generation or finding the right contact person.
 
-**Data in flows:** text: the profiles found, one per line
+**Data in flows:** text: the profiles found, one per line · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -450,7 +461,7 @@ Finds public LinkedIn profiles by role, company or industry and location (X-ray 
 
 Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns the response (JSON pretty-printed). An API key from the project configuration can be attached by naming its variable; it is only sent to the hosts configured for it. Requests other than GET are approved by a person first.
 
-**Approval:** every method except GET · **Settings:** `<NAME> + <NAME>_HOSTS (API keys)`, `ALLOW_PRIVATE_HOSTS` · **Data in flows:** the response body: JSON is read as data (fields as the API gives them), other bodies as text · **Read-only:** usable in watch triggers
+**Approval:** every method except GET · **Settings:** `<NAME> + <NAME>_HOSTS (API keys)`, `ALLOW_PRIVATE_HOSTS` · **Data in flows:** the response body: JSON is read as data (fields as the API gives them), other bodies as text · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -470,7 +481,7 @@ Sends an HTTP request (GET, POST, PUT, PATCH, DELETE) to a REST API and returns 
 
 Finds the coordinates (latitude/longitude) and address of a place name, address, landmark or POI via OpenStreetMap. Use it before route_planner.
 
-**Data in flows:** {places: [{name, lat, lon, coords, type}]}, coords as 'lat,lon' for route_planner · **Read-only:** usable in watch triggers
+**Data in flows:** {places: [{name, lat, lon, coords, type}]}, coords as 'lat,lon' for route_planner · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -482,7 +493,7 @@ Finds the coordinates (latitude/longitude) and address of a place name, address,
 
 Calculates distance, travel time and route segments between two coordinates ('lat,lon', e.g. '53.5511,9.9937') by car (default), bike or on foot. Use geocode_search first to turn place names into coordinates.
 
-**Data in flows:** {distance_km, duration_min, duration ('1 h 5 min'), mode} · **Read-only:** usable in watch triggers
+**Data in flows:** {distance_km, duration_min, duration ('1 h 5 min'), mode} · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -540,7 +551,7 @@ Reads one file of a skill (template, reference, schema, example) as listed by lo
 
 Remembers a fact under a short key, for all later conversations too (the user's name, preferences, lasting decisions); overwrites the old value. Shared facts are visible to all agents, private ones only to you. Never store passwords or other secrets.
 
-**Data in flows:** text: a confirmation
+**Approval:** when outside content is in the conversation (a file, page, mail ... read) · **Data in flows:** text: a confirmation
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -580,7 +591,7 @@ Forgets a remembered fact, e.g. when the user asks you to forget something.
 
 Searches the earlier turns of this conversation, also those no longer in your context: by words ('query'), turn numbers ('first_turn', 'last_turn') or date ('since', 'until': 'today', 'yesterday', '2026-09-24'). Without a query it lists the turns of that range, the newest last; without anything the last 'limit' turns. Each turn comes compressed: the request, the tools used, the answer, shortened. Read one in full with session_history_read.
 
-**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run. · **Data in flows:** text: the matching turns, one line each
+**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run. · **Data in flows:** text: the matching turns, one line each · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -595,7 +606,7 @@ Searches the earlier turns of this conversation, also those no longer in your co
 
 Reads an earlier turn of this conversation in full: the request, every tool call with its result and the whole answer. 'before'/'after' add the neighbouring turns.
 
-**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run. · **Data in flows:** text: the turns, with their messages
+**Flows:** A flow has its earlier results as `steps.<id>`; the history adds the turns before the run. · **Data in flows:** text: the turns, with their messages · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -607,7 +618,7 @@ Reads an earlier turn of this conversation in full: the request, every tool call
 
 Runs a specialised agent on one self-contained task and returns its answer; only agents one of your skills names (load that skill first: it says when and how). The sub-agent does not see your conversation: put everything it needs into the prompt, and pass images as file names.
 
-**Flows:** not in a tool step. Use an agent step: it runs the agent with its own task and shows it in the run.
+**Flows:** not in a tool step. Use an agent step: it runs the agent with its own task and shows it in the run. · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -656,6 +667,7 @@ Checks a flow file you drafted, as the Flows editor would, before you give it to
 | `task_text` | text |  | `` | The complete new task file your answer brings along (frontmatter and prompt), if any |
 | `new_tasks` | text |  | `` | Ids of further new tasks your answer brings, comma-separated; they count as existing |
 | `example_inputs` | text or object |  |  | Values for the flow's inputs as 'name: value' lines: a flow without errors then runs on them as a trial (reading tools and its Python scripts; agents, sending and reviews as samples), and what fails there counts as an error |
+| `current_flow` | text |  |  | The flow file the answer changes, if it changes one: an answer that only changes a task or an agent of it is checked with this flow as it is |
 
 ### `flow_building_blocks`
 

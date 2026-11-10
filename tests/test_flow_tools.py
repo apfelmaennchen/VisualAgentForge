@@ -200,3 +200,22 @@ def test_next_turn_gets_the_note_as_system_information(project, monkeypatch):
     assert user.content == "How are you?"  # the saved prompt stays the user's
     assert {"type": "notice", "status": "info", "content": "Flow 'Greeting' (execution_id run-1) completed."} in steps
     assert turn("And now?") == "And now?"  # delivered once
+
+
+def test_notes_are_written_from_any_event_loop(project):
+    """The manager outlives event loops (tests, the CLI): two notes written
+    at once in one loop, then in another, all arrive, the newest kept. An
+    asyncio.Lock bound to the first loop failed in the second, now and
+    then (lost the note; seen on Windows CI)."""
+    from visual_agent_forge.backend.services.flows.flow_run_manager import FlowRunManager
+
+    manager = FlowRunManager()
+
+    async def two_at_once(run_id):
+        run = SimpleNamespace(execution_id=run_id, notify_session_id="chat")
+        await asyncio.gather(manager._notify_session(project, run, 1, f"{run_id} waits"),
+                             manager._notify_session(project, run, 2, f"{run_id} completed"))
+
+    for run_id in ("run-a", "run-b"):
+        asyncio.run(two_at_once(run_id))
+        assert notes(project) == [f"{run_id} completed"]

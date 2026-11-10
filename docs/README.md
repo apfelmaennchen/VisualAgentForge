@@ -34,6 +34,152 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-08
+- Agent inspector: a *System prompt* chip shows the system prompt as a run sends it (in the chat
+  or as a task / flow step), built by the same code, with a list of what VAF
+  adds to the agent file and why. `RECORD_SYSTEM_PROMPTS=true` in a
+  project's `.env` keeps each turn's system prompt; run records show it
+  once per distinct prompt (off by default: it can be long).
+- Outside content is framed as data: results of tools that bring text from
+  outside (files, web, mail, search, knowledge, a sub-agent's answer) reach
+  the model as `<external_data> … </external_data>`, with a rule in the
+  agent's system prompt; the tool reference and picker mark these tools.
+  A task's inputs too, whatever fills them in a flow (form, trigger,
+  script, earlier step): a placeholder on a line of its own reaches the
+  model as `<external_data input="…">`; one inside a sentence (a name, a
+  language) stays as it is.
+- `memory_store_fact` asks for approval once outside content is in the
+  conversation, so a planted instruction cannot become a lasting fact
+  unseen; the approval card says why it asks. Following the heise article
+  on secure agent architecture ([tools](concepts/tools.md#outside-content-and-lasting-facts)).
+
+### 2026-11-07
+- Builder journey: the meeting date in three change requests (ask when
+  missing, a silent mistake in the builder's script, always confirm).
+- Unsaved flow edits survive leaving the view and reloads (restored in the
+  editor), and starting a run with them asks: *Save and run*, *Run the saved
+  file* or *Cancel*. A build taken over and not saved ran the old flow.
+- Inspectors: the file editor fills the panel down to its bottom (it was
+  too short in the task inspector and ran out of the frame in others).
+- The agent's token estimate counts preloaded skills whole (`preload_skills:
+  true`; `vaf_builder` was off by 7,700 tokens); after *Measure* the chip
+  shows the measured count.
+- The Arbeitszeugnis test set (`zeugnis_testsatz.csv`) is a work file too: in
+  the workbench, the flow's input a file field.
+- The serial letters' example contact list is a work file: in the workbench
+  (`.forge/workbench/examples/contacts.csv`), not in `knowledge/`; the flow's
+  input is a file field. A pack's `workbench/...` files land there.
+- Agent and task inspectors: the flows using the file and the agent's token
+  cost are chips in the header ("3 flows", "≈ 1,288 tok · 4 %"); a click
+  shows the details and *Measure*; the editor gets the room.
+- *Build a flow* leads the flow list (where new flows come from).
+- Builder journey: a foreword on what the page is (observations from real
+  runs, not statistics) and why the check is the builder's real value.
+- Builder journey and model benchmarks: the meeting flow built in one go
+  with deadlines; `gemma4:12b` extracting found 7/7, 7/10 and 26/29 with
+  nothing wrong.
+- Flow inspector: fields only for choices (the result step as a list of the
+  top-level steps, the session history); name and description are typed
+  in the file, which now gets the room.
+- The flow check: an input with `default: ""` must say `required: false`
+  (the start form refused it empty).
+- The inspector's text editor wraps long lines; the block editor's library
+  shows "Tools" once above the tool areas, then only their names.
+- Deleting a flow offers to delete its tasks (ticked) and agents (not
+  ticked: they also work in the chat) that no other flow uses; the agent
+  and task inspectors say which flows use them.
+- Narrower sidebar (as wide as *Knowledge* needs, 220 px): the room goes to
+  the inspector, for editing agents, tasks and texts.
+- Form fields of `type: file` (start form and review steps): upload a file
+  or pick one from the workbench; the run gets it in its work folder (the
+  start form's uploads go to `.forge/workbench/uploads/`).
+- Skill `flow_authoring`: the Knowledge reading recipe (outline, windows,
+  merging) only for a document that does not fit; one that fits is read
+  whole wherever it lies.
+- *Build a flow*: the check names a task or agent file the draft brings but
+  no step uses (Take over all would save it); an example input given as just
+  a value goes to the flow's first input.
+- *Build a flow*: the outline under the result shows each agent step's
+  model and "thinking off"; two new design questions (thinking and the large
+  model only where it judges; fixed formats by scripts).
+- *Build a flow*: an example input given as just a value now reaches a flow's
+  only input also when the builder gave that input a default (the trial
+  did not start).
+- Triggers of a queue (folder, mail, watch, after, knowledge): a run waiting
+  for its review no longer holds up the next item, so the model does not
+  idle while you read; schedules still skip.
+- Folder triggers may watch `.forge/inbox/...` (git ignores `.forge`):
+  scans and transcripts stay out of the project's history; the examples
+  use it.
+- Model benchmarks: two meetings of another kind (`strategie_meeting.txt`, `crm_meeting.txt`,
+  written by Gemini) with their tasks; the builder's meeting flow found 7 of 7
+  and 9 of 10.
+- *Build a flow*: the building blocks give each agent's model; the skill
+  `flow_authoring` asks for a model per step (the judging step large with
+  thinking, the rest small without, loops `concurrency: 2`), a merging step
+  only for several parts, and a script to read back a fixed format.
+- Model benchmarks: `OLLAMA_NUM_PARALLEL=2` works on Vulkan (factor 1.8 for
+  short calls in a loop with `concurrency: 2`); embeddings models get one
+  slot regardless.
+- Model benchmarks and builder journey: the meeting flow in one part with a
+  model per step (31b or 26b extracting with thinking, e4b for the rest,
+  mails in parallel): as fast and as good as the best chat.
+- The builder panel remembers its last run per flow across reloads (per
+  project and browser): a long build's result still goes into its flow.
+- *Build a flow* beside a new, empty flow: the builder gets the flow's name
+  (new input *Name of the new flow*) and the flow taken over keeps it, so
+  no second flow of the builder's naming.
+- *Build a flow*: the building blocks mark an agent with `think: false`
+  "thinking off"; the skill has the builder copy it with thinking on for
+  a step that judges a whole text.
+
+### 2026-11-06
+- Builder journey: the checked second pass, the cut-off builder, and the
+  meeting in one chat with thinking (no edge for parts while a text fits).
+- Skill `flow_authoring`: a text that fits the context goes whole to one
+  agent with thinking on; parts only for what does not fit (a meeting in
+  parts lost corrections and left duplicates).
+- Model benchmarks: the long meeting with a second pass (worse) and in one
+  chat with thinking (e2b, 12b, 31b: 28 of 29); one part with thinking
+  while the transcript fits.
+- *Build a flow* with a flow to change: the corrections get that flow
+  too and keep what the request does not change (one rebuilt the review's
+  buttons and renamed steps from a cut-off draft); `vaf_builder` has
+  `num_ctx: 65536` (a changed flow plus thinking filled 32k); an answer
+  that ends inside its code block is reported as cut off, not as "no
+  flow file".
+- Block editor: the action library's groups fold (the steps open, the
+  tool areas closed until opened; a search opens what it finds).
+- Two weekly meetings follow the long one (`bench_data/serie_2.txt`,
+  `serie_3.txt`): tasks done, moved, dropped, taken on; the state after
+  each is on the model benchmarks page, for a flow that keeps a task list
+  over weeks.
+- Flows: leaving the editor with unsaved changes offers *Save* (before:
+  only *Discard* or *Keep editing*), and *Take over all* says that a run
+  starts the saved file. A flow taken over from the builder and run
+  without saving ran the old file.
+- [The builder journey](plans/builder_journey.md) has a second story: which
+  models build flows (measured), the minutes challenge, a change request
+  the check got in the way of, and a flow against a chat; next, two passes.
+- A long made-up meeting for the minutes flow (five people, about 3,900
+  words, 29 tasks; `bench_data/besprechung_lang.txt`) with more traps: a
+  task handed over, a date corrected and said wrong again, an open task
+  someone takes on, tasks the summary leaves out.
+- Build a flow: a change request that touches only a task or an agent
+  ("Im Task extract_meeting_tasks: …") may be answered with just that
+  file. The check used to ask for a flow file and took the flow being
+  changed for another flow using the task (a copy `_v2` demanded); it now
+  checks the answer with the flow as it is.
+- New tool `read_file`: any document the knowledge base reads (text,
+  Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books) as Markdown,
+  without indexing it, from the work or knowledge folder. A flow gets the
+  whole text, a chat 16,000 characters per call. The knowledge base and
+  the tool share one conversion.
+- `vaf bench-build --task minutes`: a harder request, tasks from a
+  made-up meeting transcript (parts, merging, a review that edits the
+  list, one draft per person, tasks nobody took on); what a right flow
+  does is on the [model benchmarks page](reference/model_benchmarks.md#the-minutes-challenge).
+
 ### 2026-11-05
 - Rufus is now **Trico**: Amazon's shopping assistant is called Rufus. The
   built-in agent `trico` (his own session `trico`) brings three together,

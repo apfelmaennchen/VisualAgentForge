@@ -33,6 +33,7 @@ MAX_TOTAL_CHARS = 20_000
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="session_history_search",
+    external_content=True,
     data_note='text: the matching turns, one line each',
     flow_note="A flow has its earlier results as `steps.<id>`; the history adds the turns before the run.",
     description=(
@@ -80,6 +81,7 @@ def session_history_search(
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="session_history_read",
+    external_content=True,
     data_note='text: the turns, with their messages',
     flow_note="A flow has its earlier results as `steps.<id>`; the history adds the turns before the run.",
     description=(

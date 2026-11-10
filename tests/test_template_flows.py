@@ -12,6 +12,7 @@ from visual_agent_forge.backend.services.flows.flow_check_service import check_f
 from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.backend.services.flows.step_handlers import BaseStepHandler
+from visual_agent_forge.backend.services.flows.flow_files import take_files
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus, StepRunStatus
 from visual_agent_forge.schemas.flows import StepType, validate_form_values
@@ -389,7 +390,13 @@ def test_serial_letters_write_check_render_send(project, mail):
     flow = load(project, "serial_letters")
     executor, agent = FlowExecutorService(), Answers(personal_letter=letter)
     executor.register_custom_handler(StepType.AGENT, agent)
-    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="letters", inputs=start_inputs(flow, {}))
+    from visual_agent_forge.backend.services.flows.flow_files import take_files
+
+    # The example list is a work file in the workbench (examples/contacts.csv),
+    # copied into the run as the start does for a file input
+    inputs = take_files(project, flow.inputs, start_inputs(flow, {}), "letters")
+    assert inputs["contacts"] == "contacts.csv"
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="letters", inputs=inputs)
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
     # One row per call, never the list
@@ -919,6 +926,7 @@ def test_zeugnis_testsatz_counts_hits_per_method(project, with_agent):
     executor.register_custom_handler(StepType.DECISION, decision)
     executor.register_custom_handler(StepType.AGENT, agent)
     inputs = validate_form_values(flow.inputs, {"agent": with_agent}, use_defaults=True)
+    inputs = take_files(project, flow.inputs, inputs, "s")  # the example list from the workbench
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
@@ -957,6 +965,7 @@ def test_zeugnis_testsatz_takes_only_the_chosen_areas(project):
     executor, decision = FlowExecutorService(), SatzDecision()
     executor.register_custom_handler(StepType.DECISION, decision)
     inputs = validate_form_values(flow.inputs, {"bereiche": "Verhalten"}, use_defaults=True)
+    inputs = take_files(project, flow.inputs, inputs, "s")
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=inputs)
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
@@ -1260,6 +1269,28 @@ class AgentWritingBuilder(BaseStepHandler):
                 f"```markdown\n{agent}```\n")
 
 
+def test_build_a_flow_gets_the_name_of_a_new_flow(project):
+    """A new, empty flow created as 'Besprechung' and built beside it: the
+    builder named it meeting_tasks, and taking it over made a second flow."""
+    flow = load(project, "vaf_build_flow")
+    executor, agent = FlowExecutorService(), BuilderAgent([("split_txt", '"x"')] * 3)
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=start_inputs(
+        flow, {"request": "Split a text and sort each part", "flow_name": "Besprechung"}))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert [sent["flow_name"] for _, sent in agent.calls] == ["Besprechung"] * 3
+
+
+def test_a_new_flow_keeps_its_name_when_the_builder_names_it_otherwise():
+    from visual_agent_forge.frontend.components.definition_text import name_of, with_name
+
+    text = "---\nname: meeting_tasks\nsteps:\n  - id: a\n    name: inner\n---\n\n# Meeting\n"
+    assert with_name(text, "Besprechung") == text.replace("name: meeting_tasks", "name: Besprechung")
+    assert name_of(with_name(text, "Aufgaben: Besprechung")) == "Aufgaben: Besprechung"
+    assert with_name("no frontmatter", "x") == "no frontmatter"
+
+
 def test_build_a_flow_brings_a_new_agent_along(project):
     flow = load(project, "vaf_build_flow")
     executor = FlowExecutorService()
@@ -1283,7 +1314,7 @@ def test_build_a_flow_ends_with_the_design_checklist(project):
     review = run.results["result"].split("**Before you save: the design**")[1]
     # The steps as facts: what runs on a model and with how many tools
     assert "- `parts`: tool `split_text`, no model" in review
-    assert "- `sort`: model: agent `part_sorter` (no tools), task `sort_part`" in review
+    assert f"- `sort`: model: agent `part_sorter` ({settings.DEFAULT_MODEL}, no tools), task `sort_part`" in review
     assert "- A model only where judgment is needed" in review
 
 
@@ -1321,7 +1352,7 @@ def test_build_a_flow_with_the_design_review_as_an_option(project, on):
     # The reviewer sees what the person sees: the request, the outline, the files, the numbered questions
     sent = agent.review_inputs
     assert sent["request"] == "Split a text and sort each part"
-    assert "- `sort`: model: agent `part_sorter` (no tools), task `sort_part`" in sent["outline"]
+    assert f"- `sort`: model: agent `part_sorter` ({settings.DEFAULT_MODEL}, no tools), task `sort_part`" in sent["outline"]
     assert "name: part_sorter" in sent["files"] and "name: sort_part" in sent["files"]
     assert sent["questions"].startswith("1. A model only where judgment is needed")
     # What the flow's tools give, so the reviewer does not guess it

@@ -238,7 +238,12 @@ def test_the_building_blocks_name_what_the_project_has(project):
     from visual_agent_forge.backend.forge.tools.library.flow_tools import flow_building_blocks
 
     text = run_tool(flow_building_blocks, project)
-    assert "- zeugnis_pruefer (no tools: text in, text out; context: Ollama's default)" in text
+    assert "- zeugnis_pruefer (model " in text and "; no tools: text in, text out; context: Ollama's default)" in text
+    agent = project.agents_dir / "zeugnis_pruefer.md"
+    agent.write_text(agent.read_text(encoding="utf-8").replace("---\n", "---\noptions:\n  think: false\n", 1),
+                     encoding="utf-8")
+    assert "; no tools: text in, text out; context: Ollama's default; thinking off)" in run_tool(
+        flow_building_blocks, project)
     assert "- satz_bewerten(satz, bereich) -> text" in text
     assert "- imap_move_email(email_ids*, target_folder*, source_folder=\"INBOX\"):" in text
     assert "-> {emails: [{email_id, date, sender, to, subject, has_attachments, body}], matches}" in text
@@ -371,7 +376,9 @@ Kategorien: delete, todo: later
 
 def test_in_a_flow_a_colon_in_a_value_is_quoted_and_the_rest_checked_at_once(project):
     data = run_tool(check_flow_draft, project, flow_text=COLONS, json_output=True).data
-    assert data["errors"] == 1 and data["warnings"] == 2, data["report"]
+    # The task no step uses yet (the flow was cut before its step) is named too
+    assert data["errors"] == 1 and data["warnings"] == 3, data["report"]
+    assert "brings the task file 'Triage Email', but no step uses it" in data["report"]
     assert "output: 'route' is not a top-level step (read_emails)." in data["report"]
     assert "Put the value of 'description' in the file 'Triage Email' in quotes" in data["report"]
     assert '    description: "Optional. Beispiel: FROM \\"newsletter\\" oder \\"Unread\\""' in data["flow"]
@@ -595,16 +602,17 @@ steps:
         approve: true
 ---
 """
-AGENT = "---\nname: reminder_agent\nmodel: default\ntools: [analyze_tabular_file]\n---\nYou read invoices.\n"
+AGENT = ("---\nname: reminder_agent\nmodel: m1\ntools: [analyze_tabular_file]\noptions:\n  think: false\n---\n"
+         "You read invoices.\n")
 
 
 def test_the_outline_shows_what_runs_on_a_model(project):
     from visual_agent_forge.backend.services.flows.flow_check_service import outline
 
     assert outline(INVOICES, project, [AGENT]) == [
-        "- `analyze`: model: agent `reminder_agent` (1 tool(s)), task `analyze_invoices`",
+        "- `analyze`: model: agent `reminder_agent` (m1, thinking off, 1 tool(s)), task `analyze_invoices`",
         "- `loop_drafts`: repeats for each item of {{ steps.analyze.overdue_invoices }}",
-        "  - `draft`: model: agent `reminder_agent` (1 tool(s)), task `draft_reminder`",
+        "  - `draft`: model: agent `reminder_agent` (m1, thinking off, 1 tool(s)), task `draft_reminder`",
         "- `decide`: if steps.analyze.overdue_invoices | length > 0",
         "  then:",
         "    - `ok`: a person reviews",
@@ -771,7 +779,7 @@ def test_the_building_blocks_give_each_agents_context(project):
 
     (project.agents_dir / "leser.md").write_text(
         "---\nname: leser\nmodel: m\ntools: [analyze_tabular_file]\noptions:\n  num_ctx: 16384\n---\nHi\n")
-    assert "- leser (1 tool(s); context 16,384 tokens)" in run_tool(flow_building_blocks, project)
+    assert "- leser (model m; 1 tool(s); context 16,384 tokens)" in run_tool(flow_building_blocks, project)
 
 
 # The book summary of a real run (0 errors, but it did not run): the chapter's
@@ -1234,6 +1242,19 @@ def test_a_step_list_without_its_key_and_without_a_flow_block(project):
     assert "The answer has no flow file" in none["report"] and "found character" not in none["report"]
 
 
+def test_an_answer_cut_off_inside_its_flow_block_says_so(project):
+    """qwen3.8 thought 14k tokens into a full 32k context: the flow block
+    broke off in the frontmatter ('... in einen neuen Abschnitt zer'), and
+    the check said only 'no flow file'."""
+    cut = ("So umgebaut:\n\n`````markdown\n---\nname: f\ninputs:\n  - name: max_words\n"
+           "    description: \"Wann das Transkript in einen neuen Abschnitt zer")
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=cut).data
+    assert data["errors"] == 1 and "it was cut off" in data["report"] and "num_ctx" in data["report"]
+    # A closed block without a flow is still 'no flow file'
+    closed = run_tool(check_flow_draft, project, json_output=True, flow_text=cut + "\n`````\n").data
+    assert "The answer has no flow file" in closed["report"]
+
+
 def test_a_new_agent_the_draft_does_not_bring_is_named(project):
     text = "---\nname: f\nsteps:\n  - id: a\n    type: agent\n    agent_id: reminder_writer\n    task_id: x\n---\n"
     data = run_tool(check_flow_draft, project, json_output=True, flow_text=text).data
@@ -1246,3 +1267,46 @@ def test_an_empty_answer_says_so(project):
     data = run_tool(check_flow_draft, project, json_output=True, flow_text="").data
     assert data["errors"] == 1 and "The answer is empty" in data["report"] and "num_ctx" in data["report"]
     assert "Field required" not in data["report"]
+
+
+def test_an_answer_with_only_the_changed_task_keeps_the_flow(project):
+    """"Change only this task": qwen3.8 answered with the task alone, and
+    the check asked for a flow file and took the flow it was changing (file
+    minutes.md, name besprechung_aufgaben) for another flow using the task.
+    With the flow being changed, the task replaces the project's file."""
+    project.flows_dir.mkdir(parents=True, exist_ok=True)
+    flow = ("---\nname: besprechung_aufgaben\nsteps:\n  - id: a\n    type: agent\n    agent_id: zeugnis_pruefer\n"
+            "    task_id: satz_bewerten\n    inputs:\n      satz: x\n      bereich: y\n---\n")
+    (project.flows_dir / "minutes.md").write_text(flow, encoding="utf-8")
+    task = "---\nname: satz_bewerten\ninput_variables: [satz, bereich]\n---\nBewerte genauer: {{ satz }} ({{ bereich }})\n"
+    answer = f"Only the task changes.\n\n```markdown\n{task}```\n"
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer, current_flow=flow).data
+    assert data["errors"] == 0, data["report"]
+    assert "replaces tasks/satz_bewerten.md when it is taken over" in data["report"]
+    assert data["flow"] == flow and data["task_files"] == [task]
+    # Without the flow being changed it stays an answer without a flow
+    alone = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
+    assert "The answer has no flow file" in alone["report"]
+
+
+def test_an_agent_file_no_step_uses_is_named(project):
+    """The merging step got data_merger, the agent task_reconciler written
+    for it stayed unused; Take over all would have saved it."""
+    flow = "---\nname: f\nsteps:\n  - id: a\n    type: agent\n    agent_id: zeugnis_pruefer\n    task_id: x\n---\n"
+    agent = "---\nname: task_reconciler\nmodel: default\n---\nYou merge.\n"
+    messages = [p.message for p in check_text(flow, project, new_tasks={"x"}, agent_files=[agent])]
+    assert any("brings the agent file 'task_reconciler', but no step uses it" in m for m in messages)
+    used = flow.replace("zeugnis_pruefer", "task_reconciler")
+    assert not any("no step uses it" in p.message for p in check_text(used, project, new_tasks={"x"}, agent_files=[agent]))
+
+
+def test_an_input_with_an_empty_default_must_be_optional(project):
+    """The meeting flow's date 'can stay empty' had default: "" without
+    required: false: the start form refused it, the trial did not start."""
+    flow = ("---\nname: f\ninputs:\n  - name: day\n    type: text\n    default: \"\"\nsteps:\n"
+            "  - id: s\n    type: script\n    script: noop\n    execution_mode: python\n    inputs:\n"
+            "      d: \"{{ inputs.day }}\"\n---\n```python\ndef noop(d):\n    return d\n```\n")
+    messages = [p.message for p in check_text(flow, project) if p.severity == "error"]
+    assert any("has the empty default" in m and "required: false" in m for m in messages)
+    optional = flow.replace('default: ""', 'default: ""\n    required: false')
+    assert not [p for p in check_text(optional, project) if p.severity == "error"]

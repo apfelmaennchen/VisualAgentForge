@@ -31,11 +31,16 @@ import ollama
 from visual_agent_forge.backend.core.frontmatter import split_frontmatter
 from visual_agent_forge.backend.forge.ollama_agent.agent_factory import AgentFactory
 from visual_agent_forge.backend.forge.tools import resolve_tools
-from visual_agent_forge.backend.forge.tools.tool_executor import ToolExecutor
+from visual_agent_forge.backend.forge.tools.tool_executor import OUTSIDE_CONTENT_RULE, ToolExecutor
 from visual_agent_forge.backend.schemas.agent_files import AgentConfig
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.config import settings
-from visual_agent_forge.schemas.agents import AgentContextCost, ContextPart
+from visual_agent_forge.schemas.agents import (
+    AgentContextCost,
+    ContextPart,
+    PromptAddition,
+    SystemPromptPreview,
+)
 
 QUESTION = "."
 
@@ -55,6 +60,42 @@ def prompt_parts(project: ProjectContext, agent: AgentConfig) -> tuple[str, str,
     return (factory.system_prompt(agent, executor, with_skills=False),
             factory.system_prompt(agent, executor),
             [tool.ollama_schema for tool in tools])
+
+
+def system_prompt_preview(project: ProjectContext, agent: AgentConfig, task: bool = False) -> SystemPromptPreview:
+    """The system prompt a chat (or, with `task`, a task or flow step) sends
+    this agent, built by AgentFactory as a run builds it, and each part VAF
+    adds to the agent file's text, with the reason. Nothing is hidden: what
+    is not in the file is listed here."""
+    tools = resolve_tools(agent.tools) or []
+    executor = ToolExecutor(tools=tools) if tools else None
+    prompt = AgentFactory(project_dir=Path(project.path)).system_prompt(agent, executor, task=task)
+    own = agent.system_prompt or ""
+    additions = []
+    if not own.strip():
+        additions.append(PromptAddition(title="Default system prompt",
+                                        reason="The agent file has no text after its frontmatter."))
+    skills = ", ".join(agent.skills or [])
+    if "## Your skills" in prompt and "## Your skills" not in own:
+        additions.append(PromptAddition(title="Your skills",
+                                        reason=f"preload_skills: true: the instructions of its skills ({skills})."))
+    elif "## Available skills" in prompt and "## Available skills" not in own:
+        additions.append(PromptAddition(title="Available skills",
+                                        reason=f"skills: {skills}: their names and descriptions, to load when needed."))
+    elif any(f"{key}" in own for key in ("formatted_skills", "skills_list")):
+        additions.append(PromptAddition(title="Skill list in the text",
+                                        reason="Its placeholder {{ formatted_skills }} is filled with the skills."))
+    if OUTSIDE_CONTENT_RULE in prompt:
+        readers = [getattr(tool, "tool_name", "") for tool in tools if getattr(tool, "external_content", False)]
+        why = []
+        if readers:
+            why.append(f"its tools {', '.join(readers)} bring outside content")
+        if task:
+            why.append("a task's inputs come framed as data")
+        additions.append(PromptAddition(title="Outside content",
+                                        reason="Added because " + " and ".join(why) + "."))
+    return SystemPromptPreview(prompt=prompt, additions=additions,
+                               tools=[getattr(tool, "tool_name", "") for tool in tools])
 
 
 def _count(client: Any, model: str, system: str, tools: list[dict[str, Any]] | None, options: dict[str, Any]) -> int:

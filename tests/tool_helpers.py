@@ -68,10 +68,22 @@ def workbench(tmp_path: Path) -> Workbench:
     return Workbench(tmp_path)
 
 
-def approve_all(tool_name, args):
+def approve_all(tool_name, args, reason=None):
     from visual_agent_forge.backend.services.approval_service import ApprovalDecision
 
     return ApprovalDecision(approved=True, status="approved")
+
+
+def unframed(result):
+    """A tool's own text without the outside-content frame the model reads
+    around it (tested in test_outside_content.py); flags and data kept."""
+    from visual_agent_forge.backend.forge.tools.tool_executor import EXTERNAL_TAG, ToolResult
+
+    text = str(result)
+    if not text.startswith(f"<{EXTERNAL_TAG} "):
+        return result
+    inner = text.split("\n", 1)[1].rsplit(f"\n</{EXTERNAL_TAG}>", 1)[0]
+    return ToolResult(inner, is_error=result.is_error, data=result.data)
 
 
 def run_tool(tool, project, session_id: str = "s1/child", approve=approve_all, json_output=False, **args):
@@ -93,7 +105,7 @@ def run_tool(tool, project, session_id: str = "s1/child", approve=approve_all, j
             "_json_output": json_output,
         },
     )
-    return executor.execute(get_tool_name(tool), args)
+    return unframed(executor.execute(get_tool_name(tool), args))
 
 
 def make_pdf(path: Path, pages: list[str]) -> Path:

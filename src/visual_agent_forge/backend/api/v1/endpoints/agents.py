@@ -13,6 +13,8 @@ from visual_agent_forge.schemas.agents import (
     AgentFile,
     AgentInfo,
     AgentNameResponse,
+    SystemPromptPreview,
+    SystemPromptRequest,
 )
 
 router = APIRouter()
@@ -48,6 +50,22 @@ def measure_agent_context(request: AgentContextRequest, project: CurrentProject)
     except Exception as err:  # Ollama unreachable, model missing, ...
         detail = job_service.explain_error(err) or f"{agent.model} could not count: {err}"
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=detail) from err
+
+
+@router.post("/system-prompt", response_model=SystemPromptPreview,
+             summary="The system prompt as a run sends it, and what VAF adds to the file")
+def preview_system_prompt(request: SystemPromptRequest, project: CurrentProject) -> SystemPromptPreview:
+    """Built by the same code as a run (no model call): the agent file's
+    text with the skills and rules VAF adds, each addition with its reason."""
+    from pydantic import ValidationError
+
+    from visual_agent_forge.backend.services import agent_context
+
+    try:
+        agent = agent_context.parse(request.content)
+        return agent_context.system_prompt_preview(project, agent, task=request.task)
+    except (ValueError, ValidationError) as err:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(err)) from err
 
 
 @router.get("/{agent_id}/file", response_model=AgentFile, summary="One agent's file as text")

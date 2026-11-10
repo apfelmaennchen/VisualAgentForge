@@ -46,7 +46,10 @@ options:
   `default-vision`).
 - Sending mails, deleting and non-GET API calls ask for approval by
   default; do not put them into `auto_approve` unless the user wants an
-  unattended agent.
+  unattended agent. `memory_store_fact` asks once outside content (a
+  file, page, mail, search hit) is in the conversation: a planted
+  instruction must not become a lasting fact unseen. Leave it out of
+  `auto_approve` for agents that read the web or mail.
 
 ## System prompt
 

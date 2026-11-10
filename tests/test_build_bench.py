@@ -63,7 +63,7 @@ def test_a_build_is_measured_round_by_round(tmp_path, no_ollama):
 
 
 def test_unknown_tasks_are_named():
-    with pytest.raises(ValueError, match="Tasks: sources, reminders"):
+    with pytest.raises(ValueError, match="Tasks: sources, reminders, minutes"):
         build_bench.task_ids("sources,poems")
 
 
@@ -111,3 +111,48 @@ class _NoClient:
 
     def __exit__(self, *exc):
         return False
+
+
+def test_the_minutes_task_brings_its_transcript():
+    """A made-up meeting with the traps the request does not spell out."""
+    task = build_bench.TASKS["minutes"]
+    text = task.files["besprechung.txt"]
+    assert task.example_inputs == "file: besprechung.txt" and "bis nächsten Freitag" in text
+    assert "müsste mal jemand prüfen" in text and "Das Angebot geht dann wie besprochen über mich raus" in text
+
+
+
+def test_the_long_meeting_is_test_material_with_its_traps():
+    """Not a bench task: the minutes flow is the same for a long meeting,
+    only its input grows. The flow and a chat run on it."""
+    from pathlib import Path
+
+    text = (Path(build_bench.__file__).parent / "bench_data" / "besprechung_lang.txt").read_text(encoding="utf-8")
+    assert "minutes_long" not in build_bench.TASKS and len(text.split()) > 3_500
+    assert "realistisch ist der 27. November" in text and "macht den Backup-Test bis zum 20. November" in text
+    assert "übernimmst du die Schätzung für den Webshop von Grün" in text and "Ich würde das gern übernehmen" in text
+
+
+def test_the_series_continues_the_long_meeting():
+    """Two weekly meetings after the long one: last week's tasks done,
+    moved, dropped, taken on."""
+    from pathlib import Path
+
+    data = Path(build_bench.__file__).parent / "bench_data"
+    second = (data / "serie_2.txt").read_text(encoding="utf-8")
+    third = (data / "serie_3.txt").read_text(encoding="utf-8")
+    assert "Realistisch ist jetzt der 4. Dezember" in second and "Den Post machen wir also nicht" in second
+    assert "Dann übernimmst du die Datenschutzerklärung, Emil" in second
+    assert "Das übernehme ich, das gehört ja zum Stand" in third and "Das streiche ich" in third
+
+
+def test_a_meeting_of_another_kind():
+    """A Gemini transcript in another form: a corrected date, a task
+    declined and handed to someone who joined late."""
+    from pathlib import Path
+
+    text = (Path(build_bench.__file__).parent / "bench_data" / "strategie_meeting.txt").read_text(encoding="utf-8")
+    assert "Lass uns lieber Montagvormittag festhalten" in text and "Da bin ich der Falsche" in text
+    assert "Ich stelle euch den Entwurf bis Freitagmittag ins interne Dokumenten-Portal" in text
+    crm = (Path(build_bench.__file__).parent / "bench_data" / "crm_meeting.txt").read_text(encoding="utf-8")
+    assert "falls die Agentur bis morgen früh nicht liefert" in crm and "temporär gesperrt" in crm

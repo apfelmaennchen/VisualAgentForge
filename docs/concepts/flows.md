@@ -85,7 +85,9 @@ changes come along:
   between two blocks (also into a repeat or an *If*), or click it to add
   it at the blue line (click between two blocks to move that line).
   Each tool is an entry of its own, grouped by area (Mail, Spreadsheets,
-  Documents …): tools are given by VAF. A task is not in the library, it
+  Documents …): tools are given by VAF. The areas fold away (the steps
+  are open, the tool areas closed until you open one, with the number of
+  entries beside them); a search opens every group it finds something in. A task is not in the library, it
   is what an agent does: *Ask an agent* first asks which task (or *New
   task …*), *Run another flow* which flow, so the block comes complete;
   cancelling adds nothing. Blocks are **moved with the mouse**: drag one
@@ -161,7 +163,9 @@ editor stays as it is; any run opens that way with
 `/?flow=<flow id>&run=<run id>`. **Take over all** saves the
 task and agent files (a changed one over the project's file, where it is;
 the message names it, git keeps the old version) and puts the flow into the open editor, unsaved: its check then
-finds them, *Revert* undoes the flow. **→ Flow editor**, **→ Task
+finds them, *Revert* undoes the flow. A run starts the saved file, so
+leaving the editor with unsaved changes (to *Run*, another flow) asks:
+*Save*, *Discard* or *Keep editing*. **→ Flow editor**, **→ Task
 inspector** and **→ Agent inspector** take one file each; the *Builder*
 button brings the panel back with the last build. The result of a *Build a
 flow* run in *Run* has the same buttons. Beside *Build a flow* itself the
@@ -210,20 +214,35 @@ every tool with its arguments and data fields), so `vaf_builder` takes
 names instead of guessing them when it writes a draft (task
 `vaf_draft_flow`); a tool step `check_flow_draft` checks it,
 and with errors a correction (task `vaf_correct_flow`) gets only that draft
-and its problems, up to two times; then the check again. Every round is a
+and its problems (and the *Flow to change*, whose parts the request leaves
+alone it keeps; a draft cut off at the context limit gets its missing
+parts from there), up to two times; then the check again. An answer that
+ends inside its code block is reported as cut off (`vaf_builder` has
+`num_ctx: 65536` for that reason). Every round is a
 step you can open, and the run record shows how the flow came about. The
 result is the flow and its new task as code blocks with what the last
 check found; **→ Flow editor** and **→ Task inspector** under it take them
 into their editors, unsaved. Give it *Flow to change* (a flow's complete
-file) to change a flow. In a flow, `check_flow_draft` returns data:
+file) to change a flow, or *Name of the new flow* for the name it gets
+(the builder beside a new, empty flow fills it in, and the flow taken
+over keeps that name: one flow, not a second one of the builder's
+naming). Unsaved edits in the editor (a build taken over, an edit) are kept per
+flow across leaving the view and reloads and come back when the editor
+opens; starting a run with such edits asks first: *Save and run*, *Run
+the saved file* or *Cancel* (a run always starts the saved file). The builder panel remembers its last run per flow across
+reloads: come back after a long build, open the flow's *Edit ›
+Builder*, and its result goes into that flow. In a flow, `check_flow_draft` returns data:
 `{errors, warnings, report, answer, flow, task_files, agent_files, outline}`.
 
 The check finds what is wrong, not whether the design is good: a date
 filter on an agent instead of a script, reminders per invoice where the
 request said per customer. So the result ends with **Before you save: the
-design**: the steps as facts (what runs on a model and with how many
-tools, what a loop goes over, where a person reviews, what runs without
-asking) and a few questions to check them against. The questions are the
+design**: the steps as facts (what runs on which model, whether it
+thinks, with how many tools, what a loop goes over, where a person
+reviews, what runs without asking) and a few questions to check them
+against, among them whether thinking and the largest model sit only in
+the step that judges, and whether text in a fixed form is written and
+read back by scripts. The questions are the
 list `DESIGN_CHECKLIST` in the flow's `result` script: change or add your
 own there.
 
@@ -242,7 +261,8 @@ or `"…".join()`.
 change* the builder gets the files of the project's agents and tasks that
 flow uses (step `blocks`); to change one (an agent's `think: false`, a
 task's prompt or fields) it answers with the complete file under the same
-name. The check names each such file with a warning ("replaces
+name; when only that file changes, with just that file (the flow stays as
+it is, and the check takes it as it is in the editor). The check names each such file with a warning ("replaces
 agents/source_rater.md when it is taken over"), and **Take over all**
 saves over it: git keeps the old version. A file **another flow uses
 too** is not changed: the change goes into a copy, `rate_source_v2` (the
@@ -303,8 +323,14 @@ tool reads, a script filters and groups), a loop with one agent call per
 item or group, a script that joins the results. An agent step gets only
 what it needs for its judgment, its prompt and answer below about half of
 its context; the building blocks give each agent's `num_ctx` so the
-builder can size a step, and the step's card shows afterwards how full
-the context got. A task the draft
+builder can size a step, its model and "thinking off" for an agent with `think: false` (the skill
+gives the judging step the largest model with thinking, the rest small models without; a merging
+step only when there are several parts; a fixed format read back by a script), and the step's card shows afterwards how full
+the context got. One text whose judgment depends on all of it (a meeting
+transcript, a contract) goes whole to one agent with thinking on while it
+fits; parts only for what does not (a book, a folder): parts lose what
+crosses them, a correction or a summary (measured on the model benchmarks
+page, *The long meeting*). A task the draft
 brings counts under the file name the task inspector gives it
 (`name: Categorize Emails` → `categorize_emails`), and invalid header fields
 (`inputs`, `output`) do not hide the steps' problems. When no agent of the
@@ -632,10 +658,22 @@ inputs:
 | Field | Meaning |
 |---|---|
 | `name` | Used as `{{ inputs.<name> }}` |
-| `type` | `text` (default), `textarea`, `number`, `bool`, `choice` (with `options`), `list` (one item per line, commas or a JSON array) |
+| `type` | `text` (default), `textarea`, `number`, `bool`, `choice` (with `options`), `list` (one item per line, commas or a JSON array), `file` (a file the person uploads or picks from the workbench; see below) |
 | `label`, `description` | Shown in the start form |
 | `default` | Used when the field is left empty |
 | `required` | Default `true` (a `bool` is never empty) |
+
+**A file from the person** (`type: file`, in the start form and in a
+review step's form): the field has two buttons, *upload* (from this
+computer) and *pick* (a file of the workbench: any run's work folder or
+`uploads/`). The start form uploads to the workbench folder `uploads/`;
+when the run starts, the file is copied into the run's work folder and
+the input's value is its name there, so `read_file` and the other tools
+read it (they reach only the run's own files). A review step's form
+uploads straight into the run's folder. Nothing outside the workbench can
+be taken. From `vaf flow run` or the API the value is a path in the
+workbench (`uploads/transkript.txt`). A folder trigger fills a `file`
+input the same way.
 
 When a run starts, values are converted to their type, defaults applied, and
 missing or unknown inputs refused — nothing runs with bad inputs. The check
@@ -801,7 +839,8 @@ Markdown document:
   result, time and error; for agent steps the model, agent, task, options,
   tokens, the speed (prefill and generation in tokens per second: the
   same tokens taking much longer than in another run is the machine,
-  e.g. a second run on the same model), the instruction as the agent got it, its thinking, each tool
+  e.g. a second run on the same model), the system prompt (if the project
+  keeps them, see below), the instruction as the agent got it, its thinking, each tool
   call with arguments, approval decision and result (from the tool call
   log), and the answer; for decision steps answer, probability and
   confidence; for review steps what the person saw and answered, and when;
@@ -814,8 +853,17 @@ run ends (completed, failed or cancelled) it is written into the run's
 work folder as `run_record_<id>.md`, so it stays when the run is removed
 from the run history; *Run record* writes it anew with the state of now.
 Each record ends with what it cannot show yet: which version of the
-flow, agent, task and skill files ran, the system prompt an agent was
-sent, the exact model behind a name, and what a decision step was asked.
+flow, agent, task and skill files ran, the exact model behind a name, and
+what a decision step was asked.
+
+**System prompts in the record:** with `RECORD_SYSTEM_PROMPTS=true` in the
+project's `.env`, each agent turn keeps the system prompt it was sent (in
+its telemetry), and the record shows it with the agent step, once per
+distinct prompt ("the same as at …" for the other steps of a loop). Off by
+default: with preloaded skills it is thousands of tokens per turn, too
+much for runs kept only for benchmarks. Without it the record says so at
+its end. Before a run, the agent inspector's *System prompt* chip shows the prompt without
+keeping anything ([agents](agents.md)).
 
 Documents the run created (a PDF from `render_typst`, a chart as PNG or
 SVG, found in the results of all steps, also inside branches and loops) appear under **Documents** as
@@ -887,7 +935,7 @@ triggers:
     session: weekly-miller    # optional: all its runs in one session
   - every: 15m                # or an interval: 15m, 2h, 1d (at least 1m)
     catch_up: none            # missed runs: last (default) or none
-  - folder: inbox/scans       # or a folder of the project: a run per new file
+  - folder: .forge/inbox/scans   # or a folder of the project: a run per new file
     pattern: "*.pdf"          # optional: which files (a list works too)
     move: true                # optional: move the file into the run (default: copy)
   - mail: VAF/Invoices        # or a mail folder: a run per new mail
@@ -1085,12 +1133,18 @@ file in, a run starts with it.
   unfinished downloads (`.part`, `.crdownload`) are ignored, sub-folders
   too.
 - One run after the other: with ten files dropped at once, the next starts
-  when the previous run ended (or its review was answered); the Triggers
-  section shows how many wait. A run that cannot start (check errors)
+  when the previous run ended or **waits for its review**: while you read
+  one, the next runs up to its own review, so the model does not idle
+  (with a fixed `session:` the next waits until the review was answered).
+  The Triggers section shows how many wait. A run that cannot start (check errors)
   puts a moved file back and logs why; that file is not retried until it
   changes.
-- The folder is inside the project (e.g. `inbox/scans`, created when you
-  switch the trigger on); VAF's own `.forge` is not allowed. ⚡ *Fire now*
+- The folder is inside the project, created when you switch the trigger
+  on. Best under `.forge/inbox/` (e.g. `.forge/inbox/scans`): git ignores
+  `.forge`, so scans and transcripts (private, and only passing through)
+  never end up in the project's history. The rest of `.forge` (VAF's own
+  data) is not allowed. In Finder `.forge` is hidden (Cmd+Shift+. shows
+  it); a scanner or a folder action is set up once anyway. ⚡ *Fire now*
   takes the oldest new file.
 
 - **Off until you switch it on.** The *Triggers* section of the run view
@@ -1109,7 +1163,8 @@ file in, a run starts with it.
   cron instead.
 - **One run at a time:** while the trigger's previous run is still going
   (running, paused, waiting for a review), the next time is skipped and
-  logged with the reason.
+  logged with the reason. Triggers of a queue (folder, mail, watch, after,
+  knowledge) do not wait for a review, only for a run still working.
 - **Unattended approvals:** a tool that needs approval waits for you on
   the dashboard (*Waiting for you*) until `VAF_APPROVAL_TIMEOUT_SECONDS`;
   `auto_approve` on the agent lets a triggered flow send mail on its own.

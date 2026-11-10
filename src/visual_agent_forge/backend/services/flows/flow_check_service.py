@@ -151,6 +151,15 @@ class FlowChecker:
         self._check_output()
         self._check_triggers()
         for field in self.flow.inputs:
+            if field.required and field.type.value != "bool" and field.default == "":
+                # qwen3.8 wrote 'can stay empty' in the description and
+                # default: "", which the start form refuses as missing
+                self._add(
+                    "error",
+                    f"Flow input '{field.name}' has the empty default \"\" but is required, so the start "
+                    "refuses it empty. If it may stay empty, add `required: false`.",
+                    field_name=f"inputs.{field.name}",
+                )
             if field.name not in self._used_inputs:
                 self._add(
                     "warning",
@@ -916,6 +925,14 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
     if not text.lstrip().startswith("---") and "```" in text:
         # No code block was a flow (draft_parts took the whole answer): the
         # YAML error about the answer's first line would say nothing useful
+        blocks = _code_blocks_closed(text)
+        if blocks and not blocks[-1][1]:
+            # qwen3.8 wrote 14k tokens of a changed flow into a full 32k
+            # context: the flow block broke off before its frontmatter ended
+            return [FlowProblem(severity="error", field="answer", message=(
+                "The answer ends inside a code block: it was cut off, most likely because the context (num_ctx) "
+                "was full. Write the whole flow file again, shorter: no explanations around it, short comments, "
+                "and keep every part the request does not change as it is. (Or give the agent a larger num_ctx.)"))]
         return [FlowProblem(severity="error", field="answer", message=(
             "The answer has no flow file: none of its code blocks starts with a frontmatter that holds "
             "'steps:' ('---', name, inputs, steps, '---'). Write the flow in one ````markdown block like that, "
@@ -947,9 +964,11 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
         # Saved by the task inspector as <slug>.md: 'Categorize Emails' is categorize_emails
         drafted[task.name] = drafted[definition_slug(task.name)] = task
     loader = FlowLoaderService()
+    whole = True  # False: parts of the flow were left out to check the rest
     try:
         config = loader.load_flow_from_text(text, flow_id or "flow")
     except ValidationError as exc:
+        whole = False
         problems += [_schema_problem(error) for error in exc.errors()]
         # Invalid fields only (in the header: inputs, output, ...; in a step:
         # on_error on a tool step): check the flow without them, so the next
@@ -975,7 +994,31 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
     checker._tasks.update(drafted)
     checker.drafted = {"task": list(dict.fromkeys(t.name for t in drafted.values())),
                        "agent": [n for n in dict.fromkeys(_name_in(a) for a in agent_files or []) if n]}
-    return problems + checker.run()
+    # Unused only when every step was read: a left-out step may be the user
+    return problems + checker.run() + (_unused_files(config.steps, checker.drafted) if whole else [])
+
+
+def _unused_files(steps: list[FlowStep], drafted: dict[str, list[str]]) -> list[FlowProblem]:
+    """A task or agent file the draft brings that no step names: qwen3.8
+    wrote an agent for the merging step and then gave the step another
+    one; Take over all would have saved the unused file."""
+    named: dict[str, set[str]] = {"agent": set(), "task": set()}
+
+    def walk(items: list[FlowStep] | None) -> None:
+        for step in items or []:
+            for kind, value in (("agent", step.agent_id), ("task", step.task_id)):
+                if value:
+                    named[kind] |= {value, definition_slug(value)}
+            walk(step.steps)
+            walk(step.then_steps)
+            walk(step.else_steps)
+
+    walk(steps)
+    return [FlowProblem(severity="warning", field=f"{kind} file", message=(
+        f"The draft brings the {kind} file '{name}', but no step uses it: give it to the step it was "
+        f"written for ({kind}_id: {definition_slug(name)}) or leave the file out."))
+        for kind in ("agent", "task") for name in drafted.get(kind, [])
+        if name not in named[kind] and definition_slug(name) not in named[kind]]
 
 
 # Top-level keys of a frontmatter, to tell flow, task and agent files apart
@@ -987,6 +1030,10 @@ _INNER_OPEN = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*(?!markdown\b|md\b|yaml\b)[
 
 
 def _code_blocks(answer: str) -> list[str]:
+    return [body for body, _ in _code_blocks_closed(answer)]
+
+
+def _code_blocks_closed(answer: str) -> list[tuple[str, bool]]:
     """The contents of an answer's code blocks. A block closes at a line
     with just its own fence (a flow in four backticks keeps its ```python
     blocks inside); one the model did not close runs to the end, as the
@@ -995,7 +1042,9 @@ def _code_blocks(answer: str) -> list[str]:
     the fence closes, and the same fence opening a markdown or yaml block
     ends the one before. A flow in three backticks with a ```python block
     inside: the inner block opens and closes within it (its closing fence
-    is not the flow's end)."""
+    is not the flow's end). With each block whether it ended before the
+    answer did: one that runs to the end may be an answer cut off at the
+    context limit."""
     lines, blocks, index = answer.split("\n"), [], 0
     while index < len(lines):
         opening = _FENCE_LINE.match(lines[index])
@@ -1003,7 +1052,7 @@ def _code_blocks(answer: str) -> list[str]:
             index += 1
             continue
         fence = opening.group(1)
-        body, index, inner = [], index + 1, 0
+        body, index, inner, closed = [], index + 1, 0, False
         while index < len(lines):
             line = lines[index]
             if line.strip() == fence:
@@ -1012,8 +1061,10 @@ def _code_blocks(answer: str) -> list[str]:
                     inner -= 1
                     body.append(line)
                     continue
+                closed = True
                 break
             if _NEXT_FILE.match(line) and _NEXT_FILE.match(line).group(1) == fence:
+                closed = True
                 break  # the next file's opening line: read it as such
             if _INNER_OPEN.match(line) and _INNER_OPEN.match(line).group(1) == fence:
                 inner += 1
@@ -1023,10 +1074,11 @@ def _code_blocks(answer: str) -> list[str]:
             if not inner and line.rstrip().endswith(fence) and not line.rstrip().endswith(fence + fence[0]):
                 body.append(line.rstrip()[: -len(fence)])
                 index += 1
+                closed = True
                 break
             body.append(line)
             index += 1
-        blocks.append("\n".join(body).strip())
+        blocks.append(("\n".join(body).strip(), closed))
     return blocks
 
 
@@ -1038,6 +1090,8 @@ class DraftParts:
     flow: str
     tasks: list[str] = field(default_factory=list)
     agents: list[str] = field(default_factory=list)
+    # False: no code block was a flow, `flow` is the whole answer
+    found_flow: bool = True
 
 
 def draft_parts(answer: str) -> DraftParts:
@@ -1062,6 +1116,7 @@ def draft_parts(answer: str) -> DraftParts:
         elif keys & _TASK_KEYS:
             parts.tasks.append(body + "\n")
     parts.flow = flow if flow is not None else (answer or "").strip()
+    parts.found_flow = flow is not None
     return parts
 
 
@@ -1372,23 +1427,32 @@ def outline(text: str, project: ProjectContext, agent_files: list[str] | None = 
         flow = FlowLoaderService().load_flow_from_text(text, "draft")
     except Exception:
         return []
-    tools_of: dict[str, int] = {}
+    agents: dict[str | None, Any] = {}
     for agent_text in agent_files or []:
         try:
             agent = agent_loader.load_from_text(agent_text, _name_in(agent_text) or "agent")
-            tools_of[agent.name] = tools_of[definition_slug(agent.name)] = len(agent.tools)
+            agents[agent.name] = agents[definition_slug(agent.name)] = agent
         except Exception:
             continue
     lines: list[str] = []
 
     def agent_tools(agent_id: str | None) -> str:
-        if agent_id not in tools_of:
+        """Model, thinking and tools: whether the judging step got the large
+        model with thinking and the rest small ones is seen before saving."""
+        if agent_id not in agents:
             try:
-                tools_of[agent_id] = len(agent_loader.load_from_file(agent_loader.agent_file(project, agent_id)[1]).tools)
+                agents[agent_id] = agent_loader.load_from_file(agent_loader.agent_file(project, agent_id)[1])
             except Exception:
                 return "unknown agent"
-        count = tools_of[agent_id]
-        return "no tools" if count == 0 else f"{count} tool(s)"
+        agent = agents[agent_id]
+        think = getattr(agent.options, "think", None) if agent.options else None
+        parts = [agent.model] if agent.model else []
+        if think is False:
+            parts.append("thinking off")
+        elif think not in (None, True):
+            parts.append(f"thinking {think}")
+        parts.append("no tools" if not agent.tools else f"{len(agent.tools)} tool(s)")
+        return ", ".join(parts)
 
     def walk(steps: list[FlowStep], depth: int, reviewed: bool) -> None:
         indent = "  " * depth

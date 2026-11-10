@@ -33,6 +33,7 @@ def build_query(role: str, industry_or_company: str | None, location: str | None
 @ollama_tool(
     category=ToolCategory.WEB,
     name="xray_search_linkedin",
+    external_content=True,
     data_note='text: the profiles found, one per line',
     description=(
         "Finds public LinkedIn profiles by role, company or industry and location "

@@ -54,6 +54,7 @@ def country_codes(value: str | None) -> str | None:
 @ollama_tool(
     category=ToolCategory.PLACES,
     name="geocode_search",
+    external_content=True,
     description=(
         "Finds the coordinates (latitude/longitude) and address of a place name, address, "
         "landmark or POI via OpenStreetMap. Use it before route_planner."

@@ -106,6 +106,11 @@ class AgentTurnTelemetry(BaseModel):
         description="Ollama options the turn ran with (num_ctx, think, ...): an agent file edited "
         "later no longer tells which model and options an older turn used",
     )
+    system_prompt: str | None = Field(
+        default=None,
+        description="The system prompt the turn was sent, when the project keeps them "
+        "(RECORD_SYSTEM_PROMPTS=true in its .env; off by default, it can be long)",
+    )
 
     # Runtime Execution Details
     turn_index: int

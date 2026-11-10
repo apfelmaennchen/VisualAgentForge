@@ -42,11 +42,12 @@ from visual_agent_forge.backend.forge.ollama_agent.agent_factory import AgentFac
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import JobContext
 from visual_agent_forge.backend.forge.ollama_agent.stream_sequencer import StreamSequencer
 from visual_agent_forge.backend.core import agent_loader
-from visual_agent_forge.backend.forge.tools import resolve_tools
+from visual_agent_forge.backend.forge.tools import get_all_tools_map, resolve_tools
 from visual_agent_forge.backend.forge.tools.tool_executor import (
     APPROVE_KEY,
     CANCEL_EVENT_KEY,
     EVENT_LOOP_KEY,
+    EXTERNAL_SEEN_KEY,
     TOOL_LOG_KEY,
 )
 from visual_agent_forge.backend.models import AgentJob
@@ -142,6 +143,10 @@ class AgentJobRun:
         self._saved_count = -1
         self._started = time.monotonic()
         self.options: dict[str, Any] = {}  # the turn's Ollama options, kept in its telemetry
+        self.system_prompt: str | None = None  # kept in its telemetry if the project wants it
+        # Where outside content in the turn's context came from (see
+        # tool_executor.EXTERNAL_SEEN_KEY); filled when the turn starts
+        self.external_seen: set[str] = set(job_ctx.external_seen or ())
 
     # --- the thread's body --------------------------------------------------
 
@@ -155,6 +160,8 @@ class AgentJobRun:
             turn_index, messages = self._start_turn()
             orchestrator = self._create_orchestrator()
             self.options = dict(getattr(orchestrator, "options", None) or {})
+            if record_system_prompts(ctx.project):
+                self.system_prompt = getattr(orchestrator, "system_instructions", None)
             origin = ", ".join(f"{k} {v}" for k, v in (("task", ctx.task_id), ("flow", ctx.flow_id)) if v)
             # The model by name: the agent file may say another one tomorrow
             logger.info(f"Job '{self.job_id}' started: agent {ctx.agent_id} ({getattr(orchestrator, 'model', '?')}"
@@ -200,10 +207,16 @@ class AgentJobRun:
         if ctx.images:
             user_message["images"] = ctx.images
         notices: list[str] = []
+        if ctx.task_id or ctx.flow_exec_id:
+            # A task's prompt carries its inputs: form values, files, mails,
+            # other steps' results
+            self.external_seen.add("the task's data")
         if ctx.isolated:
             messages = [user_message]
         else:
             messages = [*self._history(), user_message]
+            if external_results(messages):
+                self.external_seen.add("an earlier turn")
             note = self._older_turns_note(messages[:-1])
             if note:
                 # Only in what the model gets; the saved prompt stays the user's
@@ -271,6 +284,7 @@ class AgentJobRun:
             }),
             # A sub-agent asks in its parent job, where the user watches
             APPROVE_KEY: ctx.approve or self.approve,
+            EXTERNAL_SEEN_KEY: self.external_seen,
         }
         factory = AgentFactory(project_dir=Path(ctx.project.path))
         return factory.create_from_file(
@@ -309,6 +323,8 @@ class AgentJobRun:
                 telemetry.flow_exec_id = self.ctx.flow_exec_id
             if hasattr(telemetry, "options"):
                 telemetry.options = self.options
+            if self.system_prompt and hasattr(telemetry, "system_prompt"):
+                telemetry.system_prompt = self.system_prompt
             self.sequencer.set_telemetry(telemetry)
             self.ctx.telemetry = telemetry
         complete_turn_history(
@@ -384,20 +400,20 @@ class AgentJobRun:
 
     # --- approvals ----------------------------------------------------------
 
-    def approve(self, tool_name: str, args: dict[str, Any]) -> ApprovalDecision:
+    def approve(self, tool_name: str, args: dict[str, Any], reason: str | None = None) -> ApprovalDecision:
         """Called by the ToolExecutor (in this worker thread) before a
         sensitive tool runs: shows the call as an approval step and waits
         for the decision, the job's cancellation or a timeout. The step
         stays in the turn's history as a record."""
         if approval_registry.decider is not None:
             # No UI in this process (CLI): terminal prompt or rejection
-            decision = approval_registry.decider(tool_name, args)
-            self._add_approval_step(f"cli-{self.job_id}", tool_name, args, decision.status, decision.comment)
+            decision = approval_registry.decider(tool_name, args, reason)
+            self._add_approval_step(f"cli-{self.job_id}", tool_name, args, decision.status, decision.comment, reason)
             logger.info(f"Approval for '{tool_name}' decided without UI: {decision.status}.")
             return decision
 
-        pending = approval_registry.register(self.job_id, tool_name, args)
-        step = self._add_approval_step(pending.approval_id, tool_name, args, "pending", None)
+        pending = approval_registry.register(self.job_id, tool_name, args, reason)
+        step = self._add_approval_step(pending.approval_id, tool_name, args, "pending", None, reason)
         logger.info(f"Job '{self.job_id}' waits for approval of '{tool_name}' ({pending.approval_id}).")
 
         deadline = time.monotonic() + settings.APPROVAL_TIMEOUT_SECONDS
@@ -419,16 +435,35 @@ class AgentJobRun:
         return decision
 
     def _add_approval_step(
-        self, approval_id: str, tool_name: str, args: dict[str, Any], status: str, comment: str | None
+        self, approval_id: str, tool_name: str, args: dict[str, Any], status: str, comment: str | None,
+        reason: str | None = None,
     ) -> dict[str, Any]:
         step: dict[str, Any] = {
             "type": "approval", "approval_id": approval_id, "job_id": self.job_id,
             "tool": tool_name, "args": args, "status": status, "comment": comment,
         }
+        if reason:
+            step["reason"] = reason
         self.sequencer.add_step(step)
         self._publish_steps()
         self._save_steps()
         return step
+
+
+def record_system_prompts(project: Any) -> bool:
+    """The project keeps each turn's system prompt (run records show it);
+    off by default: with preloaded skills it is thousands of tokens a turn."""
+    return str(project.get_env("RECORD_SYSTEM_PROMPTS") or "").strip().lower() in ("true", "1", "yes", "on")
+
+
+def external_results(messages: list[dict[str, Any]]) -> bool:
+    """Whether the history holds a result of a tool that brings outside
+    content: it is in the model's context again this turn."""
+    tools = get_all_tools_map()
+    return any(
+        step.get("type") == "tool" and getattr(tools.get(str(step.get("name"))), "external_content", False)
+        for message in messages for step in (message.get("steps") or [])
+    )
 
 
 def _record_cancelled(job_ctx: JobContext) -> None:

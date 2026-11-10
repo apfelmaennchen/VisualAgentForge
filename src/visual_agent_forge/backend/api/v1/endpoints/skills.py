@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from visual_agent_forge.backend.core import skill_loader
 from visual_agent_forge.backend.core.project_loader import CurrentProject
+from visual_agent_forge.schemas.agents import estimate_tokens
 from visual_agent_forge.schemas.skills import SkillFile, SkillSummary, SkillSummaryListResponse, preview
 
 router = APIRouter()
@@ -29,6 +30,7 @@ def get_available_skills(project: CurrentProject) -> SkillSummaryListResponse:
             version=skill.skill_md.version,
             builtin=skill.builtin,
             preview=preview(skill.skill_md.instructions),
+            instructions_tokens=estimate_tokens(skill.skill_md.instructions),
         )
         for skill in skills
     ])

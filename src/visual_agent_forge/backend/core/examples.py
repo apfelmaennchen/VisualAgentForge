@@ -165,6 +165,16 @@ def _entries(names: list[str], with_core: bool) -> list[tuple[str, dict[str, Any
     return ([("core", manifest()["core"])] if with_core else []) + [(n, all_packs[n]) for n in names]
 
 
+def _target(project_dir: Path, rel: str) -> Path:
+    """Where a template file goes: `workbench/...` (work files such as an
+    example contact list, not knowledge to search) into the project's
+    workbench under .forge, everything else as it is."""
+    first, _, rest = rel.partition("/")
+    if first == settings.WORKBENCH_DIRNAME and rest:
+        return project_dir / settings.FORGE_DIRNAME / settings.WORKBENCH_DIRNAME / rest
+    return project_dir / rel
+
+
 def install(project_dir: Path, names: list[str], with_core: bool = False, force: bool = False) -> Result:
     """Adds packs (and the core, for a new project) to a project, or brings
     them up to date: a file you did not change since it was added is
@@ -177,7 +187,7 @@ def install(project_dir: Path, names: list[str], with_core: bool = False, force:
         if selection.missing:
             raise ValueError(f"Pack '{name}' names what the template does not have: {', '.join(selection.missing)}.")
         for rel in sorted(selection.files):
-            source, target = root / rel, project_dir / rel
+            source, target = root / rel, _target(project_dir, rel)
             new = _hash(source)
             if not target.exists():
                 result.added.append(rel)

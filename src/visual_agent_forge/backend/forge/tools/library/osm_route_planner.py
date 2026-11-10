@@ -54,6 +54,7 @@ def format_duration(seconds: float) -> str:
 @ollama_tool(
     category=ToolCategory.PLACES,
     name="route_planner",
+    external_content=True,
     description=(
         "Calculates distance, travel time and route segments between two coordinates "
         "('lat,lon', e.g. '53.5511,9.9937') by car (default), bike or on foot. Use "

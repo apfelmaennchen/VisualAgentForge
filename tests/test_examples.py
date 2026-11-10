@@ -40,7 +40,7 @@ def test_the_core_has_no_mail_and_a_pack_brings_what_it_uses():
     for rel in ("agents/arbeitszeugnis/zeugnis_pruefer.md", "agents/arbeitszeugnis/zeugnis_schreiber.md", "skills/arbeitszeugnis/zeugnis_form/references/recht.md",
                 "flows/arbeitszeugnis/zeugnis_redigieren.md", "flows/text_korrigieren.md", "agents/lektor.md",
                 "scripts/zeugnis_gesamtformel.py", "tasks/arbeitszeugnis/zeugnis_satz_anpassen.md",
-                "knowledge/examples/zeugnis_testsatz.csv"):
+                "workbench/examples/zeugnis_testsatz.csv"):
         assert rel in zeugnis, rel
 
 
@@ -130,3 +130,14 @@ def test_cli_adds_and_updates(vaf_home, capsys):
     args = cli.build_parser().parse_args(["examples", "update", "--project", "a"])
     asyncio.run(args.func(args))
     assert "0 added, 0 updated, 0 kept" in capsys.readouterr().out
+
+
+def test_a_work_file_of_a_pack_goes_into_the_workbench(tmp_path):
+    """The serial letters' contact list is a work file, not knowledge to
+    search: workbench/... in the template lands in .forge/workbench/."""
+    examples.install(tmp_path, ["dokumente"], with_core=True)
+    assert (tmp_path / ".forge" / "workbench" / "examples" / "contacts.csv").is_file()
+    examples.install(tmp_path, ["arbeitszeugnis"])
+    assert (tmp_path / ".forge" / "workbench" / "examples" / "zeugnis_testsatz.csv").is_file()
+    assert not (tmp_path / "knowledge" / "examples" / "contacts.csv").exists()
+    assert not (tmp_path / "workbench").exists()

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+import threading
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,7 +24,7 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.processes import owned_elsewhere
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services import session_notices
-from visual_agent_forge.backend.services.flows import flow_report, run_record
+from visual_agent_forge.backend.services.flows import flow_files, flow_report, run_record
 from visual_agent_forge.backend.services.flows import flow_run_repository as repo
 from visual_agent_forge.backend.services.flows.flow_executor_service import (
     FlowExecutorService,
@@ -124,7 +125,11 @@ class FlowRunManager:
         # continued at once), and an earlier one must not replace it then
         self._note_order = itertools.count()
         self._note_written: dict[str, int] = {}
-        self._note_lock = asyncio.Lock()
+        # A thread lock, not an asyncio one: this manager lives as long as
+        # the module, an asyncio.Lock binds to the first event loop it waits
+        # on and then fails on another (tests, the CLI); the note is written
+        # in a worker thread anyway
+        self._note_lock = threading.Lock()
 
     # --- queries ---------------------------------------------------------
 
@@ -199,10 +204,16 @@ class FlowRunManager:
                 # Nothing is started: better now than after the first steps
                 # already spent LLM time
                 raise FlowCheckFailed(errors)
+        session_id = request.session_id or f"flow-{flow_ref}-{uuid.uuid4().hex[:8]}"
+        try:
+            # A file the person chose: into the run's work folder, where its tools read
+            inputs = await asyncio.to_thread(flow_files.take_files, project, flow_config.inputs, inputs, session_id)
+        except (ValueError, PermissionError) as exc:
+            raise FlowInputInvalid(f"Flow inputs: {exc}") from exc
         run = FlowRunState(
             execution_id=str(uuid.uuid4()),
             flow_id=flow_ref,
-            session_id=request.session_id or f"flow-{flow_ref}-{uuid.uuid4().hex[:8]}",
+            session_id=session_id,
             inputs=inputs,
             auto_pause_after_step=request.auto_pause_after_step,
             notify_session_id=request.notify_session_id,
@@ -263,7 +274,9 @@ class FlowRunManager:
             raise FlowRunConflict(f"Step '{request.path}' is not awaiting input.")
         try:
             answer = validate_answer(state.request.get("form") or [], request.values)
-        except ValueError as exc:
+            answer = await asyncio.to_thread(flow_files.take_files, project, state.request.get("form") or [],
+                                             answer, run.session_id)
+        except (ValueError, PermissionError) as exc:
             raise FlowInputInvalid(str(exc)) from exc
 
         state.result = answer
@@ -392,16 +405,20 @@ class FlowRunManager:
 
     async def _notify_session(self, project: ProjectContext, run: FlowRunState, order: int, text: str) -> None:
         """Stores the note; the session's next turn gets it (session_notices)."""
-        async with self._note_lock:
-            if order < self._note_written.get(run.execution_id, -1):
+        try:
+            await asyncio.to_thread(self._write_note, project.db_path, run.notify_session_id,
+                                    run.execution_id, order, text)
+        except Exception as exc:
+            logger.error(f"Flow run '{run.execution_id}': note for its session failed: {exc}", exc_info=True)
+
+    def _write_note(self, db_path: str | Path, session_id: str, execution_id: str, order: int, text: str) -> None:
+        """The order check and the write under one lock, so an earlier stop's
+        note never replaces a later one."""
+        with self._note_lock:
+            if order < self._note_written.get(execution_id, -1):
                 return  # a newer note on this run is already there
-            self._note_written[run.execution_id] = order
-            try:
-                await asyncio.to_thread(
-                    session_notices.add, project.db_path, run.notify_session_id, run.execution_id, text
-                )
-            except Exception as exc:
-                logger.error(f"Flow run '{run.execution_id}': note for its session failed: {exc}", exc_info=True)
+            self._note_written[execution_id] = order
+            session_notices.add(db_path, session_id, execution_id, text)
 
     async def _get_inactive(
         self, project: ProjectContext, execution_id: str

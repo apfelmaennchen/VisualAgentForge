@@ -4,6 +4,10 @@ from ruamel.yaml import YAML
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.definition_files import (
+    CHIP_CLASSES,
+    CHIP_PROPS,
+    flows_of,
+    usage_badge,
     definition_path,
     delete_button,
     delete_definition,
@@ -11,6 +15,7 @@ from visual_agent_forge.frontend.components.definition_files import (
 )
 from visual_agent_forge.frontend.components.frontmatter_document import FrontmatterDocument, FrontmatterError
 from visual_agent_forge.frontend.components.agent_context_panel import ContextCostPanel
+from visual_agent_forge.frontend.components.system_prompt_dialog import show_system_prompt
 from visual_agent_forge.frontend.components.skill_picker import SkillPicker
 from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
 from visual_agent_forge.config import settings
@@ -165,20 +170,28 @@ class AgentInspectorEditor:
             self.container.clear()
             self.container.set_visibility(False)
 
-    def render_header(self, filename: str):
-        """Renders the top bar containing action buttons."""
+    def render_header(self, filename: str, used_in: list[str] | None = None, md_content: str = ""):
+        """Renders the top bar containing action buttons; the flows using the
+        agent and its token cost as chips (details on a click)."""
         with ui.row().classes(
-                'w-full items-center justify-between pb-2 mb-3 border-b border-slate-200 flex-none h-[42px]'):
-            with ui.row().classes('items-center gap-2'):
+                'w-full items-center justify-between pb-2 mb-3 border-b border-slate-200 flex-none h-[42px] no-wrap'):
+            with ui.row().classes('items-center gap-2 no-wrap min-w-0 overflow-hidden'):
                 ui.label('AGENT').classes('text-xs font-bold text-slate-400 tracking-wider')
-                ui.label(f'agents/{filename}').classes('text-[10px] font-mono text-slate-400')
+                ui.label(f'agents/{filename}').classes('text-[10px] font-mono text-slate-400 truncate')
+                usage_badge(used_in)
+                if getattr(self, "_context_panel", None) is not None:
+                    self._context_panel.render_badge(md_content)
+                ui.button("System prompt", on_click=lambda: show_system_prompt(
+                    self.api_client, lambda: self.card.get_full_content())).props(CHIP_PROPS).classes(
+                    CHIP_CLASSES).tooltip(
+                    "System prompt as sent: built as a run builds it, with what VAF adds to this file")
                 if self.builtin:
                     ui.badge('project copy' if self.exists else 'built-in', color='grey-6').props('outline').tooltip(
                         'Replaces the built-in agent of the same name; delete it to get the built-in one back'
                         if self.exists else 'Ships with VAF and improves with its updates; saving creates a project copy'
                     )
 
-            with ui.row().classes('items-center gap-1'):
+            with ui.row().classes('items-center gap-1 no-wrap flex-none'):
                 ui.button(
                     'Save',
                     icon='save',
@@ -304,9 +317,14 @@ class AgentInspectorEditor:
             # field: rarely needed, typed in the text below where it is
         ]
 
+        used_in = await flows_of(self.api_client, "agents", agent_id)
+        # What the agent costs before the first question: a chip in the
+        # header, kept current while editing; details and Measure on a click
+        self._context_panel = ContextCostPanel(self.api_client, tool_infos, skill_infos,
+                                               text_of=lambda: self.card.get_full_content())
         # 5. Build UI inside container
         with self.container:
-            self.render_header(filename)
+            self.render_header(filename, used_in, md_content)
             self._notes = None
             if notes:
                 self._notes = ui.label(" ".join(notes)).classes(
@@ -323,11 +341,6 @@ class AgentInspectorEditor:
                     ).classes("text-xs text-sky-900")
 
             self._preload_hint = None  # a label of an earlier render is gone
-            # What the agent costs before the first question, above the form so it
-            # stays in sight; kept current while editing
-            self._context_panel = ContextCostPanel(self.api_client, tool_infos, skill_infos,
-                                                   text_of=lambda: self.card.get_full_content())
-            self._context_panel.render(md_content)
             self.card = self.card_cls(
                 fields=agent_fields,
                 initial_content=md_content,

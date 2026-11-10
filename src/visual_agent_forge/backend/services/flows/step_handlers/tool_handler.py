@@ -89,7 +89,7 @@ class ToolStepHandler(BaseStepHandler):
         }
         if step.approve:
             # The flow's author approved the call by writing it (see above)
-            tool_context[APPROVE_KEY] = lambda _tool, _args: ApprovalDecision(approved=True, status="approved_by_flow")
+            tool_context[APPROVE_KEY] = lambda _tool, _args, _reason=None: ApprovalDecision(approved=True, status="approved_by_flow")
 
         executor = ToolExecutor([tool], context=tool_context)
         result = await asyncio.to_thread(executor.execute, name, dict(resolved_inputs))

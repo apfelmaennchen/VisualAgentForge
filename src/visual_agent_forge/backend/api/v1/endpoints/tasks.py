@@ -67,7 +67,8 @@ def task_prompt(task_id: str, request: TaskPromptRequest, project: CurrentProjec
             detail=f"Missing input(s): {', '.join(missing)}",
         )
     try:
-        prompt = render_task_prompt(task, request.inputs)
+        # The person's own chat input: their text, no frames
+        prompt = render_task_prompt(task, request.inputs, frame_inputs=False)
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
     return TaskPromptResponse(prompt=prompt.strip() + format_note(task))

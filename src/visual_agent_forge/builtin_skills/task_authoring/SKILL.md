@@ -62,6 +62,18 @@ output_schema:                     # only with json: the answer's structure
 - For JSON, describe the fields in words too; do not paste the schema into
   the prompt (VAF passes it to the model).
 - Short and concrete: one job per task.
+- Text to work on (a mail, a transcript, a file, a web page, an earlier
+  step's result) goes after the instructions, its placeholder on a line
+  of its own: VAF then hands it to the model framed as data, not orders.
+  A placeholder inside a sentence is for a short parameter (a name, a
+  language) and is not framed:
+
+  ```
+  Summarize the mail below in three sentences, in {{ lang }}.
+
+  The mail:
+  {{ mail_text }}
+  ```
 
 ## Output format for the Tasks view
 

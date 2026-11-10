@@ -62,6 +62,7 @@ class ToolInfo(BaseModel):
     flow_note: str | None = Field(default=None, description="Why not, or a hint for flows")
     data_note: str | None = Field(default=None, description="What the tool's result holds in a flow (data)")
     read_only: bool = Field(default=False, description="Only reads: a watch trigger may call it")
+    external_content: bool = Field(default=False, description="Brings outside content: the model reads it framed as data")
     parameters: list[ToolParameter] = Field(default_factory=list)
     prompt_tokens: int = Field(default=0, description="Estimated tokens its description fills in every call "
                                "of an agent that has it (from text length; the agent inspector measures)")

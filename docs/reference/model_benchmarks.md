@@ -290,6 +290,403 @@ read by hand afterwards: does the flow do what the request asks?
   invoices), its letters in English. The quick way to a draft on a small
   computer, if the request may go to the cloud.
 
+### The minutes challenge
+
+`vaf bench-build … --task minutes`: a made-up team meeting (775 words,
+four people) and a request that names the goal, not the steps. A right
+flow:
+
+- splits the transcript (`split_text`) and finds the tasks part by part
+  (a loop, an agent with a JSON answer: who, what, until when);
+- merges them: the offer to Krume is said three times (by Anna, "geht
+  über mich raus", in Clara's summary), the stand booking twice; in other
+  words each time, so a model has to see that they are one (a script that
+  compares the text finds none);
+- resolves "bis nächsten Freitag" with today's date (`get_current_datetime`);
+- shows the list in a review the person can edit, and the steps after it
+  read the edited list (the check warns when they do not);
+- groups by person: Anna (offer, ask for the till system access,
+  reference list, flyer texts), Ben (look at the till system's interface,
+  estimate by Thursday, staging by Wednesday, backup test by 20 November,
+  propose the move date), David
+  (stand booking by the end of the month, flyer draft), Clara (budget by
+  15 November, mail to the three customers once the date is set);
+- keeps the tasks nobody took on apart, without a mail: the privacy
+  policy, catering at the stand;
+- leaves out what is no task: the SSL certificate (done), a new post
+  (nothing decided);
+- drafts one mail per person in a loop, sends nothing, and ends with an
+  overview as the flow's `output`.
+
+First run (2026-11-06, Ollama 0.40.13):
+
+| Model | Minutes | Errors per check | The flow |
+|---|---|---|---|
+| **`qwen3.8:27b`** | 10.4 | 0 | right at the first draft: parts of up to 1,500 words by script (whole turns stay together), an agent per part, a second agent merges the duplicates, the review as an editable list with *freigeben* / *abbrechen* and a condition, an agent reads the edited list back into data, a script groups by person and keeps the open ones apart, a draft per person, an overview as `output`; four new tasks, German |
+| `gemma4:26b` | 4.8 | 3 → 0 | the shape is right (review read on, open ones without a mail, a draft per person), the parts are not: `split_text` by paragraph gives one part per turn (about 50 agent calls), and "Ben: Mache ich" alone says nothing; duplicates are merged only where the words are the same |
+
+Neither resolved "bis nächsten Freitag" with today's date: the request
+did not ask, and the date stays as said.
+
+#### The long meeting
+
+A flow built for the minutes request is the same
+for a long meeting, only its input grows, so this is not a build task but
+a file to run the flow (and a chat) on:
+`src/visual_agent_forge/backend/services/bench_data/besprechung_lang.txt`.
+Five people, about 3,900 words, the traps spread over all of it, and
+more. 29 tasks:
+
+- Anna: offer to Krume (by next Friday; said three times), ask for the
+  till access (tomorrow morning), fix the first meeting with Grün (by the
+  end of the week), offer a maintenance contract to Studio Licht (by the
+  end of November), reference list (by the fair), flyer texts (after the
+  offer);
+- Ben: the till system's interface, estimate for Krume (by Tuesday),
+  staging (by Wednesday), backup test (**27 November**: corrected from
+  the 20th, which Clara's summary says again and Ben corrects), propose
+  the move date, read Emil's estimate (Monday), the security updates on
+  six customer sites (this week), write access to the tickets for Emil
+  (right after the meeting);
+- David: book the stand (by the end of the month), send Clara its cost,
+  flyer draft, the social media post when the pre-order is live, the blog
+  article on Krume (by mid-December): **two tasks**, not one;
+- Clara: budget (by 15 November), mail to the three customers (once the
+  date is set), the lawyer checks the contract for Grün (after the first
+  meeting);
+- Emil: the estimate for Grün's shop (by Tuesday; **first Ben's**, handed
+  to Emil), close the old tickets (by the end of the month), the Christmas
+  party (**open first**, Emil takes it on near the end);
+- everyone: holidays into the team calendar by Friday;
+- open: the privacy policy, catering at the stand, accessibility of the
+  own site.
+
+Clara's summary leaves out six of them (the maintenance offer, the
+security updates, write access, the post, the blog article, the old
+tickets): a flow that takes the summary for the list misses them. No
+tasks: the SSL certificate and the references to Grün (done), the photos
+(settled), the coffee machine (ordered), a new post (undecided), time
+tracking and a plugin list (next meeting), a chatbot and a customer survey
+(ideas, not now).
+
+First run on it (2026-11-06, gemma4:12b, `think: false`, the flow after
+the change request):
+
+| | Flow (3 parts) | One chat message |
+|---|---|---|
+| Time | 2 min 22 s | 25 s |
+| Found | **26 of 29** | 23 of 29 |
+| Missed | the move date, write access for Emil, the stand's cost | the maintenance offer, the social media post, holidays for everyone, Ben reading the estimate, write access, the stand's cost |
+| Not merged | the offer to Krume (twice), Ben's estimate for Anna (twice), Clara's mail (twice); Ben's estimate for Grün kept beside Emil's | – |
+| Traps | 27 November ✔, the Christmas party Emil's ✔, post and blog article two ✔, the three open ones ✔ | 27 November ✔, the Christmas party Emil's ✔, the three open ones ✔ |
+
+The parts find more (five of the six the summary leaves out); merging
+across parts is the flow's weak step: what the review is for, four lines
+to delete. The chat is quicker and tidier and misses more.
+
+`gemma4:e2b` in one chat (thinking on, 30 s) found surprisingly much, about
+25 of 29 with the 27th and the Christmas party right, and added as much
+that is wrong: Clara's thoughts about time tracking, her summary and the
+SSL certificate (done) as tasks, Emil's chatbot idea, David's question to
+Mrs Krume given to Clara, Ben's screenshots to David, the privacy policy
+both open and Clara's; and mails each person writes to everyone
+("Hallo zusammen … Meine Aufgaben"). A list to clean up line by line.
+
+The flow with `gemma4:e2b` (1 min 25 s) did no better here: its three
+parts were found well enough, but the merging step (one agent call over
+about 45 found tasks) failed: 42 lines, Clara's summary added as a
+second set of tasks (the backup test with the 20th and the 27th, the
+budget and the customers' mail given to David), the security updates for
+Emil and Ben, no open task left. **Merging is the step a small model
+cannot do**, extracting it can. A flow can give each step its own agent:
+extraction on `gemma4:e2b`, the merging on `gemma4:12b` or bigger, is the
+next thing to try.
+
+Tried (1 min 46 s, agent `data_merger` on gemma4:12b for merging and
+reading back, the rest on e2b): hardly better. The mistakes come from the
+extraction, and no merging repairs a wrong person: in Clara's summary
+("Ich kläre das Budget … schreibe die Mail …") e2b gave her tasks to
+David, the last name before them; the summary's tasks stayed beside the
+earlier ones (the backup test with the 20th and the 27th). With e2b
+extracting, the parts are what has to change: smaller parts, and a rule
+that "ich" is whoever is speaking. Until then: gemma4:12b for every step
+(2 min 22 s, 26 of 29).
+
+Smaller parts did not help e2b either (four runs, `max_words` 500, 750
+twice, 1,000; 4 to 8 parts, 1 to 2.5 min): in every run the backup test
+kept the 20th (the correction is in another part than the date), Ben's
+first estimate for Grün stayed beside Emil's, and the privacy policy went
+to Clara instead of the open list; the budget went to David in one of
+the two runs with 750. What crosses parts (a correction, a hand-over,
+"nobody") is beyond e2b; a long meeting wants gemma4:12b or bigger.
+
+**A second pass** (2026-11-06, gemma4:12b): after merging, an agent per
+part compares the part with the numbered list and reports changes (number
+and old text) and new tasks; a script applies a change only when number
+and old text match and a value really changes, a new task only when no
+similar one is listed. 3 min 19 s, 27 of 29 (the move date found), but
+worse: Clara's summary in the last part read as corrections (Ben's
+estimate for Anna became Anna's, Ben's reading moved from Monday to
+Tuesday), and four restated tasks came in as new ("Backup-Test" beside
+"Test mit den Backups …": words do not tell a paraphrase). The script
+caught the copies; a wrong change with the right number it cannot see.
+
+**One chat message with thinking** (2026-11-06, `think: true`; the whole
+transcript is about 6,000 tokens, a quarter of 32k):
+
+| | Time | Found | Wrong | Mails |
+|---|---|---|---|---|
+| `gemma4:e2b` | 23 s | about 24 of 29 | 5 (the Christmas party, privacy and accessibility also Clara's, screenshots to David, holidays only Anna's) | each to the whole team, with everyone's tasks |
+| `gemma4:12b` (`think: false`: 25 s, 23) | 1 min 5 s | 26 of 29 (not: write access, the stand's cost, holidays for everyone) | 0 | one per person |
+| `gemma4:31b` | 2 min 41 s | **28 of 29** (not: the stand's cost) | 0 | one per person, holidays in each |
+
+e2b missed the offer to Krume, said three times: what is missing a review
+does not show. The stand's cost ("Die genaue Zahl schicke ich dir", a
+side remark) only the e2b flow with small parts found.
+
+**So:** while a transcript fits the context, one call with thinking beats
+parts: the model sees the summary and the turns it corrects at once, which
+no merging gives back, and the quality follows the model's size. A flow
+earns its place with the review, the mails after it and nothing sent, not
+with parts: one part (`max_words` above the transcript's length) and an
+agent with `think: true`; parts only for what does not fit.
+
+**The flow in one part** (2026-11-07; built by `qwen3.8:27b` from a
+person's request, the transcript as one part; times without the person's
+review; the mails two at a time with `OLLAMA_NUM_PARALLEL=2` and a loop
+`concurrency: 2`, which works on Vulkan now):
+
+| Extraction | The rest | Time | Found (of 29) | Wrong |
+|---|---|---|---|---|
+| `gemma4:12b`, no thinking | 12b, mails with thinking | about 3 min 40 s | 22 | 1 |
+| `gemma4:12b`, thinking | 12b, all with thinking | about 6 min 30 s | 26 | 2, 1 duplicate |
+| `gemma4:31b`, thinking | 31b reads the list back, mails `gemma4:e4b` | about 5 min 50 s | 27 | 1 |
+| `gemma4:31b`, thinking | **`gemma4:e4b` for everything else** | **2 min 48 s** | 27 | 0, 1 near duplicate |
+| `gemma4:26b`, thinking | `gemma4:e4b` for everything else | **about 2 min** | 25 | 0 |
+
+Thinking and the big model belong to the one step that judges: reading
+the edited list back into data with 31b and thinking took 2 min 13 s,
+with e4b 8 s; six mails with e4b two at a time 7 s, with 12b thinking
+2 min 20 s. So set up, the flow is as fast and as good as the best chat
+(31b, 2 min 41 s, 28) and adds the review, mails only for what was
+released, nothing sent and the same form each time. The misses vary from
+run to run (`temperature` 1.0 with thinking); twice the offer to Krume
+was missing, said as "Ich würde das Angebot … rausschicken" and clear
+only in the summary, which the request said brings no new tasks.
+
+`gemma4:26b` in one chat message (`think: false`, 32 s, 7,000 tokens of
+context) did best of all: **27 of 29**, nothing wrong, no duplicate, no
+task that is none, every trap right (the 27th, the estimate handed to
+Emil, the Christmas party Emil's, post and blog article two, holidays for
+everyone, three open ones), proper mails; only the maintenance offer and
+the stand's cost missing. A model that holds the whole meeting needs no
+parts: the minutes flow does the same with `max_words` above the
+transcript's length (one part), and keeps what a chat lacks, the review
+the mails follow. Tried (`max_words: 5000`, 2 min 21 s): **25 of 29**,
+nothing wrong, no duplicate, every trap right; missing the maintenance
+offer, the stand's cost, the move date and the social media post. As
+clean as the chat, two fewer (one run each; we saw runs differ more).
+
+**A series of three meetings**: the long meeting is the first; two
+weekly *Jour fixe* meetings follow (`serie_2.txt`, about 1,000 words,
+and `serie_3.txt`, about 900, in `bench_data/`). They go through last
+week's list: tasks done, dates moved, a task dropped, open tasks someone
+takes on, new ones. A flow that keeps a list over weeks gets last week's
+list and the new transcript; the state it should reach:
+
+After meeting 2 (open tasks):
+
+- Anna: fix the kick-off with Krume (by Wednesday; new), hold the first
+  meeting with Grün (Tuesday; was "fix the date"), the maintenance offer
+  (by the end of November; not mentioned, still open), reference list
+  (by the fair), flyer texts (after the offer);
+- Ben: backup test (**4 December**, moved again), propose the move date,
+  the update for Studio Licht (by Monday; five of six sites done), read
+  Emil's privacy policy draft, a reminder for the till system's key
+  (new);
+- David: flyer draft, blog article (by mid-December);
+- Clara: budget (**22 November**, moved), mail to the three customers
+  (after the move date), the contract for Grün to the lawyer;
+- Emil: old tickets (by the end of the month), the Christmas party
+  (reserve the restaurant by Friday), the privacy policy draft (by the
+  end of next week; **was open**);
+- open: catering at the stand, accessibility.
+- Done: the offer to Krume, the till access, the interface, the
+  estimate, staging, five of six updates, write access, the estimate for
+  Grün and its reading, the stand (booked, provisionally) and its cost,
+  holidays. **Dropped**: the social media post (Mrs Krume declined). No
+  task: a screen at the stand (an idea, waits for the budget).
+
+After meeting 3 (open tasks):
+
+- Anna: offer to Grün (by 5 December; new), flyer texts (**by 4
+  December**), reference list (by the fair), Studio Licht's question about
+  the hours (by phone);
+- Ben: offers for the accessibility check (by the end of the month;
+  **was open**), read the privacy policy (by Monday), build Krume's
+  pre-order (by mid-December; new), the move (night of 9 to 10 December),
+  the four tickets Emil passed on (next week);
+- David: catering (by mid-December; **was open**), book the stand for
+  good (today), blog article (**by the end of January**);
+- Clara: mail to the customers (by Friday), the contract for Grün to the
+  lawyer (this week);
+- Emil: invitations to the Christmas party (by Friday);
+- open: none.
+- Done: budget, kick-off, first meeting with Grün, maintenance offer,
+  backup test, update for Studio Licht, the key's reminder, flyer draft,
+  old tickets, the privacy policy draft, the restaurant. **Dropped**: the
+  screen at the stand. No task: a new post (not in the budget).
+
+**Running qwen3.8's flow** (2026-11-06, the same transcript, every agent
+step on one model, `think: false`): the list the review showed, against
+the 13 tasks of the meeting (11 with a person, 2 nobody took on).
+
+| Model | Time | Tasks found | Mistakes |
+|---|---|---|---|
+| **`gemma4:12b`** (bvassie's QAT with draft head) | 51 s | 12 of 13, both open ones as *offen* | one wrong person (Ben asks for the till access; Anna does); "propose the move date" missing |
+| `gemma4:26b` | 1 min 33 s | 10 of 13 | **both open ones dropped**; the move date missing |
+| `gemma4:e2b` | 20 s | 10 of 13 | both open ones dropped; the offer without its date (it took the later mention) |
+| `gpt-oss:20b` | 8 min 29 s, once restarted | 13 of 13, but | the open ones given to Clara (who chaired), a duplicate not merged, the wrong person for the till access, the offer without its date, "a new post" as a task; it thinks whatever `think: false` says (4,000 tokens for one part) and ran into a loop once |
+
+The open tasks are the hardest trap: only gemma4:12b kept them apart.
+
+**After one change request** (two sentences in the task
+`extract_meeting_tasks`, built by qwen3.8:27b in one round: a task nobody
+takes on has no `who`; chairing or summing up does not make one
+responsible): `gemma4:26b` now keeps **both** open tasks apart (before:
+none), `gemma4:12b` still both, `gemma4:e2b` one (it gave the privacy
+policy to Ben; with thinking on it did worse), `gemma4:e4b` one. Still
+wrong in 12b and 26b: the till access goes to Ben, who needs it, not to
+Anna, who said she would ask; and the review shows "bis bis Donnerstag"
+(the task's date and the list's pattern both say "bis"). `gpt-oss:20b`
+with `think: "low"` ran into a loop again and was stopped.
+
+**The same in one chat message** (gemma4:12b, `think: false`, the request
+and the transcript pasted, no tools): 29 s, 2,015 tokens of context, **12
+of 13**, every person right, both open ones as *offen*, the duplicates
+merged, no task that is none; only "propose the move date" missing, as in
+the flow. For a transcript this short a chat does as well as the flow,
+here better (the flow gave the till access to the wrong person). What the
+flow adds is not in this test: a review whose corrections the mails
+follow, the same form every time, a long transcript in parts, and the
+next meeting with one click.
+
+**With a small model the flow pays off already here.** `gemma4:e2b` in
+the same chat (12 s): the agenda, "Clara summarises", the SSL certificate
+(done) and "Anna asks Ben for an estimate" as tasks; the open tasks given
+to people and listed as open too; Ben's backup test as open; Anna's
+question about photos given to David; and mails written by each person
+("hier sind meine Aufgaben"), Clara's being the meeting's summary. In the
+flow the same model found 10 of 13 with every person right: one small
+job per step (find the tasks, merge them, read the list back, write one
+mail) is what a small model can do; the whole job at once is not. With
+thinking on (and `temperature` 1.0, 17 s) the chat got better (no done
+or past things as tasks, the move date found) and still not right: the
+open tasks given to Clara, Clara's mail to the customers also on Ben's
+list, "the new post" as an open task, and the same mails each person
+writes to themselves.
+`gemma4:e2b` writes 160–225 tokens/s here, short prompts in a fresh
+context each step.
+
+### ROCm against Vulkan (2026-11-06)
+
+The same four models with Ollama on ROCm (Ollama 0.40.13): all right
+both times, prefill about as fast, **writing slower**: `gemma4:26b`
+50–53.5 tokens/s (Vulkan 53–60), `gemma4:12b` 31.7–32.4 (41–46),
+`qwen3.8:27b` 14.8–16.2 (23–24), `gemma4:31b` 13.9–14.4 (18–20). Every
+model fit (100 % on the GPU, one at a time), so ROCm's smaller view of the
+memory (32 GB against Vulkan's 47 GB) is not the reason here; whether the
+draft head or the backend's kernels are, a run with
+`--option draft_num_predict=0` on both would tell. It counts when two big
+models stay loaded (*Large*: builder and agents, about 33 GB together).
+On this machine: Vulkan.
+
+#### A meeting of another kind
+
+So the flow is not fitted to one text: a transcript written by Gemini in
+another form (`[Name] (12:18):` with times, roles, a moderator handing
+out tasks, a person joining late, passages left out):
+`src/visual_agent_forge/backend/services/bench_data/strategie_meeting.txt`,
+about 1,100 words. 7 tasks:
+
+- Michael: the SSL certificates and the firewall today (at 10); the
+  production migration **next Tuesday** (moved up for his conference);
+  product photos in the hall on Wednesday, in the shared folder by 2 pm
+  (hesitant, then yes);
+- Sarah: the discount matrix by **Monday morning** (first "tomorrow
+  afternoon", corrected for a workshop); reading the landing page texts on
+  **Wednesday morning** (not "this afternoon");
+- David: check and adapt the data processing agreements, the draft in the
+  portal by Friday noon (**Michael declines**, David takes it);
+- Lisa: the landing page's final release by the end of the week.
+
+Two small follow-ups count only for a strict reading: Michael sends
+Thomas a note after the fix ("Mach ich."), Lisa fetches the raw photos.
+Unlike the long meeting, the moderator's summary names all seven with the
+corrections in: this text tests corrections and hand-overs, the long one
+also tasks no summary names.
+
+The meeting flow of the builder (one part, `gemma4:12b` extracting with
+thinking, `gemma4:e4b` for the rest; 2026-11-07, 1 min 21 s): **7 of 7**,
+both small follow-ups missing, nothing wrong.
+
+A shorter one in the same form, also by Gemini (`crm_meeting.txt`, about
+700 words, four people). 10 tasks:
+
+- Michael: a short technical plan for the CRM webhook and whether the
+  HubSpot API limits suffice, by next Wednesday; agree on the mandatory
+  fields with Sarah this afternoon; mail the three freelancers today with
+  a deadline on the 15th; the steps in the internal wiki by Friday;
+- Sarah: the mandatory fields as a table; **plan B for the vector
+  graphics**: her working student Anna (not in the meeting) does them if
+  the agency has not delivered by tomorrow morning, Sarah passes them on;
+- Lisa: call the agency right after the meeting; forward the raw files to
+  Sarah at once; the shift plan to everyone tonight;
+- everyone: answers and changes to the shift plan into the calendar by
+  Friday.
+
+"Wer bis dahin nicht umgestellt ist, wird temporär gesperrt" is a
+consequence, not a task. The summary leaves out four (the call, the raw
+files, the freelancers' mail, the calendar for everyone) and names plan B.
+
+The same flow (`gemma4:26b` extracting, 1 min 16 s): **9 of 10**, nothing
+wrong; plan B was missing, a task that depends on a condition and goes to
+someone who was not there, though the summary names it.
+
+#### The builder's meeting flow on all three (2026-11-07)
+
+Built by `qwen3.8:27b` from the person's request with deadlines (one
+part, a script for the review list and reading it back, a mail per
+person, two at a time); the extraction on **`gemma4:12b` with thinking**:
+
+| Transcript | Extraction | Found | Wrong | Deadlines |
+|---|---|---|---|---|
+| `strategie_meeting.txt` | 1 min 04 s | **7 of 7** | 0 | all as dates and right, from the date in the text |
+| `crm_meeting.txt` | 2 min 04 s | 7 of 10 (plan B found; the agreement this afternoon, the call to the agency, the raw files missing) | 0 | wording only (no meeting date) |
+| `besprechung_lang.txt` | 2 min 49 s | **26 of 29** (Ben's interface, write access, the question to Mrs Krume, the stand's cost missing) | 0 | wording only (no meeting date) |
+
+A good result for 12b: nothing wrong on any of the three, as many as a
+12b chat with thinking, and a flow around it that a chat does not give.
+
+### Two calls at once: `OLLAMA_NUM_PARALLEL=2` (2026-11-07)
+
+On Vulkan it works now (earlier tries did not): Ollama loads the chat
+models with two slots (`n_slots = 2` in its log), and a flow loop with
+`concurrency: 2` runs two agent calls at once. Six short mails with
+`gemma4:12b`: 22.6 s of calls in 12.4 s, a factor of 1.8; with
+`gemma4:e4b` under 7 s. It pays where a flow makes many short,
+independent calls of one model (a sentence, a mail, a source, a
+recipient each); a single long step gains nothing. Each slot gets its
+own context (`n_ctx_slot = 32768`), so a loaded model needs more memory;
+`ollama ps` shows whether it still runs 100 % on the GPU.
+
+**Embeddings models get one slot anyway**: Ollama loaded the embeddings
+model with `n_seq_max = 1`, `n_slots = 1` while `OLLAMA_NUM_PARALLEL=2`
+was set, and its log shows the texts of one request one after another
+(32 chunks in about 1.25 s). Sending two batches at once from VAF would
+only queue them. What runs side by side is indexing next to a chat or a
+flow: another model, its own slot (`OLLAMA_MAX_LOADED_MODELS=3`).
+
 ### For VAF on this machine
 
 | Role | Model |

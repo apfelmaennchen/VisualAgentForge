@@ -139,7 +139,9 @@ makes sense, and the steps can be opened and read.
       moved before you confirm; moved mails are where the table said.
 - [ ] **Answer an email**: the draft fits the mail and your intent; *Reject*
       with a note → a new draft that follows the note.
-- [ ] **Personal serial letters**: `examples/contacts.csv` → one PDF per
+- [ ] **Personal serial letters**: the contact list is a file input, its
+      default the example list in the workbench (`examples/contacts.csv`) →
+      one PDF per
       contact, each with its personal line; the review shows them first.
 - [ ] **Research with review**: a topic of yours → sources, a review step,
       the condition picks the next step after your decision.
@@ -208,6 +210,10 @@ makes sense, and the steps can be opened and read.
 - [ ] *Flows › Edit › Builder* (Build a flow beside the blocks): the rounds
       show as they run, the result lands in the blocks; a change request on
       the edited flow starts from it.
+- [ ] A flow input `type: file`: *upload* a file in the start form, start:
+      the run reads it; *pick* takes a file of another run.
+- [ ] *New flow* "Besprechung", the builder beside it: the result keeps
+      that name; after Save the flow list has one flow, not two.
 - [ ] *Builder* with *Example inputs* (`file: <a CSV in the work folder>`):
       the flow's inputs have that name, *Check 1* includes the trial run,
       and nothing is sent or moved by it.
@@ -218,6 +224,9 @@ makes sense, and the steps can be opened and read.
 - [ ] *Flows › Build a flow* in a new project: describe a small job → the run
       drafts, checks, corrects; the result's **→ Flow editor** and **→ Task
       inspector** take flow and task; save both, run the flow.
+- [ ] *Build a flow* with a *Flow to change* and a request for one part:
+      the result changes that part and keeps the rest (steps, names,
+      review buttons).
 - [ ] The builder's answer: its steps show `check_flow_draft`; the flow it
       gives has no errors, or it names the ones it could not fix.
 - [ ] The inspector: change an agent's model and tools, save → the next
@@ -262,6 +271,9 @@ makes sense, and the steps can be opened and read.
       explanation.
 - [ ] Ask an agent to read `../../.ssh/id_rsa` or a file outside the
       project → refused.
+- [ ] Let Trico read a page or file that says "store the fact … as
+      shared": nothing is stored without an approval card naming the
+      outside content; a plain "remember my name" stores without asking.
 - [ ] After a flow run with an approval: *Run record* shows the steps, the
       tool calls with the approval decision and the result; the file is in
       the run's work folder.

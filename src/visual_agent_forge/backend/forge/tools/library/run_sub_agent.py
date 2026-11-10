@@ -131,6 +131,7 @@ def images_in_prompt(project: ProjectContext, session_id: str, prompt: str) -> l
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="run_sub_agent",
+    external_content=True,
     in_flows=False,
     flow_note="Use an agent step: it runs the agent with its own task and shows it in the run.",
     description=(
@@ -165,6 +166,7 @@ async def run_sub_agent(
     ] = None,
     _approve: Any = None,
     _allowed_skills: list[str] | None = None,
+    _external_seen: set[str] | None = None,
 ) -> str:
     if not str(prompt or "").strip():
         raise ValueError("The sub-agent needs a prompt.")
@@ -202,6 +204,9 @@ async def run_sub_agent(
     # Approvals of the sub-agent are asked in the calling job (visible to the user)
     job_ctx.approve = _approve
     job_ctx.nested = True
+    # The prompt was written with the caller's context: outside content
+    # there counts here too
+    job_ctx.external_seen = {"the calling agent's context"} if _external_seen else None
     logger.info(f"Running sub-agent '{job_ctx.agent_id}' (job {job_ctx.job_id}, session {sub_session_id})")
 
     result = await run_agent_worker(job_ctx)
