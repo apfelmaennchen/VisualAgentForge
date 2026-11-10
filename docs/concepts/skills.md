@@ -57,7 +57,10 @@ system prompt, so the agent need not load them — reliable also with small
 models that skip `load_skill_profile`. Meant for special agents with one or
 two skills: it costs tokens in every call, and it needs a list of skills
 (not `["*"]`, then it is ignored). The skills' files are still read with
-`load_skill_resource`.
+`load_skill_resource`. If the agent calls `load_skill_profile` for a
+preloaded skill anyway, it gets one line back ("already in your system
+prompt") instead of the instructions a second time: a model once loaded
+its preloaded skills 25 times in one build, until the context ran out.
 
 A Markdown file longer than about 4,000 tokens comes as its **outline**:
 its headings, each with its size, and the text before the first one. The

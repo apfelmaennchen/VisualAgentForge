@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-10
+- `load_skill_profile` answers a preloaded skill with one line ("already
+  in your system prompt") instead of its instructions again: as builder,
+  `nemotron-3.5-lightning` loaded the four preloaded skills 25 times in
+  one build until the context ran out (no flow in three requests).
 - The German example pack *Arbeitszeugnis* has a page of its own,
   [examples/arbeitszeugnis.md](examples/arbeitszeugnis.md) (moved from
   the skills page); the concept pages use neutral examples and link it.
