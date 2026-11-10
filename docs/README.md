@@ -47,8 +47,8 @@ Newest first. Details are in the pages above and in the git log.
   flow's sources after the first waited for *Update index*).
 - *Collect sources* reads the pages four at a time (`concurrency: 4` on
   `fetch`: only the network is waited for).
-- Model benchmarks: `glm-4.7-flash` (no prompt cache under Ollama, with
-  thinking or without) and `ripple-preview` (65B, fits in 64 GB, 5 tok/s).
+- Model benchmarks: `glm-4.7-flash` (no prompt cache in the bench, but in
+  the chat; cause open) and `ripple-preview` (65B, fits in 64 GB, 5 tok/s).
 - Model benchmarks: `OLLAMA_NUM_PARALLEL` with long prompts (*Collect
   sources*: 1.15 with two slots, nothing more with three), `gemma4:e4b`
   against `gemma4:12b` as source rater, and the memory a slot costs for

@@ -166,17 +166,21 @@ read again, so it is a comparison, not a pace.
   tools looked up all four cities; `qwen3.5:9b`, `mistral-nemo` and
   `llama3.2:3b` then named the wrong city as the warmest. The 3B model is
   by far the fastest (9–15 s) and fine for a lookup, not for a comparison.
-- **`glm-4.7-flash` reads the whole prompt again in every tool round**
-  (2026-11-10): the prompt grew by one tool result (+4,400 tokens), yet
-  it took a full prefill (30 s), with thinking and with `think=false`
-  alike, so the thinking of earlier rounds is not the cause. Its chat
-  template is built into Ollama (`renderer glm-4.7`), not readable with
-  `ollama show --template`; whether it changes something before the last
-  message or Ollama keeps no cache for this architecture (`glm4moelite`)
-  would show in Ollama's debug log. For a mixture of experts it is slow
-  here too (21–27 tok/s writing, about 330 reading, against 53–64 and
-  1,300–2,000 for `gemma4:26b` and `qwen3.6:35b`): no candidate on this
-  machine for now.
+- **`glm-4.7-flash`: no prompt cache in the bench, but in the chat**
+  (2026-11-10): in `vaf bench` a call whose prompt had grown by one tool
+  result (+4,400 tokens) read the whole prompt again (30 s), with thinking
+  and with `think=false` alike. In the chat, with the weather skill and
+  `generic_api_request` (one or two calls a round), the cache worked
+  (21,800 tokens in 10.6 s): 32–47 s for a weather question, about twice
+  as long as `gemma4:26b` (22 s), whose answer had the weekday wrong while
+  GLM's summary contradicted its own table. The clearest difference is the
+  size of the tool results (the bench's hourly stand-in adds 4,000–5,700
+  tokens a round, the chat a few hundred); the cause is open. Its chat
+  template is built into Ollama (`renderer glm-4.7`); Ollama's debug log
+  (`OLLAMA_DEBUG=1`) shows per request how much came from the cache. For a
+  mixture of experts it is slow here (21–35 tok/s writing, about 330
+  reading without the cache, against 53–64 and 1,300–2,000 for
+  `gemma4:26b` and `qwen3.6:35b`).
 - **`ripple-preview` (65B dense, made for agentic coding) fits, but
   crawls:** 39.3 GB at Q4_K_M ran 100 % on the GPU with a 32k context,
   right in both prompts, but writes 5.4 tokens/s and thinks long (1,100–
