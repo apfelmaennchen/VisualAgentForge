@@ -677,8 +677,39 @@ models with two slots (`n_slots = 2` in its log), and a flow loop with
 `gemma4:e4b` under 7 s. It pays where a flow makes many short,
 independent calls of one model (a sentence, a mail, a source, a
 recipient each); a single long step gains nothing. Each slot gets its
-own context (`n_ctx_slot = 32768`), so a loaded model needs more memory;
-`ollama ps` shows whether it still runs 100 % on the GPU.
+own context (`n_ctx_slot = 32768`), but for gemma4 that costs little
+memory (below); `ollama ps` shows whether a model still runs 100 % on the
+GPU.
+
+**Long prompts gain little** (2026-11-10, *Collect sources*, the same 76
+scraped pages rated three times with `gemma4:12b`, `num_ctx` 32768, and
+once with `gemma4:e4b`):
+
+| Rating loop | Time | Per call | Ratings |
+|---|---|---|---|
+| `gemma4:12b`, one at a time | 7 min 48 s | writes 33 tok/s, reads 700–1,560 tok/s | 34 useful |
+| `gemma4:12b`, `OLLAMA_NUM_PARALLEL=2` | 6 min 45 s | writes 10–14, reads 200–550 | the same 76 |
+| `gemma4:12b`, `OLLAMA_NUM_PARALLEL=3` | 7 min 00 s | writes 6–12, reads 230–570 | the same 76 |
+| `gemma4:e4b`, one at a time | 3 min 17 s | writes 105 tok/s | 41 useful: 69 of 76 as 12b |
+
+A page is about 2,000 tokens to read and 70 to write. Reading is the
+GPU's work, and two or three slots share it: while one slot reads, the
+other writes at a third of its speed. Short prompts (the mails above)
+gain a factor of 1.8, pages of 2,000 tokens 1.15 with two slots and
+nothing more with three. `gemma4:12b` gave exactly the same ratings in all
+three runs. `gemma4:e4b` was 2.4 times as fast, but all seven pages it
+judged differently it took as useful where 12b did not (the legal
+"Berufung" of a business lexicon, three pages on work-life balance), and
+12 of its 76 reasons were in English although the topic was German. For a
+rating that someone reviews anyway e4b will do; 12b needs nothing taken
+out.
+
+**Memory per slot** (VRAM while the flow ran, `num_ctx` 32768, measured by
+the user): `gemma4:12b` 10,611 MB with two slots, 11,395 MB with three
+(GTT 1,616 and 1,625 MB); `gemma4:26b` 19,709 and 20,301 MB. A slot more
+costs 0.6–0.8 GB, not another full 32k cache: most of gemma4's layers use
+a sliding window, whose cache does not grow with `num_ctx`. Other model
+families may need much more per slot; measure with `ollama ps`.
 
 **Embeddings models get one slot anyway**: Ollama loaded the embeddings
 model with `n_seq_max = 1`, `n_slots = 1` while `OLLAMA_NUM_PARALLEL=2`

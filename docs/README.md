@@ -42,6 +42,10 @@ Newest first. Details are in the pages above and in the git log.
   the skills page); the concept pages use neutral examples and link it.
   It will not be in the release; example packs are to become installable
   from outside VAF ([roadmap](plans/roadmap.md)).
+- Model benchmarks: `OLLAMA_NUM_PARALLEL` with long prompts (*Collect
+  sources*: 1.15 with two slots, nothing more with three), `gemma4:e4b`
+  against `gemma4:12b` as source rater, and the memory a slot costs for
+  gemma4 (0.6–0.8 GB at 32k, measured).
 - Flow run notes for the chat that started a run are written under a
   thread lock: an asyncio lock bound to one event loop lost a note now
   and then (seen on Windows CI).
