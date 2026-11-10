@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-10
+- Flow check: a task input declared in `input_variables` that its prompt
+  never uses is an error ("the model never sees it"); a builder's task
+  said "You receive a source text" without `{{ text }}`.
 - Flow check: `{{ loop.item }}` (as other flow tools write the current
   item) is an error that names the loop's `item_var`, before any trial; a
   run's error says it too. `flint` kept writing `loop.item.url` through

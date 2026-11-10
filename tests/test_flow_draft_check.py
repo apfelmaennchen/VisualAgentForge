@@ -1338,3 +1338,17 @@ def test_loop_item_names_the_loop_s_item_var(tmp_path):
 
     with pytest.raises(TemplateResolveError, match="item_var gives"):
         InputResolverService().evaluate("{{ loop.item.url }}", {"loop": {"index": 1}, "candidate": {"url": "u"}})
+
+
+def test_a_task_input_its_prompt_does_not_use_is_an_error(tmp_path):
+    """A builder declared text, topic and url and wrote "You receive a
+    source text" without {{ text }}: the model would rate pages unseen."""
+    project = make_project(tmp_path)
+    flow = ("---\nname: f\ninputs:\n  - name: page\n    type: text\nsteps:\n"
+            "  - id: rate\n    type: agent\n    agent_id: vaf_default\n    task_id: rate_page\n"
+            "    inputs:\n      text: \"{{ inputs.page }}\"\n      topic: x\n---\n")
+    task = ("---\nname: rate_page\ninput_variables: [text, topic]\noutput_format: text\n---\n"
+            "Rate the source text you receive for the topic {{ topic }}.\n")
+    messages = [p.message for p in check_text(flow, project, new_tasks={"rate_page"}, task_files=[task])]
+    assert any("declares input 'text' but its prompt does not use it" in m and "'{{ text }}'" in m for m in messages)
+    assert not any("input 'topic' but" in m for m in messages)

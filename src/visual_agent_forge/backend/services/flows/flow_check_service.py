@@ -497,7 +497,20 @@ class FlowChecker:
 
         mapped = set((step.inputs or {}).keys())
         needed = list(task.input_variables)
-        for name in _template_variables(task.prompt_template):
+        in_prompt = set(_template_variables(task.prompt_template))
+        for name in task.input_variables:
+            if name not in in_prompt:
+                # Declared and passed, but the prompt never shows it: the
+                # model judges without it (a builder wrote "You receive a
+                # source text" with no {{ text }} anywhere)
+                self._add(
+                    "error",
+                    f"Task '{step.task_id}' declares input '{name}' but its prompt does not use it: the model "
+                    f"never sees it. Put '{{{{ {name} }}}}' into the task's prompt where it belongs (the text "
+                    "to work on on a line of its own), or remove it from input_variables.",
+                    step, path, "task_id",
+                )
+        for name in in_prompt:
             if name not in needed:
                 needed.append(name)
         for name in needed:

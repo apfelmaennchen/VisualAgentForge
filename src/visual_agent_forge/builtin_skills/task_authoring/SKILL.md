@@ -57,7 +57,9 @@ output_schema:                     # only with json: the answer's structure
 
 ## The prompt
 
-- Starts after the frontmatter; uses the inputs as `{{ mail_text }}`.
+- Starts after the frontmatter; uses the inputs as `{{ mail_text }}`:
+  every name in `input_variables` appears in the prompt, or the model
+  never sees it (the flow check calls a missing one an error).
 - Says what to do, with which input, and what the answer must contain.
 - For JSON, describe the fields in words too; do not paste the schema into
   the prompt (VAF passes it to the model).
