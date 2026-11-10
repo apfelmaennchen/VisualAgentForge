@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+import threading
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -124,7 +125,11 @@ class FlowRunManager:
         # continued at once), and an earlier one must not replace it then
         self._note_order = itertools.count()
         self._note_written: dict[str, int] = {}
-        self._note_lock = asyncio.Lock()
+        # A thread lock, not an asyncio one: this manager lives as long as
+        # the module, an asyncio.Lock binds to the first event loop it waits
+        # on and then fails on another (tests, the CLI); the note is written
+        # in a worker thread anyway
+        self._note_lock = threading.Lock()
 
     # --- queries ---------------------------------------------------------
 
@@ -400,16 +405,20 @@ class FlowRunManager:
 
     async def _notify_session(self, project: ProjectContext, run: FlowRunState, order: int, text: str) -> None:
         """Stores the note; the session's next turn gets it (session_notices)."""
-        async with self._note_lock:
-            if order < self._note_written.get(run.execution_id, -1):
+        try:
+            await asyncio.to_thread(self._write_note, project.db_path, run.notify_session_id,
+                                    run.execution_id, order, text)
+        except Exception as exc:
+            logger.error(f"Flow run '{run.execution_id}': note for its session failed: {exc}", exc_info=True)
+
+    def _write_note(self, db_path: str | Path, session_id: str, execution_id: str, order: int, text: str) -> None:
+        """The order check and the write under one lock, so an earlier stop's
+        note never replaces a later one."""
+        with self._note_lock:
+            if order < self._note_written.get(execution_id, -1):
                 return  # a newer note on this run is already there
-            self._note_written[run.execution_id] = order
-            try:
-                await asyncio.to_thread(
-                    session_notices.add, project.db_path, run.notify_session_id, run.execution_id, text
-                )
-            except Exception as exc:
-                logger.error(f"Flow run '{run.execution_id}': note for its session failed: {exc}", exc_info=True)
+            self._note_written[execution_id] = order
+            session_notices.add(db_path, session_id, execution_id, text)
 
     async def _get_inactive(
         self, project: ProjectContext, execution_id: str
