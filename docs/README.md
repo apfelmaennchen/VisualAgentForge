@@ -41,6 +41,9 @@ Newest first. Details are in the pages above and in the git log.
   in your system prompt") instead of its instructions again: as builder,
   `nemotron-3.5-lightning` loaded the four preloaded skills 25 times in
   one build until the context ran out (no flow in three requests).
+- Model benchmarks: `qwen3-coder` as builder: 2.5–12 minutes a request,
+  no flow that does its job (without thinking, speed does not make a
+  builder).
 - The German example pack *Arbeitszeugnis* has a page of its own,
   [examples/arbeitszeugnis.md](examples/arbeitszeugnis.md) (moved from
   the skills page); the concept pages use neutral examples and link it.
