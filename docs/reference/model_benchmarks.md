@@ -389,6 +389,16 @@ read by hand afterwards: does the flow do what the request asks?
   paragraph (one agent call per paragraph of a long transcript), only
   identical tasks merged, the review as raw JSON in a text field.
 
+  `lfm2.5:24b` (local, 2026-11-11, 23:00): **no flow** for any of the
+  three, after two corrections each: *sources* 8.8 minutes (`2 → 1 → 6`),
+  *reminders* 9.4 (`4 → 3 → 2`), *minutes* 13.4 (`19 → 14 → 11`). It
+  does not write VAF's flow format: inputs as `topic: string`, loop steps
+  without `type`, scripts as quoted one-line strings in the frontmatter
+  instead of a ```` ```python ```` block, a missing closing `---`; the
+  corrections fixed one thing and broke another. Fast for its size
+  (about 70 tokens a second out, 9,000 to 21,000 tokens a round), but
+  not a builder.
+
   Four of ten right or working as asked, two more working with a
   deviation. In five trials all five pages failed to load ("failed and
   kept as error entries … × 5"; the flows pass the URL right, so the pages
