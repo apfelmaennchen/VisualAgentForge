@@ -40,6 +40,9 @@ Newest first. Details are in the pages above and in the git log.
 - Model benchmarks: two cloud models as builder reference: `beam:cloud`
   built all three requests right in about five minutes, `glm-5.3:cloud`
   the most careful *Collect sources*.
+- Model benchmarks: `glm-5.3-flash:cloud` built all three requests right
+  in under seven minutes, in places more thoroughly than beam, at a fraction
+  of glm-5.3's price.
 - `flow_authoring` and the flows page say what a loop's result holds: per
   item the last step's value itself, not keyed by the step's id
   (`gemma4:31b` read each search as `{'web_search': …}` and found no hits).
