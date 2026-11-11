@@ -315,6 +315,20 @@ vaf knowledge reindex [--project P] [--folder F]
   could show in the panel beside Trico's chat (with a link to the run).
   Trico had told the user to watch the flow "beside the chat", where it
   never shows (the tool's answer now says where to look).
+- ***Collect sources* finds less noise** (from a run Trico started,
+  2026-11-11: 17 broad queries, 79 pages rated, 70 kept; among them a
+  dictionary entry, professorial appointments at a university and
+  pastoral pages for "Berufung", and many coaching blogs):
+  - **Trico writes specific queries**: the `run_flows` skill (or the
+    flow's input description, which `list_flows` passes on) tells him to
+    add what makes articles likely ("study", "research", "open access
+    full text", the field) and to leave out bare "how to find …" queries,
+    which find blogs.
+  - **The rater sorts out pages that only share the word**: the task
+    `rate_source` names dictionary entries, job and appointment pages,
+    and pages using the word in another sense (church, law) as `other`
+    and not useful, and blogs without sources as useful only when they
+    add something. Measured against this run's 79 pages before and after.
 - *Stop* during a long prefill (checked 2026-11-11): while the model
   writes, *Stop* closes Ollama's connection within one token and Ollama
   stops; while it still reads a long prompt (no token yet), the job's
