@@ -322,6 +322,15 @@ read by hand afterwards: does the flow do what the request asks?
   | `beam:cloud` (an Ollama cloud model, as reference; run the same evening, about 0.01 USD) | 1.1 | 0 | right at the first draft, the same way as qwen3.8; its scripts also accept results keyed by step id, guarding against the mistake gemma4:31b made |
   | `glm-5.3:cloud` (cloud reference, about 0.26 USD) | 3.5 | 0 | right at the first draft and the most careful: the only one with `on_error: collect` on the rating loop too (a failed rating shows as such, like the template's), the URL taken from the search on purpose ("the model does not echo URLs"), a table of all sources with their count |
 
+  `beam:cloud` then built all three requests (2026-11-11, 20:33): *sources*
+  0.8 minutes right, *reminders* 1.4 (`1 → 0`) right (grouped per customer
+  in a script, the review shows the list with *Erstellen*/*Abbrechen*, one
+  German draft per customer), *minutes* 2.9 (`5 → 0`) right (sections as
+  asked, the review list written by a script and read back by a script
+  after your corrections, *offen* without a mail, an overview at the end;
+  thinking only for extracting and merging). Three of three in about five
+  minutes for a few cents: as right as `qwen3.8:27b`, ten times as fast.
+
   Four of ten right or working as asked, two more working with a
   deviation. In five trials all five pages failed to load ("failed and
   kept as error entries … × 5"; the flows pass the URL right, so the pages
