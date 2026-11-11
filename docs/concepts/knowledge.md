@@ -149,6 +149,12 @@ the sub-agent used, so when Trico hands a question to
 `vaf_knowledge_analyzer`, the sources appear under Trico's answer (and he can
 name them).
 
+**Which files a folder holds.** `vaf_knowledge_analyzer` lists a folder's
+files with `list_files` (`knowledge/sources`: names, sizes, dates); the
+search only finds the files that match a question. To tidy a folder, ask
+for the list and which files look off-topic; delete them yourself with 🗑
+in *Knowledge* (no agent deletes files).
+
 ## How it works
 
 - **Converting:** PDFs become Markdown with

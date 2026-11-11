@@ -58,6 +58,10 @@ Newest first. Details are in the pages above and in the git log.
   say so instead of going on (a step added before the review would
   otherwise run after the approval); *Restart from a step* takes the new
   version.
+- Knowledge: `vaf_knowledge_analyzer` (project template) has `list_files`
+  and lists the files of a knowledge folder; `knowledge_list_structure`
+  names only folders, so "which articles are in sources?" had no answer.
+  Existing projects: `vaf examples update`.
 - Chat: earlier turns stay whole while they fill at most half of the
   agent's context (`VAF_HISTORY_CONTEXT_SHARE`); beyond that older tool
   results become outlines (first line, headings, list lines, JSON keys)

@@ -2583,6 +2583,14 @@ challenge was missing.
       requests* or `session_history_read` compared): headings kept, the note
       with the length; the newest earlier turn stays whole.
 
+## 87. The knowledge agent lists a folder's files (2026-11-11)
+
+- [ ] `vaf examples update` in an existing project: `vaf_knowledge_analyzer`
+      gets `list_files` (unless you changed the file: then it is listed).
+- [ ] Ask Trico "which articles are in knowledge/sources, and which look
+      off-topic?": the knowledge agent lists them all (the head line counts
+      them) and names candidates; deleting stays with you in *Knowledge*.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
