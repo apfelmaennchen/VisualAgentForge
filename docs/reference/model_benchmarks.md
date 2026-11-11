@@ -319,6 +319,7 @@ read by hand afterwards: does the flow do what the request asks?
   | `ornith-1.5:35b` | 12.8 | 5 → 0 | broken: the useful list and `keep` take the URL from ratings that have none |
   | `glm-4.7-flash` | 18.2 | 4 → 1 → 2 | no flow: its rating task never uses `topic` (the new check), the last round made it worse |
   | `nemotron-3.5-lightning` | 8.6 | 5 → – | no flow: Ollama aborted on its token repeat limit |
+  | `beam:cloud` (an Ollama cloud model, as reference; run the same evening, about 0.01 USD) | 1.1 | 0 | right at the first draft, the same way as qwen3.8; its scripts also accept results keyed by step id, guarding against the mistake gemma4:31b made |
 
   Four of ten right or working as asked, two more working with a
   deviation. In five trials all five pages failed to load ("failed and
