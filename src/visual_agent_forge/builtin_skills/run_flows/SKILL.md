@@ -25,8 +25,10 @@ doing the same by hand when one fits.
 3. `start_flow` with `flow_id` and `inputs`, e.g.
    `{"flow_id": "write_invoice", "inputs": {"recipient": "Customer Ltd\n7 Client Road\n80331 Munich", "items": "6h consulting at 95 €", "number": "2026-018"}}`.
    The user approves the start.
-4. Tell the user in one or two sentences that it runs, and that reviews
-   of the flow wait in the **Flows** view. Do not wait for it.
+4. Tell the user in one or two sentences that it runs, and where to
+   follow it: **Flows** in the sidebar, then the flow; its newest run is
+   shown there, and its reviews wait there (not in the panel beside the
+   chat). Do not wait for it.
 
 An error names the problem (an unknown flow, a missing or wrong input):
 fix exactly that and try once more, or ask the user.

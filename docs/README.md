@@ -58,6 +58,9 @@ Newest first. Details are in the pages above and in the git log.
   say so instead of going on (a step added before the review would
   otherwise run after the approval); *Restart from a step* takes the new
   version.
+- Chat: a flow Trico (or any agent) starts says where to follow it, in
+  *Flows* in the sidebar; models had pointed the user to the panel beside
+  the chat, where flows never show. A button *Open run* is on the roadmap.
 - Model benchmarks: `muse-glimmer` built *sources* and *reminders* right,
   *minutes* broken (a loop's result read as keyed by the step's id), in
   12 to 15 minutes each; `lfm2.5:24b` built none of the three (it does not

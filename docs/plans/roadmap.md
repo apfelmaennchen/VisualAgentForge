@@ -308,6 +308,13 @@ vaf knowledge reindex [--project P] [--folder F]
     only, a ```markdown block starting with ---") instead of the check's
     "Field required". `nemotron-3.5-lightning` and `qwen3-coder` lost
     whole builds to rounds of announcements.
+- **Open a run from the chat** (2026-11-11): a flow started from the chat
+  (`start_flow`) runs in the background; the user finds it only through
+  *Flows* in the sidebar. A button *Open run* under the `start_flow`
+  call jumps to the Flows view with this run, and a review it waits for
+  could show in the panel beside Trico's chat (with a link to the run).
+  Trico had told the user to watch the flow "beside the chat", where it
+  never shows (the tool's answer now says where to look).
 - *Stop* during a long prefill (checked 2026-11-11): while the model
   writes, *Stop* closes Ollama's connection within one token and Ollama
   stops; while it still reads a long prompt (no token yet), the job's

@@ -141,8 +141,10 @@ def start_flow(
     name = manager.executor.flow_loader.load_flow_by_id(flow_id, Path(_project.path)).name
     return (
         f"Started flow '{name}' (execution_id {run.execution_id}, session {run.session_id}). It runs "
-        "in the background; reviews it needs are done by the user in the Flows view. When it stops "
-        "you get a system note in this chat; get_flow_run shows its state now."
+        f"in the background. The user follows it and does its reviews in the Flows view: Flows in the "
+        f"sidebar, then '{name}'; its newest run is shown there. Not in the panel beside the chat: tell "
+        "the user where to look. When it stops or waits for a review, you get a system note with "
+        "the user's next message; get_flow_run shows its state now."
     )
 
 

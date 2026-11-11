@@ -2563,6 +2563,14 @@ challenge was missing.
       flow was changed; *Restart from a step* (the failed one) runs it with
       the fix.
 
+## 85. A flow started from the chat says where to find it (2026-11-11)
+
+- [ ] Ask Trico to collect sources on a topic: his answer names *Flows* in
+      the sidebar (and the flow) as the place to follow the run and do the
+      review, not the panel beside the chat.
+- [ ] After the review, the next message to Trico: he knows the run
+      waited or completed (the system note).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
