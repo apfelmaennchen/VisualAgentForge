@@ -340,9 +340,16 @@ read by hand afterwards: does the flow do what the request asks?
   *minutes* merging duplicate tasks in a script (same person, similar
   wording) instead of a model, two text fields in the review (with a
   person, open) read back by a script. It thinks more than beam (18,000
-  to 36,000 tokens a draft). At Ollama's prices of 2026-11-11 the three
-  builds came to roughly 4 cents with beam and 7 with glm-5.3-flash;
-  `glm-5.3` cost about 30 cents for *sources* alone.
+  to 36,000 tokens a draft). `glm-5.3:cloud` built *minutes* right as
+  well (3.7 minutes, no correction), merging only tasks of the same
+  wording (and saying so in its answer); its draft round thought 50,638
+  tokens and filled 99% of the builder's 65,536-token context, a little
+  more and the draft would have been cut. Cost by Ollama's usage page
+  (prices of 2026-11-11): beam under a cent per request, about 2 cents for
+  all three builds; glm-5.3-flash about 6 cents for all three; glm-5.3
+  26 cents for *sources* and 23 for *minutes*. Beam and glm-5.3 read
+  most of a correction round from the prompt cache (58–98%),
+  glm-5.3-flash 24–32%.
 
   Four of ten right or working as asked, two more working with a
   deviation. In five trials all five pages failed to load ("failed and

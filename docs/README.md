@@ -43,6 +43,8 @@ Newest first. Details are in the pages above and in the git log.
 - Model benchmarks: `glm-5.3-flash:cloud` built all three requests right
   in under seven minutes, in places more thoroughly than beam, at a fraction
   of glm-5.3's price.
+- Model benchmarks: `glm-5.3:cloud` built *minutes* right too, its draft
+  filling 99% of the builder's context; costs from Ollama's usage page.
 - `flow_authoring` and the flows page say what a loop's result holds: per
   item the last step's value itself, not keyed by the step's id
   (`gemma4:31b` read each search as `{'web_search': …}` and found no hits).
