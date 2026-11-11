@@ -376,6 +376,19 @@ read by hand afterwards: does the flow do what the request asks?
   dates only), neither offers to skip a customer. Twice the time for
   details a correction by hand also gives; one run each.
 
+  `muse-glimmer` (local, 2026-11-11, 22:19): *sources* right (14.9
+  minutes, no correction; pages paired with their hits, the URL from the
+  hit; for once two of five pages loaded, so the trial reached the
+  rating), *reminders* right (14.6 minutes, `1 → 0`: `output` named a
+  step inside the condition; dates compared as text, a letter task with
+  only a body), *minutes* **broken** (11.9 minutes, `0` errors, two
+  warnings): its scripts read each loop result as `{'extract': …}` and
+  `{'draft_mail': …}`, keyed by the step's id, so no task and no draft
+  arrive; the trial warned that the mail loop had nothing to go over,
+  and the warning started no correction. Besides: `split_text` by
+  paragraph (one agent call per paragraph of a long transcript), only
+  identical tasks merged, the review as raw JSON in a text field.
+
   Four of ten right or working as asked, two more working with a
   deviation. In five trials all five pages failed to load ("failed and
   kept as error entries … × 5"; the flows pass the URL right, so the pages

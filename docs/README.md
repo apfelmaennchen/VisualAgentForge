@@ -53,6 +53,14 @@ Newest first. Details are in the pages above and in the git log.
   memory at the same bandwidth).
 - Roadmap: two ideas from Row-Bot under tool hardening: approval levels with
   a list no agent file can waive, secrets in the system keyring.
+- Flows: a run goes on only with the flow it started with. Changed while
+  it waits at a review, after a pause or a failure, *Submit* and *Resume*
+  say so instead of going on (a step added before the review would
+  otherwise run after the approval); *Restart from a step* takes the new
+  version.
+- Model benchmarks: `muse-glimmer` built *sources* and *reminders* right,
+  *minutes* broken (a loop's result read as keyed by the step's id), in
+  12 to 15 minutes each.
 - `flow_authoring` and the flows page say what a loop's result holds: per
   item the last step's value itself, not keyed by the step's id
   (`gemma4:31b` read each search as `{'web_search': …}` and found no hits).

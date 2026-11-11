@@ -296,6 +296,9 @@ vaf knowledge reindex [--project P] [--folder F]
     error: "loop 'x' had nothing to go over" is nearly always a script
     that reads a result wrongly. `qwen3-coder`'s *sources* flow ended with
     exactly this warning and was not corrected (no page got through).
+    `muse-glimmer`'s *minutes* flow too (2026-11-11): its scripts read the
+    loop results keyed by the step's id, the mail loop had nothing to go
+    over, the warning said so.
     The correction gets the warning as its problem; a flow whose only
     warnings remain after the last round ends as today.
   - **An answer without a flow file gets a pointed reply**: when the
@@ -305,6 +308,15 @@ vaf knowledge reindex [--project P] [--folder F]
     only, a ```markdown block starting with ---") instead of the check's
     "Field required". `nemotron-3.5-lightning` and `qwen3-coder` lost
     whole builds to rounds of announcements.
+- *Stop* during a long prefill (checked 2026-11-11): while the model
+  writes, *Stop* closes Ollama's connection within one token and Ollama
+  stops; while it still reads a long prompt (no token yet), the job's
+  thread waits in the HTTP call, so the GPU works on until the first
+  token (a minute or two for long inputs). The same for the JSON answer
+  after a tool loop (not streamed). The UI shows *stopped* at once and the
+  answer is dropped. A fix closes the connection from outside (the job's
+  stop closes the orchestrator's response); it touches the ReAct
+  orchestrator, so with tests and only if long prefills prove annoying.
 
 ### D3. Offline mode (data protection)
 
