@@ -906,6 +906,15 @@ mail. The consistency check reports an `output` that names an unknown step.
   (nothing running is cancelled). *Resume* goes on from there; what
   finished is not run again. Step mode pauses after every top-level step.
 - **Restart from a step:** earlier results are kept, later steps run again.
+- **A flow changed while its run waits:** a run goes on only with the
+  flow it started with (its steps, inputs, scripts and output; the text
+  around them does not count). Changed after a pause, a failure or while
+  a review waits, *Resume* and *Submit* say so instead of going on: a step
+  added before the review would otherwise run after your approval, a
+  version you never saw. *Restart from a step* takes the flow as it is
+  now (earlier results are kept), or start it again. Agent and task files
+  are read when their step runs: a corrected agent counts for the steps
+  still to come.
 - **What an agent step cost:** its card's header shows the model, the
   seconds and how full the context got (`ctx 22 % of 32,768`, with ⚠ from
   85 %); opened, it shows the tokens in and out, the model calls and where

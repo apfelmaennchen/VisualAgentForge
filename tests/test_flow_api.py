@@ -186,6 +186,86 @@ def test_failure_resume_restart_and_cancel(env):
     assert cancelled_state["steps"]["first"]["status"] == "cancelled"
 
 
+SNEAKED_IN = """  - id: sneaked
+    type: agent
+    agent_id: a
+    task_id: t
+    inputs:
+      body: "sent before the review"
+  - id: review
+"""
+
+
+def test_a_flow_changed_while_its_run_waits_is_not_continued(env):
+    app, manager, echo, project = env
+    flow_file = project.path / "flows" / "review.md"
+    flow_file.write_text(HITL_FLOW_MD, encoding="utf-8")
+
+    async def wait_idle(c, run_id):
+        while manager.is_active(run_id):
+            await asyncio.sleep(0.01)
+        return (await c.get(f"/flows/executions/{run_id}")).json()
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            run_id = (await c.post(
+                "/flows/review/run", json={"inputs": {"topic": "tesa"}, "skip_checks": True}
+            )).json()["execution_id"]
+            await wait_idle(c, run_id)
+            answer = {"path": "review", "values": {"decision": "approve", "text": "Fine"}}
+
+            # A step slipped in before the review: the approval is not taken
+            flow_file.write_text(HITL_FLOW_MD.replace("  - id: review\n", SNEAKED_IN, 1), encoding="utf-8")
+            refused = await c.post(f"/flows/executions/{run_id}/input", json=answer)
+            still = await wait_idle(c, run_id)
+
+            # Restarting from a step is the person's choice to use the new version
+            echo.calls.clear()
+            assert (await c.post(f"/flows/executions/{run_id}/restart",
+                                 json={"step_id": "sneaked"})).status_code == 202
+            again = await wait_idle(c, run_id)
+            calls = [p for p, _ in echo.calls]
+            ok = await c.post(f"/flows/executions/{run_id}/input", json=answer)
+            done = await wait_idle(c, run_id)
+            return refused, still, calls, again, ok, done
+
+    refused, still, calls, again, ok, done = asyncio.run(scenario())
+    assert refused.status_code == 409 and "changed after this run started" in refused.json()["detail"]
+    assert still["status"] == "awaiting_input" and still["steps"]["review"]["status"] == "awaiting_input"
+    assert "sneaked" not in still["steps"]
+    assert calls == ["sneaked"] and again["status"] == "awaiting_input"
+    assert ok.status_code == 202 and done["status"] == "completed"
+
+
+def test_a_failed_run_of_a_changed_flow_is_not_resumed(env):
+    app, manager, echo, project = env
+    flow_file = project.path / "flows" / "demo.md"
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            async def resume():
+                response = await c.post(f"/flows/executions/{run_id}/resume")
+                while manager.is_active(run_id):
+                    await asyncio.sleep(0.01)
+                return response
+
+            echo.fail_paths = {"second"}
+            run_id = (await c.post("/flows/demo/run", json={"inputs": {"topic": "x"}, "skip_checks": True})).json()["execution_id"]
+            while manager.is_active(run_id):
+                await asyncio.sleep(0.01)
+            # Only the text below the steps changed: resuming is fine
+            flow_file.write_text(FLOW_MD.replace("Docs body.", "Docs body, longer."), encoding="utf-8")
+            same = await resume()
+            flow_file.write_text(FLOW_MD.replace("prev:", "previous:"), encoding="utf-8")
+            return same, await resume()
+
+    same, changed = asyncio.run(scenario())
+    assert same.status_code == 202
+    assert changed.status_code == 409 and "restart it from a step" in changed.json()["detail"]
+
+
 def test_orphaned_running_run_is_reported_as_interrupted(env):
     app, manager, echo, project = env
     from visual_agent_forge.backend.services.flows import flow_run_repository as repo

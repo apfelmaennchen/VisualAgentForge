@@ -2550,6 +2550,19 @@ challenge was missing.
       shorter than before for the same queries); hits and texts still
       match in the review table.
 
+## 84. A flow changed while its run waits (2026-11-11)
+
+- [ ] A flow with a review: start it, let it wait at the review, add a step
+      before the review in the editor and save; *Submit* in the run view
+      says the flow was changed and runs nothing; the review still waits.
+- [ ] *Restart from a step* (the new step) runs it and waits at the review
+      again; *Submit* now goes on.
+- [ ] Only the text below the steps changed (the description in the body):
+      *Submit* goes on as before.
+- [ ] A failed run, then a script of the flow fixed: *Resume* says the
+      flow was changed; *Restart from a step* (the failed one) runs it with
+      the fix.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

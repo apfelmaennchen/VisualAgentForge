@@ -13,7 +13,9 @@ into it as FlowRunListener.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import itertools
+import json
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -48,6 +50,27 @@ from visual_agent_forge.schemas.flow_runs import (
 )
 from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
 from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, validate_form_values
+
+
+CHANGED_FLOW = (
+    "The flow was changed after this run started (its steps, inputs, scripts or output). "
+    "Continuing would run a version you did not see when it started or at its review: "
+    "restart it from a step (earlier results are kept) or start it again."
+)
+
+
+def flow_version(flow_config: FlowConfig) -> str:
+    """A fingerprint of what a run executes. A run continues only with the
+    version it started with: a step inserted before a review would otherwise
+    run after the person's approval, unseen, and step positions would shift."""
+    executed = flow_config.model_dump(
+        mode="json", include={"inputs", "session_history", "steps", "output", "inline_scripts"})
+    return hashlib.sha256(json.dumps(executed, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def _check_unchanged(run: FlowRunState, flow_config: FlowConfig) -> None:
+    if run.flow_version != flow_version(flow_config):
+        raise FlowRunConflict(CHANGED_FLOW)
 
 
 class FlowRunNotFound(Exception):
@@ -219,6 +242,7 @@ class FlowRunManager:
             notify_session_id=request.notify_session_id,
             chain=list(request.chain),
             top_level_steps=[step.id for step in flow_config.steps],
+            flow_version=flow_version(flow_config),
         )
         await self._launch(project, run, flow_config)
         return run
@@ -230,6 +254,7 @@ class FlowRunManager:
                 f"Cannot resume a run with status '{run.status.value}'."
             )
         flow_config = await self._load_flow(project, run.flow_id)
+        _check_unchanged(run, flow_config)
         logger.info(f"Flow run '{execution_id}' resumed ({project.slug}).")
         await self._launch(project, run, flow_config)
         return run
@@ -256,6 +281,8 @@ class FlowRunManager:
             raise FlowRunConflict("Provide 'step_id' or 'step_index'.")
 
         run.top_level_steps = step_ids
+        # Restarting is the person's choice to go on with the flow as it is now
+        run.flow_version = flow_version(flow_config)
         run.purge_from(index)
         logger.info(f"Flow run '{execution_id}' restarted from step '{step_ids[index]}' ({project.slug}).")
         await self._launch(project, run, flow_config)
@@ -269,6 +296,9 @@ class FlowRunManager:
         run = await self._get_inactive(project, execution_id)
         if run.status is not FlowRunStatus.AWAITING_INPUT:
             raise FlowRunConflict(f"Run is {run.status.value}, not awaiting input.")
+        # Checked before the answer is stored: an approval is for the version shown
+        flow_config = await self._load_flow(project, run.flow_id)
+        _check_unchanged(run, flow_config)
         state = run.steps.get(request.path)
         if state is None or state.status is not StepRunStatus.AWAITING_INPUT or state.request is None:
             raise FlowRunConflict(f"Step '{request.path}' is not awaiting input.")
@@ -287,7 +317,6 @@ class FlowRunManager:
         logger.info(f"Flow run '{execution_id}': input for step '{request.path}' given"
                     + (f" ({decisions})" if decisions else "") + ".")
         state.finished_at = utc_now()
-        flow_config = await self._load_flow(project, run.flow_id)
         await self._launch(project, run, flow_config)
         return run
 
