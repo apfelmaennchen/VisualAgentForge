@@ -179,7 +179,7 @@ steps:
 | `hitl` | `message` (Markdown); optional `show` (what to review) and `form` (fields like `inputs`) | The answered form fields |
 | `condition` | `condition` (an expression), `then` and/or `else` (steps) | The result of the branch that ran |
 | `decision` | `state`, `questions` (`choice` with `criteria`, `yes_no`, `score`) | One entry per question: `steps.<id>.<question>.choice` / `.yes` / `.level`, with `.confidence` (see "Decisions") |
-| `loop` | `over: "{{ steps.x.items }}"`, `item_var`, `steps` (or `flow_ref`); optional `concurrency`, `on_error: continue` | A list of the iteration results |
+| `loop` | `over: "{{ steps.x.items }}"`, `item_var`, `steps` (or `flow_ref`); optional `concurrency`, `on_error: continue` | A list with what its last step gave per item, in item order, that value itself (not keyed by the step's id: `{results: [...]}`, not `{'web_search': {...}}`) |
 | `flow` | `flow_ref` (another flow's file name), `inputs` | The sub-flow's result |
 
 - Every step has a unique `id` (lower case, underscores).

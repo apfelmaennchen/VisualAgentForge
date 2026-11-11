@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-11
+- `flow_authoring` and the flows page say what a loop's result holds: per
+  item the last step's value itself, not keyed by the step's id
+  (`gemma4:31b` read each search as `{'web_search': …}` and found no hits).
 - Model benchmarks: ten models built *Collect sources*; four flows right
   or working as asked (`qwen3.8:27b`, `ripple-preview`, `qwen3.6:35b`,
   `gpt-oss:20b`), `gemma4:26b` with smaller limits than asked, five broken

@@ -387,7 +387,7 @@ skills/invoices/invoice_rules/SKILL.md …
 | `tool` | Calls one tool (the same the agents use) without a model; the inputs are its arguments | The tool's value: data (dict/list, or JSON it returns) or its text |
 | `script` | Runs an inline Python function (in the flow file) or a CLI command | The function's return value / the command's output |
 | `flow` | Runs another flow of the project (a sub-flow) as one step | The sub-flow's `output`, or its last result |
-| `loop` | Runs its `steps` (or a sub-flow) for every item of a list | A list of the iteration results (`output_mode: last_only`: only the last) |
+| `loop` | Runs its `steps` (or a sub-flow) for every item of a list | A list with what its last step gave per item, in item order: that value itself, not keyed by the step's id (`output_mode: last_only`: only the last) |
 | `condition` | Runs `then` or `else` depending on an expression | The result of the branch that ran |
 | `decision` | Answers `questions` about a `state` with probabilities, in one call without generated text ([below](#decisions-decision)) | Per question its answer: `choice`/`probability`/`confidence`, `yes`/`probability`, or `score`/`level` |
 | `hitl` | Waits for a person: shows `message` and `show`, asks the `form` | A dict of the answered fields |
