@@ -351,6 +351,16 @@ read by hand afterwards: does the flow do what the request asks?
   most of a correction round from the prompt cache (58–98%),
   glm-5.3-flash 24–32%.
 
+  `qwen3.8:27b` with `think: xhigh` (2026-11-11, 21:11, *reminders*
+  only): right at the first draft, 9.9 minutes and 10,208 tokens out
+  against 5.8 minutes and 5,679 tokens with the default (2026-11-03).
+  The same structure; more care in the details: `concurrency: 2` and
+  `on_error: collect` on the drafts, a language input, more spellings of
+  "not paid", amounts with € and a decimal comma, the invoice list
+  prepared by the script. Both compare due dates as text (right for ISO
+  dates only), neither offers to skip a customer. Twice the time for
+  details a correction by hand also gives; one run each.
+
   Four of ten right or working as asked, two more working with a
   deviation. In five trials all five pages failed to load ("failed and
   kept as error entries … × 5"; the flows pass the URL right, so the pages
