@@ -331,6 +331,19 @@ read by hand afterwards: does the flow do what the request asks?
   thinking only for extracting and merging). Three of three in about five
   minutes for a few cents: as right as `qwen3.8:27b`, ten times as fast.
 
+  `glm-5.3-flash:cloud` built all three right too (2026-11-11, 20:40;
+  1.6, 2.5 and 2.7 minutes, at most one correction), in places more
+  thoroughly: *sources* with `on_error: collect` on the rating like the
+  big GLM-5.3; *reminders* comparing dates as dates (`fromisoformat`, rows
+  with an unreadable date counted), totals and days overdue per customer,
+  a field to skip customers in the review, the existing `letter_writer`;
+  *minutes* merging duplicate tasks in a script (same person, similar
+  wording) instead of a model, two text fields in the review (with a
+  person, open) read back by a script. It thinks more than beam (18,000
+  to 36,000 tokens a draft). At Ollama's prices of 2026-11-11 the three
+  builds came to roughly 4 cents with beam and 7 with glm-5.3-flash;
+  `glm-5.3` cost about 30 cents for *sources* alone.
+
   Four of ten right or working as asked, two more working with a
   deviation. In five trials all five pages failed to load ("failed and
   kept as error entries … × 5"; the flows pass the URL right, so the pages
