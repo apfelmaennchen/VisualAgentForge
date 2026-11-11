@@ -47,6 +47,10 @@ Newest first. Details are in the pages above and in the git log.
   filling 99% of the builder's context; costs from Ollama's usage page.
 - Model benchmarks: `qwen3.8:27b` with `think: xhigh` builds *reminders*
   with more care in the details, in twice the time.
+- Model benchmarks: the recommendation at the top names the cloud builders
+  (`glm-5.3-flash:cloud`, `beam:cloud`), what goes to the cloud, and what
+  did not make local building better (more thinking, bigger models, more
+  memory at the same bandwidth).
 - `flow_authoring` and the flows page say what a loop's result holds: per
   item the last step's value itself, not keyed by the step's id
   (`gemma4:31b` read each search as `{'web_search': …}` and found no hits).

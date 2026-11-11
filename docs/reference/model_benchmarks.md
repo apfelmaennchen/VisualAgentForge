@@ -16,8 +16,8 @@ What the runs below measured, as a choice (November 2026):
 
 | Role | Take | Why |
 |---|---|---|
-| **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` (about 17 GB, 32 GB of memory or more) | the only model whose flows were right every time (6 of 6 builds, both requests, with and without an example to copy), 5 to 12 minutes a draft |
-| Building flows without that memory | another computer or the cloud: point VAF at an Ollama with `qwen3.8:27b` (`OLLAMA_HOST`), or give `vaf_builder` a cloud model (a project copy of the agent, `ALLOW_CLOUD_MODELS=true`; the request and the project's file names go to the cloud): `gemma4:31b-cloud` built both flows usable in seconds, read its review step (which cloud models an account may use, and at what price, Ollama decides; `qwen3.8:27b` is not offered there) | no smaller model built right flows: `gpt-oss:20b` one in four, the rest pass the check and do not do the job |
+| **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` with the default thinking (about 17 GB, 32 GB of memory or more) | the local model whose flows were right every time, 5 to 12 minutes a draft; nothing leaves the computer |
+| Building flows in the cloud, when the request may leave the computer | `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_builder` with that model, `ALLOW_CLOUD_MODELS=true`) | both built all three requests right in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
 
@@ -26,6 +26,21 @@ which only fill in `VAF_DEFAULT_MODEL` and `VAF_BUILDER_MODEL`. A flow built on 
 needed once, the flow every day. Read a built flow before you trust it
 (the check and the trial catch the form, not every mistake of meaning):
 [As flow builders](#as-flow-builders-vaf-bench-build-2026-11-02).
+
+What did not make local building better (2026-11-10/11): more thinking
+(`qwen3.8:27b` with `think: xhigh`: care in details, twice the time, the
+same structure), a bigger dense model (`ripple-preview`, 65B: right, the
+same way, four times as long), smaller or MoE models (more flows that pass
+the check and do not do the job). On a computer like the one below
+(Ryzen AI Max 385, 64 GB unified memory, about 256 GB/s), the speed of
+answers is set by the memory bandwidth: every token reads all active
+weights once (`ripple-preview`, 39 GB: 5.4 tokens a second;
+`qwen3.8:27b`, 17 GB: 23–24 in the table below); more memory at the same bandwidth only
+fits bigger models, it does not make them faster. Graphics cards are
+several times faster, but 24–32 GB rarely fit a builder and a working
+model side by side. Long inputs are bound by prefill (250–330 tokens a
+second here): short, stable system prompts (the prompt cache), documents
+in parts and `think: false` for simple tasks help most.
 
 ## Ryzen AI Max 385, 64 GB, Vulkan (2026-11-02)
 
@@ -873,6 +888,6 @@ flow: another model, its own slot (`OLLAMA_MAX_LOADED_MODELS=3`).
 |---|---|
 | Small computers (8–16 GB) | `gemma4:e4b` or `gemma4:e2b` (in *Synthesize documents* fast, but with a small model's slips) |
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
-| Drafting flows (*Build a flow*) | `qwen3.8:27b` (6 of 6 right); `gemma4:31b` or `gemma4:26b` if it must be, then read the review step; not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job), not `nemotron-3.5-lightning` or `qwen3-coder` (no flow, or one that does not do its job) |
+| Drafting flows (*Build a flow*) | `qwen3.8:27b` (right every time); in the cloud `glm-5.3-flash:cloud` or `beam:cloud`; `gemma4:26b` if it must be, then read the review step (`gemma4:31b` broke *Collect sources* on 2026-11-10); not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job), not `nemotron-3.5-lightning` or `qwen3-coder` (no flow, or one that does not do its job) |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |
 | Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |
