@@ -157,7 +157,8 @@ def list_files(
         return {"folder": name, "folders": folders, "files": files, "truncated": truncated}
     if not folders and not files:
         return f"Folder '{name}' is empty" + (f" (no files matching '{pattern}')." if pattern not in ("", "*") else ".")
-    lines = [f"Folder '{name}':"]
+    lines = [f"Folder '{name}' ({len(folders)} folder{'s' * (len(folders) != 1)}, "
+             f"{len(files)} file{'s' * (len(files) != 1)}):"]
     lines += [f"- {f}/" for f in folders]
     lines += [f"- {f['path']} ({f['size']} bytes, {f['modified']})" for f in files]
     if truncated:

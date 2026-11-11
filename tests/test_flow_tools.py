@@ -118,6 +118,8 @@ def wait_for(check, timeout=15):
 
 def test_list_flows_names_the_inputs(project):
     text = list_flows(_project=project)
+    # The ids in a head line: it survives when an older turn's result is outlined
+    assert text.splitlines()[0].startswith("Flows (") and "greeting" in text.splitlines()[0]
     assert "- greeting: Greeting — Greets someone." in text
     assert "who (text; required): Whom to greet" in text and "times (number; optional, default 2)" in text
 

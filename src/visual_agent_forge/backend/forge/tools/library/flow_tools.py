@@ -89,7 +89,9 @@ def list_flows(_project: ProjectContext) -> str:
     infos = _manager().executor.flow_loader.list_flow_infos(Path(_project.path))
     if not infos:
         return "This project has no flows."
-    lines = []
+    # The ids first: a head line that survives when an older turn's result
+    # is shortened to an outline
+    lines = [f"Flows ({len(infos)}): {', '.join(info.id for info in infos)}", ""]
     for info in infos:
         config = info.config
         lines.append(f"- {info.id}: {config.name}" + (f" — {config.description.strip()}" if config.description else ""))

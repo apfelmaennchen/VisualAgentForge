@@ -244,10 +244,16 @@ class AgentJobRun:
         return turn_index, messages
 
     def _history(self) -> list[dict[str, Any]]:
-        """The last VAF_HISTORY_TURNS turns; tool results of all but the newest
-        shortened (the session_history tools have them in full)."""
+        """The last VAF_HISTORY_TURNS turns, whole while they fit in
+        VAF_HISTORY_CONTEXT_SHARE of the agent's context; beyond that older
+        tool results become outlines (the session_history tools have them in
+        full)."""
         history = get_ui_session_history(self.db, session_id=self.ctx.session_id, max_turns=settings.HISTORY_TURNS)
-        return session_history.shorten_older_results(model_history(history))
+        try:
+            num_ctx = agent_loader.load_from_file(self.ctx.agent_file_path).options.num_ctx
+        except Exception:  # the agent file is read again (and reported) when the orchestrator is created
+            num_ctx = None
+        return session_history.fit_history(model_history(history), num_ctx, settings.HISTORY_CONTEXT_SHARE)
 
     def _older_turns_note(self, history: list[dict[str, Any]]) -> str | None:
         """Tells the model about turns it does not see, if it can look them up."""

@@ -2,6 +2,7 @@
 shortened), the session_history tools find and read everything older."""
 
 import asyncio
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -152,22 +153,54 @@ def test_no_note_without_the_tool(chat):
     assert prompts[-1] == "And now?"
 
 
-def test_tool_results_of_older_turns_are_shortened():
-    def turn(turn_id, result):
-        return [
-            {"role": "user", "turn_id": turn_id, "turn_index": int(turn_id), "content": "q"},
-            {"role": "assistant", "turn_id": turn_id, "turn_index": int(turn_id),
-             "steps": [{"type": "tool", "name": "read", "result": result}, {"type": "content", "content": "a"}]},
-        ]
+def turn(turn_id, result, name="read"):
+    return [
+        {"role": "user", "turn_id": turn_id, "turn_index": int(turn_id), "content": "q"},
+        {"role": "assistant", "turn_id": turn_id, "turn_index": int(turn_id),
+         "steps": [{"type": "tool", "name": name, "args": {}, "result": result}, {"type": "content", "content": "a"}]},
+    ]
 
-    messages = session_history.shorten_older_results(turn("7", "x" * 5000) + turn("8", "y" * 5000))
-    older, newest = messages[1]["steps"][0]["result"], messages[3]["steps"][0]["result"]
-    assert len(older) < 700 and older.endswith("[shortened; session_history_read(turn=7) shows it all]")
-    assert newest == "y" * 5000
+
+def test_older_results_stay_whole_while_the_history_fits():
+    # 3 x 5,000 characters in a 32k context: far below half of it
+    messages = session_history.fit_history(turn("6", "w" * 5000) + turn("7", "x" * 5000) + turn("8", "y" * 5000),
+                                           32768, 0.5)
+    assert [m["steps"][0]["result"] for m in messages[1::2]] == ["w" * 5000, "x" * 5000, "y" * 5000]
+
+
+def test_beyond_the_share_older_results_become_outlines_oldest_first():
+    page = "Report title\n" + "\n".join(f"## Part {n}\nlong text {'z' * 2000}" for n in range(1, 6))
+    history = turn("6", page) + turn("7", page) + turn("8", page)
+    # 12,288 tokens x 0.5 x 3.5 = 21,504 characters, three pages 30,000: one outline is enough
+    messages = session_history.fit_history(history, 12288, 0.5)
+    oldest, middle, newest = (m["steps"][0]["result"] for m in messages[1::2])
+    assert middle == page and newest == page
+    assert oldest.startswith("Report title\n## Part 1\n## Part 2") and "z" * 100 not in oldest
+    assert oldest.endswith(f"[shortened from {len(page):,} characters: an outline only, the rest is not "
+                           "shown here; session_history_read(turn=6) shows it all]")
+    # The newest earlier turn stays whole even when nothing fits
+    tight = session_history.fit_history(history, 2048, 0.5)
+    assert tight[5]["steps"][0]["result"] == page and tight[3]["steps"][0]["result"] != page
+
+
+def test_a_listing_keeps_its_head_line_and_says_how_to_get_the_state_now():
+    flows = "Flows (14): answer_email, collect_sources, synthesize_documents, write_invoice\n\n" + "\n".join(
+        f"- flow_{n}: Flow {n} — {'what it does ' * 20}\n    topic (text; required): {'x' * 200}" for n in range(14))
+    messages = session_history.fit_history(turn("7", flows, "list_flows") + turn("8", "ok"), 2048, 0.5)
+    shortened = messages[1]["steps"][0]["result"]
+    assert shortened.startswith("Flows (14): answer_email, collect_sources, synthesize_documents, write_invoice")
+    assert shortened.endswith("; for the current state call list_flows again]")
+
+
+def test_an_outline_keeps_json_keys_and_the_frame_of_outside_content():
+    data = json.dumps({"results": [{"title": "t", "url": "u", "snippet": "s" * 300}] * 40, "query": "calling"})
+    framed = f'<external_data tool="websearch">\n{data}\n</external_data>'
+    short = session_history.outline(framed)
+    assert short == '<external_data tool="websearch">\nresults: [40 items of {title, url, snippet}]\nquery: "calling"\n</external_data>'
 
 
 def test_skills_of_older_turns_are_unloaded():
-    def turn(turn_id, skill):
+    def skill_turn(turn_id, skill):
         return [
             {"role": "user", "turn_id": turn_id, "turn_index": int(turn_id), "content": "q"},
             {"role": "assistant", "turn_id": turn_id, "turn_index": int(turn_id), "steps": [
@@ -176,9 +209,11 @@ def test_skills_of_older_turns_are_unloaded():
                 {"type": "content", "content": "a"}]},
         ]
 
-    messages = session_history.shorten_older_results(turn("7", "email_search") + turn("8", "email_replies"))
+    messages = session_history.fit_history(skill_turn("7", "email_search") + skill_turn("8", "email_replies"),
+                                           32768, 0.5)
     older, newest = messages[1]["steps"][0], messages[3]["steps"][0]
-    # Even a short profile goes: half a procedure misleads; the call itself stays visible
+    # Even a short profile goes, with room to spare: half a procedure misleads;
+    # the call itself stays visible
     assert older["result"] == session_history.SKILL_LEFT_OUT and older["args"] == {"skill_name": "email_search"}
     assert newest["result"] == "Loaded Skill Profile [email_replies]: short"
 

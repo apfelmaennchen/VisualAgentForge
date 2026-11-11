@@ -2571,6 +2571,18 @@ challenge was missing.
 - [ ] After the review, the next message to Trico: he knows the run
       waited or completed (the system note).
 
+## 86. Earlier turns stay whole while they fit (2026-11-11)
+
+- [ ] With Trico: ask which flows exist (he calls `list_flows`), then two
+      or three other questions, then "start Synthesize documents": he finds
+      it without calling `list_flows` again or calls it again; never says
+      it does not exist. The telemetry's context window stays well below
+      half.
+- [ ] A long chat with big results (read two PDFs, a spreadsheet): once the
+      context passes half, an older result shows as an outline (*Debug
+      requests* or `session_history_read` compared): headings kept, the note
+      with the length; the newest earlier turn stays whole.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

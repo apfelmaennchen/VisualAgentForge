@@ -121,9 +121,18 @@ The announcements are not kept in the session history.
 
 **Session history:** in the chat (and in flow steps with
 `session_history`), the agent gets the last `VAF_HISTORY_TURNS` turns of
-the session (default 5); of those only the newest with its full tool
-results, older results shortened, so a spreadsheet read three turns ago
-does not fill the context on every turn. If the session is longer, the
+the session (default 5), whole as long as they fill at most half of the
+agent's `num_ctx` (`VAF_HISTORY_CONTEXT_SHARE`). Beyond that the tool
+results of older turns become outlines, oldest turn first, never the
+newest, so a spreadsheet read three turns ago does not fill the context
+on every turn: an outline keeps a result's first line, its headings and
+the first line of each list item (for JSON its keys and how many items),
+and says how long the result was and that `session_history_read` shows it
+all; for a tool that shows a current state (`list_flows`, `list_files`,
+`get_flow_run` …) it adds "call it again for the current state". Listing
+tools start with a head line (`Flows (14): answer_email, …`) that an
+outline keeps. Skills loaded in older turns are always left out: the
+agent loads the one it needs now. If the session is longer, the
 agent is told so, and with the tools `session_history_search` and
 `session_history_read` (in the default tools) it looks older turns up
 itself: "what did we decide about the Miller offer?" works after 50 turns

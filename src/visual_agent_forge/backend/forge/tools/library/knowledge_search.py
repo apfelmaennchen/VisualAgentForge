@@ -86,7 +86,7 @@ def knowledge_list_structure(
         return "The knowledge base has no sub-folders; search without 'sub_path'." + languages
     folders.sort()
     more = f"\n... and {len(folders) - MAX_FOLDERS} more" if len(folders) > MAX_FOLDERS else ""
-    return "Folders in the knowledge base:\n" + "\n".join(f"- {f}/" for f in folders[:MAX_FOLDERS]) + more + languages
+    return f"Folders in the knowledge base ({len(folders)}):\n" + "\n".join(f"- {f}/" for f in folders[:MAX_FOLDERS]) + more + languages
 
 
 def rerank(query: str, candidates: list[dict[str, Any]], count: int, mode: str) -> list[dict[str, Any]]:

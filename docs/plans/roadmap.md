@@ -241,11 +241,15 @@ vaf knowledge reindex [--project P] [--folder F]
     again (12b: 12 s instead of well under 1). ✅ The history gives a
     round's tool calls back as one assistant message, as the model saw
     them, and leaves earlier thinking out when the agent says
-    `include_thinking_history: false` (it was sent anyway). Open:
-    shorten older tool results only when the context gets full (e.g. above
-    75 % of `num_ctx`), not at every new turn: each shortening changes the
-    history and costs one full read; `session_history_read` brings the
-    full result back when needed.
+    `include_thinking_history: false` (it was sent anyway). ✅ Older tool
+    results are shortened only when the earlier turns fill more than
+    `VAF_HISTORY_CONTEXT_SHARE` (half) of `num_ctx`, oldest turn first, to
+    outlines (first line, headings, list lines, JSON keys) instead of the
+    first 500 characters (2026-11-11: Trico read a cut `list_flows` as
+    complete and named two of fourteen flows). Open: the sliding window
+    of `VAF_HISTORY_TURNS` changes the history's start every turn once a
+    session is longer, so Ollama reads it again anyway; a window that moves
+    in steps (drop several old turns at once) would keep the cache.
   - **Prewarm the cache after a turn** (idea, 2026-10-05): with
     `include_thinking_history: false` (gemma4's guidelines: earlier
     thinking stays out of the history) the next turn's history differs
