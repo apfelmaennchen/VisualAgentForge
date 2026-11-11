@@ -51,6 +51,8 @@ Newest first. Details are in the pages above and in the git log.
   (`glm-5.3-flash:cloud`, `beam:cloud`), what goes to the cloud, and what
   did not make local building better (more thinking, bigger models, more
   memory at the same bandwidth).
+- Roadmap: two ideas from Row-Bot under tool hardening: approval levels with
+  a list no agent file can waive, secrets in the system keyring.
 - `flow_authoring` and the flows page say what a loop's result holds: per
   item the last step's value itself, not keyed by the step's id
   (`gemma4:31b` read each search as `{'web_search': …}` and found no hits).

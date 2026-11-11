@@ -118,6 +118,21 @@ Follow-ups:
 4. ✅ Approval gate for sensitive tools: `@ollama_tool(requires_approval=...)`,
    per-agent `approval_required` / `auto_approve`, waiting in the job worker,
    approval card in chat and flow run view, decision kept in the history.
+5. Idea (from Row-Bot, 2026-11-11): approval levels with a fixed floor.
+   Today an agent's `auto_approve` can waive any tool's approval. Levels
+   per agent or flow (*block*, *ask*, *auto*, perhaps *auto with a
+   reviewer model*) plus a short list that asks on every level and that no
+   agent file can waive: e.g. writing a skill or agent file, changing
+   `.env`, deleting. Documented in `concepts/tools.md` as "never without
+   you". Decide whether the gain is worth a second approval concept next to
+   `approval_required` / `auto_approve`.
+6. Idea (from Row-Bot, 2026-11-11): secrets in the system keyring
+   (Windows Credential Manager, macOS Keychain, Linux Secret Service, via
+   Python `keyring`) instead of in plain text in the project's `.env`.
+   The `.env` would name the secret (`IMAP_PASSWORD=keyring:imap`), the
+   key itself stays out of the project folder, its backups and git. Open:
+   headless servers without a Secret Service (then the `.env` as today),
+   the CLI on such servers, and how the settings page enters a secret.
 
 ### C. CLI for headless runs — done (first version)
 
