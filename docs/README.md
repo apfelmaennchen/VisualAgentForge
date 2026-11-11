@@ -36,6 +36,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-11
+- Model benchmarks: ten models built *Collect sources*; four flows right
+  or working as asked (`qwen3.8:27b`, `ripple-preview`, `qwen3.6:35b`,
+  `gpt-oss:20b`), `gemma4:26b` with smaller limits than asked, five broken
+  or none.
+
 ### 2026-11-10
 - Flow check: a task input declared in `input_variables` that its prompt
   never uses is an error ("the model never sees it"); a builder's task

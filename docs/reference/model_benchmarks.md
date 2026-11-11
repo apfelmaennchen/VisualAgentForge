@@ -303,6 +303,31 @@ read by hand afterwards: does the flow do what the request asks?
   if it were the task list (the trial caught it), the mail agent
   `email_manager` for the drafts. Without thinking, speed does not make
   a builder.
+- **Ten builders, one request** (2026-11-11, *sources*, with the checks
+  for `loop.item` and for task inputs a prompt does not use; read by hand
+  afterwards):
+
+  | Model | Minutes | Errors per check | The flow |
+  |---|---|---|---|
+  | **`qwen3.8:27b`** | 12.1 | 4 → 0 | right: pages paired with their hits by position, the URL from the hit, a table and the useful URLs from one script |
+  | `ripple-preview` | 46.1 | 0 | right, the same way, with a list of the dropped pages and why |
+  | `qwen3.6:35b` | 5.8 | 2 → 0 | works: the rater gets the URL and gives it back, the table and `keep` take it from the answer |
+  | `gpt-oss:20b` | 3.8 | 1 → 0 | works: a script inside the loop keeps URL and text together; the review shows the raw ratings, no table |
+  | `gemma4:26b` | 7.3 | 1 → 1 → 0 | works, but 4 hits a query and 4,000 characters a page instead of the asked 8 and 8,000 ("to align with the tool specifications") |
+  | `gemma4:31b` | 13.6 | 1 → 0 | broken: its script reads each search as `{'web_search': …}`, a loop's result is the step's result itself: no hits, nothing read |
+  | `flint` | 11.5 | 0 | broken: the script that should join hits and texts ignores the hits, the URLs are lost |
+  | `ornith-1.5:35b` | 12.8 | 5 → 0 | broken: the useful list and `keep` take the URL from ratings that have none |
+  | `glm-4.7-flash` | 18.2 | 4 → 1 → 2 | no flow: its rating task never uses `topic` (the new check), the last round made it worse |
+  | `nemotron-3.5-lightning` | 8.6 | 5 → – | no flow: Ollama aborted on its token repeat limit |
+
+  Four of ten right or working as asked, two more working with a
+  deviation. In five trials all five pages failed to load ("failed and
+  kept as error entries … × 5"; the flows pass the URL right, so the pages
+  themselves refused), and the rating half of those flows was never
+  tried: flint's lost URLs would have shown there. `qwen3.8:27b` stays the
+  builder; `qwen3.6:35b` and `gpt-oss:20b` built working flows this time,
+  where both failed on 2026-11-02.
+
 - **Again without the example** (2026-11-03, Ollama 0.40.13):
   `qwen3.8:27b` built *sources* twice more, with `think: "low"` (9.7 min,
   12,003 tokens out) and with its default `medium` (5.0 min, 4,367 tokens
