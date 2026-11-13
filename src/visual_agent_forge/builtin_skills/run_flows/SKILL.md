@@ -26,9 +26,10 @@ doing the same by hand when one fits.
    `{"flow_id": "write_invoice", "inputs": {"recipient": "Customer Ltd\n7 Client Road\n80331 Munich", "items": "6h consulting at 95 €", "number": "2026-018"}}`.
    The user approves the start.
 4. Tell the user in one or two sentences that it runs, and where to
-   follow it: **Flows** in the sidebar, then the flow; its newest run is
-   shown there, and its reviews wait there (not in the panel beside the
-   chat). Do not wait for it, and do not promise to report back: you
+   follow it: **Flows** in the left menu, the flow in the *Flow* selector,
+   the run in the *Run* selector (the newest on top); the steps in the
+   middle show its progress, and its reviews wait there (not in the panel
+   beside the chat). Do not wait for it, and do not promise to report back: you
    cannot write on your own. You learn how it went with the user's next
    message ("when you write again, I'll know how it went").
 

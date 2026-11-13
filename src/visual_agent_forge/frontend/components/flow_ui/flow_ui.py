@@ -122,13 +122,17 @@ class FlowUI:
         on_builder_run: Callable[[dict[str, str]], None] | None = None,
         unsaved: dict[str, str] | None = None,
         on_unsaved: Callable[[dict[str, str]], None] | None = None,
+        prefer_active: bool = False,
     ):
         """`flow_id` / `execution_id` open that flow and run (from the
         dashboard, or the ones open last) instead of the first flow and its
         latest run. `on_state_change` is told the flow and run shown.
         `draft`: a flow file from a chat answer, opened in Edit unsaved.
         `builder_runs`: the builder panel's last run per flow, remembered
-        across reloads (`on_builder_run` is told when it changes)."""
+        across reloads (`on_builder_run` is told when it changes).
+        `prefer_active`: `execution_id` is only the run open last, not one
+        asked for: a newer run of the flow that runs or waits for a review
+        is shown instead (a flow Trico started)."""
         self.api_client = api_client
         self.store = run_store
         self.app = app_instance
@@ -136,6 +140,7 @@ class FlowUI:
         self.flows: dict[str, FlowInfo] = {}
         self.flow_id: str | None = flow_id
         self._open_run: str | None = execution_id
+        self._prefer_active = prefer_active
         self.on_state_change = on_state_change
         self._draft = draft
         # The builder panel beside the editor (flow Build a flow); its last run per flow
@@ -167,6 +172,8 @@ class FlowUI:
         # flow's run belongs to that flow (runs would land in its work folder)
         self._session_flow: str | None = None
         self._run_sessions: dict[str, str] = {}  # execution_id -> session_id
+        self._active_runs: list[str] = []  # running or waiting for a review, newest first
+        self._run_order: list[str] = []  # newest first
         self._run_select_guard = False
         self.editor: FlowEditor | None = None
         # Blocks (sentences, pills, action library) or the cards with every field
@@ -332,6 +339,12 @@ class FlowUI:
         if wanted and not await self._run_exists(wanted):
             wanted = None  # e.g. the run open last was deleted meanwhile
         await self._refresh_runs(select_latest=wanted is None)
+        if wanted and self._prefer_active:
+            # The run open last may be an old one; a newer one that runs or
+            # waits for a review is what the user came for
+            newer = self._run_order[:self._run_order.index(wanted)] if wanted in self._run_order else []
+            wanted = next((run for run in newer if run in self._active_runs), wanted)
+        self._prefer_active = False
         if wanted:
             await self._select_run(wanted)
             session = self._run_sessions.get(wanted)
@@ -353,6 +366,9 @@ class FlowUI:
             for r in runs or []
         }
         self._run_sessions = {r.execution_id: r.session_id for r in runs or []}
+        self._run_order = [r.execution_id for r in runs or []]
+        self._active_runs = [r.execution_id for r in runs or []
+                             if r.status in (FlowRunStatus.RUNNING, FlowRunStatus.AWAITING_INPUT)]
         # Setting options/value programmatically makes the select report a
         # change; the guard keeps that echo from re-selecting runs
         # (which ended in a select/echo ping-pong after deleting a run).

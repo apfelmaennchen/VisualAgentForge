@@ -143,9 +143,10 @@ def start_flow(
     name = manager.executor.flow_loader.load_flow_by_id(flow_id, Path(_project.path)).name
     return (
         f"Started flow '{name}' (execution_id {run.execution_id}, session {run.session_id}). It runs "
-        f"in the background. The user follows it and does its reviews in the Flows view: Flows in the "
-        f"sidebar, then '{name}'; its newest run is shown there. Not in the panel beside the chat: tell "
-        "the user where to look. You cannot write on your own: do not promise to report back. When "
+        f"in the background. The user follows it in the Flows view: Flows in the left menu, the flow "
+        f"'{name}' in the Flow selector, the run in the Run selector (the newest on top, with its time "
+        "and 'running'); the steps in the middle show its progress, and a review waits there. Not in "
+        "the panel beside the chat: tell the user where to look. You cannot write on your own: do not promise to report back. When "
         "it stops or waits for a review, you learn it with the user's next message (a system note); "
         "say so, e.g. 'when you write again, I'll know how it went'. get_flow_run shows its state now."
     )

@@ -598,9 +598,12 @@ flows, unmapped required inputs and inputs the sub-flow does not declare.
 An agent with the tools `start_flow` and `get_flow_run` (Trico, with the
 skill `run_flows`) starts a flow for you after your approval, e.g. "write
 an invoice to Müller, 6 hours consulting at 95 €". The run appears under
-Flows like any other, with its own session: follow it under *Flows* in
-the sidebar (the flow, its newest run is shown), not in the panel beside
-the chat. When it stops or waits for a review, the agent gets a note with
+Flows like any other, with its own session: open *Flows* in the left
+menu and choose the flow; the steps in the middle show its progress, and
+a review waits there (not in the panel beside the chat, which shows the
+flow file until there is a result). Coming back to *Flows*, the view
+opens the flow and run you had open last, unless a newer run of that flow
+runs or waits for a review: then that one. When it stops or waits for a review, the agent gets a note with
 your next message; it cannot write to you on its own (see
 [tools](tools.md#flows-from-the-chat)).
 

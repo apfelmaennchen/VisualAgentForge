@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- Flows: coming back to the view opens a newer run of the flow open last
+  if it runs or waits for a review, not the older run you had open (a run
+  Trico started was hard to find). `start_flow` and `run_flows` name the
+  way: *Flows* in the left menu, the *Flow* and *Run* selectors, progress
+  in the middle.
 - *Synthesize documents* takes the folder as *Collect sources* names it
   (`berufung`; `knowledge/berufung` works too) and all files by default
   (was `*.pdf`; *Collect sources* saves pages as `.md`). Trico had passed

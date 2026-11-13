@@ -129,7 +129,8 @@ def test_started_run_reports_back_to_the_chat_session(project, loop):
                       flow_id="greeting", inputs={"who": "Anna"})
     assert text.startswith("Started flow 'Greeting'")
     # Where the user finds it (models answered "beside the chat", where flows never show)
-    assert "Flows in the sidebar, then 'Greeting'" in text and "Not in the panel beside the chat" in text
+    assert "Flows in the left menu, the flow 'Greeting' in the Flow selector" in text
+    assert "Not in the panel beside the chat" in text
     # An agent cannot write on its own (Trico promised to report back)
     assert "do not promise to report back" in text
     run_id = execution_id(text)

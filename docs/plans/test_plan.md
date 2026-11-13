@@ -2605,6 +2605,13 @@ challenge was missing.
       `berufung`, the run lists the `.md` pages (no `*.pdf` needed).
 - [ ] `knowledge/berufung` as the folder works the same.
 
+## 90. Back in Flows, the active run (2026-11-13)
+
+- [ ] Look at an old run of *Collect sources*, go to Trico and let him
+      start it again, then open *Flows*: the new run (time on top, running
+      or waiting) is shown, not the old one.
+- [ ] A dashboard row of an old run still opens that old run.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
