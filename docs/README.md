@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- Example packs: the *Code-Review* pack's description says what its flow
+  is: *Research with review*, an example of a review step and a condition,
+  not a code review (that is roadmap D9).
 - Roadmap: D9 Git, flows around code: read-only git tools and a flow
   *Review a branch* first, changes in a worktree of VAF's own later.
 

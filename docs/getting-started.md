@@ -86,7 +86,7 @@ add them when you need them, also later:
 | `text` | *Text korrigieren* (agent `lektor`), *Summarize a document*, *Synthesize documents*, *Collect sources* |
 | `entscheidungen` | *Triage a message*, *Compare decision and agent* (decision model) |
 | `ausflug` | `trip_planner`, *Weekend trip* (weather, travel time) |
-| `code_review` | `code_review_agent` and a review flow that asks you back |
+| `code_review` | `code_review_agent`, and *Research with review*, an example of a review step and a condition (a research draft you approve or send back; not a code review) |
 
 `vaf examples list` shows them (`*` = in the project), `vaf examples add
 mail` adds one, `vaf examples update` brings the core and your packs up to

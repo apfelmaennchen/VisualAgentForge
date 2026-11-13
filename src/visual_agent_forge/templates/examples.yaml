@@ -53,6 +53,6 @@ packs:
     tasks: [weather_forecast]
   code_review:
     title: Code-Review
-    description: Ein Agent für Code-Reviews und ein Review-Flow mit Rückfrage an dich
+    description: Ein Agent für Code-Reviews; dazu ein Beispiel-Flow für Review-Schritt und Bedingung (Recherche mit Rückfrage, kein Code-Review)
     agents: [code_review_agent]
     flows: [example_review]

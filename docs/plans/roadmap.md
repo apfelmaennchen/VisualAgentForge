@@ -603,6 +603,11 @@ Stage 1, read only:
   call per file's diff, findings collected, a review step, a report (later
   PR comments). The `code_review_agent` gets real material instead of
   pasted snippets.
+- A static check before the model, as the old dev template
+  `code_analysis_flow` did (removed 2026-09-24, old format, read any path):
+  `ruff` (or the repository's linter) as a script step over the changed
+  files in the run's work folder, its findings given to the review agent
+  with the diff.
 - Measures whether local models find useful things per file; that decides
   stage 2.
 
