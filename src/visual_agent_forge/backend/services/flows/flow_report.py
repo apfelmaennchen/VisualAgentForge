@@ -86,6 +86,19 @@ def page(value: Any, start: int, more: str) -> str:
     text = as_text(value)
     if start >= len(text):
         return f"Nothing from character {start} on: the result has {len(text):,} characters."
+    if start == 0 and len(text) > PAGE_CHARS:
+        # The first page of a long text brings its end along (a report's
+        # check, a dossier's sources not used) and its sections: Trico read
+        # a dossier's first page as the whole and counted sources from it
+        cut = PAGE_CHARS - TAIL_CHARS
+        tail_from = len(text) - TAIL_CHARS
+        line = text.find("\n", tail_from)
+        if 0 <= line < tail_from + 200:
+            tail_from = line + 1
+        heads = sections(text)
+        outline = f"\n[Its sections (find='<heading>' reads one): {' · '.join(heads)}]" if heads else ""
+        return (f"{text[:cut]}\n… [characters {cut:,}–{tail_from:,} of {len(text):,} left out here; go on with "
+                f"{more.format(next=cut)}; the end follows] …\n{text[tail_from:]}{outline}")
     end = min(start + PAGE_CHARS, len(text))
     piece = text[start:end]
     if end < len(text):

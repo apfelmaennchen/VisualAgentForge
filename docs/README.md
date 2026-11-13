@@ -40,8 +40,9 @@ Newest first. Details are in the pages above and in the git log.
 - Trico's file names no single flow any more ("a result often ends with
   its conclusion or a check"); roadmap idea: a bench for Trico with fixed
   questions on a stored run, scored by code.
-- A long flow result in the note and in `get_flow_run` shows its start,
-  its end and its sections, not only its first 1,500 characters: a
+- A long flow result in the note and in `get_flow_run` (also read as a
+  step, `step='report'`) shows its start, its end and its sections, not
+  only its first characters: a
   dossier's check and its sources not used stand at the end, and Trico
   had counted sources from the start alone.
 - `get_flow_run` with `find`: only the parts of a result holding a text

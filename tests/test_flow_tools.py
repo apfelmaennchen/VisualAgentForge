@@ -164,7 +164,9 @@ def test_a_long_result_and_a_steps_result_are_read_whole(project, loop):
     assert last == whole[7500:] + "\n[characters 7,500–10,999 of 10,999, the end]"
 
     step = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, step="greet")
-    assert step.startswith(whole[:6000]) and "step='greet', start=6000" in step
+    # The first page of a long text brings its end along (a report's check)
+    assert step.startswith(whole[:5000]) and "go on with get_flow_run(execution_id, step='greet', start=5000)" in step
+    assert step.endswith(whole[-1000:].split(" ", 1)[1]) or step.endswith(whole[-1000:])
     wrong = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, step="draft")
     assert wrong == "Error: step 'draft' has no result in this run. Steps with results: greet."
     beyond = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, start=20000)
@@ -297,7 +299,7 @@ def test_a_long_result_shows_its_end_and_its_sections():
     from visual_agent_forge.backend.services.flows import flow_report
     from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus
 
-    dossier = ("# Berufung\n\n## Einleitung\n\n" + "Text. " * 600 + "\n\n## Nicht verwendete Quellen\n\n"
+    dossier = ("# Berufung\n\n## Einleitung\n\n" + "Text. " * 1500 + "\n\n## Nicht verwendete Quellen\n\n"
                "- [Traumdeutung.md]: passt nicht zur Frage.\n\n---\n\n## Check (by code, no model)\n\n"
                "- Neither cited nor named with a reason: 5ms.ch.md")
     run = FlowRunState(execution_id="r", flow_id="f", session_id="s", status=FlowRunStatus.COMPLETED,
@@ -306,3 +308,6 @@ def test_a_long_result_shows_its_end_and_its_sections():
     assert "- Neither cited nor named with a reason: 5ms.ch.md" in note and "passt nicht zur Frage" in note
     assert ("Its sections (get_flow_run with find='<heading>' reads one): Berufung · Einleitung · "
             "Nicht verwendete Quellen · Check (by code, no model).") in note
+    # Read as a step's result (get_flow_run step='report'): the first page brings the end along
+    first = flow_report.page(dossier, 0, "get_flow_run(execution_id, step='report', start={next})")
+    assert "- Neither cited nor named with a reason: 5ms.ch.md" in first and "step='report', start=5000" in first
