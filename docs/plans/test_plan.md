@@ -2612,6 +2612,12 @@ challenge was missing.
       or waiting) is shown, not the old one.
 - [ ] A dashboard row of an old run still opens that old run.
 
+## 91. Trico on a new skill (2026-11-13)
+
+- [ ] "Can you create a new skill for me?": Trico points to *Skills ›
+      Edit*, the *Builder*, and offers a draft in the chat; he does not
+      call a skill a tool or suggest a flow instead.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

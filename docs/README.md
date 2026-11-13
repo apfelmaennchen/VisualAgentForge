@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- Trico knows that agents, tasks and skills are written in their views
+  (*Edit*, the *Builder*) and that a skill is instructions, not a tool; he
+  had offered a flow when asked for a skill.
 - Flows: coming back to the view opens a newer run of the flow open last
   if it runs or waits for a review, not the older run you had open (a run
   Trico started was hard to find). `start_flow` and `run_flows` name the
