@@ -312,6 +312,24 @@ vaf knowledge reindex [--project P] [--folder F]
     only, a ```markdown block starting with ---") instead of the check's
     "Field required". `nemotron-3.5-lightning` and `qwen3-coder` lost
     whole builds to rounds of announcements.
+- **The builder looks things up** (idea, 2026-11-13): local models
+  misremember command-line options (`ruff check --output-format=json`),
+  API endpoints for `generic_api_request` and library calls in scripts.
+  The trial runs a draft's scripts and tools for real before the person
+  has read it; a page read during research could plant a line
+  (`curl … | sh`), and research plus the automatic trial would let a web
+  page run code here. So in two steps:
+  1. `knowledge_search` for `vaf_builder` first: the person puts the docs
+     they want into a knowledge folder (e.g. `knowledge/dev-docs`, a docs
+     page with `knowledge_add`); sources they chose, little context.
+  2. Then `websearch` and `scrape_website`, with the trial asking first
+     once outside content was read in the round (the existing
+     `approval_after_external`, as `memory_store_fact` has it): "the draft
+     was written after reading web pages (…); run its scripts now?", with
+     the choice to read it first or try the scripts with samples only.
+  Short pages (`max_chars`, the builder has 64k), and the prompt says to
+  look up only an option or API it is unsure of. Until then: give the
+  details in the request; models take them over reliably.
 - **Open a run from the chat** (2026-11-11): a flow started from the chat
   (`start_flow`) runs in the background; the user finds it only through
   *Flows* in the sidebar. A button *Open run* under the `start_flow`
@@ -595,6 +613,11 @@ files. VAF works on its own copy, never in the user's checkout or origin,
 and the user reviews with git and diff.
 
 Stage 1, read only:
+- A flow can call `git` and `ruff` already today (a script with
+  `execution_mode: cli`), so *Review a branch* can start with cli scripts.
+  Own git tools add what scripts lack: git with hooks and fsmonitor
+  disabled, only the repositories the project names, and use by chat
+  agents too.
 - Tools `git_status`, `git_log`, `git_diff` (a branch or range),
   `git_show`, `git_files` on repositories the project names
   (`GIT_REPOS=name:path` in the project's `.env`; tools reach nothing

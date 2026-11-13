@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- Roadmap ideas: the builder looks things up (`knowledge_search` first;
+  web search only with the trial asking first), and D9 can start with cli
+  scripts.
 - Example packs: the *Code-Review* pack's description says what its flow
   is: *Research with review*, an example of a review step and a condition,
   not a code review (that is roadmap D9).
