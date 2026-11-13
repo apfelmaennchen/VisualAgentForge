@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- A long flow result in the note and in `get_flow_run` shows its start,
+  its end and its sections, not only its first 1,500 characters: a
+  dossier's check and its sources not used stand at the end, and Trico
+  had counted sources from the start alone.
 - `get_flow_run` with `find`: only the parts of a result holding a text
   (the section under its heading), e.g. one source's summary by its file
   name; checking four left-out sources had cost Trico all six tool rounds

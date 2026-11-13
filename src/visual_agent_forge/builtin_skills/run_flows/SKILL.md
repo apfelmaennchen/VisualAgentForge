@@ -50,7 +50,9 @@ execution_id.
 
 ## Discussing a result
 
-The note and `get_flow_run` show the result shortened (1,500 characters).
+The note and `get_flow_run` show a long result shortened: its start, its
+end (where a dossier's check and its sources not used stand) and its
+sections.
 To discuss it ("was this article rightly left out?", "why is X missing?"),
 read what you need whole instead of guessing from the start:
 - `start`: go on where the report stops (`start=1500`, then where each

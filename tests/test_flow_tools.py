@@ -150,11 +150,12 @@ def test_a_long_result_and_a_steps_result_are_read_whole(project, loop):
     whole = " ".join(["hello Anna"] * 1000)  # 10,999 characters
 
     report = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id)
-    assert f"The result goes on: get_flow_run(execution_id, start=1500)" in report
+    # Its start and its end, with what lies between
+    assert f"Result: {whole[:500]} … (9,499 characters left out: start=500 reads them) … {whole[-1000:]}" in report
     assert "Steps with results (get_flow_run with step='<id>'): greet;" in report
     # The note says so too: from the shortened start alone, Trico explained a dossier he had not read
     note = wait_for(lambda: notes(project))[-1]
-    assert "start=1500" in note and "step='<id>'" in note
+    assert "start=500 reads them" in note and "step='<id>'" in note
 
     second = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, start=1500)
     assert second.startswith(whole[1500:7500])
@@ -288,3 +289,20 @@ def test_find_reads_only_the_parts_holding_a_text(project, loop):
     assert found == "hello Anna hello Anna"
     missing = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, find="Berta")
     assert missing == "'Berta' is not in the result. Steps with results: greet."
+
+
+def test_a_long_result_shows_its_end_and_its_sections():
+    """A dossier ends with its check and the sources not used: from its
+    start alone Trico explained a dossier he had not read."""
+    from visual_agent_forge.backend.services.flows import flow_report
+    from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus
+
+    dossier = ("# Berufung\n\n## Einleitung\n\n" + "Text. " * 600 + "\n\n## Nicht verwendete Quellen\n\n"
+               "- [Traumdeutung.md]: passt nicht zur Frage.\n\n---\n\n## Check (by code, no model)\n\n"
+               "- Neither cited nor named with a reason: 5ms.ch.md")
+    run = FlowRunState(execution_id="r", flow_id="f", session_id="s", status=FlowRunStatus.COMPLETED,
+                       output=dossier)
+    note = flow_report.describe(run, "Synthesize documents", with_steps=True)
+    assert "- Neither cited nor named with a reason: 5ms.ch.md" in note and "passt nicht zur Frage" in note
+    assert ("Its sections (get_flow_run with find='<heading>' reads one): Berufung · Einleitung · "
+            "Nicht verwendete Quellen · Check (by code, no model).") in note

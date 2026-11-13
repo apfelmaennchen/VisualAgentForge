@@ -295,7 +295,8 @@ built-in skill `run_flows`):
   Flows view. Wrong or missing inputs and an unknown flow come back as an
   error the agent can fix.
 - `get_flow_run`: the state of a run: running, waiting for a review,
-  failed, or completed with its result (shortened) and documents. To
+  failed, or completed with its result and documents (a long result as
+  its start, its end, where a dossier's check stands, and its sections). To
   discuss a result the agent reads it whole: `start` pages on (6,000
   characters at a time), `step` reads one step's result (the report lists
   the step ids), e.g. the summaries a dossier was written from, and `find`

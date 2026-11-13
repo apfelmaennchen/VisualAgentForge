@@ -2,7 +2,8 @@
 Visual Agent Forge - Flow Run Report
 ====================================
 A flow run in a few lines for a model: status, the review it waits for,
-its result (shortened), the documents it made. Used by the get_flow_run
+its result (a long one as its start, its end and its sections), the
+documents it made. Used by the get_flow_run
 tool and by the note a chat session gets when a run it started stops;
 get_flow_run also pages through a whole result or a step's result, so an
 agent can discuss what a flow found.
@@ -17,6 +18,13 @@ from typing import Any
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus, StepRunStatus
 
 MAX_RESULT_CHARS = 1500
+# A long result shows its start and its end: a dossier, a report or minutes
+# end with their conclusion (the check, the sources not used), and from the
+# start alone Trico explained a dossier he had not read
+HEAD_CHARS = 500
+TAIL_CHARS = 1000
+MAX_SECTIONS = 30
+HEADING = re.compile(r"^(#{1,6})\s+\S.*$", re.MULTILINE)
 PAGE_CHARS = 6000  # what get_flow_run reads at once (about 1,700 tokens)
 MAX_DOCUMENTS = 8
 # Files a run made land in its work folder; a knowledge/ path in a step's
@@ -51,9 +59,24 @@ def as_text(value: Any) -> str:
 
 
 def shorten(value: Any, limit: int = MAX_RESULT_CHARS) -> str:
-    # The same text page() reads on from, so 'start' fits where this stops
+    """A result as it is, or its start and its end with what lies between
+    (the same text page() reads on from, so 'start' fits)."""
     text = as_text(value)
-    return text if len(text) <= limit else text[:limit] + f" … ({len(text) - limit} more characters)"
+    if len(text) <= limit:
+        return text
+    head = text[:HEAD_CHARS]
+    tail_from = len(text) - TAIL_CHARS
+    line = text.find("\n", tail_from)
+    if 0 <= line < tail_from + 200:
+        tail_from = line + 1  # the end from a line's start, not mid-word
+    left_out = tail_from - HEAD_CHARS
+    return (f"{head} … ({left_out:,} characters left out: start={HEAD_CHARS} reads them) … "
+            f"{text[tail_from:]}")
+
+
+def sections(value: Any) -> list[str]:
+    """The headings of a Markdown result, the ones `find` can fetch."""
+    return [m.group(0).lstrip("#").strip() for m in HEADING.finditer(as_text(value))][:MAX_SECTIONS]
 
 
 def page(value: Any, start: int, more: str) -> str:
@@ -71,7 +94,6 @@ def page(value: Any, start: int, more: str) -> str:
 
 
 FIND_WINDOW = 1500  # characters on each side of a hit in text without headings
-HEADING = re.compile(r"^(#{1,6})\s+\S.*$", re.MULTILINE)
 
 
 def find_parts(text: str, term: str) -> str | None:
@@ -143,8 +165,9 @@ def describe(run: FlowRunState, flow_name: str, with_steps: bool = False) -> str
     if run.output is not None:
         parts.append(f"Result: {shorten(run.output)}")
         if with_steps and len(as_text(run.output)) > MAX_RESULT_CHARS:
-            parts.append(f"The result goes on: get_flow_run(execution_id, start={MAX_RESULT_CHARS}) "
-                         "reads on where this stops.")
+            heads = sections(run.output)
+            if heads:
+                parts.append(f"Its sections (get_flow_run with find='<heading>' reads one): {' · '.join(heads)}.")
     elif run.output_error:
         parts.append(f"Its result could not be read: {run.output_error}")
     files = documents(run)
