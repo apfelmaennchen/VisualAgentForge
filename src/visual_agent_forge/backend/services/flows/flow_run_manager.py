@@ -427,7 +427,10 @@ class FlowRunManager:
         if not run.notify_session_id or run.status is FlowRunStatus.PAUSED:
             return None
         try:
-            return next(self._note_order), flow_report.describe(run, flow_config.name or run.flow_id)
+            # With how to read on: from the shortened result alone, Trico
+            # explained a dossier he had not read
+            return next(self._note_order), flow_report.describe(run, flow_config.name or run.flow_id,
+                                                                with_steps=flow_report.is_long(run))
         except Exception as exc:  # a lost note must not look like a failed run
             logger.error(f"Flow run '{run.execution_id}': no note for its session: {exc}", exc_info=True)
             return None

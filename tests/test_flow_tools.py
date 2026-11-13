@@ -152,6 +152,9 @@ def test_a_long_result_and_a_steps_result_are_read_whole(project, loop):
     report = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id)
     assert f"The result goes on: get_flow_run(execution_id, start=1500)" in report
     assert "Steps with results (get_flow_run with step='<id>'): greet;" in report
+    # The note says so too: from the shortened start alone, Trico explained a dossier he had not read
+    note = wait_for(lambda: notes(project))[-1]
+    assert "start=1500" in note and "step='<id>'" in note
 
     second = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, start=1500)
     assert second.startswith(whole[1500:7500])
@@ -251,3 +254,14 @@ def test_notes_are_written_from_any_event_loop(project):
     for run_id in ("run-a", "run-b"):
         asyncio.run(two_at_once(run_id))
         assert notes(project) == [f"{run_id} completed"]
+
+
+def test_documents_are_files_the_run_made_not_its_sources():
+    from visual_agent_forge.backend.services.flows import flow_report
+    from visual_agent_forge.schemas.flow_runs import FlowRunState
+
+    run = FlowRunState(execution_id="r", flow_id="f", session_id="s",
+                       output="See workbench/flow-x/dossier.pdf",
+                       results={"list_docs": {"files": [{"path": "knowledge/berufung/News.md"}]}})
+    # A dossier's sources were listed as documents it made
+    assert flow_report.documents(run) == ["workbench/flow-x/dossier.pdf"]

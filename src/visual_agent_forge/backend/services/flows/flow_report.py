@@ -19,12 +19,15 @@ from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus, St
 MAX_RESULT_CHARS = 1500
 PAGE_CHARS = 6000  # what get_flow_run reads at once (about 1,700 tokens)
 MAX_DOCUMENTS = 8
-DOCUMENT = re.compile(r"\b((?:workbench|knowledge)/[^\s'\"`<>()\[\]|]+?\.(?:pdf|png|jpe?g|svg|docx|xlsx|csv|md))\b",
+# Files a run made land in its work folder; a knowledge/ path in a step's
+# result is a source it read (a dossier's documents were listed as made)
+DOCUMENT = re.compile(r"\b(workbench/[^\s'\"`<>()\[\]|]+?\.(?:pdf|png|jpe?g|svg|docx|xlsx|csv|md))\b",
                       re.IGNORECASE)
 
 
 def documents(run: FlowRunState) -> list[str]:
-    """Files the run's steps name (e.g. the PDF of render_typst), each once."""
+    """Files the run made that its steps name (e.g. the PDF of render_typst,
+    in the work folder), each once."""
     found: list[str] = []
 
     def walk(value: Any) -> None:
@@ -65,6 +68,11 @@ def page(value: Any, start: int, more: str) -> str:
     if end < len(text):
         return f"{piece}\n… [characters {start:,}–{end:,} of {len(text):,}; go on with {more.format(next=end)}]"
     return piece if start == 0 else f"{piece}\n[characters {start:,}–{end:,} of {len(text):,}, the end]"
+
+
+def is_long(run: FlowRunState) -> bool:
+    """A result the report shows shortened."""
+    return run.output is not None and len(as_text(run.output)) > MAX_RESULT_CHARS
 
 
 def steps_with_results(run: FlowRunState) -> list[str]:

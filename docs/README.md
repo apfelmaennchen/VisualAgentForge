@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- Chat: the note about a finished flow says how to read a long result on
+  (`get_flow_run` with `start` and `step`), Trico's file says to read a
+  result whole before judging it, and *Documents* lists only files the run
+  made (a dossier's sources were listed). Trico had explained a dossier
+  from its first 1,500 characters, wrongly.
 - *Synthesize documents*: the dossier ends with the sources it did not
   use, each with why, and the check reads page titles whole (it had
   reported ends of names such as `5ms.ch.md` as unknown files) and names
