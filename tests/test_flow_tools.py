@@ -130,6 +130,8 @@ def test_started_run_reports_back_to_the_chat_session(project, loop):
     assert text.startswith("Started flow 'Greeting'")
     # Where the user finds it (models answered "beside the chat", where flows never show)
     assert "Flows in the sidebar, then 'Greeting'" in text and "Not in the panel beside the chat" in text
+    # An agent cannot write on its own (Trico promised to report back)
+    assert "do not promise to report back" in text
     run_id = execution_id(text)
     run = wait_for(lambda: (r := on(loop, flow_run_manager.get(project, run_id))).status is FlowRunStatus.COMPLETED and r)
     assert run.session_id != "chat" and run.notify_session_id == "chat"  # its own session, the note for ours

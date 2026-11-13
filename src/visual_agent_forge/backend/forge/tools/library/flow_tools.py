@@ -145,8 +145,9 @@ def start_flow(
         f"Started flow '{name}' (execution_id {run.execution_id}, session {run.session_id}). It runs "
         f"in the background. The user follows it and does its reviews in the Flows view: Flows in the "
         f"sidebar, then '{name}'; its newest run is shown there. Not in the panel beside the chat: tell "
-        "the user where to look. When it stops or waits for a review, you get a system note with "
-        "the user's next message; get_flow_run shows its state now."
+        "the user where to look. You cannot write on your own: do not promise to report back. When "
+        "it stops or waits for a review, you learn it with the user's next message (a system note); "
+        "say so, e.g. 'when you write again, I'll know how it went'. get_flow_run shows its state now."
     )
 
 

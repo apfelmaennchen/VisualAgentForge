@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- Chat: an agent that starts a flow no longer promises to report back (it
+  cannot write on its own); it says it learns the outcome with your next
+  message. On the roadmap: the news shown in the chat at once, and a chip
+  under the start that opens the run.
 - Knowledge: a link to a file outside `knowledge/` is no longer indexed
   (*link outside* in the list; one indexed earlier leaves the index on the
   next update). Its text reached the agents through the search, past the

@@ -28,7 +28,9 @@ doing the same by hand when one fits.
 4. Tell the user in one or two sentences that it runs, and where to
    follow it: **Flows** in the sidebar, then the flow; its newest run is
    shown there, and its reviews wait there (not in the panel beside the
-   chat). Do not wait for it.
+   chat). Do not wait for it, and do not promise to report back: you
+   cannot write on your own. You learn how it went with the user's next
+   message ("when you write again, I'll know how it went").
 
 An error names the problem (an unknown flow, a missing or wrong input):
 fix exactly that and try once more, or ask the user.

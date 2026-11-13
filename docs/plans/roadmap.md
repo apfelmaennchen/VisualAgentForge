@@ -339,6 +339,16 @@ vaf knowledge reindex [--project P] [--folder F]
   could show in the panel beside Trico's chat (with a link to the run).
   Trico had told the user to watch the flow "beside the chat", where it
   never shows (the tool's answer now says where to look).
+  - **The chat shows the news at once** (2026-11-13): when the run stops
+    or waits for a review, a notice appears in the chat that started it
+    ("⚑ Collect sources waits for your review → open run"), without an
+    agent turn: the chat polls its session anyway, and the note is stored
+    already (today the agent tells it only with the next message; Trico
+    had promised "I'll report back", which an agent cannot).
+  - **A link to the run in the answer**, like the dashboard's rows: a chip
+    under the `start_flow` call (built from the tool's result, not written
+    by the model, which would mangle the ids) opens Flows with this run,
+    as the dashboard's `open_target` does.
 - ***Collect sources* finds less noise** (from a run Trico started,
   2026-11-11: 17 broad queries, 79 pages rated, 70 kept; among them a
   dictionary entry, professorial appointments at a university and
