@@ -618,6 +618,18 @@ Stage 1, read only:
   Own git tools add what scripts lack: git with hooks and fsmonitor
   disabled, only the repositories the project names, and use by chat
   agents too.
+- Condition for own tools (2026-11-13): they work **without an installed
+  git**, from Python, so they help where git is a hurdle (Windows). The
+  cli scripts above need git; the tools must not. Candidates, to decide
+  with a short spike (status, log, diff of a branch, a local clone or
+  worktree, a commit, on Windows too):
+  - `pygit2` (libgit2 bundled in its wheels for Windows, macOS and Linux;
+    libgit2 runs no hooks and knows no fsmonitor, which removes most of
+    the safety work below; GPLv2 with a linking exception);
+  - `dulwich` (pure Python, no native part; slower on big repositories;
+    check that its commit runs no hooks and whether it does worktrees, else
+    a local clone into the session's work folder; Apache-2.0 or GPL).
+  `GitPython` is out: it calls the git program.
 - Tools `git_status`, `git_log`, `git_diff` (a branch or range),
   `git_show`, `git_files` on repositories the project names
   (`GIT_REPOS=name:path` in the project's `.env`; tools reach nothing
