@@ -375,7 +375,7 @@ vaf knowledge reindex [--project P] [--folder F]
   the sources by theme first (a script on the overviews' headings, or a
   model call with the list of titles), then a dossier section per theme,
   then the sections joined: each call sees fewer sources and cites more.
-- ***Collect sources* finds less noise** (from a run Trico started,
+- ✅ ***Collect sources* finds less noise** (done 2026-11-13: the inputs' descriptions say what a good topic and query are, `list_flows` passes them to Trico; `rate_source` sorts out what the topic excludes, other senses of the word, dictionary entries; a run with the topic "Berufung" alone had kept church pages) (from a run Trico started,
   2026-11-11: 17 broad queries, 79 pages rated, 70 kept; among them a
   dictionary entry, professorial appointments at a university and
   pastoral pages for "Berufung", and many coaching blogs):

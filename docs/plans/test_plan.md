@@ -2651,6 +2651,14 @@ challenge was missing.
       one `get_flow_run(step="sources", find=…)` per source, within his
       tool rounds, a quote per judgement.
 
+## 96. Collect sources with less noise (2026-11-13)
+
+- [ ] Ask Trico briefly "collect sources on Berufung": he writes the topic
+      as a question (ideally with what does not belong) and specific
+      queries.
+- [ ] With "no religious pages" in the topic: church and bible pages are
+      rated not useful (`other`), the reason says why.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -6,11 +6,11 @@ inputs:
   - name: topic
     type: text
     label: Topic
-    description: What the sources should be about; the rater judges each page against it
+    description: "What the sources should answer, as a question rather than one word, with what does not belong; the rater judges each page against it. E.g. 'What is a calling in the sense of work and how do I find mine? No religious or esoteric pages'"
   - name: queries
     type: list
     label: Search queries (one per line)
-    description: "Specific ones find articles, broad ones blogs: e.g. 'calling career job open access full text'"
+    description: "Specific ones find articles, broad ones blogs and sermons: add the field and words of articles (study, research, psychology, open access full text), e.g. 'calling career psychology study'; a bare 'what is a calling' finds coaching blogs and church pages"
   - name: folder
     type: text
     label: Folder in knowledge/

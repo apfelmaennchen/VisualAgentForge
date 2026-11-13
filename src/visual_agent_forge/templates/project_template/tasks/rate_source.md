@@ -31,6 +31,9 @@ The text, exactly as scraped:
 
 Answer with these fields:
 - useful: true only if this is a content-rich article or paper that genuinely deals with the topic — not an abstract-only page, a landing page, or an off-topic text. A topic of several parts (A, B and C): a source that treats one part thoroughly is useful; the reason names which part.
+  - What the topic excludes ("no religious pages") is not useful, however thorough.
+  - A text that uses the topic's word in another sense than the topic means (a "calling" from God when the topic is about work, an appeal in court, a professorship) is `other` and not useful.
+  - A dictionary entry or a list of word meanings is `other` and not useful.
 - kind: one of article, paper, landing, other.
 - title: the page's own title as written in the text; if there is none, a short title derived from the text.
 - reason: one sentence, why it is or is not a useful source.

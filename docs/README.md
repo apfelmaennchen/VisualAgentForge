@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- *Collect sources*: the inputs say what a good topic is (a question with
+  what does not belong) and what good queries are; Trico reads that in
+  `list_flows`. The rater sorts out what the topic excludes, pages using
+  the word in another sense (church, court, professorship) and dictionary
+  entries. A run with the topic "Berufung" alone had kept church pages.
 - Trico's file names no single flow any more ("a result often ends with
   its conclusion or a check"); roadmap idea: a bench for Trico with fixed
   questions on a stored run, scored by code.
