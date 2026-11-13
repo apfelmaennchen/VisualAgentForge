@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- Trico's file names no single flow any more ("a result often ends with
+  its conclusion or a check"); roadmap idea: a bench for Trico with fixed
+  questions on a stored run, scored by code.
 - A long flow result in the note and in `get_flow_run` shows its start,
   its end and its sections, not only its first 1,500 characters: a
   dossier's check and its sources not used stand at the end, and Trico

@@ -357,6 +357,17 @@ vaf knowledge reindex [--project P] [--folder F]
   - Built as one package, the three serve the show case: start a flow from
     Trico, follow it, see its result beside the chat, discuss it with him
     (`get_flow_run` with `start` and `step`), start it again or change it.
+- **A bench for Trico** (idea, 2026-11-13): whether a change to Trico's
+  file, a skill or a tool's answer helps showed only in single chats
+  (one fresh session read and quoted correctly, the next counted sources
+  from the start of a result). Like `vaf bench-build`: a stored flow run
+  (e.g. a *Synthesize documents* dossier), a few fixed questions with
+  facts to check ("which sources are left out without a reason?", "which
+  with a reason?", "what does source X say?"), each asked three times in
+  a fresh session, scored by code against the run (names found, names
+  wrong, tool calls, rounds). A rule that a model follows only sometimes
+  shows as such; prefer putting information where the model cannot miss
+  it (a tool's answer, the note) over another line in the agent file.
 - **Many sources, one dossier** (idea, 2026-11-13): *Synthesize
   documents* writes the dossier in one call from all overviews; with 22
   pages (11,600 tokens in) gemma4:12b wrote 1,700 tokens and left 8
