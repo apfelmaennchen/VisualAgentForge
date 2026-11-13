@@ -349,6 +349,14 @@ vaf knowledge reindex [--project P] [--folder F]
     under the `start_flow` call (built from the tool's result, not written
     by the model, which would mangle the ids) opens Flows with this run,
     as the dashboard's `open_target` does.
+  - **The result beside the chat** (2026-11-13): a chip *Show result*
+    under `start_flow` and `get_flow_run` opens the run's result in the
+    panel beside the chat, as Markdown with its documents, like the Flows
+    view's result. Needs the result view taken out of FlowUI
+    (`render_result`), so the chat can use it.
+  - Built as one package, the three serve the show case: start a flow from
+    Trico, follow it, see its result beside the chat, discuss it with him
+    (`get_flow_run` with `start` and `step`), start it again or change it.
 - ***Collect sources* finds less noise** (from a run Trico started,
   2026-11-11: 17 broad queries, 79 pages rated, 70 kept; among them a
   dictionary entry, professorial appointments at a university and

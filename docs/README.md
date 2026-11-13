@@ -37,6 +37,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- Roadmap: flows from the chat as one package: the news at once, a chip
+  that opens the run, a chip that shows the result beside the chat.
 - `get_flow_run` reads a whole result (`start`) and any step's result
   (`step`), so Trico can discuss what a flow found, e.g. whether a source
   was rightly left out of a dossier; before, he saw 1,500 characters. Its
