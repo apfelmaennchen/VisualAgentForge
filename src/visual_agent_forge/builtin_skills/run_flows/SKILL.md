@@ -58,7 +58,13 @@ read what you need whole instead of guessing from the start:
 - `step`: one step's result; the report lists the step ids (e.g. `sources`
   for the summaries a dossier was written from, `report` for the checked
   dossier). Inside a loop: `summarize[2].one`.
-Then answer from what you read, and say which step it came from. A change
+- `find`: only the parts holding a text, the section under its heading:
+  one source's summary by its file name (`step="sources"`,
+  `find="Popping Consulting"`), or a section of the dossier (`find="Check"`).
+  One call per source instead of paging through all of them.
+Then answer from what you read, and say which step it came from. Back a
+judgement on a source ("adds nothing", "was rightly left out") with a
+quote from what you read; what you did not read, call a guess. A change
 the user wants (another question, a source more or less, another flow
 step) means starting the flow again with other inputs, or *Build a flow*
 for the flow itself.

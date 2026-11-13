@@ -298,8 +298,10 @@ built-in skill `run_flows`):
   failed, or completed with its result (shortened) and documents. To
   discuss a result the agent reads it whole: `start` pages on (6,000
   characters at a time), `step` reads one step's result (the report lists
-  the step ids), e.g. the summaries a dossier was written from. Its text
-  counts as outside content (what the run's steps read).
+  the step ids), e.g. the summaries a dossier was written from, and `find`
+  only the parts holding a text (the section under its heading, e.g. one
+  source's summary by its file name). Its text counts as outside content
+  (what the run's steps read).
 
 When a run the agent started stops (completed, failed, cancelled, waiting
 for a review), its chat session gets a **note**. The next message in that

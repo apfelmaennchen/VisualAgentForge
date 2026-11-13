@@ -2644,6 +2644,13 @@ challenge was missing.
       the gaps it reports; no theory from the first lines.
 - [ ] The note's *Documents* lists no source of `knowledge/`.
 
+## 95. Trico checks left-out sources with find (2026-11-13)
+
+- [ ] After *Synthesize documents*: "read the summaries of the sources
+      without a reason and say whether they add something, with a quote":
+      one `get_flow_run(step="sources", find=…)` per source, within his
+      tool rounds, a quote per judgement.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

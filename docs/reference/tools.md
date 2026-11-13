@@ -647,7 +647,7 @@ Starts a flow of this project in the background (the user approves the start). '
 
 ### `get_flow_run`
 
-The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made. To discuss a result, read it whole: 'start' pages through the result, 'step' reads one step's result (the report lists the step ids), e.g. the sources a dossier was written from.
+The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made. To discuss a result, read it whole: 'start' pages through the result, 'step' reads one step's result (the report lists the step ids), e.g. the sources a dossier was written from, and 'find' reads only the parts holding a text (the section under its heading), e.g. one source's summary by its file name.
 
 **Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow). · **Outside content:** the model reads the result framed as data
 
@@ -656,6 +656,7 @@ The state of a flow run started with start_flow: running, waiting for the user's
 | `execution_id` | text | yes |  | The execution_id start_flow returned |
 | `step` | text |  |  | A step id (or path such as 'summarize[2].one') whose result to read |
 | `start` | integer |  | `0` | Read from this character on (the report says where to go on) |
+| `find` | text |  |  | Only the parts holding this text, e.g. a file name or a heading |
 
 ### `check_flow_draft`
 

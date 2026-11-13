@@ -265,3 +265,26 @@ def test_documents_are_files_the_run_made_not_its_sources():
                        results={"list_docs": {"files": [{"path": "knowledge/berufung/News.md"}]}})
     # A dossier's sources were listed as documents it made
     assert flow_report.documents(run) == ["workbench/flow-x/dossier.pdf"]
+
+
+def test_find_reads_only_the_parts_holding_a_text(project, loop):
+    from visual_agent_forge.backend.services.flows import flow_report
+
+    sources = ("## 5ms.ch.md\n\n### In short\n\nSelf-reflection.\n\n"
+               "## Berufung statt Burnout - Popping Consulting.md\n\n### In short\n\nWofür gehe ich wirklich los?\n\n"
+               "## The Road not taken.md\n\nNothing new.")
+    # One source's summary by its file name: the section under its heading, sub-sections included
+    assert flow_report.find_parts(sources, "popping consulting") == (
+        "## Berufung statt Burnout - Popping Consulting.md\n\n### In short\n\nWofür gehe ich wirklich los?")
+    # A hit in a body: the section under the nearest heading above it
+    assert flow_report.find_parts(sources, "nothing new") == "## The Road not taken.md\n\nNothing new."
+    assert flow_report.find_parts(sources, "Traumdeutung") is None
+
+    # Text without headings: the text around each hit; and through the tool
+    run_id = execution_id(start_flow(_project=project, _session_id="chat", _event_loop=loop,
+                                     flow_id="greeting", inputs={"who": "Anna", "times": 2}))
+    wait_for(lambda: on(loop, flow_run_manager.get(project, run_id)).status is FlowRunStatus.COMPLETED)
+    found = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, step="greet", find="anna")
+    assert found == "hello Anna hello Anna"
+    missing = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, find="Berta")
+    assert missing == "'Berta' is not in the result. Steps with results: greet."

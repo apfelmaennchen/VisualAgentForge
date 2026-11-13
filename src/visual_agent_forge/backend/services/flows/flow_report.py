@@ -70,6 +70,40 @@ def page(value: Any, start: int, more: str) -> str:
     return piece if start == 0 else f"{piece}\n[characters {start:,}–{end:,} of {len(text):,}, the end]"
 
 
+FIND_WINDOW = 1500  # characters on each side of a hit in text without headings
+HEADING = re.compile(r"^(#{1,6})\s+\S.*$", re.MULTILINE)
+
+
+def find_parts(text: str, term: str) -> str | None:
+    """The parts of a result that hold `term` (case ignored): in Markdown
+    the section under the nearest heading above each hit (with its
+    sub-sections), else the text around each hit. One summary among 22
+    took an agent six rounds of paging; this is one."""
+    lower, needle = text.lower(), term.lower().strip()
+    if not needle:
+        return None
+    hits = [m.start() for m in re.finditer(re.escape(needle), lower)]
+    if not hits:
+        return None
+    headings = [(m.start(), len(m.group(1))) for m in HEADING.finditer(text)]
+    spans: list[tuple[int, int]] = []
+    for hit in hits:
+        above = [(pos, level) for pos, level in headings if pos <= hit]
+        if above:
+            pos, level = above[-1]
+            end = next((p for p, lv in headings if p > pos and lv <= level), len(text))
+            spans.append((pos, end))
+        else:
+            spans.append((max(0, hit - FIND_WINDOW), min(len(text), hit + len(needle) + FIND_WINDOW)))
+    merged: list[list[int]] = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return "\n\n…\n\n".join(text[start:end].strip() for start, end in merged)
+
+
 def is_long(run: FlowRunState) -> bool:
     """A result the report shows shortened."""
     return run.output is not None and len(as_text(run.output)) > MAX_RESULT_CHARS

@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- `get_flow_run` with `find`: only the parts of a result holding a text
+  (the section under its heading), e.g. one source's summary by its file
+  name; checking four left-out sources had cost Trico all six tool rounds
+  of paging. `run_flows`: judgements on sources come with a quote.
 - Chat: the note about a finished flow says how to read a long result on
   (`get_flow_run` with `start` and `step`), Trico's file says to read a
   result whole before judging it, and *Documents* lists only files the run
