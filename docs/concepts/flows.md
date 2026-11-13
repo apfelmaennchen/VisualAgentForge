@@ -603,8 +603,9 @@ menu and choose the flow; the steps in the middle show its progress, and
 a review waits there (not in the panel beside the chat, which shows the
 flow file until there is a result). Coming back to *Flows*, the view
 opens the flow and run you had open last, unless a newer run of that flow
-runs or waits for a review: then that one. When it stops or waits for a review, the agent gets a note with
-your next message; it cannot write to you on its own (see
+runs or waits for a review: then that one. When it stops or waits for a
+review, the agent gets a note with your next message (a long result
+shortened, with how to read on); it cannot write to you on its own (see
 [tools](tools.md#flows-from-the-chat)).
 
 ### Errors in loops (`on_error`)

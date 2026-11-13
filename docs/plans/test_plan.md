@@ -2636,6 +2636,14 @@ challenge was missing.
       the last section and the source's summary (`get_flow_run`, step
       `sources`).
 
+## 94. Trico reads a result before he judges it (2026-11-13)
+
+- [ ] After a *Synthesize documents* run Trico started, ask which sources
+      were not cited and why: he calls `get_flow_run` with `start` (or
+      `step`), quotes the dossier's last section and the check, and names
+      the gaps it reports; no theory from the first lines.
+- [ ] The note's *Documents* lists no source of `knowledge/`.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
