@@ -2626,6 +2626,16 @@ challenge was missing.
 - [ ] Ask about one document of the loop: he reads `summarize[n].one`.
 - [ ] With `memory_store_fact` after that: the card asks (outside content).
 
+## 93. A dossier says which sources it left out (2026-11-13)
+
+- [ ] *Synthesize documents* on a folder from *Collect sources*: the
+      dossier's last section lists the sources not cited, each with a
+      reason; the *Check* names no fragments of page titles as unknown
+      files, and "Neither cited nor named with a reason" only for real gaps.
+- [ ] Ask Trico whether a left-out source was rightly left out: he reads
+      the last section and the source's summary (`get_flow_run`, step
+      `sources`).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -94,8 +94,8 @@ Divide and conquer over several documents: no model decides what to read.
 | `paths` | inline Python takes their paths |
 | `summarize` | a loop runs the flow **Summarize a document** per document (`flow_ref`), with `with_parts: false`: only its overview comes back. `on_error: collect` keeps going past a document that fails |
 | `sources` | inline Python puts the overviews under their file names; a failed document is named, not left out |
-| `dossier` | an agent without tools writes the dossier (task `write_dossier`): introduction, sections across the sources with the file name on every statement, contradictions, open questions |
-| `report` | inline Python checks the dossier and adds a *Check* section: numbers that are in no summary, file names that are no source, sources it never cites, documents that could not be summarized |
+| `dossier` | an agent without tools writes the dossier (task `write_dossier`): introduction, sections across the sources with the file name on every statement, contradictions, open questions, and last the sources it did not use, each with why |
+| `report` | inline Python checks the dossier and adds a *Check* section: numbers that are in no summary, file names that are no source (page titles with spaces and commas read whole), sources neither cited nor named with a reason, documents that could not be summarized |
 
 Designed with *Build a flow* (qwen3.8:27b drafted it from a request of a
 few lines), extended by hand: `with_parts: false` on the sub-flow, the
@@ -168,11 +168,36 @@ def core(name):
     return "-".join(parts[:last + 1]).lower()
 
 
+EXTENSIONS = r"(?:pdf|docx?|epub|md|txt|html?|pptx|xlsx|csv)"
+# What a model puts a citation in: brackets or parentheses holding a file name
+CITATION = re.compile(r"[\[(]([^\[\]()]*?\." + EXTENSIONS + r"\b[^\[\]()]*)[\])]", re.IGNORECASE)
+
+
+def unknown_citations(dossier, names):
+    """Cited names that are no source. The sources' own names are taken out
+    first, whole: page titles hold spaces and commas ("Die Berufung finden
+    und glücklich arbeiten - 5ms.ch.md"), and a pattern for one word found
+    only their ends ("5ms.ch.md", "willst.md")."""
+    text = dossier
+    for name in sorted(names, key=len, reverse=True):
+        text = re.sub(re.escape(name), " ", text, flags=re.IGNORECASE)
+    found = []
+    for group in CITATION.findall(text):
+        piece = group.strip(" ,;#*")
+        if re.search(r"\." + EXTENSIONS + r"\b", piece, re.IGNORECASE):
+            found.append(piece)
+    outside = CITATION.sub(" ", text)
+    found += FILE.findall(outside)
+    known = {n.lower() for n in names}
+    return sorted({f for f in found if f.lower() not in known})
+
+
 def check_dossier(dossier, sources, paths, results):
     """What code can check and a model cannot vouch for: every number in
     the dossier is in a summary, every file it cites is a source, every
-    source is cited. A finding is a place to look, not a proof of an error
-    (a number may be written differently)."""
+    source is cited or named in the last section with why it is not used.
+    A finding is a place to look, not a proof of an error (a number may be
+    written differently)."""
     names = [p.rsplit("/", 1)[-1] for p in paths]
     failed = [n for n, r in zip(names, results) if isinstance(r, dict) and r.get("error")]
     text = dossier
@@ -180,9 +205,17 @@ def check_dossier(dossier, sources, paths, results):
     # the same name to a reader, not to a pattern
     dossier = re.sub(r"[\u2010-\u2015\u2212]", "-", str(dossier))
     lower = dossier.lower()
-    known = {n.lower() for n in names}
-    unknown = sorted({f for f in FILE.findall(dossier) if f.lower() not in known})
-    uncited = [n for n in names if not re.search(re.escape(core(n)) + r"(?!\d)", lower) and n not in failed]
+    # The last section: the sources not used, each with a reason (write_dossier)
+    cut = lower.rfind("\n## ")
+    body, last = (lower[:cut], lower[cut:]) if cut >= 0 else (lower, "")
+    unknown = unknown_citations(dossier, names)
+
+    def named(name, text):
+        return re.search(re.escape(core(name)) + r"(?!\d)", text)
+
+    used = [n for n in names if n not in failed]
+    explained = [n for n in used if not named(n, body) and named(n, last)]
+    missing = [n for n in used if not named(n, body) and not named(n, last)]
     # The names' digits are no findings
     for name in sorted(names, key=len, reverse=True):
         lower = lower.replace(name.lower(), " ").replace(core(name), " ")
@@ -190,7 +223,12 @@ def check_dossier(dossier, sources, paths, results):
     unseen = sorted(numbers - _numbers(sources))
 
     lines = []
-    lines.append(f"- Not cited: {', '.join(uncited)}" if uncited else "- Every summarized source is cited.")
+    if missing:
+        lines.append(f"- Neither cited nor named with a reason: {', '.join(missing)}")
+    if explained:
+        lines.append(f"- Not cited, named in the last section (its reason is there): {', '.join(explained)}")
+    if not missing and not explained:
+        lines.append("- Every summarized source is cited.")
     if failed:
         lines.append(f"- Not summarized, so not in the dossier: {', '.join(failed)}")
     if unknown:

@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- *Synthesize documents*: the dossier ends with the sources it did not
+  use, each with why, and the check reads page titles whole (it had
+  reported ends of names such as `5ms.ch.md` as unknown files) and names
+  sources neither cited nor given a reason. Existing projects:
+  `vaf examples update`.
 - Roadmap: flows from the chat as one package: the news at once, a chip
   that opens the run, a chip that shows the result beside the chat.
 - `get_flow_run` reads a whole result (`start`) and any step's result

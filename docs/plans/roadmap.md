@@ -357,6 +357,13 @@ vaf knowledge reindex [--project P] [--folder F]
   - Built as one package, the three serve the show case: start a flow from
     Trico, follow it, see its result beside the chat, discuss it with him
     (`get_flow_run` with `start` and `step`), start it again or change it.
+- **Many sources, one dossier** (idea, 2026-11-13): *Synthesize
+  documents* writes the dossier in one call from all overviews; with 22
+  pages (11,600 tokens in) gemma4:12b wrote 1,700 tokens and left 8
+  sources out, many of them saying what others said. A step that groups
+  the sources by theme first (a script on the overviews' headings, or a
+  model call with the list of titles), then a dossier section per theme,
+  then the sections joined: each call sees fewer sources and cites more.
 - ***Collect sources* finds less noise** (from a run Trico started,
   2026-11-11: 17 broad queries, 79 pages rated, 70 kept; among them a
   dictionary entry, professorial appointments at a university and
