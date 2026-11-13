@@ -3,7 +3,9 @@ Visual Agent Forge - Flow Run Report
 ====================================
 A flow run in a few lines for a model: status, the review it waits for,
 its result (shortened), the documents it made. Used by the get_flow_run
-tool and by the note a chat session gets when a run it started stops.
+tool and by the note a chat session gets when a run it started stops;
+get_flow_run also pages through a whole result or a step's result, so an
+agent can discuss what a flow found.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from typing import Any
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus, StepRunStatus
 
 MAX_RESULT_CHARS = 1500
+PAGE_CHARS = 6000  # what get_flow_run reads at once (about 1,700 tokens)
 MAX_DOCUMENTS = 8
 DOCUMENT = re.compile(r"\b((?:workbench|knowledge)/[^\s'\"`<>()\[\]|]+?\.(?:pdf|png|jpe?g|svg|docx|xlsx|csv|md))\b",
                       re.IGNORECASE)
@@ -40,9 +43,35 @@ def documents(run: FlowRunState) -> list[str]:
     return found[:MAX_DOCUMENTS]
 
 
+def as_text(value: Any) -> str:
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=1, default=str)
+
+
 def shorten(value: Any, limit: int = MAX_RESULT_CHARS) -> str:
-    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    # The same text page() reads on from, so 'start' fits where this stops
+    text = as_text(value)
     return text if len(text) <= limit else text[:limit] + f" … ({len(text) - limit} more characters)"
+
+
+def page(value: Any, start: int, more: str) -> str:
+    """`PAGE_CHARS` of a result from `start` on, and how to go on (`more`
+    with `{next}` for the next start): a model reads a long result whole,
+    piece by piece, instead of a cut-off first part."""
+    text = as_text(value)
+    if start >= len(text):
+        return f"Nothing from character {start} on: the result has {len(text):,} characters."
+    end = min(start + PAGE_CHARS, len(text))
+    piece = text[start:end]
+    if end < len(text):
+        return f"{piece}\n… [characters {start:,}–{end:,} of {len(text):,}; go on with {more.format(next=end)}]"
+    return piece if start == 0 else f"{piece}\n[characters {start:,}–{end:,} of {len(text):,}, the end]"
+
+
+def steps_with_results(run: FlowRunState) -> list[str]:
+    """Top-level step ids first, then the paths inside loops and sub-flows."""
+    top = [step for step in run.top_level_steps if run.results.get(step) is not None]
+    inner = [path for path, state in run.steps.items() if path not in top and state.result is not None]
+    return top + inner
 
 
 def waiting_review(run: FlowRunState) -> tuple[str, str] | None:
@@ -53,7 +82,9 @@ def waiting_review(run: FlowRunState) -> tuple[str, str] | None:
     return None
 
 
-def describe(run: FlowRunState, flow_name: str) -> str:
+def describe(run: FlowRunState, flow_name: str, with_steps: bool = False) -> str:
+    """The run in a few lines; `with_steps` (get_flow_run) adds how to read
+    the whole result and the steps' results."""
     head = f"Flow '{flow_name}' (execution_id {run.execution_id})"
     status = run.status
     if status is FlowRunStatus.AWAITING_INPUT:
@@ -69,9 +100,17 @@ def describe(run: FlowRunState, flow_name: str) -> str:
     parts = [f"{head} completed."]
     if run.output is not None:
         parts.append(f"Result: {shorten(run.output)}")
+        if with_steps and len(as_text(run.output)) > MAX_RESULT_CHARS:
+            parts.append(f"The result goes on: get_flow_run(execution_id, start={MAX_RESULT_CHARS}) "
+                         "reads on where this stops.")
     elif run.output_error:
         parts.append(f"Its result could not be read: {run.output_error}")
     files = documents(run)
     if files:
         parts.append("Documents: " + ", ".join(files))
+    if with_steps:
+        top = [step for step in run.top_level_steps if run.results.get(step) is not None]
+        if top:
+            parts.append(f"Steps with results (get_flow_run with step='<id>'): {', '.join(top)}; "
+                         "inside loops their paths, e.g. 'loop[0].step'.")
     return " ".join(parts)

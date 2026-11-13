@@ -2618,6 +2618,14 @@ challenge was missing.
       Edit*, the *Builder*, and offers a draft in the chat; he does not
       call a skill a tool or suggest a flow instead.
 
+## 92. Discussing a flow's result with Trico (2026-11-13)
+
+- [ ] Let Trico start *Synthesize documents*, then ask "which sources are
+      not cited, and rightly so?": he reads the report on (`start`) up to
+      its *Check* section and the `sources` step, and answers per source.
+- [ ] Ask about one document of the loop: he reads `summarize[n].one`.
+- [ ] With `memory_store_fact` after that: the card asks (outside content).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

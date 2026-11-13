@@ -295,7 +295,11 @@ built-in skill `run_flows`):
   Flows view. Wrong or missing inputs and an unknown flow come back as an
   error the agent can fix.
 - `get_flow_run`: the state of a run: running, waiting for a review,
-  failed, or completed with its result (shortened) and documents.
+  failed, or completed with its result (shortened) and documents. To
+  discuss a result the agent reads it whole: `start` pages on (6,000
+  characters at a time), `step` reads one step's result (the report lists
+  the step ids), e.g. the summaries a dossier was written from. Its text
+  counts as outside content (what the run's steps read).
 
 When a run the agent started stops (completed, failed, cancelled, waiting
 for a review), its chat session gets a **note**. The next message in that

@@ -142,6 +142,31 @@ def test_started_run_reports_back_to_the_chat_session(project, loop):
     assert "completed. Result: hello Anna" in get_flow_run(_project=project, _event_loop=loop, execution_id=run_id)
 
 
+def test_a_long_result_and_a_steps_result_are_read_whole(project, loop):
+    # To discuss what a flow found, the agent reads it all, not 1,500 characters
+    run_id = execution_id(start_flow(_project=project, _session_id="chat", _event_loop=loop,
+                                     flow_id="greeting", inputs={"who": "Anna", "times": 1000}))
+    wait_for(lambda: on(loop, flow_run_manager.get(project, run_id)).status is FlowRunStatus.COMPLETED)
+    whole = " ".join(["hello Anna"] * 1000)  # 10,999 characters
+
+    report = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id)
+    assert f"The result goes on: get_flow_run(execution_id, start=1500)" in report
+    assert "Steps with results (get_flow_run with step='<id>'): greet;" in report
+
+    second = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, start=1500)
+    assert second.startswith(whole[1500:7500])
+    assert second.endswith("[characters 1,500–7,500 of 10,999; go on with get_flow_run(execution_id, start=7500)]")
+    last = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, start=7500)
+    assert last == whole[7500:] + "\n[characters 7,500–10,999 of 10,999, the end]"
+
+    step = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, step="greet")
+    assert step.startswith(whole[:6000]) and "step='greet', start=6000" in step
+    wrong = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, step="draft")
+    assert wrong == "Error: step 'draft' has no result in this run. Steps with results: greet."
+    beyond = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, start=20000)
+    assert beyond == "Nothing from character 20000 on: the result has 10,999 characters."
+
+
 def test_review_note_is_replaced_by_the_newer_one(project, loop):
     run_id = execution_id(start_flow(_project=project, _session_id="chat", _event_loop=loop, flow_id="reviewed"))
     wait_for(lambda: on(loop, flow_run_manager.get(project, run_id)).status is FlowRunStatus.AWAITING_INPUT)

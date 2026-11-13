@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- `get_flow_run` reads a whole result (`start`) and any step's result
+  (`step`), so Trico can discuss what a flow found, e.g. whether a source
+  was rightly left out of a dossier; before, he saw 1,500 characters. Its
+  text counts as outside content.
 - Trico knows that agents, tasks and skills are written in their views
   (*Edit*, the *Builder*) and that a skill is instructions, not a tool; he
   had offered a flow when asked for a skill.

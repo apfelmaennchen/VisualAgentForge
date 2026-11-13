@@ -156,15 +156,26 @@ def start_flow(
     category=ToolCategory.AGENT,
     in_flows=False,
     flow_note=FLOW_NOTE,
+    # A run's results hold what its steps read (web pages, mails, files)
+    external_content=True,
     description=(
         "The state of a flow run started with start_flow: running, waiting for the user's review, "
-        "failed, or completed with its result (shortened) and the documents it made."
+        "failed, or completed with its result (shortened) and the documents it made. To discuss a "
+        "result, read it whole: 'start' pages through the result, 'step' reads one step's result "
+        "(the report lists the step ids), e.g. the sources a dossier was written from."
     ),
 )
 def get_flow_run(
     _project: ProjectContext,
     _event_loop: Any,
     execution_id: Annotated[str, Field(description="The execution_id start_flow returned")],
+    step: Annotated[
+        str | None,
+        Field(default=None, description="A step id (or path such as 'summarize[2].one') whose result to read"),
+    ] = None,
+    start: Annotated[
+        int, Field(default=0, ge=0, description="Read from this character on (the report says where to go on)"),
+    ] = 0,
 ) -> str:
     from visual_agent_forge.backend.services.flows import flow_report
     from visual_agent_forge.backend.services.flows.flow_run_manager import FlowRunNotFound
@@ -178,7 +189,20 @@ def get_flow_run(
         name = manager.executor.flow_loader.load_flow_by_id(run.flow_id, Path(_project.path)).name
     except Exception:
         name = run.flow_id  # the flow file was renamed or deleted since
-    return flow_report.describe(run, name)
+    if step is None and not start:
+        return flow_report.describe(run, name, with_steps=True)
+    if step is None:
+        if run.output is None:
+            return f"Flow '{name}' has no result yet ({run.status.value})."
+        return flow_report.page(run.output, start, f"get_flow_run(execution_id, start={{next}})")
+    if step in run.results:
+        value = run.results[step]
+    elif step in run.steps and run.steps[step].result is not None:
+        value = run.steps[step].result
+    else:
+        return (f"Error: step '{step}' has no result in this run. Steps with results: "
+                f"{', '.join(flow_report.steps_with_results(run)) or 'none yet'}.")
+    return flow_report.page(value, start, f"get_flow_run(execution_id, step='{step}', start={{next}})")
 
 
 # The last report and its error count per chat session: the same problems

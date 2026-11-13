@@ -47,3 +47,18 @@ their message.
 
 The user asks about a run before a note came: `get_flow_run` with its
 execution_id.
+
+## Discussing a result
+
+The note and `get_flow_run` show the result shortened (1,500 characters).
+To discuss it ("was this article rightly left out?", "why is X missing?"),
+read what you need whole instead of guessing from the start:
+- `start`: go on where the report stops (`start=1500`, then where each
+  piece says); a dossier's own check is often at its end.
+- `step`: one step's result; the report lists the step ids (e.g. `sources`
+  for the summaries a dossier was written from, `report` for the checked
+  dossier). Inside a loop: `summarize[2].one`.
+Then answer from what you read, and say which step it came from. A change
+the user wants (another question, a source more or less, another flow
+step) means starting the flow again with other inputs, or *Build a flow*
+for the flow itself.
