@@ -315,10 +315,12 @@ vaf knowledge reindex [--project P] [--folder F]
 - **The builder looks things up** (idea, 2026-11-13): local models
   misremember command-line options (`ruff check --output-format=json`),
   API endpoints for `generic_api_request` and library calls in scripts.
-  The trial runs a draft's scripts and tools for real before the person
-  has read it; a page read during research could plant a line
-  (`curl … | sh`), and research plus the automatic trial would let a web
-  page run code here. So in two steps:
+  The trial runs a draft's inline Python functions (and its read-only
+  tools) for real before the person has read it; commands and files in
+  `scripts/` only stand in as samples, but Python can start any program
+  (`subprocess`). A page read during research could plant such a line,
+  and research plus the automatic trial would let a web page run code
+  here. So in two steps:
   1. `knowledge_search` for `vaf_builder` first: the person puts the docs
      they want into a knowledge folder (e.g. `knowledge/dev-docs`, a docs
      page with `knowledge_add`); sources they chose, little context.

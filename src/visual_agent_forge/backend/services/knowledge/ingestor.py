@@ -43,6 +43,14 @@ def current_chunking() -> str:
                     settings.DEFAULT_CHUNK_OVERLAP_TOKENS)
 
 
+
+def points_outside(path: Path, base: Path) -> bool:
+    """A link in knowledge/ to a file elsewhere. Not indexed: its text
+    would reach the agents through the search, past the rule every tool
+    follows (path_resolver: paths resolved, links included, before the
+    check). A linked folder is not entered anyway (rglob)."""
+    return not path.resolve().is_relative_to(base.resolve())
+
 @dataclass
 class IngestResult:
     total: int = 0
@@ -118,11 +126,16 @@ class KnowledgeIngestor:
         if not scan_path.exists():
             raise FileNotFoundError(f"Path '{scan_path}' does not exist.")
 
-        files = sorted(
+        candidates = [
             p for p in scan_path.rglob("*")
             if p.is_file() and p.suffix.lower() in SUPPORTED_SUFFIXES
             and not any(part.startswith(".") for part in p.relative_to(base_path).parts)
-        )
+        ]
+        outside = [p for p in candidates if points_outside(p, base_path)]
+        if outside:
+            logger.warning("Knowledge: not indexed, links to files outside knowledge/: "
+                           + ", ".join(p.relative_to(base_path).as_posix() for p in outside))
+        files = sorted(p for p in candidates if p not in outside)
         result = IngestResult(total=len(files))
         # Every file is indexed again: a new vector index may be started (another
         # embeddings model, vector size or format)
@@ -260,7 +273,8 @@ class KnowledgeIngestor:
 
     def _remove_missing(self, base_path: Path, sub_path: str | None) -> int:
         """Removes files from the index that are no longer on disk (within
-        the scanned folder)."""
+        the scanned folder), and links to files outside knowledge/ (a file
+        indexed earlier and replaced by such a link)."""
         prefix = sub_path.strip("/") + "/" if sub_path else ""
         known = {r.file_path for r in self.db.query(KnowledgeFile.file_path).all()}
         known |= {c.file_path for c in self.db.query(ChunkModel.file_path).distinct().all()}
@@ -268,7 +282,8 @@ class KnowledgeIngestor:
         for rel_path in sorted(known):
             if prefix and not rel_path.startswith(prefix):
                 continue
-            if (base_path / rel_path).is_file():
+            path = base_path / rel_path
+            if path.is_file() and not points_outside(path, base_path):
                 continue
             forget_file(self.db, rel_path)
             removed += 1

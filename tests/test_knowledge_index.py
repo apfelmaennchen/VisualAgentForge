@@ -184,6 +184,33 @@ def test_status_of_every_file(project):
     assert [f.path for f in in_contracts] == ["contracts/b.txt", "contracts/logo.png"]
 
 
+def link(target, path):
+    try:
+        os.symlink(target, path)
+    except (OSError, NotImplementedError):
+        pytest.skip("symbolic links need rights this system does not give")
+
+
+def test_a_link_to_a_file_outside_is_not_indexed(project, tmp_path):
+    private = tmp_path / "private" / "notes.md"
+    private.parent.mkdir()
+    private.write_text("Private notes: the bank PIN.")
+    # Indexed while it was a file of its own, then replaced by a link
+    (project.knowledge_dir / "notes.md").write_text("Meeting notes.")
+    assert ingest(project).indexed == 3
+    (project.knowledge_dir / "notes.md").unlink()
+    link(private, project.knowledge_dir / "notes.md")
+    # A link that stays inside knowledge/ is fine
+    link(project.knowledge_dir / "a.md", project.knowledge_dir / "contracts" / "same_as_a.md")
+
+    result = ingest(project)
+    assert result.removed == 1 and index_rows(project, "notes.md") == (0, 0, 0)
+    assert index_rows(project, "contracts/same_as_a.md")[0] == 3
+    statuses = {f.path: f.status for f in file_statuses(project)[0]}
+    assert statuses["notes.md"] == "outside" and statuses["contracts/same_as_a.md"] == "indexed"
+    assert file_statuses(project)[1].outside == 1
+
+
 @pytest.mark.parametrize("folder", ["../outside", "contracts/../../x", "nope"])
 def test_folders_stay_inside_the_knowledge_folder(project, folder):
     with pytest.raises(KnowledgePathError):

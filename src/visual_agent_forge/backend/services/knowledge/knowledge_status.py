@@ -2,8 +2,9 @@
 Visual Agent Forge - Knowledge Index Status
 ===========================================
 What the Knowledge view shows: the folders of knowledge/, every file with its
-index status (indexed, changed since, not indexed, failed, unsupported, or
-still in the index although the file is gone), the chunks of a file, and the
+index status (indexed, changed since, not indexed, failed, unsupported, a link
+to a file outside knowledge/, or still in the index although the file is
+gone), the chunks of a file, and the
 indexing run of each project with its progress.
 
 Synchronous functions; call them from a worker thread.
@@ -21,7 +22,12 @@ from sqlalchemy import func
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge.ingestor import KnowledgeIngestor, current_chunking, forget_file
+from visual_agent_forge.backend.services.knowledge.ingestor import (
+    KnowledgeIngestor,
+    current_chunking,
+    forget_file,
+    points_outside,
+)
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file, normalize_sub_path
 from visual_agent_forge.config import settings
@@ -137,7 +143,9 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
             modified = datetime.fromtimestamp(stat.st_mtime, timezone.utc)
             record = records.get(rel)
             chunks = chunk_counts.get(rel, 0)
-            if path.suffix.lower() not in SUPPORTED_SUFFIXES:
+            if points_outside(path, base):
+                status = "outside"
+            elif path.suffix.lower() not in SUPPORTED_SUFFIXES:
                 status = "unsupported"
             elif record is not None and record.error:
                 status = "failed"
@@ -149,7 +157,7 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
             else:
                 # Indexed before VAF kept track: chunks, but no record
                 status = "indexed" if chunks else "not_indexed"
-            if (rebuild and status != "unsupported" and rel.startswith(rebuild_prefix)
+            if (rebuild and status not in ("unsupported", "outside") and rel.startswith(rebuild_prefix)
                     and not (record and _utc(record.indexed_at) >= rebuild.started_at)):
                 status = "queued"
             infos[rel] = KnowledgeFileInfo(

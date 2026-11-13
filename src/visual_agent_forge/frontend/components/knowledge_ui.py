@@ -41,6 +41,7 @@ STATUS_STYLE: dict[str, tuple[str, str]] = {
     "not_indexed": ("not indexed", "grey-6"),
     "failed": ("failed", "negative"),
     "unsupported": ("not supported", "grey-5"),
+    "outside": ("link outside", "grey-5"),
     "missing": ("file deleted", "grey-7"),
 }
 STATUS_HELP = {
@@ -49,6 +50,8 @@ STATUS_HELP = {
                "(🔍) indexes it again.",
     "not_indexed": "Not in the index yet; updating the index (🔍) adds it.",
     "unsupported": f"Only {', '.join(SUPPORTED_SUFFIXES)} files are indexed (old .doc/.ppt files: save them as .docx/.pptx).",
+    "outside": "A link to a file outside knowledge/: not indexed, as no tool reads past the project's folders. "
+               "Copy the file in instead.",
     "missing": "Still in the index, but the file is gone; updating the index (🔍) removes it.",
 }
 LIMITS = {5: "5 hits", 10: "10 hits", 20: "20 hits"}

@@ -81,6 +81,7 @@ like everything else (large binaries may belong into `.gitignore`).
    | not indexed | New, not in the index yet |
    | failed | Indexing failed (the error is shown); retried on the next update |
    | not supported | Another file type; ignored |
+   | link outside | A link to a file outside `knowledge/`: not indexed, like no tool reads past the project's folders; copy the file in instead (a link to another file inside `knowledge/` is fine; a linked folder is not entered) |
    | file deleted | Still in the index, but the file is gone |
 
 4. **Update index** (magnifier icon in the folder selector) indexes new and changed files of the folder and removes

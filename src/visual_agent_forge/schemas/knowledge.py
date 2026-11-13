@@ -23,7 +23,8 @@ SUPPORTED_SUFFIXES = (
 )
 
 # queued: a rebuild is running and has not reached the file yet
-FileStatus = Literal["indexed", "queued", "changed", "not_indexed", "failed", "unsupported", "missing"]
+# outside: a link to a file outside the knowledge folder (not indexed)
+FileStatus = Literal["indexed", "queued", "changed", "not_indexed", "failed", "unsupported", "outside", "missing"]
 
 
 class KnowledgeFileInfo(BaseModel):
@@ -44,6 +45,7 @@ class KnowledgeCounts(BaseModel):
     not_indexed: int = 0
     failed: int = 0
     unsupported: int = 0
+    outside: int = 0
     missing: int = 0
     chunks: int = 0
 

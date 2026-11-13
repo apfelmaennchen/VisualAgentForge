@@ -2591,6 +2591,13 @@ challenge was missing.
       off-topic?": the knowledge agent lists them all (the head line counts
       them) and names candidates; deleting stays with you in *Knowledge*.
 
+## 88. A link to a file outside knowledge/ (2026-11-13)
+
+- [ ] `ln -s ~/some/notes.md knowledge/notes.md` (Windows: `mklink`):
+      *Knowledge* lists it as *link outside*, *Update index* skips it (the
+      log names it), a search never finds its text.
+- [ ] A link to a file inside `knowledge/` is indexed as usual.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

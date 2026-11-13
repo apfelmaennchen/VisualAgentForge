@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- Knowledge: a link to a file outside `knowledge/` is no longer indexed
+  (*link outside* in the list; one indexed earlier leaves the index on the
+  next update). Its text reached the agents through the search, past the
+  rule every tool follows.
 - Roadmap ideas: the builder looks things up (`knowledge_search` first;
   web search only with the trial asking first), and D9 can start with cli
   scripts; own git tools only if they work without an installed git
