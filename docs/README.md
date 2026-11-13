@@ -36,6 +36,10 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-13
+- Roadmap: D9 Git, flows around code: read-only git tools and a flow
+  *Review a branch* first, changes in a worktree of VAF's own later.
+
 ### 2026-11-11
 - Model benchmarks: two cloud models as builder reference: `beam:cloud`
   built all three requests right in about five minutes, `glm-5.3:cloud`

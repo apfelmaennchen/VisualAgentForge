@@ -583,6 +583,47 @@ Open questions:
 - A tool that lists the project's agents and tasks would let the builder
   reuse them instead of writing new tasks (also useful in step 1).
 
+### D9. Git: flows around code (idea, after the release)
+
+Why: coding agents that work in git exist (Aider, also with Ollama; Claude
+Code, Cline, OpenHands), and local models are weak at changes across many
+files (the builder benchmarks). What VAF adds are recurring jobs *around*
+code in small pieces with a person's review: a review per changed file (a
+file's diff fits 32k), docs checked against rules (like this repository's
+CLAUDE.md), release notes from the log, small repeated changes over many
+files. VAF works on its own copy, never in the user's checkout or origin,
+and the user reviews with git and diff.
+
+Stage 1, read only:
+- Tools `git_status`, `git_log`, `git_diff` (a branch or range),
+  `git_show`, `git_files` on repositories the project names
+  (`GIT_REPOS=name:path` in the project's `.env`; tools reach nothing
+  else, like `path_resolver` today).
+- A flow *Review a branch*: the changed files, one `code_review_agent`
+  call per file's diff, findings collected, a review step, a report (later
+  PR comments). The `code_review_agent` gets real material instead of
+  pasted snippets.
+- Measures whether local models find useful things per file; that decides
+  stage 2.
+
+Stage 2, changes in a copy:
+- Per run a `git worktree` on a branch `vaf/<run>` in the session's work
+  folder; edits with `apply_text_edits`, `git_commit` only on that branch;
+  no push (or only to `vaf/…`, with approval). A review step shows the diff
+  before the commit; the user reviews `git diff main..vaf/<run>` and
+  merges.
+- GitHub or other hosts only optionally, later: PR comments through
+  `generic_api_request` with a token (keys reach only their listed hosts).
+  Plain git first, so Gitea, GitLab and no server at all work too.
+
+Safety:
+- git runs code from a repository (hooks, `core.fsmonitor`,
+  `core.sshCommand`, filter drivers): the tools call git with a fixed
+  argument list, no shell, and those disabled
+  (`-c core.hooksPath=/dev/null` …).
+- Code is outside content (a comment can carry instructions): the git
+  tools are `external_content=True`; commit and push ask for approval.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -797,6 +838,7 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 14 | D6 Decisions, ✅ step type; real-endpoint test, setup check, reranker next | Routing with probabilities: what a flow can do and a chat cannot |
 | 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
+| 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).
