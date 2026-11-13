@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-13
+- *Synthesize documents* takes the folder as *Collect sources* names it
+  (`berufung`; `knowledge/berufung` works too) and all files by default
+  (was `*.pdf`; *Collect sources* saves pages as `.md`). Trico had passed
+  the folder without the prefix the flow then expected. Existing projects:
+  `vaf examples update`.
 - Chat: an agent that starts a flow no longer promises to report back (it
   cannot write on its own); it says it learns the outcome with your next
   message. On the roadmap: the news shown in the chat at once, and a chip

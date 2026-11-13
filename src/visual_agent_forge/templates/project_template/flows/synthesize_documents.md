@@ -6,7 +6,7 @@ inputs:
   - name: folder
     type: text
     label: Knowledge folder
-    description: A folder in knowledge/ whose documents are indexed, e.g. 'knowledge/berufung'
+    description: A folder of the knowledge base whose documents are indexed, as Collect sources names it, e.g. 'berufung' ('knowledge/berufung' works too)
   - name: focus
     type: textarea
     label: Question
@@ -14,9 +14,9 @@ inputs:
   - name: pattern
     type: text
     label: Files
-    description: Which files of the folder, e.g. '*.pdf' or '*.*'
+    description: Which files of the folder, e.g. '*.pdf' or '*.md' (Collect sources saves pages as .md); all by default
     required: false
-    default: "*.pdf"
+    default: "*"
 output: report
 steps:
   # 1. A tool step, no model: the documents of the folder
@@ -24,7 +24,9 @@ steps:
     type: tool
     tool: list_files
     inputs:
-      folder: "{{ inputs.folder }}"
+      # The folder as Collect sources and Summarize a document name it
+      # (inside knowledge/); a path with the prefix is taken as well
+      folder: "knowledge/{{ inputs.folder | replace('knowledge/', '', 1) }}"
       pattern: "{{ inputs.pattern }}"
 
   - id: paths

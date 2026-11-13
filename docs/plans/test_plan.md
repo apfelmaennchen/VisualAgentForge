@@ -2598,6 +2598,13 @@ challenge was missing.
       log names it), a search never finds its text.
 - [ ] A link to a file inside `knowledge/` is indexed as usual.
 
+## 89. Collect sources, then Synthesize documents (2026-11-13)
+
+- [ ] *Collect sources* into folder `berufung`, then ask Trico for a
+      dossier on the same folder: he starts *Synthesize documents* with
+      `berufung`, the run lists the `.md` pages (no `*.pdf` needed).
+- [ ] `knowledge/berufung` as the folder works the same.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

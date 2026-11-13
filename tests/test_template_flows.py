@@ -1452,7 +1452,7 @@ def test_synthesize_documents_writes_and_checks_the_dossier(project):
     executor, agent = FlowExecutorService(), DossierAgent()
     executor.register_custom_handler(StepType.AGENT, agent)
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=start_inputs(flow, {
-        "folder": "knowledge/papers", "focus": "What do they find?"}))
+        "folder": "papers", "focus": "What do they find?", "pattern": "*.pdf"}))
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
 
