@@ -920,7 +920,30 @@ OpenAlex for real. What the chapter shows: how a new tool reaches the
 builder through its `data_note` (the typical mistake: a script that reads
 OpenAlex's results with the web search's field names), a second trial
 without `paper_query` (the flow runs as before), and the *Source* column as
-the measure of the gain. Its material: the run record of a real build.
+the measure of the gain. Its material: the run record of a real build
+(2026-11-15: `qwen3.8:27b` built it right at the first draft, 13.5
+minutes; the condition's result read as `openalex_search`'s data, the
+origin carried through to the review table; the trial called OpenAlex for
+real).
+
+A third chapter, **rebuilding a bottleneck** (idea, 2026-11-15):
+*Synthesize documents* writes its dossier in one call from all summaries;
+with 22 to 31 sources even `gemma4:26b` left six out without a reason.
+The request to *Build a flow* beside the flow: everything up to the
+summaries stays; a step `themes` (an agent without tools, given only the
+file names and each summary's "In short") answers
+`{themes: [{title, sources}]}`, 3 to 6 themes, every source in one, at most
+8 per theme; a script checks it (unknown names dropped, sources without a
+theme into "Further aspects"); a loop writes one section per theme from
+that theme's summaries only, with its unused sources and why; a last call
+writes title, introduction, contradictions and open questions from the
+sections; a script joins the dossier in the format `check_dossier` reads
+(the sources not used last). Example inputs: a folder from *Collect
+sources* and the question. What the chapter shows: a model ordering a
+short list where it cannot hold a long one, code checking what a model
+does not do reliably, the cost (5 to 8 calls more against about 80 for the
+summaries), and measuring the gain with the check's counts before and
+after.
 
 Shorter pages before the release: *Recent changes* keeps the last weeks,
 older days move to a changelog page; the triggers get a page of their own

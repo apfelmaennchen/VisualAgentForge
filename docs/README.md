@@ -37,6 +37,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-15
+- Roadmap: a third tutorial chapter, rebuilding *Synthesize documents*'
+  bottleneck (one call for all sources) into a section per theme.
 - Roadmap: a second tutorial chapter, extending *Collect sources* with
   OpenAlex papers through *Build a flow*.
 - Model benchmarks: `qwen3.8:27b`, `gemma4:26b` and `gemma4:12b` run again
