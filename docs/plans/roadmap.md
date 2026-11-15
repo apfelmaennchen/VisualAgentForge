@@ -906,6 +906,22 @@ run record, a change request, a step by hand), next to or instead of some
 example flows: a user gets the example and learns how to get there. Its
 material: [builder_journey.md](builder_journey.md).
 
+A second chapter, **extending a flow** (idea, 2026-11-15): *Collect
+sources* gets papers from OpenAlex as a second source next to the web
+search, with *Build a flow* beside the flow (*Edit › Builder*, so it
+changes the flow instead of writing a new one). The request: an optional
+input `paper_query` (an English phrase in quotes) and `year_from`; only
+when it is set, a tool step `openalex_search`; its hits join the web
+search's candidates before the pages are read (`pdf_url`, else `url`;
+duplicates once; where each came from); reading, rating, review and adding
+unchanged (`scrape_website` reads PDFs); a column *Source* (web, paper) in
+the review. Example inputs with a `paper_query`, so the trial calls
+OpenAlex for real. What the chapter shows: how a new tool reaches the
+builder through its `data_note` (the typical mistake: a script that reads
+OpenAlex's results with the web search's field names), a second trial
+without `paper_query` (the flow runs as before), and the *Source* column as
+the measure of the gain. Its material: the run record of a real build.
+
 Shorter pages before the release: *Recent changes* keeps the last weeks,
 older days move to a changelog page; the triggers get a page of their own
 next to flows. Agents read long pages by section already (2026-11-01), so
