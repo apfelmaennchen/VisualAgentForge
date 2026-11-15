@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-15
+- Flows: an optional text input left empty is `""`, not `null` (a
+  condition `inputs.x | trim | length > 0` saw "None" and sent OpenAlex the
+  query "None"); the check reports an input whose label or description says
+  "optional" without `required: false` (the builder's extended *Collect
+  sources* refused to start without a paper query).
 - Roadmap: a third tutorial chapter, rebuilding *Synthesize documents*'
   bottleneck (one call for all sources) into a section per theme.
 - Roadmap: a second tutorial chapter, extending *Collect sources* with

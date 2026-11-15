@@ -77,6 +77,11 @@ ITEM_GUESSES = {"item", "value", "element", "current", "data", "row", "entry"}
 _BUILTIN_NAMES = {"steps", "inputs", "initial_inputs", "loop", "range", "dict", "lipsum", "cycler", "joiner", "namespace"}
 
 
+
+# Words with which an input's label or description says it may stay empty
+OPTIONAL_WORDS = ("optional", "leave empty", "leave it empty", "may stay empty", "can stay empty",
+                  "kann leer", "leer lassen", "darf leer")
+
 class _ReadArgs(dict):
     """The step's arguments, noting which ones an approval rule reads."""
 
@@ -159,7 +164,18 @@ class FlowChecker:
         self._check_output()
         self._check_triggers()
         for field in self.flow.inputs:
-            if field.required and field.type.value != "bool" and field.default == "":
+            said = f"{field.label or ''} {field.description or ''}".lower()
+            if (field.required and field.type.value != "bool" and field.default in (None, "")
+                    and any(word in said for word in OPTIONAL_WORDS)):
+                # A builder wrote "Paper query (optional)" without required:
+                # an input is required unless the file says otherwise
+                self._add(
+                    "error",
+                    f"Flow input '{field.name}' says it is optional but is required (inputs are, unless "
+                    "`required: false`), so the start refuses it empty. Add `required: false`.",
+                    field_name=f"inputs.{field.name}",
+                )
+            elif field.required and field.type.value != "bool" and field.default == "":
                 # qwen3.8 wrote 'can stay empty' in the description and
                 # default: "", which the start form refuses as missing
                 self._add(

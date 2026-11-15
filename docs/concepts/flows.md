@@ -667,7 +667,7 @@ inputs:
 | `type` | `text` (default), `textarea`, `number`, `bool`, `choice` (with `options`), `list` (one item per line, commas or a JSON array), `file` (a file the person uploads or picks from the workbench; see below) |
 | `label`, `description` | Shown in the start form |
 | `default` | Used when the field is left empty |
-| `required` | Default `true` (a `bool` is never empty) |
+| `required` | Default `true` (a `bool` is never empty): an input that may stay empty needs `required: false` (the check reports one whose label or description says "optional" without it). Left empty, a text is `""`, a list `[]`, a number or file `null` |
 
 **A file from the person** (`type: file`, in the start form and in a
 review step's form): the field has two buttons, *upload* (from this

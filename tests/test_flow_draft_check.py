@@ -377,7 +377,7 @@ Kategorien: delete, todo: later
 def test_in_a_flow_a_colon_in_a_value_is_quoted_and_the_rest_checked_at_once(project):
     data = run_tool(check_flow_draft, project, flow_text=COLONS, json_output=True).data
     # The task no step uses yet (the flow was cut before its step) is named too
-    assert data["errors"] == 1 and data["warnings"] == 3, data["report"]
+    assert data["errors"] == 2 and data["warnings"] == 3, data["report"]
     assert "brings the task file 'Triage Email', but no step uses it" in data["report"]
     assert "output: 'route' is not a top-level step (read_emails)." in data["report"]
     assert "Put the value of 'description' in the file 'Triage Email' in quotes" in data["report"]

@@ -39,7 +39,7 @@ def test_list_values(raw, expected):
 
 def test_defaults_types_and_errors():
     values = validate_form_values(FIELDS, {"topics": "a", "depth": "3", "notify": "yes"}, use_defaults=True)
-    assert values == {"topics": ["a"], "depth": 3, "tone": "short", "notify": True, "note": None}
+    assert values == {"topics": ["a"], "depth": 3, "tone": "short", "notify": True, "note": ""}
     assert validate_form_values(FIELDS, {"topics": "a"}, use_defaults=True)["depth"] == 2
 
     for bad, message in (
@@ -70,7 +70,7 @@ def test_buttons_answer_like_a_choice_and_only_in_review_forms():
     from visual_agent_forge.schemas.flows import FlowConfig, FlowStep
 
     form = [{"name": "note", "required": False}, {"name": "next", "type": "buttons", "options": ["Adjust", "Done"]}]
-    assert validate_answer(form, {"next": "Done"}) == {"note": None, "next": "Done"}
+    assert validate_answer(form, {"next": "Done"}) == {"note": "", "next": "Done"}
     with pytest.raises(ValueError, match="must be one of: Adjust, Done"):
         validate_answer(form, {"next": "Maybe"})
     with pytest.raises(ValueError, match="requires 'options'"):

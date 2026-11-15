@@ -135,6 +135,10 @@ inputs:                            # the start form
     type: textarea
     label: What should the reply say?
     default: Thank them and confirm.
+  - name: cc
+    type: list
+    label: Copy to (optional)
+    required: false                # inputs are required unless this; empty: [] (a text: "")
 output: route                      # optional: the top-level step whose result is the run's result
 steps:
   - id: draft                      # agent: an agent runs a task
@@ -164,6 +168,7 @@ steps:
         approve: true              # the review above is the approval
         inputs:
           to_addresses: "{{ steps.draft.to }}"
+          cc_addresses: "{{ inputs.cc }}"
           subject: "Re: {{ steps.draft.subject }}"
           body: "{{ steps.review.body }}"
 ---
