@@ -1,6 +1,6 @@
 # Tool reference
 
-**All 54 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 55 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
@@ -8,7 +8,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
 - **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`read_file`](#read_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add)
-- **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
+- **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`openalex_search`](#openalex_search), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
 - **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent), [`list_flows`](#list_flows), [`start_flow`](#start_flow), [`get_flow_run`](#get_flow_run), [`check_flow_draft`](#check_flow_draft), [`flow_building_blocks`](#flow_building_blocks)
 
@@ -443,6 +443,20 @@ Reads the main text of a web page (http/https) as Markdown, without menus and ad
 |---|---|---|---|---|
 | `url` | text | yes |  | Full URL starting with http:// or https:// |
 | `max_chars` | integer |  | `4000` | Maximum characters (500-16000) |
+
+### `openalex_search`
+
+Searches OpenAlex, a free catalogue of scholarly papers, in titles and abstracts: research a general web search rarely finds. Put a phrase in quotes ('"career calling"'); English terms find most. Returns title, year, citations, authors, journal, abstract and the links (the PDF first; read it with scrape_website). Open access only unless told otherwise.
+
+**Settings:** `ALLOW_PRIVATE_HOSTS` · **Data in flows:** {total, results: [{title, year, cited_by, authors, journal, type, doi, pdf_url, url, abstract}]}; a field OpenAlex has no value for is null · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `query` | text | yes |  | Words or a "phrase" to find in titles and abstracts |
+| `max_results` | integer |  | `10` | Number of works (1-25) |
+| `year_from` | integer |  |  | Only works from this year on |
+| `open_access_only` | true/false |  | `True` | Only works free to read |
+| `reviews_only` | true/false |  | `False` | Only review articles (overviews) |
 
 ### `xray_search_linkedin`
 

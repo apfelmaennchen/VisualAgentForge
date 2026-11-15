@@ -58,6 +58,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     from visual_agent_forge.backend.forge.tools.library.file_download_tool import (
         download_file,
     )
+    from visual_agent_forge.backend.forge.tools.library.openalex_tool import openalex_search
     from visual_agent_forge.backend.forge.tools.library.generic_api_request_tool import (
         generic_api_request,
     )
@@ -163,6 +164,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     all_tools = [
         websearch,
         scrape_website,
+        openalex_search,
         get_current_datetime,
         calculator,
         geocode_search,

@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-15
+- New tool `openalex_search`: scholarly papers from OpenAlex (titles and
+  abstracts; open access, year from, reviews only; the PDF link first),
+  with the query pattern a Workbench test found fixed in code. No key
+  needed; `OPENALEX_API_KEY` in the project's `.env` for a budget of your
+  own. Trico and `vaf_default` have it.
 - `scrape_website` reads a PDF behind a link (as the knowledge base reads
   PDFs) instead of "No readable text found": articles' full texts, which
   *Collect sources* had dropped as failed. Roadmap: a search strategy for

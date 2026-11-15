@@ -11,6 +11,7 @@ include_thinking_history: false
 tools:
   - "websearch"
   - "scrape_website"
+  - "openalex_search"
   - "get_current_datetime"
   - "calculator"
   - "geocode_search"

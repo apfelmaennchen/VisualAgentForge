@@ -2667,6 +2667,16 @@ challenge was missing.
 - [ ] *Collect sources* with a query that finds PDFs (`… filetype:pdf`):
       PDF hits are read, rated and can be kept; `knowledge_add` takes them.
 
+## 98. openalex_search (2026-11-15)
+
+- [ ] Workbench, `vaf_default`: "search OpenAlex for \"career calling\" from
+      2015, reviews only": ten papers on topic with abstracts and PDF links;
+      then "read the PDF of the first one" (`scrape_website`).
+- [ ] With `OPENALEX_API_KEY` in the project's `.env`: works the same (the
+      key is not in the chat, the run record or the log).
+- [ ] Ask Trico for research on a topic: he uses `openalex_search` next to
+      the web search.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

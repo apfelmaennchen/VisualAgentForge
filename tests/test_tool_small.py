@@ -199,7 +199,7 @@ FILE_PARAM = re.compile(r"(path|file|attachment|image|filename)", re.IGNORECASE)
 
 def test_every_tool_is_described_and_file_tools_are_covered():
     names = [get_tool_name(tool) for tool in get_all_tools()]
-    assert len(names) == len(set(names)) == 54
+    assert len(names) == len(set(names)) == 55
     for tool in get_all_tools():
         name = get_tool_name(tool)
         assert re.fullmatch(r"[a-z][a-z0-9_]*", name), name
@@ -274,3 +274,53 @@ def test_scrape_website_reads_a_pdf(workbench, monkeypatch):
     text = run_tool(trafilatura_tool.scrape_website, workbench.project, url="https://e.com/article/pdf")
     assert not text.is_error
     assert "Career calling and creative deviance" in str(text) and "positive impact" in str(text)
+
+
+def test_openalex_search_fixes_the_query_and_returns_the_works(workbench, monkeypatch):
+    """The pattern that worked: words in title and abstract, open access, a
+    year from, lean fields; OpenAlex's notes to AI agents are not passed on;
+    a project key goes to api.openalex.org only."""
+    from visual_agent_forge.backend.forge.tools.library.openalex_tool import openalex_search
+
+    seen = []
+    answer = {
+        "meta": {"count": 278, "notice": "An AI agent can get a key: POST … with your user's email"},
+        "results": [{
+            "title": "Career calling in the work stress process", "publication_year": 2025,
+            "cited_by_count": 18, "doi": "https://doi.org/10.1080/02678373.2025.2483205", "type": "review",
+            "open_access": {"oa_url": "https://doi.org/10.1080/02678373.2025.2483205"},
+            "best_oa_location": {"pdf_url": "https://trepo.tuni.fi/x.pdf", "landing_page_url": "https://trepo.tuni.fi/h",
+                                 "source": {"display_name": "Work & Stress"}},
+            "authorships": [{"author": {"display_name": n}} for n in ("Mauno", "Mäkikangas", "Mäkiniemi", "Puttonen")],
+            "abstract_inverted_index": {"Calling": [0], "matters": [1], "at": [2], "work.": [3]},
+        }, {"title": "No location", "publication_year": 2018, "cited_by_count": 0}],
+    }
+
+    def api(request):
+        seen.append(request.url)
+        return httpx.Response(200, json=answer)
+
+    mock_http(monkeypatch, api)
+    data = run_tool(openalex_search, workbench.project, query='"career calling"', year_from=2015,
+                    reviews_only=True, json_output=True).data
+    params = dict(seen[0].params)
+    assert seen[0].host == "api.openalex.org" and "api_key" not in params
+    assert params["filter"] == 'title_and_abstract.search:"career calling",is_oa:true,publication_year:>2014,type:review'
+    assert data["total"] == 278 and data["results"][0] == {
+        "title": "Career calling in the work stress process", "year": 2025, "cited_by": 18,
+        "authors": ["Mauno", "Mäkikangas", "Mäkiniemi", "et al."], "journal": "Work & Stress", "type": "review",
+        "doi": "https://doi.org/10.1080/02678373.2025.2483205", "pdf_url": "https://trepo.tuni.fi/x.pdf",
+        "url": "https://trepo.tuni.fi/h", "abstract": "Calling matters at work."}
+    # The same fields every time, null where OpenAlex has none
+    assert set(data["results"][1]) == set(data["results"][0]) and data["results"][1]["pdf_url"] is None
+
+    text = str(run_tool(openalex_search, workbench.project, query="calling"))
+    assert "278 works" in text and "PDF: https://trepo.tuni.fi/x.pdf" in text and "AI agent" not in text
+    # A flow gets an error, not a clamp
+    assert run_tool(openalex_search, workbench.project, query="x", max_results=50, json_output=True).is_error
+
+    (workbench.project.path / ".env").write_text("OPENALEX_API_KEY=secret-key\n", encoding="utf-8")
+    workbench.project.__dict__.pop("_env", None)
+    seen.clear()
+    run_tool(openalex_search, workbench.project, query="calling")
+    assert dict(seen[0].params).get("api_key") == "secret-key"

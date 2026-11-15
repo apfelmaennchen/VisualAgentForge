@@ -372,7 +372,8 @@ vaf knowledge reindex [--project P] [--folder F]
      rounds work in a flow today (a loop runs over a list; there is no
      "while it brings new pages").
   3. **OpenAlex as a second source** of open-access papers, as a tool of
-     its own (`openalex_search`: reusable in chats and flows, the
+     its own (✅ the tool `openalex_search`, 2026-11-15; open: a step in
+     *Collect sources* that uses it: reusable in chats and flows, the
      parameters that worked fixed in code instead of in every prompt:
      phrase search in title and abstract, open access only, a year from,
      lean fields, the PDF link first; an optional `OPENALEX_API_KEY` in

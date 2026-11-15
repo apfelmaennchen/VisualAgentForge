@@ -40,9 +40,20 @@ Every tool with its parameters, approval rule and settings:
 | Documents | `read_file` (any document the knowledge base reads, as Markdown: text, Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books; a flow gets all of it, a chat 16,000 characters per call), `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst), `apply_text_edits` (build changes old → new and insertions into a text word for word), `compare_texts` (changed sentences, word counts, passages that must stay), `split_text`, `merge_texts` |
 | Filing | `move_file` (moves or copies a file into a folder of the project, e.g. `ablage/rechnungen`; never overwrites), `list_files` (the folders and files of a project folder) |
 | Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_context_window`, `knowledge_file_outline`, `knowledge_fetch_chunks`, `knowledge_add` (a web page, a file behind a URL or a work file into `knowledge/`, indexed in the background) |
-| Web | `websearch`, `scrape_website` (a page's main text, a PDF behind the link too), `xray_search_linkedin`, `generic_api_request` |
+| Web | `websearch`, `scrape_website` (a page's main text, a PDF behind the link too), `openalex_search` (scholarly papers, see below), `xray_search_linkedin`, `generic_api_request` |
 | Places | `geocode_search`, `route_planner` (OpenStreetMap) |
 | Agent helpers | `run_sub_agent`, `load_skill_profile`, `load_skill_resource`, `memory_store_fact`, `memory_retrieve_fact`, `memory_list_keys`, `memory_delete_fact`, `session_history_search`, `session_history_read`, `calculator`, `get_current_datetime` |
+
+**Scholarly papers:** `openalex_search` searches OpenAlex, a free
+catalogue of research papers, in titles and abstracts: what a general web
+search rarely finds. A phrase goes in quotes (`"career calling"`); English
+terms find most. It gives title, year, citations, authors, journal, type,
+abstract and the links, the PDF first (`scrape_website` reads it). Open
+access only unless `open_access_only` is off; `year_from` and
+`reviews_only` narrow it. It works without a key (a small daily budget
+shared with your network's address); a key of your own goes into the
+project's `.env` as `OPENALEX_API_KEY` and is sent to api.openalex.org
+only. OpenAlex's notes to AI agents in its answers are not passed on.
 
 The session history tools reach back in the conversation: the model gets
 only the last turns (`VAF_HISTORY_TURNS`, see [agents](agents.md)), and

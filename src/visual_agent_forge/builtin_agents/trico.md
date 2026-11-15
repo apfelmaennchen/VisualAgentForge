@@ -31,6 +31,8 @@ tools:
   - "knowledge_add"
   - "websearch"
   - "scrape_website"
+  # Scholarly papers (OpenAlex): research a web search rarely finds
+  - "openalex_search"
   - "get_current_datetime"
   - "calculator"
 # Skills of the project template, used where the project has them: the

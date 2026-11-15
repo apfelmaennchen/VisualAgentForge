@@ -120,7 +120,7 @@ def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ol
     # The template's default agent: every tool plus the stand-in, its prompt, the options given
     first = script.calls[0]
     # vaf_default's 28 tools plus the stand-in; its weather skill left out (it would go online)
-    assert first["tools"][-1] == NAME and "websearch" in first["tools"] and len(first["tools"]) == 29
+    assert first["tools"][-1] == NAME and "websearch" in first["tools"] and len(first["tools"]) == 30
     assert "open_meteo_weather" not in first["system"] and "delegate_email" in first["system"]
     assert "general purpose default agent" in first["system"] and "bench_weather_forecast" in first["system"]
     assert first["options"]["num_ctx"] == 16384 and first["options"]["draft_num_predict"] == 3
