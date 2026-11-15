@@ -37,8 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-15
-- Model benchmarks: `qwen3.8:27b`, `gemma4:26b` and `gemma4:12b` after an
-  Ollama update for Vulkan: the same speeds as before on this machine.
+- Model benchmarks: `qwen3.8:27b`, `gemma4:26b` and `gemma4:12b` run again
+  (the same Ollama 0.40.16; an update had not been installed): the same
+  speeds as before.
 - New tool `openalex_search`: scholarly papers from OpenAlex (titles and
   abstracts; open access, year from, reviews only; the PDF link first),
   with the query pattern a Workbench test found fixed in code. No key

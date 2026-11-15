@@ -86,16 +86,16 @@ stand-in's numbers).
 | `nemotron-3.5-lightning` (hybrid Mamba-Transformer MoE, 32.9B, 2026-11-10) | 49.2 / 36.9 s | 57–59 tok/s | 1,000–1,500 tok/s cold, later calls from the cache | ✔ | ✔ | 25.9 GB |
 | `gemma4:26b` again (2026-11-10, same session) | 36.3 / 33.6 s | 57–58 tok/s | 1,100–2,000 tok/s | ✔ | ✔ | ~19 GB |
 | `flint` (39.8B, NVFP4, 2026-11-10) | 53.9 / 33.4 s | 50–51 tok/s | 1,650–2,540 tok/s | ✔ (+get_current_datetime) | ✔ | 22.4 GB |
-| `qwen3.8:27b` after an Ollama update for Vulkan (2026-11-15; the report still says 0.40.16; `vaf_default` with one tool more, `openalex_search`) | 121.5 / 60.1 s | 21–24 tok/s | 328 / 676 tok/s | ✔ | ✔ | 18.4 GB |
+| `qwen3.8:27b` again (2026-11-15, Ollama 0.40.16: an update meant for Vulkan had not been installed; `vaf_default` with one tool more, `openalex_search`) | 121.5 / 60.1 s | 21–24 tok/s | 328 / 676 tok/s | ✔ | ✔ | 18.4 GB |
 | `gemma4:26b`, the same | 37.6 / 28.9 s | 58 tok/s | 1,530–2,120 tok/s | ✔ | ✔ | (1.3 GB shown) |
 | `gemma4:12b`, the same | 47.6 / 49.2 s | 41 tok/s | 1,040–1,550 tok/s | ✔ | ✔ | (2.2 GB shown) |
 
-After the Ollama update (2026-11-15) the speeds are those of before
-within the spread of single runs: no gain for these three models here;
+Run again on 2026-11-15 (the same Ollama; an update had failed): the
+speeds are those of before within the spread of single runs;
 `qwen3.8:27b`'s second prompt was faster (60 s against 81 s) by its cache,
 not by reading. Ollama's `ps` showed only 1.3 and 2.2 GB for the gemma4
-models (19 and 8 GB before): a change in what it reports, not in what
-they use.
+models (19 and 8 GB before), though they ran as fast and wholly on the
+GPU: what it reports varies, not what they use.
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
