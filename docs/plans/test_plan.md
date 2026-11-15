@@ -2659,6 +2659,14 @@ challenge was missing.
 - [ ] With "no religious pages" in the topic: church and bible pages are
       rated not useful (`other`), the reason says why.
 
+## 97. scrape_website reads PDFs (2026-11-15)
+
+- [ ] In the Workbench: "read https://www.frontiersin.org/articles/10.3389/fpsyg.2022.1069140/pdf
+      with scrape_website": the article's text (title, abstract), not "No
+      readable text found".
+- [ ] *Collect sources* with a query that finds PDFs (`… filetype:pdf`):
+      PDF hits are read, rated and can be kept; `knowledge_add` takes them.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

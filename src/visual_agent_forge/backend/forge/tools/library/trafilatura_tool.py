@@ -1,7 +1,9 @@
 """
 Visual Agent Forge - Web Page Reader
 ====================================
-Downloads a web page and extracts its main text as Markdown (trafilatura).
+Downloads a web page and extracts its main text as Markdown (trafilatura);
+a PDF behind the URL (an article's full text, an OpenAlex link) is read as
+the knowledge base reads PDFs (pymupdf4llm), not refused as unreadable.
 The page is fetched with httpx, so only public hosts are reached, redirects
 included (see http_utils), and the download is size-limited.
 
@@ -11,6 +13,8 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
 from typing import Annotated
 
 import httpx
@@ -46,6 +50,21 @@ def fetch_page(url: str, project: ProjectContext | None) -> bytes | None:
         return read_limited(response.iter_bytes(), MAX_PAGE_BYTES, deadline_seconds=TIMEOUT_SECONDS * 2)
 
 
+def pdf_text(data: bytes) -> str:
+    """A downloaded PDF as Markdown, headings kept, as the knowledge base reads it."""
+    # Imported here: the knowledge stack (pymupdf, OCR) loads only when a PDF comes
+    from visual_agent_forge.backend.services.knowledge import file_text
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "page.pdf"
+        path.write_bytes(data)
+        return file_text.to_markdown(path)
+
+
+def is_pdf(data: bytes) -> bool:
+    return data.lstrip()[:5] == b"%PDF-"
+
+
 @ollama_tool(
     category=ToolCategory.WEB,
     name="scrape_website",
@@ -53,7 +72,7 @@ def fetch_page(url: str, project: ProjectContext | None) -> bytes | None:
     data_note="text: the page's main text (cut at max_chars, with a note)",
     description=(
         "Reads the main text of a web page (http/https) as Markdown, without menus and "
-        "ads. Use it after websearch to read a result in full."
+        "ads; a PDF behind the URL is read too. Use it after websearch to read a result in full."
     ),
     read_only=True,
 )
@@ -69,7 +88,10 @@ def scrape_website(
     page = fetch_page(url, _project)
     if not page:
         raise ValueError(f"Could not load '{url}' (unreachable, blocked or not HTML).")
-    text = trafilatura.extract(page, output_format="markdown", url=url, include_links=False) or ""
+    if is_pdf(page):
+        text = pdf_text(page)
+    else:
+        text = trafilatura.extract(page, output_format="markdown", url=url, include_links=False) or ""
     if not text.strip():
         raise ValueError(f"No readable text found on '{url}'.")
     if len(text) > limit:

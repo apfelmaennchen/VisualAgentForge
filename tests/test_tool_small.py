@@ -256,3 +256,21 @@ def test_websearch_without_hits_is_an_empty_list(monkeypatch):
     assert "No web results for 'nichts'" in call(ddgs_websearch_tool.websearch, query="nichts")
     Raising.error = RatelimitException("202 Ratelimit")
     assert "Ratelimit" in str(call(ddgs_websearch_tool.websearch, json_output=True, query="x"))
+
+
+def test_scrape_website_reads_a_pdf(workbench, monkeypatch):
+    """An article's full text behind a link (Frontiers, OpenAlex's oa_url)
+    is a PDF: it was 'No readable text found', and Collect sources dropped
+    the best sources it had."""
+    import pymupdf
+
+    pdf = pymupdf.open()
+    page = pdf.new_page()
+    page.insert_text((72, 72), "Career calling and creative deviance", fontsize=22)
+    page.insert_text((72, 120), "Employees' career calling exerts a positive impact on creative deviance.", fontsize=10)
+    data = pdf.tobytes()
+    mock_http(monkeypatch, lambda request: httpx.Response(200, content=data,
+                                                          headers={"content-type": "application/pdf"}))
+    text = run_tool(trafilatura_tool.scrape_website, workbench.project, url="https://e.com/article/pdf")
+    assert not text.is_error
+    assert "Career calling and creative deviance" in str(text) and "positive impact" in str(text)

@@ -357,6 +357,43 @@ vaf knowledge reindex [--project P] [--folder F]
   - Built as one package, the three serve the show case: start a flow from
     Trico, follow it, see its result beside the chat, discuss it with him
     (`get_flow_run` with `start` and `step`), start it again or change it.
+- **A search strategy for *Collect sources*** (idea, 2026-11-15): today
+  one list of queries, written by the agent that starts the flow, and one
+  general web search (`ddgs`), which favours coaching blogs. In this order:
+  1. **Plan the queries in the flow**: a first agent step derives them
+     from the topic: sub-questions (definition, methods, research,
+     critique), neighbouring terms and synonyms (calling, vocation,
+     purpose, meaningful work, job crafting), both languages, kinds of
+     source (study, review, open access full text, `filetype:pdf`).
+     `queries` becomes optional.
+  2. **A second round from the first results** (snowballing): terms,
+     models and authors the best-rated pages name, and sub-questions with
+     few hits, give follow-up queries; known URLs are dropped. Two fixed
+     rounds work in a flow today (a loop runs over a list; there is no
+     "while it brings new pages").
+  3. **OpenAlex as a second source** of open-access papers, as a tool of
+     its own (`openalex_search`: reusable in chats and flows, the
+     parameters that worked fixed in code instead of in every prompt:
+     phrase search in title and abstract, open access only, a year from,
+     lean fields, the PDF link first; an optional `OPENALEX_API_KEY` in
+     the project's `.env`, sent only to api.openalex.org; a `data_note`
+     with the fields for flows) (no key needed;
+     tested 2026-11-15 in the Workbench with `generic_api_request`): the
+     pattern that worked is `filter=title_and_abstract.search:"career
+     calling",is_oa:true,publication_year:>2014`, no sort by citations
+     (with `search` and that sort it returned GPT-3 and LaMDA), a lean
+     `select` without `primary_location` (14,000 tokens for ten hits with
+     it, 8,800 without). 278 papers on the phrase, all ten shown on topic.
+     For the link take `best_oa_location.pdf_url` before `oa_url`: an
+     `oa_url` was a PDF (now readable, `scrape_website` reads PDFs), an
+     OSF page built by JavaScript (no text) or a publisher's DOI page that
+     refused the download; for such a paper a web search for its DOI found
+     a free copy in a university repository. OpenAlex asks AI agents in its
+     answers to request a key with the user's e-mail: the framing as
+     outside content kept the agent from it; a key goes into the project's
+     `.env` (`OPENALEX_API_KEY`, `…_HOSTS=api.openalex.org`) by hand.
+  Measured like the builder bench: the same topic with the old and the
+  new flow, counted useful pages, papers and duplicates.
 - **A bench for Trico** (idea, 2026-11-13): whether a change to Trico's
   file, a skill or a tool's answer helps showed only in single chats
   (one fresh session read and quoted correctly, the next counted sources

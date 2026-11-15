@@ -435,7 +435,7 @@ Searches the public internet (DuckDuckGo) for current or external information: n
 
 ### `scrape_website`
 
-Reads the main text of a web page (http/https) as Markdown, without menus and ads. Use it after websearch to read a result in full.
+Reads the main text of a web page (http/https) as Markdown, without menus and ads; a PDF behind the URL is read too. Use it after websearch to read a result in full.
 
 **Settings:** `ALLOW_PRIVATE_HOSTS` · **Data in flows:** text: the page's main text (cut at max_chars, with a note) · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 

@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-15
+- `scrape_website` reads a PDF behind a link (as the knowledge base reads
+  PDFs) instead of "No readable text found": articles' full texts, which
+  *Collect sources* had dropped as failed. Roadmap: a search strategy for
+  *Collect sources* (planned queries, a second round from the first
+  results, OpenAlex for papers, with what a Workbench test showed).
 - *Synthesize documents*: the check reads page titles with en dashes
   (`… – The Coach Space.md`) and citations in backticks; such a source
   cited would have been reported as missing or unknown.
