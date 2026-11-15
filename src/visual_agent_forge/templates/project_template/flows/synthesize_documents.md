@@ -183,7 +183,7 @@ def unknown_citations(dossier, names):
         text = re.sub(re.escape(name), " ", text, flags=re.IGNORECASE)
     found = []
     for group in CITATION.findall(text):
-        piece = group.strip(" ,;#*")
+        piece = group.strip(" ,;#*`")
         if re.search(r"\." + EXTENSIONS + r"\b", piece, re.IGNORECASE):
             found.append(piece)
     outside = CITATION.sub(" ", text)
@@ -198,12 +198,14 @@ def check_dossier(dossier, sources, paths, results):
     source is cited or named in the last section with why it is not used.
     A finding is a place to look, not a proof of an error (a number may be
     written differently)."""
-    names = [p.rsplit("/", 1)[-1] for p in paths]
+    # gpt-oss writes "behavsci‑13‑00684" with non-breaking hyphens (U+2011),
+    # and page titles hold en dashes ("… – The Coach Space.md"): the same
+    # name to a reader, not to a pattern, so dossier and names alike
+    dashes = re.compile(r"[\u2010-\u2015\u2212]")
+    names = [dashes.sub("-", p.rsplit("/", 1)[-1]) for p in paths]
     failed = [n for n, r in zip(names, results) if isinstance(r, dict) and r.get("error")]
     text = dossier
-    # gpt-oss writes "behavsci‑13‑00684" with non-breaking hyphens (U+2011):
-    # the same name to a reader, not to a pattern
-    dossier = re.sub(r"[\u2010-\u2015\u2212]", "-", str(dossier))
+    dossier = dashes.sub("-", str(dossier))
     lower = dossier.lower()
     # The last section: the sources not used, each with a reason (write_dossier)
     cut = lower.rfind("\n## ")

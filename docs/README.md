@@ -36,6 +36,11 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-15
+- *Synthesize documents*: the check reads page titles with en dashes
+  (`… – The Coach Space.md`) and citations in backticks; such a source
+  cited would have been reported as missing or unknown.
+
 ### 2026-11-13
 - *Collect sources*: the inputs say what a good topic is (a question with
   what does not belong) and what good queries are; Trico reads that in

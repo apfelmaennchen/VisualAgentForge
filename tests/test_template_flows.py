@@ -1578,6 +1578,10 @@ def test_check_dossier_with_page_titles_and_the_sources_not_used(project):
             "Traumdeutung Karriere- Erfolg, Aufstieg & Verantwortung.md") in check
     # Only the name that is no source, whole; no ends of real names
     assert "- Cited, but no source of this run: Ein ausgedachter Titel.md" in check
+    # A title with an en dash, cited in backticks: cited
+    dashed = "How to find your calling- 5 ways \u2013 The Coach Space.md"
+    other = scope["check_dossier"](f"# D\n\n## A\n\nText [`{dashed}`].\n\n## Nicht verwendete Quellen\n\nAlle zitiert.", "x", [f"k/{dashed}"], ["a"])
+    assert "Every summarized source is cited." in other and "Cited, but no source" not in other
     assert "5ms.ch.md," not in check.split("Cited, but no source")[1]
 
 
