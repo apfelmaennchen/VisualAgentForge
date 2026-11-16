@@ -978,9 +978,25 @@ candidates in one call):
   **`d3:2b`** beats Qwen3-Reranker 4B at a third of its time. For a
   computer that keeps a decision model for flows anyway, `decision` is the
   reranking to take.
-- Only the yes-or-no question was measured here; how the new models do on
-  `choice` and `score` in decision steps (and whether their confidence
-  holds) needs its own test, e.g. *Arbeitszeugnis – Testsatz messen*.
+- **In decision steps it turns round** (*Arbeitszeugnis – Testsatz
+  messen*, 201 graded sentences, `score` on six grades, measured by the
+  user the same evening):
+
+  | Decision model | Exact | Within one grade | Confidence 0.9 or more | Run |
+  |---|---|---|---|---|
+  | `nimble` | **63 %** | 92 % | **70 sentences, 86 % right** | 117 s |
+  | `d3:9b` | 57 % | 96 % | none (5 above 0.7) | 90 s |
+  | `d3:4b` | 55 % | **97 %** | none (4 above 0.7) | 64 s |
+  | `d3:2b` | 48 % | 92 % | 1 | 36 s |
+  | `tev1:4b` | 45 % | 81 % | 34 sentences, 94 % right | 72 s |
+
+  The d3 models rarely miss by more than a grade, but they are almost
+  never sure: three quarters of their answers have a confidence below
+  0.5, so a threshold ("go on alone when sure") sends nearly everything
+  to the agent. `nimble` is right less often within one grade, but its
+  confidence means something: at 0.9 or more it hit 86 %, below 0.7 under
+  half. `tev1:4b` grades too well (102 of 201 too good). **For decision
+  steps `nimble` stays the model**; the d3 models are rerankers.
 
 - Two questions stayed out of the 10 candidates for all of them (the
   water vapour of Enceladus' plumes, the ISS's solar arrays): what the
@@ -994,6 +1010,7 @@ candidates in one call):
 |---|---|
 | Small computers (8–16 GB) | `gemma4:e4b` or `gemma4:e2b` (in *Synthesize documents* fast, but with a small model's slips) |
 | Reranking the knowledge search | a System One model (`decision`): `d3:2b` fast, `d3:4b` the most on place 1; without one `gemma4:e2b` (`VAF_RERANKER_MODEL`) |
+| Decision steps (`VAF_DECISION_MODEL`) | `nimble`: the only one whose confidence makes a threshold work (d3 and tev1 measured 2026-11-16) |
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
 | Drafting flows (*Build a flow*) | `qwen3.8:27b` (right every time); in the cloud `glm-5.3-flash:cloud` or `beam:cloud`; `gemma4:26b` if it must be, then read the review step (`gemma4:31b` broke *Collect sources* on 2026-11-10); not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job), not `nemotron-3.5-lightning` or `qwen3-coder` (no flow, or one that does not do its job) |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |

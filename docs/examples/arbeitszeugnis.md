@@ -168,3 +168,11 @@ the agent and the result matched the agent alone. *Arbeitszeugnis –
 Testsatz messen* computes this table for your models; *Arbeitszeugnis
 prüfen* takes the threshold as an input (see
 [decisions](../concepts/flows.md#decisions-decision)).
+
+Other System One models on 201 sentences (2026-11-16): `nimble` 63 %
+exact, 70 sentences at a confidence of 0.9 or more with 86 % right;
+`d3:4b` and `d3:9b` 55–57 % exact and 96–97 % within one grade, but
+hardly ever a confidence above 0.7, so a threshold sends almost every
+sentence to the agent; `tev1:4b` 45 %, too good in half the cases. For
+sorting first, `nimble` stays the model
+([model benchmarks](../reference/model_benchmarks.md#reranking-the-knowledge-search-2026-11-16)).
