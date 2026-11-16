@@ -45,9 +45,11 @@ Newest first. Details are in the pages above and in the git log.
 - Model benchmarks: decision models as rerankers (`--rerank-decision`):
   `d3:4b` 54/68 on place 1 in 2.2 s, `nimble` 53/68 in 4.7 s, `d3:2b` 51/68
   in 0.9 s, all ahead of the dedicated rerankers.
-- In decision steps (*Testsatz messen*, 201 sentences) `nimble` stays
-  ahead: 63 % exact and a confidence that works as a threshold; the d3
-  models are hardly ever sure, `tev1:4b` grades too well.
+- In decision steps (*Testsatz messen*, 201 sentences) `nimble-v3:9b`
+  and `nimble` lead: 63 % exact and a confidence that works as a
+  threshold (`nimble-v3:9b`: 94 % right at 0.9 or more); the d3 models are
+  hardly ever sure, `clef-flash:9b` works with a threshold of 0.7,
+  `tev1:4b` grades too well.
 - Knowledge: a reranking model that gives no passage a score (a cloud
   model: Ollama's cloud returns no log-probabilities; or one that never
   answers yes or no) fails with the reason instead of leaving the search's
