@@ -281,7 +281,7 @@ runs and the numbers. What came out of them:
 | Role | Model | Setting |
 |---|---|---|
 | Agents, chat, flows | `gemma4:12b` (the default); `gemma4:26b` with 32 GB or more | `VAF_DEFAULT_MODEL` |
-| Small computers (8–16 GB) | `gemma4:e2b`; `gemma4:e4b` with a little more memory (the size *Small*) | `VAF_DEFAULT_MODEL` |
+| Small computers (up to 12 GB) | `gemma4:e4b` (the size *Small*); `gemma4:e2b` only with 8 GB, it is noticeably more limited | `VAF_DEFAULT_MODEL` |
 | Building flows (`vaf_builder`) | `qwen3.8:27b` | `VAF_BUILDER_MODEL` |
 | Decision steps | `nimble` | `VAF_DECISION_MODEL` |
 | The knowledge search | `qwen3-embedding:4b` | `VAF_DEFAULT_EMBEDDINGS_MODEL` |
