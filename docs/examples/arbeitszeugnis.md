@@ -110,8 +110,10 @@ default, because it needs Ollama 0.35+ and the decision model; a sentence
 it could not grade is named in the hints.
 
 **Measuring it: Arbeitszeugnis – Testsatz messen** (`zeugnis_testsatz`)
-grades sentences whose grade a source fixed (a CSV in `knowledge/` with
-the columns `bereich;note;satz`), each with the decision model in a
+grades sentences whose grade a source fixed (a CSV in the workbench with
+the columns `bereich;note;satz`: uploaded in the start form, or in
+`workbench/uploads/` for `vaf flow run … --input datei=uploads/<file>.csv`;
+not in `knowledge/`, a file input takes only workbench files), each with the decision model in a
 fraction of a second and, if ticked, with the agent as in the check (about
 15 s each with gemma4:26b), and counts per method and per area: hits, at
 most one grade off, too good, too strict, and the sentences that differ.
