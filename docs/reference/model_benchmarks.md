@@ -930,8 +930,10 @@ articles, 68 questions, German, English and across both),
 | `gemma4:e2b` (four runs) | 46–47 | 64 | 0.78–0.79 | 1.5 cold, 0.5 warm |
 | `B-A-M-N/qwen3-reranker-0.6b-fp16` | 45 | 65 | 0.79 | 0.6 |
 | `phi4-mini:3.8b` | 44 | 65 | 0.78 | 2.1 |
+| `lfm3:1.7b` | 41 | 61 | 0.73 | 1.0 |
 | `llama3.2:3b` | 38 | 63 | 0.71 | 1.4 |
 | `saihantaki/bge-reranker-v2-gemma:q4_k_m` | 37 | 56 | 0.67 | 1.0 |
+| `gemma4:31b-cloud` | (38 of 67) | (57) | (0.69) | 1.5 |
 
 - **`gemma4:e2b` is the one to take on most computers**: as good as the
   small Qwen3-Reranker, as fast once loaded, and a model many have pulled
@@ -947,6 +949,13 @@ articles, 68 questions, German, English and across both),
 - **The bge-reranker result says nothing about the model**: its name holds
   "reranker", so VAF sent it Qwen3-Reranker's prompt format, which it was
   not trained on; it made the order worse than the search alone.
+- **A cloud model does not rerank**: `gemma4:31b-cloud` left almost every
+  question at the search's place. Ollama's cloud returns no token
+  log-probabilities, so no candidate gets a score and the order stays as
+  it was, without a message (one question failed with a 503 on top).
+  Take a local model for `VAF_RERANKER_MODEL`.
+- **`lfm3:1.7b`** helped a little (41 on place 1), less than e2b at twice
+  its time.
 - Two questions stayed out of the 10 candidates for all of them (the
   water vapour of Enceladus' plumes, the ISS's solar arrays): what the
   search does not bring, no reranker finds.

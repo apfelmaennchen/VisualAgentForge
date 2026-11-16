@@ -121,6 +121,8 @@ like everything else (large binaries may belong into `.gitignore`).
      [model benchmarks](../reference/model_benchmarks.md#reranking-the-knowledge-search-2026-11-16)).
      `gemma4:e2b` is as good as the small reranker and many have it
      already; gemma4:26b with *Rerank: model* reached 53/68 at up to 8 s.
+     A cloud model does not work here: Ollama's cloud returns no
+     log-probabilities, and the order stays as the search had it.
      `VAF_RERANK_CANDIDATES` (10)
      sets how many hits any reranking reads.
 
