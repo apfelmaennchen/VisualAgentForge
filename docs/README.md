@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-16
+- Getting started: *Choosing models* starts with the models we recommend
+  per role (agents, small computers, building, decisions, embeddings),
+  from the model benchmarks.
 - Model benchmarks: rerankers for the knowledge search measured on the
   Raumfahrt set; `gemma4:e2b` as `VAF_RERANKER_MODEL` is as good as
   Qwen3-Reranker 0.6B and as fast (0.5 s a question), the 4B a little

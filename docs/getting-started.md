@@ -273,6 +273,25 @@ app using the API.
 
 ## Choosing models
 
+**The models we recommend.** We measured many local and cloud models in
+the roles VAF needs (agents, building flows, decisions, the knowledge
+search); the [model benchmarks](reference/model_benchmarks.md) have the
+runs and the numbers. What came out of them:
+
+| Role | Model | Setting |
+|---|---|---|
+| Agents, chat, flows | `gemma4:12b` (the default); `gemma4:26b` with 32 GB or more | `VAF_DEFAULT_MODEL` |
+| Small computers (8–16 GB) | `gemma4:e2b`; `gemma4:e4b` with a little more memory (the size *Small*) | `VAF_DEFAULT_MODEL` |
+| Building flows (`vaf_builder`) | `qwen3.8:27b` | `VAF_BUILDER_MODEL` |
+| Decision steps | `nimble` | `VAF_DECISION_MODEL` |
+| The knowledge search | `qwen3-embedding:4b` | `VAF_DEFAULT_EMBEDDINGS_MODEL` |
+
+Optional: `gemma4:31b` (the same answers as `gemma4:26b`, three times as
+slow), `gpt-oss:20b` (fast and right as an agent with 13 GB, not yet
+tried in flows). Reranking the knowledge search needs no further model:
+`gemma4:e2b` as `VAF_RERANKER_MODEL`, or `nimble` with
+`VAF_KNOWLEDGE_RERANK=decision` ([knowledge](concepts/knowledge.md)).
+
 Agent files say `model: default` (or `default-vision`) or name a model.
 The defaults are set in `~/VisualAgentForge/.env`:
 
