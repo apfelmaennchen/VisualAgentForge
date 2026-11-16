@@ -36,6 +36,13 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-16
+- Model benchmarks: rerankers for the knowledge search measured on the
+  Raumfahrt set; `gemma4:e2b` as `VAF_RERANKER_MODEL` is as good as
+  Qwen3-Reranker 0.6B and as fast (0.5 s a question), the 4B a little
+  better at four times the time. The configuration page notes that
+  `~/VisualAgentForge/.env` wins over a variable set in the shell.
+
 ### 2026-11-15
 - Flows: an optional text input left empty is `""`, not `null` (a
   condition `inputs.x | trim | length > 0` saw "None" and sent OpenAlex the

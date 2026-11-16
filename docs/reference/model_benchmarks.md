@@ -20,6 +20,7 @@ What the runs below measured, as a choice (November 2026):
 | Building flows in the cloud, when the request may leave the computer | `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_builder` with that model, `ALLOW_CLOUD_MODELS=true`) | both built all three requests right in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
+| Reranking the knowledge search (`VAF_RERANKER_MODEL`) | `gemma4:e2b`; `B-A-M-N/Qwen3-Reranker-4B` for the most on place 1 | e2b as good as Qwen3-Reranker 0.6B and as fast (0.5 s a question), no model of a community account needed; the 4B a little better at four times the time ([Reranking](#reranking-the-knowledge-search-2026-11-16)) |
 
 The first start offers these as sizes (*Small*, *Standard*, *Large*),
 which only fill in `VAF_DEFAULT_MODEL` and `VAF_BUILDER_MODEL`. A flow built on a big computer runs on a small one: the builder is
@@ -915,11 +916,49 @@ was set, and its log shows the texts of one request one after another
 only queue them. What runs side by side is indexing next to a chat or a
 flow: another model, its own slot (`OLLAMA_MAX_LOADED_MODELS=3`).
 
+### Reranking the knowledge search (2026-11-16)
+
+`vaf knowledge eval --reranker` on the *Raumfahrt* set (`tests/data/`: 7
+articles, 68 questions, German, English and across both),
+`qwen3-embedding:4b`, chunks of 260 tokens, 10 candidates a question,
+`VAF_RERANKER_MODEL` set to each model in turn (measured by the user):
+
+| Reranker | Place 1 | Top 5 | MRR | Seconds a question |
+|---|---|---|---|---|
+| none (the hybrid search) | 38 | 58 | 0.69 | – |
+| `B-A-M-N/Qwen3-Reranker-4B` | **49** | **65** | **0.83** | 2.4 |
+| `gemma4:e2b` (four runs) | 46–47 | 64 | 0.78–0.79 | 1.5 cold, 0.5 warm |
+| `B-A-M-N/qwen3-reranker-0.6b-fp16` | 45 | 65 | 0.79 | 0.6 |
+| `phi4-mini:3.8b` | 44 | 65 | 0.78 | 2.1 |
+| `llama3.2:3b` | 38 | 63 | 0.71 | 1.4 |
+| `saihantaki/bge-reranker-v2-gemma:q4_k_m` | 37 | 56 | 0.67 | 1.0 |
+
+- **`gemma4:e2b` is the one to take on most computers**: as good as the
+  small Qwen3-Reranker, as fast once loaded, and a model many have pulled
+  anyway (the default model's small sibling); no reranker from a community
+  account on ollama.com. A chat model answers the yes-or-no question
+  through its own template (thinking off), and its "yes" separates the
+  candidates well enough.
+- **Qwen3-Reranker 4B** put the most on place 1, at four times the time;
+  with an agent searching several times per answer that is seconds each
+  time.
+- **`llama3.2:3b`** moved hardly anything to place 1; `phi4-mini:3.8b`
+  helped, but slower than e2b.
+- **The bge-reranker result says nothing about the model**: its name holds
+  "reranker", so VAF sent it Qwen3-Reranker's prompt format, which it was
+  not trained on; it made the order worse than the search alone.
+- Two questions stayed out of the 10 candidates for all of them (the
+  water vapour of Enceladus' plumes, the ISS's solar arrays): what the
+  search does not bring, no reranker finds.
+- The earlier runs (2026-10-03, search alone 36/68) found 44/68 for the
+  0.6B and 48/68 for the 4B: the same order, on a slightly older index.
+
 ### For VAF on this machine
 
 | Role | Model |
 |---|---|
 | Small computers (8–16 GB) | `gemma4:e4b` or `gemma4:e2b` (in *Synthesize documents* fast, but with a small model's slips) |
+| Reranking the knowledge search | `gemma4:e2b` (`VAF_RERANKER_MODEL`); `B-A-M-N/Qwen3-Reranker-4B` for a little more at four times the time |
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
 | Drafting flows (*Build a flow*) | `qwen3.8:27b` (right every time); in the cloud `glm-5.3-flash:cloud` or `beam:cloud`; `gemma4:26b` if it must be, then read the review step (`gemma4:31b` broke *Collect sources* on 2026-11-10); not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job), not `nemotron-3.5-lightning` or `qwen3-coder` (no flow, or one that does not do its job) |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |

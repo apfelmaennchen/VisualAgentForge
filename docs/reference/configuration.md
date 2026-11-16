@@ -26,6 +26,10 @@ For every name, the first place that has it wins:
 3. the shell environment
 4. `~/.env`
 
+So `VAF_RERANKER_MODEL=… vaf knowledge eval` in a shell does not override
+a value in `~/VisualAgentForge/.env`: change it there, or comment it out
+for the test.
+
 Changes to a project's `.env` apply to the next tool call; app settings are
 read at start (restart VAF after changing them).
 
@@ -51,7 +55,7 @@ the installed version's defaults, your `.env` stays as it is.
 | `VAF_DEFAULT_VISION_MODEL` | `VAF_DEFAULT_MODEL` | What `model: default-vision` means (image analyzer). Unset, it is the default model (one download serves both, and changing the default model changes it too); set it for a separate vision model |
 | `VAF_DECISION_MODEL` | `nimble` | The model of the flows' [decision steps](../concepts/flows.md#decisions-decision): a System One model of Ollama (v0.35 or later); a step's `model:` overrides it |
 | `VAF_KNOWLEDGE_RERANK` | `off` | Whether the agents' `knowledge_search` reranks its hits: `off`, `model` (the chat model scores the best candidates, `VAF_RERANK_MODEL`), `decision` (System One, `VAF_DECISION_MODEL`) or `reranker` (a dedicated reranking model, `VAF_RERANKER_MODEL`). Costs a model call per search; also the Knowledge view's preset ([knowledge](../concepts/knowledge.md)) |
-| `VAF_RERANKER_MODEL` | – | A dedicated reranking model pulled into Ollama, e.g. Qwen3-Reranker as users provide it on ollama.com (`B-A-M-N/Qwen3-Reranker-4B`, `B-A-M-N/qwen3-reranker-0.6b-fp16`; Ollama has none of its own) or a GGUF from Hugging Face (`hf.co/<user>/<repo>`); a name with "reranker" gets Qwen3-Reranker's own prompt format. It scores each candidate by the probability of its answer "yes" (needs Ollama's token log-probabilities); far fewer tokens than `model`. Used by *Rerank: reranker* and `VAF_KNOWLEDGE_RERANK=reranker` |
+| `VAF_RERANKER_MODEL` | – | A reranking model pulled into Ollama: a small chat model (`gemma4:e2b` was as good as Qwen3-Reranker 0.6B and as fast, 2026-11-16) or Qwen3-Reranker as users provide it on ollama.com (`B-A-M-N/Qwen3-Reranker-4B`, `B-A-M-N/qwen3-reranker-0.6b-fp16`; Ollama has none of its own) or a GGUF from Hugging Face (`hf.co/<user>/<repo>`); a name with "reranker" gets Qwen3-Reranker's own prompt format. It scores each candidate by the probability of its answer "yes" (needs Ollama's token log-probabilities); far fewer tokens than `model`. Used by *Rerank: reranker* and `VAF_KNOWLEDGE_RERANK=reranker` |
 | `VAF_RERANK_CANDIDATES` | `10` | How many of the search's best hits a reranking reads; fewer is faster (10 instead of 20 halved the time at nearly the same places on the Raumfahrt set) (`vaf knowledge eval --rerank-candidates 10` measures the cost) |
 | `VAF_RERANK_MODEL` | `VAF_DEFAULT_MODEL` | The model behind the experimental *Rerank* switch of the Knowledge search: it scores the best `VAF_RERANK_CANDIDATES` hits 0–10 and reorders them |
 | `VAF_KNOWLEDGE_KEYWORD_WEIGHT` | `0.5` | Weight of the keyword side (full text) in the knowledge search's rank fusion; the meaning side (vectors) counts 1. Lower it when your documents are found better by meaning (`vaf knowledge eval --keyword-weights 0.75,0.5,0.25` shows the effect on your questions first, without reindexing) |
