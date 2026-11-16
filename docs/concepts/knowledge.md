@@ -137,10 +137,12 @@ like everything else (large binaries may belong into `.gitignore`).
    the test sets (Raumfahrt 53/68 instead of 36/68, 66/68 in the top 5). If the reranking
    model fails, the agent still gets the search's order.
 
-   Measured so far (2026-10-03, German Wikipedia articles, `nimble`):
-   *Rerank: decision* was clearly slower than *Rerank: model* and put the
-   same hits first; without reranking the right chunk was at place 2-3 in
-   almost no time. Reranking by System One stays an experiment.
+   *Rerank: decision* measured on the Raumfahrt set (2026-11-16, search
+   alone 38/68 on place 1): `d3:4b` 54/68 in 2.2 s a question, `nimble`
+   53/68 in 4.7 s, `d3:2b` 51/68 in 0.9 s: more on place 1 than any
+   dedicated reranker. If a System One model is pulled for decision steps
+   anyway, it is the reranking to take
+   ([model benchmarks](../reference/model_benchmarks.md#reranking-the-knowledge-search-2026-11-16)).
 
 A flow can start for every document once it is indexed (summarize it,
 sort it into a register): a [knowledge trigger](flows.md#triggers-flows-that-start-themselves).

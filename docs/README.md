@@ -42,6 +42,9 @@ Newest first. Details are in the pages above and in the git log.
   Qwen3-Reranker 0.6B and as fast (0.5 s a question), the 4B a little
   better at four times the time. The configuration page notes that
   `~/VisualAgentForge/.env` wins over a variable set in the shell.
+- Model benchmarks: decision models as rerankers (`--rerank-decision`):
+  `d3:4b` 54/68 on place 1 in 2.2 s, `nimble` 53/68 in 4.7 s, `d3:2b` 51/68
+  in 0.9 s, all ahead of the dedicated rerankers.
 - Knowledge: a reranking model that gives no passage a score (a cloud
   model: Ollama's cloud returns no log-probabilities; or one that never
   answers yes or no) fails with the reason instead of leaving the search's
