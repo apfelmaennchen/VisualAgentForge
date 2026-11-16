@@ -227,11 +227,20 @@ def rerank_yes_no(query: str, candidates: list[dict[str, Any]], limit: int,
         response = ollama.generate(model=model, prompt=prompt, raw=raw, think=None if raw else False,
                                    logprobs=True, top_logprobs=10,
                                    options={"num_predict": 1, "temperature": 0, "num_ctx": 2048})
-        return yes_probability(response)
+        return yes_probability(response), bool(_get(response, "logprobs"))
 
     started = time.monotonic()
     with ThreadPoolExecutor(max_workers=min(PARALLEL, len(candidates))) as pool:
-        probabilities = list(pool.map(score, candidates))
+        answers = list(pool.map(score, candidates))
+    probabilities = [p for p, _ in answers]
+    # Without a single score the search's order would stand unnoticed and
+    # look like a reranker that does not help
+    if all(p is None for p in probabilities):
+        if not any(had for _, had in answers):
+            raise ValueError(f"{model} returned no token log-probabilities (cloud models do not); "
+                             "take a local model for VAF_RERANKER_MODEL.")
+        raise ValueError(f"{model} answered none of the {len(candidates)} passages with yes or no; "
+                         "take another model for VAF_RERANKER_MODEL.")
     logger.info(f"Knowledge: reranked {len(candidates)} hits with {model} (yes/no) "
                 f"in {time.monotonic() - started:.1f} s.")
     ranked = [{**hit, "rerank_score": round(p * 10, 1) if p is not None else None, "rank_before": rank}
@@ -240,22 +249,24 @@ def rerank_yes_no(query: str, candidates: list[dict[str, Any]], limit: int,
     return ranked[:limit]
 
 
+def _get(item: Any, key: str) -> Any:
+    """A field of an Ollama response, a dict in tests, an object from the client."""
+    return item.get(key) if isinstance(item, dict) else getattr(item, key, None)
+
+
 def yes_probability(response: Any) -> float | None:
     """P(yes) of the first answer token, from its top log-probabilities:
     "Yes", " yes" and "YES" count together, as do the noes; yes / (yes + no).
     None: neither is among them (the model answered something else)."""
-    def get(item: Any, key: str) -> Any:
-        return item.get(key) if isinstance(item, dict) else getattr(item, key, None)
-
-    tokens = get(response, "logprobs") or []
+    tokens = _get(response, "logprobs") or []
     if not tokens:
         return None
     first = tokens[0]
-    candidates = get(first, "top_logprobs") or [first]
+    candidates = _get(first, "top_logprobs") or [first]
     yes = no = 0.0
     for item in candidates:
-        word = (get(item, "token") or "").strip().lower()
-        probability = math.exp(float(get(item, "logprob") or -1e9))
+        word = (_get(item, "token") or "").strip().lower()
+        probability = math.exp(float(_get(item, "logprob") or -1e9))
         if word == "yes":
             yes += probability
         elif word == "no":

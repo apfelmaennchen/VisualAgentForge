@@ -2677,6 +2677,19 @@ challenge was missing.
 - [ ] Ask Trico for research on a topic: he uses `openalex_search` next to
       the web search.
 
+## 99. A reranker without scores says why (2026-11-16)
+
+- [ ] `VAF_RERANKER_MODEL=gemma4:31b-cloud` (in `~/VisualAgentForge/.env`),
+      `vaf knowledge eval --reranker` → every question shows "returned no
+      token log-probabilities (cloud models do not)", no reranker numbers.
+- [ ] Knowledge view, *Rerank: reranker*, the same model → the search
+      fails with that message.
+- [ ] `VAF_KNOWLEDGE_RERANK=reranker` with that model, ask an agent
+      something from the knowledge base → it still finds the passages (the
+      search's order); `vaf.log` has "reranking (reranker) failed … no token
+      log-probabilities".
+- [ ] Back to `gemma4:e2b` → reranks as before (scores in the view).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

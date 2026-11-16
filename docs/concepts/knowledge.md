@@ -122,7 +122,9 @@ like everything else (large binaries may belong into `.gitignore`).
      `gemma4:e2b` is as good as the small reranker and many have it
      already; gemma4:26b with *Rerank: model* reached 53/68 at up to 8 s.
      A cloud model does not work here: Ollama's cloud returns no
-     log-probabilities, and the order stays as the search had it.
+     log-probabilities, so no passage gets a score; the reranking then
+     fails with that reason (the view and `vaf knowledge eval` show it, an
+     agent's search keeps its order and the log says why).
      `VAF_RERANK_CANDIDATES` (10)
      sets how many hits any reranking reads.
 

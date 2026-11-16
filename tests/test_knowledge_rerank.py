@@ -167,3 +167,18 @@ def test_a_dedicated_reranker_scores_by_the_probability_of_yes(monkeypatch):
         reranker.rerank_yes_no("q", hits, 2)
     assert reranker.yes_probability({"logprobs": [{"token": "Paris", "logprob": 0.0, "top_logprobs": []}]}) is None
     assert reranker.by_mode("reranker") is reranker.rerank_yes_no and reranker.by_mode("model") is reranker.rerank
+
+
+def test_a_reranker_without_any_score_says_why(monkeypatch):
+    """A cloud model returns no log-probabilities: the order would stand
+    unnoticed, so the reranking fails with the reason (the agents' search
+    then keeps its order and logs it)."""
+    hits = [{"content": "a", "file_path": "a.md"}, {"content": "b", "file_path": "b.md"}]
+    monkeypatch.setattr(reranker.ollama, "generate", lambda **kw: {"response": "Yes", "logprobs": None})
+    with pytest.raises(ValueError, match="no token log-probabilities"):
+        reranker.rerank_yes_no("q", hits, 2, model="gemma4:31b-cloud")
+
+    monkeypatch.setattr(reranker.ollama, "generate", lambda **kw: {"response": "Paris", "logprobs": [
+        {"token": "Paris", "logprob": 0.0, "top_logprobs": [{"token": "Paris", "logprob": 0.0}]}]})
+    with pytest.raises(ValueError, match="none of the 2 passages"):
+        reranker.rerank_yes_no("q", hits, 2, model="tiny")

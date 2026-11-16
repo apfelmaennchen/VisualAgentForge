@@ -952,7 +952,8 @@ articles, 68 questions, German, English and across both),
 - **A cloud model does not rerank**: `gemma4:31b-cloud` left almost every
   question at the search's place. Ollama's cloud returns no token
   log-probabilities, so no candidate gets a score and the order stays as
-  it was, without a message (one question failed with a 503 on top).
+  it was, without a message (one question failed with a 503 on top);
+  since 2026-11-16 the reranking fails with that reason instead.
   Take a local model for `VAF_RERANKER_MODEL`.
 - **`lfm3:1.7b`** helped a little (41 on place 1), less than e2b at twice
   its time.

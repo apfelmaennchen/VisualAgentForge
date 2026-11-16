@@ -42,8 +42,10 @@ Newest first. Details are in the pages above and in the git log.
   Qwen3-Reranker 0.6B and as fast (0.5 s a question), the 4B a little
   better at four times the time. The configuration page notes that
   `~/VisualAgentForge/.env` wins over a variable set in the shell.
-- A cloud model as `VAF_RERANKER_MODEL` does not rerank (no
-  log-probabilities from Ollama's cloud); the knowledge page says so.
+- Knowledge: a reranking model that gives no passage a score (a cloud
+  model: Ollama's cloud returns no log-probabilities; or one that never
+  answers yes or no) fails with the reason instead of leaving the search's
+  order unnoticed; an agent's search keeps its order and logs why.
 
 ### 2026-11-15
 - Flows: an optional text input left empty is `""`, not `null` (a
