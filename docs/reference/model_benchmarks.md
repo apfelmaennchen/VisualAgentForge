@@ -1003,8 +1003,9 @@ candidates in one call):
   that sure, but right in 92 % at 0.7 to 0.9 (a threshold of 0.7 works);
   it grades too well more often (69). `tev1:4b` grades too well (102 of
   201 too good). **For decision steps `nimble` stays the default**;
-  `nimble-v3:9b` is another model, trained to be sharper, for a higher
-  threshold. None of the smaller or faster ones (d3, tev1) has a
+  `nimble-v3:9b`, the further development of `nimble` (trained to be
+  sharper), suits a higher threshold, but is licensed CC BY-NC 4.0:
+  non-commercial use only, unlike `nimble`. None of the smaller or faster ones (d3, tev1) has a
   confidence a threshold can rely on: they are rerankers.
 
 - Two questions stayed out of the 10 candidates for all of them (the
@@ -1019,7 +1020,7 @@ candidates in one call):
 |---|---|
 | Small computers (8–16 GB) | `gemma4:e4b` or `gemma4:e2b` (in *Synthesize documents* fast, but with a small model's slips) |
 | Reranking the knowledge search | a System One model (`decision`): `d3:2b` fast, `d3:4b` the most on place 1; without one `gemma4:e2b` (`VAF_RERANKER_MODEL`) |
-| Decision steps (`VAF_DECISION_MODEL`) | `nimble` (the default): a confidence that makes a threshold work; `nimble-v3:9b`, a sharper-trained model, 94 % right at 0.9 or more; nothing smaller or faster was as reliable (d3, tev1, clef-flash measured 2026-11-16) |
+| Decision steps (`VAF_DECISION_MODEL`) | `nimble` (the default): a confidence that makes a threshold work; `nimble-v3:9b`, its sharper successor, 94 % right at 0.9 or more, but non-commercial only (CC BY-NC 4.0); nothing smaller or faster was as reliable (d3, tev1, clef-flash measured 2026-11-16) |
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
 | Drafting flows (*Build a flow*) | `qwen3.8:27b` (right every time); in the cloud `glm-5.3-flash:cloud` or `beam:cloud`; `gemma4:26b` if it must be, then read the review step (`gemma4:31b` broke *Collect sources* on 2026-11-10); not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job), not `nemotron-3.5-lightning` or `qwen3-coder` (no flow, or one that does not do its job) |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |

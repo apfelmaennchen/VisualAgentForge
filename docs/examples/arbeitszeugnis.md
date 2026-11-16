@@ -177,5 +177,6 @@ sentence to the agent; `tev1:4b` 45 %, too good in half the cases.
 `nimble-v3:9b` hit as often as `nimble` (63 %) and was sharper: 79
 sentences at 0.9 or more with 94 % right; `clef-flash:9b` 53 %, right in
 92 % at 0.7 to 0.9. For sorting first `nimble` stays the default
-(`nimble-v3:9b`, a sharper-trained model, for a threshold of 0.9)
+(`nimble-v3:9b`, its sharper successor, for a threshold of 0.9; licensed
+CC BY-NC 4.0, non-commercial use only)
 ([model benchmarks](../reference/model_benchmarks.md#reranking-the-knowledge-search-2026-11-16)).
