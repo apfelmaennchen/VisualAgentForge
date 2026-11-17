@@ -48,7 +48,11 @@ Every tool with its parameters, approval rule and settings:
 catalogue of research papers, in titles and abstracts: what a general web
 search rarely finds. A phrase goes in quotes (`"career calling"`); English
 terms find most. It gives title, year, citations, authors, journal, type,
-abstract and the links, the PDF first (`scrape_website` reads it). Open
+abstract and the links, the PDF first (`scrape_website` reads it). The
+PDF comes from any free copy OpenAlex knows (a repository, PubMed
+Central, arXiv), not only the publisher's: a publisher's page without a
+PDF link often shows a CAPTCHA that no tool may get past; without a PDF
+anywhere, `url` is a repository's page where there is one. Open
 access only unless `open_access_only` is off; `year_from` and
 `reviews_only` narrow it. It works without a key (a small daily budget
 shared with your network's address); a key of your own goes into the

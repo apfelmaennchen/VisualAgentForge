@@ -2690,6 +2690,15 @@ challenge was missing.
       log-probabilities".
 - [ ] Back to `gemma4:e2b` → reranks as before (scores in the view).
 
+## 100. OpenAlex: a free copy's PDF before the publisher's page (2026-11-17)
+
+- [ ] Workbench, `vaf_default`: an `openalex_search` that earlier gave
+      results without a PDF link (publisher pages) → more of them now have a
+      `PDF:` link, often from a repository (arXiv, PubMed Central, a
+      university); `scrape_website` reads it without a CAPTCHA.
+- [ ] *Collect sources* with a `paper_query` → fewer papers fail in `fetch`
+      or vanish as too short.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

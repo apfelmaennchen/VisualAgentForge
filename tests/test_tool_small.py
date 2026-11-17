@@ -314,6 +314,20 @@ def test_openalex_search_fixes_the_query_and_returns_the_works(workbench, monkey
     # The same fields every time, null where OpenAlex has none
     assert set(data["results"][1]) == set(data["results"][0]) and data["results"][1]["pdf_url"] is None
 
+    # A publisher page without PDF (often behind a CAPTCHA): a free copy's
+    # PDF elsewhere comes first, else a repository's page
+    from visual_agent_forge.backend.forge.tools.library.openalex_tool import readable_links
+    publisher = {"landing_page_url": "https://publisher.example/a", "pdf_url": None,
+                 "source": {"type": "journal"}}
+    repo = {"is_oa": True, "landing_page_url": "https://repo.example/h", "source": {"type": "repository"}}
+    assert readable_links({"best_oa_location": publisher, "locations": [
+        publisher, dict(repo, pdf_url="https://repo.example/a.pdf")]}) == (
+        "https://repo.example/a.pdf", "https://publisher.example/a")
+    assert readable_links({"best_oa_location": publisher, "locations": [publisher, repo]}) == (
+        None, "https://repo.example/h")
+    assert readable_links({"best_oa_location": publisher, "locations": [
+        {"is_oa": False, "pdf_url": "https://closed.example/a.pdf"}]}) == (None, "https://publisher.example/a")
+
     text = str(run_tool(openalex_search, workbench.project, query="calling"))
     assert "278 works" in text and "PDF: https://trepo.tuni.fi/x.pdf" in text and "AI agent" not in text
     # A flow gets an error, not a clamp

@@ -35,7 +35,8 @@ TIMEOUT_SECONDS = 20
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 ABSTRACT_CHARS = 400  # in the chat's text; a flow gets the whole abstract
 MAX_AUTHORS = 3
-FIELDS = "title,publication_year,cited_by_count,doi,open_access,best_oa_location,authorships,abstract_inverted_index,type"
+FIELDS = ("title,publication_year,cited_by_count,doi,open_access,best_oa_location,locations,authorships,"
+          "abstract_inverted_index,type")
 USER_AGENT = "VisualAgentForge/1.0 (+https://github.com/apfelmaennchen/VisualAgentForge)"
 
 
@@ -48,12 +49,29 @@ def abstract_text(inverted: dict[str, list[int]] | None) -> str:
     return " ".join(positions[i] for i in sorted(positions))
 
 
+def readable_links(work: dict[str, Any]) -> tuple[str | None, str | None]:
+    """The PDF and the page to read. OpenAlex's best location is often the
+    publisher's page, which many guard with a CAPTCHA when it has no PDF
+    link; a free copy elsewhere (a repository, PubMed Central, arXiv)
+    usually has one, so any open location with a PDF comes first, and
+    without a PDF anywhere a repository's page before the publisher's."""
+    best = work.get("best_oa_location") or {}
+    places = [best] + [p for p in work.get("locations") or [] if p and p.get("is_oa")]
+    pdf = next((p["pdf_url"] for p in places if p.get("pdf_url")), None)
+    repository = next((p.get("landing_page_url") for p in places
+                       if ((p.get("source") or {}).get("type") == "repository") and p.get("landing_page_url")), None)
+    page = best.get("landing_page_url") or (work.get("open_access") or {}).get("oa_url")
+    if not pdf and repository and ((best.get("source") or {}).get("type") != "repository"):
+        page = repository
+    return pdf, page
+
+
 def work_record(work: dict[str, Any]) -> dict[str, Any]:
     """One work in the tool's fixed shape: every field always there, null
     when OpenAlex has none."""
     best = work.get("best_oa_location") or {}
     source = best.get("source") or {}
-    access = work.get("open_access") or {}
+    pdf_url, url = readable_links(work)
     authors = [((a.get("author") or {}).get("display_name") or "") for a in work.get("authorships") or []]
     authors = [a for a in authors if a]
     return {
@@ -64,8 +82,8 @@ def work_record(work: dict[str, Any]) -> dict[str, Any]:
         "journal": source.get("display_name"),
         "type": work.get("type"),
         "doi": work.get("doi"),
-        "pdf_url": best.get("pdf_url"),
-        "url": best.get("landing_page_url") or access.get("oa_url"),
+        "pdf_url": pdf_url,
+        "url": url,
         "abstract": abstract_text(work.get("abstract_inverted_index")) or None,
     }
 

@@ -36,6 +36,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-17
+- `openalex_search`: the PDF link comes from any free copy OpenAlex knows
+  (a repository, PubMed Central, arXiv), not only from the publisher's
+  page, which often shows a CAPTCHA when it has no PDF link; without a PDF,
+  a repository's page before the publisher's.
+
 ### 2026-11-16
 - Getting started: *Choosing models* starts with the models we recommend
   per role (agents, small computers, building, decisions, embeddings),
