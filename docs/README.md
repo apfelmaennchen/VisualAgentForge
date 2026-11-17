@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-17
+- Getting started: *Several people on one computer*: one VAF per person
+  (installed once for all, data, port and a systemd user service per
+  person, a reverse proxy with login in front); projects inside one VAF are
+  not secured against each other.
 - Chat: the telemetry under an answer says what of the earlier turns the
   model got (sent, shortened to outlines and which, skills left out, not
   sent), so the history's shortening is no longer unseen.

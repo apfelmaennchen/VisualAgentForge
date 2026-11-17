@@ -213,6 +213,15 @@ vaf knowledge reindex [--project P] [--folder F]
      one, when stored), with delete and edit, so what Trico keeps about
      you is seen without asking him. Today only the agents' memory tools
      show it.
+   - **One VAF per person, installed by a routine** (after the release;
+     2026-11-17): `vaf setup --service` for the person running it picks a
+     free port and writes `VAF_API_URL` into their `.env`, creates and
+     starts the systemd user service (on Windows and macOS what fits
+     there), and prints a Caddy and an nginx snippet for the administrator's
+     reverse proxy with login. Today these are manual steps
+     ([getting started](../getting-started.md#several-people-on-one-computer)).
+     Separation inside one VAF (logins, project rights, a sandbox for
+     scripts) is not planned: the operating system separates people better.
    - **Keeping model calls** (idea 2026-11-17): *What the model got* shows
      an answer's last model call from memory only (the newest 200 answers,
      gone after a restart). A project setting like `RECORD_SYSTEM_PROMPTS`,

@@ -2723,6 +2723,16 @@ challenge was missing.
       the tool results and the newest prompt; after a restart of VAF the same
       button says "Not kept".
 
+## 103. Several people on one computer (2026-11-17)
+
+- [ ] Follow *Getting started › Several people on one computer* with a
+      second Linux account: the system-wide install, `VAF_API_URL` on port
+      8001, the user service with linger → reachable on 8001 after a
+      reboot, the first account's VAF on 8000 unaffected.
+- [ ] Behind Caddy or nginx with a login, a subdomain per person: each is
+      let through to their own VAF only; a webhook URL in the Flows view
+      shows `VAF_PUBLIC_URL`.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

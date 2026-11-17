@@ -329,6 +329,52 @@ Copy what you need from the project's `.env.example` into its `.env`, e.g.
 mail, deleting mail and writing to APIs wait for your approval by default.
 Details: [configuration](reference/configuration.md), [tools](concepts/tools.md).
 
+## Several people on one computer
+
+**One VAF per person.** Within one VAF, projects are kept apart against
+mistakes, not against intent: the UI has no login and its project
+selector shows every project, a flow's script steps run Python or any
+program with VAF's rights (no sandbox), and the log is shared. The
+operating system separates people reliably: each runs their own VAF under
+their own account. Ollama stays one server for all.
+
+1. **Install once for everyone** (Linux; as administrator):
+   ```bash
+   sudo UV_TOOL_DIR=/opt/vaf/tools UV_TOOL_BIN_DIR=/usr/local/bin \
+     uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
+   ```
+   Updates the same way with `uv tool upgrade visual-agent-forge`.
+2. **Each person's data stays in their home:** `~/VisualAgentForge`
+   (`VAF_DIR`) with their projects, settings, log and databases. Run
+   `visual-agent-forge` once in a terminal as that person to choose the
+   models.
+3. **A port each**, in that person's `~/VisualAgentForge/.env`:
+   ```bash
+   VAF_API_URL=http://localhost:8001   # 8002, 8003 … for the next person
+   VAF_HOST=localhost                  # only this computer (and the proxy) reaches it
+   ```
+4. **Running without being logged in**, as a systemd user service:
+   ```ini
+   # ~/.config/systemd/user/vaf.service
+   [Unit]
+   Description=Visual Agent Forge
+   [Service]
+   ExecStart=/usr/local/bin/visual-agent-forge
+   Restart=on-failure
+   [Install]
+   WantedBy=default.target
+   ```
+   `systemctl --user enable --now vaf`, and once as administrator
+   `sudo loginctl enable-linger <user>` so it starts without a login.
+5. **A reverse proxy with a login** in front (Caddy, nginx, with e.g.
+   Authelia): `anna.vaf.example.com` to port 8001 and so on, each person
+   let through to their own VAF only. A subdomain per person is the safe
+   choice (VAF behind a sub-path like `/anna` is not tested). Webhooks
+   need `VAF_PUBLIC_URL` with that person's address.
+
+A routine that does steps 3 to 5 for one person is planned (`vaf setup
+--service`, see the roadmap).
+
 ## When something does not work
 
 | Symptom | What to do |
