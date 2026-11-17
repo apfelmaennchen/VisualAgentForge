@@ -11,6 +11,18 @@
 ![Build a flow beside the block editor](docs/img/flow-builder.png)
 *Describe the work, and a flow builds the flow (an example run, the builder's answers scripted for the picture): `vaf_builder` drafts with the project's own agents and tools, the flow check found two errors, one correction fixed them. The blocks show the result, the design checklist sits beside it, and nothing is saved until you click Save.*
 
+> **Status: pre-release (0.x).** VAF is used daily by its author, but it has not yet been tried on
+> many other computers. Expect rough edges; files and settings may still change between versions.
+>
+> - **Tested:** on Linux (Ryzen AI Max 385, 64 GB) with the [recommended models](docs/getting-started.md#choosing-models);
+>   the automated tests run on Linux, macOS and Windows. [Which models we measured, and how](docs/reference/model_benchmarks.md).
+> - **Less proven:** building flows with small models (read a built flow before you trust it), triggers
+>   running for days, cloud models.
+> - **One person per VAF:** the UI has no login and listens on this computer only. Several people on one
+>   computer each run their own ([how](docs/getting-started.md#several-people-on-one-computer)).
+>   Script steps in flows run with your rights, without a sandbox: run flows you understand.
+> - **Problems and ideas:** [GitHub issues](https://github.com/apfelmaennchen/VisualAgentForge/issues).
+
 ---
 
 ## What is VAF?

@@ -37,6 +37,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-17
+- README: a *Status: pre-release* note at the top: what is tested, what is
+  less proven, one person per VAF, where problems go.
 - Getting started: *Several people on one computer*: one VAF per person
   (installed once for all, data, port and a systemd user service per
   person, a reverse proxy with login in front); projects inside one VAF are
