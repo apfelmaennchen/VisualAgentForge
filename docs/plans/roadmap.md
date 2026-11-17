@@ -531,6 +531,20 @@ the dashboard. All get their server from one module.
   index; an embeddings model is small enough for any computer. Today
   `embeddings.py` calls Ollama at `OLLAMA_HOST`; the setting needs a
   client with its own host there and in the model check (`setup_check`).
+  Together with it, **a fingerprint of the embeddings build** (2026-11-17):
+  the index knows its model's name and vector length (a change of either
+  rebuilds it), not its build (another quantisation or version under the
+  same tag, e.g. on another server). A stored model ID cannot tell: the
+  embed answer names neither server nor digest, and behind a balancer
+  `/api/tags` reaches some node, not the one that answers. Instead the
+  index keeps the vector of a fixed probe sentence; every batch carries
+  the probe as one more input (1 of 32), and a probe vector that differs
+  means another build: the batch is dropped with a clear message instead
+  of mixed into the index (search queries alike). Open: the threshold;
+  the same build on CUDA, Vulkan or CPU gives a similarity of about
+  0.9999, another quantisation less: measure it (e.g. `qwen3-embedding:4b`
+  in two quantisations). With one Ollama, today's usual case, it cannot
+  happen: after the release.
 
 ### D5. Chat commands
 
