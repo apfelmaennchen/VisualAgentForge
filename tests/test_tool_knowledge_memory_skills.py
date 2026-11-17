@@ -330,8 +330,8 @@ def memory(tool, project, agent="writer", session="s1", **args):
 
 def test_shared_and_private_facts(workbench):
     p = workbench.project
-    memory(memory_store_fact, p, key="customer", value="ACME")
-    memory(memory_store_fact, p, key="draft_style", value="formal", is_private=True)
+    memory(memory_store_fact, p, key="customer", value="ACME", is_private=False)
+    memory(memory_store_fact, p, key="draft_style", value="formal")  # private by default
     memory(memory_store_fact, p, agent="reviewer", key="customer", value="ACME (reviewer note)", is_private=True)
 
     assert memory(memory_retrieve_fact, p, key="draft_style") == "formal"
@@ -339,13 +339,17 @@ def test_shared_and_private_facts(workbench):
     assert memory(memory_retrieve_fact, p, agent="reviewer", key="customer") == "ACME (reviewer note)"
     assert memory(memory_retrieve_fact, p, key="customer") == "ACME"
 
-    assert memory(memory_list_keys, p) == "Stored keys: customer, draft_style (private)"
-    assert memory(memory_list_keys, p, agent="reviewer") == "Stored keys: customer (private)"
+    # The values come along, so a rule is in front of the model from the first turn
+    assert memory(memory_list_keys, p) == "Stored facts (2):\n- customer: ACME\n- draft_style (private): formal"
+    assert memory(memory_list_keys, p, agent="reviewer") == (
+        "Stored facts (1):\n- customer (private): ACME (reviewer note)")
+    memory(memory_store_fact, p, key="notes", value="x" * 300)
+    assert "- notes (private): (300 characters, read it with memory_retrieve_fact)" in memory(memory_list_keys, p)
 
 
 def test_facts_are_known_in_every_later_conversation(workbench):
     p = workbench.project
-    memory(memory_store_fact, p, key="user_name", value="Stefan")
+    memory(memory_store_fact, p, key="user_name", value="Stefan", is_private=False)
     memory(memory_store_fact, p, key="answer_style", value="short", is_private=True)
     # Another session, a sub-agent, a loop iteration: the same facts
     for session in ("s9", "s1/sub_0123abcd", "s1/items_0"):
@@ -365,8 +369,8 @@ def test_facts_are_known_in_every_later_conversation(workbench):
 
 def test_several_facts_in_one_call(workbench):
     p = workbench.project
-    memory(memory_store_fact, p, key="user_name", value="Stefan")
-    memory(memory_store_fact, p, key="user_city", value="Hamburg")
+    memory(memory_store_fact, p, key="user_name", value="Stefan", is_private=False)
+    memory(memory_store_fact, p, key="user_city", value="Hamburg", is_private=False)
     memory(memory_store_fact, p, key="answer_style", value="short", is_private=True)
     both = memory(memory_retrieve_fact, p, key=["user_name", "answer_style", "pet"])
     assert both == (

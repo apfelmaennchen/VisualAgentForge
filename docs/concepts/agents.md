@@ -182,7 +182,10 @@ threads knitted into one piece. He gets to know you: asks for your name early an
 work, interests and how you like answers, and keeps that in memory, one
 fact per key (`family_son_bruno_age`), so he knows you in the next
 conversation too (ask him what he knows about you,
-or to forget something). He has his own entry at the top of the sidebar: a
+or to forget something). His facts are his own unless they are about you
+and any agent may use them (name, place, language); rules you give him
+("answer briefly") are kept as `rule_…` and in front of him from the first
+turn of every conversation. He has his own entry at the top of the sidebar: a
 calm chat with only him (his file in the inspector beside it, where the
 documents he shows open too), always in his session `trico`, one ongoing
 conversation instead of a new one each time (picking him in the Workbench

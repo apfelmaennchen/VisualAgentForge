@@ -32,6 +32,10 @@ from visual_agent_forge.backend.services.memory_service import PROJECT, SHARED
 MAX_KEY_CHARS = 200
 MAX_VALUE_CHARS = 20_000
 MAX_KEYS = 20  # per memory_retrieve_fact call
+# memory_list_keys shows a value up to this length: a rule the user gave
+# ("answer briefly") is then in front of the model from the first turn,
+# not only if it thinks of reading it
+SHOWN_VALUE_CHARS = 200
 
 T = TypeVar("T")
 
@@ -60,9 +64,10 @@ def _clean_key(key: str) -> str:
     approval_after_external=True,
     data_note='text: a confirmation',
     description=(
-        "Remembers a fact under a short key, for all later conversations too (the user's name, "
-        "preferences, lasting decisions); overwrites the old value. Shared facts are visible to "
-        "all agents, private ones only to you. Never store passwords or other secrets."
+        "Remembers a fact under a short key, for all later conversations too; overwrites the old "
+        "value. Private by default (only you read it): your rules and notes. is_private=false shares "
+        "it with all agents: facts about the user any agent may use (name, place, language). A rule "
+        "for how you work: key 'rule_…', one short sentence. Never store passwords or other secrets."
     ),
 )
 def memory_store_fact(
@@ -70,8 +75,8 @@ def memory_store_fact(
     key: Annotated[str, Field(description="Short descriptive key, e.g. 'customer_name'")],
     value: Annotated[str, Field(description="The information to remember")],
     is_private: Annotated[
-        bool, Field(default=False, description="True: only you can read it; default shared")
-    ] = False,
+        bool, Field(default=True, description="False: shared with all agents; default private (only you)")
+    ] = True,
     _session_id: str = "default_session",
     _agent_id: str = SHARED,
 ) -> str:
@@ -141,8 +146,11 @@ def _keys(value: list[str] | str) -> list[str]:
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="memory_list_keys",
-    data_note='text: the stored keys',
-    description="Lists the keys of all facts you can read (shared and your private ones).",
+    data_note='text: the stored keys, each with its value when that is short',
+    description=(
+        "Lists the facts you can read (shared and your private ones): each key with its value when "
+        f"that is short (up to {SHOWN_VALUE_CHARS} characters); read longer ones with memory_retrieve_fact."
+    ),
     read_only=True,
 )
 def memory_list_keys(
@@ -151,10 +159,21 @@ def memory_list_keys(
     _agent_id: str = SHARED,
 ) -> str:
     session = file_session_id(_session_id)
-    keys = _with_memory(_project, lambda db: memory_service.list_keys(db, session, agent_id=_agent_id))
-    if not keys:
+
+    def listed(db: Any) -> list[tuple[str, bool, str | None]]:
+        return [(k, private, memory_service.retrieve_fact(db, session, k, agent_id=_agent_id))
+                for k, private, _ in memory_service.list_keys(db, session, agent_id=_agent_id)]
+
+    facts = _with_memory(_project, listed)
+    if not facts:
         return "No facts stored yet."
-    return "Stored keys: " + ", ".join(f"{k} (private)" if private else k for k, private, _ in keys)
+    lines = []
+    for key, private, value in facts:
+        name = f"{key} (private)" if private else key
+        text = " ".join(str(value or "").split())
+        lines.append(f"- {name}: {text}" if len(text) <= SHOWN_VALUE_CHARS
+                     else f"- {name}: ({len(text):,} characters, read it with memory_retrieve_fact)")
+    return f"Stored facts ({len(facts)}):\n" + "\n".join(lines)
 
 
 @ollama_tool(

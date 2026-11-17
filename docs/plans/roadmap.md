@@ -208,6 +208,11 @@ vaf knowledge reindex [--project P] [--folder F]
    - ✅ Skill picker with descriptions, tags and an instructions preview.
    - ✅ Flow result in the inspector, `output:` in the flow file.
    - Tools overview: which tools exist, which agents may use them.
+   - **Memory view** (after the release; idea 2026-11-17): the project's
+     memory facts as a list (key, value, shared or which agent's private
+     one, when stored), with delete and edit, so what Trico keeps about
+     you is seen without asking him. Today only the agents' memory tools
+     show it.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.
    - Idea: a **UI agent** in the chat that does what the UI does (create an

@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-17
+- Memory: a fact is private to the agent that stores it unless stored with
+  `is_private: false` (was shared by default); `memory_list_keys` shows short
+  values with the keys, so rules (`rule_…`) are in front of the model from
+  the first turn; Trico knows what to share and how to keep rules.
 - `openalex_search`: the PDF link comes from any free copy OpenAlex knows
   (a repository, PubMed Central, arXiv), not only from the publisher's
   page, which often shows a CAPTCHA when it has no PDF link; without a PDF,

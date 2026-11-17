@@ -2699,6 +2699,17 @@ challenge was missing.
 - [ ] *Collect sources* with a `paper_query` → fewer papers fail in `fetch`
       or vanish as too short.
 
+## 101. Memory: private by default, rules from the first turn (2026-11-17)
+
+- [ ] Tell Trico your city and "answer in two sentences from now on" →
+      `memory_store_fact` with `is_private: false` for the city, a private
+      `rule_…` for the answers.
+- [ ] A new session with Trico → `memory_list_keys` in the first turn shows
+      both with their values; his answers keep to two sentences without
+      reading the rule separately.
+- [ ] `vaf_default` in the Workbench: "what do you know about me?" → it sees
+      the city, not Trico's rule.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
