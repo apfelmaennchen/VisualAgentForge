@@ -144,6 +144,7 @@ class AgentJobRun:
         self._started = time.monotonic()
         self.options: dict[str, Any] = {}  # the turn's Ollama options, kept in its telemetry
         self.system_prompt: str | None = None  # kept in its telemetry if the project wants it
+        self.history_report: dict[str, Any] = {}  # what of the earlier turns the model got
         # Where outside content in the turn's context came from (see
         # tool_executor.EXTERNAL_SEEN_KEY); filled when the turn starts
         self.external_seen: set[str] = set(job_ctx.external_seen or ())
@@ -214,7 +215,10 @@ class AgentJobRun:
         if ctx.isolated:
             messages = [user_message]
         else:
-            messages = [*self._history(), user_message]
+            history = self._history()
+            self.history_report = session_history.history_report(
+                history, session_history.turn_count(self.db, ctx.session_id))
+            messages = [*history, user_message]
             if external_results(messages):
                 self.external_seen.add("an earlier turn")
             note = self._older_turns_note(messages[:-1])
@@ -331,6 +335,8 @@ class AgentJobRun:
                 telemetry.options = self.options
             if self.system_prompt and hasattr(telemetry, "system_prompt"):
                 telemetry.system_prompt = self.system_prompt
+            if self.history_report and hasattr(telemetry, "history"):
+                telemetry.history = self.history_report
             self.sequencer.set_telemetry(telemetry)
             self.ctx.telemetry = telemetry
         complete_turn_history(

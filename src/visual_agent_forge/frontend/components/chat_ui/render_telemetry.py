@@ -118,6 +118,10 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
                         f"conversation again (prefill below counts them all)."
                     ).classes("text-xs text-slate-500")
 
+            history = _get_val(turn_telemetry, "history") or {}
+            if history.get("turns") or history.get("not_sent"):
+                ui.label(history_text(history)).classes("text-xs text-slate-600")
+
             ui.separator()
 
             ui.label("⏱️ Timings").classes("font-bold text-sm")
@@ -137,6 +141,23 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
                     "The model reported no load/prefill/generation timings (cloud model); "
                     "'Model' is the wall-clock time of its calls, including the network."
                 ).classes("text-xs text-slate-500")
+
+
+def history_text(history: Dict[str, Any]) -> str:
+    """What of the earlier turns the model got, in one line: shortening
+    happens in the background, so the telemetry says it."""
+    turns, outlined = history.get("turns", 0), history.get("outlined") or []
+    parts = [f"📜 History: {turns} earlier turn{'s' if turns != 1 else ''} sent"]
+    if outlined:
+        numbers = ", ".join(str(n) for n in outlined)
+        parts.append(f"{len(outlined)} shortened to outlines (turn {numbers}; the session history has them in full)")
+    else:
+        parts.append("all whole" if turns else "")
+    if history.get("skills_left_out"):
+        parts.append(f"skills of {history['skills_left_out']} older turn(s) left out")
+    if history.get("not_sent"):
+        parts.append(f"{history['not_sent']} older turn(s) not sent")
+    return " · ".join(p for p in parts if p)
 
 
 def options_text(options: Dict[str, Any]) -> str:

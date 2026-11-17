@@ -235,3 +235,18 @@ def test_an_agent_can_have_its_own_session():
     for bad in ("../other", "a/b", "/abs"):
         with pytest.raises(ValidationError, match="plain name"):
             AgentConfig(name="a", system_prompt="Hi", session=bad)
+
+
+def test_the_telemetry_says_what_of_the_history_the_model_got():
+    """Shortening happens unseen otherwise: the turn's telemetry names the
+    turns sent, those shortened to outlines and those not sent at all."""
+    from visual_agent_forge.frontend.components.chat_ui.render_telemetry import history_text
+
+    page = "Report title\n" + "\n".join(f"## Part {n}\nlong text {'z' * 2000}" for n in range(1, 6))
+    history = turn("6", page) + turn("7", page) + turn("8", page)
+    report = session_history.history_report(session_history.fit_history(history, 12288, 0.5), total_turns=10)
+    assert report == {"turns": 3, "outlined": [6], "skills_left_out": 0, "not_sent": 7}
+    assert history_text(report) == ("📜 History: 3 earlier turns sent · 1 shortened to outlines (turn 6; the "
+                                    "session history has them in full) · 7 older turn(s) not sent")
+    whole = session_history.history_report(session_history.fit_history(turn("8", "ok"), 32768, 0.5), 1)
+    assert history_text(whole) == "📜 History: 1 earlier turn sent · all whole"

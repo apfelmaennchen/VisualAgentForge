@@ -136,7 +136,9 @@ agent loads the one it needs now. If the session is longer, the
 agent is told so, and with the tools `session_history_search` and
 `session_history_read` (in the default tools) it looks older turns up
 itself: "what did we decide about the Miller offer?" works after 50 turns
-as well.
+as well. The telemetry under an answer says what of the history the model got:
+"📜 History: 5 earlier turns sent · 2 shortened to outlines (turn 3, 4) ·
+skills of 1 older turn left out · 12 older turns not sent".
 
 **Thinking in the history:** `include_thinking_history: false` (the
 default; gemma4's guidelines: earlier thinking stays out) leaves the

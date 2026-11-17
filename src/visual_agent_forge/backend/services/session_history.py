@@ -263,6 +263,25 @@ def fit_history(messages: list[dict[str, Any]], num_ctx: int | None, share: floa
     return result
 
 
+def history_report(messages: list[dict[str, Any]], total_turns: int) -> dict[str, Any]:
+    """What fit_history did, for the turn's telemetry: shortening the
+    history happens unseen otherwise. `messages` as fit_history returned
+    them; `total_turns` the session's earlier turns."""
+    turns: dict[Any, dict[str, bool]] = {}
+    for message in messages:
+        seen = turns.setdefault(message.get("turn_index") or message.get("turn_id"), {"outlined": False, "skills": False})
+        for step in message.get("steps") or []:
+            result = str(step.get("result") or "")
+            seen["outlined"] |= "[shortened from " in result
+            seen["skills"] |= result == SKILL_LEFT_OUT
+    return {
+        "turns": len(turns),
+        "outlined": [turn for turn, seen in turns.items() if seen["outlined"]],
+        "skills_left_out": sum(1 for seen in turns.values() if seen["skills"]),
+        "not_sent": max(0, total_turns - len(turns)),
+    }
+
+
 def _size(messages: list[dict[str, Any]]) -> int:
     total = 0
     for message in messages:

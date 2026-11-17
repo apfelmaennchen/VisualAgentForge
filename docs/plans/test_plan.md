@@ -2710,6 +2710,15 @@ challenge was missing.
 - [ ] `vaf_default` in the Workbench: "what do you know about me?" → it sees
       the city, not Trico's rule.
 
+## 102. The telemetry says what of the history went to the model (2026-11-17)
+
+- [ ] A chat of a few turns with a long tool result (a PDF, a big table) →
+      the telemetry under each answer shows "📜 History: N earlier turns
+      sent · …"; once the history fills more than half of `num_ctx`, it
+      names the turns shortened to outlines.
+- [ ] Trico after many turns → "… older turns not sent" with the count.
+- [ ] A flow step (no history) → no history line.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

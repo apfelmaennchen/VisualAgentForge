@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-17
+- Chat: the telemetry under an answer says what of the earlier turns the
+  model got (sent, shortened to outlines and which, skills left out, not
+  sent), so the history's shortening is no longer unseen.
 - Memory: a fact is private to the agent that stores it unless stored with
   `is_private: false` (was shared by default); `memory_list_keys` shows short
   values with the keys, so rules (`rule_…`) are in front of the model from

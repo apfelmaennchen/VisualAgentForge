@@ -112,6 +112,13 @@ class AgentTurnTelemetry(BaseModel):
         "(RECORD_SYSTEM_PROMPTS=true in its .env; off by default, it can be long)",
     )
 
+    history: dict[str, Any] = Field(
+        default_factory=dict,
+        description="What of the session's earlier turns the model got: turns sent, those shortened "
+        "to outlines (turn numbers), turns whose skills were left out, turns not sent at all; "
+        "empty for a turn without history (a flow step, an isolated run)",
+    )
+
     # Runtime Execution Details
     turn_index: int
     context_limit: int = 32768
