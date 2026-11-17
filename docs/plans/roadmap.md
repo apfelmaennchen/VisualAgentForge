@@ -213,6 +213,12 @@ vaf knowledge reindex [--project P] [--folder F]
      one, when stored), with delete and edit, so what Trico keeps about
      you is seen without asking him. Today only the agents' memory tools
      show it.
+   - **Keeping model calls** (idea 2026-11-17): *What the model got* shows
+     an answer's last model call from memory only (the newest 200 answers,
+     gone after a restart). A project setting like `RECORD_SYSTEM_PROMPTS`,
+     e.g. `RECORD_MODEL_CALLS=true`, could keep the whole call with the
+     turn for later (a test series, a flow run to look into next day). Off
+     by default: a call holds the whole conversation and its tool results.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.
    - Idea: a **UI agent** in the chat that does what the UI does (create an
