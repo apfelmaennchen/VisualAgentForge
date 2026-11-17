@@ -1,6 +1,6 @@
 # Tool reference
 
-**All 54 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 55 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
@@ -8,7 +8,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
 - **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`read_file`](#read_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add)
-- **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
+- **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`openalex_search`](#openalex_search), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
 - **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent), [`list_flows`](#list_flows), [`start_flow`](#start_flow), [`get_flow_run`](#get_flow_run), [`check_flow_draft`](#check_flow_draft), [`flow_building_blocks`](#flow_building_blocks)
 
@@ -435,7 +435,7 @@ Searches the public internet (DuckDuckGo) for current or external information: n
 
 ### `scrape_website`
 
-Reads the main text of a web page (http/https) as Markdown, without menus and ads. Use it after websearch to read a result in full.
+Reads the main text of a web page (http/https) as Markdown, without menus and ads; a PDF behind the URL is read too. Use it after websearch to read a result in full.
 
 **Settings:** `ALLOW_PRIVATE_HOSTS` · **Data in flows:** text: the page's main text (cut at max_chars, with a note) · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
@@ -443,6 +443,20 @@ Reads the main text of a web page (http/https) as Markdown, without menus and ad
 |---|---|---|---|---|
 | `url` | text | yes |  | Full URL starting with http:// or https:// |
 | `max_chars` | integer |  | `4000` | Maximum characters (500-16000) |
+
+### `openalex_search`
+
+Searches OpenAlex, a free catalogue of scholarly papers, in titles and abstracts: research a general web search rarely finds. Put a phrase in quotes ('"career calling"'); English terms find most. Returns title, year, citations, authors, journal, abstract and the links (the PDF first; read it with scrape_website). Open access only unless told otherwise.
+
+**Settings:** `ALLOW_PRIVATE_HOSTS` · **Data in flows:** {total, results: [{title, year, cited_by, authors, journal, type, doi, pdf_url, url, abstract}]}; a field OpenAlex has no value for is null · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `query` | text | yes |  | Words or a "phrase" to find in titles and abstracts |
+| `max_results` | integer |  | `10` | Number of works (1-25) |
+| `year_from` | integer |  |  | Only works from this year on |
+| `open_access_only` | true/false |  | `True` | Only works free to read |
+| `reviews_only` | true/false |  | `False` | Only review articles (overviews) |
 
 ### `xray_search_linkedin`
 
@@ -549,7 +563,7 @@ Reads one file of a skill (template, reference, schema, example) as listed by lo
 
 ### `memory_store_fact`
 
-Remembers a fact under a short key, for all later conversations too (the user's name, preferences, lasting decisions); overwrites the old value. Shared facts are visible to all agents, private ones only to you. Never store passwords or other secrets.
+Remembers a fact under a short key, for all later conversations too; overwrites the old value. Private by default (only you read it): your rules and notes. is_private=false shares it with all agents: facts about the user any agent may use (name, place, language). A rule for how you work: key 'rule_…', one short sentence. Never store passwords or other secrets.
 
 **Approval:** when outside content is in the conversation (a file, page, mail ... read) · **Data in flows:** text: a confirmation
 
@@ -557,7 +571,7 @@ Remembers a fact under a short key, for all later conversations too (the user's 
 |---|---|---|---|---|
 | `key` | text | yes |  | Short descriptive key, e.g. 'customer_name' |
 | `value` | text | yes |  | The information to remember |
-| `is_private` | true/false |  | `False` | True: only you can read it; default shared |
+| `is_private` | true/false |  | `True` | False: shared with all agents; default private (only you) |
 
 ### `memory_retrieve_fact`
 
@@ -571,9 +585,9 @@ Reads remembered facts by their keys (your private value first, then the shared 
 
 ### `memory_list_keys`
 
-Lists the keys of all facts you can read (shared and your private ones).
+Lists the facts you can read (shared and your private ones): each key with its value when that is short (up to 200 characters); read longer ones with memory_retrieve_fact.
 
-**Data in flows:** text: the stored keys · **Read-only:** usable in watch triggers
+**Data in flows:** text: the stored keys, each with its value when that is short · **Read-only:** usable in watch triggers
 
 No parameters.
 
@@ -647,13 +661,16 @@ Starts a flow of this project in the background (the user approves the start). '
 
 ### `get_flow_run`
 
-The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made.
+The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made. To discuss a result, read it whole: 'start' pages through the result, 'step' reads one step's result (the report lists the step ids), e.g. the sources a dossier was written from, and 'find' reads only the parts holding a text (the section under its heading), e.g. one source's summary by its file name.
 
-**Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow).
+**Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow). · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `execution_id` | text | yes |  | The execution_id start_flow returned |
+| `step` | text |  |  | A step id (or path such as 'summarize[2].one') whose result to read |
+| `start` | integer |  | `0` | Read from this character on (the report says where to go on) |
+| `find` | text |  |  | Only the parts holding this text, e.g. a file name or a heading |
 
 ### `check_flow_draft`
 

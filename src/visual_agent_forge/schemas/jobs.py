@@ -98,3 +98,29 @@ class ApprovalDecisionResponse(BaseModel):
 
     approval_id: str
     status: str  # approved | rejected
+
+
+class ModelRequestMessage(BaseModel):
+    """One message of a model call, as it went to Ollama."""
+    role: str
+    content: str = ""
+    thinking: str = Field(default="", description="The model's earlier thinking sent back (within a turn)")
+    tool_calls: list[dict[str, Any]] = Field(default_factory=list, description="{name, arguments} per call")
+    tool_name: str = Field(default="", description="For a tool result: the tool it came from")
+    images: int = Field(default=0, description="How many images went along (not shown)")
+
+
+class ModelRequest(BaseModel):
+    """The newest call a job made to the model, word for word: what the
+    model really got, history shortening included. Kept in the running VAF
+    only, not stored: gone after a restart, absent for runs of another
+    process (vaf on the command line)."""
+    job_id: str
+    model: str = ""
+    at: datetime
+    calls: int = Field(description="How many model calls the job made; this is the last")
+    options: Dict[str, Any] = Field(default_factory=dict)
+    think: Any = None
+    json_format: bool = Field(default=False, description="An answer format (JSON schema) was sent")
+    tools: list[str] = Field(default_factory=list, description="The tools offered, by name")
+    messages: list[ModelRequestMessage] = Field(default_factory=list)

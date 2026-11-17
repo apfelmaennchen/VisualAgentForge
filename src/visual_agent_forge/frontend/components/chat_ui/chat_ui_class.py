@@ -590,7 +590,7 @@ class ChatUI:
 
                         if telemetry and status == "completed" and "phases" in telemetry:
                             # Unfinished turns only carry their job's ids
-                            render_extended_telemetry(telemetry)
+                            render_extended_telemetry(telemetry, self.api_client)
 
         self._scroll_to_bottom()
 

@@ -69,8 +69,18 @@ _INPUTS_REF = re.compile(r"\b(?:inputs|initial_inputs)\.(\w+)")
 # What a trigger's input templates can refer to, for the hint of a missing input
 TEMPLATE_EXAMPLE = {"watch": "{{ data.x }}", "webhook": "{{ body.x }}", "after": "{{ run.output }}",
                     "knowledge": "{{ file.path }}"}
+# What a loop's `loop` helper holds (loop_handler), and what models write
+# for the item because other flow tools have it so
+LOOP_HELPER_FIELDS = ("index", "index0", "total", "is_first", "is_last")
+ITEM_GUESSES = {"item", "value", "element", "current", "data", "row", "entry"}
+
 _BUILTIN_NAMES = {"steps", "inputs", "initial_inputs", "loop", "range", "dict", "lipsum", "cycler", "joiner", "namespace"}
 
+
+
+# Words with which an input's label or description says it may stay empty
+OPTIONAL_WORDS = ("optional", "leave empty", "leave it empty", "may stay empty", "can stay empty",
+                  "kann leer", "leer lassen", "darf leer")
 
 class _ReadArgs(dict):
     """The step's arguments, noting which ones an approval rule reads."""
@@ -121,6 +131,9 @@ class _Scope:
     loop_vars: set[str] = field(default_factory=set)
     # A loop's item variable -> the shape of the records it goes over
     item_fields: dict[str, Any] = field(default_factory=dict)
+    # The innermost loop's item variable (None outside a loop): named when a
+    # value reaches for `loop.item`, as other flow tools write it
+    item_var: str | None = None
 
 
 class FlowChecker:
@@ -151,7 +164,18 @@ class FlowChecker:
         self._check_output()
         self._check_triggers()
         for field in self.flow.inputs:
-            if field.required and field.type.value != "bool" and field.default == "":
+            said = f"{field.label or ''} {field.description or ''}".lower()
+            if (field.required and field.type.value != "bool" and field.default in (None, "")
+                    and any(word in said for word in OPTIONAL_WORDS)):
+                # A builder wrote "Paper query (optional)" without required:
+                # an input is required unless the file says otherwise
+                self._add(
+                    "error",
+                    f"Flow input '{field.name}' says it is optional but is required (inputs are, unless "
+                    "`required: false`), so the start refuses it empty. Add `required: false`.",
+                    field_name=f"inputs.{field.name}",
+                )
+            elif field.required and field.type.value != "bool" and field.default == "":
                 # qwen3.8 wrote 'can stay empty' in the description and
                 # default: "", which the start form refuses as missing
                 self._add(
@@ -395,7 +419,7 @@ class FlowChecker:
         for index, step in enumerate(steps):
             path = prefix + (index,)
             step_scope = _Scope(earlier_steps=dict(visible), loop_vars=set(scope.loop_vars),
-                                item_fields=dict(scope.item_fields))
+                                item_fields=dict(scope.item_fields), item_var=scope.item_var)
 
             for key, value in (step.inputs or {}).items():
                 self._check_value(value, step, path, f"inputs.{key}", step_scope)
@@ -419,6 +443,7 @@ class FlowChecker:
                         earlier_steps=dict(visible),
                         loop_vars=set(scope.loop_vars) | {step.item_var or "item", "loop"},
                         item_fields=dict(scope.item_fields),
+                        item_var=step.item_var or "item",
                     )
                     items = self._items_shape(target, visible)
                     inner.item_fields.pop(step.item_var or "item", None)
@@ -428,21 +453,24 @@ class FlowChecker:
                     inner.loop_vars |= set((step.inputs or {}).keys())
                     self._check_steps(step.steps, path, inner)
             elif step.type.value == "condition":
-                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}), step_scope.item_fields)
+                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}), step_scope.item_fields,
+                         step_scope.item_var)
                 self._check_value(_as_expression(step.condition), step, path, "condition", own)
                 # Branch steps: [i, "then", j] / [i, "else", j]
                 for marker, branch in (("then", step.then_steps), ("else", step.else_steps)):
                     if branch:
                         inner = _Scope(earlier_steps=dict(visible), loop_vars=set(own.loop_vars),
-                                       item_fields=dict(own.item_fields))
+                                       item_fields=dict(own.item_fields), item_var=own.item_var)
                         self._check_steps(branch, path + (marker,), inner)
             elif step.type.value == "decision":
-                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}), step_scope.item_fields)
+                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}), step_scope.item_fields,
+                         step_scope.item_var)
                 self._check_value(step.state, step, path, "state", own)
                 for name, question in (step.questions or {}).items():
                     self._check_value(question.instructions, step, path, f"questions.{name}.instructions", own)
             elif step.type.value == "hitl":
-                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}), step_scope.item_fields)
+                own = _Scope(step_scope.earlier_steps, step_scope.loop_vars | set(step.inputs or {}), step_scope.item_fields,
+                         step_scope.item_var)
                 self._check_value(step.message, step, path, "message", own)
                 self._check_value(step.show, step, path, "show", own)
                 for form_field in step.form or []:
@@ -485,7 +513,20 @@ class FlowChecker:
 
         mapped = set((step.inputs or {}).keys())
         needed = list(task.input_variables)
-        for name in _template_variables(task.prompt_template):
+        in_prompt = set(_template_variables(task.prompt_template))
+        for name in task.input_variables:
+            if name not in in_prompt:
+                # Declared and passed, but the prompt never shows it: the
+                # model judges without it (a builder wrote "You receive a
+                # source text" with no {{ text }} anywhere)
+                self._add(
+                    "error",
+                    f"Task '{step.task_id}' declares input '{name}' but its prompt does not use it: the model "
+                    f"never sees it. Put '{{{{ {name} }}}}' into the task's prompt where it belongs (the text "
+                    "to work on on a line of its own), or remove it from input_variables.",
+                    step, path, "task_id",
+                )
+        for name in in_prompt:
             if name not in needed:
                 needed.append(name)
         for name in needed:
@@ -668,6 +709,23 @@ class FlowChecker:
 
     # --- references ------------------------------------------------------------
 
+    def _check_loop_helper(self, value: str, scope: _Scope, step: FlowStep | None, path: tuple,
+                           field_name: str) -> None:
+        """`loop.item` and the like: other flow tools name the current item
+        so, VAF names it by the loop's item_var; `loop` holds only counters.
+        Inside a Jinja for loop of the value Jinja's own `loop` applies."""
+        if scope.item_var is None or "{%" in value:
+            return
+        for attr in dict.fromkeys(re.findall(r"(?<![\w.])loop\.(\w+)", value)):
+            if attr in LOOP_HELPER_FIELDS:
+                continue
+            if attr in ITEM_GUESSES:
+                fix = f"the current item is '{{{{ {scope.item_var} }}}}' (the loop's item_var)"
+            else:
+                fix = f"for the current item use '{{{{ {scope.item_var} }}}}' (the loop's item_var)"
+            self._add("error", f"'loop.{attr}' does not exist: {fix}; 'loop' only counts: "
+                      f"{', '.join(f'loop.{name}' for name in LOOP_HELPER_FIELDS)}.", step, path, field_name)
+
     def _check_value(self, value: Any, step: FlowStep, path: tuple[int | str, ...],
                      field_name: str, scope: _Scope) -> None:
         if isinstance(value, dict):
@@ -723,6 +781,8 @@ class FlowChecker:
                         f"{result_shapes.only_with(shape, attr)}",
                         step, path, field_name,
                     )
+
+        self._check_loop_helper(value, scope, step, path, field_name)
 
         # Item fields: of a loop's item_var, and of a Jinja for loop in this
         # value ({% for row in steps.evaluate_loop %} ... {{ row.title }})

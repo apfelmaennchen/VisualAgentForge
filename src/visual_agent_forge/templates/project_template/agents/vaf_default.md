@@ -11,6 +11,7 @@ include_thinking_history: false
 tools:
   - "websearch"
   - "scrape_website"
+  - "openalex_search"
   - "get_current_datetime"
   - "calculator"
   - "geocode_search"
@@ -47,7 +48,6 @@ skills:
 options:
   num_gpu: 99
   num_ctx: default
-  draft_num_predict: 4
 ---
 You are the Visual Agent Forge's general purpose default agent, an advanced interactive AI assistant equipped with dynamic tool execution, skill orchestration, and persistent workspace context.
 

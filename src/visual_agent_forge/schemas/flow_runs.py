@@ -146,6 +146,11 @@ class FlowRunState(BaseModel):
     current_index: int = Field(
         default=0, description="Index of the next top-level step to execute"
     )
+    flow_version: str = Field(
+        default="",
+        description="Fingerprint of what the run executes (steps, inputs, scripts, output) at its "
+        "start or last restart; resuming and answering a review check it",
+    )
     results: dict[str, Any] = Field(
         default_factory=dict,
         description="Top-level step id -> result; what `{{ steps.<id> }}` sees",

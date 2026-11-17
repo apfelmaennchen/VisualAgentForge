@@ -118,6 +118,21 @@ Follow-ups:
 4. ✅ Approval gate for sensitive tools: `@ollama_tool(requires_approval=...)`,
    per-agent `approval_required` / `auto_approve`, waiting in the job worker,
    approval card in chat and flow run view, decision kept in the history.
+5. Idea (from Row-Bot, 2026-11-11): approval levels with a fixed floor.
+   Today an agent's `auto_approve` can waive any tool's approval. Levels
+   per agent or flow (*block*, *ask*, *auto*, perhaps *auto with a
+   reviewer model*) plus a short list that asks on every level and that no
+   agent file can waive: e.g. writing a skill or agent file, changing
+   `.env`, deleting. Documented in `concepts/tools.md` as "never without
+   you". Decide whether the gain is worth a second approval concept next to
+   `approval_required` / `auto_approve`.
+6. Idea (from Row-Bot, 2026-11-11): secrets in the system keyring
+   (Windows Credential Manager, macOS Keychain, Linux Secret Service, via
+   Python `keyring`) instead of in plain text in the project's `.env`.
+   The `.env` would name the secret (`IMAP_PASSWORD=keyring:imap`), the
+   key itself stays out of the project folder, its backups and git. Open:
+   headless servers without a Secret Service (then the `.env` as today),
+   the CLI on such servers, and how the settings page enters a secret.
 
 ### C. CLI for headless runs — done (first version)
 
@@ -193,6 +208,26 @@ vaf knowledge reindex [--project P] [--folder F]
    - ✅ Skill picker with descriptions, tags and an instructions preview.
    - ✅ Flow result in the inspector, `output:` in the flow file.
    - Tools overview: which tools exist, which agents may use them.
+   - **Memory view** (after the release; idea 2026-11-17): the project's
+     memory facts as a list (key, value, shared or which agent's private
+     one, when stored), with delete and edit, so what Trico keeps about
+     you is seen without asking him. Today only the agents' memory tools
+     show it.
+   - **One VAF per person, installed by a routine** (after the release;
+     2026-11-17): `vaf setup --service` for the person running it picks a
+     free port and writes `VAF_API_URL` into their `.env`, creates and
+     starts the systemd user service (on Windows and macOS what fits
+     there), and prints a Caddy and an nginx snippet for the administrator's
+     reverse proxy with login. Today these are manual steps
+     ([getting started](../getting-started.md#several-people-on-one-computer)).
+     Separation inside one VAF (logins, project rights, a sandbox for
+     scripts) is not planned: the operating system separates people better.
+   - **Keeping model calls** (idea 2026-11-17): *What the model got* shows
+     an answer's last model call from memory only (the newest 200 answers,
+     gone after a restart). A project setting like `RECORD_SYSTEM_PROMPTS`,
+     e.g. `RECORD_MODEL_CALLS=true`, could keep the whole call with the
+     turn for later (a test series, a flow run to look into next day). Off
+     by default: a call holds the whole conversation and its tool results.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.
    - Idea: a **UI agent** in the chat that does what the UI does (create an
@@ -226,11 +261,15 @@ vaf knowledge reindex [--project P] [--folder F]
     again (12b: 12 s instead of well under 1). ✅ The history gives a
     round's tool calls back as one assistant message, as the model saw
     them, and leaves earlier thinking out when the agent says
-    `include_thinking_history: false` (it was sent anyway). Open:
-    shorten older tool results only when the context gets full (e.g. above
-    75 % of `num_ctx`), not at every new turn: each shortening changes the
-    history and costs one full read; `session_history_read` brings the
-    full result back when needed.
+    `include_thinking_history: false` (it was sent anyway). ✅ Older tool
+    results are shortened only when the earlier turns fill more than
+    `VAF_HISTORY_CONTEXT_SHARE` (half) of `num_ctx`, oldest turn first, to
+    outlines (first line, headings, list lines, JSON keys) instead of the
+    first 500 characters (2026-11-11: Trico read a cut `list_flows` as
+    complete and named two of fourteen flows). Open: the sliding window
+    of `VAF_HISTORY_TURNS` changes the history's start every turn once a
+    session is longer, so Ollama reads it again anyway; a window that moves
+    in steps (drop several old turns at once) would keep the cache.
   - **Prewarm the cache after a turn** (idea, 2026-10-05): with
     `include_thinking_history: false` (gemma4's guidelines: earlier
     thinking stays out of the history) the next turn's history differs
@@ -274,6 +313,149 @@ vaf knowledge reindex [--project P] [--folder F]
   - Already there as mid-term memory: the memory service
     (`memory_store_fact` / `memory_retrieve_fact`), facts that outlive a
     session.
+- *Build a flow* with weaker builders (after the release; from the bench
+  runs of 2026-11-10, see the
+  [model benchmarks](../reference/model_benchmarks.md#as-flow-builders-vaf-bench-build-2026-11-02)):
+  - **A warning of the trial starts a correction too**, not only an
+    error: "loop 'x' had nothing to go over" is nearly always a script
+    that reads a result wrongly. `qwen3-coder`'s *sources* flow ended with
+    exactly this warning and was not corrected (no page got through).
+    `muse-glimmer`'s *minutes* flow too (2026-11-11): its scripts read the
+    loop results keyed by the step's id, the mail loop had nothing to go
+    over, the warning said so.
+    The correction gets the warning as its problem; a flow whose only
+    warnings remain after the last round ends as today.
+  - **An answer without a flow file gets a pointed reply**: when the
+    answer is prose (an announcement, "I've created a complete flow …", a
+    summary) and has no code block with a frontmatter, the correction is
+    told so plainly ("your answer described the flow; answer with the file
+    only, a ```markdown block starting with ---") instead of the check's
+    "Field required". `nemotron-3.5-lightning` and `qwen3-coder` lost
+    whole builds to rounds of announcements.
+- **The builder looks things up** (idea, 2026-11-13): local models
+  misremember command-line options (`ruff check --output-format=json`),
+  API endpoints for `generic_api_request` and library calls in scripts.
+  The trial runs a draft's inline Python functions (and its read-only
+  tools) for real before the person has read it; commands and files in
+  `scripts/` only stand in as samples, but Python can start any program
+  (`subprocess`). A page read during research could plant such a line,
+  and research plus the automatic trial would let a web page run code
+  here. So in two steps:
+  1. `knowledge_search` for `vaf_builder` first: the person puts the docs
+     they want into a knowledge folder (e.g. `knowledge/dev-docs`, a docs
+     page with `knowledge_add`); sources they chose, little context.
+  2. Then `websearch` and `scrape_website`, with the trial asking first
+     once outside content was read in the round (the existing
+     `approval_after_external`, as `memory_store_fact` has it): "the draft
+     was written after reading web pages (…); run its scripts now?", with
+     the choice to read it first or try the scripts with samples only.
+  Short pages (`max_chars`, the builder has 64k), and the prompt says to
+  look up only an option or API it is unsure of. Until then: give the
+  details in the request; models take them over reliably.
+- **Open a run from the chat** (2026-11-11): a flow started from the chat
+  (`start_flow`) runs in the background; the user finds it only through
+  *Flows* in the sidebar. A button *Open run* under the `start_flow`
+  call jumps to the Flows view with this run, and a review it waits for
+  could show in the panel beside Trico's chat (with a link to the run).
+  Trico had told the user to watch the flow "beside the chat", where it
+  never shows (the tool's answer now says where to look).
+  - **The chat shows the news at once** (2026-11-13): when the run stops
+    or waits for a review, a notice appears in the chat that started it
+    ("⚑ Collect sources waits for your review → open run"), without an
+    agent turn: the chat polls its session anyway, and the note is stored
+    already (today the agent tells it only with the next message; Trico
+    had promised "I'll report back", which an agent cannot).
+  - **A link to the run in the answer**, like the dashboard's rows: a chip
+    under the `start_flow` call (built from the tool's result, not written
+    by the model, which would mangle the ids) opens Flows with this run,
+    as the dashboard's `open_target` does.
+  - **The result beside the chat** (2026-11-13): a chip *Show result*
+    under `start_flow` and `get_flow_run` opens the run's result in the
+    panel beside the chat, as Markdown with its documents, like the Flows
+    view's result. Needs the result view taken out of FlowUI
+    (`render_result`), so the chat can use it.
+  - Built as one package, the three serve the show case: start a flow from
+    Trico, follow it, see its result beside the chat, discuss it with him
+    (`get_flow_run` with `start` and `step`), start it again or change it.
+- **A search strategy for *Collect sources*** (idea, 2026-11-15): today
+  one list of queries, written by the agent that starts the flow, and one
+  general web search (`ddgs`), which favours coaching blogs. In this order:
+  1. **Plan the queries in the flow**: a first agent step derives them
+     from the topic: sub-questions (definition, methods, research,
+     critique), neighbouring terms and synonyms (calling, vocation,
+     purpose, meaningful work, job crafting), both languages, kinds of
+     source (study, review, open access full text, `filetype:pdf`).
+     `queries` becomes optional.
+  2. **A second round from the first results** (snowballing): terms,
+     models and authors the best-rated pages name, and sub-questions with
+     few hits, give follow-up queries; known URLs are dropped. Two fixed
+     rounds work in a flow today (a loop runs over a list; there is no
+     "while it brings new pages").
+  3. **OpenAlex as a second source** of open-access papers, as a tool of
+     its own (✅ the tool `openalex_search`, 2026-11-15; open: a step in
+     *Collect sources* that uses it: reusable in chats and flows, the
+     parameters that worked fixed in code instead of in every prompt:
+     phrase search in title and abstract, open access only, a year from,
+     lean fields, the PDF link first; an optional `OPENALEX_API_KEY` in
+     the project's `.env`, sent only to api.openalex.org; a `data_note`
+     with the fields for flows) (no key needed;
+     tested 2026-11-15 in the Workbench with `generic_api_request`): the
+     pattern that worked is `filter=title_and_abstract.search:"career
+     calling",is_oa:true,publication_year:>2014`, no sort by citations
+     (with `search` and that sort it returned GPT-3 and LaMDA), a lean
+     `select` without `primary_location` (14,000 tokens for ten hits with
+     it, 8,800 without). 278 papers on the phrase, all ten shown on topic.
+     For the link take `best_oa_location.pdf_url` before `oa_url`: an
+     `oa_url` was a PDF (now readable, `scrape_website` reads PDFs), an
+     OSF page built by JavaScript (no text) or a publisher's DOI page that
+     refused the download; for such a paper a web search for its DOI found
+     a free copy in a university repository. OpenAlex asks AI agents in its
+     answers to request a key with the user's e-mail: the framing as
+     outside content kept the agent from it; a key goes into the project's
+     `.env` (`OPENALEX_API_KEY`, `…_HOSTS=api.openalex.org`) by hand.
+  Measured like the builder bench: the same topic with the old and the
+  new flow, counted useful pages, papers and duplicates.
+- **A bench for Trico** (idea, 2026-11-13): whether a change to Trico's
+  file, a skill or a tool's answer helps showed only in single chats
+  (one fresh session read and quoted correctly, the next counted sources
+  from the start of a result). Like `vaf bench-build`: a stored flow run
+  (e.g. a *Synthesize documents* dossier), a few fixed questions with
+  facts to check ("which sources are left out without a reason?", "which
+  with a reason?", "what does source X say?"), each asked three times in
+  a fresh session, scored by code against the run (names found, names
+  wrong, tool calls, rounds). A rule that a model follows only sometimes
+  shows as such; prefer putting information where the model cannot miss
+  it (a tool's answer, the note) over another line in the agent file.
+- **Many sources, one dossier** (idea, 2026-11-13): *Synthesize
+  documents* writes the dossier in one call from all overviews; with 22
+  pages (11,600 tokens in) gemma4:12b wrote 1,700 tokens and left 8
+  sources out, many of them saying what others said. A step that groups
+  the sources by theme first (a script on the overviews' headings, or a
+  model call with the list of titles), then a dossier section per theme,
+  then the sections joined: each call sees fewer sources and cites more.
+- ✅ ***Collect sources* finds less noise** (done 2026-11-13: the inputs' descriptions say what a good topic and query are, `list_flows` passes them to Trico; `rate_source` sorts out what the topic excludes, other senses of the word, dictionary entries; a run with the topic "Berufung" alone had kept church pages) (from a run Trico started,
+  2026-11-11: 17 broad queries, 79 pages rated, 70 kept; among them a
+  dictionary entry, professorial appointments at a university and
+  pastoral pages for "Berufung", and many coaching blogs):
+  - **Trico writes specific queries**: the `run_flows` skill (or the
+    flow's input description, which `list_flows` passes on) tells him to
+    add what makes articles likely ("study", "research", "open access
+    full text", the field) and to leave out bare "how to find …" queries,
+    which find blogs.
+  - **The rater sorts out pages that only share the word**: the task
+    `rate_source` names dictionary entries, job and appointment pages,
+    and pages using the word in another sense (church, law) as `other`
+    and not useful, and blogs without sources as useful only when they
+    add something. Measured against this run's 79 pages before and after.
+- *Stop* during a long prefill (checked 2026-11-11): while the model
+  writes, *Stop* closes Ollama's connection within one token and Ollama
+  stops; while it still reads a long prompt (no token yet), the job's
+  thread waits in the HTTP call, so the GPU works on until the first
+  token (a minute or two for long inputs). The same for the JSON answer
+  after a tool loop (not streamed). The UI shows *stopped* at once and the
+  answer is dropped. A fix closes the connection from outside (the job's
+  stop closes the orchestrator's response); it touches the ReAct
+  orchestrator, so with tests and only if long prefills prove annoying.
 
 ### D3. Offline mode (data protection)
 
@@ -328,6 +510,41 @@ the dashboard. All get their server from one module.
   translating to the OpenAI format (`think`, `format`, `options` would
   have to survive it); small Ollama proxies know nothing about loaded
   models or our places. Built in, it is about 200 lines.
+- **Several VAFs, one pool of Ollama servers** (2026-11-17): with one VAF
+  per person ([getting started](../getting-started.md#several-people-on-one-computer)),
+  no VAF knows the others' load, so the routing above does not reach. A
+  balancer in front of the servers sees every request: `OLLAMA_HOST`
+  points at it, no code in VAF. Candidates made for Ollama: Travis, Olla,
+  OllamaFlow (not checked). Before one is recommended, check:
+  - does it keep a conversation on one server? A ReAct turn sends its
+    growing context several times; on another server the whole context is
+    read again (10,000 tokens: 30-40 s at 250-330 tokens a second).
+    "Prefers a node with the model loaded" is not enough when two have it;
+  - does it pass everything through: `think`, `format`, `options`, token
+    log-probabilities (the yes/no reranker), the System One API (decision
+    steps)?
+  - its licence, its source, how it is installed (`curl … | sh`?).
+- **`VAF_EMBEDDINGS_HOST`** (small, after the release unless needed
+  sooner): the embeddings model on a server of its own, by default
+  `OLLAMA_HOST`, e.g. the local Ollama while chat models go through a
+  balancer. A balancer would mix vectors of different builds into one
+  index; an embeddings model is small enough for any computer. Today
+  `embeddings.py` calls Ollama at `OLLAMA_HOST`; the setting needs a
+  client with its own host there and in the model check (`setup_check`).
+  Together with it, **a fingerprint of the embeddings build** (2026-11-17):
+  the index knows its model's name and vector length (a change of either
+  rebuilds it), not its build (another quantisation or version under the
+  same tag, e.g. on another server). A stored model ID cannot tell: the
+  embed answer names neither server nor digest, and behind a balancer
+  `/api/tags` reaches some node, not the one that answers. Instead the
+  index keeps the vector of a fixed probe sentence; every batch carries
+  the probe as one more input (1 of 32), and a probe vector that differs
+  means another build: the batch is dropped with a clear message instead
+  of mixed into the index (search queries alike). Open: the threshold;
+  the same build on CUDA, Vulkan or CPU gives a similarity of about
+  0.9999, another quantisation less: measure it (e.g. `qwen3-embedding:4b`
+  in two quantisations). With one Ollama, today's usual case, it cannot
+  happen: after the release.
 
 ### D5. Chat commands
 
@@ -515,6 +732,69 @@ Open questions:
 - A tool that lists the project's agents and tasks would let the builder
   reuse them instead of writing new tasks (also useful in step 1).
 
+### D9. Git: flows around code (idea, after the release)
+
+Why: coding agents that work in git exist (Aider, also with Ollama; Claude
+Code, Cline, OpenHands), and local models are weak at changes across many
+files (the builder benchmarks). What VAF adds are recurring jobs *around*
+code in small pieces with a person's review: a review per changed file (a
+file's diff fits 32k), docs checked against rules (like this repository's
+CLAUDE.md), release notes from the log, small repeated changes over many
+files. VAF works on its own copy, never in the user's checkout or origin,
+and the user reviews with git and diff.
+
+Stage 1, read only:
+- A flow can call `git` and `ruff` already today (a script with
+  `execution_mode: cli`), so *Review a branch* can start with cli scripts.
+  Own git tools add what scripts lack: git with hooks and fsmonitor
+  disabled, only the repositories the project names, and use by chat
+  agents too.
+- Condition for own tools (2026-11-13): they work **without an installed
+  git**, from Python, so they help where git is a hurdle (Windows). The
+  cli scripts above need git; the tools must not. Candidates, to decide
+  with a short spike (status, log, diff of a branch, a local clone or
+  worktree, a commit, on Windows too):
+  - `pygit2` (libgit2 bundled in its wheels for Windows, macOS and Linux;
+    libgit2 runs no hooks and knows no fsmonitor, which removes most of
+    the safety work below; GPLv2 with a linking exception);
+  - `dulwich` (pure Python, no native part; slower on big repositories;
+    check that its commit runs no hooks and whether it does worktrees, else
+    a local clone into the session's work folder; Apache-2.0 or GPL).
+  `GitPython` is out: it calls the git program.
+- Tools `git_status`, `git_log`, `git_diff` (a branch or range),
+  `git_show`, `git_files` on repositories the project names
+  (`GIT_REPOS=name:path` in the project's `.env`; tools reach nothing
+  else, like `path_resolver` today).
+- A flow *Review a branch*: the changed files, one `code_review_agent`
+  call per file's diff, findings collected, a review step, a report (later
+  PR comments). The `code_review_agent` gets real material instead of
+  pasted snippets.
+- A static check before the model, as the old dev template
+  `code_analysis_flow` did (removed 2026-09-24, old format, read any path):
+  `ruff` (or the repository's linter) as a script step over the changed
+  files in the run's work folder, its findings given to the review agent
+  with the diff.
+- Measures whether local models find useful things per file; that decides
+  stage 2.
+
+Stage 2, changes in a copy:
+- Per run a `git worktree` on a branch `vaf/<run>` in the session's work
+  folder; edits with `apply_text_edits`, `git_commit` only on that branch;
+  no push (or only to `vaf/…`, with approval). A review step shows the diff
+  before the commit; the user reviews `git diff main..vaf/<run>` and
+  merges.
+- GitHub or other hosts only optionally, later: PR comments through
+  `generic_api_request` with a token (keys reach only their listed hosts).
+  Plain git first, so Gitea, GitLab and no server at all work too.
+
+Safety:
+- git runs code from a repository (hooks, `core.fsmonitor`,
+  `core.sshCommand`, filter drivers): the tools call git with a fixed
+  argument list, no shell, and those disabled
+  (`-c core.hooksPath=/dev/null` …).
+- Code is outside content (a comment can carry instructions): the git
+  tools are `external_content=True`; commit and push ask for approval.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -681,16 +961,67 @@ run record, a change request, a step by hand), next to or instead of some
 example flows: a user gets the example and learns how to get there. Its
 material: [builder_journey.md](builder_journey.md).
 
+A second chapter, **extending a flow** (idea, 2026-11-15): *Collect
+sources* gets papers from OpenAlex as a second source next to the web
+search, with *Build a flow* beside the flow (*Edit › Builder*, so it
+changes the flow instead of writing a new one). The request: an optional
+input `paper_query` (an English phrase in quotes) and `year_from`; only
+when it is set, a tool step `openalex_search`; its hits join the web
+search's candidates before the pages are read (`pdf_url`, else `url`;
+duplicates once; where each came from); reading, rating, review and adding
+unchanged (`scrape_website` reads PDFs); a column *Source* (web, paper) in
+the review. Example inputs with a `paper_query`, so the trial calls
+OpenAlex for real. What the chapter shows: how a new tool reaches the
+builder through its `data_note` (the typical mistake: a script that reads
+OpenAlex's results with the web search's field names), a second trial
+without `paper_query` (the flow runs as before), and the *Source* column as
+the measure of the gain. Its material: the run record of a real build
+(2026-11-15: `qwen3.8:27b` built it right at the first draft, 13.5
+minutes; the condition's result read as `openalex_search`'s data, the
+origin carried through to the review table; the trial called OpenAlex for
+real).
+
+A third chapter, **rebuilding a bottleneck** (idea, 2026-11-15):
+*Synthesize documents* writes its dossier in one call from all summaries;
+with 22 to 31 sources even `gemma4:26b` left six out without a reason.
+The request to *Build a flow* beside the flow: everything up to the
+summaries stays; a step `themes` (an agent without tools, given only the
+file names and each summary's "In short") answers
+`{themes: [{title, sources}]}`, 3 to 6 themes, every source in one, at most
+8 per theme; a script checks it (unknown names dropped, sources without a
+theme into "Further aspects"); a loop writes one section per theme from
+that theme's summaries only, with its unused sources and why; a last call
+writes title, introduction, contradictions and open questions from the
+sections; a script joins the dossier in the format `check_dossier` reads
+(the sources not used last). Example inputs: a folder from *Collect
+sources* and the question. What the chapter shows: a model ordering a
+short list where it cannot hold a long one, code checking what a model
+does not do reliably, the cost (5 to 8 calls more against about 80 for the
+summaries), and measuring the gain with the check's counts before and
+after.
+
 Shorter pages before the release: *Recent changes* keeps the last weeks,
 older days move to a changelog page; the triggers get a page of their own
 next to flows. Agents read long pages by section already (2026-11-01), so
 this is for people reading them.
 
-Before the release (decided 2026-11-01): few examples, in English except
-the German *Arbeitszeugnis* pack. Still German: the flow and task
-`text_korrigieren` and agent `lektor` (pack *text*), and the pack titles and
-descriptions in `templates/examples.yaml`. Choose the packs that go into
-the release first, then translate only those.
+Before the release (decided 2026-11-01): few examples, in English. Still
+German: the flow and task `text_korrigieren` and agent `lektor` (pack
+*text*), and the pack titles and descriptions in `templates/examples.yaml`.
+Choose the packs that go into the release first, then translate only those.
+
+The *Arbeitszeugnis* pack is not in the release (decided 2026-11-10: German
+only, an interest of its own). Its documentation is one page,
+[examples/arbeitszeugnis.md](../examples/arbeitszeugnis.md), so taking it
+out of the release branch means deleting that page, its pack entry and
+folders, its tests and a few links.
+
+Example packs installable from outside VAF (decided 2026-11-10, after the
+release): VAF keeps two or three basic examples; other packs live in
+repositories of their own and are added with e.g. `vaf examples add <folder
+or git URL>` (the pack format, `examples.yaml` and its folders, nearly
+allows it already). Examples then do not tie the code, its tests and its
+documentation to them.
 
 Launch polish: a version number that is shown and released, CI running the
 tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
@@ -717,6 +1048,7 @@ tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
 | 14 | D6 Decisions, ✅ step type; real-endpoint test, setup check, reranker next | Routing with probabilities: what a flow can do and a chat cannot |
 | 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
+| 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).

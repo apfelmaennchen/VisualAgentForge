@@ -55,6 +55,12 @@ On a computer (or a fresh user account) without VAF; Ollama may be there.
 - [ ] `vaf -h` in a new terminal → the command is found and lists
       `flow`, `knowledge`, `triggers`, `setup`, `tools`.
 
+- [ ] (Optional, Linux, a second user account) *Several people on one
+      computer* in *Getting started*, step by step: installed once with
+      `UV_TOOL_DIR`/`UV_TOOL_BIN_DIR`, each account its own port and user
+      service → both VAFs run at once, each sees only its own projects;
+      the systemd service starts again after a reboot without a login.
+
 ## B. First start and setup
 
 - [ ] First start in a terminal → it offers the sizes *Small*,

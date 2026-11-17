@@ -377,7 +377,7 @@ Kategorien: delete, todo: later
 def test_in_a_flow_a_colon_in_a_value_is_quoted_and_the_rest_checked_at_once(project):
     data = run_tool(check_flow_draft, project, flow_text=COLONS, json_output=True).data
     # The task no step uses yet (the flow was cut before its step) is named too
-    assert data["errors"] == 1 and data["warnings"] == 3, data["report"]
+    assert data["errors"] == 2 and data["warnings"] == 3, data["report"]
     assert "brings the task file 'Triage Email', but no step uses it" in data["report"]
     assert "output: 'route' is not a top-level step (read_emails)." in data["report"]
     assert "Put the value of 'description' in the file 'Triage Email' in quotes" in data["report"]
@@ -1310,3 +1310,45 @@ def test_an_input_with_an_empty_default_must_be_optional(project):
     assert any("has the empty default" in m and "required: false" in m for m in messages)
     optional = flow.replace('default: ""', 'default: ""\n    required: false')
     assert not [p for p in check_text(optional, project) if p.severity == "error"]
+
+
+def test_loop_item_names_the_loop_s_item_var(tmp_path):
+    """Other flow tools write the current item as `loop.item`; VAF names it
+    by item_var. The check says so before any trial, and a run's error
+    too (a model kept writing loop.item.url through three corrections)."""
+    from visual_agent_forge.backend.services.flows.input_resolver_service import (
+        InputResolverService,
+        TemplateResolveError,
+    )
+
+    project = make_project(tmp_path)
+    text = (
+        "---\nname: f\ninputs:\n  - name: urls\n    type: list\nsteps:\n"
+        "  - id: scrape\n    type: loop\n    over: \"{{ inputs.urls }}\"\n    item_var: candidate\n    steps:\n"
+        "      - id: one\n        type: tool\n        tool: scrape_website\n"
+        "        inputs:\n          url: \"{{ loop.item.url }}\"\n          max_chars: \"{{ 1000 * loop.index }}\"\n"
+        "  - id: listed\n    type: loop\n    over: \"{{ inputs.urls }}\"\n    steps:\n"
+        "      - id: two\n        type: tool\n        tool: scrape_website\n"
+        "        inputs:\n          url: \"{% for x in [item] %}{{ x }}{% if loop.first %}{% endif %}{% endfor %}\"\n"
+        "---\n")
+    messages = [p.message for p in check_text(text, project)]
+    assert any("'loop.item' does not exist: the current item is '{{ candidate }}'" in m for m in messages)
+    assert not any(m.startswith("'loop.index'") for m in messages)  # a real counter
+    assert not any("loop.first" in m for m in messages)  # Jinja's own loop inside {% for %}
+
+    with pytest.raises(TemplateResolveError, match="item_var gives"):
+        InputResolverService().evaluate("{{ loop.item.url }}", {"loop": {"index": 1}, "candidate": {"url": "u"}})
+
+
+def test_a_task_input_its_prompt_does_not_use_is_an_error(tmp_path):
+    """A builder declared text, topic and url and wrote "You receive a
+    source text" without {{ text }}: the model would rate pages unseen."""
+    project = make_project(tmp_path)
+    flow = ("---\nname: f\ninputs:\n  - name: page\n    type: text\nsteps:\n"
+            "  - id: rate\n    type: agent\n    agent_id: vaf_default\n    task_id: rate_page\n"
+            "    inputs:\n      text: \"{{ inputs.page }}\"\n      topic: x\n---\n")
+    task = ("---\nname: rate_page\ninput_variables: [text, topic]\noutput_format: text\n---\n"
+            "Rate the source text you receive for the topic {{ topic }}.\n")
+    messages = [p.message for p in check_text(flow, project, new_tasks={"rate_page"}, task_files=[task])]
+    assert any("declares input 'text' but its prompt does not use it" in m and "'{{ text }}'" in m for m in messages)
+    assert not any("input 'topic' but" in m for m in messages)

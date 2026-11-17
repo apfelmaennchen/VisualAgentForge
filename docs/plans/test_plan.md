@@ -2540,6 +2540,199 @@ challenge was missing.
       the run record shows the system prompt once, the other steps "the
       same as at …"; without the setting the record ends with the hint.
 
+## 83. Sources added during an index run (2026-11-10)
+
+- [ ] *Collect sources* with 20 or more kept pages: when the run ends and
+      the index runs settle, *Knowledge* shows every added page indexed
+      (none *new*), without *Update index*; the log names the follow-up
+      run ("for files added during the last run").
+- [ ] *Collect sources* fetches four pages at a time (the `fetch` loop is
+      shorter than before for the same queries); hits and texts still
+      match in the review table.
+
+## 84. A flow changed while its run waits (2026-11-11)
+
+- [ ] A flow with a review: start it, let it wait at the review, add a step
+      before the review in the editor and save; *Submit* in the run view
+      says the flow was changed and runs nothing; the review still waits.
+- [ ] *Restart from a step* (the new step) runs it and waits at the review
+      again; *Submit* now goes on.
+- [ ] Only the text below the steps changed (the description in the body):
+      *Submit* goes on as before.
+- [ ] A failed run, then a script of the flow fixed: *Resume* says the
+      flow was changed; *Restart from a step* (the failed one) runs it with
+      the fix.
+
+## 85. A flow started from the chat says where to find it (2026-11-11)
+
+- [ ] Ask Trico to collect sources on a topic: his answer names *Flows* in
+      the sidebar (and the flow) as the place to follow the run and do the
+      review, not the panel beside the chat.
+- [ ] After the review, the next message to Trico: he knows the run
+      waited or completed (the system note).
+
+## 86. Earlier turns stay whole while they fit (2026-11-11)
+
+- [ ] With Trico: ask which flows exist (he calls `list_flows`), then two
+      or three other questions, then "start Synthesize documents": he finds
+      it without calling `list_flows` again or calls it again; never says
+      it does not exist. The telemetry's context window stays well below
+      half.
+- [ ] A long chat with big results (read two PDFs, a spreadsheet): once the
+      context passes half, an older result shows as an outline (*Debug
+      requests* or `session_history_read` compared): headings kept, the note
+      with the length; the newest earlier turn stays whole.
+
+## 87. The knowledge agent lists a folder's files (2026-11-11)
+
+- [ ] `vaf examples update` in an existing project: `vaf_knowledge_analyzer`
+      gets `list_files` (unless you changed the file: then it is listed).
+- [ ] Ask Trico "which articles are in knowledge/sources, and which look
+      off-topic?": the knowledge agent lists them all (the head line counts
+      them) and names candidates; deleting stays with you in *Knowledge*.
+
+## 88. A link to a file outside knowledge/ (2026-11-13)
+
+- [ ] `ln -s ~/some/notes.md knowledge/notes.md` (Windows: `mklink`):
+      *Knowledge* lists it as *link outside*, *Update index* skips it (the
+      log names it), a search never finds its text.
+- [ ] A link to a file inside `knowledge/` is indexed as usual.
+
+## 89. Collect sources, then Synthesize documents (2026-11-13)
+
+- [ ] *Collect sources* into folder `berufung`, then ask Trico for a
+      dossier on the same folder: he starts *Synthesize documents* with
+      `berufung`, the run lists the `.md` pages (no `*.pdf` needed).
+- [ ] `knowledge/berufung` as the folder works the same.
+
+## 90. Back in Flows, the active run (2026-11-13)
+
+- [ ] Look at an old run of *Collect sources*, go to Trico and let him
+      start it again, then open *Flows*: the new run (time on top, running
+      or waiting) is shown, not the old one.
+- [ ] A dashboard row of an old run still opens that old run.
+
+## 91. Trico on a new skill (2026-11-13)
+
+- [ ] "Can you create a new skill for me?": Trico points to *Skills ›
+      Edit*, the *Builder*, and offers a draft in the chat; he does not
+      call a skill a tool or suggest a flow instead.
+
+## 92. Discussing a flow's result with Trico (2026-11-13)
+
+- [ ] Let Trico start *Synthesize documents*, then ask "which sources are
+      not cited, and rightly so?": he reads the report on (`start`) up to
+      its *Check* section and the `sources` step, and answers per source.
+- [ ] Ask about one document of the loop: he reads `summarize[n].one`.
+- [ ] With `memory_store_fact` after that: the card asks (outside content).
+
+## 93. A dossier says which sources it left out (2026-11-13)
+
+- [ ] *Synthesize documents* on a folder from *Collect sources*: the
+      dossier's last section lists the sources not cited, each with a
+      reason; the *Check* names no fragments of page titles as unknown
+      files, and "Neither cited nor named with a reason" only for real gaps.
+- [ ] Ask Trico whether a left-out source was rightly left out: he reads
+      the last section and the source's summary (`get_flow_run`, step
+      `sources`).
+
+## 94. Trico reads a result before he judges it (2026-11-13)
+
+- [ ] After a *Synthesize documents* run Trico started, ask which sources
+      were not cited and why: he calls `get_flow_run` with `start` (or
+      `step`), quotes the dossier's last section and the check, and names
+      the gaps it reports; no theory from the first lines.
+- [ ] The note's *Documents* lists no source of `knowledge/`.
+
+## 95. Trico checks left-out sources with find (2026-11-13)
+
+- [ ] After *Synthesize documents*: "read the summaries of the sources
+      without a reason and say whether they add something, with a quote":
+      one `get_flow_run(step="sources", find=…)` per source, within his
+      tool rounds, a quote per judgement.
+
+## 96. Collect sources with less noise (2026-11-13)
+
+- [ ] Ask Trico briefly "collect sources on Berufung": he writes the topic
+      as a question (ideally with what does not belong) and specific
+      queries.
+- [ ] With "no religious pages" in the topic: church and bible pages are
+      rated not useful (`other`), the reason says why.
+
+## 97. scrape_website reads PDFs (2026-11-15)
+
+- [ ] In the Workbench: "read https://www.frontiersin.org/articles/10.3389/fpsyg.2022.1069140/pdf
+      with scrape_website": the article's text (title, abstract), not "No
+      readable text found".
+- [ ] *Collect sources* with a query that finds PDFs (`… filetype:pdf`):
+      PDF hits are read, rated and can be kept; `knowledge_add` takes them.
+
+## 98. openalex_search (2026-11-15)
+
+- [ ] Workbench, `vaf_default`: "search OpenAlex for \"career calling\" from
+      2015, reviews only": ten papers on topic with abstracts and PDF links;
+      then "read the PDF of the first one" (`scrape_website`).
+- [ ] With `OPENALEX_API_KEY` in the project's `.env`: works the same (the
+      key is not in the chat, the run record or the log).
+- [ ] Ask Trico for research on a topic: he uses `openalex_search` next to
+      the web search.
+
+## 99. A reranker without scores says why (2026-11-16)
+
+- [ ] `VAF_RERANKER_MODEL=gemma4:31b-cloud` (in `~/VisualAgentForge/.env`),
+      `vaf knowledge eval --reranker` → every question shows "returned no
+      token log-probabilities (cloud models do not)", no reranker numbers.
+- [ ] Knowledge view, *Rerank: reranker*, the same model → the search
+      fails with that message.
+- [ ] `VAF_KNOWLEDGE_RERANK=reranker` with that model, ask an agent
+      something from the knowledge base → it still finds the passages (the
+      search's order); `vaf.log` has "reranking (reranker) failed … no token
+      log-probabilities".
+- [ ] Back to `gemma4:e2b` → reranks as before (scores in the view).
+
+## 100. OpenAlex: a free copy's PDF before the publisher's page (2026-11-17)
+
+- [ ] Workbench, `vaf_default`: an `openalex_search` that earlier gave
+      results without a PDF link (publisher pages) → more of them now have a
+      `PDF:` link, often from a repository (arXiv, PubMed Central, a
+      university); `scrape_website` reads it without a CAPTCHA.
+- [ ] *Collect sources* with a `paper_query` → fewer papers fail in `fetch`
+      or vanish as too short.
+
+## 101. Memory: private by default, rules from the first turn (2026-11-17)
+
+- [ ] Tell Trico your city and "answer in two sentences from now on" →
+      `memory_store_fact` with `is_private: false` for the city, a private
+      `rule_…` for the answers.
+- [ ] A new session with Trico → `memory_list_keys` in the first turn shows
+      both with their values; his answers keep to two sentences without
+      reading the rule separately.
+- [ ] `vaf_default` in the Workbench: "what do you know about me?" → it sees
+      the city, not Trico's rule.
+
+## 102. The telemetry says what of the history went to the model (2026-11-17)
+
+- [ ] A chat of a few turns with a long tool result (a PDF, a big table) →
+      the telemetry under each answer shows "📜 History: N earlier turns
+      sent · …"; once the history fills more than half of `num_ctx`, it
+      names the turns shortened to outlines.
+- [ ] Trico after many turns → "… older turns not sent" with the count.
+- [ ] A flow step (no history) → no history line.
+- [ ] *What the model got* under an answer → the dialog shows the system
+      prompt, the earlier turns (outlines where the history line says so),
+      the tool results and the newest prompt; after a restart of VAF the same
+      button says "Not kept".
+
+## 103. Several people on one computer (2026-11-17)
+
+- [ ] Follow *Getting started › Several people on one computer* with a
+      second Linux account: the system-wide install, `VAF_API_URL` on port
+      8001, the user service with linger → reachable on 8001 after a
+      reboot, the first account's VAF on 8000 unaffected.
+- [ ] Behind Caddy or nginx with a login, a subdomain per person: each is
+      let through to their own VAF only; a webhook URL in the Flows view
+      shows `VAF_PUBLIC_URL`.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

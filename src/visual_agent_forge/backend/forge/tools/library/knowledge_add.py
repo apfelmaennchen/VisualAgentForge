@@ -83,7 +83,7 @@ def knowledge_add(
     named = f"'{title}' " if title else ""
     return (f"Saved {named}as knowledge/{path}" + (" (it replaced the file of that name)" if replaced else "")
             + (". Indexing runs in the background: the search finds it in about a minute." if indexing else
-               ". An index update is running already; the next one takes it (Knowledge › Update index)."))
+               ". An index update is running; this file is indexed right after it."))
 
 
 def _add_file(project: ProjectContext, session_id: str, name: str, folder: str | None) -> tuple[Any, bool]:

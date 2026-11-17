@@ -28,6 +28,10 @@ knowledge/
   file you attached). His tool `knowledge_add` does what the globe and
   book icons do, after you approve the call; a flow can use it too (with
   `approve: true` and a review step before it).
+- A file added while an index update runs (a flow adding its sources one
+  by one) is indexed right after that run: a run reads the folder's file
+  list when it starts, so its folder gets one more run of its own. You do
+  not need to press *Update index* for them.
 
 The knowledge folder is part of the project, so it is versioned with git
 like everything else (large binaries may belong into `.gitignore`).
@@ -77,6 +81,7 @@ like everything else (large binaries may belong into `.gitignore`).
    | not indexed | New, not in the index yet |
    | failed | Indexing failed (the error is shown); retried on the next update |
    | not supported | Another file type; ignored |
+   | link outside | A link to a file outside `knowledge/`: not indexed, like no tool reads past the project's folders; copy the file in instead (a link to another file inside `knowledge/` is fine; a linked folder is not entered) |
    | file deleted | Still in the index, but the file is gone |
 
 4. **Update index** (magnifier icon in the folder selector) indexes new and changed files of the folder and removes
@@ -102,32 +107,42 @@ like everything else (large binaries may belong into `.gitignore`).
      [decision steps](flows.md#decisions-decision) (`VAF_DECISION_MODEL`),
      answers "does this passage answer the question?" per candidate in one
      call; the score is the probability of yes (9.4 = 94 %).
-   - *Rerank: reranker*: a dedicated reranking model (`VAF_RERANKER_MODEL`,
-     e.g. a Qwen3-Reranker GGUF pulled into Ollama) answers yes or no per
-     candidate; the score is the probability of its "yes" (Ollama's token
-     log-probabilities). It writes one token per candidate instead of a
-     JSON with all scores, and the calls run side by side, so it should be
-     far faster than *Rerank: model*; `vaf knowledge eval --reranker`
-     shows quality and seconds side by side. Measured on the Raumfahrt set
-     (10 candidates): Qwen3-Reranker 0.6B 44/68 on place 1 in 1.2 s, 4B
-     48/68 in 3.0 s, both 65/68 in the top 5 (search alone 36/68 and
-     58/68; gemma4:26b with *Rerank: model* 53/68 at up to 8 s).
+   - *Rerank: reranker*: a reranking model (`VAF_RERANKER_MODEL`: a
+     Qwen3-Reranker GGUF pulled into Ollama, or a small chat model such as
+     `gemma4:e2b`) answers yes or no per candidate; the score is the
+     probability of its "yes" (Ollama's token log-probabilities). It writes
+     one token per candidate instead of a JSON with all scores, and the
+     calls run side by side, so it is far faster than *Rerank: model*;
+     `vaf knowledge eval --reranker` shows quality and seconds side by
+     side. Measured on the Raumfahrt set (2026-11-16, 10 candidates, search
+     alone 38/68 on place 1 and 58/68 in the top 5): Qwen3-Reranker 4B
+     49/68 and 65/68 in 2.4 s a question, `gemma4:e2b` 46-47/68 and 64/68
+     in 0.5 s, Qwen3-Reranker 0.6B 45/68 and 65/68 in 0.6 s (more in the
+     [model benchmarks](../reference/model_benchmarks.md#reranking-the-knowledge-search-2026-11-16)).
+     `gemma4:e2b` is as good as the small reranker and many have it
+     already; gemma4:26b with *Rerank: model* reached 53/68 at up to 8 s.
+     A cloud model does not work here: Ollama's cloud returns no
+     log-probabilities, so no passage gets a score; the reranking then
+     fails with that reason (the view and `vaf knowledge eval` show it, an
+     agent's search keeps its order and the log says why).
      `VAF_RERANK_CANDIDATES` (10)
      sets how many hits any reranking reads.
 
    Compare the same question both ways and without; `vaf knowledge eval
    --rerank --rerank-decision` measures both on your questions.
    The agents' `knowledge_search` reranks too when `VAF_KNOWLEDGE_RERANK`
-   says so (`model` or `decision`; default `off`), which also presets the
+   says so (`model`, `decision` or `reranker`; default `off`), which also presets the
    view's choice. It costs a model call per search (seconds; an agent may
    search several times per answer) and put the most answers on place 1 in
    the test sets (Raumfahrt 53/68 instead of 36/68, 66/68 in the top 5). If the reranking
    model fails, the agent still gets the search's order.
 
-   Measured so far (2026-10-03, German Wikipedia articles, `nimble`):
-   *Rerank: decision* was clearly slower than *Rerank: model* and put the
-   same hits first; without reranking the right chunk was at place 2-3 in
-   almost no time. Reranking by System One stays an experiment.
+   *Rerank: decision* measured on the Raumfahrt set (2026-11-16, search
+   alone 38/68 on place 1): `d3:4b` 54/68 in 2.2 s a question, `nimble`
+   53/68 in 4.7 s, `d3:2b` 51/68 in 0.9 s: more on place 1 than any
+   dedicated reranker. If a System One model is pulled for decision steps
+   anyway, it is the reranking to take
+   ([model benchmarks](../reference/model_benchmarks.md#reranking-the-knowledge-search-2026-11-16)).
 
 A flow can start for every document once it is indexed (summarize it,
 sort it into a register): a [knowledge trigger](flows.md#triggers-flows-that-start-themselves).
@@ -144,6 +159,12 @@ reading counts too: `run_sub_agent` ends its answer with the knowledge
 the sub-agent used, so when Trico hands a question to
 `vaf_knowledge_analyzer`, the sources appear under Trico's answer (and he can
 name them).
+
+**Which files a folder holds.** `vaf_knowledge_analyzer` lists a folder's
+files with `list_files` (`knowledge/sources`: names, sizes, dates); the
+search only finds the files that match a question. To tidy a folder, ask
+for the list and which files look off-topic; delete them yourself with 🗑
+in *Knowledge* (no agent deletes files).
 
 ## How it works
 

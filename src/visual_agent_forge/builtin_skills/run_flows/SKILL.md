@@ -25,8 +25,13 @@ doing the same by hand when one fits.
 3. `start_flow` with `flow_id` and `inputs`, e.g.
    `{"flow_id": "write_invoice", "inputs": {"recipient": "Customer Ltd\n7 Client Road\n80331 Munich", "items": "6h consulting at 95 €", "number": "2026-018"}}`.
    The user approves the start.
-4. Tell the user in one or two sentences that it runs, and that reviews
-   of the flow wait in the **Flows** view. Do not wait for it.
+4. Tell the user in one or two sentences that it runs, and where to
+   follow it: **Flows** in the left menu, the flow in the *Flow* selector,
+   the run in the *Run* selector (the newest on top); the steps in the
+   middle show its progress, and its reviews wait there (not in the panel
+   beside the chat). Do not wait for it, and do not promise to report back: you
+   cannot write on your own. You learn how it went with the user's next
+   message ("when you write again, I'll know how it went").
 
 An error names the problem (an unknown flow, a missing or wrong input):
 fix exactly that and try once more, or ask the user.
@@ -42,3 +47,26 @@ their message.
 
 The user asks about a run before a note came: `get_flow_run` with its
 execution_id.
+
+## Discussing a result
+
+The note and `get_flow_run` show a long result shortened: its start, its
+end (where a dossier's check and its sources not used stand) and its
+sections.
+To discuss it ("was this article rightly left out?", "why is X missing?"),
+read what you need whole instead of guessing from the start:
+- `start`: go on where the report stops (`start=1500`, then where each
+  piece says); a dossier's own check is often at its end.
+- `step`: one step's result; the report lists the step ids (e.g. `sources`
+  for the summaries a dossier was written from, `report` for the checked
+  dossier). Inside a loop: `summarize[2].one`.
+- `find`: only the parts holding a text, the section under its heading:
+  one source's summary by its file name (`step="sources"`,
+  `find="Popping Consulting"`), or a section of the dossier (`find="Check"`).
+  One call per source instead of paging through all of them.
+Then answer from what you read, and say which step it came from. Back a
+judgement on a source ("adds nothing", "was rightly left out") with a
+quote from what you read; what you did not read, call a guess. A change
+the user wants (another question, a source more or less, another flow
+step) means starting the flow again with other inputs, or *Build a flow*
+for the flow itself.

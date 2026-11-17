@@ -69,12 +69,12 @@ changes come along:
   block with a title bar in the colour of its type (*Ask an agent*, *Use a
   tool*, *Repeat with each*, *If* …), what it is (agent and task, tool,
   condition …) as labelled rows, and two columns: **IN**, each input as
-  *where it comes from → what the step calls it* (*saetze › parts → teile*),
-  and **OUT**, the result later steps use (→ *zuordnung*) with its known
+  *where it comes from → what the step calls it* (*sections › parts → parts*),
+  and **OUT**, the result later steps use (→ *summary*) with its known
   fields. Every value is a pill, its colour says where it comes from (a
-  legend above the blocks): green a flow input (*zeugnis*), blue the
-  result of a step (*Sätze zuordnen › saetze*, by the step's display name),
-  yellow the item of a repeat (*satz › bereich*), grey a fixed value; a
+  legend above the blocks): green a flow input (*document*), blue the
+  result of a step (*Split into sections › sections*, by the step's display name),
+  yellow the item of a repeat (*section › text*), grey a fixed value; a
   condition is a line of code with pills in it. A
   click on a value opens it for editing, with every reference the step may
   use one click away; a click on an agent, task, tool or flow opens a
@@ -348,28 +348,29 @@ reports it as an error, so the file you take over is the one that loads.
 
 A local model does better with several
 small, focused steps than with one long prompt. The template flow
-*Arbeitszeugnis prüfen* shows the pattern: four agent steps check one
-aspect each with a small skill, a script step adds them up, a review step
-lets you decide what comes next (see
-[skills](skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis)).
+*Summarize a document* shows the pattern: a tool step reads the
+document's outline, a script plans the parts, a loop reads and summarizes
+one part per agent call, and one more call combines the summaries.
+A larger example with small skills, scripts and a review step is the
+German pack [Arbeitszeugnis](../examples/arbeitszeugnis.md).
 
 ## Keeping things together: sub-folders
 
 Agents, tasks and flows may sit in sub-folders of `agents/`, `tasks/` and
 `flows/`, skills in a folder of `skills/`, so what belongs to one job is
-easy to find. The template keeps its Arbeitszeugnis parts like this:
+easy to find, for example:
 
 ```
-agents/arbeitszeugnis/zeugnis_pruefer.md
-tasks/arbeitszeugnis/zeugnis_satz_bewerten.md …
-flows/arbeitszeugnis/arbeitszeugnis_pruefen.md
-skills/arbeitszeugnis/zeugnis_leistung/SKILL.md …
+agents/invoices/invoice_reader.md
+tasks/invoices/invoice_items.md …
+flows/invoices/check_invoice.md
+skills/invoices/invoice_rules/SKILL.md …
 ```
 
-- **The name stays the id:** a step says `agent_id: zeugnis_pruefer` and
-  `task_id: zeugnis_form_pruefen`, wherever the files are. Moving a file
+- **The name stays the id:** a step says `agent_id: invoice_reader` and
+  `task_id: invoice_items`, wherever the files are. Moving a file
   to another folder (in the file manager or with git) breaks no
-  reference; a path (`arbeitszeugnis/zeugnis_pruefer`) is not an id.
+  reference; a path (`invoices/invoice_reader`) is not an id.
 - **Names are unique per kind:** of two files with the same name, the one
   nearer the top counts (then the first in name order); the other is
   ignored and the log says so.
@@ -386,7 +387,7 @@ skills/arbeitszeugnis/zeugnis_leistung/SKILL.md …
 | `tool` | Calls one tool (the same the agents use) without a model; the inputs are its arguments | The tool's value: data (dict/list, or JSON it returns) or its text |
 | `script` | Runs an inline Python function (in the flow file) or a CLI command | The function's return value / the command's output |
 | `flow` | Runs another flow of the project (a sub-flow) as one step | The sub-flow's `output`, or its last result |
-| `loop` | Runs its `steps` (or a sub-flow) for every item of a list | A list of the iteration results (`output_mode: last_only`: only the last) |
+| `loop` | Runs its `steps` (or a sub-flow) for every item of a list | A list with what its last step gave per item, in item order: that value itself, not keyed by the step's id (`output_mode: last_only`: only the last) |
 | `condition` | Runs `then` or `else` depending on an expression | The result of the branch that ran |
 | `decision` | Answers `questions` about a `state` with probabilities, in one call without generated text ([below](#decisions-decision)) | Per question its answer: `choice`/`probability`/`confidence`, `yes`/`probability`, or `score`/`level` |
 | `hitl` | Waits for a person: shows `message` and `show`, asks the `form` | A dict of the answered fields |
@@ -410,7 +411,7 @@ in every flow.
 | `execution_mode` | script | `auto` (default), `python` or `cli` |
 | `timeout` | script | Seconds |
 | `over` (or `loop_over`, `items`) | loop | The list to iterate, e.g. `"{{ steps.topics }}"` or `"{{ inputs.brands }}"` |
-| `item_var` | loop | Name of the current item (default `item`); `loop.index` is available too |
+| `item_var` | loop | Name of the current item (default `item`): `item_var: query` → `{{ query }}`. `loop` only counts: `loop.index`, `loop.index0`, `loop.total`, `loop.is_first`, `loop.is_last`; `loop.item` (as other flow tools write it) does not exist, the check says so |
 | `concurrency` | loop | Parallel iterations (default 1); useful up to Ollama's `OLLAMA_NUM_PARALLEL` |
 | `output_mode` | loop | `all` (default) or `last_only` |
 | `on_error` | loop | `fail` (default): a failed iteration fails the loop · `continue`: skip failed iterations (the result lists only the others) · `collect`: keep their place with `{error, failed_step, item}` |
@@ -559,9 +560,8 @@ original where a part was left out.
 passages after a given one) into the text word for word, tolerant of line
 breaks from a PDF, of quotation marks and of a comma between words, and lists what it did not find;
 `compare_texts` shows which sentences a model's revision changed, counts
-words and names passages that should have stayed. *Arbeitszeugnis prüfen*
-and *Arbeitszeugnis – redigieren* use all four: no model rewrites what it
-was not asked to.
+words and names passages that should have stayed. Together they let a
+flow change a text without a model rewriting what it was not asked to.
 
 The template flow **Text korrigieren** (`text_korrigieren`) shows the
 pattern at its smallest: spelling, grammar and punctuation of any text,
@@ -598,8 +598,14 @@ flows, unmapped required inputs and inputs the sub-flow does not declare.
 An agent with the tools `start_flow` and `get_flow_run` (Trico, with the
 skill `run_flows`) starts a flow for you after your approval, e.g. "write
 an invoice to Müller, 6 hours consulting at 95 €". The run appears under
-Flows like any other, with its own session; when it stops, the agent's
-chat gets a note with the result (see
+Flows like any other, with its own session: open *Flows* in the left
+menu and choose the flow; the steps in the middle show its progress, and
+a review waits there (not in the panel beside the chat, which shows the
+flow file until there is a result). Coming back to *Flows*, the view
+opens the flow and run you had open last, unless a newer run of that flow
+runs or waits for a review: then that one. When it stops or waits for a
+review, the agent gets a note with your next message (a long result
+shortened, with how to read on); it cannot write to you on its own (see
 [tools](tools.md#flows-from-the-chat)).
 
 ### Errors in loops (`on_error`)
@@ -661,7 +667,7 @@ inputs:
 | `type` | `text` (default), `textarea`, `number`, `bool`, `choice` (with `options`), `list` (one item per line, commas or a JSON array), `file` (a file the person uploads or picks from the workbench; see below) |
 | `label`, `description` | Shown in the start form |
 | `default` | Used when the field is left empty |
-| `required` | Default `true` (a `bool` is never empty) |
+| `required` | Default `true` (a `bool` is never empty): an input that may stay empty needs `required: false` (the check reports one whose label or description says "optional" without it). Left empty, a text is `""`, a list `[]`, a number or file `null` |
 
 **A file from the person** (`type: file`, in the start form and in a
 review step's form): the field has two buttons, *upload* (from this
@@ -742,12 +748,12 @@ message*; the decision step took 6.5 s including loading the model.)
   for the unsure ones.
 - **Sorting first:** the decision answers every case, an agent (or a
   person) only those below a confidence threshold. Whether that works is
-  measured, not assumed: for Arbeitszeugnis sentences (six grades, 157
-  sentences) `nimble` hit 86 % at a confidence of 0.9 or more (the agent 87 %
-  on the same sentences) but about 45 % below 0.7; with a threshold of 0.8
-  half the sentences went to the agent and the result matched the agent
-  alone. *Arbeitszeugnis – Testsatz messen* computes this table for your
-  models; *Arbeitszeugnis prüfen* takes the threshold as an input.
+  measured, not assumed: in one test (six grades, 157 sentences) `nimble`
+  hit 86 % at a confidence of 0.9 or more (the agent 87 % on the same
+  sentences) but about 45 % below 0.7; with a threshold of 0.8 half the
+  cases went to the agent and the result matched the agent alone
+  ([example](../examples/arbeitszeugnis.md#sorting-first-measured)). Measure
+  it on cases of your own before you pick a threshold.
 - Why not an agent step that writes a category? A decision cannot answer
   outside the options, and its probabilities make thresholds possible
   ("only when it is sure"): an agent says "urgent: yes" where the decision
@@ -906,6 +912,15 @@ mail. The consistency check reports an `output` that names an unknown step.
   (nothing running is cancelled). *Resume* goes on from there; what
   finished is not run again. Step mode pauses after every top-level step.
 - **Restart from a step:** earlier results are kept, later steps run again.
+- **A flow changed while its run waits:** a run goes on only with the
+  flow it started with (its steps, inputs, scripts and output; the text
+  around them does not count). Changed after a pause, a failure or while
+  a review waits, *Resume* and *Submit* say so instead of going on: a step
+  added before the review would otherwise run after your approval, a
+  version you never saw. *Restart from a step* takes the flow as it is
+  now (earlier results are kept), or start it again. Agent and task files
+  are read when their step runs: a corrected agent counts for the steps
+  still to come.
 - **What an agent step cost:** its card's header shows the model, the
   seconds and how full the context got (`ctx 22 % of 32,768`, with ⚠ from
   85 %); opened, it shows the tokens in and out, the model calls and where

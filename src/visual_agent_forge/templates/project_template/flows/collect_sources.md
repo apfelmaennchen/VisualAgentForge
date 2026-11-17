@@ -6,11 +6,11 @@ inputs:
   - name: topic
     type: text
     label: Topic
-    description: What the sources should be about; the rater judges each page against it
+    description: "What the sources should answer, as a question rather than one word, with what does not belong; the rater judges each page against it. E.g. 'What is a calling in the sense of work and how do I find mine? No religious or esoteric pages'"
   - name: queries
     type: list
     label: Search queries (one per line)
-    description: "Specific ones find articles, broad ones blogs: e.g. 'calling career job open access full text'"
+    description: "Specific ones find articles, broad ones blogs and sermons: add the field and words of articles (study, research, psychology, open access full text), e.g. 'calling career psychology study'; a bare 'what is a calling' finds coaching blogs and church pages"
   - name: folder
     type: text
     label: Folder in knowledge/
@@ -37,12 +37,14 @@ steps:
     inputs:
       searches: "{{ steps.search }}"
 
-  # Paywalls and dead links fail here: collected, the run goes on
+  # Paywalls and dead links fail here: collected, the run goes on. Four
+  # at a time: only the network is waited for, no model
   - id: fetch
     type: loop
     over: "{{ steps.candidates }}"
     item_var: candidate
     on_error: collect
+    concurrency: 4
     steps:
       - id: scrape
         type: tool
@@ -125,7 +127,7 @@ Find, read, rate, choose, add: the model only judges, one page at a time.
 |---|---|
 | `search` | a loop of **tool steps**: one `websearch` per query, no model |
 | `candidates` | inline Python merges the hits and drops duplicate URLs |
-| `fetch` | a loop of `scrape_website` with `on_error: collect`: a paywall or a dead link is kept as an error entry, the run goes on |
+| `fetch` | a loop of `scrape_website` with `on_error: collect`: a paywall or a dead link is kept as an error entry, the run goes on; `concurrency: 4`, since only the network is waited for (the rating loop gains little from parallel calls: reading a page is the GPU's work, see the model benchmarks) |
 | `sources` | inline Python drops the failures and pages under 2,000 characters (abstracts, landing pages) |
 | `rated` | one agent call per page (`source_rater`, no tools, no thinking) with a JSON task; `on_error: collect` again |
 | `rows`, `review` | a table of all candidates for you; `keep` starts with the useful ones |

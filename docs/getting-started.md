@@ -80,13 +80,13 @@ add them when you need them, also later:
 | Pack | What it brings |
 |---|---|
 | `mail` | `email_manager` and its skills: find, sort and answer mail (Trico hands mail work to it); *Answer an email*, *Sort inbox* |
-| `arbeitszeugnis` | Check German employment references, bring them to a target grade, revise them; a test set to measure |
+| `arbeitszeugnis` | Check German employment references, bring them to a target grade, revise them; a test set to measure ([example](examples/arbeitszeugnis.md); German only, not in the release) |
 | `dokumente` | `document_designer` (Typst PDFs), *Write an invoice*, *Serial letters* |
 | `tabellen` | `tabular_file_agent`: read, compare and change CSV and Excel files |
 | `text` | *Text korrigieren* (agent `lektor`), *Summarize a document*, *Synthesize documents*, *Collect sources* |
 | `entscheidungen` | *Triage a message*, *Compare decision and agent* (decision model) |
 | `ausflug` | `trip_planner`, *Weekend trip* (weather, travel time) |
-| `code_review` | `code_review_agent` and a review flow that asks you back |
+| `code_review` | `code_review_agent`, and *Research with review*, an example of a review step and a condition (a research draft you approve or send back; not a code review) |
 
 `vaf examples list` shows them (`*` = in the project), `vaf examples add
 mail` adds one, `vaf examples update` brings the core and your packs up to
@@ -273,6 +273,25 @@ app using the API.
 
 ## Choosing models
 
+**The models we recommend.** We measured many local and cloud models in
+the roles VAF needs (agents, building flows, decisions, the knowledge
+search); the [model benchmarks](reference/model_benchmarks.md) have the
+runs and the numbers. What came out of them:
+
+| Role | Model | Setting |
+|---|---|---|
+| Agents, chat, flows | `gemma4:12b` (the default); `gemma4:26b` with 32 GB or more | `VAF_DEFAULT_MODEL` |
+| Small computers (up to 12 GB) | `gemma4:e4b` (the size *Small*); `gemma4:e2b` only with 8 GB, it is noticeably more limited | `VAF_DEFAULT_MODEL` |
+| Building flows (`vaf_builder`) | `qwen3.8:27b` | `VAF_BUILDER_MODEL` |
+| Decision steps | `nimble` | `VAF_DECISION_MODEL` |
+| The knowledge search | `qwen3-embedding:4b` | `VAF_DEFAULT_EMBEDDINGS_MODEL` |
+
+Optional: `gemma4:31b` (the same answers as `gemma4:26b`, three times as
+slow), `gpt-oss:20b` (fast and right as an agent with 13 GB, not yet
+tried in flows). Reranking the knowledge search needs no further model:
+`gemma4:e2b` as `VAF_RERANKER_MODEL`, or `nimble` with
+`VAF_KNOWLEDGE_RERANK=decision` ([knowledge](concepts/knowledge.md)).
+
 Agent files say `model: default` (or `default-vision`) or name a model.
 The defaults are set in `~/VisualAgentForge/.env`:
 
@@ -309,6 +328,62 @@ Copy what you need from the project's `.env.example` into its `.env`, e.g.
 `IMAP_SERVER`, `IMAP_USER`, `IMAP_PASSWORD` for the mail tools. Sending
 mail, deleting mail and writing to APIs wait for your approval by default.
 Details: [configuration](reference/configuration.md), [tools](concepts/tools.md).
+
+## Several people on one computer
+
+**One VAF per person.** Within one VAF, projects are kept apart against
+mistakes, not against intent: the UI has no login and its project
+selector shows every project, a flow's script steps run Python or any
+program with VAF's rights (no sandbox), and the log is shared. The
+operating system separates people reliably: each runs their own VAF under
+their own account. Ollama stays one server for all.
+
+1. **Install once for everyone** (Linux; as administrator):
+   ```bash
+   sudo UV_TOOL_DIR=/opt/vaf/tools UV_TOOL_BIN_DIR=/usr/local/bin \
+     uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
+   ```
+   Updates the same way with `uv tool upgrade visual-agent-forge`.
+2. **Each person's data stays in their home:** `~/VisualAgentForge`
+   (`VAF_DIR`) with their projects, settings, log and databases. Run
+   `visual-agent-forge` once in a terminal as that person to choose the
+   models.
+3. **A port each**, in that person's `~/VisualAgentForge/.env`:
+   ```bash
+   VAF_API_URL=http://localhost:8001   # 8002, 8003 … for the next person
+   VAF_HOST=localhost                  # only this computer (and the proxy) reaches it
+   ```
+4. **Running without being logged in**, as a systemd user service:
+   ```ini
+   # ~/.config/systemd/user/vaf.service
+   [Unit]
+   Description=Visual Agent Forge
+   [Service]
+   ExecStart=/usr/local/bin/visual-agent-forge
+   Restart=on-failure
+   [Install]
+   WantedBy=default.target
+   ```
+   `systemctl --user enable --now vaf`, and once as administrator
+   `sudo loginctl enable-linger <user>` so it starts without a login.
+5. **A reverse proxy with a login** in front (Caddy, nginx, with e.g.
+   Authelia): `anna.vaf.example.com` to port 8001 and so on, each person
+   let through to their own VAF only. A subdomain per person is the safe
+   choice (VAF behind a sub-path like `/anna` is not tested). Webhooks
+   need `VAF_PUBLIC_URL` with that person's address.
+
+**Several Ollama computers** for everyone: a balancer made for Ollama in
+front of them, and `OLLAMA_HOST` pointing at it. Choose one that keeps a
+conversation on one server (else each tool round reads the whole context
+again) and passes everything through (log-probabilities for the reranker,
+the System One API for decision steps). The embeddings model should then
+stay on one fixed server, so the knowledge index does not mix vectors of
+different builds; VAF cannot send it elsewhere yet (planned:
+`VAF_EMBEDDINGS_HOST`). Until then, keep the embeddings model identical on
+all servers (`ollama list` shows the same ID).
+
+A routine that does steps 3 to 5 for one person is planned (`vaf setup
+--service`, see the roadmap).
 
 ## When something does not work
 

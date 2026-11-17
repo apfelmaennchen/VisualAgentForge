@@ -40,9 +40,24 @@ Every tool with its parameters, approval rule and settings:
 | Documents | `read_file` (any document the knowledge base reads, as Markdown: text, Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books; a flow gets all of it, a chat 16,000 characters per call), `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst), `apply_text_edits` (build changes old → new and insertions into a text word for word), `compare_texts` (changed sentences, word counts, passages that must stay), `split_text`, `merge_texts` |
 | Filing | `move_file` (moves or copies a file into a folder of the project, e.g. `ablage/rechnungen`; never overwrites), `list_files` (the folders and files of a project folder) |
 | Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_context_window`, `knowledge_file_outline`, `knowledge_fetch_chunks`, `knowledge_add` (a web page, a file behind a URL or a work file into `knowledge/`, indexed in the background) |
-| Web | `websearch`, `scrape_website`, `xray_search_linkedin`, `generic_api_request` |
+| Web | `websearch`, `scrape_website` (a page's main text, a PDF behind the link too), `openalex_search` (scholarly papers, see below), `xray_search_linkedin`, `generic_api_request` |
 | Places | `geocode_search`, `route_planner` (OpenStreetMap) |
 | Agent helpers | `run_sub_agent`, `load_skill_profile`, `load_skill_resource`, `memory_store_fact`, `memory_retrieve_fact`, `memory_list_keys`, `memory_delete_fact`, `session_history_search`, `session_history_read`, `calculator`, `get_current_datetime` |
+
+**Scholarly papers:** `openalex_search` searches OpenAlex, a free
+catalogue of research papers, in titles and abstracts: what a general web
+search rarely finds. A phrase goes in quotes (`"career calling"`); English
+terms find most. It gives title, year, citations, authors, journal, type,
+abstract and the links, the PDF first (`scrape_website` reads it). The
+PDF comes from any free copy OpenAlex knows (a repository, PubMed
+Central, arXiv), not only the publisher's: a publisher's page without a
+PDF link often shows a CAPTCHA that no tool may get past; without a PDF
+anywhere, `url` is a repository's page where there is one. Open
+access only unless `open_access_only` is off; `year_from` and
+`reviews_only` narrow it. It works without a key (a small daily budget
+shared with your network's address); a key of your own goes into the
+project's `.env` as `OPENALEX_API_KEY` and is sent to api.openalex.org
+only. OpenAlex's notes to AI agents in its answers are not passed on.
 
 The session history tools reach back in the conversation: the model gets
 only the last turns (`VAF_HISTORY_TURNS`, see [agents](agents.md)), and
@@ -53,9 +68,13 @@ results. Both read only the agent's own session.
 
 The memory tools keep facts beyond a conversation, for the whole project:
 the user's name, preferences, lasting decisions are known in every later
-session. Shared facts every agent can read, private ones only the agent
-that stored them. `memory_list_keys` shows the keys, `memory_retrieve_fact`
-reads one or several (up to 20) in one call. `memory_delete_fact` forgets one (e.g. when the user asks
+session. A fact is private to the agent that stored it unless it is
+stored with `is_private: false`, then every agent can read it (facts about
+the user any agent may use; Trico's rules stay his). `memory_list_keys`
+shows each key with its value when that is short (up to 200 characters),
+so a rule like "answer briefly" is in front of the model from its first
+turn; `memory_retrieve_fact` reads longer ones, one or several (up to 20)
+in one call. `memory_delete_fact` forgets one (e.g. when the user asks
 to). Deleting a session keeps them. Storing one asks for your approval
 once outside content is in the conversation (see
 [below](#outside-content-and-lasting-facts)). What was said in a conversation is in
@@ -295,7 +314,14 @@ built-in skill `run_flows`):
   Flows view. Wrong or missing inputs and an unknown flow come back as an
   error the agent can fix.
 - `get_flow_run`: the state of a run: running, waiting for a review,
-  failed, or completed with its result (shortened) and documents.
+  failed, or completed with its result and documents (a long result as
+  its start, its end, where a dossier's check stands, and its sections). To
+  discuss a result the agent reads it whole: `start` pages on (6,000
+  characters at a time), `step` reads one step's result (the report lists
+  the step ids), e.g. the summaries a dossier was written from, and `find`
+  only the parts holding a text (the section under its heading, e.g. one
+  source's summary by its file name). Its text counts as outside content
+  (what the run's steps read).
 
 When a run the agent started stops (completed, failed, cancelled, waiting
 for a review), its chat session gets a **note**. The next message in that

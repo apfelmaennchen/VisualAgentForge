@@ -2,8 +2,9 @@
 Visual Agent Forge - Session History
 ====================================
 The earlier turns of a session, for the agent itself: the model gets only
-the last VAF_HISTORY_TURNS turns (and of those only the newest with its full
-tool results); older turns stay in the database and are found with the
+the last VAF_HISTORY_TURNS turns, whole while they fit in
+VAF_HISTORY_CONTEXT_SHARE of its context (beyond that older tool results
+become outlines); older turns stay in the database and are found with the
 session_history tools: by words, turn numbers or dates, each turn
 compressed to a few lines, or read in full.
 
@@ -27,13 +28,26 @@ from visual_agent_forge.backend.models.chat import SessionMessage, SessionTurn
 PROMPT_CHARS = 200  # of a compressed turn
 ANSWER_CHARS = 300
 RESULT_CHARS = 2_000  # per tool result of a turn read in full
-OLDER_RESULT_CHARS = 500  # tool results of older turns in the model's context
+OUTLINE_CHARS = 1_000  # what an older tool result keeps when the history must shrink
+OUTLINE_LINE_CHARS = 160  # of each heading or list line kept in an outline
+# Characters per token, for the estimate of the history's size: German and
+# English prose run at about 4, JSON and code lower; erring low shortens a
+# little early rather than overflowing the context
+CHARS_PER_TOKEN = 3.5
+# Ollama's num_ctx when an agent sets none (VAF cannot ask the server)
+UNSET_CONTEXT = 4096
 SNIPPET_CHARS = 80  # on each side of a search hit
 
 # Skill instructions: a cut-off procedure misleads more than none (the
 # model sees it "has" the skill and follows half of it)
 SKILL_TOOLS = ("load_skill_profile", "load_skill_resource")
 SKILL_LEFT_OUT = "[Skill instructions of an earlier turn, left out here: load the skill again when you need it.]"
+# Tools that show a current state: an older result of theirs may be out
+# of date, so its shortened form says how to get the state now
+STATE_TOOLS = ("list_flows", "get_flow_run", "list_files", "knowledge_list_structure", "imap_list_folders",
+               "memory_list_keys", "flow_building_blocks", "get_current_datetime")
+_FRAME = re.compile(r"\A(<external_data[^>]*>\n)(.*)(\n</external_data>)\Z", re.DOTALL)
+_LIST_LINE = re.compile(r"^(?:[-*•]|\d+[.)])\s")
 
 
 @dataclass
@@ -228,30 +242,126 @@ def parse_when(value: str | None, end: bool = False) -> datetime | None:
 # --- the model's context -----------------------------------------------------------------
 
 
-def shorten_older_results(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """History messages (as get_ui_session_history returns them) with the tool
-    results of all but the newest turn shortened: a spreadsheet or PDF read
-    three turns ago would otherwise fill the context again on every turn.
-    Skills loaded then are left out whole (unloaded): the agent loads the
-    one it needs now, and a long chat does not carry every skill it used."""
-    turn_ids = [m.get("turn_id") for m in messages]
-    newest = turn_ids[-1] if turn_ids else None
-    result = []
-    for message in messages:
-        if message.get("turn_id") == newest or not message.get("steps"):
-            result.append(message)
-            continue
-        steps = []
-        for step in message["steps"]:
-            text = str(step.get("result", ""))
-            if step.get("type") == "tool" and step.get("name") in SKILL_TOOLS:
-                step = {**step, "result": SKILL_LEFT_OUT}
-            elif step.get("type") == "tool" and len(text) > OLDER_RESULT_CHARS:
-                where = f"session_history_read(turn={message['turn_index']})" if message.get("turn_index") else "session_history_read"
-                step = {**step, "result": text[:OLDER_RESULT_CHARS] + f"… [shortened; {where} shows it all]"}
-            steps.append(step)
-        result.append({**message, "steps": steps})
+def fit_history(messages: list[dict[str, Any]], num_ctx: int | None, share: float) -> list[dict[str, Any]]:
+    """History messages (as get_ui_session_history returns them) as the model
+    gets them: whole while they fit in `share` of the context; beyond that
+    the tool results of older turns become outlines, oldest turn first and
+    never the newest, until they fit. Shortening only when needed: a list
+    cut short looked complete to the model (Trico named two of fourteen
+    flows), and the full result costs nothing while there is room.
+    Skills loaded in older turns are always left out (unloaded): the agent
+    loads the one it needs now, and a long chat does not carry every skill
+    it used."""
+    turn_ids = list(dict.fromkeys(m.get("turn_id") for m in messages))
+    older = set(turn_ids[:-1])
+    result = [_without_skills(m) if m.get("turn_id") in older else m for m in messages]
+    budget = (num_ctx or UNSET_CONTEXT) * share * CHARS_PER_TOKEN
+    for turn_id in turn_ids[:-1]:
+        if _size(result) <= budget:
+            break
+        result = [_outlined(m) if m.get("turn_id") == turn_id else m for m in result]
     return result
+
+
+def history_report(messages: list[dict[str, Any]], total_turns: int) -> dict[str, Any]:
+    """What fit_history did, for the turn's telemetry: shortening the
+    history happens unseen otherwise. `messages` as fit_history returned
+    them; `total_turns` the session's earlier turns."""
+    turns: dict[Any, dict[str, bool]] = {}
+    for message in messages:
+        seen = turns.setdefault(message.get("turn_index") or message.get("turn_id"), {"outlined": False, "skills": False})
+        for step in message.get("steps") or []:
+            result = str(step.get("result") or "")
+            seen["outlined"] |= "[shortened from " in result
+            seen["skills"] |= result == SKILL_LEFT_OUT
+    return {
+        "turns": len(turns),
+        "outlined": [turn for turn, seen in turns.items() if seen["outlined"]],
+        "skills_left_out": sum(1 for seen in turns.values() if seen["skills"]),
+        "not_sent": max(0, total_turns - len(turns)),
+    }
+
+
+def _size(messages: list[dict[str, Any]]) -> int:
+    total = 0
+    for message in messages:
+        total += len(str(message.get("content") or ""))
+        for step in message.get("steps") or []:
+            total += len(str(step.get("content") or "")) + len(str(step.get("result") or ""))
+    return total
+
+
+def _without_skills(message: dict[str, Any]) -> dict[str, Any]:
+    if not message.get("steps"):
+        return message
+    return {**message, "steps": [
+        {**step, "result": SKILL_LEFT_OUT} if step.get("type") == "tool" and step.get("name") in SKILL_TOOLS
+        else step for step in message["steps"]]}
+
+
+def _outlined(message: dict[str, Any]) -> dict[str, Any]:
+    if not message.get("steps"):
+        return message
+    where = f"session_history_read(turn={message['turn_index']})" if message.get("turn_index") else "session_history_read"
+    steps = []
+    for step in message["steps"]:
+        text = str(step.get("result", ""))
+        if step.get("type") == "tool" and step.get("result") != SKILL_LEFT_OUT and len(text) > OUTLINE_CHARS:
+            again = f"; for the current state call {step['name']} again" if step.get("name") in STATE_TOOLS else ""
+            step = {**step, "result": outline(text) + f"\n… [shortened from {len(text):,} characters: an outline "
+                                                      f"only, the rest is not shown here; {where} shows it all{again}]"}
+        steps.append(step)
+    return {**message, "steps": steps}
+
+
+def outline(text: str, limit: int = OUTLINE_CHARS) -> str:
+    """What a long tool result keeps: its first line, its headings and the
+    first line of each list item (a tool's head line, e.g. list_flows'
+    "Flows (14): …", survives whole), or for JSON its keys and sizes, up to
+    `limit` characters. The frame of outside content stays around it."""
+    framed = _FRAME.match(text)
+    if framed:
+        return framed.group(1) + outline(framed.group(2), limit) + framed.group(3)
+    try:
+        data = json.loads(text)
+    except ValueError:
+        data = None
+    lines = _json_outline(data) if isinstance(data, (dict, list)) else _text_outline(text)
+    kept, size = [], 0
+    for line in lines:
+        if size + len(line) > limit and kept:
+            break
+        kept.append(line)
+        size += len(line) + 1
+    return "\n".join(kept)
+
+
+def _text_outline(text: str) -> list[str]:
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        return []
+    first, *rest = lines
+    kept = [first[:OUTLINE_CHARS]]
+    for line in rest:
+        stripped = line.strip()
+        if stripped.startswith("#") or _LIST_LINE.match(stripped):
+            kept.append(line[:OUTLINE_LINE_CHARS] + ("…" if len(line) > OUTLINE_LINE_CHARS else ""))
+    return kept
+
+
+def _json_outline(data: Any) -> list[str]:
+    def brief(value: Any) -> str:
+        if isinstance(value, list):
+            inner = f" of {{{', '.join(list(value[0])[:8])}}}" if value and isinstance(value[0], dict) else ""
+            return f"[{len(value)} items{inner}]"
+        if isinstance(value, dict):
+            return "{" + ", ".join(list(value)[:8]) + (", …" if len(value) > 8 else "") + "}"
+        text = json.dumps(value, ensure_ascii=False)
+        return text if len(text) <= 80 else text[:80] + "…"
+
+    if isinstance(data, list):
+        return [f"{brief(data)}"] + [f"- {brief(item)}" for item in data[:5]]
+    return [f"{key}: {brief(value)}" for key, value in data.items()]
 
 
 def older_turns_note(total: int, shown: int) -> str | None:

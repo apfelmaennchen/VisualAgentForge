@@ -241,6 +241,9 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
                 await chat.initialize()
             elif view_name == "flows":
                 project_id = bundle.project.id
+                # A run asked for (a dashboard row) is shown as it is; the
+                # run open last gives way to a newer one that is active
+                asked_for_run = bool(target.get("execution_id"))
                 if not target.get("flow_id"):
                     remembered = recall("flows", project_id)
                     if isinstance(remembered, dict):
@@ -258,6 +261,7 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
                     unsaved=recall("flow_unsaved", project_id) or {},
                     on_unsaved=lambda texts, pid=project_id: (
                         remember("flow_unsaved", pid, texts) if texts else forget("flow_unsaved", pid)),
+                    prefer_active=not asked_for_run,
                 )
                 active_view["component"] = flow
                 flow.render()

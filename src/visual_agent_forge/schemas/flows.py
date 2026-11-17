@@ -888,7 +888,12 @@ def validate_form_values(
         if _empty(value):
             if field.required:
                 raise ValueError(f"'{label}' is required.")
-            result[field.name] = [] if field.type is FormFieldType.LIST else None
+            # An empty text is "" as an empty list is []: a step's
+            # "{{ inputs.x }}" and a condition's `inputs.x | trim` see empty
+            # text, not None (which became "None", a query OpenAlex was sent)
+            result[field.name] = ([] if field.type is FormFieldType.LIST
+                                  else "" if field.type in (FormFieldType.TEXT, FormFieldType.TEXTAREA)
+                                  else None)
             continue
         if field.type is FormFieldType.NUMBER:
             try:

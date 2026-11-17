@@ -1452,7 +1452,7 @@ def test_synthesize_documents_writes_and_checks_the_dossier(project):
     executor, agent = FlowExecutorService(), DossierAgent()
     executor.register_custom_handler(StepType.AGENT, agent)
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=start_inputs(flow, {
-        "folder": "knowledge/papers", "focus": "What do they find?"}))
+        "folder": "papers", "focus": "What do they find?", "pattern": "*.pdf"}))
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
 
@@ -1551,6 +1551,38 @@ def test_check_dossier_reads_file_names_with_other_hyphens(project):
                                    "r = 0.16", ["k/fpsyg-11-552828.pdf", "k/behavsci-13-00684-with-cover.pdf"],
                                    ["x", "y"])
     assert "Every summarized source is cited." in short and "All 1 numbers are in the summaries." in short
+
+
+def test_check_dossier_with_page_titles_and_the_sources_not_used(project):
+    """Collect sources names pages after their titles (spaces, commas): the
+    check took the ends of such names for unknown files ("5ms.ch.md",
+    "willst.md"). A source not cited is fine when the last section names it
+    with a reason; one neither cited nor named is reported."""
+    text = (project.flows_dir / "synthesize_documents.md").read_text(encoding="utf-8")
+    code = text.split("```python", 1)[1].split("```", 1)[0]
+    scope: dict = {}
+    exec(compile(code, "synthesize_documents", "exec"), scope)
+    names = ["Die Berufung finden und glücklich arbeiten - 5ms.ch.md",
+             "Traumdeutung Karriere- Erfolg, Aufstieg & Verantwortung.md",
+             "Finding your vocation- 11 tips on how to make it happen.md",
+             "7 questions to find a more aligned career path.md"]
+    dossier = ("# Dossier\n\n## Was Berufung ist\n\nBerufung ist mehr als ein Beruf "
+               "[#Die Berufung finden und glücklich arbeiten - 5ms.ch.md, Ein ausgedachter Titel.md].\n\n"
+               "## Nicht verwendete Quellen\n\n"
+               "- [Traumdeutung Karriere- Erfolg, Aufstieg & Verantwortung.md]: Traumdeutung passt nicht zur Frage.\n")
+    report = scope["check_dossier"](dossier, "x", [f"k/{n}" for n in names], ["a"] * 4)
+    check = report.split("## Check (by code, no model)")[1]
+    assert ("- Neither cited nor named with a reason: Finding your vocation- 11 tips on how to make it happen.md, "
+            "7 questions to find a more aligned career path.md") in check
+    assert ("- Not cited, named in the last section (its reason is there): "
+            "Traumdeutung Karriere- Erfolg, Aufstieg & Verantwortung.md") in check
+    # Only the name that is no source, whole; no ends of real names
+    assert "- Cited, but no source of this run: Ein ausgedachter Titel.md" in check
+    # A title with an en dash, cited in backticks: cited
+    dashed = "How to find your calling- 5 ways \u2013 The Coach Space.md"
+    other = scope["check_dossier"](f"# D\n\n## A\n\nText [`{dashed}`].\n\n## Nicht verwendete Quellen\n\nAlle zitiert.", "x", [f"k/{dashed}"], ["a"])
+    assert "Every summarized source is cited." in other and "Cited, but no source" not in other
+    assert "5ms.ch.md," not in check.split("Cited, but no source")[1]
 
 
 def test_a_helper_inside_a_function_is_no_script(project, caplog):

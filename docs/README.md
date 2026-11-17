@@ -22,6 +22,8 @@ developer's.
 | [Configuration](reference/configuration.md): app settings, project `.env`, model aliases | written |
 | [Tool reference](reference/tools.md): every tool with its parameters, approval rule and settings | generated |
 | Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
+| **Examples** | |
+| [Arbeitszeugnis](examples/arbeitszeugnis.md): the German example pack (not in the release) | written |
 | **Guides** (task recipes, e.g. "process invoices from the inbox") | planned |
 | **Developer** (architecture, flow engine, writing tools) | planned |
 | [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md), [triggers roadmap](plans/triggers_roadmap.md), [manual test plan](plans/test_plan.md), [Build a flow: what we learned](plans/builder_journey.md), [release test plan](plans/release_test_plan.md) | kept current |
@@ -33,6 +35,234 @@ developers.
 ## Recent changes
 
 Newest first. Details are in the pages above and in the git log.
+
+### 2026-11-17
+- README: a *Status: pre-release* note at the top: what is tested, what is
+  less proven, one person per VAF, where problems go.
+- Getting started: *Several people on one computer*: one VAF per person
+  (installed once for all, data, port and a systemd user service per
+  person, a reverse proxy with login in front); projects inside one VAF are
+  not secured against each other.
+- Several Ollama computers for several VAFs: a balancer in front (what to
+  check is in *Getting started* and the roadmap, D4); `VAF_EMBEDDINGS_HOST`
+  is planned so the embeddings model can stay on one server.
+- Chat: the telemetry under an answer says what of the earlier turns the
+  model got (sent, shortened to outlines and which, skills left out, not
+  sent), so the history's shortening is no longer unseen.
+- Chat: *What the model got* in the telemetry shows the answer's last model
+  call word for word (system prompt, shortened history, tool results,
+  options, tools); kept in memory for recent answers, not stored.
+- Memory: a fact is private to the agent that stores it unless stored with
+  `is_private: false` (was shared by default); `memory_list_keys` shows short
+  values with the keys, so rules (`rule_…`) are in front of the model from
+  the first turn; Trico knows what to share and how to keep rules.
+- `openalex_search`: the PDF link comes from any free copy OpenAlex knows
+  (a repository, PubMed Central, arXiv), not only from the publisher's
+  page, which often shows a CAPTCHA when it has no PDF link; without a PDF,
+  a repository's page before the publisher's.
+
+### 2026-11-16
+- Getting started: *Choosing models* starts with the models we recommend
+  per role (agents, small computers, building, decisions, embeddings),
+  from the model benchmarks.
+- Model benchmarks: rerankers for the knowledge search measured on the
+  Raumfahrt set; `gemma4:e2b` as `VAF_RERANKER_MODEL` is as good as
+  Qwen3-Reranker 0.6B and as fast (0.5 s a question), the 4B a little
+  better at four times the time. The configuration page notes that
+  `~/VisualAgentForge/.env` wins over a variable set in the shell.
+- Model benchmarks: decision models as rerankers (`--rerank-decision`):
+  `d3:4b` 54/68 on place 1 in 2.2 s, `nimble` 53/68 in 4.7 s, `d3:2b` 51/68
+  in 0.9 s, all ahead of the dedicated rerankers.
+- In decision steps (*Testsatz messen*, 201 sentences) `nimble` (the
+  default) and `nimble-v3:9b` lead, nothing smaller or faster comes close: 63 % exact and a confidence that works as a
+  threshold (`nimble-v3:9b`: 94 % right at 0.9 or more); the d3 models are
+  hardly ever sure, `clef-flash:9b` works with a threshold of 0.7,
+  `tev1:4b` grades too well.
+- Knowledge: a reranking model that gives no passage a score (a cloud
+  model: Ollama's cloud returns no log-probabilities; or one that never
+  answers yes or no) fails with the reason instead of leaving the search's
+  order unnoticed; an agent's search keeps its order and logs why.
+
+### 2026-11-15
+- Flows: an optional text input left empty is `""`, not `null` (a
+  condition `inputs.x | trim | length > 0` saw "None" and sent OpenAlex the
+  query "None"); the check reports an input whose label or description says
+  "optional" without `required: false` (the builder's extended *Collect
+  sources* refused to start without a paper query).
+- Roadmap: a third tutorial chapter, rebuilding *Synthesize documents*'
+  bottleneck (one call for all sources) into a section per theme.
+- Roadmap: a second tutorial chapter, extending *Collect sources* with
+  OpenAlex papers through *Build a flow*.
+- Model benchmarks: `qwen3.8:27b`, `gemma4:26b` and `gemma4:12b` run again
+  (the same Ollama 0.40.16; an update had not been installed): the same
+  speeds as before.
+- New tool `openalex_search`: scholarly papers from OpenAlex (titles and
+  abstracts; open access, year from, reviews only; the PDF link first),
+  with the query pattern a Workbench test found fixed in code. No key
+  needed; `OPENALEX_API_KEY` in the project's `.env` for a budget of your
+  own. Trico and `vaf_default` have it.
+- `scrape_website` reads a PDF behind a link (as the knowledge base reads
+  PDFs) instead of "No readable text found": articles' full texts, which
+  *Collect sources* had dropped as failed. Roadmap: a search strategy for
+  *Collect sources* (planned queries, a second round from the first
+  results, OpenAlex for papers, with what a Workbench test showed).
+- *Synthesize documents*: the check reads page titles with en dashes
+  (`… – The Coach Space.md`) and citations in backticks; such a source
+  cited would have been reported as missing or unknown.
+
+### 2026-11-13
+- *Collect sources*: the inputs say what a good topic is (a question with
+  what does not belong) and what good queries are; Trico reads that in
+  `list_flows`. The rater sorts out what the topic excludes, pages using
+  the word in another sense (church, court, professorship) and dictionary
+  entries. A run with the topic "Berufung" alone had kept church pages.
+- Trico's file names no single flow any more ("a result often ends with
+  its conclusion or a check"); roadmap idea: a bench for Trico with fixed
+  questions on a stored run, scored by code.
+- A long flow result in the note and in `get_flow_run` (also read as a
+  step, `step='report'`) shows its start, its end and its sections, not
+  only its first characters: a
+  dossier's check and its sources not used stand at the end, and Trico
+  had counted sources from the start alone.
+- `get_flow_run` with `find`: only the parts of a result holding a text
+  (the section under its heading), e.g. one source's summary by its file
+  name; checking four left-out sources had cost Trico all six tool rounds
+  of paging. `run_flows`: judgements on sources come with a quote.
+- Chat: the note about a finished flow says how to read a long result on
+  (`get_flow_run` with `start` and `step`), Trico's file says to read a
+  result whole before judging it, and *Documents* lists only files the run
+  made (a dossier's sources were listed). Trico had explained a dossier
+  from its first 1,500 characters, wrongly.
+- *Synthesize documents*: the dossier ends with the sources it did not
+  use, each with why, and the check reads page titles whole (it had
+  reported ends of names such as `5ms.ch.md` as unknown files) and names
+  sources neither cited nor given a reason. Existing projects:
+  `vaf examples update`.
+- Roadmap: flows from the chat as one package: the news at once, a chip
+  that opens the run, a chip that shows the result beside the chat.
+- `get_flow_run` reads a whole result (`start`) and any step's result
+  (`step`), so Trico can discuss what a flow found, e.g. whether a source
+  was rightly left out of a dossier; before, he saw 1,500 characters. Its
+  text counts as outside content.
+- Trico knows that agents, tasks and skills are written in their views
+  (*Edit*, the *Builder*) and that a skill is instructions, not a tool; he
+  had offered a flow when asked for a skill.
+- Flows: coming back to the view opens a newer run of the flow open last
+  if it runs or waits for a review, not the older run you had open (a run
+  Trico started was hard to find). `start_flow` and `run_flows` name the
+  way: *Flows* in the left menu, the *Flow* and *Run* selectors, progress
+  in the middle.
+- *Synthesize documents* takes the folder as *Collect sources* names it
+  (`berufung`; `knowledge/berufung` works too) and all files by default
+  (was `*.pdf`; *Collect sources* saves pages as `.md`). Trico had passed
+  the folder without the prefix the flow then expected. Existing projects:
+  `vaf examples update`.
+- Chat: an agent that starts a flow no longer promises to report back (it
+  cannot write on its own); it says it learns the outcome with your next
+  message. On the roadmap: the news shown in the chat at once, and a chip
+  under the start that opens the run.
+- Knowledge: a link to a file outside `knowledge/` is no longer indexed
+  (*link outside* in the list; one indexed earlier leaves the index on the
+  next update). Its text reached the agents through the search, past the
+  rule every tool follows.
+- Roadmap ideas: the builder looks things up (`knowledge_search` first;
+  web search only with the trial asking first), and D9 can start with cli
+  scripts; own git tools only if they work without an installed git
+  (`pygit2` or `dulwich`, to decide with a spike).
+- Example packs: the *Code-Review* pack's description says what its flow
+  is: *Research with review*, an example of a review step and a condition,
+  not a code review (that is roadmap D9).
+- Roadmap: D9 Git, flows around code: read-only git tools and a flow
+  *Review a branch* first, changes in a worktree of VAF's own later.
+
+### 2026-11-11
+- Model benchmarks: two cloud models as builder reference: `beam:cloud`
+  built all three requests right in about five minutes, `glm-5.3:cloud`
+  the most careful *Collect sources*.
+- Model benchmarks: `glm-5.3-flash:cloud` built all three requests right
+  in under seven minutes, in places more thoroughly than beam, at a fraction
+  of glm-5.3's price.
+- Model benchmarks: `glm-5.3:cloud` built *minutes* right too, its draft
+  filling 99% of the builder's context; costs from Ollama's usage page.
+- Model benchmarks: `qwen3.8:27b` with `think: xhigh` builds *reminders*
+  with more care in the details, in twice the time.
+- Model benchmarks: the recommendation at the top names the cloud builders
+  (`glm-5.3-flash:cloud`, `beam:cloud`), what goes to the cloud, and what
+  did not make local building better (more thinking, bigger models, more
+  memory at the same bandwidth).
+- Roadmap: two ideas from Row-Bot under tool hardening: approval levels with
+  a list no agent file can waive, secrets in the system keyring.
+- Flows: a run goes on only with the flow it started with. Changed while
+  it waits at a review, after a pause or a failure, *Submit* and *Resume*
+  say so instead of going on (a step added before the review would
+  otherwise run after the approval); *Restart from a step* takes the new
+  version.
+- Knowledge: `vaf_knowledge_analyzer` (project template) has `list_files`
+  and lists the files of a knowledge folder; `knowledge_list_structure`
+  names only folders, so "which articles are in sources?" had no answer.
+  Existing projects: `vaf examples update`.
+- Chat: earlier turns stay whole while they fill at most half of the
+  agent's context (`VAF_HISTORY_CONTEXT_SHARE`); beyond that older tool
+  results become outlines (first line, headings, list lines, JSON keys)
+  instead of their first 500 characters, and listing tools (`list_flows`,
+  `list_files`, `knowledge_list_structure`) start with a head line an
+  outline keeps. Trico had read a cut flow list as complete.
+- Chat: a flow Trico (or any agent) starts says where to follow it, in
+  *Flows* in the sidebar; models had pointed the user to the panel beside
+  the chat, where flows never show. A button *Open run* is on the roadmap.
+- Roadmap: *Collect sources* with less noise (Trico writes specific
+  queries, the rater sorts out pages that only share the word).
+- Model benchmarks: `muse-glimmer` built *sources* and *reminders* right,
+  *minutes* broken (a loop's result read as keyed by the step's id), in
+  12 to 15 minutes each; `lfm2.5:24b` built none of the three (it does not
+  write the flow format).
+- `flow_authoring` and the flows page say what a loop's result holds: per
+  item the last step's value itself, not keyed by the step's id
+  (`gemma4:31b` read each search as `{'web_search': …}` and found no hits).
+- Model benchmarks: ten models built *Collect sources*; four flows right
+  or working as asked (`qwen3.8:27b`, `ripple-preview`, `qwen3.6:35b`,
+  `gpt-oss:20b`), `gemma4:26b` with smaller limits than asked, five broken
+  or none.
+
+### 2026-11-10
+- Flow check: a task input declared in `input_variables` that its prompt
+  never uses is an error ("the model never sees it"); a builder's task
+  said "You receive a source text" without `{{ text }}`.
+- Flow check: `{{ loop.item }}` (as other flow tools write the current
+  item) is an error that names the loop's `item_var`, before any trial; a
+  run's error says it too. `flint` kept writing `loop.item.url` through
+  three corrections of *Build a flow*.
+- The template's agents no longer set `draft_num_predict: 4`: each model
+  uses its own value (gemma4 3, nemotron-3.5-lightning 2; for gemma4:12b
+  3 and 4 measured equally fast, nemotron faster with 2). Existing
+  projects keep their agent files; `vaf examples update` or removing the
+  line brings the change.
+- `load_skill_profile` answers a preloaded skill with one line ("already
+  in your system prompt") instead of its instructions again: as builder,
+  `nemotron-3.5-lightning` loaded the four preloaded skills 25 times in
+  one build until the context ran out (no flow in three requests).
+- Model benchmarks: `qwen3-coder` as builder: 2.5–12 minutes a request,
+  no flow that does its job (without thinking, speed does not make a
+  builder).
+- The German example pack *Arbeitszeugnis* has a page of its own,
+  [examples/arbeitszeugnis.md](examples/arbeitszeugnis.md) (moved from
+  the skills page); the concept pages use neutral examples and link it.
+  It will not be in the release; example packs are to become installable
+  from outside VAF ([roadmap](plans/roadmap.md)).
+- Knowledge: a file or page added while an index update runs is indexed
+  right after it (a run reads its file list when it starts; before, a
+  flow's sources after the first waited for *Update index*).
+- *Collect sources* reads the pages four at a time (`concurrency: 4` on
+  `fetch`: only the network is waited for).
+- Model benchmarks: `glm-4.7-flash` (no prompt cache in the bench, but in
+  the chat; cause open), `nemotron-3.5-lightning` (as fast as `gemma4:26b`, right), `flint` (as fast as `gemma4:26b` warm, right), and `ripple-preview` (65B, fits in 64 GB, 5 tok/s).
+- Model benchmarks: `OLLAMA_NUM_PARALLEL` with long prompts (*Collect
+  sources*: 1.15 with two slots, nothing more with three), `gemma4:e4b`
+  against `gemma4:12b` as source rater, and the memory a slot costs for
+  gemma4 (0.6–0.8 GB at 32k, measured).
+- Flow run notes for the chat that started a run are written under a
+  thread lock: an asyncio lock bound to one event loop lost a note now
+  and then (seen on Windows CI).
 
 ### 2026-11-08
 - Agent inspector: a *System prompt* chip shows the system prompt as a run sends it (in the chat
@@ -699,7 +929,7 @@ Newest first. Details are in the pages above and in the git log.
 - New template flow **Arbeitszeugnis – Testsatz messen**: grades
   sentences with a known grade (CSV `bereich;note;satz`) with the decision
   model and, optionally, the agent, and counts hits per method and area;
-  see [skills](concepts/skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis).
+  see [the example](examples/arbeitszeugnis.md).
   New task `zeugnis_satz_bewerten`.
 - Arbeitszeugnis skills, with the grade ladders of Püttjer & Schnierda:
   partial grades go by "one intensifier less = one grade lower" against
@@ -791,7 +1021,7 @@ Newest first. Details are in the pages above and in the git log.
   sentences at a target grade on request. Optional *Zweitmeinung*: a
   decision step (nimble) grades the key sentences with probabilities, and
   the report marks where it and the agent disagree. See
-  [skills](concepts/skills.md#small-skills-and-a-flow-for-a-local-model-arbeitszeugnis).
+  [the example](examples/arbeitszeugnis.md).
 
 ### 2026-10-09
 - The assistant writes flows: `vaf_builder` has the new built-in skill

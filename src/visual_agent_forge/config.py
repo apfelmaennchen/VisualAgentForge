@@ -119,6 +119,11 @@ class Settings(BaseSettings):
     )
     # Earlier turns of a session the model gets (older ones: session_history tools)
     HISTORY_TURNS: int = 5
+    HISTORY_CONTEXT_SHARE: float = Field(
+        default=0.5, gt=0, le=0.9,
+        description="Share of an agent's num_ctx the earlier turns may fill before their tool results are "
+        "shortened to outlines, oldest turn first; the rest is for the system prompt, the tools and the new turn",
+    )
     DEFAULT_EMBEDDINGS_MODEL: str = "qwen3-embedding:4b"
     RERANK_MODEL_SETTING: str = Field(
         default="",

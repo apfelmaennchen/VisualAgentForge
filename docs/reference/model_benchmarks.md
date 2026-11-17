@@ -16,16 +16,32 @@ What the runs below measured, as a choice (November 2026):
 
 | Role | Take | Why |
 |---|---|---|
-| **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` (about 17 GB, 32 GB of memory or more) | the only model whose flows were right every time (6 of 6 builds, both requests, with and without an example to copy), 5 to 12 minutes a draft |
-| Building flows without that memory | another computer or the cloud: point VAF at an Ollama with `qwen3.8:27b` (`OLLAMA_HOST`), or give `vaf_builder` a cloud model (a project copy of the agent, `ALLOW_CLOUD_MODELS=true`; the request and the project's file names go to the cloud): `gemma4:31b-cloud` built both flows usable in seconds, read its review step (which cloud models an account may use, and at what price, Ollama decides; `qwen3.8:27b` is not offered there) | no smaller model built right flows: `gpt-oss:20b` one in four, the rest pass the check and do not do the job |
+| **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` with the default thinking (about 17 GB, 32 GB of memory or more) | the local model whose flows were right every time, 5 to 12 minutes a draft; nothing leaves the computer |
+| Building flows in the cloud, when the request may leave the computer | `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_builder` with that model, `ALLOW_CLOUD_MODELS=true`) | both built all three requests right in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
+| Reranking the knowledge search | with a System One model pulled anyway: `VAF_KNOWLEDGE_RERANK=decision` with `d3:2b` (51/68 on place 1, 0.9 s) or `d3:4b` (54/68, 2.2 s); else `VAF_RERANKER_MODEL=gemma4:e2b` | a decision model judges all ten candidates in one call and put more on place 1 than any dedicated reranker; without one, e2b is as good as Qwen3-Reranker 0.6B and as fast ([Reranking](#reranking-the-knowledge-search-2026-11-16)) |
 
 The first start offers these as sizes (*Small*, *Standard*, *Large*),
 which only fill in `VAF_DEFAULT_MODEL` and `VAF_BUILDER_MODEL`. A flow built on a big computer runs on a small one: the builder is
 needed once, the flow every day. Read a built flow before you trust it
 (the check and the trial catch the form, not every mistake of meaning):
 [As flow builders](#as-flow-builders-vaf-bench-build-2026-11-02).
+
+What did not make local building better (2026-11-10/11): more thinking
+(`qwen3.8:27b` with `think: xhigh`: care in details, twice the time, the
+same structure), a bigger dense model (`ripple-preview`, 65B: right, the
+same way, four times as long), smaller or MoE models (more flows that pass
+the check and do not do the job). On a computer like the one below
+(Ryzen AI Max 385, 64 GB unified memory, about 256 GB/s), the speed of
+answers is set by the memory bandwidth: every token reads all active
+weights once (`ripple-preview`, 39 GB: 5.4 tokens a second;
+`qwen3.8:27b`, 17 GB: 23–24 in the table below); more memory at the same bandwidth only
+fits bigger models, it does not make them faster. Graphics cards are
+several times faster, but 24–32 GB rarely fit a builder and a working
+model side by side. Long inputs are bound by prefill (250–330 tokens a
+second here): short, stable system prompts (the prompt cache), documents
+in parts and `think: false` for simple tasks help most.
 
 ## Ryzen AI Max 385, 64 GB, Vulkan (2026-11-02)
 
@@ -65,6 +81,22 @@ stand-in's numbers).
 | `qwen2.5-coder:32b` | 40.4 / 8.0 s | 10.5 tok/s | – | ✘ none | – | 28.8 GB |
 | `phi4-mini:3.8b` | 7.3 / 1.1 s | 57–60 tok/s | – | ✘ none | – | 7.5 GB |
 | `llama3.3:70b` | did not start: not enough GPU memory with num_ctx 32,768 | | | | | ~43 GB weights |
+| `glm-4.7-flash` (2026-11-10, Ollama 0.40.16) | 93.0 / 119.3 s | 21–27 tok/s | 320–324 tok/s, no cache | ✔ | ✔ | 20.8 GB |
+| `glm-4.7-flash`, `think=false`, `temperature=0.6` | 76.3 / 102.1 s | 21–27 tok/s | 332–336 tok/s, no cache | ✔ | ✔ | 20.8 GB |
+| `ripple-preview` (65B dense, 2026-11-10) | 481.0 / 311.3 s | 5.4 tok/s | 253–255 tok/s | ✔ (+calculator) | ✔ | 39.3 GB |
+| `nemotron-3.5-lightning` (hybrid Mamba-Transformer MoE, 32.9B, 2026-11-10) | 49.2 / 36.9 s | 57–59 tok/s | 1,000–1,500 tok/s cold, later calls from the cache | ✔ | ✔ | 25.9 GB |
+| `gemma4:26b` again (2026-11-10, same session) | 36.3 / 33.6 s | 57–58 tok/s | 1,100–2,000 tok/s | ✔ | ✔ | ~19 GB |
+| `flint` (39.8B, NVFP4, 2026-11-10) | 53.9 / 33.4 s | 50–51 tok/s | 1,650–2,540 tok/s | ✔ (+get_current_datetime) | ✔ | 22.4 GB |
+| `qwen3.8:27b` again (2026-11-15, Ollama 0.40.16: an update meant for Vulkan had not been installed; `vaf_default` with one tool more, `openalex_search`) | 121.5 / 60.1 s | 21–24 tok/s | 328 / 676 tok/s | ✔ | ✔ | 18.4 GB |
+| `gemma4:26b`, the same | 37.6 / 28.9 s | 58 tok/s | 1,530–2,120 tok/s | ✔ | ✔ | (1.3 GB shown) |
+| `gemma4:12b`, the same | 47.6 / 49.2 s | 41 tok/s | 1,040–1,550 tok/s | ✔ | ✔ | (2.2 GB shown) |
+
+Run again on 2026-11-15 (the same Ollama; an update had failed): the
+speeds are those of before within the spread of single runs;
+`qwen3.8:27b`'s second prompt was faster (60 s against 81 s) by its cache,
+not by reading. Ollama's `ps` showed only 1.3 and 2.2 GB for the gemma4
+models (19 and 8 GB before), though they ran as fast and wholly on the
+GPU: what it reports varies, not what they use.
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
@@ -163,6 +195,59 @@ read again, so it is a comparison, not a pace.
   tools looked up all four cities; `qwen3.5:9b`, `mistral-nemo` and
   `llama3.2:3b` then named the wrong city as the warmest. The 3B model is
   by far the fastest (9–15 s) and fine for a lookup, not for a comparison.
+- **`glm-4.7-flash`: no prompt cache in the bench, but in the chat**
+  (2026-11-10): in `vaf bench` a call whose prompt had grown by one tool
+  result (+4,400 tokens) read the whole prompt again (30 s), with thinking
+  and with `think=false` alike. In the chat, with the weather skill and
+  `generic_api_request` (one or two calls a round), the cache worked
+  (21,800 tokens in 10.6 s): 32–47 s for a weather question, about twice
+  as long as `gemma4:26b` (22 s), whose answer had the weekday wrong while
+  GLM's summary contradicted its own table. The clearest difference is the
+  size of the tool results (the bench's hourly stand-in adds 4,000–5,700
+  tokens a round, the chat a few hundred); the cause is open. Its chat
+  template is built into Ollama (`renderer glm-4.7`); Ollama's debug log
+  (`OLLAMA_DEBUG=1`) shows per request how much came from the cache. For a
+  mixture of experts it is slow here (21–35 tok/s writing, about 330
+  reading without the cache, against 53–64 and 1,300–2,000 for
+  `gemma4:26b` and `qwen3.6:35b`).
+- **`nemotron-3.5-lightning` keeps up with `gemma4:26b`** (2026-11-10):
+  a hybrid of Mamba and attention layers with experts (`nemotron_h_moe`,
+  32.9B, 25.9 GB), right in both prompts, writing as fast as gemma4:26b
+  (57–59 tok/s), within 15 s of it overall because it thinks longer
+  (1,300–1,800 tokens an answer against 770–1,080). Its later calls in a
+  turn came from the cache (+2,900 tokens in 3.5 s). The small
+  `nemotron-3-nano:4b` missed its first tool call; this one did not. A
+  family of its own next to gemma and qwen, worth a run in a flow and as
+  builder (`vaf bench-build`). In the chat ("the weather tomorrow in
+  Munich and Hamburg", weather skill and `generic_api_request`) it was the
+  only one of three without a mistake (the weekday, the values, the
+  summary), in about 45 s warm against 22 s for `gemma4:26b` (weekday
+  wrong) and 47 s for `glm-4.7-flash` (a summary against its own table):
+  it writes as fast as gemma but nearly twice as many tokens. With
+  `think=medium`, `draft_num_predict=2` and `temperature=0.6` (53.4 / 39.7
+  s) it wrote faster (68–69 tok/s: its draft head is made for 2, the
+  model's own default, not the 4 of `vaf_default`) but no shorter (2,100
+  and 1,700 tokens): `medium` does not cut the thinking here. For this
+  model an agent of its own with `draft_num_predict: 2`.
+- **`draft_num_predict`: the model's own value** (2026-11-10). gemma4:12b
+  and gemma4:26b bring 3 (`ollama show`), nemotron-3.5-lightning 2. For
+  gemma4:12b 3 and 4 wrote equally fast (40–40 against 40–44 tok/s, 45/48
+  against 40/52 s, the same answers), nemotron wrote faster with its 2 than
+  with 4. The agents VAF ships no longer set it (the measurements above
+  ran with 4); an agent sets it only for a model without a value of its
+  own or after measuring.
+- **`flint` is as fast as `gemma4:26b` warm** (2026-11-10): 39.8B in
+  NVIDIA's 4-bit format NVFP4, which ran 100 % on the GPU here (Vulkan,
+  AMD), 22.4 GB; right in both prompts, 33.4 s warm against gemma's 33.6 s,
+  writing 50–51 tok/s and reading fastest of the three (up to 2,540 tok/s);
+  the cache works within a turn. It thinks more than gemma (1,200–1,600
+  tokens an answer), so its cold start took 53.9 s. A third fast family
+  next to gemma4 and nemotron; as builder not measured yet.
+- **`ripple-preview` (65B dense, made for agentic coding) fits, but
+  crawls:** 39.3 GB at Q4_K_M ran 100 % on the GPU with a 32k context,
+  right in both prompts, but writes 5.4 tokens/s and thinks long (1,100–
+  1,900 tokens an answer): 5 to 8 minutes where `gemma4:31b` needs about 2
+  for the same right answers.
 - **The memory a model needs is its weights plus the context's cache.**
   `llama3.3:70b` (about 43 GB at Q4_K_M) did not start with a 32k context
   on 64 GB of shared memory: "radv/amdgpu: Not enough memory". The bench
@@ -220,6 +305,119 @@ read by hand afterwards: does the flow do what the request asks?
 - In this run the project still had the example *Collect sources* (flow,
   `source_rater`, `rate_source`): every model reused the agent and task,
   and could see the flow. The bench now removes them for this request.
+- **`nemotron-3.5-lightning` builds nothing** (2026-11-10, its own
+  defaults: thinking on, temperature 1): no flow in three requests
+  (*sources* 33 minutes, *minutes* 27, *reminders* aborted after 8 by
+  Ollama's token repeat limit). Instead of writing the files it loaded the
+  builder's skills again and again (25 `load_skill_profile` calls in one
+  build, although `vaf_builder` has them in its system prompt already),
+  until the tool limit or the context ran out (up to 119 % of 64k, 18,000
+  to 58,000 tokens written a round), and sent the check a sentence ("I
+  need to write the files now …") instead of a flow. Good in the chat,
+  no builder.
+- **`qwen3-coder` is fast and builds nothing usable** (2026-11-10, a
+  mixture of experts without thinking, 30.5B, 24.4 GB with two slots):
+  2.5, 9.4 and 11.9 minutes for the three requests, no flow that does its
+  job. *sources* passed the check (`1 → 0`), but its script took
+  `scrape_website`'s result for a dict with `text` and `url` (in a flow
+  it is the text): no page gets through, and the URLs are lost anyway; the
+  trial warned that the rating loop had nothing to go over, which as a
+  warning started no further correction. *reminders*: three rounds of
+  announcements and a summary ("I've created a complete flow …") without
+  a code block. *minutes* (`3 → 5 → 1`): split a transcript that fits,
+  a review step without a form whose answer the next loop goes over as
+  if it were the task list (the trial caught it), the mail agent
+  `email_manager` for the drafts. Without thinking, speed does not make
+  a builder.
+- **Ten builders, one request** (2026-11-11, *sources*, with the checks
+  for `loop.item` and for task inputs a prompt does not use; read by hand
+  afterwards):
+
+  | Model | Minutes | Errors per check | The flow |
+  |---|---|---|---|
+  | **`qwen3.8:27b`** | 12.1 | 4 → 0 | right: pages paired with their hits by position, the URL from the hit, a table and the useful URLs from one script |
+  | `ripple-preview` | 46.1 | 0 | right, the same way, with a list of the dropped pages and why |
+  | `qwen3.6:35b` | 5.8 | 2 → 0 | works: the rater gets the URL and gives it back, the table and `keep` take it from the answer |
+  | `gpt-oss:20b` | 3.8 | 1 → 0 | works: a script inside the loop keeps URL and text together; the review shows the raw ratings, no table |
+  | `gemma4:26b` | 7.3 | 1 → 1 → 0 | works, but 4 hits a query and 4,000 characters a page instead of the asked 8 and 8,000 ("to align with the tool specifications") |
+  | `gemma4:31b` | 13.6 | 1 → 0 | broken: its script reads each search as `{'web_search': …}`, a loop's result is the step's result itself: no hits, nothing read |
+  | `flint` | 11.5 | 0 | broken: the script that should join hits and texts ignores the hits, the URLs are lost |
+  | `ornith-1.5:35b` | 12.8 | 5 → 0 | broken: the useful list and `keep` take the URL from ratings that have none |
+  | `glm-4.7-flash` | 18.2 | 4 → 1 → 2 | no flow: its rating task never uses `topic` (the new check), the last round made it worse |
+  | `nemotron-3.5-lightning` | 8.6 | 5 → – | no flow: Ollama aborted on its token repeat limit |
+  | `beam:cloud` (an Ollama cloud model, as reference; run the same evening, about 0.01 USD) | 1.1 | 0 | right at the first draft, the same way as qwen3.8; its scripts also accept results keyed by step id, guarding against the mistake gemma4:31b made |
+  | `glm-5.3:cloud` (cloud reference, about 0.26 USD) | 3.5 | 0 | right at the first draft and the most careful: the only one with `on_error: collect` on the rating loop too (a failed rating shows as such, like the template's), the URL taken from the search on purpose ("the model does not echo URLs"), a table of all sources with their count |
+
+  `beam:cloud` then built all three requests (2026-11-11, 20:33): *sources*
+  0.8 minutes right, *reminders* 1.4 (`1 → 0`) right (grouped per customer
+  in a script, the review shows the list with *Erstellen*/*Abbrechen*, one
+  German draft per customer), *minutes* 2.9 (`5 → 0`) right (sections as
+  asked, the review list written by a script and read back by a script
+  after your corrections, *offen* without a mail, an overview at the end;
+  thinking only for extracting and merging). Three of three in about five
+  minutes for a few cents: as right as `qwen3.8:27b`, ten times as fast.
+
+  `glm-5.3-flash:cloud` built all three right too (2026-11-11, 20:40;
+  1.6, 2.5 and 2.7 minutes, at most one correction), in places more
+  thoroughly: *sources* with `on_error: collect` on the rating like the
+  big GLM-5.3; *reminders* comparing dates as dates (`fromisoformat`, rows
+  with an unreadable date counted), totals and days overdue per customer,
+  a field to skip customers in the review, the existing `letter_writer`;
+  *minutes* merging duplicate tasks in a script (same person, similar
+  wording) instead of a model, two text fields in the review (with a
+  person, open) read back by a script. It thinks more than beam (18,000
+  to 36,000 tokens a draft). `glm-5.3:cloud` built *minutes* right as
+  well (3.7 minutes, no correction), merging only tasks of the same
+  wording (and saying so in its answer); its draft round thought 50,638
+  tokens and filled 99% of the builder's 65,536-token context, a little
+  more and the draft would have been cut. Cost by Ollama's usage page
+  (prices of 2026-11-11): beam under a cent per request, about 2 cents for
+  all three builds; glm-5.3-flash about 6 cents for all three; glm-5.3
+  26 cents for *sources* and 23 for *minutes*. Beam and glm-5.3 read
+  most of a correction round from the prompt cache (58–98%),
+  glm-5.3-flash 24–32%.
+
+  `qwen3.8:27b` with `think: xhigh` (2026-11-11, 21:11, *reminders*
+  only): right at the first draft, 9.9 minutes and 10,208 tokens out
+  against 5.8 minutes and 5,679 tokens with the default (2026-11-03).
+  The same structure; more care in the details: `concurrency: 2` and
+  `on_error: collect` on the drafts, a language input, more spellings of
+  "not paid", amounts with € and a decimal comma, the invoice list
+  prepared by the script. Both compare due dates as text (right for ISO
+  dates only), neither offers to skip a customer. Twice the time for
+  details a correction by hand also gives; one run each.
+
+  `muse-glimmer` (local, 2026-11-11, 22:19): *sources* right (14.9
+  minutes, no correction; pages paired with their hits, the URL from the
+  hit; for once two of five pages loaded, so the trial reached the
+  rating), *reminders* right (14.6 minutes, `1 → 0`: `output` named a
+  step inside the condition; dates compared as text, a letter task with
+  only a body), *minutes* **broken** (11.9 minutes, `0` errors, two
+  warnings): its scripts read each loop result as `{'extract': …}` and
+  `{'draft_mail': …}`, keyed by the step's id, so no task and no draft
+  arrive; the trial warned that the mail loop had nothing to go over,
+  and the warning started no correction. Besides: `split_text` by
+  paragraph (one agent call per paragraph of a long transcript), only
+  identical tasks merged, the review as raw JSON in a text field.
+
+  `lfm2.5:24b` (local, 2026-11-11, 23:00): **no flow** for any of the
+  three, after two corrections each: *sources* 8.8 minutes (`2 → 1 → 6`),
+  *reminders* 9.4 (`4 → 3 → 2`), *minutes* 13.4 (`19 → 14 → 11`). It
+  does not write VAF's flow format: inputs as `topic: string`, loop steps
+  without `type`, scripts as quoted one-line strings in the frontmatter
+  instead of a ```` ```python ```` block, a missing closing `---`; the
+  corrections fixed one thing and broke another. Fast for its size
+  (about 70 tokens a second out, 9,000 to 21,000 tokens a round), but
+  not a builder.
+
+  Four of ten right or working as asked, two more working with a
+  deviation. In five trials all five pages failed to load ("failed and
+  kept as error entries … × 5"; the flows pass the URL right, so the pages
+  themselves refused), and the rating half of those flows was never
+  tried: flint's lost URLs would have shown there. `qwen3.8:27b` stays the
+  builder; `qwen3.6:35b` and `gpt-oss:20b` built working flows this time,
+  where both failed on 2026-11-02.
+
 - **Again without the example** (2026-11-03, Ollama 0.40.13):
   `qwen3.8:27b` built *sources* twice more, with `think: "low"` (9.7 min,
   12,003 tokens out) and with its default `medium` (5.0 min, 4,367 tokens
@@ -677,8 +875,39 @@ models with two slots (`n_slots = 2` in its log), and a flow loop with
 `gemma4:e4b` under 7 s. It pays where a flow makes many short,
 independent calls of one model (a sentence, a mail, a source, a
 recipient each); a single long step gains nothing. Each slot gets its
-own context (`n_ctx_slot = 32768`), so a loaded model needs more memory;
-`ollama ps` shows whether it still runs 100 % on the GPU.
+own context (`n_ctx_slot = 32768`), but for gemma4 that costs little
+memory (below); `ollama ps` shows whether a model still runs 100 % on the
+GPU.
+
+**Long prompts gain little** (2026-11-10, *Collect sources*, the same 76
+scraped pages rated three times with `gemma4:12b`, `num_ctx` 32768, and
+once with `gemma4:e4b`):
+
+| Rating loop | Time | Per call | Ratings |
+|---|---|---|---|
+| `gemma4:12b`, one at a time | 7 min 48 s | writes 33 tok/s, reads 700–1,560 tok/s | 34 useful |
+| `gemma4:12b`, `OLLAMA_NUM_PARALLEL=2` | 6 min 45 s | writes 10–14, reads 200–550 | the same 76 |
+| `gemma4:12b`, `OLLAMA_NUM_PARALLEL=3` | 7 min 00 s | writes 6–12, reads 230–570 | the same 76 |
+| `gemma4:e4b`, one at a time | 3 min 17 s | writes 105 tok/s | 41 useful: 69 of 76 as 12b |
+
+A page is about 2,000 tokens to read and 70 to write. Reading is the
+GPU's work, and two or three slots share it: while one slot reads, the
+other writes at a third of its speed. Short prompts (the mails above)
+gain a factor of 1.8, pages of 2,000 tokens 1.15 with two slots and
+nothing more with three. `gemma4:12b` gave exactly the same ratings in all
+three runs. `gemma4:e4b` was 2.4 times as fast, but all seven pages it
+judged differently it took as useful where 12b did not (the legal
+"Berufung" of a business lexicon, three pages on work-life balance), and
+12 of its 76 reasons were in English although the topic was German. For a
+rating that someone reviews anyway e4b will do; 12b needs nothing taken
+out.
+
+**Memory per slot** (VRAM while the flow ran, `num_ctx` 32768, measured by
+the user): `gemma4:12b` 10,611 MB with two slots, 11,395 MB with three
+(GTT 1,616 and 1,625 MB); `gemma4:26b` 19,709 and 20,301 MB. A slot more
+costs 0.6–0.8 GB, not another full 32k cache: most of gemma4's layers use
+a sliding window, whose cache does not grow with `num_ctx`. Other model
+families may need much more per slot; measure with `ollama ps`.
 
 **Embeddings models get one slot anyway**: Ollama loaded the embeddings
 model with `n_seq_max = 1`, `n_slots = 1` while `OLLAMA_NUM_PARALLEL=2`
@@ -687,12 +916,112 @@ was set, and its log shows the texts of one request one after another
 only queue them. What runs side by side is indexing next to a chat or a
 flow: another model, its own slot (`OLLAMA_MAX_LOADED_MODELS=3`).
 
+### Reranking the knowledge search (2026-11-16)
+
+`vaf knowledge eval --reranker` on the *Raumfahrt* set (`tests/data/`: 7
+articles, 68 questions, German, English and across both),
+`qwen3-embedding:4b`, chunks of 260 tokens, 10 candidates a question,
+`VAF_RERANKER_MODEL` set to each model in turn (measured by the user):
+
+| Reranker | Place 1 | Top 5 | MRR | Seconds a question |
+|---|---|---|---|---|
+| none (the hybrid search) | 38 | 58 | 0.69 | – |
+| `B-A-M-N/Qwen3-Reranker-4B` | **49** | **65** | **0.83** | 2.4 |
+| `gemma4:e2b` (four runs) | 46–47 | 64 | 0.78–0.79 | 1.5 cold, 0.5 warm |
+| `B-A-M-N/qwen3-reranker-0.6b-fp16` | 45 | 65 | 0.79 | 0.6 |
+| `phi4-mini:3.8b` | 44 | 65 | 0.78 | 2.1 |
+| `lfm3:1.7b` | 41 | 61 | 0.73 | 1.0 |
+| `llama3.2:3b` | 38 | 63 | 0.71 | 1.4 |
+| `saihantaki/bge-reranker-v2-gemma:q4_k_m` | 37 | 56 | 0.67 | 1.0 |
+| `gemma4:31b-cloud` | (38 of 67) | (57) | (0.69) | 1.5 |
+
+- **`gemma4:e2b` is the one to take on most computers**: as good as the
+  small Qwen3-Reranker, as fast once loaded, and a model many have pulled
+  anyway (the default model's small sibling); no reranker from a community
+  account on ollama.com. A chat model answers the yes-or-no question
+  through its own template (thinking off), and its "yes" separates the
+  candidates well enough.
+- **Qwen3-Reranker 4B** put the most on place 1, at four times the time;
+  with an agent searching several times per answer that is seconds each
+  time.
+- **`llama3.2:3b`** moved hardly anything to place 1; `phi4-mini:3.8b`
+  helped, but slower than e2b.
+- **The bge-reranker result says nothing about the model**: its name holds
+  "reranker", so VAF sent it Qwen3-Reranker's prompt format, which it was
+  not trained on; it made the order worse than the search alone.
+- **A cloud model does not rerank**: `gemma4:31b-cloud` left almost every
+  question at the search's place. Ollama's cloud returns no token
+  log-probabilities, so no candidate gets a score and the order stays as
+  it was, without a message (one question failed with a 503 on top);
+  since 2026-11-16 the reranking fails with that reason instead.
+  Take a local model for `VAF_RERANKER_MODEL`.
+- **`lfm3:1.7b`** helped a little (41 on place 1), less than e2b at twice
+  its time.
+**With a System One model** (`vaf knowledge eval --rerank-decision`, the
+same set and index, `VAF_DECISION_MODEL` set to each model in turn; the
+model answers "does this passage answer the question?" for all ten
+candidates in one call):
+
+| Decision model | Place 1 | Top 5 | MRR | Seconds a question |
+|---|---|---|---|---|
+| `d3:4b` | **54** | **66** | **0.88** | 2.2 |
+| `tev1:4b` | **54** | 65 | 0.86 | 2.0 |
+| `nimble` | 53 | 65 | 0.86 | 4.7 |
+| `d3:2b` | 51 | 65 | 0.85 | 0.9 |
+| `tev1:0.8b` | 42 | 63 | 0.75 | 0.5 |
+
+- **Every decision model but the smallest beat every dedicated
+  reranker** above (Qwen3-Reranker 4B: 49). The earlier finding with
+  `nimble` (2026-10-03: slower than *Rerank: model*, the same top hit) is
+  out of date: on this set it is one of the best, only slow.
+- **`d3:4b`** put the most on place 1 at less than half of nimble's time;
+  **`d3:2b`** beats Qwen3-Reranker 4B at a third of its time. For a
+  computer that keeps a decision model for flows anyway, `decision` is the
+  reranking to take.
+- **In decision steps it turns round** (*Arbeitszeugnis – Testsatz
+  messen*, 201 graded sentences, `score` on six grades, measured by the
+  user the same evening):
+
+  | Decision model | Exact | Within one grade | Confidence 0.9 or more | Run |
+  |---|---|---|---|---|
+  | `nimble-v3:9b` | **63 %** | 92 % | **79 sentences, 94 % right** | 121 s |
+  | `nimble` | **63 %** | 92 % | **70 sentences, 86 % right** | 117 s |
+  | `d3:9b` | 57 % | 96 % | none (5 above 0.7) | 90 s |
+  | `clef-flash:9b` | 53 % | 92 % | none; 0.7–0.9: 48 sentences, 92 % right | 114 s |
+  | `d3:4b` | 55 % | **97 %** | none (4 above 0.7) | 64 s |
+  | `d3:2b` | 48 % | 92 % | 1 | 36 s |
+  | `tev1:4b` | 45 % | 81 % | 34 sentences, 94 % right | 72 s |
+
+  The d3 models rarely miss by more than a grade, but they are almost
+  never sure: three quarters of their answers have a confidence below
+  0.5, so a threshold ("go on alone when sure") sends nearly everything
+  to the agent. `nimble` is right less often within one grade, but its
+  confidence means something: at 0.9 or more it hit 86 %, below 0.7 under
+  half. `nimble-v3:9b` hits as often and separates more sharply: 94 % at
+  0.9 or more (none more than a grade off), 20 % below 0.5, so a threshold
+  of 0.9 lets 79 of 201 sentences go on alone. `clef-flash:9b` is never
+  that sure, but right in 92 % at 0.7 to 0.9 (a threshold of 0.7 works);
+  it grades too well more often (69). `tev1:4b` grades too well (102 of
+  201 too good). **For decision steps `nimble` stays the default**;
+  `nimble-v3:9b`, the further development of `nimble` (trained to be
+  sharper), suits a higher threshold, but is licensed CC BY-NC 4.0:
+  non-commercial use only, unlike `nimble`. None of the smaller or faster ones (d3, tev1) has a
+  confidence a threshold can rely on: they are rerankers.
+
+- Two questions stayed out of the 10 candidates for all of them (the
+  water vapour of Enceladus' plumes, the ISS's solar arrays): what the
+  search does not bring, no reranker finds.
+- The earlier runs (2026-10-03, search alone 36/68) found 44/68 for the
+  0.6B and 48/68 for the 4B: the same order, on a slightly older index.
+
 ### For VAF on this machine
 
 | Role | Model |
 |---|---|
 | Small computers (8–16 GB) | `gemma4:e4b` or `gemma4:e2b` (in *Synthesize documents* fast, but with a small model's slips) |
+| Reranking the knowledge search | a System One model (`decision`): `d3:2b` fast, `d3:4b` the most on place 1; without one `gemma4:e2b` (`VAF_RERANKER_MODEL`) |
+| Decision steps (`VAF_DECISION_MODEL`) | `nimble` (the default): a confidence that makes a threshold work; `nimble-v3:9b`, its sharper successor, 94 % right at 0.9 or more, but non-commercial only (CC BY-NC 4.0); nothing smaller or faster was as reliable (d3, tev1, clef-flash measured 2026-11-16) |
 | Agents, chat, flows | `gemma4:26b` (with 32 GB or more); `gemma4:12b` otherwise, the default; `gpt-oss:20b` as fast and right with less memory (13 GB), not yet tried in flows |
-| Drafting flows (*Build a flow*) | `qwen3.8:27b` (6 of 6 right); `gemma4:31b` or `gemma4:26b` if it must be, then read the review step; not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job) |
+| Drafting flows (*Build a flow*) | `qwen3.8:27b` (right every time); in the cloud `glm-5.3-flash:cloud` or `beam:cloud`; `gemma4:26b` if it must be, then read the review step (`gemma4:31b` broke *Collect sources* on 2026-11-10); not `qwen3.6:35b`, `gpt-oss:20b`, `devstral-small-2:24b` or `granite4.2:30b` (flows that pass the check and do not do the job), not `nemotron-3.5-lightning` or `qwen3-coder` (no flow, or one that does not do its job) |
 | Not as agents | `deepseek-r1:32b` (no tools in its template), `qwen2.5-coder:32b` and `phi4-mini:3.8b` (no tool calls), `mistral-small3.2:24b` (slow, no cache, an answer that ran on) |
 | Slow but right | `gemma4:31b`: three times as long as `gemma4:26b` for the same answers here |

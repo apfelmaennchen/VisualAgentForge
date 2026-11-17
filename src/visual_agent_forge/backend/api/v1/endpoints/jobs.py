@@ -46,7 +46,9 @@ from visual_agent_forge.schemas.jobs import (
     JobListResponse,
     JobRequest,
     JobStartResponse,
+    ModelRequest,
 )
+from visual_agent_forge.backend.services import model_requests
 from visual_agent_forge.backend.services.job_service import RUNNING_TASKS, run_in_background
 
 router = APIRouter()
@@ -180,6 +182,20 @@ async def get_job_status(
         )
 
     return _job_info(job)
+
+
+@router.get("/{job_id}/model_request", response_model=ModelRequest)
+async def get_model_request(job_id: str, project: CurrentProject) -> ModelRequest:
+    """The job's newest call to the model, word for word, from this
+    process's memory (not stored)."""
+    request = model_requests.last(job_id)
+    if request is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not kept: VAF keeps the last model call of the newest jobs in memory only "
+                   "(gone after a restart, absent for runs of `vaf` on the command line).",
+        )
+    return request
 
 
 @router.post("/{job_id}/cancel", response_model=JobCancelResponse)

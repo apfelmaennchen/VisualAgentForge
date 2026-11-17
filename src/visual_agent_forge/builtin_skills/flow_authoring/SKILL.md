@@ -135,6 +135,10 @@ inputs:                            # the start form
     type: textarea
     label: What should the reply say?
     default: Thank them and confirm.
+  - name: cc
+    type: list
+    label: Copy to (optional)
+    required: false                # inputs are required unless this; empty: [] (a text: "")
 output: route                      # optional: the top-level step whose result is the run's result
 steps:
   - id: draft                      # agent: an agent runs a task
@@ -164,6 +168,7 @@ steps:
         approve: true              # the review above is the approval
         inputs:
           to_addresses: "{{ steps.draft.to }}"
+          cc_addresses: "{{ inputs.cc }}"
           subject: "Re: {{ steps.draft.subject }}"
           body: "{{ steps.review.body }}"
 ---
@@ -179,7 +184,7 @@ steps:
 | `hitl` | `message` (Markdown); optional `show` (what to review) and `form` (fields like `inputs`) | The answered form fields |
 | `condition` | `condition` (an expression), `then` and/or `else` (steps) | The result of the branch that ran |
 | `decision` | `state`, `questions` (`choice` with `criteria`, `yes_no`, `score`) | One entry per question: `steps.<id>.<question>.choice` / `.yes` / `.level`, with `.confidence` (see "Decisions") |
-| `loop` | `over: "{{ steps.x.items }}"`, `item_var`, `steps` (or `flow_ref`); optional `concurrency`, `on_error: continue` | A list of the iteration results |
+| `loop` | `over: "{{ steps.x.items }}"`, `item_var`, `steps` (or `flow_ref`); optional `concurrency`, `on_error: continue` | A list with what its last step gave per item, in item order, that value itself (not keyed by the step's id: `{results: [...]}`, not `{'web_search': {...}}`) |
 | `flow` | `flow_ref` (another flow's file name), `inputs` | The sub-flow's result |
 
 - Every step has a unique `id` (lower case, underscores).
@@ -283,7 +288,8 @@ Values in `inputs`, `over`, `condition`, `message`, `show` and form
 `default`s are Jinja:
 
 - `{{ inputs.topic }}`: a flow input · `{{ steps.draft.body }}`: an
-  earlier result · inside a loop: the `item_var` and `loop.index`.
+  earlier result · inside a loop: the `item_var` (`item_var: query` →
+  `{{ query }}`, not `loop.item`) and `loop.index`.
 - A value that is one expression keeps its type: `"{{ steps.mails.emails }}"`
   is a list. Quote every value that starts with `{{`.
 - Conditions are expressions without braces: `steps.review.decision == 'send'`.

@@ -118,6 +118,8 @@ def wait_for(check, timeout=15):
 
 def test_list_flows_names_the_inputs(project):
     text = list_flows(_project=project)
+    # The ids in a head line: it survives when an older turn's result is outlined
+    assert text.splitlines()[0].startswith("Flows (") and "greeting" in text.splitlines()[0]
     assert "- greeting: Greeting — Greets someone." in text
     assert "who (text; required): Whom to greet" in text and "times (number; optional, default 2)" in text
 
@@ -126,6 +128,11 @@ def test_started_run_reports_back_to_the_chat_session(project, loop):
     text = start_flow(_project=project, _session_id="chat", _event_loop=loop,
                       flow_id="greeting", inputs={"who": "Anna"})
     assert text.startswith("Started flow 'Greeting'")
+    # Where the user finds it (models answered "beside the chat", where flows never show)
+    assert "Flows in the left menu, the flow 'Greeting' in the Flow selector" in text
+    assert "Not in the panel beside the chat" in text
+    # An agent cannot write on its own (Trico promised to report back)
+    assert "do not promise to report back" in text
     run_id = execution_id(text)
     run = wait_for(lambda: (r := on(loop, flow_run_manager.get(project, run_id))).status is FlowRunStatus.COMPLETED and r)
     assert run.session_id != "chat" and run.notify_session_id == "chat"  # its own session, the note for ours
@@ -133,6 +140,37 @@ def test_started_run_reports_back_to_the_chat_session(project, loop):
     assert note == [f"Flow 'Greeting' (execution_id {run_id}) completed. Result: hello Anna hello Anna"]
     assert notes(project) == []  # delivered once
     assert "completed. Result: hello Anna" in get_flow_run(_project=project, _event_loop=loop, execution_id=run_id)
+
+
+def test_a_long_result_and_a_steps_result_are_read_whole(project, loop):
+    # To discuss what a flow found, the agent reads it all, not 1,500 characters
+    run_id = execution_id(start_flow(_project=project, _session_id="chat", _event_loop=loop,
+                                     flow_id="greeting", inputs={"who": "Anna", "times": 1000}))
+    wait_for(lambda: on(loop, flow_run_manager.get(project, run_id)).status is FlowRunStatus.COMPLETED)
+    whole = " ".join(["hello Anna"] * 1000)  # 10,999 characters
+
+    report = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id)
+    # Its start and its end, with what lies between
+    assert f"Result: {whole[:500]} … (9,499 characters left out: start=500 reads them) … {whole[-1000:]}" in report
+    assert "Steps with results (get_flow_run with step='<id>'): greet;" in report
+    # The note says so too: from the shortened start alone, Trico explained a dossier he had not read
+    note = wait_for(lambda: notes(project))[-1]
+    assert "start=500 reads them" in note and "step='<id>'" in note
+
+    second = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, start=1500)
+    assert second.startswith(whole[1500:7500])
+    assert second.endswith("[characters 1,500–7,500 of 10,999; go on with get_flow_run(execution_id, start=7500)]")
+    last = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, start=7500)
+    assert last == whole[7500:] + "\n[characters 7,500–10,999 of 10,999, the end]"
+
+    step = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, step="greet")
+    # The first page of a long text brings its end along (a report's check)
+    assert step.startswith(whole[:5000]) and "go on with get_flow_run(execution_id, step='greet', start=5000)" in step
+    assert step.endswith(whole[-1000:].split(" ", 1)[1]) or step.endswith(whole[-1000:])
+    wrong = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, step="draft")
+    assert wrong == "Error: step 'draft' has no result in this run. Steps with results: greet."
+    beyond = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, start=20000)
+    assert beyond == "Nothing from character 20000 on: the result has 10,999 characters."
 
 
 def test_review_note_is_replaced_by_the_newer_one(project, loop):
@@ -219,3 +257,57 @@ def test_notes_are_written_from_any_event_loop(project):
     for run_id in ("run-a", "run-b"):
         asyncio.run(two_at_once(run_id))
         assert notes(project) == [f"{run_id} completed"]
+
+
+def test_documents_are_files_the_run_made_not_its_sources():
+    from visual_agent_forge.backend.services.flows import flow_report
+    from visual_agent_forge.schemas.flow_runs import FlowRunState
+
+    run = FlowRunState(execution_id="r", flow_id="f", session_id="s",
+                       output="See workbench/flow-x/dossier.pdf",
+                       results={"list_docs": {"files": [{"path": "knowledge/berufung/News.md"}]}})
+    # A dossier's sources were listed as documents it made
+    assert flow_report.documents(run) == ["workbench/flow-x/dossier.pdf"]
+
+
+def test_find_reads_only_the_parts_holding_a_text(project, loop):
+    from visual_agent_forge.backend.services.flows import flow_report
+
+    sources = ("## 5ms.ch.md\n\n### In short\n\nSelf-reflection.\n\n"
+               "## Berufung statt Burnout - Popping Consulting.md\n\n### In short\n\nWofür gehe ich wirklich los?\n\n"
+               "## The Road not taken.md\n\nNothing new.")
+    # One source's summary by its file name: the section under its heading, sub-sections included
+    assert flow_report.find_parts(sources, "popping consulting") == (
+        "## Berufung statt Burnout - Popping Consulting.md\n\n### In short\n\nWofür gehe ich wirklich los?")
+    # A hit in a body: the section under the nearest heading above it
+    assert flow_report.find_parts(sources, "nothing new") == "## The Road not taken.md\n\nNothing new."
+    assert flow_report.find_parts(sources, "Traumdeutung") is None
+
+    # Text without headings: the text around each hit; and through the tool
+    run_id = execution_id(start_flow(_project=project, _session_id="chat", _event_loop=loop,
+                                     flow_id="greeting", inputs={"who": "Anna", "times": 2}))
+    wait_for(lambda: on(loop, flow_run_manager.get(project, run_id)).status is FlowRunStatus.COMPLETED)
+    found = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, step="greet", find="anna")
+    assert found == "hello Anna hello Anna"
+    missing = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, find="Berta")
+    assert missing == "'Berta' is not in the result. Steps with results: greet."
+
+
+def test_a_long_result_shows_its_end_and_its_sections():
+    """A dossier ends with its check and the sources not used: from its
+    start alone Trico explained a dossier he had not read."""
+    from visual_agent_forge.backend.services.flows import flow_report
+    from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus
+
+    dossier = ("# Berufung\n\n## Einleitung\n\n" + "Text. " * 1500 + "\n\n## Nicht verwendete Quellen\n\n"
+               "- [Traumdeutung.md]: passt nicht zur Frage.\n\n---\n\n## Check (by code, no model)\n\n"
+               "- Neither cited nor named with a reason: 5ms.ch.md")
+    run = FlowRunState(execution_id="r", flow_id="f", session_id="s", status=FlowRunStatus.COMPLETED,
+                       output=dossier)
+    note = flow_report.describe(run, "Synthesize documents", with_steps=True)
+    assert "- Neither cited nor named with a reason: 5ms.ch.md" in note and "passt nicht zur Frage" in note
+    assert ("Its sections (get_flow_run with find='<heading>' reads one): Berufung · Einleitung · "
+            "Nicht verwendete Quellen · Check (by code, no model).") in note
+    # Read as a step's result (get_flow_run step='report'): the first page brings the end along
+    first = flow_report.page(dossier, 0, "get_flow_run(execution_id, step='report', start={next})")
+    assert "- Neither cited nor named with a reason: 5ms.ch.md" in first and "step='report', start=5000" in first

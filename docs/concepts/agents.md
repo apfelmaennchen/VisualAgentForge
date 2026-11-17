@@ -17,7 +17,7 @@ You sort the user's mails into folders. …
 ```
 
 Files live in `agents/`, directly or in sub-folders that keep together what belongs together
-(`agents/arbeitszeugnis/zeugnis_pruefer.md`); the file name without `.md` is the agent's name,
+(`agents/invoices/invoice_reader.md`); the file name without `.md` is the agent's name,
 wherever the file is (see [flows](flows.md#keeping-things-together-sub-folders)). The whole text below the frontmatter is the system prompt.
 `vaf_default` is the fallback and cannot be deleted.
 
@@ -121,13 +121,29 @@ The announcements are not kept in the session history.
 
 **Session history:** in the chat (and in flow steps with
 `session_history`), the agent gets the last `VAF_HISTORY_TURNS` turns of
-the session (default 5); of those only the newest with its full tool
-results, older results shortened, so a spreadsheet read three turns ago
-does not fill the context on every turn. If the session is longer, the
+the session (default 5), whole as long as they fill at most half of the
+agent's `num_ctx` (`VAF_HISTORY_CONTEXT_SHARE`). Beyond that the tool
+results of older turns become outlines, oldest turn first, never the
+newest, so a spreadsheet read three turns ago does not fill the context
+on every turn: an outline keeps a result's first line, its headings and
+the first line of each list item (for JSON its keys and how many items),
+and says how long the result was and that `session_history_read` shows it
+all; for a tool that shows a current state (`list_flows`, `list_files`,
+`get_flow_run` …) it adds "call it again for the current state". Listing
+tools start with a head line (`Flows (14): answer_email, …`) that an
+outline keeps. Skills loaded in older turns are always left out: the
+agent loads the one it needs now. If the session is longer, the
 agent is told so, and with the tools `session_history_search` and
 `session_history_read` (in the default tools) it looks older turns up
 itself: "what did we decide about the Miller offer?" works after 50 turns
-as well.
+as well. The telemetry under an answer says what of the history the model got:
+"📜 History: 5 earlier turns sent · 2 shortened to outlines (turn 3, 4) ·
+skills of 1 older turn left out · 12 older turns not sent". Beside it,
+**What the model got** opens the answer's last model call word for word:
+the system prompt, the history as it was shortened, the tool results and
+the prompt, with the options and the tools offered. VAF keeps it in
+memory for the newest answers only, not stored: after a restart, or for a
+run of `vaf` on the command line, the dialog says it is not kept.
 
 **Thinking in the history:** `include_thinking_history: false` (the
 default; gemma4's guidelines: earlier thinking stays out) leaves the
@@ -150,6 +166,15 @@ default" when an agent sets none. (Until 2026-10-05 VAF added `num_ctx:
 16384` and `num_thread: 1` unseen; agents of your own without `num_ctx`
 now get Ollama's default: add `num_ctx: 16384` to keep what they had.)
 
+What a model brings itself (`ollama show`, under *Parameters*: e.g.
+`draft_num_predict 3` and `temperature 1` for gemma4) applies unless the
+file names the option. The agents VAF ships leave `draft_num_predict` (how
+many tokens a draft head guesses ahead) to the model: for `gemma4:12b`
+its own 3 and the 4 VAF set until 2026-11-10 wrote equally fast, and
+`nemotron-3.5-lightning` writes faster with its own 2. Set it in an agent
+only for a model without a value of its own, or when you measured that
+another one is faster (`vaf bench … --option draft_num_predict=N`).
+
 **Which model answered:** the telemetry under an answer names the model in
 its header and lists the Ollama options the turn ran with (`num_ctx`,
 `think`, …); the log's line *Job … started* names model and context size
@@ -164,7 +189,10 @@ threads knitted into one piece. He gets to know you: asks for your name early an
 work, interests and how you like answers, and keeps that in memory, one
 fact per key (`family_son_bruno_age`), so he knows you in the next
 conversation too (ask him what he knows about you,
-or to forget something). He has his own entry at the top of the sidebar: a
+or to forget something). His facts are his own unless they are about you
+and any agent may use them (name, place, language); rules you give him
+("answer briefly") are kept as `rule_…` and in front of him from the first
+turn of every conversation. He has his own entry at the top of the sidebar: a
 calm chat with only him (his file in the inspector beside it, where the
 documents he shows open too), always in his session `trico`, one ongoing
 conversation instead of a new one each time (picking him in the Workbench

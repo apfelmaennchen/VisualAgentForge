@@ -33,7 +33,15 @@ def load_skill_profile(
     _project: ProjectContext,
     skill_name: Annotated[str, Field(description="Skill name as listed under 'Available skills'")],
     _allowed_skills: list[str] | None = None,
+    _preloaded_skills: list[str] | None = None,
 ) -> str:
+    preloaded = {str(name).strip().lower() for name in (_preloaded_skills or [])}
+    if str(skill_name or "").strip().lower() in preloaded:
+        # Its instructions are in the system prompt already: loading them
+        # again only fills the context (a model loaded four preloaded
+        # skills 25 times in one build, until the context ran out)
+        return (f"The skill '{skill_name}' is already in your system prompt (section 'Your skills'): "
+                "follow it from there, do not load it again. Its files: load_skill_resource.")
     return skill_loader.load_skill_profile(
         skill_name=skill_name,
         skills_dir=Path(_project.skills_dir).resolve(),

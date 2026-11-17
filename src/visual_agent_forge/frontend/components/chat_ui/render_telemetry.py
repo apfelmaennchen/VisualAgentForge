@@ -1,6 +1,8 @@
 from typing import Optional, Dict, Any
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.model_request_dialog import show_model_request
+
 
 def context_tokens(phases: list) -> int:
     """How full the context got: the fullest single model call (its prompt
@@ -14,7 +16,7 @@ def context_tokens(phases: list) -> int:
     )
 
 
-def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
+def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]], api_client: Any = None) -> None:
     if not turn_telemetry:
         return
 
@@ -118,6 +120,18 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
                         f"conversation again (prefill below counts them all)."
                     ).classes("text-xs text-slate-500")
 
+            history = _get_val(turn_telemetry, "history") or {}
+            job_id = _get_val(turn_telemetry, "job_id")
+            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                if history.get("turns") or history.get("not_sent"):
+                    ui.label(history_text(history)).classes("text-xs text-slate-600")
+                ui.space()
+                if job_id and api_client is not None:
+                    ui.button("What the model got", icon="visibility",
+                              on_click=lambda j=job_id: show_model_request(api_client, j)).props(
+                        "flat dense no-caps size=sm").tooltip(
+                        "The last model call of this answer, word for word (kept in memory for recent answers)")
+
             ui.separator()
 
             ui.label("⏱️ Timings").classes("font-bold text-sm")
@@ -137,6 +151,23 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
                     "The model reported no load/prefill/generation timings (cloud model); "
                     "'Model' is the wall-clock time of its calls, including the network."
                 ).classes("text-xs text-slate-500")
+
+
+def history_text(history: Dict[str, Any]) -> str:
+    """What of the earlier turns the model got, in one line: shortening
+    happens in the background, so the telemetry says it."""
+    turns, outlined = history.get("turns", 0), history.get("outlined") or []
+    parts = [f"📜 History: {turns} earlier turn{'s' if turns != 1 else ''} sent"]
+    if outlined:
+        numbers = ", ".join(str(n) for n in outlined)
+        parts.append(f"{len(outlined)} shortened to outlines (turn {numbers}; the session history has them in full)")
+    else:
+        parts.append("all whole" if turns else "")
+    if history.get("skills_left_out"):
+        parts.append(f"skills of {history['skills_left_out']} older turn(s) left out")
+    if history.get("not_sent"):
+        parts.append(f"{history['not_sent']} older turn(s) not sent")
+    return " · ".join(p for p in parts if p)
 
 
 def options_text(options: Dict[str, Any]) -> str:

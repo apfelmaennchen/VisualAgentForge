@@ -63,7 +63,7 @@ from visual_agent_forge.backend.services.db_services import (
     save_user_prompt_turn,
     start_assistant_message,
 )
-from visual_agent_forge.backend.services import session_history, session_notices
+from visual_agent_forge.backend.services import model_requests, session_history, session_notices
 from visual_agent_forge.backend.services.tool_call_log import make_tool_logger
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.job_stream_event import (
@@ -144,6 +144,7 @@ class AgentJobRun:
         self._started = time.monotonic()
         self.options: dict[str, Any] = {}  # the turn's Ollama options, kept in its telemetry
         self.system_prompt: str | None = None  # kept in its telemetry if the project wants it
+        self.history_report: dict[str, Any] = {}  # what of the earlier turns the model got
         # Where outside content in the turn's context came from (see
         # tool_executor.EXTERNAL_SEEN_KEY); filled when the turn starts
         self.external_seen: set[str] = set(job_ctx.external_seen or ())
@@ -159,6 +160,9 @@ class AgentJobRun:
             ctx = self.ctx
             turn_index, messages = self._start_turn()
             orchestrator = self._create_orchestrator()
+            if hasattr(orchestrator, "client"):
+                # Its last call, for the telemetry's "What the model got" (in memory only)
+                orchestrator.client = model_requests.RecordingClient(orchestrator.client, self.job_id)
             self.options = dict(getattr(orchestrator, "options", None) or {})
             if record_system_prompts(ctx.project):
                 self.system_prompt = getattr(orchestrator, "system_instructions", None)
@@ -214,7 +218,10 @@ class AgentJobRun:
         if ctx.isolated:
             messages = [user_message]
         else:
-            messages = [*self._history(), user_message]
+            history = self._history()
+            self.history_report = session_history.history_report(
+                history, session_history.turn_count(self.db, ctx.session_id))
+            messages = [*history, user_message]
             if external_results(messages):
                 self.external_seen.add("an earlier turn")
             note = self._older_turns_note(messages[:-1])
@@ -244,10 +251,16 @@ class AgentJobRun:
         return turn_index, messages
 
     def _history(self) -> list[dict[str, Any]]:
-        """The last VAF_HISTORY_TURNS turns; tool results of all but the newest
-        shortened (the session_history tools have them in full)."""
+        """The last VAF_HISTORY_TURNS turns, whole while they fit in
+        VAF_HISTORY_CONTEXT_SHARE of the agent's context; beyond that older
+        tool results become outlines (the session_history tools have them in
+        full)."""
         history = get_ui_session_history(self.db, session_id=self.ctx.session_id, max_turns=settings.HISTORY_TURNS)
-        return session_history.shorten_older_results(model_history(history))
+        try:
+            num_ctx = agent_loader.load_from_file(self.ctx.agent_file_path).options.num_ctx
+        except Exception:  # the agent file is read again (and reported) when the orchestrator is created
+            num_ctx = None
+        return session_history.fit_history(model_history(history), num_ctx, settings.HISTORY_CONTEXT_SHARE)
 
     def _older_turns_note(self, history: list[dict[str, Any]]) -> str | None:
         """Tells the model about turns it does not see, if it can look them up."""
@@ -325,6 +338,8 @@ class AgentJobRun:
                 telemetry.options = self.options
             if self.system_prompt and hasattr(telemetry, "system_prompt"):
                 telemetry.system_prompt = self.system_prompt
+            if self.history_report and hasattr(telemetry, "history"):
+                telemetry.history = self.history_report
             self.sequencer.set_telemetry(telemetry)
             self.ctx.telemetry = telemetry
         complete_turn_history(

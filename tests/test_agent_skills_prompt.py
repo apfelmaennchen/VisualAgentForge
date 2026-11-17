@@ -60,3 +60,27 @@ def test_inspector_hint():
     assert "no skills" in preload_hint(agent.format(skills="[]", preload="true"))
     assert preload_hint(agent.format(skills='["report"]', preload="true")) == ""
     assert preload_hint(agent.format(skills='["*"]', preload="false")) == ""
+
+
+def test_a_preloaded_skill_is_not_loaded_again(tmp_path):
+    """Its instructions are in the system prompt: load_skill_profile says so
+    in one line instead of adding them again (a model loaded preloaded
+    skills 25 times in one build, until the context ran out)."""
+    project = make_project(tmp_path)
+    folder = tmp_path / settings.SKILLS_DIRNAME / "report"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text("---\nname: report\ndescription: Writes reports.\n---\n1. Read the sheet.\n")
+    factory = AgentFactory(project_dir=tmp_path)
+
+    preloading = factory.create_from_file(write_agent(project, "a", '["report"]',
+                                                      tools='["load_skill_profile"]'))
+    assert preloading.tool_context["_preloaded_skills"] == ["report"]
+    again = preloading.tool_executor.execute("load_skill_profile", {"skill_name": "Report"},
+                                             execution_context={**preloading.tool_context, "_project": project})
+    assert "already in your system prompt" in again and "1. Read the sheet." not in again
+
+    listing = factory.create_from_file(write_agent(project, "b", '["report"]', preload=False))
+    assert listing.tool_context["_preloaded_skills"] == []
+    loaded = listing.tool_executor.execute("load_skill_profile", {"skill_name": "report"},
+                                           execution_context={**listing.tool_context, "_project": project})
+    assert "1. Read the sheet." in loaded

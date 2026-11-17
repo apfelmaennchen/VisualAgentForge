@@ -9,7 +9,7 @@ from visual_agent_forge.schemas.job_stream_event import (
     JobStreamEvent,
     JobStreamEventAdapter,
 )
-from visual_agent_forge.schemas.jobs import JOB_STARTED, JobListResponse, JobRequest, JobStartResponse
+from visual_agent_forge.schemas.jobs import JOB_STARTED, JobListResponse, JobRequest, JobStartResponse, ModelRequest
 from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_text
 
 
@@ -50,6 +50,19 @@ class JobsClient:
             return None, f"Unexpected start response: {e}"
         except httpx.HTTPError as e:
             return None, f"Error starting job: {e}"
+
+    async def model_request(self, job_id: str) -> Tuple[Optional[ModelRequest], Optional[str]]:
+        """The job's newest call to the model, as the running VAF kept it."""
+        url = f"{self._base_url}/api/v1/jobs/{job_id}/model_request"
+        try:
+            res = await self._client.get(url, timeout=10.0)
+            if res.status_code == 200:
+                return ModelRequest.model_validate(res.json()), None
+            return None, error_text(res)
+        except ValidationError as e:
+            return None, f"Unexpected response: {e}"
+        except httpx.HTTPError as e:
+            return None, f"Error loading the model call: {e}"
 
     async def cancel(self, job_id: str) -> Tuple[Optional[dict], Optional[str]]:
         """Cancels a running job."""

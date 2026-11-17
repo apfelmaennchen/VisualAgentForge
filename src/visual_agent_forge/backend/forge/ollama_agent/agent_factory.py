@@ -36,20 +36,20 @@ class AgentFactory:
         """
         self.project_dir = project_dir
 
-    def _preloaded_skills(self, agent: AgentConfig) -> list[str]:
-        """The profiles of the agent's skills if it preloads them. Not with
-        skills: ['*'] (every skill in every call) and not for skills that
-        are missing (logged; the agent still runs)."""
+    def _preloaded_skills(self, agent: AgentConfig) -> dict[str, str]:
+        """The profiles of the agent's skills by name, if it preloads them.
+        Not with skills: ['*'] (every skill in every call) and not for
+        skills that are missing (logged; the agent still runs)."""
         if not (agent.preload_skills and self.project_dir and agent.skills):
-            return []
+            return {}
         if "*" in agent.skills:
             logger.warning(f"Agent '{agent.name}': preload_skills needs a list of skills, not '*'; ignored.")
-            return []
+            return {}
         skills_dir = self.project_dir / settings.SKILLS_DIRNAME
-        profiles = []
+        profiles = {}
         for name in agent.skills:
             try:
-                profiles.append(skill_loader.load_skill_profile(name, skills_dir, agent.skills))
+                profiles[name] = skill_loader.load_skill_profile(name, skills_dir, agent.skills)
             except Exception as err:
                 logger.warning(f"Agent '{agent.name}': cannot preload skill '{name}': {err}")
         return profiles
@@ -76,7 +76,7 @@ class AgentFactory:
             base_prompt=agent.system_prompt,
             skills_list=skills_summary,
             max_tool_turns=agent.max_tool_turns,
-            preloaded=self._preloaded_skills(agent) if with_skills else [],
+            preloaded=list(self._preloaded_skills(agent).values()) if with_skills else [],
             can_load_skills="load_skill_profile" in registry,
         )
         if task or any(getattr(tool, "external_content", False) for tool in registry.values()):
@@ -115,11 +115,13 @@ class AgentFactory:
         # Fallback for agent_id if not explicitly provided in call
         resolved_agent_id = agent_id or agent.name
 
-        # The skill tools only load skills assigned to this agent; sensitive
-        # tools follow the agent's approval lists (see ToolExecutor)
+        # The skill tools only load skills assigned to this agent, and not
+        # again the ones already in its system prompt; sensitive tools
+        # follow the agent's approval lists (see ToolExecutor)
         tool_context = {
             **(tool_context or {}),
             "_allowed_skills": list(agent.skills or []),
+            "_preloaded_skills": list(self._preloaded_skills(agent)),
             "_approval_policy": {
                 "require": list(agent.approval_required or []),
                 "auto": list(agent.auto_approve or []),
