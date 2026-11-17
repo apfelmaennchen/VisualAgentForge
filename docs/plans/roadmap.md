@@ -510,6 +510,27 @@ the dashboard. All get their server from one module.
   translating to the OpenAI format (`think`, `format`, `options` would
   have to survive it); small Ollama proxies know nothing about loaded
   models or our places. Built in, it is about 200 lines.
+- **Several VAFs, one pool of Ollama servers** (2026-11-17): with one VAF
+  per person ([getting started](../getting-started.md#several-people-on-one-computer)),
+  no VAF knows the others' load, so the routing above does not reach. A
+  balancer in front of the servers sees every request: `OLLAMA_HOST`
+  points at it, no code in VAF. Candidates made for Ollama: Travis, Olla,
+  OllamaFlow (not checked). Before one is recommended, check:
+  - does it keep a conversation on one server? A ReAct turn sends its
+    growing context several times; on another server the whole context is
+    read again (10,000 tokens: 30-40 s at 250-330 tokens a second).
+    "Prefers a node with the model loaded" is not enough when two have it;
+  - does it pass everything through: `think`, `format`, `options`, token
+    log-probabilities (the yes/no reranker), the System One API (decision
+    steps)?
+  - its licence, its source, how it is installed (`curl … | sh`?).
+- **`VAF_EMBEDDINGS_HOST`** (small, after the release unless needed
+  sooner): the embeddings model on a server of its own, by default
+  `OLLAMA_HOST`, e.g. the local Ollama while chat models go through a
+  balancer. A balancer would mix vectors of different builds into one
+  index; an embeddings model is small enough for any computer. Today
+  `embeddings.py` calls Ollama at `OLLAMA_HOST`; the setting needs a
+  client with its own host there and in the model check (`setup_check`).
 
 ### D5. Chat commands
 

@@ -372,6 +372,16 @@ their own account. Ollama stays one server for all.
    choice (VAF behind a sub-path like `/anna` is not tested). Webhooks
    need `VAF_PUBLIC_URL` with that person's address.
 
+**Several Ollama computers** for everyone: a balancer made for Ollama in
+front of them, and `OLLAMA_HOST` pointing at it. Choose one that keeps a
+conversation on one server (else each tool round reads the whole context
+again) and passes everything through (log-probabilities for the reranker,
+the System One API for decision steps). The embeddings model should then
+stay on one fixed server, so the knowledge index does not mix vectors of
+different builds; VAF cannot send it elsewhere yet (planned:
+`VAF_EMBEDDINGS_HOST`). Until then, keep the embeddings model identical on
+all servers (`ollama list` shows the same ID).
+
 A routine that does steps 3 to 5 for one person is planned (`vaf setup
 --service`, see the roadmap).
 

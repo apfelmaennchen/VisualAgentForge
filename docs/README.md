@@ -43,6 +43,9 @@ Newest first. Details are in the pages above and in the git log.
   (installed once for all, data, port and a systemd user service per
   person, a reverse proxy with login in front); projects inside one VAF are
   not secured against each other.
+- Several Ollama computers for several VAFs: a balancer in front (what to
+  check is in *Getting started* and the roadmap, D4); `VAF_EMBEDDINGS_HOST`
+  is planned so the embeddings model can stay on one server.
 - Chat: the telemetry under an answer says what of the earlier turns the
   model got (sent, shortened to outlines and which, skills left out, not
   sent), so the history's shortening is no longer unseen.
