@@ -1,6 +1,8 @@
 from typing import Optional, Dict, Any
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.model_request_dialog import show_model_request
+
 
 def context_tokens(phases: list) -> int:
     """How full the context got: the fullest single model call (its prompt
@@ -14,7 +16,7 @@ def context_tokens(phases: list) -> int:
     )
 
 
-def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
+def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]], api_client: Any = None) -> None:
     if not turn_telemetry:
         return
 
@@ -119,8 +121,16 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]]) -> None:
                     ).classes("text-xs text-slate-500")
 
             history = _get_val(turn_telemetry, "history") or {}
-            if history.get("turns") or history.get("not_sent"):
-                ui.label(history_text(history)).classes("text-xs text-slate-600")
+            job_id = _get_val(turn_telemetry, "job_id")
+            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                if history.get("turns") or history.get("not_sent"):
+                    ui.label(history_text(history)).classes("text-xs text-slate-600")
+                ui.space()
+                if job_id and api_client is not None:
+                    ui.button("What the model got", icon="visibility",
+                              on_click=lambda j=job_id: show_model_request(api_client, j)).props(
+                        "flat dense no-caps size=sm").tooltip(
+                        "The last model call of this answer, word for word (kept in memory for recent answers)")
 
             ui.separator()
 

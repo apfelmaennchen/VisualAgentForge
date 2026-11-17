@@ -63,7 +63,7 @@ from visual_agent_forge.backend.services.db_services import (
     save_user_prompt_turn,
     start_assistant_message,
 )
-from visual_agent_forge.backend.services import session_history, session_notices
+from visual_agent_forge.backend.services import model_requests, session_history, session_notices
 from visual_agent_forge.backend.services.tool_call_log import make_tool_logger
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.job_stream_event import (
@@ -160,6 +160,9 @@ class AgentJobRun:
             ctx = self.ctx
             turn_index, messages = self._start_turn()
             orchestrator = self._create_orchestrator()
+            if hasattr(orchestrator, "client"):
+                # Its last call, for the telemetry's "What the model got" (in memory only)
+                orchestrator.client = model_requests.RecordingClient(orchestrator.client, self.job_id)
             self.options = dict(getattr(orchestrator, "options", None) or {})
             if record_system_prompts(ctx.project):
                 self.system_prompt = getattr(orchestrator, "system_instructions", None)

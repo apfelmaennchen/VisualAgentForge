@@ -2718,6 +2718,10 @@ challenge was missing.
       names the turns shortened to outlines.
 - [ ] Trico after many turns → "… older turns not sent" with the count.
 - [ ] A flow step (no history) → no history line.
+- [ ] *What the model got* under an answer → the dialog shows the system
+      prompt, the earlier turns (outlines where the history line says so),
+      the tool results and the newest prompt; after a restart of VAF the same
+      button says "Not kept".
 
 ## Worth writing down while testing
 
