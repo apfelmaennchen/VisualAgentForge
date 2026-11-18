@@ -2793,6 +2793,17 @@ challenge was missing.
 - [ ] A new session's first answer → "no earlier turns", only the system
       prompt and this answer.
 
+## 109. Scans with a text layer (2026-11-18)
+
+- [ ] A library's digitized article (scan with OCR layer, e.g. from a
+      Digital Commons repository) into `knowledge/` → its chunks hold the
+      article's text, not only "Leaven, Vol. 11 …" headers; a search for a
+      sentence of it finds it.
+- [ ] Trico: `analyze_pdf_file` on it → the pages' text, no detour via
+      the image analyzer.
+- [ ] A PDF of text pages with one scanned page (no text layer) in the
+      middle → that page's text in the index (OCR), the others as before.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

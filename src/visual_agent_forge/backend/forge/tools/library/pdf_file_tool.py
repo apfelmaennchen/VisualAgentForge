@@ -5,8 +5,9 @@ Reads PDF files from the session folders or the knowledge folder: an
 overview with the first pages, or selected pages. Pages come as Markdown
 (pymupdf4llm, like the knowledge index): headings by font size, ruled
 tables as Markdown tables, so an agent sees an invoice's line items as a
-table, not as loose words. Scanned pages without a text layer are read
-with OCR.
+table, not as loose words. A scan with a text layer gives that layer
+(pymupdf4llm leaves out text on an image); scanned pages without one are
+read with OCR.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -30,6 +31,7 @@ from visual_agent_forge.backend.forge.tools.path_resolver import (
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.knowledge import file_text
 from visual_agent_forge.backend.services.ocr_service import ocr_service
 
 MAX_PREVIEW_PAGES = 3
@@ -80,6 +82,7 @@ def _page_text(doc: pymupdf.Document, page_index: int, pdf_path: Path, headers: 
             native_text = doc[page_index].get_text().strip()
         except Exception:  # broken page streams should not fail the whole call
             native_text = ""
+    native_text = file_text.fuller_page_text(native_text, doc[page_index])
     if len(native_text) >= MIN_TEXT_THRESHOLD_CHARS:
         return _truncate(native_text)
 

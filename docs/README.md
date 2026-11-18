@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-18
+- Fix: a scanned PDF with a text layer (a library's digitized article)
+  gave only its running headers to the knowledge base and `analyze_pdf_file`;
+  such a page now gives its text layer, and a page that is only an image
+  goes through OCR also within a PDF of text pages.
 - *What the model got* is in parts: the system prompt, each earlier turn
   sent (by number, whole or shortened to outlines), this answer; a line
   says which turns were not sent. The telemetry's line is shorter

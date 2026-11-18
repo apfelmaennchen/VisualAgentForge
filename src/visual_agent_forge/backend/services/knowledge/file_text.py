@@ -25,6 +25,32 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.services.knowledge import markdown_cleanup, odf_reader
 from visual_agent_forge.backend.services.ocr_service import ocr_service
 
+# A page whose Markdown holds fewer than half the words of its text layer
+# lost its body: pymupdf4llm leaves out text on an image, and a scan with
+# a text layer (a library's digitized article) is exactly that
+MIN_LAYER_WORDS = 40
+# Less text than this on a page with an image: a scan without a text
+# layer, read with OCR
+MIN_PAGE_CHARS = 20
+_WORD = re.compile(r"\w+")
+_LINK_TARGET = re.compile(r"\]\([^)]*\)")
+
+
+def fuller_page_text(markdown: str, page: pymupdf.Page) -> str:
+    """The page's Markdown, or its plain text layer when the Markdown lost
+    most of it (headings and tables are worth less than the text)."""
+    layer = page.get_text().strip()
+    layer_words = len(_WORD.findall(layer))
+    markdown_words = len(_WORD.findall(_LINK_TARGET.sub("]", markdown)))
+    if layer_words >= MIN_LAYER_WORDS and markdown_words * 2 < layer_words:
+        return layer
+    return markdown
+
+
+def needs_ocr(text: str, page: pymupdf.Page) -> bool:
+    return len(text.strip()) < MIN_PAGE_CHARS and bool(page.get_images())
+
+
 # markitdown marks slides with an HTML comment before the title heading
 _SLIDE_MARK = re.compile(r"<!--\s*Slide number:\s*(\d+)\s*-->[ \t]*\n?(?:#[ \t]+([^\n]+))?")
 
@@ -63,8 +89,14 @@ def to_markdown(file_path: Path) -> str:
             except Exception as err:  # a PDF it cannot lay out still has text
                 logger.warning(f"{file_path.name}: no Markdown ({err}), taking its plain text.")
                 pages = [page.get_text() for page in doc]
-        if not "".join(pages).strip():
-            return ocr_service.extract_text_from_pdf(file_path)
+            pages = [fuller_page_text(text, doc[number]) for number, text in enumerate(pages)]
+            scans = [number for number, text in enumerate(pages) if needs_ocr(text, doc[number])]
+        # Page by page: a scanned page among text pages is read too, not only a whole scan
+        for number in scans:
+            try:
+                pages[number] = ocr_service.extract_text_from_pdf_page(file_path, number + 1) or pages[number]
+            except Exception as err:
+                logger.warning(f"{file_path.name}: OCR failed on page {number + 1}: {err}")
         return markdown_cleanup.clean_pdf(pages)
     if suffix == ".txt":
         return file_path.read_text(encoding="utf-8", errors="replace")
