@@ -158,6 +158,11 @@ class FlowUI:
         self.inputs: dict[str, str] = {}
         self.declared_inputs: list[dict[str, Any]] = []
         self.start_form: FormFields | None = None
+        # Which flow the start form was drawn for and its fields' types: a
+        # redraw of the same flow (after a save, "Save and run") keeps what
+        # was typed
+        self._start_form_flow: str | None = None
+        self._start_form_kinds: dict[str, str] = {}
         self.triggers = TriggerPanel(api_client, on_run_started=self._show_triggered_run)
 
         self._client: Client | None = None
@@ -641,8 +646,23 @@ class FlowUI:
             return
         self.inputs_box.clear()
         if self.declared_inputs:
+            kinds = {f["name"]: f.get("type", "text") for f in self.declared_inputs}
+            typed: dict[str, Any] = {}
+            if self.start_form is not None and self._start_form_flow == self.flow_id:
+                # A field whose type changed starts from its default: a text
+                # typed for it may not fit a number or a choice
+                typed = {
+                    name: value for name, value in self.start_form.values().items()
+                    if kinds.get(name) == self._start_form_kinds.get(name)
+                }
             with self.inputs_box:
-                self.start_form = FormFields(self.declared_inputs, files=FileSource(self.api_client))
+                self.start_form = FormFields(
+                    self.declared_inputs,
+                    values=typed,
+                    files=FileSource(self.api_client),
+                )
+            self._start_form_flow = self.flow_id
+            self._start_form_kinds = kinds
             return
         self.start_form = None
         with self.inputs_box:

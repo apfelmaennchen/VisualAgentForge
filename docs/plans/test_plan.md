@@ -2771,6 +2771,15 @@ challenge was missing.
       the file again instead of claiming the change.
 - [ ] "Put the blueprint into the knowledge base" → `knowledge_add` (asks).
 
+## 107. Save and run keeps the inputs (2026-11-18)
+
+- [ ] A flow with a start form, edited and not saved (a build taken over):
+      fill in the inputs, ▶, *Save and run* → the run gets what was typed,
+      the form still shows it afterwards.
+- [ ] The same after changing a field's type in the file (text → number):
+      that field starts from its default, the others keep their values.
+- [ ] Another flow picked → its own form, empty (or its defaults).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

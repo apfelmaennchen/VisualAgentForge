@@ -37,6 +37,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-18
+- Fix: *Save and run* (a flow with unsaved changes) no longer empties the
+  start form; the run gets the inputs typed before.
 - New tools `write_text_file` and `edit_text_file`: a draft that grows over
   time as a file in the work folder, changed in parts; Trico has them (and
   `read_file`) and keeps a blueprint or notes as a Markdown file; a turn
