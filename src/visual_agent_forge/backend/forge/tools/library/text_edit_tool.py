@@ -116,7 +116,8 @@ def _without_lead_in(text: str) -> str:
     category=ToolCategory.DOCUMENTS,
     name="apply_text_edits",
     description=(
-        "Builds changes into a text word for word: replaces each 'old' passage with its 'new' "
+        "For flows: builds changes a model suggested into a text, by code, word for word (to change "
+        "a file, use edit_text_file): replaces each 'old' passage with its 'new' "
         "one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at "
         "the end; a passage an edit replaced: after its new wording). Whitespace, line breaks, "
         "quotation marks and commas between words do not need to match exactly. "

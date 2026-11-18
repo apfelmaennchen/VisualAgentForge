@@ -107,6 +107,10 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     from visual_agent_forge.backend.forge.tools.library.file_read_tool import (
         read_file,
     )
+    from visual_agent_forge.backend.forge.tools.library.file_write_tool import (
+        edit_text_file,
+        write_text_file,
+    )
     from visual_agent_forge.backend.forge.tools.library.flow_tools import (
         check_flow_draft,
         flow_building_blocks,
@@ -172,6 +176,8 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         download_file,
         analyze_pdf_file,
         read_file,
+        write_text_file,
+        edit_text_file,
         render_typst,
         apply_text_edits,
         compare_texts,

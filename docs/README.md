@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-18
+- New tools `write_text_file` and `edit_text_file`: a draft that grows over
+  time as a file in the work folder, changed in parts; Trico has them (and
+  `read_file`) and keeps a blueprint or notes as a Markdown file.
 - An error that names a web address (a page VAF could not load, often a
   CAPTCHA) has an *Open in browser* button, in flow step cards and under
   tool calls in the chat.

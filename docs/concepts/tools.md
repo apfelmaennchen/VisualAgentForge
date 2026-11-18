@@ -59,6 +59,20 @@ shared with your network's address); a key of your own goes into the
 project's `.env` as `OPENALEX_API_KEY` and is sent to api.openalex.org
 only. OpenAlex's notes to AI agents in its answers are not passed on.
 
+**Drafts as files:** `write_text_file` saves a text file (Markdown, text,
+JSON, YAML) in the session's work folder, a draft to work on over time;
+it replaces a file of the same name only with `replace: true`.
+`edit_text_file` changes such a file in parts and saves it: the model
+quotes the passage to replace or to insert after, VAF finds it (whitespace
+and quotation marks do not count) and says what it did not find, so a
+small model does not rewrite and shorten the whole document each time.
+A file of the knowledge base or a parent session is never changed: the
+edit is saved as a copy in the session folder. Trico has both: a
+blueprint he drafts stays in his work folder (*Files of this session*)
+and grows over the conversations. `apply_text_edits` does the same to a
+text in a flow, without a file: a model step suggests the changes, a tool
+step builds them in by code.
+
 **A page VAF could not load** (a CAPTCHA, a login, a blocked server): an
 error that names a web address, in a flow step's card or under a tool
 call in the chat, has an **Open in browser** button per address. Your

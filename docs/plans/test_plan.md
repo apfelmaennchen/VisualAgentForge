@@ -2758,6 +2758,17 @@ challenge was missing.
 - [ ] An error without an address (e.g. "No readable text found") → no
       button.
 
+## 106. Trico keeps a draft as a file (2026-11-18)
+
+- [ ] Ask Trico for a blueprint draft of a project → `write_text_file`
+      with a `.md` name; *Files of this session* shows it, Markdown rendered.
+- [ ] Days later, in his session: "add a section on costs and change the
+      goal" → `read_file`, then `edit_text_file` with quoted passages; the
+      rest of the file stays word for word (compare with the old version).
+- [ ] A passage that is not in the file → he is told "Not found" and reads
+      the file again instead of claiming the change.
+- [ ] "Put the blueprint into the knowledge base" → `knowledge_add` (asks).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
