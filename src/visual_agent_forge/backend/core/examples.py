@@ -188,11 +188,15 @@ def install(project_dir: Path, names: list[str], with_core: bool = False, force:
     replaced too). Nothing is deleted."""
     project_dir, root = Path(project_dir), settings.TEMPLATES_DIR
     record, result = _record(project_dir), Result()
+    # A file several packs use (the core's vaf_default, found again from a
+    # pack's flow) is handled and reported once
+    seen: set[str] = set()
     for name, entry in _entries(names, with_core):
         selection = resolve(entry)
         if selection.missing:
             raise ValueError(f"Pack '{name}' names what the template does not have: {', '.join(selection.missing)}.")
-        for rel in sorted(selection.files):
+        for rel in sorted(selection.files - seen):
+            seen.add(rel)
             source, target = root / rel, _target(project_dir, rel)
             new = _hash(source)
             if not target.exists():

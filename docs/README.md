@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-18
+- `vaf examples update` names a file the core and a pack share once, not
+  once per pack. The flow builder's skill: a script raises on an input of
+  the wrong shape (an agent's object where it expects a list) instead of
+  skipping it.
 - Fix: *Save and run* (a flow with unsaved changes) no longer empties the
   start form; the run gets the inputs typed before.
 - New tools `write_text_file` and `edit_text_file`: a draft that grows over

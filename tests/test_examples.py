@@ -76,6 +76,17 @@ def test_update_replaces_only_what_you_did_not_change(tmp_path, monkeypatch):
     assert forced.updated == ["agents/proofreader.md"] and "v2" in proofreader.read_text()
 
 
+def test_a_file_of_the_core_and_a_pack_is_reported_once(tmp_path):
+    # example_review's flow names vaf_default, which the core brings too
+    pack = next(name for name, entry in examples.packs().items()
+                if "agents/vaf_default.md" in examples.resolve(entry).files)
+    examples.install(tmp_path, [pack], with_core=True)
+    default = tmp_path / "agents" / "vaf_default.md"
+    default.write_text(default.read_text() + "\n- Mein eigener Hinweis.\n", encoding="utf-8")
+    result = examples.install(tmp_path, [pack], with_core=True)
+    assert result.kept == ["agents/vaf_default.md"]
+
+
 def test_unknown_pack_is_refused(tmp_path):
     with pytest.raises(ValueError, match="Unknown example pack.*Packs: mail"):
         examples.install(tmp_path, ["nope"])
