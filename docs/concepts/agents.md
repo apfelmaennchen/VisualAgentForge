@@ -253,7 +253,9 @@ IDs without searching again.
 The template brings one delegation skill per agent worth handing work to:
 `delegate_email` (email_manager), `delegate_documents` (document_designer),
 `delegate_images` (vaf_image_analyzer), `delegate_history` (vaf_session_summarizer),
-`delegate_knowledge` (vaf_knowledge_analyzer) and `delegate_general`
+`delegate_knowledge` (vaf_knowledge_analyzer; for a whole book or folder
+the flows that read every part, `summarize_document` and
+`synthesize_documents`, when the project has them) and `delegate_general`
 (vaf_default, for one part of a bigger job). Trico lists them all; those
 a project lacks are left out. For your own agent: write a skill like these
 and add it to the delegating agent's skills.

@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-18
+- Skill `delegate_knowledge`: for a whole book, a long file or a folder it
+  offers the flows that read every part (`summarize_document`,
+  `synthesize_documents`, `collect_sources`) when the project has them;
+  `vaf examples update` brings it to a project that did not change it.
 - `get_flow_run`: `save_as` saves a run's result (or a step's) whole as a
   file in the agent's work folder, without the model copying it; pages
   follow the agent's context as in `read_file` (were 6,000 characters).

@@ -2828,6 +2828,17 @@ challenge was missing.
 - [ ] Paging a long result with gemma4:12b (32k) → parts of about 28,000
       characters.
 
+## 112. Trico offers the knowledge flows (2026-11-18)
+
+- [ ] A project with the pack *Text*: "summarize the whole book
+      knowledge/x.pdf" → Trico offers `summarize_document` (not only the
+      sub-agent), starts it after your yes; "a dossier on … from the
+      folder" → `synthesize_documents`.
+- [ ] A project without the pack → he hands it to vaf_knowledge_analyzer
+      and does not name flows the project lacks.
+- [ ] A quick question ("what does the contract say about notice?") →
+      still `knowledge_search` or the sub-agent, no flow.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
