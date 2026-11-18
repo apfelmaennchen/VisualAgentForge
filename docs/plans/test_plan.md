@@ -2747,6 +2747,17 @@ challenge was missing.
 - [ ] An older project with `text_korrigieren` and `lektor`: `vaf examples
       update text` adds the new files; the old ones stay until you delete them.
 
+## 105. Open in browser what VAF could not load (2026-11-18)
+
+- [ ] *Collect sources* with a `paper_query`: a paper whose page has a
+      CAPTCHA fails in `fetch` → its card shows *Open in browser* with the
+      address; the button opens a new tab, the CAPTCHA can be solved there,
+      the PDF saved and added under *Knowledge › Upload*.
+- [ ] In the chat: "read <a page that blocks bots>" → the failed
+      `scrape_website` call shows the same button.
+- [ ] An error without an address (e.g. "No readable text found") → no
+      button.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

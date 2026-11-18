@@ -59,6 +59,13 @@ shared with your network's address); a key of your own goes into the
 project's `.env` as `OPENALEX_API_KEY` and is sent to api.openalex.org
 only. OpenAlex's notes to AI agents in its answers are not passed on.
 
+**A page VAF could not load** (a CAPTCHA, a login, a blocked server): an
+error that names a web address, in a flow step's card or under a tool
+call in the chat, has an **Open in browser** button per address. Your
+browser can pass what VAF's server cannot; save the file there and add it
+under *Knowledge › Upload*. VAF does not download it itself: it would meet
+the same wall.
+
 The session history tools reach back in the conversation: the model gets
 only the last turns (`VAF_HISTORY_TURNS`, see [agents](agents.md)), and
 `session_history_search` finds older ones by words, turn numbers or date

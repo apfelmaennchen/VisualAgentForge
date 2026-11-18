@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-18
+- An error that names a web address (a page VAF could not load, often a
+  CAPTCHA) has an *Open in browser* button, in flow step cards and under
+  tool calls in the chat.
 - Example packs: *text* is English (*Proofread a text*, `proofread_text`,
   agent `proofreader`, before `text_korrigieren` and `lektor`); pack titles
   and descriptions are English; the German *Arbeitszeugnis* pack is hidden

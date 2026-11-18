@@ -2,6 +2,8 @@ import json
 from typing import Any, Dict, Optional, Tuple
 from nicegui import ui
 
+from visual_agent_forge.frontend.components.open_links import render_open_links
+
 def _format_json_or_text(val: Any) -> str:
     """Formats raw values into formatted JSON strings or plain text."""
     if val is None:
@@ -92,6 +94,8 @@ def render_message_step(
                     ui.markdown(
                         f'<pre class="w-full text-xs rounded bg-slate-900 text-emerald-400 p-3 overflow-x-auto whitespace-pre font-mono m-0 max-w-full">{formatted_output}</pre>'
                     )
+                    if step.get("is_error"):
+                        render_open_links(output)
 
         return exp, None
 
