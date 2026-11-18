@@ -22,7 +22,7 @@ def resolve_current_project(project: CurrentProject) -> ProjectInfo:
 def list_example_packs() -> list[ExamplePack]:
     """The example packs a new project can get (the core comes always)."""
     return [ExamplePack(name=name, title=pack.get("title", name), description=pack.get("description", ""))
-            for name, pack in examples.packs().items()]
+            for name, pack in examples.listed().items()]
 
 
 @router.post("/", response_model=CreateProjectResponse, status_code=status.HTTP_201_CREATED)

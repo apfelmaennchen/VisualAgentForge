@@ -2733,6 +2733,20 @@ challenge was missing.
       let through to their own VAF only; a webhook URL in the Flows view
       shows `VAF_PUBLIC_URL`.
 
+## 104. English text pack, hidden Arbeitszeugnis pack (2026-11-18)
+
+- [ ] New project: the dialog lists the packs with English titles, without
+      *Arbeitszeugnis*; `vaf examples list` alike (it shows *Arbeitszeugnis*
+      only in a project that has it).
+- [ ] `vaf examples add text`: *Proofread a text* with a German and an
+      English text full of typos → only spelling, grammar and punctuation
+      changed, the text stays in its language.
+- [ ] `vaf examples add arbeitszeugnis` still works; *Arbeitszeugnis –
+      redigieren* with *Rechtschreibung und Form korrigieren* runs
+      *Proofread a text* at its end.
+- [ ] An older project with `text_korrigieren` and `lektor`: `vaf examples
+      update text` adds the new files; the old ones stay until you delete them.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

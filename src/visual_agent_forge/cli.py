@@ -625,6 +625,8 @@ async def cmd_examples_list(args) -> int:
 
     have = examples.installed(resolve_project(args.project).path) if _registered_projects() else []
     for name, pack in examples.packs().items():
+        if pack.get("hidden") and name not in have:  # still added by name
+            continue
         mark = "*" if name in have else " "
         print(f"{mark} {name:<16} {pack.get('title', name):<16} {pack.get('description', '')}")
     return EXIT_OK

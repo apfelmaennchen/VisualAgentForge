@@ -21,7 +21,8 @@
 > - **One person per VAF:** the UI has no login and listens on this computer only. Several people on one
 >   computer each run their own ([how](docs/getting-started.md#several-people-on-one-computer)).
 >   Script steps in flows run with your rights, without a sandbox: run flows you understand.
-> - **Problems and ideas:** [GitHub issues](https://github.com/apfelmaennchen/VisualAgentForge/issues).
+> - **Problems and ideas:** [GitHub issues](https://github.com/apfelmaennchen/VisualAgentForge/issues);
+>   security problems privately, see [SECURITY.md](SECURITY.md) (also what VAF does and does not protect).
 
 ---
 

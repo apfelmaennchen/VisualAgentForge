@@ -36,6 +36,14 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-18
+- Example packs: *text* is English (*Proofread a text*, `proofread_text`,
+  agent `proofreader`, before `text_korrigieren` and `lektor`); pack titles
+  and descriptions are English; the German *Arbeitszeugnis* pack is hidden
+  (`hidden: true`: not listed, still added by name).
+- `SECURITY.md`: how to report a vulnerability, what VAF protects and what
+  it does not (no login, no sandbox for scripts, projects in one VAF).
+
 ### 2026-11-17
 - README: a *Status: pre-release* note at the top: what is tested, what is
   less proven, one person per VAF, where problems go.

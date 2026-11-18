@@ -2,8 +2,8 @@
 Visual Agent Forge - Example packs
 ==================================
 A new project gets the core of the project template (the agents for chat
-and Trico); the examples come as packs on request (Mail, Arbeitszeugnis,
-Dokumente …), at creation or later with `vaf examples add`.
+and Trico); the examples come as packs on request (Mail, Documents,
+Decisions …), at creation or later with `vaf examples add`.
 
 templates/examples.yaml names per pack only what a user would choose: its
 flows, agents and skills. What they use is found from the files: a flow's
@@ -46,6 +46,12 @@ def manifest() -> dict[str, Any]:
 def packs() -> dict[str, dict[str, Any]]:
     """The packs by name, without the core."""
     return manifest().get("packs") or {}
+
+
+def listed() -> dict[str, dict[str, Any]]:
+    """The packs a user is offered: without the hidden ones (still added and
+    updated by name, e.g. a pack not part of the release)."""
+    return {name: pack for name, pack in packs().items() if not pack.get("hidden")}
 
 
 def _frontmatter(path: Path) -> dict[str, Any]:

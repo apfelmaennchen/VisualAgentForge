@@ -169,7 +169,7 @@ makes sense, and the steps can be opened and read.
       sentences to a target grade, up or down, without inventing facts.
 - [ ] **New project with example packs**: the dialog lists the packs; a
       project with none, one and several packs; `vaf examples add/update`.
-- [ ] **Text korrigieren**: a text with typos → only spelling, grammar and
+- [ ] **Proofread a text**: a text with typos (German and English) → only spelling, grammar and
       punctuation changed, each change listed.
 - [ ] **Arbeitszeugnis – redigieren** (alone or from the check): a
       Zwischenzeugnis to an Endzeugnis, section by section; nothing lost,

@@ -80,10 +80,9 @@ add them when you need them, also later:
 | Pack | What it brings |
 |---|---|
 | `mail` | `email_manager` and its skills: find, sort and answer mail (Trico hands mail work to it); *Answer an email*, *Sort inbox* |
-| `arbeitszeugnis` | Check German employment references, bring them to a target grade, revise them; a test set to measure ([example](examples/arbeitszeugnis.md); German only, not in the release) |
 | `dokumente` | `document_designer` (Typst PDFs), *Write an invoice*, *Serial letters* |
 | `tabellen` | `tabular_file_agent`: read, compare and change CSV and Excel files |
-| `text` | *Text korrigieren* (agent `lektor`), *Summarize a document*, *Synthesize documents*, *Collect sources* |
+| `text` | *Proofread a text* (agent `proofreader`), *Summarize a document*, *Synthesize documents*, *Collect sources* |
 | `entscheidungen` | *Triage a message*, *Compare decision and agent* (decision model) |
 | `ausflug` | `trip_planner`, *Weekend trip* (weather, travel time) |
 | `code_review` | `code_review_agent`, and *Research with review*, an example of a review step and a condition (a research draft you approve or send back; not a code review) |
@@ -95,7 +94,9 @@ one you changed is kept and listed (`--force` replaces it too). What a pack
 needs (the agents of its flows, their skills, sub-flows, scripts) is found
 from the files themselves, so a pack is always complete; a project created
 before packs existed has everything already, and `vaf examples update
-<pack>` lists its files that differ from the template.
+<pack>` lists its files that differ from the template. A German pack for
+employment references is not listed (it is not part of the release); it is
+added by name: `vaf examples add arbeitszeugnis` ([example](examples/arbeitszeugnis.md)).
 
 ## The sidebar: what you work with, and the forge
 
