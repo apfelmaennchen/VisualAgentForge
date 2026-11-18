@@ -50,7 +50,7 @@ def test_a_type_it_cannot_read(files):
 
 
 def test_a_chat_reads_in_pieces_a_flow_gets_all(files, monkeypatch):
-    monkeypatch.setattr(file_read_tool, "CHAT_CHARS", 20)
+    monkeypatch.setattr(file_read_tool, "DEFAULT_CHARS", 20)
     first = run_tool(read_file, files.project, file_path="meeting.txt")
     assert "characters 0 to 20" in first and "call read_file again with start=20" in first
     assert "Angebot" not in first
@@ -59,3 +59,86 @@ def test_a_chat_reads_in_pieces_a_flow_gets_all(files, monkeypatch):
     flow = run_tool(read_file, files.project, file_path="meeting.txt", json_output=True)
     assert flow.data == MEETING  # whole: a flow must not go on with part of the file unseen
     assert "past its end" in run_tool(read_file, files.project, file_path="meeting.txt", start=10_000)
+
+
+BLUEPRINT = """# Blueprint
+
+Intro text.
+
+## Goal
+
+Grow the shop.
+
+### Numbers
+
+Sales 120.
+
+```python
+# not a heading
+```
+
+## Costs
+
+Rent 900.
+
+## Notes
+
+First notes.
+
+## Notes
+
+Second notes.
+"""
+
+
+def test_the_piece_follows_the_agents_context():
+    assert file_read_tool.piece_chars(32768) == 28_672
+    assert file_read_tool.piece_chars(4096) == 4_000  # at least
+    assert file_read_tool.piece_chars(262144) == 48_000  # at most
+    assert file_read_tool.piece_chars(0) == file_read_tool.DEFAULT_CHARS  # outside a chat
+
+
+def test_headings_and_their_sections():
+    found = file_read_tool.headings(BLUEPRINT)
+    assert [(h.level, h.title) for h in found] == [
+        (1, "Blueprint"), (2, "Goal"), (3, "Numbers"), (2, "Costs"), (2, "Notes"), (2, "Notes")]
+    goal = found[1]
+    assert BLUEPRINT[goal.start:goal.end].startswith("## Goal") and "Sales 120" in BLUEPRINT[goal.start:goal.end]
+    assert "Rent" not in BLUEPRINT[goal.start:goal.end]
+
+
+@pytest.fixture
+def blueprint(files):
+    (files.root / "s1" / "child" / "blueprint.md").write_text(BLUEPRINT, encoding="utf-8")
+    return files
+
+
+def test_a_long_file_starts_with_its_outline(blueprint, monkeypatch):
+    monkeypatch.setattr(file_read_tool, "DEFAULT_CHARS", 40)
+    first = run_tool(read_file, blueprint.project, file_path="blueprint.md")
+    assert "Outline (read a part with section='<heading>' or start=<character>)" in first
+    assert "  - Goal · characters" in first and "    - Numbers · characters" in first
+    later = run_tool(read_file, blueprint.project, file_path="blueprint.md", start=40)
+    assert "Outline" not in later
+    monkeypatch.setattr(file_read_tool, "DEFAULT_CHARS", 10_000)
+    assert "Outline" not in run_tool(read_file, blueprint.project, file_path="blueprint.md")  # fits: no outline
+
+
+def test_a_section_by_its_heading(blueprint):
+    goal = run_tool(read_file, blueprint.project, file_path="blueprint.md", section="goal")
+    assert "section 'Goal'" in goal and "Grow the shop" in goal and "Sales 120" in goal and "Rent" not in goal
+    costs = run_tool(read_file, blueprint.project, file_path="blueprint.md", section="## Cos")
+    assert "Rent 900" in costs and "Notes" not in costs.split(":", 1)[1]
+    # A heading the file has twice: the first at or after start
+    second = BLUEPRINT.index("Second") - 12
+    notes = run_tool(read_file, blueprint.project, file_path="blueprint.md", section="Notes", start=second)
+    assert "Second notes" in notes and "First notes" not in notes
+    flow = run_tool(read_file, blueprint.project, file_path="blueprint.md", section="Costs", json_output=True)
+    assert flow.data == "## Costs\n\nRent 900.\n\n"
+
+
+def test_a_section_the_file_does_not_have(blueprint):
+    result = run_tool(read_file, blueprint.project, file_path="blueprint.md", section="Budget")
+    assert result.is_error and "no heading is 'Budget'" in result and "- Costs · characters" in result
+    flat = run_tool(read_file, blueprint.project, file_path="meeting.txt", section="Anna")
+    assert flat.is_error and "has no headings" in flat

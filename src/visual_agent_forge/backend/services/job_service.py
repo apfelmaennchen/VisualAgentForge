@@ -259,11 +259,14 @@ class AgentJobRun:
         tool results become outlines (the session_history tools have them in
         full)."""
         history = get_ui_session_history(self.db, session_id=self.ctx.session_id, max_turns=settings.HISTORY_TURNS)
+        return session_history.fit_history(model_history(history), self._num_ctx(), settings.HISTORY_CONTEXT_SHARE)
+
+    def _num_ctx(self) -> int | None:
+        """The agent's context (num_ctx), None when its file sets none."""
         try:
-            num_ctx = agent_loader.load_from_file(self.ctx.agent_file_path).options.num_ctx
+            return agent_loader.load_from_file(self.ctx.agent_file_path).options.num_ctx
         except Exception:  # the agent file is read again (and reported) when the orchestrator is created
-            num_ctx = None
-        return session_history.fit_history(model_history(history), num_ctx, settings.HISTORY_CONTEXT_SHARE)
+            return None
 
     def _older_turns_note(self, history: list[dict[str, Any]]) -> str | None:
         """Tells the model about turns it does not see, if it can look them up."""
@@ -288,6 +291,8 @@ class AgentJobRun:
             "_agent_id": ctx.agent_id,
             "_job_id": self.job_id,
             "_flow_exec_id": ctx.flow_exec_id,
+            # The agent's context, for tools that size what they return (read_file)
+            "_num_ctx": self._num_ctx() or session_history.UNSET_CONTEXT,
             # The loop the flow runs live on (tools run in this worker thread)
             EVENT_LOOP_KEY: self.loop,
             # Stops an async tool's work on that loop, e.g. a sub-agent

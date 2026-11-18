@@ -243,14 +243,15 @@ Reads a PDF file from the session's work folder or the knowledge folder. Without
 
 ### `read_file`
 
-Reads a document from the work or knowledge folder as text: Markdown and text as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns at most 16,000 characters per call (call again with 'start' for the rest). Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub.
+Reads a document from the work or knowledge folder as text: Markdown and text as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns a part per call (a quarter of your context; call again with 'start' for the rest); a longer file starts with its outline (headings with their characters), and 'section' reads one section by its heading. Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub.
 
-**Data in flows:** text: the whole file as Markdown (from 'start' on, without it all of it) · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
+**Data in flows:** text: the whole file as Markdown (from 'start' on, without it all of it); the section under one heading only with section · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name (e.g. 'meeting.docx') or path relative to the work or knowledge folder |
-| `start` | integer |  | `0` | Character to start at, for the rest of a long file (the last call says where) |
+| `start` | integer |  | `0` | Character to start at, for the rest of a long file (the last call or the outline says where); with 'section': where to look for its heading, for a heading the file has twice |
+| `section` | text |  | `` | A heading of the file, e.g. 'Costs': only its section, with its subsections |
 
 ### `write_text_file`
 

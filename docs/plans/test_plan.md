@@ -2804,6 +2804,19 @@ challenge was missing.
 - [ ] A PDF of text pages with one scanned page (no text layer) in the
       middle → that page's text in the index (OCR), the others as before.
 
+## 110. read_file: outline and sections (2026-11-18)
+
+- [ ] Trico's blueprint grown past one part (with gemma4:12b, num_ctx
+      32768: about 28,000 characters) → `read_file` starts with the
+      outline; "change the costs" → he reads `section: "Costs"` (not the
+      whole file) and edits it with `edit_text_file`.
+- [ ] An agent with num_ctx 8192 → parts of about 7,000 characters, the
+      header says which characters.
+- [ ] A heading that is not there → the error lists the headings, the
+      model takes one of them.
+- [ ] A Word file with headings (or a PDF) → its outline and a section
+      work the same.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

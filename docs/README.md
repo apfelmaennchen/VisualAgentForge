@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-18
+- `read_file` in a chat: a part is a quarter of the agent's context (was a
+  fixed 16,000 characters); a longer file starts with its outline, and
+  `section` reads one section by its heading (a long draft is read and
+  changed part by part).
 - Fix: a scanned PDF with a text layer (a library's digitized article)
   gave only its running headers to the knowledge base and `analyze_pdf_file`;
   such a page now gives its text layer, and a page that is only an image
