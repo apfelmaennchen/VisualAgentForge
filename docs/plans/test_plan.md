@@ -2713,9 +2713,10 @@ challenge was missing.
 ## 102. The telemetry says what of the history went to the model (2026-11-17)
 
 - [ ] A chat of a few turns with a long tool result (a PDF, a big table) →
-      the telemetry under each answer shows "📜 History: N earlier turns
+      the telemetry under each answer shows "📜 Context: N earlier turns
       sent · …"; once the history fills more than half of `num_ctx`, it
-      names the turns shortened to outlines.
+      counts the turns shortened to outlines (*What the model got* names
+      them).
 - [ ] Trico after many turns → "… older turns not sent" with the count.
 - [ ] A flow step (no history) → no history line.
 - [ ] *What the model got* under an answer → the dialog shows the system
@@ -2732,6 +2733,89 @@ challenge was missing.
 - [ ] Behind Caddy or nginx with a login, a subdomain per person: each is
       let through to their own VAF only; a webhook URL in the Flows view
       shows `VAF_PUBLIC_URL`.
+
+## 104. English text pack, hidden Arbeitszeugnis pack (2026-11-18)
+
+- [ ] New project: the dialog lists the packs with English titles, without
+      *Arbeitszeugnis*; `vaf examples list` alike (it shows *Arbeitszeugnis*
+      only in a project that has it).
+- [ ] `vaf examples add text`: *Proofread a text* with a German and an
+      English text full of typos → only spelling, grammar and punctuation
+      changed, the text stays in its language.
+- [ ] `vaf examples add arbeitszeugnis` still works; *Arbeitszeugnis –
+      redigieren* with *Rechtschreibung und Form korrigieren* runs
+      *Proofread a text* at its end.
+- [ ] An older project with `text_korrigieren` and `lektor`: `vaf examples
+      update text` adds the new files; the old ones stay until you delete them.
+
+## 105. Open in browser what VAF could not load (2026-11-18)
+
+- [ ] *Collect sources* with a `paper_query`: a paper whose page has a
+      CAPTCHA fails in `fetch` → its card shows *Open in browser* with the
+      address; the button opens a new tab, the CAPTCHA can be solved there,
+      the PDF saved and added under *Knowledge › Upload*.
+- [ ] In the chat: "read <a page that blocks bots>" → the failed
+      `scrape_website` call shows the same button.
+- [ ] An error without an address (e.g. "No readable text found") → no
+      button.
+
+## 106. Trico keeps a draft as a file (2026-11-18)
+
+- [ ] Ask Trico for a blueprint draft of a project → `write_text_file`
+      with a `.md` name; the panel beside the chat shows it, Markdown
+      rendered (a chip under the answer too); a Markdown file he only reads
+      does not open there.
+- [ ] Days later, in his session: "add a section on costs and change the
+      goal" → `read_file`, then `edit_text_file` with quoted passages; the
+      rest of the file stays word for word (compare with the old version).
+- [ ] A passage that is not in the file → he is told "Not found" and reads
+      the file again instead of claiming the change.
+- [ ] "Put the blueprint into the knowledge base" → `knowledge_add` (asks).
+
+## 107. Save and run keeps the inputs (2026-11-18)
+
+- [ ] A flow with a start form, edited and not saved (a build taken over):
+      fill in the inputs, ▶, *Save and run* → the run gets what was typed,
+      the form still shows it afterwards.
+- [ ] The same after changing a field's type in the file (text → number):
+      that field starts from its default, the others keep their values.
+- [ ] Another flow picked → its own form, empty (or its defaults).
+
+## 108. What the model got, by turn (2026-11-18)
+
+- [ ] A Trico session with more turns than `VAF_HISTORY_TURNS` (5): under
+      the newest answer *What the model got* → the system prompt, five
+      parts "Earlier turn N" (the last five numbers), "This answer"
+      opened; the line above names the turns not sent.
+- [ ] A long turn with big tool results earlier (a PDF read): its part
+      says "tool results shortened to outlines", as the telemetry's
+      history line does.
+- [ ] A new session's first answer → "no earlier turns", only the system
+      prompt and this answer.
+
+## 109. Scans with a text layer (2026-11-18)
+
+- [ ] A library's digitized article (scan with OCR layer, e.g. from a
+      Digital Commons repository) into `knowledge/` → its chunks hold the
+      article's text, not only "Leaven, Vol. 11 …" headers; a search for a
+      sentence of it finds it.
+- [ ] Trico: `analyze_pdf_file` on it → the pages' text, no detour via
+      the image analyzer.
+- [ ] A PDF of text pages with one scanned page (no text layer) in the
+      middle → that page's text in the index (OCR), the others as before.
+
+## 110. read_file: outline and sections (2026-11-18)
+
+- [ ] Trico's blueprint grown past one part (with gemma4:12b, num_ctx
+      32768: about 28,000 characters) → `read_file` starts with the
+      outline; "change the costs" → he reads `section: "Costs"` (not the
+      whole file) and edits it with `edit_text_file`.
+- [ ] An agent with num_ctx 8192 → parts of about 7,000 characters, the
+      header says which characters.
+- [ ] A heading that is not there → the error lists the headings, the
+      model takes one of them.
+- [ ] A Word file with headings (or a PDF) → its outline and a section
+      work the same.
 
 ## Worth writing down while testing
 

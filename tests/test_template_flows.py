@@ -550,7 +550,7 @@ class ZeugnisAgent(BaseStepHandler):
             return {"abschnitte": [{"nr": t["nr"], "abschnitt": "Leistung"} for t in resolved_inputs["teile"]]}
         if step.task_id == "zeugnis_abschnitt":
             return REDIGIERT_ANTWORT
-        if step.task_id == "text_korrigieren":
+        if step.task_id == "proofread_text":
             return resolved_inputs["text"].replace("Vorgesetzen", "Vorgesetzten")
         if step.task_id == "zeugnis_saetze_zuordnen":
             return {"saetze": [{"nr": t["nr"], "bereich": next(
@@ -857,7 +857,7 @@ def test_arbeitszeugnis_redaction_is_checked_by_code(project):
     # Spelling is not one of its jobs: a step of its own comes after it
     assert "Rechtschreibung" not in prompt and "korrektur" not in inputs
     task_ids = [t for t, _ in agent.calls]
-    assert task_ids[-1] == "text_korrigieren" and task_ids.index("zeugnis_abschnitt") < task_ids.index("text_korrigieren")
+    assert task_ids[-1] == "proofread_text" and task_ids.index("zeugnis_abschnitt") < task_ids.index("proofread_text")
     assert agent.calls[-1][1]["text"].startswith("Frau Anna Beispiel")  # the revised text, without the lead-in
     assert "straffen" not in prompt.split("<abschnitt>")[0].lower()
     assert "- „Ihr Verhalten gegenüber Kollegen und Vorgesetzten war einwandfrei.“" in prompt
@@ -885,7 +885,7 @@ def test_arbeitszeugnis_free_notes_alone_start_the_redaction(project):
     asyncio.run(executor.execute(run, flow, project))
     task, inputs = agent.calls[-1]
     assert task == "zeugnis_abschnitt" and inputs["hinweise"] == "Unternehmensdarstellung auf zwei Sätze straffen"
-    assert not inputs["endzeugnis"] and "text_korrigieren" not in [t for t, _ in agent.calls]
+    assert not inputs["endzeugnis"] and "proofread_text" not in [t for t, _ in agent.calls]
     # Behaviour (grade 3) got no new sentence: the last review names it, the
     # overall formula (already grade 2) is not touched
     message = run.steps["umformulieren.then.endfassung"].request["message"]
@@ -1107,7 +1107,7 @@ def test_zeugnis_redigieren_endzeugnis_keeps_the_present_tense_where_it_belongs(
     unternehmen = render_task_prompt(task, {**base, "abschnitt": "Unternehmen", "hinweise": "kürzer"})
     assert "bleibt im Präsens" in unternehmen and "in die Vergangenheit" not in unternehmen
 
-class LektorAgent(BaseStepHandler):
+class ProofreaderAgent(BaseStepHandler):
     def __init__(self) -> None:
         self.calls: list[dict] = []
 
@@ -1116,27 +1116,27 @@ class LektorAgent(BaseStepHandler):
         return "Hier der korrigierte Text:\n" + resolved_inputs["text"].replace("Rechtschreibfeler", "Rechtschreibfehler")
 
 
-def test_text_korrigieren_goes_paragraph_by_paragraph_with_the_lektor(project):
+def test_proofread_text_goes_paragraph_by_paragraph_with_the_proofreader(project):
     """Spelling in a step of its own: one small call per paragraph with an
     agent without tools and thinking; every change is shown."""
-    flow = load(project, "text_korrigieren")
-    executor, agent = FlowExecutorService(), LektorAgent()
+    flow = load(project, "proofread_text")
+    executor, agent = FlowExecutorService(), ProofreaderAgent()
     executor.register_custom_handler(StepType.AGENT, agent)
     text = "Erster Absatz ohne Fehler.\n\nZweiter Absatz mit einem Rechtschreibfeler.\n\nDritter Absatz."
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
                        inputs=validate_form_values(flow.inputs, {"text": text}, use_defaults=True))
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
-    assert [c["agent"] for c in agent.calls] == ["lektor"] * 3
+    assert [c["agent"] for c in agent.calls] == ["proofreader"] * 3
     assert run.output["text"] == text.replace("Rechtschreibfeler", "Rechtschreibfehler")
     assert run.output["changed"] == [{"before": "Zweiter Absatz mit einem Rechtschreibfeler.",
                                       "after": "Zweiter Absatz mit einem Rechtschreibfehler."}]
 
 
-def test_the_lektor_has_no_tools_and_does_not_think(project):
+def test_the_proofreader_has_no_tools_and_does_not_think(project):
     from visual_agent_forge.backend.core import agent_loader
 
-    agent = agent_loader.load_from_file(agent_loader.agent_file(project, "lektor")[1])
+    agent = agent_loader.load_from_file(agent_loader.agent_file(project, "proofreader")[1])
     assert agent.max_tool_turns == 0 and not agent.tools and agent.options.model_dump().get("think") is False
 
 

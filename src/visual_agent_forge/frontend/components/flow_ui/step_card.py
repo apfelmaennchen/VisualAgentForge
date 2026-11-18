@@ -21,6 +21,7 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.flow_ui import step_telemetry
+from visual_agent_forge.frontend.components.open_links import render_open_links
 from visual_agent_forge.frontend.components.flow_ui.file_field import FileField, FileSource
 from visual_agent_forge.frontend.components.flow_ui.readable import readable
 from visual_agent_forge.frontend.components.event_bus import bus
@@ -335,6 +336,7 @@ class StepCard:
                     ).classes("w-full text-xs max-h-72 overflow-auto")
             if state.error:
                 render_value("Error", state.error, tone="rose")
+                render_open_links(state.error)
             if state.status.value == "awaiting_input" and self.step_type == "hitl" and state.request:
                 HitlForm(state.path, state.request, self._on_submit, self._files)
             if state.status.value == "completed" and self.step_type not in ("loop", "condition"):

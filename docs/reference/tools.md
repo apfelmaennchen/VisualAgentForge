@@ -1,12 +1,12 @@
 # Tool reference
 
-**All 55 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 57 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
-- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`read_file`](#read_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
+- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`read_file`](#read_file), [`write_text_file`](#write_text_file), [`edit_text_file`](#edit_text_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`openalex_search`](#openalex_search), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
@@ -243,14 +243,39 @@ Reads a PDF file from the session's work folder or the knowledge folder. Without
 
 ### `read_file`
 
-Reads a document from the work or knowledge folder as text: Markdown and text as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns at most 16,000 characters per call (call again with 'start' for the rest). Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub.
+Reads a document from the work or knowledge folder as text: Markdown and text as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns a part per call (a quarter of your context; call again with 'start' for the rest); a longer file starts with its outline (headings with their characters), and 'section' reads one section by its heading. Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub.
 
-**Data in flows:** text: the whole file as Markdown (from 'start' on, without it all of it) · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
+**Data in flows:** text: the whole file as Markdown (from 'start' on, without it all of it); the section under one heading only with section · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `file_path` | text | yes |  | File name (e.g. 'meeting.docx') or path relative to the work or knowledge folder |
-| `start` | integer |  | `0` | Character to start at, for the rest of a long file (the last call says where) |
+| `start` | integer |  | `0` | Character to start at, for the rest of a long file (the last call or the outline says where); with 'section': where to look for its heading, for a heading the file has twice |
+| `section` | text |  | `` | A heading of the file, e.g. 'Costs': only its section, with its subsections |
+
+### `write_text_file`
+
+Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan to work on over time. An existing file of that name is only replaced with replace=true; to change parts of it, use edit_text_file.
+
+**Data in flows:** {path, characters, replaced}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | text | yes |  | File name with its type, e.g. 'blueprint.md' |
+| `text` | text | yes |  | The whole content |
+| `replace` | true/false |  | `False` | True: replace a file of that name |
+
+### `edit_text_file`
+
+Changes a text file and saves it: replaces each 'old' passage with its 'new' one and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end). Quote passages as they are in the file (read it with read_file first); whitespace and quotation marks do not need to match. Says what was not found; the rest stays as it was. A file of the knowledge base is saved as a copy in your work folder.
+
+**Data in flows:** {path, applied, not_found: [{kind: edit|insertion, find, new}], characters}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `file_path` | text | yes |  | The file, e.g. 'blueprint.md' or a path in the work folder |
+| `edits` | list of object |  |  | Replacements, e.g. [{'old': 'passage of the file', 'new': 'its replacement'}] |
+| `insertions` | list of object |  |  | New passages, e.g. [{'after': 'passage of the file', 'text': 'new paragraph'}] |
 
 ### `render_typst`
 
@@ -268,7 +293,7 @@ Renders a document with Typst into the session's work folder: PDF, SVG or PNG (t
 
 ### `apply_text_edits`
 
-Builds changes into a text word for word: replaces each 'old' passage with its 'new' one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end; a passage an edit replaced: after its new wording). Whitespace, line breaks, quotation marks and commas between words do not need to match exactly. Returns the changed text and lists what was not found; the rest of the text stays as it was.
+For flows: builds changes a model suggested into a text, by code, word for word (to change a file, use edit_text_file): replaces each 'old' passage with its 'new' one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end; a passage an edit replaced: after its new wording). Whitespace, line breaks, quotation marks and commas between words do not need to match exactly. Returns the changed text and lists what was not found; the rest of the text stays as it was.
 
 **Data in flows:** {text, applied, not_found: [{kind: edit|insertion, find, new}]}
 

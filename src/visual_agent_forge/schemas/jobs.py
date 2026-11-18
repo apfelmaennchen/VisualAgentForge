@@ -108,6 +108,8 @@ class ModelRequestMessage(BaseModel):
     tool_calls: list[dict[str, Any]] = Field(default_factory=list, description="{name, arguments} per call")
     tool_name: str = Field(default="", description="For a tool result: the tool it came from")
     images: int = Field(default=0, description="How many images went along (not shown)")
+    turn: int | None = Field(default=None, description="The earlier turn of the session it comes from; "
+                                                         "none: the system prompt or this answer")
 
 
 class ModelRequest(BaseModel):
@@ -124,3 +126,4 @@ class ModelRequest(BaseModel):
     json_format: bool = Field(default=False, description="An answer format (JSON schema) was sent")
     tools: list[str] = Field(default_factory=list, description="The tools offered, by name")
     messages: list[ModelRequestMessage] = Field(default_factory=list)
+    earlier_turns: list[int] = Field(default_factory=list, description="The session's earlier turns sent along, by number")

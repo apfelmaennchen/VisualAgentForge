@@ -36,6 +36,40 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-18
+- `read_file` in a chat: a part is a quarter of the agent's context (was a
+  fixed 16,000 characters); a longer file starts with its outline, and
+  `section` reads one section by its heading (a long draft is read and
+  changed part by part).
+- Fix: a scanned PDF with a text layer (a library's digitized article)
+  gave only its running headers to the knowledge base and `analyze_pdf_file`;
+  such a page now gives its text layer, and a page that is only an image
+  goes through OCR also within a PDF of text pages.
+- *What the model got* is in parts: the system prompt, each earlier turn
+  sent (by number, whole or shortened to outlines), this answer; a line
+  says which turns were not sent. The telemetry's line is shorter
+  ("📜 Context: 5 earlier turns sent · 3 shortened to outlines · …"); which
+  turns were shortened, the dialog's parts say.
+- `vaf examples update` names a file the core and a pack share once, not
+  once per pack. The flow builder's skill: a script raises on an input of
+  the wrong shape (an agent's object where it expects a list) instead of
+  skipping it.
+- Fix: *Save and run* (a flow with unsaved changes) no longer empties the
+  start form; the run gets the inputs typed before.
+- New tools `write_text_file` and `edit_text_file`: a draft that grows over
+  time as a file in the work folder, changed in parts; Trico has them (and
+  `read_file`) and keeps a blueprint or notes as a Markdown file; a turn
+  that writes or changes one shows it beside the chat, rendered.
+- An error that names a web address (a page VAF could not load, often a
+  CAPTCHA) has an *Open in browser* button, in flow step cards and under
+  tool calls in the chat.
+- Example packs: *text* is English (*Proofread a text*, `proofread_text`,
+  agent `proofreader`, before `text_korrigieren` and `lektor`); pack titles
+  and descriptions are English; the German *Arbeitszeugnis* pack is hidden
+  (`hidden: true`: not listed, still added by name).
+- `SECURITY.md`: how to report a vulnerability, what VAF protects and what
+  it does not (no login, no sandbox for scripts, projects in one VAF).
+
 ### 2026-11-17
 - README: a *Status: pre-release* note at the top: what is tested, what is
   less proven, one person per VAF, where problems go.

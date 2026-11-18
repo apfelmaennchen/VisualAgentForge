@@ -563,9 +563,9 @@ breaks from a PDF, of quotation marks and of a comma between words, and lists wh
 words and names passages that should have stayed. Together they let a
 flow change a text without a model rewriting what it was not asked to.
 
-The template flow **Text korrigieren** (`text_korrigieren`) shows the
+The template flow **Proofread a text** (`proofread_text`) shows the
 pattern at its smallest: spelling, grammar and punctuation of any text,
-paragraph by paragraph, each in one call with the agent `lektor` (no tools,
+paragraph by paragraph, each in one call with the agent `proofreader` (no tools,
 no thinking, one job), then `merge_texts` and `compare_texts`, so every
 correction is shown. Other flows run it as a sub-flow at the end, where it
 also catches the mistakes earlier model steps made. One job per step keeps

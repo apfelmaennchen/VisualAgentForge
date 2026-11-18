@@ -157,10 +157,10 @@ def history_text(history: Dict[str, Any]) -> str:
     """What of the earlier turns the model got, in one line: shortening
     happens in the background, so the telemetry says it."""
     turns, outlined = history.get("turns", 0), history.get("outlined") or []
-    parts = [f"📜 History: {turns} earlier turn{'s' if turns != 1 else ''} sent"]
+    # Which turns were shortened: the parts of "What the model got" beside it say so
+    parts = [f"📜 Context: {turns} earlier turn{'s' if turns != 1 else ''} sent"]
     if outlined:
-        numbers = ", ".join(str(n) for n in outlined)
-        parts.append(f"{len(outlined)} shortened to outlines (turn {numbers}; the session history has them in full)")
+        parts.append(f"{len(outlined)} shortened to outlines")
     else:
         parts.append("all whole" if turns else "")
     if history.get("skills_left_out"):

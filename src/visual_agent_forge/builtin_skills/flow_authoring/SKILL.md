@@ -315,6 +315,14 @@ def total(items):
 ```
 ````
 
+A script raises on an input of the wrong shape instead of skipping it: an
+agent step with an output schema gives an object (`{themes: [...]}`), so
+the script gets `{{ steps.themes.themes }}`, or it checks
+`isinstance(themes, list)` and raises with what it got. Skipping what does
+not fit (`if not isinstance(t, dict): continue`) once put every source of
+a dossier under one leftover theme, and the check and the trial run saw
+no error.
+
 ## Triggers (only when asked)
 
 A flow can start itself; add `triggers:` to the frontmatter only when the

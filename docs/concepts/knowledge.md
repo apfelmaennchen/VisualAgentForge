@@ -51,8 +51,8 @@ like everything else (large binaries may belong into `.gitignore`).
    into the project's `knowledge/` folder directly. Indexed are **PDF
    (.pdf), texts (.docx, .odt), presentations (.pptx, .odp), spreadsheets
    (.xlsx, .xls, .ods, .csv), web pages (.html, .htm), e-books (.epub),
-   Markdown and text (.md, .txt)**, Microsoft Office and OpenDocument alike; PDFs without a text layer (scans) are read with
-   OCR. Old Word and PowerPoint files (.doc, .ppt) are not: save them as
+   Markdown and text (.md, .txt)**, Microsoft Office and OpenDocument alike; PDF pages without a text layer (scans) are read with
+   OCR, page by page. Old Word and PowerPoint files (.doc, .ppt) are not: save them as
    .docx or .pptx. Sub-folders help to search narrowly.
    **A web page** (globe icon in the folder selector, or
    `vaf knowledge add <url>`): VAF loads it and keeps it as a Markdown file
@@ -172,7 +172,10 @@ in *Knowledge* (no agent deletes files).
   [pymupdf4llm](https://github.com/pymupdf/pymupdf4llm): headings are
   recognized by their font size (so a book's chunks carry their chapter,
   e.g. "Chapter 3 › Dictionaries") and ruled tables become Markdown tables.
-  Scans without a text layer are read with local OCR. Word, PowerPoint,
+  A scanned page with a text layer (a library's digitized article: the
+  scan as an image, its OCR text over it) gives that layer as plain text,
+  since pymupdf4llm leaves out text on an image; a page without one is
+  read with local OCR, also within a PDF of text pages. Word, PowerPoint,
   Excel, CSV, web pages and e-books become Markdown with
   [markitdown](https://github.com/microsoft/markitdown): Word headings stay
   headings; a slide becomes its title as heading, its text and its speaker

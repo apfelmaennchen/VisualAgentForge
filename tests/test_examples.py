@@ -38,7 +38,7 @@ def test_the_core_has_no_mail_and_a_pack_brings_what_it_uses():
     # Found from the files: the agent of the flows, its skills, the sub-flows,
     # the sub-flow's agent, the script of a step, a task in a loop
     for rel in ("agents/arbeitszeugnis/zeugnis_pruefer.md", "agents/arbeitszeugnis/zeugnis_schreiber.md", "skills/arbeitszeugnis/zeugnis_form/references/recht.md",
-                "flows/arbeitszeugnis/zeugnis_redigieren.md", "flows/text_korrigieren.md", "agents/lektor.md",
+                "flows/arbeitszeugnis/zeugnis_redigieren.md", "flows/proofread_text.md", "agents/proofreader.md",
                 "scripts/zeugnis_gesamtformel.py", "tasks/arbeitszeugnis/zeugnis_satz_anpassen.md",
                 "workbench/examples/zeugnis_testsatz.csv"):
         assert rel in zeugnis, rel
@@ -59,21 +59,32 @@ def test_each_pack_alone_passes_the_flow_check(tmp_path, pack):
 def test_update_replaces_only_what_you_did_not_change(tmp_path, monkeypatch):
     examples.install(tmp_path, ["text"], with_core=True)
     assert examples.installed(tmp_path) == ["text"]
-    lektor, task = tmp_path / "agents" / "lektor.md", tmp_path / "tasks" / "text_korrigieren.md"
-    lektor.write_text(lektor.read_text() + "\n- Mein eigener Hinweis.\n", encoding="utf-8")
+    proofreader, task = tmp_path / "agents" / "proofreader.md", tmp_path / "tasks" / "proofread_text.md"
+    proofreader.write_text(proofreader.read_text() + "\n- Mein eigener Hinweis.\n", encoding="utf-8")
     # A newer template: both files changed there
     template = tmp_path / "template"
     import shutil
     shutil.copytree(settings.TEMPLATES_DIR, template)
-    for rel in ("agents/lektor.md", "tasks/text_korrigieren.md"):
+    for rel in ("agents/proofreader.md", "tasks/proofread_text.md"):
         (template / rel).write_text((template / rel).read_text() + "\n<!-- v2 -->\n", encoding="utf-8")
     monkeypatch.setattr(settings, "TEMPLATES_DIR", template)
 
     result = examples.install(tmp_path, ["text"])
-    assert result.updated == ["tasks/text_korrigieren.md"] and result.kept == ["agents/lektor.md"]
-    assert "v2" in task.read_text() and "Mein eigener Hinweis" in lektor.read_text()
+    assert result.updated == ["tasks/proofread_text.md"] and result.kept == ["agents/proofreader.md"]
+    assert "v2" in task.read_text() and "Mein eigener Hinweis" in proofreader.read_text()
     forced = examples.install(tmp_path, ["text"], force=True)
-    assert forced.updated == ["agents/lektor.md"] and "v2" in lektor.read_text()
+    assert forced.updated == ["agents/proofreader.md"] and "v2" in proofreader.read_text()
+
+
+def test_a_file_of_the_core_and_a_pack_is_reported_once(tmp_path):
+    # example_review's flow names vaf_default, which the core brings too
+    pack = next(name for name, entry in examples.packs().items()
+                if "agents/vaf_default.md" in examples.resolve(entry).files)
+    examples.install(tmp_path, [pack], with_core=True)
+    default = tmp_path / "agents" / "vaf_default.md"
+    default.write_text(default.read_text() + "\n- Mein eigener Hinweis.\n", encoding="utf-8")
+    result = examples.install(tmp_path, [pack], with_core=True)
+    assert result.kept == ["agents/vaf_default.md"]
 
 
 def test_unknown_pack_is_refused(tmp_path):
@@ -93,7 +104,7 @@ def test_a_new_project_gets_the_core_and_the_packs_asked_for(vaf_home):
     project_loader.create_new_project(CreateProjectRequest(name="A", slug="a", examples=["mail"]))
     folder = vaf_home / "projects" / "a"
     assert (folder / "agents" / "vaf_default.md").is_file() and (folder / "agents" / "email_manager.md").is_file()
-    assert not (folder / "flows" / "arbeitszeugnis").exists() and not (folder / "agents" / "lektor.md").exists()
+    assert not (folder / "flows" / "arbeitszeugnis").exists() and not (folder / "agents" / "proofreader.md").exists()
     assert json.loads((folder / ".forge" / "examples.json").read_text())["packs"] == ["mail"]
     project_loader.create_new_project(CreateProjectRequest(name="B", slug="b"))
     # No flows of its own: Build a flow and its tasks are built in, not copied
@@ -114,7 +125,9 @@ def test_the_api_lists_the_packs():
     app.include_router(projects.router, prefix="/projects")
     packs = TestClient(app).get("/projects/examples").json()
     assert {"name": "mail", "title": "Mail"}.items() <= packs[0].items()
-    assert [p["name"] for p in packs] == list(examples.packs())
+    # A hidden pack (not part of the release) is not offered, still added by name
+    assert [p["name"] for p in packs] == list(examples.listed())
+    assert "arbeitszeugnis" in examples.packs() and "arbeitszeugnis" not in examples.listed()
 
 
 def test_cli_adds_and_updates(vaf_home, capsys):

@@ -52,9 +52,29 @@ def _message(message: Any) -> ModelRequestMessage:
     )
 
 
-def record(job_id: str, request: dict[str, Any]) -> None:
+def by_turn(messages: list[ModelRequestMessage], turns: list[int]) -> list[ModelRequestMessage]:
+    """Marks each message with the earlier turn it comes from. Every earlier
+    turn starts with its prompt, one user message, and the history comes
+    before this answer's prompt: so the user messages in order are the
+    earlier turns, then this answer (what follows its prompt, notes of the
+    orchestrator included, is this answer)."""
+    pending, current, in_answer = list(turns), None, False
+    for message in messages:
+        if message.role == "system":
+            continue
+        if message.role == "user" and not in_answer:
+            if pending:
+                current = pending.pop(0)
+            else:
+                current, in_answer = None, True
+        message.turn = current
+    return messages
+
+
+def record(job_id: str, request: dict[str, Any], turns: list[int] | None = None) -> None:
     """Keeps a copy of a call's arguments; the conversation list goes on
-    growing in the orchestrator, so it is copied now."""
+    growing in the orchestrator, so it is copied now. `turns`: the earlier
+    turns sent along, in order."""
     with _lock:
         calls = _requests[job_id].calls + 1 if job_id in _requests else 1
         _requests[job_id] = ModelRequest(
@@ -66,7 +86,8 @@ def record(job_id: str, request: dict[str, Any]) -> None:
             think=request.get("think"),
             json_format=bool(request.get("format")),
             tools=[_tool_name(t) for t in request.get("tools") or []],
-            messages=[_message(m) for m in request.get("messages") or []],
+            messages=by_turn([_message(m) for m in request.get("messages") or []], turns or []),
+            earlier_turns=list(turns or []),
         )
         _requests.move_to_end(job_id)
         while len(_requests) > KEPT_JOBS:
@@ -82,13 +103,14 @@ class RecordingClient:
     """An Ollama client that notes each chat call of one job, then makes it
     as it is: the orchestrator stays untouched."""
 
-    def __init__(self, client: Any, job_id: str) -> None:
+    def __init__(self, client: Any, job_id: str, turns: list[int] | None = None) -> None:
         self._client = client
         self._job_id = job_id
+        self._turns = list(turns or [])
 
     def chat(self, **kwargs: Any) -> Any:
         try:
-            record(self._job_id, kwargs)
+            record(self._job_id, kwargs, self._turns)
         except Exception:  # looking at a request must never cost the turn
             pass
         return self._client.chat(**kwargs)

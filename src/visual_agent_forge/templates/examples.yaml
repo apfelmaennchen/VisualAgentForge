@@ -2,11 +2,13 @@
 # project template next to this file. Name only what a user would choose:
 # the agents, tasks, skills, sub-flows and scripts a flow or agent uses are
 # found from the files themselves (backend/core/examples.py). Files no
-# reference names (example data) go under `files`.
+# reference names (example data) go under `files`. `hidden: true` keeps a pack
+# out of the lists (the new-project dialog, `vaf examples list`); it is still
+# added or updated by its name.
 
 core:
-  title: Basis
-  description: Die Agenten für Chat und Trico ohne Sachgebiet
+  title: Core
+  description: The agents for the chat and Trico, without a subject
   agents: [vaf_default, vaf_slim, vaf_max, vaf_image_analyzer, vaf_session_summarizer, vaf_knowledge_analyzer]
   skills: [delegate_images, delegate_history, delegate_knowledge, delegate_general]
   files: [.env.example, .gitignore]
@@ -14,7 +16,7 @@ core:
 packs:
   mail:
     title: Mail
-    description: Postfach lesen, sortieren und beantworten (IMAP/SMTP); Trico gibt Mailarbeit an email_manager ab
+    description: Read, sort and answer a mailbox (IMAP/SMTP); Trico hands mail work to email_manager
     agents: [email_manager]
     skills: [delegate_email]
     flows: [answer_email, sort_inbox]
@@ -22,37 +24,39 @@ packs:
   arbeitszeugnis:
     title: Arbeitszeugnis
     description: Deutsche Arbeitszeugnisse prüfen, auf eine Zielnote anpassen, redigieren; Testsatz zum Messen
+    # German only, not part of the release (docs/examples/arbeitszeugnis.md)
+    hidden: true
     flows: [arbeitszeugnis_pruefen, zeugnis_testsatz]
     files: [workbench/examples/zeugnis_testsatz.csv]
   dokumente:
-    title: Dokumente
-    description: Rechnungen und Serienbriefe als PDF (Typst); Trico gibt Dokumente an document_designer ab
+    title: Documents
+    description: Invoices and serial letters as PDF (Typst); Trico hands documents to document_designer
     agents: [document_designer]
     skills: [delegate_documents]
     flows: [write_invoice, serial_letters]
     files: [workbench/examples/contacts.csv]
   tabellen:
-    title: Tabellen
-    description: CSV- und Excel-Dateien lesen, vergleichen und ändern
+    title: Tables
+    description: Read, compare and change CSV and Excel files
     agents: [tabular_file_agent]
     # It hands big files to tabular_file_sub_agent: a delegating skill is
     # only followed when a pack names it
     skills: [tabular_file_operations]
   text:
     title: Text
-    description: Texte korrigieren (Agent lektor), zusammenfassen, Quellen sammeln und mehrere zu einem Dossier verdichten
-    flows: [text_korrigieren, summarize_document, synthesize_documents, collect_sources]
+    description: Proofread texts (agent proofreader), summarize them, collect sources and condense several into a dossier
+    flows: [proofread_text, summarize_document, synthesize_documents, collect_sources]
   entscheidungen:
-    title: Entscheidungen
-    description: Nachrichten einordnen mit dem Decision-Modell, im Vergleich mit einem Agenten
+    title: Decisions
+    description: Sort messages with the decision model, compared with an agent
     flows: [triage_message, compare_decision_agent]
   ausflug:
-    title: Ausflug
-    description: Wochenendziele mit Wetter und Anreise vergleichen
+    title: Weekend trip
+    description: Compare weekend destinations by weather and journey
     flows: [weekend_trip]
     tasks: [weather_forecast]
   code_review:
-    title: Code-Review
-    description: Ein Agent für Code-Reviews; dazu ein Beispiel-Flow für Review-Schritt und Bedingung (Recherche mit Rückfrage, kein Code-Review)
+    title: Code review
+    description: An agent for code reviews; with an example flow for a review step and a condition (research with a question back, not a code review)
     agents: [code_review_agent]
     flows: [example_review]

@@ -6,8 +6,8 @@ revising them, with a test set to measure the models. It shows small
 skills for a local model, a big job in small flow steps, scripts where a
 rule is safer than a model, and a decision model sorting first.**
 
-Not part of the release: it is in German only. It stays an example pack
-(`vaf examples add arbeitszeugnis`) until example packs can be installed
+Not part of the release: it is in German only. It stays a hidden example
+pack (not in the lists; `vaf examples add arbeitszeugnis` adds it) until example packs can be installed
 from outside VAF; then it moves to a repository of its own
 ([roadmap](../plans/roadmap.md)).
 
@@ -87,8 +87,8 @@ then the tasks a target length, and each section gets one small call with
 only its own jobs (an Endzeugnis's closing is written anew in the target
 grade); a section without a job stays as it was, and `merge_texts` puts
 them together. Spelling is not one of these jobs: with *Rechtschreibung
-und Form korrigieren* the flow **Text korrigieren** runs afterwards on the
-finished text (agent `lektor`, one paragraph per call, no tools, no
+und Form korrigieren* the flow **Proofread a text** runs afterwards on the
+finished text (agent `proofreader`, one paragraph per call, no tools, no
 thinking). The grading wordings (the new ones and the graded quotes
 left as they were) go along as protected. The tool `compare_texts` then shows every changed sentence before and after,
 counts the words and warns when a protected wording is no longer in the

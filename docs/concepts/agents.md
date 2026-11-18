@@ -137,11 +137,15 @@ agent is told so, and with the tools `session_history_search` and
 `session_history_read` (in the default tools) it looks older turns up
 itself: "what did we decide about the Miller offer?" works after 50 turns
 as well. The telemetry under an answer says what of the history the model got:
-"📜 History: 5 earlier turns sent · 2 shortened to outlines (turn 3, 4) ·
-skills of 1 older turn left out · 12 older turns not sent". Beside it,
+"📜 Context: 5 earlier turns sent · 2 shortened to outlines · skills of 1
+older turn left out · 12 older turn(s) not sent". Beside it,
 **What the model got** opens the answer's last model call word for word:
 the system prompt, the history as it was shortened, the tool results and
-the prompt, with the options and the tools offered. VAF keeps it in
+the prompt, with the options and the tools offered. It is in parts: the
+system prompt, each earlier turn sent (by number, "whole" or "tool results
+shortened to outlines"), and this answer (its prompt and its tool rounds),
+so five turns sent are five parts; the turns before them are only in the
+session history. VAF keeps it in
 memory for the newest answers only, not stored: after a restart, or for a
 run of `vaf` on the command line, the dialog says it is not kept.
 

@@ -246,7 +246,6 @@ def test_the_telemetry_says_what_of_the_history_the_model_got():
     history = turn("6", page) + turn("7", page) + turn("8", page)
     report = session_history.history_report(session_history.fit_history(history, 12288, 0.5), total_turns=10)
     assert report == {"turns": 3, "outlined": [6], "skills_left_out": 0, "not_sent": 7}
-    assert history_text(report) == ("📜 History: 3 earlier turns sent · 1 shortened to outlines (turn 6; the "
-                                    "session history has them in full) · 7 older turn(s) not sent")
+    assert history_text(report) == "📜 Context: 3 earlier turns sent · 1 shortened to outlines · 7 older turn(s) not sent"
     whole = session_history.history_report(session_history.fit_history(turn("8", "ok"), 32768, 0.5), 1)
-    assert history_text(whole) == "📜 History: 1 earlier turn sent · all whole"
+    assert history_text(whole) == "📜 Context: 1 earlier turn sent · all whole"

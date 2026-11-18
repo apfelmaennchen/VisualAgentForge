@@ -96,14 +96,14 @@ steps:
       fallbacks: "{{ steps.abschnitte | map(attribute='text') | list }}"
 
   # 4. Auf Wunsch: Rechtschreibung, Grammatik, Zeichensetzung als eigener
-  #    Flow mit eigenem Agenten (lektor: keine Tools, kein Thinking)
+  #    Flow mit eigenem Agenten (proofreader: keine Tools, kein Thinking)
   - id: korrektur
     type: condition
     condition: "inputs.korrektur"
     then:
       - id: korrigiert
         type: flow
-        flow_ref: text_korrigieren
+        flow_ref: proofread_text
         inputs:
           text: "{{ steps.text.text }}"
 
@@ -132,7 +132,7 @@ im Blick behalten. Läuft allein oder als Teil von *Arbeitszeugnis prüfen*.
 | `abschnitte` | Python: aufeinanderfolgende Teile eines Abschnitts zusammen; bei einer Wortgrenze bekommen erst Unternehmen, dann Aufgaben eine Zielzahl, die Bewertung nie |
 | `redigiert` | Je Abschnitt `zeugnis_abschnitt` mit dem Agenten `zeugnis_schreiber`: nur dessen Aufträge (Endzeugnis: Zeitform außer bei Unternehmensdarstellung und Persönlichkeitsmerkmalen, die im Präsens bleiben, Überschrift, Enddatum, neue Schlussformel in der Zielnote; Kürzen; Hinweise); bewertende Formulierungen bleiben wörtlich; ein Abschnitt ohne Auftrag wird nicht geschickt |
 | `text` | `merge_texts` setzt zusammen; ein Abschnitt ohne Auftrag bleibt im Original |
-| `korrektur` | Nur mit *Rechtschreibung und Form korrigieren*: der Flow **Text korrigieren**, Absatz für Absatz mit dem Agenten `lektor` (nur Rechtschreibung, Grammatik, Zeichensetzung; keine Tools, kein Thinking), am fertigen Text, so dass er auch Fehler der Redaktion findet |
+| `korrektur` | Nur mit *Rechtschreibung und Form korrigieren*: der Flow **Proofread a text**, Absatz für Absatz mit dem Agenten `proofreader` (nur Rechtschreibung, Grammatik, Zeichensetzung; keine Tools, kein Thinking), am fertigen Text, so dass er auch Fehler der Redaktion findet |
 | `pruefung` | `compare_texts`: was sich geändert hat, Wortzahl, welche geschützte Formulierung nicht mehr wörtlich dasteht |
 
 ```python

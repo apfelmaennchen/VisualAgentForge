@@ -37,7 +37,7 @@ Every tool with its parameters, approval rule and settings:
 | Mail (IMAP) | `imap_read_emails` (search with IMAP criteria), `imap_list_folders`, `imap_create_folder`, `imap_move_email`, `imap_set_flags`, `imap_delete_email` (these three take a list of up to 50 IDs: one call, one approval), `imap_download_attachments` |
 | Mail (SMTP) | `smtp_send_email` (with attachments from the work or knowledge folder) |
 | Spreadsheets (CSV/XLSX/ODS) | `analyze_tabular_file`, `search_tabular_file_rows`, `compare_tabular_files`, `add_tabular_column`, `append_tabular_rows`, `update_tabular_file_cell`, `batch_update_tabular_rows` |
-| Documents | `read_file` (any document the knowledge base reads, as Markdown: text, Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books; a flow gets all of it, a chat 16,000 characters per call), `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst), `apply_text_edits` (build changes old → new and insertions into a text word for word), `compare_texts` (changed sentences, word counts, passages that must stay), `split_text`, `merge_texts` |
+| Documents | `read_file` (any document the knowledge base reads, as Markdown: text, Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books; a flow gets all of it, a chat a quarter of the agent's context per call, a long file with its outline first, one section by its heading with `section`), `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst), `apply_text_edits` (build changes old → new and insertions into a text word for word), `compare_texts` (changed sentences, word counts, passages that must stay), `split_text`, `merge_texts` |
 | Filing | `move_file` (moves or copies a file into a folder of the project, e.g. `ablage/rechnungen`; never overwrites), `list_files` (the folders and files of a project folder) |
 | Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_context_window`, `knowledge_file_outline`, `knowledge_fetch_chunks`, `knowledge_add` (a web page, a file behind a URL or a work file into `knowledge/`, indexed in the background) |
 | Web | `websearch`, `scrape_website` (a page's main text, a PDF behind the link too), `openalex_search` (scholarly papers, see below), `xray_search_linkedin`, `generic_api_request` |
@@ -58,6 +58,34 @@ access only unless `open_access_only` is off; `year_from` and
 shared with your network's address); a key of your own goes into the
 project's `.env` as `OPENALEX_API_KEY` and is sent to api.openalex.org
 only. OpenAlex's notes to AI agents in its answers are not passed on.
+
+**Drafts as files:** `write_text_file` saves a text file (Markdown, text,
+JSON, YAML) in the session's work folder, a draft to work on over time;
+it replaces a file of the same name only with `replace: true`.
+`edit_text_file` changes such a file in parts and saves it: the model
+quotes the passage to replace or to insert after, VAF finds it (whitespace
+and quotation marks do not count) and says what it did not find, so a
+small model does not rewrite and shorten the whole document each time.
+To change a long draft the model need not read all of it: `read_file`
+starts a file longer than one part with its outline (each heading with
+its characters) and reads one section by its heading (`section:
+"Costs"`, with its subsections; a heading the file has twice: the first
+from `start` on). A part is a quarter of the agent's context (`num_ctx`,
+at least 4,000 and at most 48,000 characters), not a fixed size.
+A file of the knowledge base or a parent session is never changed: the
+edit is saved as a copy in the session folder. Trico has both: a
+blueprint he drafts stays in his work folder and grows over the
+conversations; a turn that writes or changes it shows it beside the chat
+(Markdown rendered), as it shows a PDF it made. `apply_text_edits` does the same to a
+text in a flow, without a file: a model step suggests the changes, a tool
+step builds them in by code.
+
+**A page VAF could not load** (a CAPTCHA, a login, a blocked server): an
+error that names a web address, in a flow step's card or under a tool
+call in the chat, has an **Open in browser** button per address. Your
+browser can pass what VAF's server cannot; save the file there and add it
+under *Knowledge › Upload*. VAF does not download it itself: it would meet
+the same wall.
 
 The session history tools reach back in the conversation: the model gets
 only the last turns (`VAF_HISTORY_TURNS`, see [agents](agents.md)), and
