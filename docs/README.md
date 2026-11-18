@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-18
+- `get_flow_run`: `save_as` saves a run's result (or a step's) whole as a
+  file in the agent's work folder, without the model copying it; pages
+  follow the agent's context as in `read_file` (were 6,000 characters).
 - `read_file` in a chat: a part is a quarter of the agent's context (was a
   fixed 16,000 characters); a longer file starts with its outline, and
   `section` reads one section by its heading (a long draft is read and

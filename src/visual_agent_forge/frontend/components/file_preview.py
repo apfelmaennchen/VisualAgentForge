@@ -38,6 +38,15 @@ MAX_TEXT_BYTES = 400_000
 MAX_DOCUMENTS = 8
 
 
+def _wrote(step: dict[str, Any]) -> bool:
+    """A tool step that wrote a text file: the writing tools, and
+    get_flow_run saving a run's result (save_as)."""
+    if step.get("is_error"):
+        return False
+    return step.get("name") in WRITING_TOOLS or (
+        step.get("name") == "get_flow_run" and str(step.get("result") or "").startswith("Saved "))
+
+
 def find_documents(values: Iterable[Any]) -> list[tuple[str, str]]:
     """(folder, path) of the documents named in these values (texts, or
     dicts and lists holding texts), in order, each once."""
@@ -53,7 +62,7 @@ def find_documents(values: Iterable[Any]) -> list[tuple[str, str]]:
             if value.get("type") in NOT_DOCUMENTS or (
                     value.get("type") == "tool" and value.get("name") in INSTRUCTION_TOOLS):
                 return
-            if value.get("type") == "tool" and value.get("name") in WRITING_TOOLS and not value.get("is_error"):
+            if value.get("type") == "tool" and _wrote(value):
                 for folder, path in TEXT_DOCUMENT.findall(str(value.get("result") or "")):
                     if (folder.lower(), path) not in found:
                         found.append((folder.lower(), path))

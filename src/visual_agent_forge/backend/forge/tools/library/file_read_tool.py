@@ -51,9 +51,11 @@ class Heading:
     end: int = 0  # where its section ends: the next heading of its level or higher
 
 
-def piece_chars(num_ctx: int) -> int:
+def piece_chars(num_ctx: int, default: int | None = None) -> int:
+    """What a chat gets per call; `default` (DEFAULT_CHARS) when the context
+    is not known."""
     if not num_ctx:
-        return DEFAULT_CHARS
+        return DEFAULT_CHARS if default is None else default
     return max(MIN_CHARS, min(MAX_CHARS, int(num_ctx * CONTEXT_SHARE * CHARS_PER_TOKEN)))
 
 

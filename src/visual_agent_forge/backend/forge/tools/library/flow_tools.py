@@ -32,6 +32,9 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from visual_agent_forge.backend.forge.tools.library.file_read_tool import piece_chars
+from visual_agent_forge.backend.forge.tools.library.file_write_tool import check_text_file
+from visual_agent_forge.backend.forge.tools.path_resolver import display_path, session_output_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.schemas.flows import problems_text
@@ -164,7 +167,9 @@ def start_flow(
         "result, read it whole: 'start' pages through the result, 'step' reads one step's result "
         "(the report lists the step ids), e.g. the sources a dossier was written from, and 'find' "
         "reads only the parts holding a text (the section under its heading), e.g. one source's "
-        "summary by its file name."
+        "summary by its file name. 'save_as' saves the whole result (or the step's) as a file in your "
+        "work folder, without reading it: to keep, read by section (read_file), change or add to the "
+        "knowledge base."
     ),
 )
 def get_flow_run(
@@ -182,6 +187,13 @@ def get_flow_run(
         str | None,
         Field(default=None, description="Only the parts holding this text, e.g. a file name or a heading"),
     ] = None,
+    save_as: Annotated[
+        str | None,
+        Field(default=None, description="A file name, e.g. 'book_summary.md': saves the result (or the step's) "
+                                        "whole in your work folder instead of showing it"),
+    ] = None,
+    _session_id: str = "",
+    _num_ctx: int = 0,
 ) -> str:
     from visual_agent_forge.backend.services.flows import flow_report
     from visual_agent_forge.backend.services.flows.flow_run_manager import FlowRunNotFound
@@ -195,7 +207,7 @@ def get_flow_run(
         name = manager.executor.flow_loader.load_flow_by_id(run.flow_id, Path(_project.path)).name
     except Exception:
         name = run.flow_id  # the flow file was renamed or deleted since
-    if step is None and not start and not find:
+    if step is None and not start and not find and not save_as:
         return flow_report.describe(run, name, with_steps=True)
     if step is None:
         if run.output is None:
@@ -215,7 +227,23 @@ def get_flow_run(
             return (f"'{find}' is not in {where}. Steps with results: "
                     f"{', '.join(flow_report.steps_with_results(run))}.")
         value = parts
-    return flow_report.page(value, start, f"get_flow_run(execution_id{args}, start={{next}})")
+    if save_as:
+        return _save_result(_project, _session_id, flow_report.as_text(value), save_as, where)
+    size = piece_chars(_num_ctx, default=flow_report.PAGE_CHARS)
+    return flow_report.page(value, start, f"get_flow_run(execution_id{args}, start={{next}})", size)
+
+
+def _save_result(project: ProjectContext, session_id: str, text: str, name: str, where: str) -> str:
+    """The result as a file, written by VAF: a model copying 50,000
+    characters with write_text_file would shorten them (and pay for them
+    twice)."""
+    check_text_file(name, text)
+    target = session_output_path(project, session_id, name)
+    if target.exists():
+        raise ValueError(f"'{target.name}' exists already in your work folder: give another name.")
+    target.write_text(text, encoding="utf-8")
+    return (f"Saved {where} as {display_path(project, target)} ({len(text):,} characters). Read it with "
+            "read_file (its outline, then one part with section), change it with edit_text_file.")
 
 
 # The last report and its error count per chat session: the same problems

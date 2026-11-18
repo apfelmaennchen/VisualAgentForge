@@ -344,12 +344,16 @@ built-in skill `run_flows`):
 - `get_flow_run`: the state of a run: running, waiting for a review,
   failed, or completed with its result and documents (a long result as
   its start, its end, where a dossier's check stands, and its sections). To
-  discuss a result the agent reads it whole: `start` pages on (6,000
-  characters at a time), `step` reads one step's result (the report lists
+  discuss a result the agent reads it whole: `start` pages on (a quarter
+  of the agent's context at a time, as `read_file`), `step` reads one step's result (the report lists
   the step ids), e.g. the summaries a dossier was written from, and `find`
   only the parts holding a text (the section under its heading, e.g. one
-  source's summary by its file name). Its text counts as outside content
-  (what the run's steps read).
+  source's summary by its file name). `save_as` saves the result (or a
+  step's) whole as a text file in the agent's work folder, written by VAF,
+  not copied by the model: a book's summary of 50,000 characters is then
+  read by section (`read_file`), changed (`edit_text_file`) or added to
+  the knowledge base, and shows beside the chat. Its text counts as
+  outside content (what the run's steps read).
 
 When a run the agent started stops (completed, failed, cancelled, waiting
 for a review), its chat session gets a **note**. The next message in that

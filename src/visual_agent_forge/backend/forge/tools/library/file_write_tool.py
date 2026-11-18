@@ -38,7 +38,7 @@ TEXT_SUFFIXES = (".md", ".txt", ".json", ".yaml", ".yml")
 MAX_CHARS = 200_000
 
 
-def _check(name: str, text: str) -> None:
+def check_text_file(name: str, text: str) -> None:
     suffix = Path(name).suffix.lower()
     if suffix not in TEXT_SUFFIXES:
         raise ValueError(f"'{name}': only text files ({', '.join(TEXT_SUFFIXES)}); "
@@ -66,7 +66,7 @@ def write_text_file(
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
     content = str(text or "")
-    _check(name, content)
+    check_text_file(name, content)
     target = session_output_path(_project, _session_id, name)
     existed = target.exists()
     if existed and not replace:
@@ -110,7 +110,7 @@ def edit_text_file(
     source = resolve_input_path(_project, _session_id, file_path, extensions=set(TEXT_SUFFIXES))
     changed = apply_text_edits(text=source.read_text(encoding="utf-8"), edits=edits, insertions=insertions,
                                _json_output=True)
-    _check(source.name, changed["text"])
+    check_text_file(source.name, changed["text"])
     target = copy_on_write_path(_project, _session_id, source)
     if changed["applied"]:
         target.write_text(changed["text"], encoding="utf-8")

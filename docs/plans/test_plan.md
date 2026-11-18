@@ -2817,6 +2817,17 @@ challenge was missing.
 - [ ] A Word file with headings (or a PDF) → its outline and a section
       work the same.
 
+## 111. A flow's result as a file (2026-11-18)
+
+- [ ] Trico summarizes a book with a flow; "save the summary" →
+      `get_flow_run` with `save_as`, the file shows beside the chat, the
+      characters match the run's result (no shortening).
+- [ ] Days later in the same session: "what does chapter 5 say?" → he
+      reads the file with `read_file` (outline, `section`), not the run.
+- [ ] The same name again → error, he picks another name.
+- [ ] Paging a long result with gemma4:12b (32k) → parts of about 28,000
+      characters.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
