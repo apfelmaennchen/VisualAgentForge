@@ -39,7 +39,9 @@ Newest first. Details are in the pages above and in the git log.
 ### 2026-11-18
 - *What the model got* is in parts: the system prompt, each earlier turn
   sent (by number, whole or shortened to outlines), this answer; a line
-  says which turns were not sent.
+  says which turns were not sent. The telemetry's line is shorter
+  ("📜 Context: 5 earlier turns sent · 3 shortened to outlines · …"); which
+  turns were shortened, the dialog's parts say.
 - `vaf examples update` names a file the core and a pack share once, not
   once per pack. The flow builder's skill: a script raises on an input of
   the wrong shape (an agent's object where it expects a list) instead of
