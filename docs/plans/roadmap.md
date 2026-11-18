@@ -1025,6 +1025,9 @@ documentation to them.
 
 Launch polish: a version number that is shown and released, CI running the
 tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
+When the repository goes public: switch on *Settings › Code security ›
+Private vulnerability reporting* (GitHub offers it for public repositories
+only); `SECURITY.md` points to it.
 
 ---
 
