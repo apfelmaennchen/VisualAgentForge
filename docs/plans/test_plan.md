@@ -2780,6 +2780,18 @@ challenge was missing.
       that field starts from its default, the others keep their values.
 - [ ] Another flow picked → its own form, empty (or its defaults).
 
+## 108. What the model got, by turn (2026-11-18)
+
+- [ ] A Trico session with more turns than `VAF_HISTORY_TURNS` (5): under
+      the newest answer *What the model got* → the system prompt, five
+      parts "Earlier turn N" (the last five numbers), "This answer"
+      opened; the line above names the turns not sent.
+- [ ] A long turn with big tool results earlier (a PDF read): its part
+      says "tool results shortened to outlines", as the telemetry's
+      history line does.
+- [ ] A new session's first answer → "no earlier turns", only the system
+      prompt and this answer.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

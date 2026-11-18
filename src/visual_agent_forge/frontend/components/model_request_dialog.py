@@ -33,6 +33,48 @@ def message_heading(index: int, message: Any) -> str:
     return f"{index} · {role} · " + " · ".join(extras)
 
 
+SHORTENED = "[shortened from "  # session_history's mark on an outlined tool result
+
+
+def groups(request: Any) -> list[tuple[str, list[tuple[int, Any]]]]:
+    """The messages in parts, each with its heading: the system prompt, each
+    earlier turn, this answer. A part holds (number, message) pairs, the
+    numbers counting all messages of the call."""
+    parts: list[list[tuple[int, Any]]] = []
+    key: Any = object()
+    for index, message in enumerate(request.messages, start=1):
+        here = "system" if message.role == "system" else message.turn
+        if here != key:
+            parts.append([])
+            key = here
+        parts[-1].append((index, message))
+    named = []
+    for items in parts:
+        first = items[0][1]
+        count = f"{len(items)} message{'s' if len(items) != 1 else ''}"
+        if first.role == "system":
+            heading = "System prompt"
+        elif first.turn is not None:
+            outlined = any(SHORTENED in m.content for _, m in items)
+            heading = f"Earlier turn {first.turn} · {count}" + (
+                " · tool results shortened to outlines" if outlined else " · whole")
+        else:
+            heading = f"This answer · {count}"
+        named.append((heading, items))
+    return named
+
+
+def summary_line(request: Any) -> str:
+    """'Sent: the system prompt, 5 earlier turns (12–16), this answer'"""
+    turns = request.earlier_turns
+    earlier = (f"{len(turns)} earlier turn{'s' if len(turns) != 1 else ''} ({turns[0]}–{turns[-1]})"
+               if len(turns) > 1 else f"earlier turn {turns[0]}" if turns else "no earlier turns")
+    system = "the system prompt, " if any(m.role == "system" for m in request.messages) else ""
+    older = (f" Turns 1–{turns[0] - 1} were not sent (the session history has them)."
+             if turns and turns[0] > 1 else "")
+    return f"Sent: {system}{earlier}, this answer.{older}"
+
+
 async def show_model_request(api_client: Any, job_id: str) -> None:
     request, err = await api_client.jobs.model_request(job_id)
     with ui.dialog() as dialog, ui.card().classes("p-4 gap-2 w-[960px] max-w-full"):
@@ -53,26 +95,33 @@ async def show_model_request(api_client: Any, job_id: str) -> None:
             if request.tools:
                 ui.label(f"Tools offered ({len(request.tools)}), their descriptions sent along: "
                          + ", ".join(request.tools)).classes("text-xs text-slate-500")
+            ui.label(summary_line(request)).classes("text-xs text-slate-600")
+            parts = groups(request)
             with ui.column().classes("w-full gap-1 max-h-[65vh] overflow-auto"):
-                for index, message in enumerate(request.messages, start=1):
-                    colours = ROLE_COLOURS.get(message.role, "bg-white border-slate-200")
-                    # Collapsed: a long conversation stays scannable; the system prompt and
-                    # the newest message open
-                    opened = index == len(request.messages) or message.role == "system"
-                    with ui.expansion(message_heading(index, message), value=opened).classes(
-                            f"w-full border rounded-md text-xs {colours}"):
-                        text = message.content
-                        if message.thinking:
-                            text = f"[thinking]\n{message.thinking}\n[/thinking]\n\n{text}"
-                        if message.tool_calls:
-                            text += "\n\n" + "\n".join(
-                                f"→ {c.get('name')}({json.dumps(c.get('arguments'), ensure_ascii=False)})"
-                                for c in message.tool_calls)
-                        # Raw text: exactly what the model read, not rendered Markdown
-                        ui.label(text or "(empty)").classes(
-                            "w-full whitespace-pre-wrap break-words font-mono text-xs text-slate-800 p-2")
+                for number, (heading, items) in enumerate(parts, start=1):
+                    # The part of this answer opens; earlier turns stay collapsed, one line each
+                    with ui.expansion(heading, value=number == len(parts)).classes(
+                            "w-full border rounded-md text-xs font-bold bg-white border-slate-300"):
+                        for index, message in items:
+                            _message(index, message, opened=index == len(request.messages))
             ui.label("Kept in the running VAF only, for the newest answers; not stored.").classes(
                 "text-xs text-slate-400")
         with ui.row().classes("w-full justify-end"):
             ui.button("Close", on_click=dialog.close).props("flat")
     dialog.open()
+
+
+def _message(index: int, message: Any, opened: bool) -> None:
+    colours = ROLE_COLOURS.get(message.role, "bg-white border-slate-200")
+    with ui.expansion(message_heading(index, message), value=opened or message.role == "system").classes(
+            f"w-full border rounded-md text-xs font-normal {colours}"):
+        text = message.content
+        if message.thinking:
+            text = f"[thinking]\n{message.thinking}\n[/thinking]\n\n{text}"
+        if message.tool_calls:
+            text += "\n\n" + "\n".join(
+                f"→ {c.get('name')}({json.dumps(c.get('arguments'), ensure_ascii=False)})"
+                for c in message.tool_calls)
+        # Raw text: exactly what the model read, not rendered Markdown
+        ui.label(text or "(empty)").classes(
+            "w-full whitespace-pre-wrap break-words font-mono text-xs text-slate-800 p-2")

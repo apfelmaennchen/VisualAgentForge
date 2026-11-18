@@ -162,7 +162,10 @@ class AgentJobRun:
             orchestrator = self._create_orchestrator()
             if hasattr(orchestrator, "client"):
                 # Its last call, for the telemetry's "What the model got" (in memory only)
-                orchestrator.client = model_requests.RecordingClient(orchestrator.client, self.job_id)
+                # The earlier turns by number, so the dialog shows which messages are which turn
+                earlier = [m["turn_index"] for m in messages[:-1]
+                           if m.get("role") == "user" and m.get("turn_index") is not None]
+                orchestrator.client = model_requests.RecordingClient(orchestrator.client, self.job_id, earlier)
             self.options = dict(getattr(orchestrator, "options", None) or {})
             if record_system_prompts(ctx.project):
                 self.system_prompt = getattr(orchestrator, "system_instructions", None)
