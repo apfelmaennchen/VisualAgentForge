@@ -2,7 +2,7 @@
 Visual Agent Forge - Document preview
 =====================================
 Documents an agent or a flow created (a PDF from render_typst, a chart as
-PNG or SVG) shown in the inspector: page by page, with download. Chat
+PNG or SVG, a Markdown draft from write_text_file) shown in the inspector: page by page, with download. Chat
 answers name them as chips that open the preview; a flow's result, which
 is in the inspector already, shows them as thumbnails.
 
@@ -28,6 +28,13 @@ from visual_agent_forge.frontend.components.event_bus import bus
 INSTRUCTION_TOOLS = frozenset({"load_skill_profile", "load_skill_resource"})
 NOT_DOCUMENTS = frozenset({"thinking", "thinking_live"})
 DOCUMENT = re.compile(r"\b(workbench|knowledge)/([^\s'\"`<>()\[\]|]+?\.(?:pdf|png|jpe?g|svg))\b", re.IGNORECASE)
+# A text file counts only where a tool wrote it: a draft Trico keeps. A
+# Markdown file merely read (a note, a page of the knowledge base) is not
+# a document the turn made
+TEXT_DOCUMENT = re.compile(r"\b(workbench)/([^\s'\"`<>()\[\]|]+?\.(?:md|txt))\b", re.IGNORECASE)
+WRITING_TOOLS = frozenset({"write_text_file", "edit_text_file"})
+TEXT_SUFFIXES = (".md", ".txt")
+MAX_TEXT_BYTES = 400_000
 MAX_DOCUMENTS = 8
 
 
@@ -46,6 +53,10 @@ def find_documents(values: Iterable[Any]) -> list[tuple[str, str]]:
             if value.get("type") in NOT_DOCUMENTS or (
                     value.get("type") == "tool" and value.get("name") in INSTRUCTION_TOOLS):
                 return
+            if value.get("type") == "tool" and value.get("name") in WRITING_TOOLS and not value.get("is_error"):
+                for folder, path in TEXT_DOCUMENT.findall(str(value.get("result") or "")):
+                    if (folder.lower(), path) not in found:
+                        found.append((folder.lower(), path))
             for item in value.values():
                 walk(item)
         elif isinstance(value, (list, tuple)):
@@ -71,7 +82,8 @@ def render_document_chips(documents: list[tuple[str, str]]) -> None:
         return
     with ui.row().classes("w-full items-center gap-1"):
         for folder, path in documents:
-            icon = "picture_as_pdf" if path.lower().endswith(".pdf") else "image"
+            icon = ("picture_as_pdf" if path.lower().endswith(".pdf")
+                    else "article" if path.lower().endswith(TEXT_SUFFIXES) else "image")
             ui.chip(path.rsplit("/", 1)[-1], icon=icon, on_click=lambda _, f=folder, p=path: open_preview(f, p)).props(
                 "dense clickable outline color=primary"
             ).classes("text-xs").tooltip("Show in the inspector")
@@ -138,6 +150,9 @@ class FilePreview:
         await self._show()
 
     async def _show(self) -> None:
+        if self.path.lower().endswith(TEXT_SUFFIXES):
+            await self._show_text()
+            return
         content, media, pages, err = await self.api_client.files.preview(self.folder, self.path, page=self.page)
         if self.body is None:
             return
@@ -155,6 +170,27 @@ class FilePreview:
                     ui.button(icon="chevron_right", on_click=lambda: self._turn(1)).props(
                         f"flat round dense {'disable' if self.page >= pages else ''}")
             ui.image(data_url(content, media)).classes("w-full border border-slate-200 shadow-sm bg-white")
+
+    async def _show_text(self) -> None:
+        """A text file as it is now (a draft is changed over time): Markdown
+        rendered, text as it is."""
+        content, err = await self.api_client.files.download_file(self.folder, self.path)
+        if self.body is None:
+            return
+        self.body.clear()
+        with self.body:
+            if err or content is None:
+                ui.label(err or "Could not load the file.").classes("text-xs text-rose-700")
+                return
+            if len(content) > MAX_TEXT_BYTES:
+                ui.label(f"Too large to show here ({len(content) // 1024} KB); download it.").classes(
+                    "text-xs text-slate-500")
+                return
+            text = content.decode("utf-8", errors="replace")
+            if self.path.lower().endswith(".md"):
+                ui.markdown(text).classes("w-full text-sm break-words self-start")
+            else:
+                ui.label(text).classes("w-full whitespace-pre-wrap break-words font-mono text-xs self-start")
 
     async def _turn(self, step: int) -> None:
         self.page = min(max(1, self.page + step), self.pages)

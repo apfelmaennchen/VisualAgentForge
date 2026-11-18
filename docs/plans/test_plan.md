@@ -2761,7 +2761,9 @@ challenge was missing.
 ## 106. Trico keeps a draft as a file (2026-11-18)
 
 - [ ] Ask Trico for a blueprint draft of a project → `write_text_file`
-      with a `.md` name; *Files of this session* shows it, Markdown rendered.
+      with a `.md` name; the panel beside the chat shows it, Markdown
+      rendered (a chip under the answer too); a Markdown file he only reads
+      does not open there.
 - [ ] Days later, in his session: "add a section on costs and change the
       goal" → `read_file`, then `edit_text_file` with quoted passages; the
       rest of the file stays word for word (compare with the old version).

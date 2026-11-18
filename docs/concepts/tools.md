@@ -68,8 +68,9 @@ and quotation marks do not count) and says what it did not find, so a
 small model does not rewrite and shorten the whole document each time.
 A file of the knowledge base or a parent session is never changed: the
 edit is saved as a copy in the session folder. Trico has both: a
-blueprint he drafts stays in his work folder (*Files of this session*)
-and grows over the conversations. `apply_text_edits` does the same to a
+blueprint he drafts stays in his work folder and grows over the
+conversations; a turn that writes or changes it shows it beside the chat
+(Markdown rendered), as it shows a PDF it made. `apply_text_edits` does the same to a
 text in a flow, without a file: a model step suggests the changes, a tool
 step builds them in by code.
 

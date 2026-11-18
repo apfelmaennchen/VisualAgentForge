@@ -105,3 +105,14 @@ def test_example_paths_in_skills_and_thinking_are_no_documents():
     assert find_documents([steps, "It runs in the background."]) == []
     rendered = [*steps, {"type": "tool", "name": "render_typst", "result": "Rendered workbench/s1/letter.pdf."}]
     assert find_documents([rendered]) == [("workbench", "s1/letter.pdf")]
+
+
+def test_a_draft_written_by_a_tool_is_a_document_a_read_note_is_not():
+    from visual_agent_forge.frontend.components.file_preview import find_documents
+
+    steps = [
+        {"type": "tool", "name": "read_file", "result": "File 'notes.md' (workbench/trico/notes.md), 300 characters:"},
+        {"type": "tool", "name": "write_text_file", "result": "Saved workbench/trico/blueprint.md (1,200 characters)."},
+        {"type": "tool", "name": "edit_text_file", "is_error": True, "result": "Saved workbench/trico/broken.md"},
+    ]
+    assert find_documents([steps]) == [("workbench", "trico/blueprint.md")]
