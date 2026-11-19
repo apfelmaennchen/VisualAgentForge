@@ -3,8 +3,8 @@ Visual Agent Forge - A Session as JSON
 ======================================
 The whole session as the API gives it (GET .../history with max_turns=0):
 every turn with its steps and telemetry, for a look outside VAF or to get
-back what a turn wrote. From the chat's top bar and from Dashboard ›
-Sessions (archived sessions and a flow's sub-sessions too).
+back what a turn wrote. From Dashboard › Sessions (archived sessions and
+a flow's sub-sessions too).
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>

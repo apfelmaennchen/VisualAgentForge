@@ -8,7 +8,6 @@ from typing import Any, Awaitable, Callable
 from nicegui import Client, ui
 
 from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
-from visual_agent_forge.frontend.components import session_download
 from visual_agent_forge.frontend.components.chat_ui.file_staging import FileStaging
 from visual_agent_forge.schemas.flows import problems_text
 from visual_agent_forge.schemas.models import is_cloud_model
@@ -319,9 +318,6 @@ class ChatUI:
             ui.notify(f"⚠️ Error cancelling job: {err}", color="warning")
         else:
             ui.notify("Job execution cancelled.", color="info")
-
-    async def _download_session(self) -> None:
-        await session_download.download_session(self.api_client, self.session_id)
 
     async def clear_session(self) -> None:
         active_job = self.job_store.get_active_job_for_session(self.session_id)
@@ -977,12 +973,6 @@ class ChatUI:
                         "mode": "file_browser", "area": "workbench", "path": self.session_id}),
                 ).props("flat round dense color=grey-7").tooltip(
                     "Files of this session"
-                ).classes("flex-none")
-
-                # The whole session as JSON (also Trico's, which has no session selector)
-                ui.button(icon="download", on_click=self._download_session).props(
-                    "flat round dense color=grey-7").tooltip(
-                    "Download this session as JSON: every turn with its steps and telemetry"
                 ).classes("flex-none")
 
                 # REFRESH WORKSPACE

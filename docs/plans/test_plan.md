@@ -2851,11 +2851,9 @@ challenge was missing.
 
 ## 114. A session as JSON (2026-11-19)
 
-- [ ] Trico, a session of more than 10 turns: the download icon → a file
-      `session_trico.json` with every turn (count the prompts), tool steps
-      and telemetry included.
-- [ ] Workbench, a sub-session of a flow (`flow-…/summarize_0`) → the file
-      name has `_` for `/`.
+- [ ] Dashboard › Sessions, Trico's session of more than 10 turns: ⬇ → a
+      file `session_trico.json` with every turn (count the prompts), tool
+      steps and telemetry included.
 - [ ] /docs: the history endpoint with `max_turns` 0 → all turns, 3 → the
       last three.
 - [ ] Dashboard › Sessions: ⬇ on a flow run → its session and every loop

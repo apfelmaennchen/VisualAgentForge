@@ -189,12 +189,6 @@ knowledge base (a copy, indexed in the background). The toggle switches to the
 knowledge folder. Handy when VAF runs on another machine and you only have
 the browser (e.g. through an SSH tunnel).
 
-The download icon beside it saves the whole session as JSON: every turn
-with its tool calls, results and telemetry (also Trico's). That is the
-API's `GET /api/v1/sessions/{session_id}/history` with `max_turns=0` (all
-turns; a number gives the last ones, the default is 10): to read a
-conversation outside VAF, or to get back what a turn wrote.
-
 ## Keeping track: the dashboard
 
 The *Dashboard* icon left of the project selector (its badge counts what
@@ -239,10 +233,13 @@ chats, flow runs and test sessions (of the Agents, Tasks and Skills views)
 apart. *Search* (name or first message), *Kind* and *Last use* ("unused for
 30 days") filter the list; a click opens the session in the *Workbench*.
 
-- **Download** (⬇) saves it as JSON, as the chat's download icon does,
-  with its sub-sessions (a flow run's loop iterations and sub-agents)
-  under `sub_sessions`: before you archive or delete it, or for an
-  archived one.
+- **Download** (⬇) saves it as JSON: every turn with its tool calls,
+  results and telemetry, its sub-sessions (a flow run's loop iterations
+  and sub-agents) under `sub_sessions`; the format is the API's
+  `GET /api/v1/sessions/{session_id}/history` with `max_turns=0` (all
+  turns; a number gives the last ones, the default is 10). To read a
+  conversation outside VAF, to get back what a turn wrote, or before you
+  archive or delete it.
 - **Archive** keeps a session whole (history, files, the agents' history
   search) but takes it out of the session selectors of the Workbench and
   the flow view; the 🗃 switch shows archived ones, *Restore* brings one

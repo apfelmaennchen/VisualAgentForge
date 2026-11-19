@@ -39,10 +39,10 @@ Newest first. Details are in the pages above and in the git log.
 ### 2026-11-19
 - `read_file` reads JSON and YAML as they are (the files `write_text_file`
   writes and `edit_text_file` changes, a session downloaded as JSON).
-- Chat: a download icon in the top bar saves the whole session as JSON
-  (also Trico's); the history endpoint gives all turns with `max_turns=0`
-  (its description said that of an omitted value, which gave 10). The
-  same in Dashboard › Sessions for each session, its sub-sessions included.
+- Dashboard › Sessions: a download icon saves a session as JSON, its
+  sub-sessions included; the history endpoint gives all turns with
+  `max_turns=0` (its description said that of an omitted value, which
+  gave 10).
 - `vaf bench`: each later model call shows the tokens it added and their
   reading pace, so a slow reader is not taken for a model without cache.
 - `write_text_file` with `replace: true` keeps the old version as a dated
