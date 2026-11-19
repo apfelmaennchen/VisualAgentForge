@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from contextlib import nullcontext
 from typing import Any, Awaitable, Callable
@@ -318,6 +319,21 @@ class ChatUI:
             ui.notify(f"⚠️ Error cancelling job: {err}", color="warning")
         else:
             ui.notify("Job execution cancelled.", color="info")
+
+    async def _download_session(self) -> None:
+        """The whole session as the API gives it (GET .../history with
+        max_turns=0): every turn, its steps and telemetry, for a look
+        outside VAF or to get back what a turn wrote."""
+        session_id = self.session_id
+        messages, err = await self.api_client.sessions.fetch_history(session_id, max_turns=0, timeout=60.0)
+        if err:
+            ui.notify(f"Could not download the session: {err}", color="negative")
+            return
+        if not messages:
+            ui.notify(f"Session '{session_id}' has no turns yet.", color="warning")
+            return
+        content = json.dumps({"session_id": session_id, "messages": messages}, ensure_ascii=False, indent=2)
+        ui.download.content(content, session_download_name(session_id), "application/json")
 
     async def clear_session(self) -> None:
         active_job = self.job_store.get_active_job_for_session(self.session_id)
@@ -975,6 +991,12 @@ class ChatUI:
                     "Files of this session"
                 ).classes("flex-none")
 
+                # The whole session as JSON (also Trico's, which has no session selector)
+                ui.button(icon="download", on_click=self._download_session).props(
+                    "flat round dense color=grey-7").tooltip(
+                    "Download this session as JSON: every turn with its steps and telemetry"
+                ).classes("flex-none")
+
                 # REFRESH WORKSPACE
                 ui.button(
                     icon="refresh",
@@ -1047,3 +1069,9 @@ class ChatUI:
                 self.send_button = ui.button(
                     icon="send", on_click=self.submit_prompt
                 ).props("round flat color=primary")
+
+
+def session_download_name(session_id: str) -> str:
+    """'flow-x/summarize_0' -> 'session_flow-x_summarize_0.json': a sub-session's
+    '/' is no part of a file name."""
+    return "session_" + "".join(c if c.isalnum() or c in "-_." else "_" for c in session_id) + ".json"

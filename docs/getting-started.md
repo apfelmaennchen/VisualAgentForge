@@ -189,6 +189,12 @@ knowledge base (a copy, indexed in the background). The toggle switches to the
 knowledge folder. Handy when VAF runs on another machine and you only have
 the browser (e.g. through an SSH tunnel).
 
+The download icon beside it saves the whole session as JSON: every turn
+with its tool calls, results and telemetry (also Trico's). That is the
+API's `GET /api/v1/sessions/{session_id}/history` with `max_turns=0` (all
+turns; a number gives the last ones, the default is 10): to read a
+conversation outside VAF, or to get back what a turn wrote.
+
 ## Keeping track: the dashboard
 
 The *Dashboard* icon left of the project selector (its badge counts what
