@@ -293,6 +293,12 @@ def test_each_call_shows_its_new_tokens_and_their_pace():
     # Prompt 2's first call: what is new after earlier thinking left the history is not known
     assert "prompt 2: 13,039 · 29.5 s · 137; 18,648 (+5,472 new) · 28.8 s (190 new T/s) · 554" in text
     assert "close to the cold call's pace, the cache worked" in text
+    # A few new tokens show no pace (nemotron: +62 in 0.3 s is a fixed moment, not 225 T/s)
+    nemotron = model_bench.ModelResult(model="nemotron", prompts=[model_bench.PromptResult(
+        prompt=2, rounds=[(14_095, 7.1, 144), (14_301, 0.3, 146)])])
+    few = "\n".join(model_bench.rounds_section(model_bench.Bench(
+        started="t", ollama_version="v", system="s", note="", results=[nemotron])))
+    assert "14,301 (+62 new) · 0.3 s · 146" in few
 
 
 def test_the_expected_prompt_comes_from_the_agents_files(tmp_path):

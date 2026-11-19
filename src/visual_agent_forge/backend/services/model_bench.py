@@ -628,6 +628,9 @@ def rounds_section(bench: Bench) -> list[str]:
     return lines if len(lines) > 4 else []
 
 
+MIN_PACE_TOKENS = 1_000  # fewer new tokens than this: their seconds are mostly the call's fixed cost
+
+
 def call_text(rounds: list[tuple[int, float, int]], index: int, cold: bool) -> str:
     """'12,600 (+5,546 new) · 26.8 s (207 new T/s) · 719': the first call
     of the bench's first prompt read everything (cold), so its pace is the
@@ -641,6 +644,9 @@ def call_text(rounds: list[tuple[int, float, int]], index: int, cold: bool) -> s
     added = tokens - before - answer
     if added <= 0 or seconds <= 0:
         return f"{tokens:,} · {seconds:.1f} s · {out:,}"
+    if added < MIN_PACE_TOKENS:
+        # A few tokens take a fixed moment: 62 in 0.3 s is no reading pace
+        return f"{tokens:,} (+{added:,} new) · {seconds:.1f} s · {out:,}"
     return f"{tokens:,} (+{added:,} new) · {seconds:.1f} s ({added / seconds:,.0f} new T/s) · {out:,}"
 
 
