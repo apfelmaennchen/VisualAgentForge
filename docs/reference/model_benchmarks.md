@@ -114,7 +114,11 @@ about 45 s to read, on top of its 15 tok/s writing with 64k. Two runs
 with `LLAMA_ARG_CHECKPOINT_MIN_SPACING_NT=0` on `ollama serve` (more
 checkpoints for hybrid models, from ollama/ollama#19767) changed nothing:
 the same 5,546 new tokens in 26.7–26.8 s. The cache already worked; the
-reading pace is the model's.
+reading pace is the model's. What the three took on the graphics side while
+loaded (num_ctx 32,768, read from the system, not `ollama ps`): `qwen3.8:27b`
+21.0 GB VRAM + 0.2 GB GTT, `gemma4:26b` 19.8 + 0.3 GB (`ollama ps` said
+1.3), `nemotron-3.5-lightning` 24.9 + 0.2 GB: about 4–5 GB more, most of
+it its larger weights (32.9B against 25–27B).
 `nemotron-3.5-lightning` now writes 65–74 tok/s (its own draft value 2,
 no longer the 4 of `vaf_default`); how long it thinks varies (1,500–3,100
 tokens an answer), so it took 35–56 s warm, against 24–39 s for gemma and
