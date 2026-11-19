@@ -90,9 +90,9 @@ stand-in's numbers).
 | `qwen3.8:27b` again (2026-11-15, Ollama 0.40.16: an update meant for Vulkan had not been installed; `vaf_default` with one tool more, `openalex_search`) | 121.5 / 60.1 s | 21–24 tok/s | 328 / 676 tok/s | ✔ | ✔ | 18.4 GB |
 | `gemma4:26b`, the same | 37.6 / 28.9 s | 58 tok/s | 1,530–2,120 tok/s | ✔ | ✔ | (1.3 GB shown) |
 | `gemma4:12b`, the same | 47.6 / 49.2 s | 41 tok/s | 1,040–1,550 tok/s | ✔ | ✔ | (2.2 GB shown) |
-| `qwen3.8:27b` (2026-11-19, Ollama 0.40.17-rc1, two runs) | 111.6–111.7 / 80.4–82.6 s | 20.7–23.5 tok/s | 343–545 tok/s, no cache | ✔ | ✔ | 18.4 GB |
-| `gemma4:26b`, the same | 39.0–40.7 / 31.2–38.8 s | 57.8–61.8 tok/s | 1,555–3,236 tok/s | ✔ | ✔ | (1.3 GB shown) |
-| `nemotron-3.5-lightning`, the same (`vaf_default` without `draft_num_predict`: its own 2) | 52.7–59.9 / 35.0–50.3 s | 65.0–69.5 tok/s | 1,527–3,446 tok/s | ✔ (+get_current_datetime once) | ✔ | 25.7 GB |
+| `qwen3.8:27b` (2026-11-19, Ollama 0.40.17-rc1, three runs) | 104.6–111.7 / 80.4–87.5 s | 20.7–23.7 tok/s | 343–545 tok/s; new tokens 195–231 tok/s | ✔ | ✔ | 18.4 GB |
+| `gemma4:26b`, the same | 35.7–40.7 / 23.8–38.8 s | 54.1–61.8 tok/s | 1,547–3,236 tok/s; new tokens about 900–1,100 tok/s | ✔ | ✔ | (1.3 GB shown) |
+| `nemotron-3.5-lightning`, the same (`vaf_default` without `draft_num_predict`: its own 2) | 49.3–59.9 / 35.0–55.7 s | 65.0–74.4 tok/s | 1,527–3,446 tok/s; new tokens about 900–1,000 tok/s | ✔ (+get_current_datetime once) | ✔ | 25.7 GB |
 
 Run again on 2026-11-15 (the same Ollama; an update had failed): the
 speeds are those of before within the spread of single runs;
@@ -101,19 +101,21 @@ not by reading. Ollama's `ps` showed only 1.3 and 2.2 GB for the gemma4
 models (19 and 8 GB before), though they ran as fast and wholly on the
 GPU: what it reports varies, not what they use.
 
-Run twice on 2026-11-19 (Ollama 0.40.17-rc1), the three candidates for
-Trico: `gemma4:26b` and `qwen3.8:27b` as before. `qwen3.8:27b` read every
-call whole in both runs, also within a turn (each about 27–30 s for 7,000
-to 18,500 tokens; on 2026-11-15 its second prompt came from the cache):
-in a long chat with a full context that is the cost of each tool round,
-on top of its 15 tok/s writing with 64k. gemma and nemotron read only the
-new tokens within a turn (nemotron +270 tokens in 0.3 s, +2,300 in
-2.5 s). `nemotron-3.5-lightning` now writes 65–70 tok/s (its own draft
-value 2, no longer the 4 of `vaf_default`); how long it thinks varies
-(1,700–2,500 tokens an answer), so it took 35–50 s warm: as fast as gemma
-(31–39 s) at its best, between gemma and qwen (80–83 s) at its longest.
-The first prompts are about 1,000 tokens longer than on 2026-11-02 (more
-tools in `vaf_default`).
+Run three times on 2026-11-19 (Ollama 0.40.17-rc1), the three candidates
+for Trico. All three read only the new tokens of a call; each call in the
+bench brings about 5,700 new ones (the weather data of a tool result), so
+the seconds per call are the reading pace of new tokens: `qwen3.8:27b`
+about 200–230 per second (26.8 s for +5,681), `gemma4:26b` and
+`nemotron-3.5-lightning` about 900–1,100 (6.4 s and 6.7 s for the same).
+(A first reading as "qwen3.8:27b has no cache" was wrong: reading all
+12,600 tokens anew would have taken about 55 s.) In a long chat that is
+qwen's cost of each tool round: a PDF page set of 10,000 tokens takes it
+about 45 s to read, on top of its 15 tok/s writing with 64k.
+`nemotron-3.5-lightning` now writes 65–74 tok/s (its own draft value 2,
+no longer the 4 of `vaf_default`); how long it thinks varies (1,500–3,100
+tokens an answer), so it took 35–56 s warm, against 24–39 s for gemma and
+80–88 s for qwen. The first prompts are about 1,000 tokens longer than on
+2026-11-02 (more tools in `vaf_default`).
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
