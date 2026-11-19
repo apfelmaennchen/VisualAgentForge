@@ -2858,6 +2858,8 @@ challenge was missing.
       name has `_` for `/`.
 - [ ] /docs: the history endpoint with `max_turns` 0 → all turns, 3 → the
       last three.
+- [ ] Dashboard › Sessions: ⬇ on a flow run → its session and every loop
+      iteration under `sub_sessions`; on an archived session too.
 
 ## Worth writing down while testing
 

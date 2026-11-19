@@ -9,7 +9,7 @@ from visual_agent_forge.backend.api.v1.endpoints import sessions as sessions_end
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.project_loader import get_current_project
 from visual_agent_forge.backend.services.db_services import save_turn_history
-from visual_agent_forge.frontend.components.chat_ui.chat_ui_class import session_download_name
+from visual_agent_forge.frontend.components.session_download import download_name
 
 
 def test_all_turns_with_max_turns_0(tmp_path):
@@ -29,5 +29,5 @@ def test_all_turns_with_max_turns_0(tmp_path):
 
 
 def test_the_file_name_of_a_sub_session():
-    assert session_download_name("trico") == "session_trico.json"
-    assert session_download_name("flow-x/summarize_0") == "session_flow-x_summarize_0.json"
+    assert download_name("trico") == "session_trico.json"
+    assert download_name("flow-x/summarize_0") == "session_flow-x_summarize_0.json"

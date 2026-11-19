@@ -2,8 +2,9 @@
 Visual Agent Forge - Session Manager (Dashboard › Sessions)
 ===========================================================
 All sessions of the project with their size, last use and what they started
-with; filter them, open one in the Workbench, archive (kept whole, out of
-the session selectors) or delete them, one by one or the selected ones.
+with; filter them, open one in the Workbench, download one as JSON,
+archive (kept whole, out of the session selectors) or delete them, one by
+one or the selected ones.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components import session_download
 from visual_agent_forge.schemas.sessions import SessionSummary
 from visual_agent_forge.setup_check import format_size
 
@@ -183,6 +185,10 @@ class SessionManagerUI:
                 ui.label(" · ".join(facts)).classes("text-[11px] text-slate-500")
                 if item.first_prompt:
                     ui.label(item.first_prompt).classes("w-full text-[11px] text-slate-400 truncate")
+            ui.button(icon="download", on_click=lambda _, i=item: session_download.download_session(
+                self.api_client, i.session_id, [sub.session_id for sub in i.subs])
+            ).props("flat round dense size=sm color=grey-7").tooltip(
+                "Download as JSON: every turn with its steps and telemetry, its sub-sessions included")
             if item.archived:
                 ui.button(icon="unarchive", on_click=lambda _, sid=item.session_id: self._archive([sid], False)).props(
                     "flat round dense size=sm color=grey-7").tooltip("Restore: back in the session selectors")

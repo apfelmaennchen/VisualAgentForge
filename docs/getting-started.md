@@ -239,6 +239,10 @@ chats, flow runs and test sessions (of the Agents, Tasks and Skills views)
 apart. *Search* (name or first message), *Kind* and *Last use* ("unused for
 30 days") filter the list; a click opens the session in the *Workbench*.
 
+- **Download** (⬇) saves it as JSON, as the chat's download icon does,
+  with its sub-sessions (a flow run's loop iterations and sub-agents)
+  under `sub_sessions`: before you archive or delete it, or for an
+  archived one.
 - **Archive** keeps a session whole (history, files, the agents' history
   search) but takes it out of the session selectors of the Workbench and
   the flow view; the 🗃 switch shows archived ones, *Restore* brings one

@@ -39,7 +39,8 @@ Newest first. Details are in the pages above and in the git log.
 ### 2026-11-19
 - Chat: a download icon in the top bar saves the whole session as JSON
   (also Trico's); the history endpoint gives all turns with `max_turns=0`
-  (its description said that of an omitted value, which gave 10).
+  (its description said that of an omitted value, which gave 10). The
+  same in Dashboard › Sessions for each session, its sub-sessions included.
 - `vaf bench`: each later model call shows the tokens it added and their
   reading pace, so a slow reader is not taken for a model without cache.
 - `write_text_file` with `replace: true` keeps the old version as a dated
