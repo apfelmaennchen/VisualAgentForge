@@ -37,6 +37,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-19
+- `read_file` reads JSON and YAML as they are (the files `write_text_file`
+  writes and `edit_text_file` changes, a session downloaded as JSON).
 - Chat: a download icon in the top bar saves the whole session as JSON
   (also Trico's); the history endpoint gives all turns with `max_turns=0`
   (its description said that of an omitted value, which gave 10). The

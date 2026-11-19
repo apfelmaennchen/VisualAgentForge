@@ -39,6 +39,11 @@ MIN_CHARS, MAX_CHARS = 4_000, 48_000
 DEFAULT_CHARS = 16_000
 OUTLINE_HEADINGS = 80  # more: only the top two levels, so the outline stays short
 
+# Text the knowledge base does not index but an agent writes and edits
+# (write_text_file, edit_text_file): read as it is, not converted
+PLAIN_TEXT_SUFFIXES = (".json", ".yaml", ".yml")
+READABLE_SUFFIXES = (*SUPPORTED_SUFFIXES, *PLAIN_TEXT_SUFFIXES)
+
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t#]*$")
 _FENCE = re.compile(r"^\s*(```|~~~)")
 
@@ -105,11 +110,12 @@ def find_section(text: str, section: str, start: int, name: str) -> Heading:
     name="read_file",
     external_content=True,
     description=(
-        "Reads a document from the work or knowledge folder as text: Markdown and text as they are; Word, "
+        "Reads a document from the work or knowledge folder as text: Markdown, text, JSON and YAML as they "
+        "are; Word, "
         "PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge "
         "base reads them. In a chat it returns a part per call (a quarter of your context; call again with "
         "'start' for the rest); a longer file starts with its outline (headings with their characters), and "
-        f"'section' reads one section by its heading. Types: {', '.join(SUPPORTED_SUFFIXES)}."
+        f"'section' reads one section by its heading. Types: {', '.join(READABLE_SUFFIXES)}."
     ),
     data_note="text: the whole file as Markdown (from 'start' on, without it all of it); "
               "the section under one heading only with section",
@@ -129,8 +135,11 @@ def read_file(
     _num_ctx: int = 0,
     _json_output: bool = False,
 ) -> str:
-    path = resolve_input_path(_project, _session_id, file_path, extensions=set(SUPPORTED_SUFFIXES))
-    text = file_text.to_markdown(path)
+    path = resolve_input_path(_project, _session_id, file_path, extensions=set(READABLE_SUFFIXES))
+    if path.suffix.lower() in PLAIN_TEXT_SUFFIXES:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    else:
+        text = file_text.to_markdown(path)
     if start > len(text):
         raise ValueError(f"'{path.name}' has {len(text):,} characters; start {start:,} is past its end.")
     where = f"File '{path.name}' ({display_path(_project, path)}), {len(text):,} characters"

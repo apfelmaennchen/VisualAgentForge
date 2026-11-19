@@ -34,6 +34,17 @@ def test_a_text_file_and_a_converted_one(files):
     assert "# Notizen" in html and "Ben testet das Backup." in html  # converted to Markdown
 
 
+def test_json_and_yaml_are_read_as_they_are(files):
+    own = files.root / "s1" / "child"
+    session = '{"session_id": "trico", "messages": [{"role": "user", "content": "## not a heading here"}]}'
+    (own / "session_trico.json").write_text(session, encoding="utf-8")
+    (own / "plan.yaml").write_text("steps:\n  - read\n", encoding="utf-8")
+    result = run_tool(read_file, files.project, file_path="session_trico.json")
+    assert not result.is_error and session in result
+    flow = run_tool(read_file, files.project, file_path="plan.yaml", json_output=True)
+    assert flow.data == "steps:\n  - read\n"
+
+
 def test_the_knowledge_folder_is_readable(files):
     result = run_tool(read_file, files.project, file_path="manuals/guide.md")
     assert not result.is_error and "Step one." in result

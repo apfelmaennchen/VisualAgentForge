@@ -2860,6 +2860,9 @@ challenge was missing.
       last three.
 - [ ] Dashboard › Sessions: ⬇ on a flow run → its session and every loop
       iteration under `sub_sessions`; on an archived session too.
+- [ ] The downloaded JSON into Trico's work folder (upload in *Files of
+      this session*): "what did we write about Löhr in that session?" →
+      he reads it with `read_file` (in parts) and answers from it.
 
 ## Worth writing down while testing
 
