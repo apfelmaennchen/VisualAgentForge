@@ -625,7 +625,7 @@ def rounds_section(bench: Bench) -> list[str]:
                 cold = prompt.prompt == 1
                 calls = "; ".join(call_text(prompt.rounds, i, cold) for i in range(len(prompt.rounds)))
                 lines.append(f"- {result.model} ({result.agent}), prompt {prompt.prompt}: {calls}")
-    return lines if len(lines) > 4 else []
+    return lines if len(lines) > 3 else []  # the heading lines alone: no calls
 
 
 MIN_PACE_TOKENS = 1_000  # fewer new tokens than this: their seconds are mostly the call's fixed cost
