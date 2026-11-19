@@ -110,7 +110,11 @@ about 200–230 per second (26.8 s for +5,681), `gemma4:26b` and
 (A first reading as "qwen3.8:27b has no cache" was wrong: reading all
 12,600 tokens anew would have taken about 55 s.) In a long chat that is
 qwen's cost of each tool round: a PDF page set of 10,000 tokens takes it
-about 45 s to read, on top of its 15 tok/s writing with 64k.
+about 45 s to read, on top of its 15 tok/s writing with 64k. Two runs
+with `LLAMA_ARG_CHECKPOINT_MIN_SPACING_NT=0` on `ollama serve` (more
+checkpoints for hybrid models, from ollama/ollama#19767) changed nothing:
+the same 5,546 new tokens in 26.7–26.8 s. The cache already worked; the
+reading pace is the model's.
 `nemotron-3.5-lightning` now writes 65–74 tok/s (its own draft value 2,
 no longer the 4 of `vaf_default`); how long it thinks varies (1,500–3,100
 tokens an answer), so it took 35–56 s warm, against 24–39 s for gemma and
