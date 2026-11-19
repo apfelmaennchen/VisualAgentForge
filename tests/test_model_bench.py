@@ -143,7 +143,7 @@ def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ol
            "loaded 11.2 GB, 100% on the GPU" in out
 
     # Each model call: whether the cache served the prompt shows in its seconds
-    assert "- gemma4:12b (vaf_default), prompt 1: 1,000 · 1.0 s · 40; 3,000 · 1.0 s · 200" in out
+    assert "- gemma4:12b (vaf_default), prompt 1: 1,000 · 1.0 s (1,000 T/s, all read) · 40; 3,000 (+1,960 new) · 1.0 s (1,960 new T/s) · 200" in out
     assert "probably only part of it" not in out  # 11.2 GB for 12.2B parameters: plausible
 
     saved = sorted((settings.DIR / settings.BENCH_DIRNAME).iterdir())
@@ -278,6 +278,21 @@ def test_notes_name_a_model_without_tools_and_one_without_cache():
     assert "- deepseek-r1:32b: its first prompt had 1,225 tokens, where the agent's system prompt and tools" in notes
     assert "- mistral-nemo: 1 call(s) read the whole prompt again although it had only grown (e.g. +75 tokens in 11.1 s)" in notes
     assert "gemma4" not in notes and "qwen" not in notes and "granite" not in notes
+
+
+def test_each_call_shows_its_new_tokens_and_their_pace():
+    """qwen3.8:27b on 2026-11-19: each tool result brought about 5,700 new
+    tokens, read at about 210 a second from the cache; the bare seconds
+    (26.8 s for 12,600 tokens) were read as "no cache"."""
+    qwen = model_bench.ModelResult(model="qwen3.8:27b", prompts=[
+        model_bench.PromptResult(prompt=1, rounds=[(6_919, 29.9, 135), (12_600, 26.8, 719)]),
+        model_bench.PromptResult(prompt=2, rounds=[(13_039, 29.5, 137), (18_648, 28.8, 554)])])
+    bench = model_bench.Bench(started="t", ollama_version="v", system="s", note="", results=[qwen])
+    text = "\n".join(model_bench.rounds_section(bench))
+    assert "prompt 1: 6,919 · 29.9 s (231 T/s, all read) · 135; 12,600 (+5,546 new) · 26.8 s (207 new T/s) · 719" in text
+    # Prompt 2's first call: what is new after earlier thinking left the history is not known
+    assert "prompt 2: 13,039 · 29.5 s · 137; 18,648 (+5,472 new) · 28.8 s (190 new T/s) · 554" in text
+    assert "close to the cold call's pace, the cache worked" in text
 
 
 def test_the_expected_prompt_comes_from_the_agents_files(tmp_path):

@@ -207,8 +207,14 @@ Last, every model call of each prompt: the prompt's tokens as Ollama
 reported them, the prefill seconds, the tokens generated. Ollama may
 report a call's whole prompt even when it took most of it from its cache,
 so the *Prefill* column's tokens can add up to more than the context; the
-seconds tell whether the cache served the call (a call that only added a
-tool result to the last one should take a fraction of a second).
+seconds tell whether the cache served the call. The first prompt's first
+call read everything (cold): its pace (`6,919 · 29.9 s (231 T/s, all
+read)`) is the model's reading pace. A later call of a turn shows the
+tokens added since the call before and their pace (`12,600 (+5,546 new) ·
+26.8 s (207 new T/s)`): close to the cold pace, the cache served the start
+and only the new part was read; far below it, the whole prompt was read
+again. A tool result of 5,700 tokens takes a model reading 200 tokens a
+second half a minute even from the cache.
 
 **Notes** under it say what the numbers mean when a model differs: a
 first prompt smaller than the agent's system prompt and tools make (its
