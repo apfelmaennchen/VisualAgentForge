@@ -18,6 +18,9 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 
 from __future__ import annotations
 
+import glob
+import shutil
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -36,6 +39,12 @@ from visual_agent_forge.schemas.tools import ToolCategory
 
 TEXT_SUFFIXES = (".md", ".txt", ".json", ".yaml", ".yml")
 MAX_CHARS = 200_000
+# Replacing a file keeps the old version beside it: a small model once
+# replaced a 10,000-character blueprint with a new 5,700-character text
+# instead of building on it, and the work was only in the chat history
+KEPT_VERSIONS = 5
+# A new text this much shorter than the old one gets a word in the answer
+SHRUNK = 0.6
 
 
 def check_text_file(name: str, text: str) -> None:
@@ -52,10 +61,11 @@ def check_text_file(name: str, text: str) -> None:
     name="write_text_file",
     description=(
         "Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan "
-        "to work on over time. An existing file of that name is only replaced with replace=true; to "
-        "change parts of it, use edit_text_file."
+        "to work on over time. An existing file of that name is only replaced with replace=true (its old "
+        "version is kept as a dated copy); to change parts of it, use edit_text_file."
     ),
-    data_note="{path, characters, replaced}",
+    data_note="{path, characters, replaced, backup}: backup the old version's dated copy when one was "
+              "replaced, else null",
 )
 def write_text_file(
     _project: ProjectContext,
@@ -72,11 +82,37 @@ def write_text_file(
     if existed and not replace:
         raise ValueError(f"'{target.name}' exists already: change parts of it with edit_text_file, "
                          "or replace it with replace=true.")
+    backup, old_chars = (_keep_old_version(target), len(target.read_text(encoding="utf-8"))) if existed else (None, 0)
     target.write_text(content, encoding="utf-8")
     path = display_path(_project, target)
     if _json_output:
-        return {"path": path, "characters": len(content), "replaced": existed}
-    return f"Saved {path} ({len(content):,} characters{', replaced the old version' if existed else ''})."
+        return {"path": path, "characters": len(content), "replaced": existed,
+                "backup": display_path(_project, backup) if backup else None}
+    if not backup:
+        return f"Saved {path} ({len(content):,} characters)."
+    # The copy by file name only: a path would show it beside the chat as the draft
+    answer = (f"Saved {path} ({len(content):,} characters), replaced the old version "
+              f"({old_chars:,} characters); it is kept as {backup.name}.")
+    if len(content) < old_chars * SHRUNK:
+        answer += (f" The new text is {1 - len(content) / old_chars:.0%} shorter: if parts of the old one "
+                   f"are missing, read {backup.name} and put them back with edit_text_file.")
+    return answer
+
+
+def _keep_old_version(target: Path) -> Path:
+    """A dated copy of the file before it is replaced; the oldest copies
+    beyond KEPT_VERSIONS go."""
+    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    backup = target.with_name(f"{target.stem}.{stamp}{target.suffix}")
+    counter = 1
+    while backup.exists():  # two replacements within a second
+        backup = target.with_name(f"{target.stem}.{stamp}-{counter}{target.suffix}")
+        counter += 1
+    shutil.copy2(target, backup)
+    pattern = f"{glob.escape(target.stem)}.????-??-??_??????*{glob.escape(target.suffix)}"
+    for old in sorted(target.parent.glob(pattern), key=lambda p: p.name)[:-KEPT_VERSIONS]:
+        old.unlink()
+    return backup
 
 
 @ollama_tool(

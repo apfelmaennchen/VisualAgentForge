@@ -255,9 +255,9 @@ Reads a document from the work or knowledge folder as text: Markdown and text as
 
 ### `write_text_file`
 
-Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan to work on over time. An existing file of that name is only replaced with replace=true; to change parts of it, use edit_text_file.
+Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan to work on over time. An existing file of that name is only replaced with replace=true (its old version is kept as a dated copy); to change parts of it, use edit_text_file.
 
-**Data in flows:** {path, characters, replaced}
+**Data in flows:** {path, characters, replaced, backup}: backup the old version's dated copy when one was replaced, else null
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

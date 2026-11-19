@@ -61,7 +61,10 @@ only. OpenAlex's notes to AI agents in its answers are not passed on.
 
 **Drafts as files:** `write_text_file` saves a text file (Markdown, text,
 JSON, YAML) in the session's work folder, a draft to work on over time;
-it replaces a file of the same name only with `replace: true`.
+it replaces a file of the same name only with `replace: true`, and then
+keeps the old version beside it as a dated copy (`blueprint.2026-11-19_001005.md`,
+the newest five); a new text much shorter than the old gets a word in the
+answer, with the copy's name to take lost parts from.
 `edit_text_file` changes such a file in parts and saves it: the model
 quotes the passage to replace or to insert after, VAF finds it (whitespace
 and quotation marks do not count) and says what it did not find, so a

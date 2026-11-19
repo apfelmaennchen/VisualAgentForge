@@ -2839,6 +2839,16 @@ challenge was missing.
 - [ ] A quick question ("what does the contract say about notice?") →
       still `knowledge_search` or the sub-agent, no flow.
 
+## 113. A replaced draft is kept (2026-11-19)
+
+- [ ] Trico's blueprint, then "write it anew, scientific" → he replaces
+      it; beside it `blueprint.<date>_<time>.md` with the old text, his
+      answer names it; a much shorter new text: he says so.
+- [ ] "Take the Löhr part back from the old version" → he reads the copy
+      and inserts it with `edit_text_file`.
+- [ ] Six replacements → five copies left, the oldest gone; the panel
+      beside the chat shows the draft, not a copy.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

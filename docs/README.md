@@ -36,6 +36,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-19
+- `write_text_file` with `replace: true` keeps the old version as a dated
+  copy beside it (the newest five) and says so, with a word when the new
+  text is much shorter: a small model replaced a grown blueprint with a
+  new text. Trico builds on a draft with `edit_text_file`.
+
 ### 2026-11-18
 - Skill `delegate_knowledge`: for a whole book, a long file or a folder it
   offers the flows that read every part (`summarize_document`,
