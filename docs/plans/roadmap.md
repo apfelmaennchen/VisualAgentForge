@@ -595,6 +595,14 @@ What VAF needs:
   schema, used by classifying steps), `think`, the context size (Lemonade
   sets it at load, not per request), and that the telemetry copes without
   timings (`vaf bench` does).
+- **Intel NPUs** (low priority, a look when an Intel device is at hand):
+  Ollama does not use them; OpenVINO GenAI runs language models on the
+  NPU (Core Ultra, from Meteor Lake; older Intel CPUs have none).
+  [NoLlama](https://github.com/aweussom/NoLlama) (one maintainer) serves
+  Intel NPU, Arc GPU and CPU with Ollama's API, so VAF could talk to it
+  like to Lemonade: measure it with `vaf bench` (`OLLAMA_HOST` on it).
+  Reports so far: small models slow on the NPU (Lunar Lake, a 1B model at
+  2 tokens a second), speech recognition (Whisper) its real use.
 
 ### D5. Chat commands
 
