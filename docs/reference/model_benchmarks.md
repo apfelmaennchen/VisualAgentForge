@@ -1113,10 +1113,12 @@ the CPU stayed idle (`flm-real` at 6.6 %).
   (the same model, on the iGPU) with the same texts and prompts: 0.22–0.29
   between the passages, the question 0.44 to the Moon landing, 0.02 to the
   cake, 0.09 to the telescope. FastFlowLM is at fault (v1.0.11 in
-  Lemonade, 2026-11-21): a known regression, reported on FastFlowLM's
-  GitHub, its embeddings for `embed-gemma:300m` changed between v0.9.39
-  and v1.0.4 into ones uncorrelated with the right ones, with the same
-  weights. Measure again after an update of the FastFlowLM backend.
+  Lemonade, 2026-11-21): a known regression since v0.9.45
+  (ROCm/FastFlowLM issues #661, #732), the same weights giving vectors
+  uncorrelated with those of v0.9.42; the NPU kernel files (xclbins) of
+  `embed-gemma` from v0.9.42 put into a newer install give right
+  embeddings again. Measure again after an update of the FastFlowLM
+  backend.
 
 ### For VAF on this machine
 
