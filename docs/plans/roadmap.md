@@ -546,6 +546,56 @@ the dashboard. All get their server from one module.
   in two quantisations). With one Ollama, today's usual case, it cannot
   happen: after the release.
 
+### D4b. A second engine: the NPU and the CPU (idea 2026-11-21, after the release)
+
+A server that runs day and night has more than its GPU: the NPU of a
+Ryzen AI Max (XDNA 2) and the CPU's cores sit idle while the iGPU serves
+the chat. Use what is there: work that does not hurry runs there, around
+the clock, at little power, and hands its result to a flow on the GPU
+(a `mail`, `folder` or `after` trigger, or a sub-flow).
+
+What the NPU does today ([model benchmarks](../reference/model_benchmarks.md#the-npu-fastflowlm-through-lemonade-2026-11-21),
+FastFlowLM through Lemonade, a 12B): it writes about 6 tokens a second
+(the iGPU 41–46), reads about 300 (the iGPU 1,000–1,500), 1.7 s per call;
+tools only through Lemonade, without streaming. So: **short output, no
+hurry**; nothing interactive.
+
+- **Sorting mail** (the first pilot): the mail trigger, a small model on
+  the NPU gives one label (invoice, request, newsletter, urgent): a short
+  prompt, a few tokens, 3–5 s a mail, the GPU untouched; only what
+  matters goes to a flow on the GPU that drafts a reply.
+- **Embeddings while indexing** (the biggest gain, once FastFlowLM's
+  `embed-gemma` is right again: a regression since v0.9.45): only reading,
+  32 passages in 7.8 s against 9.5 s on the iGPU, the iGPU free while a
+  book is indexed. With `VAF_EMBEDDINGS_HOST` (D4).
+- **Sorting documents:** a folder trigger for scans, OCR on the CPU, the
+  NPU names kind, date and sender (short JSON); checking an invoice goes
+  to the GPU.
+- **Work at night with much writing:** summaries of newly collected
+  sources (the per-document summaries of *Synthesize documents*): about
+  50 s per 300 tokens, a hundred in an hour and a half; in the morning
+  the GPU is free for the dossier. Also a long chat's history summary
+  (`vaf_session_summarizer`) after the conversation.
+- **Audio:** transcription before a summary on the GPU; Lemonade's
+  Whisper uses the NPU only on Windows, on Linux whisper.cpp runs on the
+  CPU, the third engine.
+- **Not for it:** Trico, the builder, anything a person waits for; a
+  check of every tool result (the 1.7 s per call add up).
+
+What VAF needs:
+
+- **A host per agent or model** (the core; D4's `VAF_OLLAMA_HOSTS`
+  pinning, or a host named in the setting for a model): an agent such as
+  `inbox_classifier` runs on the host *npu*. Lemonade speaks Ollama's API
+  (`/api/chat` with tools, `/api/embed`).
+- **One at a time:** the NPU queues requests (FastFlowLM's log: "NPU
+  busy, request queued"); flows on it run one after another, Lemonade
+  ends a backend call after 10 minutes.
+- **Check before a pilot:** structured output (`format` with a JSON
+  schema, used by classifying steps), `think`, the context size (Lemonade
+  sets it at load, not per request), and that the telemetry copes without
+  timings (`vaf bench` does).
+
 ### D5. Chat commands
 
 Commands typed into the chat input that VAF carries out itself, without a
