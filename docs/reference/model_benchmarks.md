@@ -1109,10 +1109,11 @@ the CPU stayed idle (`flm-real` at 6.6 %).
   0.73–0.82 between a Moon landing, an apple cake and the Webb telescope;
   with EmbeddingGemma's prompts 0.84–0.89), and the question about the
   Moon lies closest to the telescope. Batches and single texts give the
-  same vectors, so the batch is not the fault; it looks like a faulty
-  conversion (pooling or the projection layers), to be checked against
-  Ollama's `embeddinggemma` and reported to FastFlowLM (FastFlowLM
-  v1.0.11 in Lemonade, 2026-11-21).
+  same vectors, so the batch is not the fault. Ollama's `embeddinggemma`
+  (the same model, on the iGPU) with the same texts and prompts: 0.22–0.29
+  between the passages, the question 0.44 to the Moon landing, 0.02 to the
+  cake, 0.09 to the telescope. FastFlowLM's conversion is at fault
+  (FastFlowLM v1.0.11 in Lemonade, 2026-11-21).
 
 ### For VAF on this machine
 
