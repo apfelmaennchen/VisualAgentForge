@@ -452,11 +452,13 @@ def _gb(value: int | None) -> str:
     return f"{value / 1e9:.1f} GB" if value else "?"
 
 
-def _cell(prompt: PromptResult) -> list[str]:
+def _cell(prompt: PromptResult, model_name: str = "") -> list[str]:
     if prompt.error:
         return ["✘ " + prompt.error[:60], "", "", "", "", "", "", ""]
     if prompt.cloud:
-        model = [f"☁ {prompt.model_wall:.1f} s", f"{prompt.prefill_tokens:,} in", f"{prompt.generated_tokens:,} out"]
+        # No timings: a cloud model, or a local server that sends none (Lemonade with FastFlowLM on the NPU)
+        mark = "☁" if is_cloud_model(model_name) else "no timings,"
+        model = [f"{mark} {prompt.model_wall:.1f} s", f"{prompt.prefill_tokens:,} in", f"{prompt.generated_tokens:,} out"]
     else:
         model = [f"{prompt.load:.1f} s",
                  f"{prompt.prefill:.1f} s · {prompt.prefill_tokens:,} @ {prompt.prefill_rate:,.0f} T/s",
@@ -487,7 +489,7 @@ def markdown(bench: Bench) -> str:
              "|---|---|---|---|---|---|---|---|---|---|---|"]
     for result in bench.results:
         for prompt in result.prompts:
-            cells = _cell(prompt)
+            cells = _cell(prompt, result.model)
             lines.append(f"| {result.model} | {result.agent} | {prompt.prompt} | " + " | ".join(cells) + " |")
     agents = {result.agent: result for result in bench.results}
     lines += ["", "Agents (the project template's, with the options given):", ""]
@@ -637,6 +639,8 @@ def call_text(rounds: list[tuple[int, float, int]], index: int, cold: bool) -> s
     model's reading pace; a turn's later call reads what its prompt grew by
     beyond the call before and that call's answer."""
     tokens, seconds, out = rounds[index]
+    if seconds <= 0:
+        return f"{tokens:,} · no timings · {out:,}"  # the server sent none
     if index == 0:
         pace = f" ({tokens / seconds:,.0f} T/s, all read)" if cold and seconds > 0 else ""
         return f"{tokens:,} · {seconds:.1f} s{pace} · {out:,}"

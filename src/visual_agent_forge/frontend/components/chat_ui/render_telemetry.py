@@ -148,8 +148,8 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]], api_clie
                 ui.label(f"🎯 Total: {total_wall:.2f}s").classes("font-bold text-slate-900 text-sm")
             if no_model_timings:
                 ui.label(
-                    "The model reported no load/prefill/generation timings (cloud model); "
-                    "'Model' is the wall-clock time of its calls, including the network."
+                    "The model reported no load/prefill/generation timings (a cloud model, or a server "
+                    "that sends none, e.g. Lemonade); 'Model' is the wall-clock time of its calls."
                 ).classes("text-xs text-slate-500")
 
 

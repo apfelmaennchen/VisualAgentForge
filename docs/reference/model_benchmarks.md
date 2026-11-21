@@ -1046,6 +1046,43 @@ candidates in one call):
 - The earlier runs (2026-10-03, search alone 36/68) found 44/68 for the
   0.6B and 48/68 for the 4B: the same order, on a slightly older index.
 
+### The NPU: FastFlowLM through Lemonade (2026-11-21)
+
+The Ryzen AI Max has an NPU (XDNA 2) beside the iGPU. On Linux it runs
+language models through FastFlowLM, here served by AMD's Lemonade
+(`lemonade backends install flm:npu`; kernel 7.0 with the `amdxdna`
+driver). Lemonade also speaks Ollama's API, so `vaf bench` measured it
+with `OLLAMA_HOST=http://localhost:13305`. That it ran on the NPU:
+`amdgpu_top` showed the iGPU idle (0 %, 147 MiB VRAM, 26 W for the chip),
+the CPU stayed idle (`flm-real` at 6.6 %).
+
+| `gemma4-it-12b-FLM` (NPU) against `gemma4:12b` (iGPU) | NPU | iGPU |
+|---|---|---|
+| `vaf bench`, `vaf_default`, cold / warm | 120.3 / 120.6 s, right | 43–49 / 48–58 s, right |
+| Reading a prompt of 3,698 tokens (Lemonade's `/api/v1/stats`) | 1,034 tok/s | about 1,000–1,500 tok/s |
+| Reading 6,315 / 15,415 tokens | 317 / 289 tok/s | the same pace, and from the cache |
+| Writing after a short prompt | 56 tok/s | 41–46 tok/s |
+
+- **No cache:** `cache_tokens` stays 0; every call reads its whole prompt,
+  and beyond about 4,000 tokens at a third of the pace. An agent with
+  tools (6,500+ tokens of system prompt and tools) pays that in each tool
+  round: two and a half times the iGPU's time.
+- **No streaming with tools:** Lemonade calls FastFlowLM without
+  streaming when tools are offered ("Streaming requested with tools;
+  using non-streaming backend call"), so the answer comes at once and
+  without timings (the bench shows "no timings"). Its backend call ends
+  after 10 minutes: one run stopped there ("CURL error: Timeout was
+  reached"), the next went through in 120 s.
+- **Memory:** the NPU's models sit in the system memory (here 31 GB, the
+  other 32 GB given to the iGPU), not in the iGPU's share: a 12B on the
+  NPU and `qwen3.8:27b` on the iGPU fit side by side.
+- **For VAF:** agents with tools belong on the iGPU. Short steps without
+  tools (summarize, sort, rephrase; prompts under about 4,000 tokens) run
+  on the NPU about as fast, with little power and the iGPU free; that
+  needs a model host per agent or step (on the roadmap with
+  `VAF_EMBEDDINGS_HOST`). FastFlowLM's only embedding model is
+  `embed-gemma-300m-FLM` (not measured).
+
 ### For VAF on this machine
 
 | Role | Model |

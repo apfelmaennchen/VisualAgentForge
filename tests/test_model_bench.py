@@ -293,6 +293,14 @@ def test_each_call_shows_its_new_tokens_and_their_pace():
     # Prompt 2's first call: what is new after earlier thinking left the history is not known
     assert "prompt 2: 13,039 · 29.5 s · 137; 18,648 (+5,472 new) · 28.8 s (190 new T/s) · 554" in text
     assert "close to the cold call's pace, the cache worked" in text
+    # A local server without timings (Lemonade, FastFlowLM on the NPU) is no cloud model
+    npu = model_bench.ModelResult(model="gemma4-it-12b-FLM", prompts=[model_bench.PromptResult(
+        prompt=1, places_called=2, cloud=True, model_wall=120.3, prefill_tokens=18_929, generated_tokens=421,
+        rounds=[(6_668, 0.0, 42), (12_261, 0.0, 379)])])
+    npu_bench = model_bench.Bench(started="t", ollama_version="v", system="s", note="", results=[npu])
+    report = model_bench.markdown(npu_bench)
+    assert "no timings, 120.3 s" in report and "☁" not in report
+    assert "prompt 1: 6,668 · no timings · 42; 12,261 · no timings · 379" in report
     # A few new tokens show no pace (nemotron: +62 in 0.3 s is a fixed moment, not 225 T/s)
     nemotron = model_bench.ModelResult(model="nemotron", prompts=[model_bench.PromptResult(
         prompt=2, rounds=[(14_095, 7.1, 144), (14_301, 0.3, 146)])])

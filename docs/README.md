@@ -36,6 +36,11 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-21
+- `vaf bench`: a local server that sends no timings (Lemonade with
+  FastFlowLM on the NPU) shows "no timings" instead of the cloud mark;
+  the NPU measured in the model benchmarks.
+
 ### 2026-11-19
 - `read_file` reads JSON and YAML as they are (the files `write_text_file`
   writes and `edit_text_file` changes, a session downloaded as JSON).
