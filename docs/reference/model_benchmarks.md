@@ -1059,14 +1059,24 @@ the CPU stayed idle (`flm-real` at 6.6 %).
 | `gemma4-it-12b-FLM` (NPU) against `gemma4:12b` (iGPU) | NPU | iGPU |
 |---|---|---|
 | `vaf bench`, `vaf_default`, cold / warm | 120.3 / 120.6 s, right | 43–49 / 48–58 s, right |
-| Reading a prompt of 3,698 tokens (Lemonade's `/api/v1/stats`) | 1,034 tok/s | about 1,000–1,500 tok/s |
-| Reading 6,315 / 15,415 tokens | 317 / 289 tok/s | the same pace, and from the cache |
-| Writing after a short prompt | 56 tok/s | 41–46 tok/s |
+| Reading 1,400–1,500 / 6,315 / 15,415 tokens | 307–334 / 317 / 289 tok/s, plus about 1.7 s per call | about 1,000–1,500 tok/s |
+| Writing (FastFlowLM's own figures, `decoding_speed_tps`, `eval_duration`) | 5.4–6.4 tok/s | 41–46 tok/s |
 
-- **No cache:** `cache_tokens` stays 0; every call reads its whole prompt,
-  and beyond about 4,000 tokens at a third of the pace. An agent with
-  tools (6,500+ tokens of system prompt and tools) pays that in each tool
-  round: two and a half times the iGPU's time.
+- **Its own figures:** FastFlowLM's OpenAI endpoint (`/v1/chat/completions`)
+  reports prefill and decoding: 5.8 tok/s writing, 1.7 s before the first
+  token even for 62 tokens. Lemonade's `/api/v1/stats` once said 1,034
+  tok/s reading (3,698 tokens) and 56 tok/s writing, which no other
+  measure matched; take FastFlowLM's.
+- **The cache:** Lemonade's statistics show `cache_tokens: 0`, but
+  FastFlowLM keeps a prefix cache of its own on its OpenAI endpoint
+  (`flm_prefix_cache`: up to 8 snapshots in 4 GB). An agent with tools
+  (6,500+ tokens of system prompt and tools) still took two and a half
+  times the iGPU's time.
+- **Tools only through Lemonade:** FastFlowLM's own Ollama endpoint
+  (`/api/chat`) leaves the tools out of the prompt (16 prompt tokens for a
+  question with a tool; `ollama show`: no "tools"); its OpenAI endpoint
+  returns proper `tool_calls`. Lemonade takes VAF's Ollama requests and
+  passes them on there.
 - **No streaming with tools:** Lemonade calls FastFlowLM without
   streaming when tools are offered ("Streaming requested with tools;
   using non-streaming backend call"), so the answer comes at once and
@@ -1076,12 +1086,12 @@ the CPU stayed idle (`flm-real` at 6.6 %).
 - **Memory:** the NPU's models sit in the system memory (here 31 GB, the
   other 32 GB given to the iGPU), not in the iGPU's share: a 12B on the
   NPU and `qwen3.8:27b` on the iGPU fit side by side.
-- **For VAF:** agents with tools belong on the iGPU. Short steps without
-  tools (summarize, sort, rephrase; prompts under about 4,000 tokens) run
-  on the NPU about as fast, with little power and the iGPU free; that
-  needs a model host per agent or step (on the roadmap with
-  `VAF_EMBEDDINGS_HOST`). FastFlowLM's only embedding model is
-  `embed-gemma-300m-FLM` (not measured).
+- **For VAF:** interactive work belongs on the iGPU: the NPU writes a
+  seventh as fast and reads a third to a fifth. What it offers is a second
+  engine beside the iGPU at little power: a flow at night, a trigger's
+  short steps, while the iGPU serves the chat. That needs a model host per
+  agent or step (on the roadmap with `VAF_EMBEDDINGS_HOST`). FastFlowLM's
+  only embedding model is `embed-gemma-300m-FLM` (not measured).
 
 ### For VAF on this machine
 
