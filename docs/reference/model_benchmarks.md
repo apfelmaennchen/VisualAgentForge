@@ -1101,9 +1101,18 @@ the CPU stayed idle (`flm-real` at 6.6 %).
   Lemonade's Ollama `/api/embed` as VAF asks it (768 numbers each,
   `prompt_eval_count` 0): 32 different passages of about 300 tokens (a
   batch as VAF indexes them) in 7.8 s, twice the same, against 9.5 s for
-  `qwen3-embedding:4b` on the iGPU (warm), with the iGPU free. Whether it
-  finds as well is not measured yet (`vaf knowledge eval`); a switch means
-  indexing the knowledge base anew (other vectors).
+  `qwen3-embedding:4b` on the iGPU (warm), with the iGPU free; one
+  question in 0.3 s. But its vectors do not find: `vaf knowledge eval` on
+  the space set (68 questions) put the right chunk on place 1 with the
+  meaning side 0 times (42 not among the first 200; `qwen3-embedding:4b`:
+  38 with the whole search). Every text lies close to every other (cosine
+  0.73–0.82 between a Moon landing, an apple cake and the Webb telescope;
+  with EmbeddingGemma's prompts 0.84–0.89), and the question about the
+  Moon lies closest to the telescope. Batches and single texts give the
+  same vectors, so the batch is not the fault; it looks like a faulty
+  conversion (pooling or the projection layers), to be checked against
+  Ollama's `embeddinggemma` and reported to FastFlowLM (FastFlowLM
+  v1.0.11 in Lemonade, 2026-11-21).
 
 ### For VAF on this machine
 
