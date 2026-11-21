@@ -1095,8 +1095,15 @@ the CPU stayed idle (`flm-real` at 6.6 %).
   seventh as fast and reads a third to a fifth. What it offers is a second
   engine beside the iGPU at little power: a flow at night, a trigger's
   short steps, while the iGPU serves the chat. That needs a model host per
-  agent or step (on the roadmap with `VAF_EMBEDDINGS_HOST`). FastFlowLM's
-  only embedding model is `embed-gemma-300m-FLM` (not measured).
+  agent or step (on the roadmap with `VAF_EMBEDDINGS_HOST`).
+- **Embeddings are only reading,** where the NPU's slow writing does not
+  count. FastFlowLM's only embedding model, `embed-gemma-300m-FLM`, answers
+  Lemonade's Ollama `/api/embed` as VAF asks it (768 numbers each,
+  `prompt_eval_count` 0): 32 different passages of about 300 tokens (a
+  batch as VAF indexes them) in 7.8 s, twice the same, against 9.5 s for
+  `qwen3-embedding:4b` on the iGPU (warm), with the iGPU free. Whether it
+  finds as well is not measured yet (`vaf knowledge eval`); a switch means
+  indexing the knowledge base anew (other vectors).
 
 ### For VAF on this machine
 
