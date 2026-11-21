@@ -1112,8 +1112,11 @@ the CPU stayed idle (`flm-real` at 6.6 %).
   same vectors, so the batch is not the fault. Ollama's `embeddinggemma`
   (the same model, on the iGPU) with the same texts and prompts: 0.22–0.29
   between the passages, the question 0.44 to the Moon landing, 0.02 to the
-  cake, 0.09 to the telescope. FastFlowLM's conversion is at fault
-  (FastFlowLM v1.0.11 in Lemonade, 2026-11-21).
+  cake, 0.09 to the telescope. FastFlowLM is at fault (v1.0.11 in
+  Lemonade, 2026-11-21): a known regression, reported on FastFlowLM's
+  GitHub, its embeddings for `embed-gemma:300m` changed between v0.9.39
+  and v1.0.4 into ones uncorrelated with the right ones, with the same
+  weights. Measure again after an update of the FastFlowLM backend.
 
 ### For VAF on this machine
 
