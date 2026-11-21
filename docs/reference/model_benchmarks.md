@@ -1069,7 +1069,12 @@ the CPU stayed idle (`flm-real` at 6.6 %).
   measure matched; take FastFlowLM's.
 - **The cache:** Lemonade's statistics show `cache_tokens: 0`, but
   FastFlowLM keeps a prefix cache of its own on its OpenAI endpoint
-  (`flm_prefix_cache`: up to 8 snapshots in 4 GB). An agent with tools
+  (`flm_prefix_cache`: up to 8 snapshots in 4 GB). It serves a prompt that
+  extends a saved one, as a tool round does (a question, its tool call and
+  result: 62 of 102 tokens from the cache), not the same prompt again
+  ("the prompt is not longer than a saved one"). The 1.7 s before the
+  first token stayed: a fixed cost of each call on the NPU, whatever its
+  length. An agent with tools
   (6,500+ tokens of system prompt and tools) still took two and a half
   times the iGPU's time.
 - **Tools only through Lemonade:** FastFlowLM's own Ollama endpoint
