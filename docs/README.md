@@ -37,6 +37,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-22
+- Fix: the inspector's preview showed a PDF page shrunk and cut at top and
+  bottom; now the whole page, scrolled when taller than the panel.
 - New tool `markdown_to_pdf`: a Markdown file as PDF, word for word, with
   Typst's package cmarker (downloaded once); Trico makes PDFs of his drafts
   himself instead of through `document_designer`. `render_typst` keeps the

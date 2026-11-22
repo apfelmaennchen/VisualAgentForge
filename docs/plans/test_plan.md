@@ -2875,6 +2875,13 @@ challenge was missing.
       as template, no new markup; the old one stays as a dated copy when
       it is written anew.
 
+## 116. The whole page in the preview (2026-11-22)
+
+- [ ] A PDF in the inspector (a chip under an answer, *Files of this
+      session*) on a laptop screen → the page starts with its top line
+      (the title), the rest is reached by scrolling the panel; nothing is
+      cut in the middle.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

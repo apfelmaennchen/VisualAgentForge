@@ -178,7 +178,10 @@ class FilePreview:
                     ui.label(f"Page {self.page} of {pages}").classes("text-xs text-slate-600")
                     ui.button(icon="chevron_right", on_click=lambda: self._turn(1)).props(
                         f"flat round dense {'disable' if self.page >= pages else ''}")
-            ui.image(data_url(content, media)).classes("w-full border border-slate-200 shadow-sm bg-white")
+            # The whole page, scrolled when taller than the panel: shrunk in the
+            # column and filled ('cover'), it lost its top and bottom lines
+            ui.image(data_url(content, media)).props("fit=contain").classes(
+                "w-full flex-none border border-slate-200 shadow-sm bg-white")
 
     async def _show_text(self) -> None:
         """A text file as it is now (a draft is changed over time): Markdown
