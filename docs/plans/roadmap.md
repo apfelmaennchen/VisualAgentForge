@@ -228,6 +228,15 @@ vaf knowledge reindex [--project P] [--folder F]
      e.g. `RECORD_MODEL_CALLS=true`, could keep the whole call with the
      turn for later (a test series, a flow run to look into next day). Off
      by default: a call holds the whole conversation and its tool results.
+   - **Small screens** (after the release; seen 2026-11-22 on a laptop,
+     about 1,900 px wide at 150 % scaling): the inspector's header buttons
+     overlap (the download icon over the "AGENT" label, the refresh icon
+     over *Flows*), the sidebar scrolls sideways and cuts the logo, the
+     builder selector is cut to "vaf_b…". To check: the inspector header
+     wrapping to a second row or moving rare buttons into a ⋮ menu, the
+     sidebar narrower (icons only below a width), the chat and inspector
+     columns' minimum widths; a Playwright pass at 1,280 × 720 and at 125 /
+     150 % scaling.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.
    - Idea: a **UI agent** in the chat that does what the UI does (create an
