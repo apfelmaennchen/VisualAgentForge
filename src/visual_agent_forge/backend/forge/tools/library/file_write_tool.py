@@ -82,7 +82,7 @@ def write_text_file(
     if existed and not replace:
         raise ValueError(f"'{target.name}' exists already: change parts of it with edit_text_file, "
                          "or replace it with replace=true.")
-    backup, old_chars = (_keep_old_version(target), len(target.read_text(encoding="utf-8"))) if existed else (None, 0)
+    backup, old_chars = (keep_old_version(target), len(target.read_text(encoding="utf-8"))) if existed else (None, 0)
     target.write_text(content, encoding="utf-8")
     path = display_path(_project, target)
     if _json_output:
@@ -99,7 +99,7 @@ def write_text_file(
     return answer
 
 
-def _keep_old_version(target: Path) -> Path:
+def keep_old_version(target: Path) -> Path:
     """A dated copy of the file before it is replaced; the oldest copies
     beyond KEPT_VERSIONS go."""
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")

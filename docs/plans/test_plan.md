@@ -2862,6 +2862,19 @@ challenge was missing.
       this session*): "what did we write about Löhr in that session?" →
       he reads it with `read_file` (in parts) and answers from it.
 
+## 115. Markdown to PDF, the Typst source kept (2026-11-22)
+
+- [ ] First use with internet: Trico, "make a PDF of blueprint.md" →
+      `markdown_to_pdf` (not `run_sub_agent`); cmarker is downloaded into
+      `~/VisualAgentForge/cache/typst-packages`, the PDF shows beside the
+      chat; every section of the file is in it (tables, lists, umlauts).
+- [ ] Without internet before the first use → a clear error naming
+      packages.typst.org; after one use with internet it works offline.
+- [ ] A one-pager through `document_designer` → beside the PDF a
+      `onepager.typ`; "logo top right" → he edits that file and renders it
+      as template, no new markup; the old one stays as a dated copy when
+      it is written anew.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

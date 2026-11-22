@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-22
+- New tool `markdown_to_pdf`: a Markdown file as PDF, word for word, with
+  Typst's package cmarker (downloaded once); Trico makes PDFs of his drafts
+  himself instead of through `document_designer`. `render_typst` keeps the
+  markup of a document as `<name>.typ` beside it, so a change is an edit of
+  that file; `document_designer` can edit it.
 - Docs: an example in [skills](concepts/skills.md#example-an-agent-fitted-to-a-skill),
   an agent fitted to a skill by the builder in the Skills view.
 

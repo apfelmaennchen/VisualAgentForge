@@ -195,6 +195,11 @@ makes sense, and the steps can be opened and read.
       under half).
 - [ ] A session with 30+ turns → older turns are still found when you
       refer to them ("what did I say about X at the start?").
+- [ ] A draft as a file and as PDF: "write a short plan for X as a
+      Markdown file", then "make a PDF of it" → he writes the file (it
+      shows beside the chat), then `markdown_to_pdf` makes the PDF himself
+      (the first time with internet: Typst downloads its package cmarker);
+      the PDF holds the whole file.
 - [ ] The three general agents in the Workbench: ask `vaf_slim`,
       `vaf_default` and `vaf_max` the same question with a tool
       (weather or a web search) → each answers; the telemetry header

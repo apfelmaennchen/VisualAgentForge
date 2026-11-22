@@ -37,7 +37,7 @@ Every tool with its parameters, approval rule and settings:
 | Mail (IMAP) | `imap_read_emails` (search with IMAP criteria), `imap_list_folders`, `imap_create_folder`, `imap_move_email`, `imap_set_flags`, `imap_delete_email` (these three take a list of up to 50 IDs: one call, one approval), `imap_download_attachments` |
 | Mail (SMTP) | `smtp_send_email` (with attachments from the work or knowledge folder) |
 | Spreadsheets (CSV/XLSX/ODS) | `analyze_tabular_file`, `search_tabular_file_rows`, `compare_tabular_files`, `add_tabular_column`, `append_tabular_rows`, `update_tabular_file_cell`, `batch_update_tabular_rows` |
-| Documents | `read_file` (any document the knowledge base reads, as Markdown: text, Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books; JSON and YAML as they are, e.g. a session downloaded as JSON; a flow gets all of it, a chat a quarter of the agent's context per call, a long file with its outline first, one section by its heading with `section`), `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst), `apply_text_edits` (build changes old → new and insertions into a text word for word), `compare_texts` (changed sentences, word counts, passages that must stay), `split_text`, `merge_texts` |
+| Documents | `markdown_to_pdf` (a Markdown file as PDF, word for word), `read_file` (any document the knowledge base reads, as Markdown: text, Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books; JSON and YAML as they are, e.g. a session downloaded as JSON; a flow gets all of it, a chat a quarter of the agent's context per call, a long file with its outline first, one section by its heading with `section`), `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst), `apply_text_edits` (build changes old → new and insertions into a text word for word), `compare_texts` (changed sentences, word counts, passages that must stay), `split_text`, `merge_texts` |
 | Filing | `move_file` (moves or copies a file into a folder of the project, e.g. `ablage/rechnungen`; never overwrites), `list_files` (the folders and files of a project folder) |
 | Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_context_window`, `knowledge_file_outline`, `knowledge_fetch_chunks`, `knowledge_add` (a web page, a file behind a URL or a work file into `knowledge/`, indexed in the background) |
 | Web | `websearch`, `scrape_website` (a page's main text, a PDF behind the link too), `openalex_search` (scholarly papers, see below), `xray_search_linkedin`, `generic_api_request` |
@@ -282,7 +282,10 @@ compiler built into VAF (no LaTeX, no server). The template's agent
   from. This works well with small models; Typst itself they know less
   well.
 - **source:** Typst markup for anything else; the skill has a short cheat
-  sheet (Typst is not LaTeX and not Markdown).
+  sheet (Typst is not LaTeX and not Markdown). The markup is kept beside
+  the document (`onepager.typ` for `onepager.pdf`; an older one as a dated
+  copy): a change is an edit of that file (`edit_text_file`) and a render
+  with `template="onepager.typ"`, not the whole markup written again.
 - **files:** images or data from the work or knowledge folder, found with
   the usual file rules and used by their plain names. Typst reads only
   inside a fresh temporary folder per call, never other project files.
@@ -317,6 +320,16 @@ finds it by name (the tool lists the templates when a name is wrong).
 `@preview/...` packages from [Typst Universe](https://typst.app/universe)
 are downloaded once from packages.typst.org into VAF's folder
 (`cache/typst-packages`, shared by all projects) and then work offline.
+
+**Markdown as PDF:** `markdown_to_pdf(file_path="blueprint.md")` makes a
+PDF of a Markdown file without a model: Typst's package
+[cmarker](https://typst.app/universe/package/cmarker) turns it into Typst
+(headings, lists, tables, code, links, the file's own images; a web image
+or a missing one becomes its alt text), A4 with page numbers, hyphenation
+in the text's language. Every word arrives as written; a long draft that a
+model had to write anew as markup lost parts. Trico has the tool for his
+drafts; the package is downloaded once like any `@preview` package (offline
+afterwards). HTML comments with Typst code in the Markdown are not run.
 
 ## Images and sub-agents
 

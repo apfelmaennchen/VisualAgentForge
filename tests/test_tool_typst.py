@@ -180,4 +180,78 @@ def test_flows_get_the_file_names_as_data(project):
     executor = ToolExecutor([render_typst], context={"_project": project, "_session_id": SESSION, "_json_output": True})
     result = executor.execute("render_typst", {"source": "A\n#pagebreak()\nB", "output_name": "two.png"})
     assert result.data == {"files": ["two-1.png", "two-2.png"],
-                           "paths": [f"workbench/{SESSION}/two-1.png", f"workbench/{SESSION}/two-2.png"]}
+                           "paths": [f"workbench/{SESSION}/two-1.png", f"workbench/{SESSION}/two-2.png"],
+                           "source": f"workbench/{SESSION}/two.typ"}
+
+
+# --- the source kept, Markdown to PDF ---------------------------------------------
+
+PACKAGES = Path(__file__).parent / "data" / "typst_packages"
+
+
+@pytest.fixture
+def cached(project):
+    """cmarker in the package cache, as after its first download."""
+    shutil.copytree(PACKAGES / "preview", settings.TYPST_PACKAGE_CACHE / "preview")
+    return project
+
+
+def test_markup_is_kept_beside_the_document_and_renders_as_template(project):
+    source = '#set page(width: 10cm, height: auto)\n= One-pager\nFirst version.'
+    first = render(project, source=source, output_name="onepager.pdf")
+    assert "Its source is kept as onepager.typ" in first and "template='onepager.typ'" in first
+    assert f"workbench/{SESSION}/onepager.typ" not in first  # by name only: the panel shows the PDF
+    typ = out(project, "onepager.typ")
+    assert typ.read_text(encoding="utf-8") == source
+    # A change: edit the file, render it as template (no second copy of the source)
+    typ.write_text(source.replace("First", "Second"), encoding="utf-8")
+    again = render(project, template="onepager.typ", output_name="onepager.pdf")
+    assert again == f"Rendered workbench/{SESSION}/onepager.pdf."
+    # New markup under the same name: the old source stays as a dated copy
+    render(project, source=source.replace("First", "Third"), output_name="onepager.pdf")
+    copies = list(out(project, "").glob("onepager.*-*-*_*.typ"))
+    assert len(copies) == 1 and "Second" in copies[0].read_text(encoding="utf-8")
+
+
+def markdown(project, json_output=False, **args):
+    context = {"_project": project, "_session_id": SESSION, "_json_output": json_output}
+    executor = ToolExecutor([typst_tool.markdown_to_pdf], context=context)
+    return executor.execute("markdown_to_pdf", args)
+
+
+def test_a_markdown_file_becomes_a_pdf_word_for_word(cached):
+    import pymupdf
+
+    folder = out(cached, "")
+    folder.mkdir(parents=True, exist_ok=True)
+    long_section = "\n".join(f"- Frage {n}: Was gibt dir Energie bei der Arbeit Nummer {n}?" for n in range(1, 121))
+    (folder / "blueprint.md").write_text(
+        "# Blueprint: Calling-Kompass\n\n**Status:** Entwurf (V1.5) – „Löhr“-Methodik\n\n"
+        "| Code | Frage |\n|---|---|\n| RL2 | Wie sieht eine ideale Woche aus? |\n\n"
+        f"## Fragebank\n\n{long_section}\n\n![Logo](logo.png)\n\n![Weg](https://example.org/a.png)\n\n"
+        "Kosten: $5, #Hashtag, @jemand\n\n<!--raw-typst #circle(radius: 10pt) -->\n",
+        encoding="utf-8")
+    (folder / "logo.png").write_bytes(pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 8, 8), False).tobytes("png"))
+
+    result = markdown(cached, file_path="blueprint.md", json_output=True)
+    assert not result.is_error, result
+    assert result.data["path"] == f"workbench/{SESSION}/blueprint.pdf" and result.data["pages"] >= 2
+    with pymupdf.open(folder / "blueprint.pdf") as doc:
+        text = "".join(page.get_text() for page in doc)
+        images = sum(len(page.get_images()) for page in doc)
+    # Every line of the long section is there: nothing rewritten or left out
+    assert all(f"Frage {n}:" in text for n in range(1, 121))
+    assert "„Löhr“" in text and "RL2" in text and "$5, #Hashtag, @jemand" in text
+    assert images == 1  # the local logo; the web image is its alt text
+    assert "[Weg]" in text
+
+
+def test_markdown_paths_and_names(cached):
+    folder = out(cached, "")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "notes.md").write_text("# Notes\n\nText.\n", encoding="utf-8")
+    made = markdown(cached, file_path="notes.md", output_name="Notizen.pdf")
+    assert made == f"Made workbench/{SESSION}/Notizen.pdf (1 page) from workbench/{SESSION}/notes.md."
+    assert markdown(cached, file_path="notes.md", output_name="notes.png").is_error
+    assert markdown(cached, file_path="table.xlsx").is_error
+    assert markdown(cached, file_path="../../outside.md").is_error

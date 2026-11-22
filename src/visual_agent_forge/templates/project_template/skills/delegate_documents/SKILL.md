@@ -20,5 +20,15 @@ the user named one. The agent does not see this conversation: what you do
 not write, it does not know. Never invent amounts, dates or addresses; ask
 the user first.
 
+**Not for it:** text that is already a Markdown file (a draft, a
+blueprint, a saved flow result): make the PDF yourself with
+`markdown_to_pdf(file_path="…md")`, word for word, if you have the tool.
+Handing the text to the agent makes it write everything anew, and a long
+text loses parts.
+
+**A change** to a document it made: give the agent the file it kept
+(`onepager.typ`) and only the change ("logo top right"), not the whole
+content again; it edits that file.
+
 **Back:** the file name. Tell the user it is ready; the chat shows it and
 the inspector previews it.
