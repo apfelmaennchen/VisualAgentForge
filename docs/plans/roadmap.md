@@ -236,7 +236,8 @@ vaf knowledge reindex [--project P] [--folder F]
      wrapping to a second row or moving rare buttons into a ⋮ menu, the
      sidebar narrower (icons only below a width), the chat and inspector
      columns' minimum widths; a Playwright pass at 1,280 × 720 and at 125 /
-     150 % scaling.
+     150 % scaling. Until then the browser's zoom helps: at 80 % that laptop
+     shows everything right.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.
    - Idea: a **UI agent** in the chat that does what the UI does (create an
