@@ -36,6 +36,10 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-22
+- Docs: an example in [skills](concepts/skills.md#example-an-agent-fitted-to-a-skill),
+  an agent fitted to a skill by the builder in the Skills view.
+
 ### 2026-11-21
 - `vaf bench`: a local server that sends no timings (Lemonade with
   FastFlowLM on the NPU) shows "no timings" instead of the cloud mark;

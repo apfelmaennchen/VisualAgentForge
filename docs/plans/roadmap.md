@@ -1029,6 +1029,11 @@ run record, a change request, a step by hand), next to or instead of some
 example flows: a user gets the example and learns how to get there. Its
 material: [builder_journey.md](builder_journey.md).
 
+Small examples from real use go into the concept pages first, for the
+tutorial to take up: an agent fitted to a skill in the Skills view
+([skills](../concepts/skills.md#example-an-agent-fitted-to-a-skill),
+2026-11-22).
+
 A second chapter, **extending a flow** (idea, 2026-11-15): *Collect
 sources* gets papers from OpenAlex as a second source next to the web
 search, with *Build a flow* beside the flow (*Edit › Builder*, so it
