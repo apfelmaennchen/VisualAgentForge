@@ -403,9 +403,9 @@ RUN_END_STATUSES = ("completed", "failed", "cancelled")
 # What a mail trigger hands its runs; a flow with declared inputs gets the
 # ones it declares
 MAIL_INPUTS = ("email_id", "mail_folder", "sender", "to", "subject", "date", "body", "attachments")
-# Folders of the project a folder trigger may not watch: VAF's own data,
-# except its inbox (.forge/inbox/...): temporary, and git ignores .forge
-_HIDDEN_FOLDERS = {".forge", ".git"}
+# Where folder triggers watch: a folder of the project's inbox. Scans and
+# transcripts are private and only pass through, and git ignores .forge;
+# the folder is written relative to it, so it cannot point anywhere else
 INBOX = ".forge/inbox"
 
 
@@ -421,15 +421,15 @@ def every_seconds(text: str, field: str = "every") -> int:
 
 
 def folder_path(text: str) -> str:
-    """A folder inside the project, as '.forge/inbox/scans'; ValueError for
-    absolute paths, '..' and VAF's own folders but its inbox."""
+    """A folder of the project's inbox, as 'scans' or 'scans/2026' (for
+    .forge/inbox/scans); ValueError for absolute paths, '..' and names
+    starting with '.' (hidden, or the inbox's own path written out)."""
     raw = str(text or "").strip().replace("\\", "/").strip("/")
     parts = [part for part in raw.split("/") if part not in ("", ".")]
-    if not parts or re.match(r"^[A-Za-z]:", raw) or str(text).strip().startswith(("/", "\\", "~")):
-        raise ValueError(f"folder: '{text}' must be a folder inside the project, e.g. '{INBOX}/scans'.")
-    inbox = parts[:2] == INBOX.split("/") and len(parts) > 2
-    if ".." in parts or (parts[0] in _HIDDEN_FOLDERS and not inbox):
-        raise ValueError(f"folder: '{text}' leaves the project or is one of VAF's own folders.")
+    if (not parts or re.match(r"^[A-Za-z]:", raw) or str(text).strip().startswith(("/", "\\", "~"))
+            or any(part.startswith(".") for part in parts)):
+        raise ValueError(f"folder: '{text}' must be a folder in the project's inbox ({INBOX}), written "
+                         f"relative to it, e.g. 'scans' for {INBOX}/scans.")
     return "/".join(parts)
 
 
@@ -521,7 +521,8 @@ class FlowTrigger(BaseModel):
     )
     folder: str | None = Field(
         default=None,
-        description="A folder of the project to watch, e.g. '.forge/inbox/scans' (git ignores .forge): "
+        description=f"A folder of the project's inbox to watch, relative to {INBOX}: 'scans' watches "
+        f"{INBOX}/scans (git ignores .forge): "
         "every new file starts a run with a copy of it in the run's work folder",
     )
     pattern: str | list[str] | None = Field(
@@ -602,7 +603,7 @@ class FlowTrigger(BaseModel):
         if len(kinds) != 1:
             raise ValueError(
                 "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1'), every (e.g. '15m'), "
-                "folder (e.g. '.forge/inbox/scans'), mail (e.g. 'INBOX'), watch (a tool and a condition), "
+                "folder (e.g. 'scans' for .forge/inbox/scans), mail (e.g. 'INBOX'), watch (a tool and a condition), "
                 "webhook (true), after (another flow's id) or knowledge (a folder of the knowledge base)."
             )
         if self.folder:

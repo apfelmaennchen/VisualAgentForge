@@ -22,6 +22,11 @@ from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem
 OLD = time.time() - 60  # a file written a minute ago
 
 
+def watched(project_dir):
+    """What `folder: inbox` watches."""
+    return project_dir / ".forge" / "inbox" / "inbox"
+
+
 def write(folder, name, content="x", mtime=OLD):
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / name
@@ -41,18 +46,21 @@ def write_flow(project, trigger_yaml, inputs_yaml=""):
 
 # --- the field ------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("folder", ["../outside", "/etc", "C:/Users", "~/Downloads", ".forge/db", ".forge/inbox",
-                                    ".forge/workbench/x", ".git", ""])
-def test_folders_outside_the_project_are_refused(folder):
-    with pytest.raises(ValueError, match="folder"):
+@pytest.mark.parametrize("folder", ["../outside", "a/../../b", "/etc", "C:/Users", "~/Downloads", ".forge/inbox/x",
+                                    ".hidden", "scans/.git", ""])
+def test_folders_outside_the_inbox_are_refused(folder):
+    with pytest.raises(ValueError, match="folder.*inbox"):
         FlowConfig(id="f", name="f", steps=[], triggers=[{"folder": folder}])
 
 
-def test_the_inbox_in_forge_may_be_watched():
+def test_the_folder_is_written_relative_to_the_inbox(tmp_path):
     """Transcripts and scans are temporary and private: under .forge, which
-    git ignores, not in a folder of their own that git would keep."""
-    trigger = FlowConfig(id="f", name="f", steps=[], triggers=[{"folder": ".forge/inbox/besprechungen"}]).triggers[0]
-    assert trigger.spec == ".forge/inbox/besprechungen"
+    git ignores; only the folder below the inbox is written, as nothing
+    above it can be chosen."""
+    trigger = FlowConfig(id="f", name="f", steps=[], triggers=[{"folder": "besprechungen/2026/"}]).triggers[0]
+    assert trigger.spec == "besprechungen/2026"
+    project = make_project(tmp_path)
+    assert trigger_folder.folder_dir(project, trigger) == (tmp_path / ".forge" / "inbox" / "besprechungen" / "2026").resolve()
 
 
 def test_folder_options_belong_to_folder_triggers():
@@ -83,7 +91,7 @@ def test_flow_check_wants_the_file_input_declared(tmp_path):
 # --- the files --------------------------------------------------------------------------------------
 
 def test_which_files_count(tmp_path):
-    folder = tmp_path / "inbox"
+    folder = watched(tmp_path)
     write(folder, "b.pdf", mtime=OLD + 1)
     write(folder, "a.PDF")
     write(folder, "note.txt")
@@ -96,7 +104,7 @@ def test_which_files_count(tmp_path):
 
 
 def test_a_file_is_ready_when_it_stopped_changing(tmp_path):
-    folder = tmp_path / "inbox"
+    folder = watched(tmp_path)
     write(folder, "old.pdf")
     write(folder, "fresh.pdf", mtime=time.time())
     files = trigger_folder.list_files(folder, [])
@@ -109,10 +117,10 @@ def test_a_file_is_ready_when_it_stopped_changing(tmp_path):
 
 
 def test_place_copies_or_moves_with_a_free_name(tmp_path):
-    source = write(tmp_path / "inbox", "scan.pdf", "one")
+    source = write(watched(tmp_path), "scan.pdf", "one")
     target = tmp_path / "work"
     write(target, "scan.pdf", "taken")
-    file = trigger_folder.list_files(tmp_path / "inbox", [])[0]
+    file = trigger_folder.list_files(watched(tmp_path), [])[0]
     copied = trigger_folder.place(file, target, move=False)
     assert copied.name == "scan (2).pdf" and copied.read_text() == "one" and source.exists()
     trigger_folder.undo(file, copied, moved=False)
@@ -170,8 +178,8 @@ def finish_run(project, number):
 def test_a_file_starts_a_run_with_a_copy_in_its_work_folder(tmp_path, started):
     project = make_project(tmp_path)
     trigger = write_flow(project, "  - folder: inbox\n    inputs: {client: miller}\n")
-    source = write(tmp_path / "inbox", "scan.pdf", "PDF")
-    file = trigger_folder.list_files(tmp_path / "inbox", [])[0]
+    source = write(watched(tmp_path), "scan.pdf", "PDF")
+    file = trigger_folder.list_files(watched(tmp_path), [])[0]
 
     info = asyncio.run(TriggerService().fire_file(project, "scans", trigger, file))
     session, inputs = started[0]
@@ -186,8 +194,8 @@ def test_a_file_starts_a_run_with_a_copy_in_its_work_folder(tmp_path, started):
 def test_move_and_a_run_that_does_not_start(tmp_path, monkeypatch):
     project = make_project(tmp_path)
     trigger = write_flow(project, "  - folder: inbox\n    move: true\n    session: scans\n")
-    source = write(tmp_path / "inbox", "scan.pdf", "PDF")
-    file = trigger_folder.list_files(tmp_path / "inbox", [])[0]
+    source = write(watched(tmp_path), "scan.pdf", "PDF")
+    file = trigger_folder.list_files(watched(tmp_path), [])[0]
 
     async def start(project, flow_id, request):
         raise FlowCheckFailed([FlowProblem(severity="error", message="Agent 'x' not found")])
@@ -207,14 +215,14 @@ def test_watching_the_folder(tmp_path, started, monkeypatch):
     monkeypatch.setattr(trigger_folder, "SETTLE_SECONDS", 0)
     project = make_project(tmp_path)
     write_flow(project, "  - folder: inbox\n    pattern: '*.pdf'\n    move: true\n")
-    write(tmp_path / "inbox", "before.pdf")
+    write(watched(tmp_path), "before.pdf")
 
     async def main():
         service = TriggerService()
         info = await service.set_enabled(project, "scans", "folder", True)
-        write(tmp_path / "inbox", "first.pdf", mtime=OLD + 1)
-        write(tmp_path / "inbox", "second.pdf", mtime=OLD + 2)
-        write(tmp_path / "inbox", "notes.txt")
+        write(watched(tmp_path), "first.pdf", mtime=OLD + 1)
+        write(watched(tmp_path), "second.pdf", mtime=OLD + 2)
+        write(watched(tmp_path), "notes.txt")
         await until(lambda: started and service._waiting.get(("p1", "scans", "folder")) == 1)
         await asyncio.sleep(0.2)  # a few more looks: the second file keeps waiting
         waiting = (await service.list(project, "scans"))[0].waiting
@@ -228,7 +236,7 @@ def test_watching_the_folder(tmp_path, started, monkeypatch):
     assert info.enabled and info.kind == "folder" and info.move
     assert runs_while_busy == 1 and waiting == 1  # second.pdf waits for the first run
     assert [inputs["file"] for _, inputs in started] == ["first.pdf", "second.pdf"]
-    assert sorted(p.name for p in (tmp_path / "inbox").iterdir()) == ["before.pdf", "notes.txt"]
+    assert sorted(p.name for p in watched(tmp_path).iterdir()) == ["before.pdf", "notes.txt"]
 
 
 def test_fire_now_takes_the_oldest_new_file(tmp_path, started, monkeypatch):
@@ -240,9 +248,9 @@ def test_fire_now_takes_the_oldest_new_file(tmp_path, started, monkeypatch):
         return await TriggerService().fire_now(project, "scans", "folder")
 
     empty = asyncio.run(fire())
-    assert empty.outcome == "skipped" and empty.reason == f"No folder {tmp_path / 'inbox'}."
-    write(tmp_path / "inbox", "b.pdf", mtime=OLD + 5)
-    write(tmp_path / "inbox", "a.pdf")
+    assert empty.outcome == "skipped" and empty.reason == f"No folder {watched(tmp_path)}."
+    write(watched(tmp_path), "b.pdf", mtime=OLD + 5)
+    write(watched(tmp_path), "a.pdf")
     first = asyncio.run(fire())
     assert first.outcome == "started" and first.manual and first.subject == "a.pdf"
     busy = asyncio.run(fire())
@@ -256,8 +264,8 @@ def test_a_run_waiting_for_a_review_lets_the_next_file_start(tmp_path, started, 
     monkeypatch.setattr(trigger_folder, "SETTLE_SECONDS", 0)
     project = make_project(tmp_path)
     write_flow(project, "  - folder: inbox\n")
-    write(tmp_path / "inbox", "a.txt", mtime=OLD + 1)
-    write(tmp_path / "inbox", "b.txt", mtime=OLD + 2)
+    write(watched(tmp_path), "a.txt", mtime=OLD + 1)
+    write(watched(tmp_path), "b.txt", mtime=OLD + 2)
 
     async def fire():
         return await TriggerService().fire_now(project, "scans", "folder")
@@ -276,8 +284,8 @@ def test_a_deleted_folder_is_reported(tmp_path, started):
     async def main():
         service = TriggerService()
         await service.set_enabled(project, "scans", "folder", True)  # creates the folder
-        created = (tmp_path / "inbox").is_dir()
-        (tmp_path / "inbox").rmdir()
+        created = watched(tmp_path).is_dir()
+        watched(tmp_path).rmdir()
         infos = await service.list(project, "scans")
         await service.stop()
         return created, infos
@@ -292,8 +300,8 @@ def test_switching_on_logs_the_folder_and_a_fire_says_why_nothing_is_new(tmp_pat
     monkeypatch.setattr(trigger_folder, "SETTLE_SECONDS", 0)
     project = make_project(tmp_path)
     write_flow(project, "  - folder: inbox\n    pattern: '*.pdf'\n")
-    write(tmp_path / "inbox", "before.pdf")
-    write(tmp_path / "inbox", "notes.txt")
+    write(watched(tmp_path), "before.pdf")
+    write(watched(tmp_path), "notes.txt")
 
     async def main():
         service = TriggerService()
@@ -305,7 +313,7 @@ def test_switching_on_logs_the_folder_and_a_fire_says_why_nothing_is_new(tmp_pat
     logged = []
     monkeypatch.setattr(service_module.logger, "info", logged.append)
     fired = asyncio.run(main())
-    folder = tmp_path / "inbox"
+    folder = watched(tmp_path)
     switched = next(line for line in logged if "switched on" in line)
     assert f"watching {folder} every" in switched and "1 file(s) already there are left alone" in switched
     assert fired.outcome == "skipped"

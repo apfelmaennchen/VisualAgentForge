@@ -2911,7 +2911,8 @@ challenge was missing.
 
 ## 120. Why a folder trigger does nothing (2026-11-23)
 
-- [ ] A flow with `folder: .forge/inbox/scans`, a file already in it,
+- [ ] A flow with `folder: scans` (watches `.forge/inbox/scans`; the
+      editor's field *Folder in .forge/inbox*), a file already in it,
       switch the trigger on → the log says "watching <full path> every 5 s
       for new files; 1 file(s) already there are left alone".
 - [ ] ⚡ *Fire now* → skipped, with the full path and "1 file(s) there
@@ -2919,6 +2920,8 @@ challenge was missing.
       and with the trigger on a run starts by itself within ~15 s.
 - [ ] With `pattern: '*.pdf'` and a `.txt` in the folder → the reason
       also says "1 file(s) do not match *.pdf".
+- [ ] A flow written with `folder: .forge/inbox/scans` → the check says
+      the folder is written relative to the inbox ("e.g. 'scans'").
 
 ## Worth writing down while testing
 

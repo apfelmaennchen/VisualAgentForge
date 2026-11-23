@@ -41,7 +41,7 @@ def describe(info: TriggerInfo) -> str:
                 + (f" → {info.move_to}" if info.move_to else ""))
     if info.kind == "folder":
         names = f" ({', '.join(info.pattern)})" if info.pattern else ""
-        return f"folder {info.spec}{names}" + (" · moves files" if info.move else "")
+        return f"folder .forge/inbox/{info.spec}{names}" + (" · moves files" if info.move else "")
     return f"every {info.spec}" if info.kind == "every" else f"schedule {info.spec}"
 
 
@@ -67,7 +67,7 @@ def state_text(info: TriggerInfo) -> str:
         return f"checking '{info.spec}' every {info.poll}{waiting}"
     if info.kind == "folder":
         waiting = f" · {info.waiting} file{'s' if info.waiting != 1 else ''} waiting" if info.waiting else ""
-        return f"watching {info.spec}/{waiting}"
+        return f"watching .forge/inbox/{info.spec}/{waiting}"
     return f"next: {when(info.next_fire)}" if info.next_fire else "on"
 
 

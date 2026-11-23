@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Folder triggers: the folder is written relative to the project's inbox,
+  `folder: scans` watches `.forge/inbox/scans`; other folders of the
+  project can no longer be watched (`folder: inbox` used to mean
+  `<project>/inbox`, easily mistaken for the inbox). The editor's field is
+  *Folder in .forge/inbox*.
 - Folder trigger: switching it on logs the full path watched and how many
   files there are left alone; a *Fire now* without a new file says why
   (files there before the switch, files `pattern` leaves out).

@@ -81,8 +81,8 @@ def test_every_preset_reads_as_its_label():
 
 @pytest.mark.parametrize("trigger, text", [
     ({"every": "15m"}, "every 15m from when it is switched on"),
-    ({"folder": "inbox", "pattern": ["*.pdf", "*.jpg"], "move": True},
-     "every new *.pdf, *.jpg file in inbox/ (moved into the run)"),
+    ({"folder": "scans", "pattern": ["*.pdf", "*.jpg"], "move": True},
+     "every new *.pdf, *.jpg file in .forge/inbox/scans/ (moved into the run)"),
     ({"mail": "INBOX", "search": 'FROM "a@b.c"', "move_to": "Done"},
      'every new mail in INBOX matching FROM "a@b.c", then moved to Done'),
     ({"watch": {"tool": "generic_api_request", "when": "data.qty < 10"}},

@@ -1046,7 +1046,7 @@ class TriggerService:
                 info.waiting = self._waiting.get((project.id, flow_id, trigger.id), 0)
                 try:
                     if state.enabled and not trigger_folder.folder_dir(project, trigger).is_dir():
-                        info.problem = f"The folder '{trigger.folder}' does not exist (any more)."
+                        info.problem = f"The folder '.forge/inbox/{trigger.folder}' does not exist (any more)."
                 except PermissionError as err:
                     info.problem = str(err)
                 result.append(info)

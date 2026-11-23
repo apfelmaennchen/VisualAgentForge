@@ -309,8 +309,8 @@ is fixed since, to try again). Not yet: `folder`, `watch`, `webhook`,
 - [ ] An every-15-minutes trigger on a small flow, left on for a working
       day → every run in the history, none twice, none missing while VAF
       ran.
-- [ ] A folder trigger: drop five PDFs into the folder at once → five runs,
-      one per file.
+- [ ] A folder trigger (`folder: scans`, i.e. `.forge/inbox/scans`): drop
+      five PDFs into the folder at once → five runs, one per file.
 - [ ] The same with a last step `move_file` into `ablage/` → the five
       files end up filed, none lost or overwritten.
 - [ ] A mail trigger on a test folder: send three mails to it → three runs,
