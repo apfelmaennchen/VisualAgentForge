@@ -238,6 +238,14 @@ vaf knowledge reindex [--project P] [--folder F]
      columns' minimum widths; a Playwright pass at 1,280 × 720 and at 125 /
      150 % scaling. Until then the browser's zoom helps: at 80 % that laptop
      shows everything right.
+   - **Flow steps in the agents' history** (after the release; 2026-11-23):
+     script, tool and decision steps are turns of the session and shown in
+     the Workbench, but the history sent to a model leaves them out (agents
+     find them with the session history tools). In a shared session (a
+     mail trigger with `session: trico`) Trico would see that a tool step
+     sent his answer. Then as tool calls in the history, so a tool step
+     that read outside content counts as outside content
+     (`external_results`), and a long result shortened like an agent's.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.
    - Idea: a **UI agent** in the chat that does what the UI does (create an
