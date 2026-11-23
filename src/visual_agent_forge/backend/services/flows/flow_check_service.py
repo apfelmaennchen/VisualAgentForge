@@ -315,6 +315,14 @@ class FlowChecker:
                     continue
                 inputs[trigger.input] = "example.pdf"
             if trigger.mail:
+                if not trigger.sender_list and not _has_review(self.flow.steps):
+                    self._add(
+                        "warning",
+                        f"Trigger '{trigger.id}': anyone who writes to this mail folder starts the flow, and no "
+                        "review step stops it: the mail decides what its agents do. `senders: you@example.com` "
+                        "lets only those senders in, each proven by a DKIM signature.",
+                        field_name=f"{where}.mail",
+                    )
                 if self.flow.inputs and not self.declared & set(MAIL_INPUTS):
                     self._add(
                         "error",
@@ -957,6 +965,17 @@ _identifier = input_name
 
 _WHOLE_EXPRESSION = re.compile(r"^\s*\{\{[^{}]*\}\}\s*$")
 _WHOLE_INPUT = re.compile(r"^\s*\{\{\s*inputs\.(\w+)\s*\}\}\s*$")
+
+
+def _has_review(steps: list[FlowStep]) -> bool:
+    """A hitl step anywhere, also in branches and loops."""
+    for step in steps:
+        if step.type.value == "hitl":
+            return True
+        nested = [getattr(step, name, None) for name in ("steps", "then_steps", "else_steps")]
+        if any(isinstance(part, list) and _has_review(part) for part in nested):
+            return True
+    return False
 
 
 def _fixed_in_file(tool: Any, inputs: dict[str, Any]) -> bool:

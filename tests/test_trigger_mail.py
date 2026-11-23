@@ -120,7 +120,8 @@ def test_flow_check_for_mail_triggers(project):
     def problems(inputs, env=IMAP_ENV):
         project.env_vars = dict(env)
         config = FlowConfig(id="f", name="f", steps=[], inputs=inputs, triggers=[{"mail": "INBOX"}])
-        return [(p.severity, p.message) for p in check_flow(config, project) if (p.field or "").startswith("triggers.")]
+        return [(p.severity, p.message) for p in check_flow(config, project)
+                if (p.field or "").startswith("triggers.") and "anyone who writes" not in p.message]
 
     assert problems([{"name": "subject"}, {"name": "attachments", "type": "list"}]) == []
     assert problems([]) == []  # undeclared: the runs get every mail input

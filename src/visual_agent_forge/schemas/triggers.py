@@ -35,10 +35,12 @@ class TriggerInfo(BaseModel):
     search: str | None = Field(default=None, description="Mail: the IMAP search that narrows the mails")
     poll: str | None = Field(default=None, description="Mail and watch: how often it looks, e.g. '2m'")
     move_to: str | None = Field(default=None, description="Mail: where a mail goes once its run started")
+    senders: list[str] = Field(default_factory=list,
+                               description="Mail: the only senders let in, each proven by a DKIM signature")
     when: str | None = Field(default=None, description="Watch: the condition on the tool's result")
     last_look: datetime | None = Field(default=None, description="Watch: when the tool was last called")
     last_value: str | None = Field(default=None, description="Watch: the tool's last result, shortened")
-    last_error: str | None = Field(default=None, description="Folder, mail, watch: the last look's error")
+    last_error: str | None = Field(default=None, description="Mail, watch: the last look's error")
     url: str | None = Field(default=None, description="Webhook: its secret URL (made when first switched on)")
     statuses: list[str] = Field(default_factory=list, description="After: which ends of the other flow count")
     inputs: dict[str, Any] = Field(default_factory=dict)

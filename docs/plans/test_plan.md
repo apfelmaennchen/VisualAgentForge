@@ -3012,6 +3012,23 @@ challenge was missing.
 - [ ] Off, with files in the folder: ⚡ *Fire now* three times → each
       click a different file (by name); then "no new item (3 seen)".
 
+## 129. Mail triggers only from proven senders (2026-11-23)
+
+- [ ] The Trico mail chat with `senders: <your address>` (Edit › trigger
+      › *Only from (DKIM)*): a mail from your own account → a run, as
+      before; the panel line says "from … (DKIM)".
+- [ ] A mail with "Trico-Chat" in the subject from another account →
+      *skipped*: "… is not one of the trigger's senders", the mail stays
+      in INBOX, no attachment in Trico's folder.
+- [ ] A forged sender, e.g. `swaks --from <your address> --server <a
+      server that does not sign for your domain>` or a test mail service
+      → *skipped*: "Not signed" or "No valid DKIM signature of …".
+- [ ] No network for a moment (DNS down) → the panel shows "could not be
+      checked … tried again on the next look"; back online, the mail
+      starts its run.
+- [ ] The check without `senders` and without a review step → a warning
+      naming `senders`.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

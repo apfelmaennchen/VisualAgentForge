@@ -335,6 +335,7 @@ triggers:
   - folder: scans                  # a run per new file in .forge/inbox/scans
     pattern: "*.pdf"
   - mail: VAF/Invoices             # a run per mail moved into this folder
+    senders: you@example.com       # optional: only these senders, proven by DKIM
 ```
 
 Other kinds (`every`, `watch`, `webhook`, `after`, `knowledge`) are on the

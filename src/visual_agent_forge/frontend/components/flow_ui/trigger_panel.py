@@ -40,6 +40,7 @@ def describe(info: TriggerInfo) -> str:
         return f"watch {info.spec}" + (f" · when {info.when}" if info.when else " · on a change")
     if info.kind == "mail":
         return (f"mail {info.spec}" + (f" · {info.search}" if info.search else "")
+                + (f" · from {', '.join(info.senders)} (DKIM)" if info.senders else "")
                 + (f" → {info.move_to}" if info.move_to else ""))
     if info.kind == "folder":
         names = f" ({', '.join(info.pattern)})" if info.pattern else ""

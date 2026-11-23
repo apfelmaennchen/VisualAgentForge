@@ -86,6 +86,9 @@ FIELDS: dict[str, list[TriggerField]] = {
                      "declares them."),
         TriggerField(("search",), "Only mails matching", hint="IMAP search, e.g. FROM \"billing@acme.com\" "
                      "or SUBJECT \"Invoice\"."),
+        TriggerField(("senders",), "Only from (DKIM)", "list", hint="Only these senders, e.g. 'you@example.com' "
+                     "or '@example.com' (several: separated by commas), each proven by a valid DKIM signature of "
+                     "its domain: a From line alone can be forged. Others start nothing and stay in the folder."),
         TriggerField(("poll",), "Look every", hint="'2m' (default), at least '1m'."),
         TriggerField(("move_to",), "Move to folder", hint="Move the mail there once its run started, "
                      "e.g. 'VAF/Done'."),
@@ -348,6 +351,8 @@ def preview(trigger: Any) -> str:
         return f"every {files} in .forge/inbox/{t['folder']}/" + (" (moved into the run)" if t.get("move") else "")
     if kind == "mail":
         text = f"every new mail in {t['mail']}" + (f" matching {t['search']}" if t.get("search") else "")
+        if t.get("senders"):
+            text += f" from {list_text(t['senders'])} (DKIM)"
         return text + (f", then moved to {t['move_to']}" if t.get("move_to") else "")
     if kind == "watch":
         watch = t["watch"] if isinstance(t["watch"], dict) else {}

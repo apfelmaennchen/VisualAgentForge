@@ -273,6 +273,11 @@ makes sense, and the steps can be opened and read.
 - [ ] Deleting mail, and an API call with POST → an approval card each.
 - [ ] A flow started from the chat (`start_flow`) → asks first, showing
       the flow and its inputs.
+- [ ] A mail trigger with `senders: <your address>`: a mail from you
+      (your provider signs with DKIM, most do: Gmail, GMX, web.de,
+      Outlook) starts a run; the same text from another address, or a
+      mail with your address forged in From (e.g. sent through another
+      server), is *skipped* with the reason and stays in the folder.
 - [ ] A flow with `smtp_send_email`, `approve: true` and no review step:
       `to_addresses: ["{{ inputs.reply_to }}"]` → an error of the check;
       `to_addresses: ["<your address>"]` → no error, and a run sends to

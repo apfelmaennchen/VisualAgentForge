@@ -255,6 +255,12 @@ def _text_body(message: Message) -> str:
 def fetch_message(imap: imaplib.IMAP4, uid: bytes, folder: str) -> Message:
     """One email of the selected folder, without marking it read;
     ValueError if it is gone or larger than MAX_MESSAGE_MB."""
+    return email.message_from_bytes(fetch_raw(imap, uid, folder), policy=email.policy.compat32)
+
+
+def fetch_raw(imap: imaplib.IMAP4, uid: bytes, folder: str) -> bytes:
+    """The email's bytes as the server keeps them (a DKIM signature is
+    checked on these), without marking it read."""
     email_id = uid.decode()
     status, data = imap.uid("FETCH", uid, "(RFC822.SIZE)")
     _ok(status, data, f"Email {email_id}")
@@ -268,7 +274,7 @@ def fetch_message(imap: imaplib.IMAP4, uid: bytes, folder: str) -> Message:
     raw = next((part[1] for part in data or [] if isinstance(part, tuple)), None)
     if raw is None:
         raise ValueError(f"Email {email_id} not found in '{folder}'.")
-    return email.message_from_bytes(raw, policy=email.policy.compat32)
+    return raw
 
 
 def save_attachments(message: Message, target_dir: Path) -> tuple[list[Path], list[str]]:

@@ -407,6 +407,8 @@ MAIL_INPUTS = ("email_id", "mail_folder", "sender", "to", "subject", "date", "bo
 # transcripts are private and only pass through, and git ignores .forge;
 # the folder is written relative to it, so it cannot point anywhere else
 INBOX = ".forge/inbox"
+# A mail trigger's senders: an address or '@domain'
+_SENDER = re.compile(r"^([^@\s]+)?@[a-z0-9.-]+\.[a-z]{2,}$")
 
 
 def input_name(text: str) -> str:
@@ -559,6 +561,11 @@ class FlowTrigger(BaseModel):
         default=None, description="Mail: move the mail into this folder once its run started, e.g. 'VAF/Done'"
     )
     mark_read: bool = Field(default=False, description="Mail: mark the mail read once its run started")
+    senders: str | list[str] | None = Field(
+        default=None,
+        description="Mail: only mails from these addresses ('you@example.com') or domains ('@example.com'), "
+        "and only with a valid DKIM signature of the sender's domain: a From line alone can be forged",
+    )
     watch: WatchSpec | None = Field(
         default=None, description="Calls a read-only tool every so often and starts the flow on what it finds"
     )
@@ -634,8 +641,12 @@ class FlowTrigger(BaseModel):
             every_seconds(self.poll, "poll")
             if self.search and any(ch in self.search for ch in "\r\n"):
                 raise ValueError("search: one line of IMAP search criteria.")
-        elif self.search is not None or self.poll != "2m" or self.move_to or self.mark_read:
-            raise ValueError("search, poll, move_to and mark_read belong to a mail trigger.")
+            for sender in self.sender_list:
+                if not _SENDER.match(sender):
+                    raise ValueError(f"senders: '{sender}' is neither an address ('you@example.com') nor a "
+                                     "domain ('@example.com').")
+        elif self.search is not None or self.poll != "2m" or self.move_to or self.mark_read or self.senders:
+            raise ValueError("search, poll, move_to, mark_read and senders belong to a mail trigger.")
         if self.every:
             every_seconds(self.every)
         if self.schedule and len(self.schedule.split()) != 5:
@@ -644,6 +655,12 @@ class FlowTrigger(BaseModel):
                 "e.g. '0 7 * * 1'."
             )
         return self
+
+    @property
+    def sender_list(self) -> list[str]:
+        """senders as a list, lower case (addresses and domains are)."""
+        value = [self.senders] if isinstance(self.senders, str) else list(self.senders or [])
+        return [s.strip().lower() for s in value if s and s.strip()]
 
     @property
     def kind(self) -> str:

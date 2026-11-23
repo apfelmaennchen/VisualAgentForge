@@ -37,6 +37,12 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Mail triggers: `senders: you@example.com` (or `@example.com`) lets only
+  those senders in, each proven by a valid DKIM signature of their
+  domain; a forged From line starts nothing, the mail stays in the folder
+  with the reason in the Triggers section. The check warns about a mail
+  trigger without `senders` in a flow without a review step. New
+  dependency: `dkimpy` (with `dnspython`).
 - Watch triggers with `items`: new items start one after the other as
   soon as the previous run ended, not one per look (`every`, 15 minutes
   by default); ⚡ *Fire now* takes the next new item and counts it as

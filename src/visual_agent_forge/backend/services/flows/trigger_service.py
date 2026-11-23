@@ -489,10 +489,18 @@ class TriggerService:
         for uid in uids:
             if await self._busy(project, flow_id, trigger):
                 break  # its turn comes when the previous run ended
-            await self.fire_mail(project, flow_id, trigger, validity, uid)
+            try:
+                await self.fire_mail(project, flow_id, trigger, validity, uid)
+            except trigger_mail.SenderUnchecked as err:
+                # Not proven, not refused: this mail and the ones after it wait
+                self._looks[key] = (now_utc(), None, f"{err}; tried again on the next look.")
+                logger.warning(f"Trigger '{trigger.id}' of flow '{flow_id}': {err}; tried again on the next look.")
+                return
             await asyncio.to_thread(trigger_store.set_cursor, project.db_path, flow_id, trigger.id,
                                     str(trigger_mail.Cursor(validity, uid)))
             self._waiting[key] -= 1
+        if self._looks.get(key, (None, None, None))[2]:
+            self._looks[key] = (now_utc(), None, None)  # DNS answers again
 
     async def _mail_baseline(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
         """The mails in the folder now are not new."""
@@ -508,14 +516,17 @@ class TriggerService:
     async def fire_mail(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger, validity: str,
                         uid: int, manual: bool = False) -> TriggerFireInfo | None:
         """Starts a run with the mail; None if another process took it. A
-        test fire neither claims the mail nor marks or moves it."""
+        test fire neither claims the mail nor marks or moves it. A sender
+        `senders` does not let in starts nothing (skipped, the mail stays);
+        one DNS could not prove raises SenderUnchecked on a look: the mail
+        is tried again on the next one."""
+        claim = f"mail|{trigger.mail}|{validity}|{uid}"
         if not manual and not await asyncio.to_thread(
-                trigger_store.claim_file, project.db_path, flow_id, trigger.id,
-                f"mail|{trigger.mail}|{validity}|{uid}"):
+                trigger_store.claim_file, project.db_path, flow_id, trigger.id, claim):
             return None
         planned = now_utc()
         session = trigger.session or f"flow-{flow_id}-{uuid.uuid4().hex[:8]}"
-        outcome, reason, execution_id, mail = "failed", None, None, None
+        outcome, reason, execution_id, mail, refused = "failed", None, None, None, None
         try:
             destination = await asyncio.to_thread(session_dir, project, session, True)
             mail = await asyncio.to_thread(trigger_mail.fetch, project, trigger, uid, destination)
@@ -525,9 +536,16 @@ class TriggerService:
                 values = {name: value for name, value in values.items() if name in declared}
             outcome, reason, execution_id = await self._start(project, flow_id, session,
                                                               {**trigger.inputs, **values})
+        except trigger_mail.SenderRefused as err:
+            outcome, reason, refused = "skipped", str(err), err.label
+        except trigger_mail.SenderUnchecked as err:
+            if not manual:
+                await asyncio.to_thread(trigger_store.forget_keys, project.db_path, flow_id, trigger.id, [claim])
+                raise
+            outcome, reason = "skipped", str(err)
         except Exception as err:
             reason = str(err) or type(err).__name__
-        subject = mail.label() if mail else f"mail {uid}"
+        subject = mail.label() if mail else refused or f"mail {uid}"
         if outcome == "started" and not manual:
             try:
                 await asyncio.to_thread(trigger_mail.after_start, project, trigger, uid)
@@ -1100,7 +1118,9 @@ class TriggerService:
                 result.append(info)
                 continue
             if trigger.mail:
-                info.waiting = self._waiting.get((project.id, flow_id, trigger.id), 0)
+                key = (project.id, flow_id, trigger.id)
+                info.waiting, info.senders = self._waiting.get(key, 0), trigger.sender_list
+                info.last_error = self._looks.get(key, (None, None, None))[2]
                 missing = trigger_mail.missing_settings(project)
                 if missing:
                     info.problem = project.missing_env_message("IMAP", missing, "IMAP_")

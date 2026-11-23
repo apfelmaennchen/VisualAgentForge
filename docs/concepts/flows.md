@@ -1152,6 +1152,20 @@ new mails matching a search (`imap_read_emails`), rows of a table
   the run starts, and `email_id` (its number in `mail_folder`) no longer
   finds it. Its text and attachments are in the inputs already, so the
   flow needs no mail tool to read them (not `imap_download_attachments`).
+- **Only proven senders** (`senders: you@example.com`, or `@example.com`
+  for a whole domain, several as a list): a mail starts a run only if
+  its sender is one of them **and** it carries a valid DKIM signature of
+  the sender's domain. The From line is written by whoever sends the
+  mail, so anyone can write `From: you@…`; the signature is made by the
+  sender's mail provider and checked with the key in that domain's DNS
+  (a subdomain may sign for its domain). A mail that fails starts
+  nothing, leaves no attachment and stays in the folder; the Triggers
+  section lists it as *skipped* with the reason ("Not signed", "No valid
+  DKIM signature of example.com"). When DNS cannot be asked, the mail
+  waits and is tried again on the next look. Forwarded mails and mailing
+  lists often break signatures: they do not get in. A flow that acts on
+  mails without a review step gets a warning of the check without
+  `senders`, e.g. a mail chat with Trico.
 - Only new mails: those in the folder when you switch the trigger on are
   left alone; mails that came while VAF was not running are processed when
   it runs again. Moving a mail into the folder counts as new. `search`
