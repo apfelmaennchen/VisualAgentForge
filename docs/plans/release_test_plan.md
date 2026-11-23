@@ -304,11 +304,22 @@ makes sense, and the steps can be opened and read.
 The details of each trigger kind are in the [test plan](test_plan.md)
 (sections 7-8f, 12); here the everyday use.
 
-Tried so far (2026-11-23, Stefan): `schedule` (`45 7 * * *`, the first
-fire on time), `every`, `mail` (a run per mail on INBOX with `SUBJECT
-"Invoice"`; `move_to` into a folder the mailbox did not have failed and
-is fixed since, to try again). Not yet: `folder`, `watch`, `webhook`,
-`after`, `knowledge`, `catch_up` after VAF was off.
+Tried so far (2026-11-23, Stefan):
+
+- `schedule` (`45 7 * * *`, the first fire on time) and `every`.
+- `mail`: a run per mail on INBOX with `SUBJECT "Invoice"`; a mail chat
+  with Trico (`SUBJECT "Trico-Chat"`, `session: trico`, `move_to: Trico`,
+  a folder created on the first move), attachments in Trico's work
+  folder, the answer sent to a fixed address without a review.
+- `folder` (`.forge/inbox/…`, after the folder became relative to the
+  inbox): a run per dropped file, the run view following it.
+- `watch` with `generic_api_request` (`when: data.random_number < 10`,
+  the value passed as an input).
+- `webhook` without a signature, POST and GET (`query` in the inputs).
+- `knowledge`: a run per indexed document, `file.*` in the inputs.
+
+Not yet: `after` (an error flow), a signed webhook, `catch_up` after VAF
+was off, watch with other tools.
 
 - [ ] An every-15-minutes trigger on a small flow, left on for a working
       day → every run in the history, none twice, none missing while VAF
@@ -323,7 +334,7 @@ is fixed since, to try again). Not yet: `folder`, `watch`, `webhook`,
       last` the missed run follows; with `none` it does not.
 - [ ] An error flow (`after: … status: failed`): make a flow fail → the
       error flow runs with the failed run's details.
-- [ ] The dashboard during all this → *Scheduled*, *Runs and chats* and
+- [ ] The dashboard during all this → *Triggers*, *Runs and chats* and
       *Waiting for you* match what happened.
 
 ## J. Command line
