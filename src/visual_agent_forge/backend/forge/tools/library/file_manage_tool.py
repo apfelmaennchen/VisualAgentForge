@@ -120,9 +120,10 @@ def move_file(
     category=ToolCategory.DOCUMENTS,
     name="list_files",
     description=(
-        "Lists the sub-folders and files of a folder of the project ('.' for the project's own "
-        "folders), e.g. to see which filing folders exist before moving a file. Optional pattern "
-        "('*.pdf') and sub-folders (recursive)."
+        "Lists the folders and files in a folder of the project. folder '.' is the project folder "
+        "itself, 'ablage' a folder in it; VAF's own folders (agents, flows, .forge …) are left out. "
+        "Optional: only some files (pattern '*.pdf'), also those in sub-folders (recursive). "
+        "E.g. to see which filing folders exist before moving a file."
     ),
     data_note="{folder, folders: [path], files: [{path, name, size, modified}], truncated}",
     read_only=True,

@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Tools: `list_files` says plainly what it lists; a tool's short text
+  (selectors, the builder's list, `vaf tools`) ends at a sentence instead
+  of breaking off in the middle; the watch form shows the whole
+  description.
 - Docs: a scheduled time missed by less than 2 minutes still runs, also
   with `catch_up: none`.
 - Flow check: a key written twice in a flow file (`every:` above

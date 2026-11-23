@@ -1,5 +1,6 @@
 import inspect
 import json
+import re
 from collections.abc import Callable
 from functools import wraps
 from typing import Any, get_type_hints
@@ -35,6 +36,26 @@ def validate_args(model: type[BaseModel], kwargs: dict[str, Any]) -> tuple[BaseM
             return model(**decoded), decoded
         except ValidationError:
             raise error from None
+
+
+_SENTENCE_END = re.compile(r"(?<!e\.g)(?<!i\.e)(?<=[.!?])\s+")
+
+
+def summary_of(description: str, max_len: int) -> str:
+    first_line = description.split("\n")[0].strip() if description else "No description available"
+    if len(first_line) <= max_len:
+        return first_line
+    summary = ""
+    for sentence in _SENTENCE_END.split(first_line):
+        candidate = f"{summary} {sentence}".strip()
+        if len(candidate) > max_len:
+            break
+        summary = candidate
+    if len(summary) >= max_len // 3:
+        return summary
+    # Too little said so far ('DEFAULT tool for checking emails.'): the next
+    # sentence too, cut at a word
+    return first_line[: max_len - 1].rsplit(" ", 1)[0].rstrip(",;:(") + "…"
 
 
 def ollama_tool(
@@ -146,9 +167,10 @@ def ollama_tool(
 
         # 4. Helpers & Exports
         def get_summary(max_len: int = 60) -> str:
-            """Returns a single-line truncated summary of the tool's description."""
-            first_line = tool_desc.split("\n")[0].strip() if tool_desc else "No description available"
-            return first_line[: max_len - 3] + "..." if len(first_line) > max_len else first_line
+            """The description's first sentences that fit into max_len (a
+            sentence cut in its middle says something else); one that is
+            longer alone is cut at a word."""
+            return summary_of(tool_desc, max_len)
 
         # Attach metadata and helper utilities to the wrapped function
         wrapper.ollama_schema = ollama_schema

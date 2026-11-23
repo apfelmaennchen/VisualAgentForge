@@ -145,7 +145,7 @@ def _watch_args(editor: FlowEditor, trigger: dict[str, Any], base: list) -> None
         "w-full bg-slate-50 border border-slate-200 rounded-md"
     ).props("dense"):
         with ui.column().classes("w-full gap-1 p-1"):
-            ui.label(info.summary).classes("text-[11px] text-slate-500")
+            ui.label(info.description or info.summary).classes("text-[11px] text-slate-500")
             for param in info.parameters:
                 path = base + ["watch", "args", param.name]
                 value = args.get(param.name)
