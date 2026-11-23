@@ -240,7 +240,7 @@ def test_fire_now_takes_the_oldest_new_file(tmp_path, started, monkeypatch):
         return await TriggerService().fire_now(project, "scans", "folder")
 
     empty = asyncio.run(fire())
-    assert empty.outcome == "skipped" and empty.reason == "No new file in 'inbox'."
+    assert empty.outcome == "skipped" and empty.reason == f"No folder {tmp_path / 'inbox'}."
     write(tmp_path / "inbox", "b.pdf", mtime=OLD + 5)
     write(tmp_path / "inbox", "a.pdf")
     first = asyncio.run(fire())
@@ -284,3 +284,30 @@ def test_a_deleted_folder_is_reported(tmp_path, started):
 
     created, infos = asyncio.run(main())
     assert created and "does not exist" in infos[0].problem
+
+
+def test_switching_on_logs_the_folder_and_a_fire_says_why_nothing_is_new(tmp_path, started, monkeypatch):
+    """The log names the folder watched, so a wrong path shows; a test fire
+    explains files that were there before the switch."""
+    monkeypatch.setattr(trigger_folder, "SETTLE_SECONDS", 0)
+    project = make_project(tmp_path)
+    write_flow(project, "  - folder: inbox\n    pattern: '*.pdf'\n")
+    write(tmp_path / "inbox", "before.pdf")
+    write(tmp_path / "inbox", "notes.txt")
+
+    async def main():
+        service = TriggerService()
+        await service.set_enabled(project, "scans", "folder", True)
+        fired = await service.fire_now(project, "scans", "folder")
+        await service.stop()
+        return fired
+
+    logged = []
+    monkeypatch.setattr(service_module.logger, "info", logged.append)
+    fired = asyncio.run(main())
+    folder = tmp_path / "inbox"
+    switched = next(line for line in logged if "switched on" in line)
+    assert f"watching {folder} every" in switched and "1 file(s) already there are left alone" in switched
+    assert fired.outcome == "skipped"
+    assert str(folder) in fired.reason and "1 file(s) there count as seen" in fired.reason
+    assert "1 file(s) do not match *.pdf" in fired.reason

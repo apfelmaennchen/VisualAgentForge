@@ -1166,6 +1166,10 @@ file in, a run starts with it.
   data) is not allowed. In Finder `.forge` is hidden (Cmd+Shift+. shows
   it); a scanner or a folder action is set up once anyway. ⚡ *Fire now*
   takes the oldest new file.
+- **Nothing happens?** Switching on logs the full path watched and how
+  many files there are left alone. A ⚡ *Fire now* without a new file
+  says why: files seen (there before the switch, or done: drop a new
+  one) and files `pattern` leaves out.
 
 - **Off until you switch it on.** The *Triggers* section of the run view
   (above *Inputs*, only for flows that have triggers) lists each trigger

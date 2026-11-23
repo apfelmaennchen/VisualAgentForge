@@ -371,13 +371,33 @@ class TriggerService:
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=manual, outcome=outcome,
                                reason=reason, execution_id=execution_id, subject=file.name)
 
-    async def _baseline(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+    async def _baseline(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> str:
         """Switched on: the folder exists, and the files already in it are
-        not new."""
+        not new. Returns what the log says: which folder, what is left alone."""
         folder = trigger_folder.folder_dir(project, trigger)
         await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
         files = await asyncio.to_thread(trigger_folder.list_files, folder, trigger.patterns)
         await asyncio.to_thread(trigger_store.mark_seen, project.db_path, flow_id, trigger.id, [f.key for f in files])
+        which = f" matching {', '.join(trigger.patterns)}" if trigger.patterns else ""
+        return (f"watching {folder} every {FOLDER_POLL_SECONDS:g} s for new files{which}; "
+                f"{len(files)} file(s) already there are left alone")
+
+    @staticmethod
+    def _no_new_file(project: ProjectContext, trigger: FlowTrigger) -> str:
+        """Why a test fire found nothing: which folder, and what lies in it
+        (files from before the switch, files the pattern leaves out)."""
+        folder = trigger_folder.folder_dir(project, trigger)
+        if not folder.is_dir():
+            return f"No folder {folder}."
+        matching = trigger_folder.list_files(folder, trigger.patterns)
+        others = len(trigger_folder.list_files(folder, [])) - len(matching)
+        notes = []
+        if matching:
+            notes.append(f"{len(matching)} file(s) there count as seen: they were there when the trigger was "
+                         "switched on, or ran already; put a new file in (or a copy under another name)")
+        if others > 0:
+            notes.append(f"{others} file(s) do not match {', '.join(trigger.patterns)}")
+        return f"No new file in {folder}" + (": " + "; ".join(notes) if notes else "") + "."
 
     async def _next_file(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> TriggerFireInfo:
         """A test fire of a folder trigger: the oldest new file, now."""
@@ -392,7 +412,7 @@ class TriggerService:
                 info = await self.fire_file(project, flow_id, trigger, file, manual=True)
                 if info is not None:
                     return info
-        reason = busy or f"No new file in '{trigger.folder}'."
+        reason = busy or await asyncio.to_thread(self._no_new_file, project, trigger)
         planned = now_utc()
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
         if fire_id is not None:
@@ -1044,8 +1064,9 @@ class TriggerService:
     async def set_enabled(self, project: ProjectContext, flow_id: str, trigger_id: str,
                           enabled: bool) -> TriggerInfo:
         trigger = await self._find(project, flow_id, trigger_id)
+        detail = ""
         if enabled and trigger.folder:
-            await self._baseline(project, flow_id, trigger)
+            detail = ": " + await self._baseline(project, flow_id, trigger)
         if enabled and trigger.mail:
             await self._mail_baseline(project, flow_id, trigger)  # TriggerSetupError: stays off
         if enabled and trigger.webhook:
@@ -1068,7 +1089,8 @@ class TriggerService:
                 raise TriggerSetupError(str(err)) from err
             await asyncio.to_thread(trigger_store.reset, project.db_path, flow_id, trigger_id)
         await asyncio.to_thread(trigger_store.set_enabled, project.db_path, flow_id, trigger_id, enabled, now_utc())
-        logger.info(f"Trigger '{trigger_id}' of flow '{flow_id}' switched {'on' if enabled else 'off'} ({project.slug}).")
+        logger.info(f"Trigger '{trigger_id}' of flow '{flow_id}' switched {'on' if enabled else 'off'} "
+                    f"({project.slug}){detail}.")
         await self.reload(project)
         return next(info for info in await self.list(project, flow_id) if info.id == trigger_id)
 

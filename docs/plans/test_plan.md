@@ -2909,6 +2909,17 @@ challenge was missing.
 - [ ] A tool step that reads a long file → its card ends "… more
       characters in the run record"; the flow's result is whole.
 
+## 120. Why a folder trigger does nothing (2026-11-23)
+
+- [ ] A flow with `folder: .forge/inbox/scans`, a file already in it,
+      switch the trigger on → the log says "watching <full path> every 5 s
+      for new files; 1 file(s) already there are left alone".
+- [ ] ⚡ *Fire now* → skipped, with the full path and "1 file(s) there
+      count as seen …"; a new file dropped in → ⚡ starts a run with it,
+      and with the trigger on a run starts by itself within ~15 s.
+- [ ] With `pattern: '*.pdf'` and a `.txt` in the folder → the reason
+      also says "1 file(s) do not match *.pdf".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
