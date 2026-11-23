@@ -49,6 +49,7 @@ def ollama_tool(
     read_only: bool = False,
     external_content: bool = False,
     approval_after_external: bool = False,
+    safe_when_fixed: tuple[str, ...] = (),
 ):
     """
     Decorator that converts a Python function into an Ollama-compatible tool.
@@ -77,6 +78,11 @@ def ollama_tool(
     approval_after_external: asks for a person's approval once outside
     content is in the context (e.g. storing a lasting fact: a planted
     instruction must not become memory unseen).
+    safe_when_fixed: the arguments that decide where the call's effect
+    goes (an email's recipients). Written into a flow file as plain values
+    (or left out), its tool step with approve: true needs no review before
+    it: the flow's author chose them, a model cannot (a mail it reads, an
+    input set from outside).
     """
     def decorator(func: Callable) -> Callable:
         tool_name = name or func.__name__
@@ -163,6 +169,7 @@ def ollama_tool(
         wrapper.read_only = read_only
         wrapper.external_content = external_content
         wrapper.approval_after_external = approval_after_external
+        wrapper.safe_when_fixed = tuple(safe_when_fixed)
 
         return wrapper
 

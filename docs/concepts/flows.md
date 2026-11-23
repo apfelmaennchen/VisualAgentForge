@@ -513,6 +513,13 @@ the same every time, no tokens. The inputs are the tool's arguments.
   `approve: true` with no review step before it (in its block, or before
   the loop it is in) is an error of the check, since the tool would run
   unasked.
+  One exception: `smtp_send_email` whose `to_addresses` (and
+  `cc_addresses`, if any) are written as fixed values,
+  `to_addresses: ["you@example.com"]`, needs no review: it reaches only
+  the addresses the flow's author wrote, e.g. a mail chat that always
+  answers you. A template there (`["{{ inputs.reply_to }}"]`) still needs
+  the review: an input can be set from outside (a trigger's mail,
+  `start_flow`), a step's result comes from a model.
   Where a tool asks only for some calls (`imap_set_flags` for `\Deleted`,
   `generic_api_request` for methods other than GET), the check looks at
   the arguments written into the step: `flag: \Answered` needs nothing,

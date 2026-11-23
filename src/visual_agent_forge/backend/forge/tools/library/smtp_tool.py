@@ -94,6 +94,8 @@ def check_addresses(addresses: list[str] | None, label: str) -> list[str]:
         "A person approves every email before it is sent."
     ),
     requires_approval=True,
+    # A flow that always writes to the same address (your own) may send unattended
+    safe_when_fixed=("to_addresses", "cc_addresses"),
 )
 def smtp_send_email(
     _project: ProjectContext,

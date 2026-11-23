@@ -141,7 +141,9 @@ arguments (recipient, subject, text, attachments …), and the reason when a
 tool that usually runs unasked asks this time. *Approve* runs the tool,
 *Reject* returns your note to the agent. (A flow's `tool` step has no
 approval card: a tool that needs approval runs there only with `approve:
-true` on the step, see [flows](flows.md#tools-tool).) The decision stays in the session
+true` on the step and a review step before it, see [flows](flows.md#tools-tool);
+`smtp_send_email` with its recipients written as fixed values needs no
+review there.) The decision stays in the session
 history. Without a decision the call is denied after
 `VAF_APPROVAL_TIMEOUT_SECONDS` (30 minutes).
 

@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Flows: `smtp_send_email` with its recipients written as fixed values
+  (`to_addresses: ["you@example.com"]`) may run with `approve: true` and
+  no review step before it, e.g. a mail chat with Trico that always
+  answers you; recipients from a template still need a review.
 - Flow check: a tool argument that takes a list but gets one text
   (`to_addresses: "{{ inputs.reply_to }}"`) is an error that shows the
   brackets (`["{{ inputs.reply_to }}"]`); the run used to stop at the

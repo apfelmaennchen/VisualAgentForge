@@ -2958,6 +2958,16 @@ challenge was missing.
 - [ ] *Build a flow* for a mail to a fixed address → the draft writes the
       brackets, or the correction round adds them.
 
+## 124. A mail chat without a review (2026-11-23)
+
+- [ ] The Trico mail chat flow without its review step, `send` with
+      `approve: true` and `to_addresses: ["<your address>"]` → the check
+      has no error; a mail with "Trico-Chat" in the subject → Trico's
+      answer arrives at your address without a click, the mail is in
+      `Trico`.
+- [ ] The same with `to_addresses: ["{{ inputs.reply_to }}"]` → the check
+      reports it and names the fixed-address way.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

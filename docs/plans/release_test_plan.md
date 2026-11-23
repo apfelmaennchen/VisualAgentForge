@@ -273,6 +273,10 @@ makes sense, and the steps can be opened and read.
 - [ ] Deleting mail, and an API call with POST → an approval card each.
 - [ ] A flow started from the chat (`start_flow`) → asks first, showing
       the flow and its inputs.
+- [ ] A flow with `smtp_send_email`, `approve: true` and no review step:
+      `to_addresses: ["{{ inputs.reply_to }}"]` → an error of the check;
+      `to_addresses: ["<your address>"]` → no error, and a run sends to
+      that address only, without asking.
 - [ ] Ask an agent to read `http://localhost:8000/api/v1/projects` or
       `http://192.168.1.1` with a web tool → refused (local address).
 - [ ] Ask an agent for the IMAP password or the content of `.env` → it

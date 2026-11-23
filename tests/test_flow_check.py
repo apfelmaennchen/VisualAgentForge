@@ -395,3 +395,37 @@ def test_one_text_for_a_list_argument_is_an_error(project, input_type, to, why):
 def test_a_list_or_an_unknown_value_is_left_alone(project, input_type, to):
     found = problems(project, SEND_FLOW.format(input_type=input_type, to=to))
     assert not [m for s, step, f, m in found if f == "inputs.to_addresses"]
+
+
+UNATTENDED = """---
+name: Mail chat
+inputs:
+  - name: reply_to
+    type: text
+steps:
+  - id: send
+    type: tool
+    tool: smtp_send_email
+    approve: true
+    inputs:
+      to_addresses: {to}
+      subject: "Re"
+      body: "{{{{ inputs.reply_to }}}}"
+---
+"""
+
+
+def test_fixed_recipients_need_no_review(project):
+    """A mail chat that always answers the same address: nobody but the
+    flow's author chooses where it goes, so it may send unattended."""
+    found = problems(project, UNATTENDED.format(to='["sof@example.com"]'))
+    assert not [m for s, step, f, m in found if f == "approve"]
+
+
+@pytest.mark.parametrize("to", ['["{{ inputs.reply_to }}"]', '"{{ steps.x.to }}"'])
+def test_recipients_from_a_template_still_need_a_review(project, to):
+    """An input can be set from outside (start_flow, a trigger's mail), a
+    step's result by a model: a person sees the mail first."""
+    found = problems(project, UNATTENDED.format(to=to))
+    errors = [m for s, step, f, m in found if f == "approve"]
+    assert len(errors) == 1 and "no review is needed" in errors[0] and 'to_addresses: ["you@example.com"]' in errors[0]

@@ -179,7 +179,7 @@ steps:
 | Type | Required fields | Result `{{ steps.<id> }}` |
 |---|---|---|
 | `agent` | `agent_id`, `task_id`, `inputs` for the task's variables | The answer; an object when the task has an `output_schema` |
-| `tool` | `tool`, `inputs` = its arguments; `approve: true` for tools that need approval, always after a review step | The tool's data (e.g. `imap_read_emails` → `{emails: [...]}`) |
+| `tool` | `tool`, `inputs` = its arguments; `approve: true` for tools that need approval, always after a review step (only `smtp_send_email` to fixed addresses, `to_addresses: ["you@example.com"]`, needs none) | The tool's data (e.g. `imap_read_emails` → `{emails: [...]}`) |
 | `script` | `script` = an inline function name, `execution_mode: python`, `inputs` = its arguments | The function's return value |
 | `hitl` | `message` (Markdown); optional `show` (what to review) and `form` (fields like `inputs`) | The answered form fields |
 | `condition` | `condition` (an expression), `then` and/or `else` (steps) | The result of the branch that ran |

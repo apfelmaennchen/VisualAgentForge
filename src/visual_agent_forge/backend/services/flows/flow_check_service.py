@@ -705,12 +705,13 @@ class FlowChecker:
                 step, path, "approve",
             )
         elif flag and _approval_needed(flag, step.inputs or {}) is not False and \
-                not any(s.type.value == "hitl" for s in scope.earlier_steps.values()):
+                not any(s.type.value == "hitl" for s in scope.earlier_steps.values()) and \
+                not _fixed_in_file(tool, step.inputs or {}):
             self._add(
                 "error",
                 f"Tool '{step.tool}' runs without asking ('approve: true') and no review step comes before it: "
                 "nobody sees what it will do. Put a 'hitl' step before it (or before the loop it is in) that "
-                "shows what will happen.",
+                "shows what will happen." + _fixed_hint(tool),
                 step, path, "approve",
             )
 
@@ -939,6 +940,22 @@ def _plain_number(value: Any) -> bool:
 
 _WHOLE_EXPRESSION = re.compile(r"^\s*\{\{[^{}]*\}\}\s*$")
 _WHOLE_INPUT = re.compile(r"^\s*\{\{\s*inputs\.(\w+)\s*\}\}\s*$")
+
+
+def _fixed_in_file(tool: Any, inputs: dict[str, Any]) -> bool:
+    """The arguments that decide where the call goes (safe_when_fixed) are
+    plain values of the flow file or left out: no template, so no model and
+    no input set from outside (a trigger's mail, start_flow) chooses them."""
+    names = getattr(tool, "safe_when_fixed", ())
+    return bool(names) and not any(_is_template(inputs.get(name)) for name in names)
+
+
+def _fixed_hint(tool: Any) -> str:
+    names = getattr(tool, "safe_when_fixed", ())
+    if not names:
+        return ""
+    return (f" Or write {' and '.join(f'`{n}`' for n in names)} as fixed values (e.g. "
+            f"{names[0]}: [\"you@example.com\"]): then it reaches only them, and no review is needed.")
 
 
 def _takes_list(annotation: Any) -> bool:

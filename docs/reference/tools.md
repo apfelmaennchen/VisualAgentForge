@@ -96,7 +96,7 @@ Saves the attachments of one email into the session's work folder and returns th
 
 Sends an email to one or more recipients, as plain text or HTML, optionally with attachments (file names from the session's work folder or the knowledge folder). A person approves every email before it is sent.
 
-**Approval:** always · **Settings:** `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_SENDER_EMAIL`, `SMTP_SERVER`, `SMTP_USER`, `SMTP_USE_SSL`, `SMTP_USE_TLS` · **Data in flows:** text: a confirmation (to whom, which subject)
+**Approval:** always (in a flow with `to_addresses` and `cc_addresses` written as fixed values: no review step needed) · **Settings:** `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_SENDER_EMAIL`, `SMTP_SERVER`, `SMTP_USER`, `SMTP_USE_SSL`, `SMTP_USE_TLS` · **Data in flows:** text: a confirmation (to whom, which subject)
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
