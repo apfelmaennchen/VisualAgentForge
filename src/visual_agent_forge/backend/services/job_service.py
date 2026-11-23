@@ -41,7 +41,7 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.ollama_agent.agent_factory import AgentFactory
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import JobContext
 from visual_agent_forge.backend.forge.ollama_agent.stream_sequencer import StreamSequencer
-from visual_agent_forge.backend.core import agent_loader
+from visual_agent_forge.backend.core import agent_loader, project_events
 from visual_agent_forge.backend.forge.tools import get_all_tools_map, resolve_tools
 from visual_agent_forge.backend.forge.tools.tool_executor import (
     APPROVE_KEY,
@@ -79,6 +79,7 @@ from visual_agent_forge.schemas.jobs import (
     JOB_ERROR,
     JOB_STARTED,
 )
+from visual_agent_forge.schemas.dashboard import ProjectEvent
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed
 
 # The asyncio task of every running job, so POST /jobs/{id}/cancel can
@@ -159,6 +160,10 @@ class AgentJobRun:
             self._started = time.monotonic()
             ctx = self.ctx
             turn_index, messages = self._start_turn()
+            # Its session's chat, open elsewhere (a flow's agent step), follows it
+            # live; after the prompt is saved, so the chat's history shows it
+            project_events.publish_from_thread(self.loop, ctx.project.id, ProjectEvent(
+                kind="job_started", session_id=ctx.session_id, job_id=self.job_id, agent_id=ctx.agent_id))
             orchestrator = self._create_orchestrator()
             if hasattr(orchestrator, "client"):
                 # Its last call, for the telemetry's "What the model got" (in memory only)
@@ -436,6 +441,7 @@ class AgentJobRun:
             return decision
 
         pending = approval_registry.register(self.job_id, tool_name, args, reason)
+        self._waiting_changed()
         step = self._add_approval_step(pending.approval_id, tool_name, args, "pending", None, reason)
         logger.info(f"Job '{self.job_id}' waits for approval of '{tool_name}' ({pending.approval_id}).")
 
@@ -449,6 +455,7 @@ class AgentJobRun:
             elif time.monotonic() > deadline:
                 decision = ApprovalDecision(approved=False, status="expired")
         approval_registry.remove(pending.approval_id)
+        self._waiting_changed()
 
         step["status"] = decision.status
         step["comment"] = decision.comment
@@ -456,6 +463,9 @@ class AgentJobRun:
         self._save_steps()
         logger.info(f"Approval {pending.approval_id} for '{tool_name}': {decision.status}.")
         return decision
+
+    def _waiting_changed(self) -> None:
+        project_events.publish_from_thread(self.loop, self.ctx.project.id, ProjectEvent(kind="waiting_changed"))
 
     def _add_approval_step(
         self, approval_id: str, tool_name: str, args: dict[str, Any], status: str, comment: str | None,

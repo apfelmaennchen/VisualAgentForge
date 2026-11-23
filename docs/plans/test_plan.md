@@ -2936,6 +2936,19 @@ challenge was missing.
 - [ ] Two browser windows on the same flow: switching the trigger in one
       shows it in the other.
 
+## 122. Chat and badge without polling (2026-11-23)
+
+- [ ] Workbench on a session, then start a flow whose agent step runs in
+      that session (or a chat message in the same session from a second
+      window) → the job shows live in the first window at once, without
+      a reload.
+- [ ] A flow with a review step → the badge on the dashboard icon shows
+      1 within a second, on every page; answer the review → it goes away.
+- [ ] A tool needing approval in a chat → the badge counts it; approve →
+      it goes away.
+- [ ] Restart VAF with a page open → once reconnected, both still react
+      (the stream connects again).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

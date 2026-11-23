@@ -171,3 +171,14 @@ class LogResponse(BaseModel):
     path: str
     entries: list[LogEntry] = Field(default_factory=list)
     size: int = 0
+
+
+class ProjectEvent(BaseModel):
+    """What changed in the project for an open page (GET /dashboard/events):
+    a job started in a session (its chat follows it), or what waits for a
+    person changed (a review, an approval: the badge counts again)."""
+
+    kind: Literal["job_started", "waiting_changed"]
+    session_id: str | None = Field(default=None, description="job_started: the session it runs in")
+    job_id: str | None = None
+    agent_id: str | None = None

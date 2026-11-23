@@ -21,6 +21,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from visual_agent_forge.backend.core import project_events
 from visual_agent_forge.backend.core.job_broadcaster import JobBroadcaster, broadcaster
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.processes import owned_elsewhere
@@ -118,6 +119,7 @@ class _PersistingListener:
     def __init__(self, manager: FlowRunManager, active: _ActiveRun) -> None:
         self._manager = manager
         self._active = active
+        self._status: FlowRunStatus | None = None
 
     async def on_step(self, run: FlowRunState, step: StepRunState) -> None:
         self._manager.publish(run, FlowStepEvent(step=step.model_copy(deep=True)))
@@ -132,6 +134,11 @@ class _PersistingListener:
             ),
         )
         await self._manager.save(self._active)
+        if run.status != self._status:
+            # A review begins or ends: the badge of what waits counts again (after
+            # the save, so it reads the new status)
+            self._status = run.status
+            project_events.waiting_changed(self._active.project.id)
 
 
 class FlowRunManager:
@@ -328,6 +335,7 @@ class FlowRunManager:
         if not await asyncio.to_thread(repo.delete_run, project.db_path, execution_id):
             raise FlowRunNotFound(execution_id)
         logger.info(f"Flow run '{execution_id}' deleted from the run history ({project.slug}).")
+        project_events.waiting_changed(project.id)
 
     def request_pause(self, project: ProjectContext, execution_id: str) -> FlowRunState:
         active = self._active_run(project, execution_id)

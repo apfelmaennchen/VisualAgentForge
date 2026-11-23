@@ -37,6 +37,11 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- The chat and the waiting badge are told by the server (an event stream
+  per project) instead of asking: a job started in the session shown (a
+  flow's agent step, another window) appears at once, also one that
+  ended before it could be followed; the badge counts again as a review
+  or an approval begins or ends, not every 10 s.
 - Flows › Run: a run a trigger starts (a file, a mail, a schedule) is
   shown at once, with its result, no refresh needed; a run still running
   or waiting for its review stays shown, with a note. The Triggers panel

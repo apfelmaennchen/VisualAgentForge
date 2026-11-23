@@ -24,6 +24,7 @@ from visual_agent_forge.frontend.components.definition_files import (
     is_own_event,
     take_over_buttons,
 )
+from visual_agent_forge.frontend.components import project_events
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.file_preview import find_documents, render_document_chips
 from visual_agent_forge.frontend.components.knowledge_sources import render_source_chips
@@ -138,6 +139,9 @@ class ChatUI:
         self.new_session_button: ui.button | None = None
         self.edit_agent_button: ui.button | None = None
         self._checking_jobs = False
+        # The server said a job started in this session ("started"), or the
+        # event stream connected again ("look"): looked at on the next tick
+        self._job_hint: str | None = "look"
 
         # The store observer is registered in render() (once a client exists)
         # and removed again in dispose().
@@ -154,13 +158,14 @@ class ChatUI:
             self.on_agent_change(self.agent_id)
         await self._follow_running_job()
 
-    async def _follow_running_job(self) -> None:
+    async def _follow_running_job(self) -> bool:
         """Shows a job that runs in this session but was started elsewhere
         (an agent step of a flow, another tab) live, like a chat job.
-        Called on open, on session switch and by a timer while idle: a flow
-        starts a new job for every agent step."""
+        Called on open, on session switch and when the server says a job
+        started here (a flow starts a new job for every agent step). True
+        when a job of the session is shown."""
         if self._checking_jobs or self.job_store.get_active_job_for_session(self.session_id):
-            return
+            return True
         self._checking_jobs = True
         session_id = self.session_id
         try:
@@ -168,11 +173,25 @@ class ChatUI:
         finally:
             self._checking_jobs = False
         if err or not job or session_id != self.session_id:
-            return
+            return False
         # History first: it holds the job's prompt, the live area follows it
         await self.fetch_remote_history()
         self.job_store.attach(session_id, job["id"], job.get("agent_id") or "")
         self._update_ui_state()
+        return True
+
+    def _note_event(self, event: Any) -> None:
+        if event is None:
+            self._job_hint = self._job_hint or "look"
+        elif event.kind == "job_started" and event.session_id == self.session_id:
+            self._job_hint = "started"
+
+    async def _apply_events(self) -> None:
+        hint, self._job_hint = self._job_hint, None
+        if hint and not await self._follow_running_job() and hint == "started":
+            # Over before we looked (a model that does not answer): its turn is in the history
+            await self.fetch_remote_history()
+            self._update_ui_state()
 
     def dispose(self) -> None:
         """Unsubscribes from the (process-wide) job store. Called when the view
@@ -181,6 +200,7 @@ class ChatUI:
         keep receiving callbacks. Safe to call more than once."""
         if self._subscribed:
             self.job_store.unsubscribe(self._poll_store_state)
+            project_events.of(self.api_client).unsubscribe(self._note_event)
             bus.off(DEFINITIONS_CHANGED, self._on_definitions_changed)
             self._subscribed = False
 
@@ -885,14 +905,15 @@ class ChatUI:
         self._drawn_history = None  # new containers: nothing drawn yet
         if not self._subscribed:
             self.job_store.subscribe(self._poll_store_state)
+            project_events.of(self.api_client).subscribe(self._note_event)
             bus.on(DEFINITIONS_CHANGED, self._on_definitions_changed)
             self._subscribed = True
             self._client.on_delete(self.dispose)
 
         # Polling timer so live events are rendered smoothly on the main thread
         ui.timer(STREAM_DRAW_INTERVAL, self._poll_store_state)
-        # Jobs started elsewhere in this session (flow steps)
-        ui.timer(2.0, self._follow_running_job)
+        # Jobs started elsewhere in this session (flow steps): the server says so
+        ui.timer(0.3, self._apply_events)
 
         with ui.column().classes("w-full h-full p-0 gap-1.5 flex-col items-stretch"):
             # --- TOP CONTROL BAR (without project selector) ---

@@ -32,6 +32,7 @@ from visual_agent_forge.frontend.components.project_selector import (
 from visual_agent_forge.frontend.project_workspace import ProjectKeyring, ProjectWorkspace
 from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClient
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
+from visual_agent_forge.frontend.components import project_events
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.view_memory import forget, recall, remember
 from visual_agent_forge.frontend.components.dashboard import DashboardUI
@@ -422,8 +423,22 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
         waiting_badge.set_text(str(waiting))
         waiting_badge.set_visibility(waiting > 0)
 
-    ui.timer(10.0, update_waiting_badge)
-    ui.timer(0.5, update_waiting_badge, once=True)
+    # Counted again when the server says something began or stopped waiting
+    badge_stale = {"value": True}
+
+    def note_waiting(event: Any) -> None:
+        if event is None or event.kind == "waiting_changed":
+            badge_stale["value"] = True
+
+    async def apply_waiting() -> None:
+        if badge_stale["value"]:
+            badge_stale["value"] = False
+            await update_waiting_badge()
+
+    events = project_events.of(api_client)
+    events.subscribe(note_waiting)
+    ui.context.client.on_delete(lambda: events.unsubscribe(note_waiting))
+    ui.timer(0.5, apply_waiting)
 
     # Instantiate the editor manager
     agent_editor = AgentInspectorEditor(

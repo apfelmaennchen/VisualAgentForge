@@ -275,8 +275,8 @@ Content (prompts, answers, tool arguments and results, review texts)
 stays out of the log, it is in the project's database; `vaf tool-calls`
 shows the tool calls. Requests to the API with a wrong or missing API key
 are always logged as warnings (method, path, client address; never the
-key). The server logs no line per HTTP request (the UI polls every few
-seconds); `VAF_ACCESS_LOG=true` switches that on, e.g. to follow another
+key). The server logs no line per HTTP request (the dashboard asks every
+few seconds while it is open); `VAF_ACCESS_LOG=true` switches that on, e.g. to follow another
 app using the API.
 
 ## Choosing models

@@ -380,8 +380,9 @@ vaf knowledge reindex [--project P] [--folder F]
   - **The chat shows the news at once** (2026-11-13): when the run stops
     or waits for a review, a notice appears in the chat that started it
     ("⚑ Collect sources waits for your review → open run"), without an
-    agent turn: the chat polls its session anyway, and the note is stored
-    already (today the agent tells it only with the next message; Trico
+    agent turn: the chat listens to the project's events anyway (a job
+    started, what waits changed; 2026-11-23), a notice would be one more,
+    and the note is stored already (today the agent tells it only with the next message; Trico
     had promised "I'll report back", which an agent cannot).
   - **A link to the run in the answer**, like the dashboard's rows: a chip
     under the `start_flow` call (built from the tool's result, not written
