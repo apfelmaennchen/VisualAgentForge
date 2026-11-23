@@ -167,7 +167,7 @@ steps:
         tool: smtp_send_email
         approve: true              # the review above is the approval
         inputs:
-          to_addresses: "{{ steps.draft.to }}"
+          to_addresses: "{{ steps.draft.to }}"   # a list already; one address: ["{{ inputs.reply_to }}"]
           cc_addresses: "{{ inputs.cc }}"
           subject: "Re: {{ steps.draft.subject }}"
           body: "{{ steps.review.body }}"

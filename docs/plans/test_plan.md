@@ -2949,6 +2949,15 @@ challenge was missing.
 - [ ] Restart VAF with a page open → once reconnected, both still react
       (the stream connects again).
 
+## 123. One text for a list argument (2026-11-23)
+
+- [ ] A flow with `smtp_send_email` and `to_addresses: "{{ inputs.reply_to }}"`
+      → the check in the editor marks it: takes a list, write it in
+      brackets; with `["{{ inputs.reply_to }}"]` the mark goes and the run
+      sends.
+- [ ] *Build a flow* for a mail to a fixed address → the draft writes the
+      brackets, or the correction round adds them.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

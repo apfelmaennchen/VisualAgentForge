@@ -474,6 +474,11 @@ the same every time, no tokens. The inputs are the tool's arguments.
   the project, the flow's session (its work folder and history), the flow
   as the caller (a private memory fact belongs to the flow). Every call is
   in the tool call log.
+- **Lists:** an argument that takes a list (`smtp_send_email`'s
+  `to_addresses`, *list of text* in the reference) gets one in brackets,
+  also for a single value: `to_addresses: ["{{ inputs.reply_to }}"]`. A
+  plain text, text around a template or a flow input that is not a list
+  is an error of the check; a step's result is checked when it runs.
 - **Result:** in a flow, tools that offer data return data instead of the
   text a model reads: `imap_read_emails` gives `{emails: [...], matches}`,
   `analyze_tabular_file` `{rows: [...]}` (at most 100 rows at once; a

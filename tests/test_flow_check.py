@@ -348,3 +348,50 @@ def test_a_script_file_or_a_program_is_no_error(project, tmp_path):
     assert not [p for p in problems(project, GRANITE) if p[2] == "script"]
     program = GRANITE.replace("script: collect_unique", f"script: '\"{sys.executable}\" -c \"print(1)\"'")
     assert not [p for p in problems(project, program.replace("collect_unique", "x")) if p[2] == "script"]
+
+
+SEND_FLOW = """---
+name: Send
+inputs:
+  - name: reply_to
+    type: {input_type}
+steps:
+  - id: review
+    type: hitl
+    message: "Send?"
+    form:
+      - name: to
+        type: text
+  - id: send
+    type: tool
+    tool: smtp_send_email
+    approve: true
+    inputs:
+      to_addresses: {to}
+      subject: "Hi"
+      body: "Text"
+---
+"""
+
+
+@pytest.mark.parametrize("input_type, to, why", [
+    ("text", '"{{ inputs.reply_to }}"', "flow input 'reply_to' is text, one value"),
+    ("text", '"anna@example.com"', 'gets the text "anna@example.com"'),
+    ("text", '"{{ inputs.reply_to }}, bob@example.com"', "text with a template in it is one text"),
+])
+def test_one_text_for_a_list_argument_is_an_error(project, input_type, to, why):
+    """A run stopped at smtp_send_email: 'to_addresses: Input should be a
+    valid list'; the check says so before the run, with the brackets."""
+    found = problems(project, SEND_FLOW.format(input_type=input_type, to=to))
+    errors = [m for s, step, f, m in found if f == "inputs.to_addresses"]
+    assert len(errors) == 1 and why in errors[0] and "write it in brackets" in errors[0]
+
+
+@pytest.mark.parametrize("input_type, to", [
+    ("text", '["{{ inputs.reply_to }}"]'),
+    ("list", '"{{ inputs.reply_to }}"'),
+    ("text", '"{{ steps.review.to }}"'),  # known only when it runs
+])
+def test_a_list_or_an_unknown_value_is_left_alone(project, input_type, to):
+    found = problems(project, SEND_FLOW.format(input_type=input_type, to=to))
+    assert not [m for s, step, f, m in found if f == "inputs.to_addresses"]

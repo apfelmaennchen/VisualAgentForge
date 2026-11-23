@@ -43,6 +43,8 @@ import ast
 import difflib
 import json
 import re
+import types
+import typing
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -681,6 +683,11 @@ class FlowChecker:
                     self._add("error", f"'{name}: {value}' on tool '{step.tool}' selects number {value} alone: "
                               f"{info.description}. Leave '{name}' out, or write a range such as '0-99'.",
                               step, path, f"inputs.{name}")
+            for name, info in fields.items():
+                if name in mapped and (why := self._text_for_list(info.annotation, step.inputs[name])):
+                    self._add("error", f"'{name}' on tool '{step.tool}' takes a list, {why}: write it in brackets, "
+                              f"e.g. {name}: [{json.dumps(step.inputs[name], ensure_ascii=False)}].",
+                              step, path, f"inputs.{name}")
             for name in sorted(mapped - set(fields)):
                 self._add("error", f"Tool '{step.tool}' has no argument '{name}' "
                           f"(arguments: {', '.join(fields) or '-'}).{_hint(name, list(fields), show_all=False)}",
@@ -706,6 +713,25 @@ class FlowChecker:
                 "shows what will happen.",
                 step, path, "approve",
             )
+
+    def _text_for_list(self, annotation: Any, value: Any) -> str | None:
+        """Why a list argument gets one text (the tool refuses it when the
+        step runs), or None: fixed text, text around a template, or a flow
+        input that is not a list. A step's result is left to the run, its
+        type is often only known then."""
+        if not _takes_list(annotation) or not isinstance(value, str):
+            return None
+        if "{" not in value:
+            return "but gets the text " + json.dumps(value, ensure_ascii=False)
+        whole = _WHOLE_INPUT.match(value)
+        if whole:
+            declared = next((f for f in self.flow.inputs if f.name == whole.group(1)), None)
+            if declared is not None and declared.type.value != "list":
+                return f"but flow input '{declared.name}' is {declared.type.value}, one value"
+            return None
+        if not _WHOLE_EXPRESSION.match(value):
+            return "but text with a template in it is one text"
+        return None
 
     # --- references ------------------------------------------------------------
 
@@ -909,6 +935,20 @@ def _plain_number(value: Any) -> bool:
     """A literal number (100 or '100'), not a range or a reference."""
     return (isinstance(value, int) and not isinstance(value, bool)) or (
         isinstance(value, str) and value.strip().isdigit())
+
+
+_WHOLE_EXPRESSION = re.compile(r"^\s*\{\{[^{}]*\}\}\s*$")
+_WHOLE_INPUT = re.compile(r"^\s*\{\{\s*inputs\.(\w+)\s*\}\}\s*$")
+
+
+def _takes_list(annotation: Any) -> bool:
+    """list[...] or list[...] | None, without a text alternative."""
+    if typing.get_origin(annotation) is list or annotation is list:
+        return True
+    if typing.get_origin(annotation) in (typing.Union, types.UnionType):
+        options = [a for a in typing.get_args(annotation) if a is not type(None)]
+        return bool(options) and all(typing.get_origin(a) is list or a is list for a in options)
+    return False
 
 
 def _hint(name: str | None, known: list[str], show_all: bool = True, what: str = "Known") -> str:

@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Flow check: a tool argument that takes a list but gets one text
+  (`to_addresses: "{{ inputs.reply_to }}"`) is an error that shows the
+  brackets (`["{{ inputs.reply_to }}"]`); the run used to stop at the
+  tool with "Input should be a valid list".
 - The chat and the waiting badge are told by the server (an event stream
   per project) instead of asking: a job started in the session shown (a
   flow's agent step, another window) appears at once, also one that
