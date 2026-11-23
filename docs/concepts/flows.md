@@ -1122,8 +1122,9 @@ new mails matching a search (`imap_read_emails`), rows of a table
   narrows them (IMAP search: `FROM "…"`, `SUBJECT "…"`, `UNSEEN`).
 - VAF looks every `poll` (default `2m`, at least `1m`) and reads without
   marking the mail read. Once its run started, `mark_read: true` marks it
-  read and `move_to` moves it; that is written in the flow file, so it
-  needs no approval. A run that cannot start leaves the mail where it is.
+  read and `move_to` moves it (a folder that is not there is created);
+  that is written in the flow file, so it needs no approval. A run that
+  cannot start leaves the mail where it is.
 - One run after the other, as for folders; ⚡ *Fire now* runs the newest
   matching mail as a test, without marking or moving it.
 

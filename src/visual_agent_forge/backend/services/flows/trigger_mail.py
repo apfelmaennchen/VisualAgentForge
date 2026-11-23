@@ -179,4 +179,4 @@ def after_start(project: ProjectContext, trigger: FlowTrigger, uid: int) -> None
             status, data = imap.uid("STORE", target, "+FLAGS.SILENT", r"(\Seen)")
             imap_tool._ok(status, data, "Marking the mail read")
         if trigger.move_to:
-            imap_tool._move(imap, target, trigger.move_to)
+            imap_tool._move(imap, target, trigger.move_to, create=True)

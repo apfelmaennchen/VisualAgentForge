@@ -484,9 +484,12 @@ class TriggerService:
                                           planned, manual, subject)
         if fire_id is not None:
             await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
-        if outcome == "started":
+        if outcome == "started" and not reason:
             logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' for mail '{subject}' "
                         f"(run {execution_id}, {project.slug}).")
+        elif outcome == "started":  # the run goes on; the mail stayed where it was
+            logger.warning(f"Trigger '{trigger.id}' started flow '{flow_id}' for mail '{subject}' "
+                           f"(run {execution_id}, {project.slug}), but: {reason}")
         else:
             logger.warning(f"Trigger '{trigger.id}' of flow '{flow_id}' for mail '{subject}': {outcome}: {reason}")
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=manual, outcome=outcome,

@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Mail triggers: `move_to` creates its folder when the mailbox has none
+  (it left every mail where it was); a mail that was not moved is a
+  warning in the log, not only "started". An agent's `imap_move_email` to
+  a missing folder says to create it with `imap_create_folder`.
 - Flows: a manual start of a flow with triggers says it was one run and
   that the triggers act on their own (switched in the Triggers panel).
 - Fix: in the Blocks editor the section "Flow: name, description, result,

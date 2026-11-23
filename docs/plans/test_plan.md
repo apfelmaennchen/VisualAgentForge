@@ -2891,6 +2891,14 @@ challenge was missing.
       change a trigger's id, cron or missed runs and leave the field → the
       section and the trigger's card stay open.
 
+## 118. A mail trigger's folder that is not there (2026-11-23)
+
+- [ ] A mail trigger with `move_to: VAF/Done` on a mailbox without that
+      folder → the first mail's run starts, the folder appears in the mail
+      program, the mail is in it; the log says "started" (INFO).
+- [ ] Trico, "move this mail to Archiv/Kundne" (a folder that is not
+      there) → he is told to create it, asks or creates it on purpose.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

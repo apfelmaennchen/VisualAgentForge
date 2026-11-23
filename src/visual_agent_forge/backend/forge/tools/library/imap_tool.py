@@ -460,16 +460,33 @@ def imap_create_folder(
     return f"Folder '{folder_name.strip()}' created."
 
 
-def _move(imap: imaplib.IMAP4, uid: bytes, target: str) -> None:
+def _missing_folder(data: object) -> bool:
+    """The server's answer that the target folder does not exist: TRYCREATE
+    (RFC 3501), or a plain message for servers that leave the code out."""
+    text = data[0].decode(errors="replace") if isinstance(data, list) and data and isinstance(data[0], bytes) else str(data)
+    return "TRYCREATE" in text.upper() or "NONEXISTENT" in text.upper() or "doesn't exist" in text.lower()
+
+
+def _move(imap: imaplib.IMAP4, uid: bytes, target: str, create: bool = False) -> None:
     """Moves messages (one UID or an explicit UID set): MOVE if the server
     supports it, otherwise copy + delete flag + expunge of just these UIDs
-    (UIDPLUS)."""
+    (UIDPLUS). `create`: a missing target folder is created and the move
+    tried again (a mail trigger's move_to, which the flow's author named);
+    an agent's move says the folder is missing instead (a typo would make a
+    folder)."""
     capabilities = _capabilities(imap)
-    if "MOVE" in capabilities:
-        status, data = imap.uid("MOVE", uid, encode_folder(target))
+    command = "MOVE" if "MOVE" in capabilities else "COPY"
+    status, data = imap.uid(command, uid, encode_folder(target))
+    if status != "OK" and _missing_folder(data):
+        if not create:
+            raise RuntimeError(f"There is no folder '{target}': create it with imap_create_folder "
+                               "(imap_list_folders shows the folders there are), then move again.")
+        created, answer = imap.create(encode_folder(target))
+        _ok(created, answer, f"Creating the folder '{target}'")
+        status, data = imap.uid(command, uid, encode_folder(target))
+    if command == "MOVE":
         _ok(status, data, f"Moving to '{target}'")
         return
-    status, data = imap.uid("COPY", uid, encode_folder(target))
     _ok(status, data, f"Copying to '{target}'")
     status, data = imap.uid("STORE", uid, "+FLAGS.SILENT", r"(\Deleted)")
     _ok(status, data, "Marking the original as deleted")

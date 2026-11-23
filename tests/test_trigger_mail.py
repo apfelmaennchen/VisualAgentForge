@@ -172,6 +172,16 @@ def test_fetch_and_after_start(project, imap, tmp_path):
     assert ("STORE", (str(uid).encode(), "+FLAGS.SILENT", r"(\Seen)")) in imap.commands
 
 
+def test_move_to_a_folder_that_is_not_there_creates_it(project, imap, tmp_path):
+    """The flow's author named it: the trigger creates the folder instead of
+    leaving every mail where it was."""
+    trigger = FlowConfig(id="f", name="f", steps=[], triggers=[
+        {"mail": "VAF/Invoices", "move_to": "VAF/Archive/2026"}]).triggers[0]
+    uid = imap.add("VAF/Invoices", make_mail("Invoice 002/2026", "Please pay"))
+    trigger_mail.after_start(project, trigger, uid)
+    assert uid in imap.folders["VAF/Archive/2026"] and uid not in imap.folders["VAF/Invoices"]
+
+
 # --- the service ------------------------------------------------------------------------------------
 
 def test_switched_on_new_mails_start_runs_one_after_the_other(project, imap, started):
