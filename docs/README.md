@@ -37,6 +37,9 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- A flow run's session in the Workbench shows its script, tool and
+  decision steps (inputs and result, collapsed), not only the agent
+  steps; decision steps are now kept in the session too.
 - Mail triggers: `move_to` creates its folder when the mailbox has none
   (it left every mail where it was); a mail that was not moved is a
   warning in the log, not only "started". An agent's `imap_move_email` to

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from contextlib import nullcontext
 from typing import Any, Awaitable, Callable
@@ -422,6 +423,8 @@ class ChatUI:
 
             if role == "user":
                 self.messages.append({"role": "user", "content": content})
+            elif role == "script":
+                self.messages.append(flow_step_message(content, steps))
             elif role in ("assistant", "agent"):
                 self.messages.append(
                     {
@@ -489,7 +492,7 @@ class ChatUI:
             self.chat_container.clear()
 
             # The newest answer's flow gets checked (older ones were replaced)
-            newest = next((m for m in reversed(self.messages) if m.get("role") != "user"), None)
+            newest = next((m for m in reversed(self.messages) if m.get("role") not in ("user", "flow_step")), None)
             # Render DB history (past turns, and running ones of other processes)
             for msg in self.messages:
                 role = msg.get("role")
@@ -498,6 +501,9 @@ class ChatUI:
                 if status == "running" and job_is_live:
                     continue
 
+                if role == "flow_step":
+                    render_flow_step(msg)
+                    continue
                 if is_user:
                     with ui.row().classes("w-full justify-end my-1"):
                         with ui.column().classes(
@@ -1047,4 +1053,37 @@ class ChatUI:
                 self.send_button = ui.button(
                     icon="send", on_click=self.submit_prompt
                 ).props("round flat color=primary")
+
+
+FLOW_STEP_KINDS = {"script": ("terminal", "Script step"), "tool": ("build", "Tool step"),
+                   "decision": ("rule", "Decision step")}
+
+
+def flow_step_message(content: str, steps: list[dict[str, Any]]) -> dict[str, Any]:
+    """A flow step without an agent, as its session keeps it (role 'script':
+    '[<kind> <name>] <output>', the step's inputs in its steps)."""
+    step = steps[0] if steps and isinstance(steps[0], dict) else {}
+    kind = str(step.get("type") or "script_execution").removesuffix("_execution")
+    name = str(step.get(kind) or step.get("script_name") or "")
+    output = content.split("] ", 1)[1] if content.startswith("[") and "] " in content else content
+    return {"role": "flow_step", "kind": kind if kind in FLOW_STEP_KINDS else "script", "name": name,
+            "inputs": step.get("inputs"), "output": output}
+
+
+def render_flow_step(msg: dict[str, Any]) -> None:
+    """A tool, script or decision step of a flow run in this session: what it
+    got and what it gave, collapsed (the flow view has the run)."""
+    icon, label = FLOW_STEP_KINDS.get(msg["kind"], FLOW_STEP_KINDS["script"])
+    with ui.column().classes("w-full min-w-0 gap-1 my-1 border-l-2 border-slate-300 pl-3"):
+        with ui.expansion(f"{label} · {msg['name']}", icon=icon).props(
+                'dense header-class="text-xs text-slate-700 font-semibold"').classes(
+                "w-full bg-slate-100 border border-slate-200 rounded-lg"):
+            with ui.column().classes("w-full p-2 gap-1 text-xs min-w-0 overflow-x-auto"):
+                if msg.get("inputs"):
+                    ui.label("Inputs").classes("font-bold text-slate-600")
+                    ui.label(json.dumps(msg["inputs"], ensure_ascii=False, indent=2)).classes(
+                        "w-full whitespace-pre-wrap break-words font-mono text-[11px] bg-white p-2 rounded")
+                ui.label("Result").classes("font-bold text-slate-600")
+                ui.label(msg.get("output") or "(empty)").classes(
+                    "w-full whitespace-pre-wrap break-words font-mono text-[11px] bg-white p-2 rounded")
 

@@ -93,6 +93,27 @@ def test_answers_with_probabilities_and_a_condition_routes_on_them(project, monk
     assert call["questions"]["impact"]["criteria"] == ["one person", "a team", "everyone"]
 
 
+def test_decision_and_tool_steps_are_turns_of_the_session(project, monkeypatch):
+    """The Workbench shows a flow run's session whole: a decision and a tool
+    step are kept there like a script step (what was asked, the answers)."""
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.services.db_services import get_ui_session_history
+    from visual_agent_forge.frontend.components.chat_ui.chat_ui_class import flow_step_message
+
+    monkeypatch.setattr(decision_handler.ollama, "systemone", FakeSystemOne())
+    state = run(project, TRIAGE, ROUTE, inputs={"ticket": "Checkout returns 500 since 9am"})
+    assert state.status is FlowRunStatus.COMPLETED, state.error
+    with get_session_by_path(project.db_path) as db:
+        history = get_ui_session_history(db, session_id="s1", max_turns=0)
+    shown = [flow_step_message(m["content"], m["steps"]) for m in history if m["role"] == "script"]
+    assert [(s["kind"], s["name"]) for s in shown] == [("decision", "triage"), ("tool", "calculator")]
+    decision, tool = shown
+    assert decision["inputs"]["model"] == settings.DECISION_MODEL
+    assert decision["inputs"]["state"] == "Checkout returns 500 since 9am" and "team" in decision["inputs"]["questions"]
+    assert '"choice": "technical"' in decision["output"]
+    assert tool["inputs"] == {"expression": "1 + 1"} and tool["output"] == "Result: 2"
+
+
 def test_low_confidence_takes_the_other_branch_and_a_step_may_name_its_model(project, monkeypatch):
     fake = FakeSystemOne(confidence=0.4)
     monkeypatch.setattr(decision_handler.ollama, "systemone", fake)

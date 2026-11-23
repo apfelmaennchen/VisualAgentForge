@@ -2899,6 +2899,16 @@ challenge was missing.
 - [ ] Trico, "move this mail to Archiv/Kundne" (a folder that is not
       there) → he is told to create it, asks or creates it on purpose.
 
+## 119. The whole run in its session (2026-11-23)
+
+- [ ] A flow with an agent, a script, a tool and a decision step (e.g.
+      *Triage a message*), then *Open session in the Workbench* → every
+      step in order: the agent's turn as before, the others as cards
+      "Script step · …", "Tool step · …", "Decision step · …" with inputs
+      and result.
+- [ ] A tool step that reads a long file → its card ends "… more
+      characters in the run record"; the flow's result is whole.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -828,7 +828,11 @@ shows it (fields, records as tables inside; copy and download give JSON), with c
 *Open session in the Workbench* to continue in the chat and *Files of this
 run* for the run's work folder in the file browser; below it the
 results of all steps. A failed run shows its error there and *Retry at this
-step*. The **Result** button in the status line brings it back; if the
+step*. The session in the Workbench holds the whole run: the agent
+steps' turns, and the script, tool and decision steps as collapsed cards
+with their inputs and result (a long result is cut there at 20,000
+characters; the run record has it whole). Agents do not get these steps
+in their history; they find them with the session history tools. The **Result** button in the status line brings it back; if the
 inspector holds a file you opened, it is not replaced and the button
 pulses instead. Selecting a flow or run without a result (no run yet, or
 one still running or waiting) takes the previous result out of the

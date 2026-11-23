@@ -27,11 +27,8 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 import asyncio
-import json
 from typing import Any
 
-from visual_agent_forge.backend.core.database import get_session_by_path
-from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.tools import get_all_tools_map
 from visual_agent_forge.backend.forge.tools.tool_executor import (
     APPROVE_KEY,
@@ -40,7 +37,7 @@ from visual_agent_forge.backend.forge.tools.tool_executor import (
     ToolExecutor,
 )
 from visual_agent_forge.backend.services.approval_service import ApprovalDecision
-from visual_agent_forge.backend.services.db_services import get_next_turn_index, save_script_turn
+from visual_agent_forge.backend.services.db_services import record_step_turn
 from visual_agent_forge.backend.services.flows.step_handlers.base import BaseStepHandler, FlowExecutionContext
 from visual_agent_forge.backend.services.tool_call_log import make_tool_logger
 from visual_agent_forge.schemas.flows import FlowStep
@@ -102,25 +99,6 @@ class ToolStepHandler(BaseStepHandler):
             raise RuntimeError(str(result))
 
         if project.db_path:
-            await asyncio.to_thread(self._record, project.db_path, context.session_id, name,
-                                    str(result), resolved_inputs)
+            await asyncio.to_thread(record_step_turn, project.db_path, context.session_id, "tool", name,
+                                    resolved_inputs, str(result))
         return result.data
-
-    @staticmethod
-    def _record(db_path: Any, session_id: str, name: str, output: str, inputs: dict[str, Any]) -> None:
-        """The call in the session history, like a script step (the agents'
-        session_history tools see it)."""
-        db = get_session_by_path(db_path)
-        try:
-            save_script_turn(
-                db=db, session_id=session_id, turn_index=get_next_turn_index(db, session_id),
-                script_name=f"tool {name}", output=output,
-                steps_data=[{"type": "tool_execution", "tool": name,
-                             "inputs": json.loads(json.dumps(inputs, default=str))}],
-            )
-            db.commit()
-        except Exception as err:
-            db.rollback()
-            logger.error(f"Could not save the tool step '{name}' in session '{session_id}': {err}")
-        finally:
-            db.close()

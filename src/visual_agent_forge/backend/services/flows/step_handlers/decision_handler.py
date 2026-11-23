@@ -33,6 +33,7 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 import asyncio
+import json
 import math
 import time
 from typing import Any
@@ -41,6 +42,7 @@ import ollama
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.services.flows.input_resolver_service import InputResolverService
+from visual_agent_forge.backend.services.db_services import record_step_turn
 from visual_agent_forge.backend.services.flows.step_handlers.base import BaseStepHandler, FlowExecutionContext
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.flows import DecisionQuestion, FlowStep
@@ -156,4 +158,10 @@ class DecisionStepHandler(BaseStepHandler):
             raise RuntimeError(f"Decision step '{step.id}': no answer for {', '.join(missing)} from '{model}'.")
         logger.info(f"Flow: decision '{step.id}' with {model}: {len(questions)} question(s) "
                     f"in {time.monotonic() - started:.1f} s.")
-        return {name: result_of(question, answers[name]) for name, question in (step.questions or {}).items()}
+        result = {name: result_of(question, answers[name]) for name, question in (step.questions or {}).items()}
+        if context.project.db_path:
+            # In the session like a tool or script step: what was asked, of which model, and the answers
+            asked = {"model": model, "state": state, "questions": questions}
+            await asyncio.to_thread(record_step_turn, context.project.db_path, context.session_id, "decision",
+                                    step.id, asked, json.dumps(result, ensure_ascii=False))
+        return result
