@@ -37,6 +37,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Docs: a scheduled time missed by less than 2 minutes still runs, also
+  with `catch_up: none`.
 - Flow check: a key written twice in a flow file (`every:` above
   `every:`) is a warning, as YAML keeps only the lower one. A flow input
   or form field whose name is not letters, digits and _ (`EMail Adresse`)

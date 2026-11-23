@@ -1216,7 +1216,9 @@ file in, a run starts with it.
   too). **every** counts from the moment the trigger was switched on.
 - **Only while VAF runs.** Missed times (VAF not running, the computer
   asleep): with `catch_up: last` the latest one runs when VAF runs again,
-  with `none` it is logged as skipped. For a computer where VAF is not
+  with `none` it is logged as skipped. A time missed by less than 2
+  minutes still runs, also with `none` (VAF was busy or just restarting,
+  not away). For a computer where VAF is not
   running, schedule [`vaf flow run`](../reference/cli.md#scheduling) with
   cron instead.
 - **One run at a time:** while the trigger's previous run is still going
