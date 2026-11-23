@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Flow editor: a watch trigger shows the arguments of its tool as fields
+  (*Arguments of <tool>*, required ones marked, written as `args:`); a
+  list argument is a list also for one value. Choosing another tool
+  removes the old arguments.
 - Dashboard: *Triggers* lists the switched-on triggers of all flows, not
   only the scheduled ones (a mail chat, a folder, a webhook): what each
   watches, next time or last fire, waiting items, problems; a click opens

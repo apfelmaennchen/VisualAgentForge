@@ -1104,8 +1104,10 @@ new mails matching a search (`imap_read_emails`), rows of a table
 
 - `tool` must be **read-only** (the [tool reference](../reference/tools.md)
   marks them) and need no approval with its `args`; the check refuses
-  others. It is called every `every` (default `15m`, at least `1m`); its
-  result is `data` (the data a flow's tool step gets, or its text).
+  others. It is called every `every` (default `15m`, at least `1m`) with
+  its `args` (in the editor: *Arguments of <tool>*, one field per
+  argument, below the tool); its result is `data` (the data a flow's tool
+  step gets, or its text).
 - **`when`** (optional), a condition like in a flow's `condition` step:
   the flow starts when it **becomes** true, once; again only after it was
   false (stock below 10 starts one run, not one every 15 minutes). A

@@ -2980,6 +2980,16 @@ challenge was missing.
 - [ ] A folder trigger whose folder was deleted → its row is red with the
       problem.
 
+## 126. Arguments of a watch trigger in the editor (2026-11-23)
+
+- [ ] Edit › Triggers › Add trigger › Watch, tool `search_tabular_file_rows`
+      → *Arguments of search_tabular_file_rows* with `file_path *`,
+      `column *`, `search_value *` and the optional ones; filled in, the
+      file has them under `args:` and the check finds no problem.
+- [ ] Another tool chosen → the old arguments are gone from the file.
+- [ ] ⚡ *Fire now* in Run → the tool is called with these arguments (the
+      panel shows what it returned).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -78,6 +78,8 @@ def _card(editor: FlowEditor, trigger: dict[str, Any], index: int, trigger_id: s
                             "renaming it switches it off.")
                 for spec in model.FIELDS.get(kind or "", []):
                     _field(editor, trigger, base, spec)
+            if kind == "watch":
+                _watch_args(editor, trigger, base)
             _inputs(editor, trigger, base, kind)
             problems = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
     editor._trigger_headers[index] = (summary, problems, trigger_id)
@@ -95,7 +97,7 @@ def _field(editor: FlowEditor, trigger: dict[str, Any], base: list, spec: model.
             options = options + [str(value)]
         widget = ui.select(
             options, value=None if value is None else str(value), label=spec.label, with_input=True,
-            on_change=lambda e, p=path: _set(editor, p, e.value or None, structural=True),
+            on_change=lambda e, p=path, k=spec.key: _select(editor, p, k, e.value or None),
         ).props("dense outlined options-dense clearable").classes("min-w-[180px] flex-1 text-xs")
     elif spec.widget == "statuses":
         current = value if isinstance(value, list) else [value] if value else []
@@ -120,6 +122,48 @@ def _field(editor: FlowEditor, trigger: dict[str, Any], base: list, spec: model.
             _cron_presets(widget)
     if spec.hint:
         widget.tooltip(spec.hint)
+
+
+def _select(editor: FlowEditor, path: list, key: tuple, value: Any) -> None:
+    """Another watched tool takes other arguments: the old ones go."""
+    if key == ("watch", "tool") and editor._can_edit() and not editor._syncing \
+            and value != editor.doc.get(path):
+        editor.doc.delete(path[:-1] + ["args"])
+    _set(editor, path, value, structural=True)
+
+
+def _watch_args(editor: FlowEditor, trigger: dict[str, Any], base: list) -> None:
+    """The arguments of the watched tool, one field each (as `args:`): what
+    to read, which search, which URL."""
+    watch = trigger.get("watch") if isinstance(trigger.get("watch"), dict) else {}
+    info = editor.tools.get(str(watch.get("tool") or ""))
+    if info is None or not info.parameters:
+        return
+    args = watch.get("args") if isinstance(watch.get("args"), dict) else {}
+    with ui.expansion(f"Arguments of {info.name} ({len(args)})", icon="tune",
+                      value=bool(args) or any(p.required for p in info.parameters)).classes(
+        "w-full bg-slate-50 border border-slate-200 rounded-md"
+    ).props("dense"):
+        with ui.column().classes("w-full gap-1 p-1"):
+            ui.label(info.summary).classes("text-[11px] text-slate-500")
+            for param in info.parameters:
+                path = base + ["watch", "args", param.name]
+                value = args.get(param.name)
+                label = param.name + (" *" if param.required else "")
+                tip = " · ".join(t for t in (param.type, param.description,
+                                             f"default: {param.default}" if param.default not in (None, "") else "")
+                                 if t)
+                if param.type == "true/false":
+                    widget = ui.checkbox(label, value=bool(value), on_change=lambda e, p=path: _set(
+                        editor, p, True if e.value else None)).props("dense").classes("text-xs")
+                else:
+                    shown = model.list_text(value) if param.type.startswith("list") else (
+                        "" if value is None else str(value))
+                    widget = ui.input(label, value=shown).props("dense outlined").classes("w-full text-xs")
+                    if param.type.startswith("list"):
+                        widget.props("hint='several: separated by commas'")
+                    widget.on_value_change(lambda e, p=path, t=param.type: _set(editor, p, model.arg_value(t, e.value)))
+                widget.tooltip(tip)
 
 
 def _cron_presets(field: ui.input) -> None:

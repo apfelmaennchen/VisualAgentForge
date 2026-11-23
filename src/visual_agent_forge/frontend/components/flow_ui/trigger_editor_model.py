@@ -204,6 +204,24 @@ def new_trigger(kind: str, other_flows: list[str] | None = None, read_only_tools
     raise ValueError(f"Unknown trigger kind '{kind}'.")
 
 
+def arg_value(type_words: str, raw: str) -> Any:
+    """A watch tool's argument as typed into its field, in the type the
+    tool takes ('integer', 'number', 'list of text', 'text', as the tool
+    reference names them); '' is None (left out). A list is a list also for
+    one value: the tool refuses a single text."""
+    text = (raw or "").strip()
+    if not text:
+        return None
+    if type_words.startswith("list"):
+        return [part.strip() for part in text.split(",") if part.strip()]
+    if type_words in ("integer", "number"):
+        try:
+            return int(text) if type_words == "integer" else float(text)
+        except ValueError:
+            return text  # the check says what is wrong
+    return text
+
+
 def list_value(raw: str) -> str | list[str] | None:
     """'*.pdf' -> '*.pdf', '*.pdf, *.jpg' -> ['*.pdf', '*.jpg'], '' -> None."""
     values = [part.strip() for part in (raw or "").split(",") if part.strip()]

@@ -137,3 +137,16 @@ def test_problems_of_trigger_1_are_not_those_of_trigger_10():
     local = ["triggers.10.every: bad", "triggers.1: kind missing"]
     assert model.problems_for(1, "every", local, []) == [("error", "kind missing")]
     assert model.problems_for(10, "x", local, []) == [("error", "every: bad")]
+
+
+@pytest.mark.parametrize("type_words, raw, value", [
+    ("list of text", "anna@example.com", ["anna@example.com"]),  # a list also for one value
+    ("list of text", "a, b", ["a", "b"]),
+    ("integer", "10", 10),
+    ("number", "2.5", 2.5),
+    ("integer", "ten", "ten"),  # left to the check
+    ("text", "  offen ", "offen"),
+    ("text", "", None),
+])
+def test_a_watch_argument_in_the_type_the_tool_takes(type_words, raw, value):
+    assert model.arg_value(type_words, raw) == value
