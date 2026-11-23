@@ -320,12 +320,12 @@ Tried so far (2026-11-23, Stefan):
   `.env`): a `curl` with the right HMAC started a run, a wrong secret
   got "The signature does not match.".
 - `knowledge`: a run per indexed document, `file.*` in the inputs.
-- `after` another flow with `status: completed`.
+- `after` another flow with `status: completed`, and an error flow with
+  `status: failed`.
 - `catch_up: last`: VAF closed over 21:54, started at 22:06 → a run
   "for 21:54", the next time moved to the next day.
 
-Not yet: `after` with `status: failed` (an error flow), `catch_up: none`,
-watch with other tools.
+Not yet: `catch_up: none`, watch with other tools.
 
 - [ ] An every-15-minutes trigger on a small flow, left on for a working
       day → every run in the history, none twice, none missing while VAF
