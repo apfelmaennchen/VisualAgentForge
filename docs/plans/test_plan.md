@@ -2990,6 +2990,18 @@ challenge was missing.
 - [ ] ⚡ *Fire now* in Run → the tool is called with these arguments (the
       panel shows what it returned).
 
+## 127. Keys twice, names with spaces (2026-11-23)
+
+- [ ] A flow file with `every: 15m` and below it `every: 2m` in one
+      trigger → the editor's check warns "'triggers[0].watch.every' is
+      written twice"; the trigger looks every 2 minutes.
+- [ ] A flow input `name: "EMail Adresse"` → an error: name it
+      `email_adresse` with `label: "EMail Adresse"`; after renaming (and
+      `{{ inputs.email_adresse }}` in the steps) no problem.
+- [ ] *Build a flow* with example inputs `EMail Adresse: you@example.com`
+      → the flow names the input `email_adresse` with that label, and the
+      trial run fills it from the example line.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

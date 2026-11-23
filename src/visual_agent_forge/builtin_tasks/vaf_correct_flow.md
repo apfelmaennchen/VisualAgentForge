@@ -25,7 +25,7 @@ The request changes this flow. Keep everything of it the request does not ask to
 {% endif %}{% if flow_name %}
 The flow's name stays "{{ flow_name }}" (`name:` in the frontmatter): the person created the flow under this name.
 {% endif %}{% if example_inputs %}
-The person will try the flow on these values; declare its inputs with exactly these names:
+The person will try the flow on these values; declare its inputs with these names, each written as a name of letters, digits and _ ("EMail Adresse" is `name: email_adresse` with `label: "EMail Adresse"`):
 
 <example_inputs>
 {{ example_inputs }}

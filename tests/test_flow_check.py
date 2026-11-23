@@ -429,3 +429,28 @@ def test_recipients_from_a_template_still_need_a_review(project, to):
     found = problems(project, UNATTENDED.format(to=to))
     errors = [m for s, step, f, m in found if f == "approve"]
     assert len(errors) == 1 and "no review is needed" in errors[0] and 'to_addresses: ["you@example.com"]' in errors[0]
+
+
+def test_a_key_written_twice_is_a_warning(project):
+    """YAML keeps the lower one silently: 'every: 15m' above 'every: 2m'."""
+    text = FLOW_OK.replace("    task_id: search\n", "    task_id: search\n    task_id: search\n")
+    found = problems(project, text)
+    assert ("warning", None, "steps[0].task_id",
+            "'steps[0].task_id' is written twice: YAML keeps only the lower one, the upper is ignored. "
+            "Remove one of them.") in found
+
+
+def test_an_input_name_with_a_space_is_an_error_with_the_name_to_use(project):
+    """'EMail Adresse' from the example inputs: {{ inputs.EMail Adresse }}
+    is no template, and the check's own hint sent a builder into errors."""
+    text = FLOW_OK.replace("steps:\n", 'inputs:\n  - name: "EMail Adresse"\n    type: text\nsteps:\n', 1)
+    found = problems(project, text)
+    errors = [m for s, step, f, m in found if f == "inputs.EMail Adresse"]
+    assert len(errors) == 1 and "Name it 'email_adresse'" in errors[0] and 'label: "EMail Adresse"' in errors[0]
+
+
+def test_a_form_field_name_with_a_space_is_an_error(project):
+    text = FLOW_OK.replace("  - id: shout\n", '  - id: ask\n    type: hitl\n    message: "?"\n    form:\n'
+                           '      - name: "Ihre Größe"\n        type: text\n  - id: shout\n', 1)
+    errors = [m for s, step, f, m in problems(project, text) if f == "form.Ihre Größe" and "a name is" in m]
+    assert len(errors) == 1 and "Name it 'ihre_groesse'" in errors[0]

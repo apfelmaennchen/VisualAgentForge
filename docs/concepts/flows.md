@@ -1143,7 +1143,10 @@ new mails matching a search (`imap_read_emails`), rows of a table
   work folder. A flow that declares inputs gets the ones it declares (the
   check wants at least one), a flow without declared inputs gets all.
   With `email_id` and `mail_folder` its agents can use the mail tools
-  (reply, move, flag).
+  (reply, move, flag), but only without `move_to`: that moves the mail as
+  the run starts, and `email_id` (its number in `mail_folder`) no longer
+  finds it. Its text and attachments are in the inputs already, so the
+  flow needs no mail tool to read them (not `imap_download_attachments`).
 - Only new mails: those in the folder when you switch the trigger on are
   left alone; mails that came while VAF was not running are processed when
   it runs again. Moving a mail into the folder counts as new. `search`

@@ -37,6 +37,14 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Flow check: a key written twice in a flow file (`every:` above
+  `every:`) is a warning, as YAML keeps only the lower one. A flow input
+  or form field whose name is not letters, digits and _ (`EMail Adresse`)
+  is an error that names the name to use (`email_adresse`, the words as
+  label); the builder writes such names, and its trial run still reads
+  example inputs written in words.
+- Docs: a mail trigger's `email_id` no longer finds the mail when
+  `move_to` moved it at the run's start.
 - Flow editor: a watch trigger shows the arguments of its tool as fields
   (*Arguments of <tool>*, required ones marked, written as `args:`); a
   list argument is a list also for one value. Choosing another tool

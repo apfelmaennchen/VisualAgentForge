@@ -37,7 +37,7 @@ from visual_agent_forge.backend.services.flows.step_handlers.loop_handler import
 from visual_agent_forge.backend.services.flows.step_handlers.script_handler import ScriptStepHandler
 from visual_agent_forge.backend.services.flows.step_handlers.tool_handler import ToolStepHandler
 from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunStatus
-from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep, StepType, validate_form_values
+from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep, StepType, input_name, validate_form_values
 
 LOOP_ITEMS = 2
 # A loop that keeps going past failures (on_error: collect/continue) expects
@@ -87,7 +87,7 @@ def parse_inputs(text: str | dict[str, Any] | None, fields: list[Any] | None = N
     """Example inputs as the person writes them: YAML `name: value` lines,
     or just the value for the flow's first input (a path, a text)."""
     if isinstance(text, dict):
-        return {str(k): v for k, v in text.items()}
+        return _by_name(text, fields)
     if not (text or "").strip():
         return {}
     try:
@@ -95,7 +95,7 @@ def parse_inputs(text: str | dict[str, Any] | None, fields: list[Any] | None = N
     except yaml.YAMLError:
         data = None
     if isinstance(data, dict):
-        return {str(k): v for k, v in data.items()}
+        return _by_name(data, fields)
     needed = [f.name for f in fields or [] if f.default is None]
     if fields:
         # Just a value: it is meant for the flow's first input that needs one
@@ -105,6 +105,22 @@ def parse_inputs(text: str | dict[str, Any] | None, fields: list[Any] | None = N
         return {(needed or [fields[0].name])[0]: text.strip()}
     raise ValueError("write the example inputs as 'name: value' lines, one per input of the flow "
                      f"({', '.join(f.name for f in fields or []) or 'it has none'})")
+
+
+def _by_name(given: dict[Any, Any], fields: list[Any] | None) -> dict[str, Any]:
+    """'EMail Adresse: …' is the input named email_adresse (label "EMail
+    Adresse"): the person writes the words, the flow has a name."""
+    names = {f.name for f in fields or []}
+    alias = {}
+    for f in fields or []:
+        for words in (getattr(f, "label", None), f.name):
+            if words:
+                alias[input_name(str(words))] = f.name
+    result = {}
+    for key, value in given.items():
+        key = str(key)
+        result[key if key in names else alias.get(input_name(key), key)] = value
+    return result
 
 
 def sample_of_schema(schema: Any, label: str) -> Any:

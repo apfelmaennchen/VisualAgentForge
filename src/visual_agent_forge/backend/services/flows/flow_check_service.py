@@ -61,7 +61,7 @@ from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.files import definition_slug
-from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep, validate_form_values
+from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep, input_name, validate_form_values
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed, is_cloud_model
 
 _ENV = SandboxedEnvironment()
@@ -165,7 +165,15 @@ class FlowChecker:
         self._check_review_answers()
         self._check_output()
         self._check_triggers()
+        for where in self.flow._duplicate_keys:
+            self._add("warning", f"'{where}' is written twice: YAML keeps only the lower one, the upper is "
+                      "ignored. Remove one of them.", field_name=where)
         for field in self.flow.inputs:
+            if not _IDENTIFIER.match(field.name):
+                self._add("error", f"Flow input '{field.name}': a name is letters, digits and _ (steps write "
+                          f"it as {{{{ inputs.<name> }}}}). Name it '{_identifier(field.name)}' and put the words "
+                          f"in its label: `label: \"{field.name}\"`.", field_name=f"inputs.{field.name}")
+                continue
             said = f"{field.label or ''} {field.description or ''}".lower()
             if (field.required and field.type.value != "bool" and field.default in (None, "")
                     and any(word in said for word in OPTIONAL_WORDS)):
@@ -476,6 +484,11 @@ class FlowChecker:
                 self._check_value(step.message, step, path, "message", own)
                 self._check_value(step.show, step, path, "show", own)
                 for form_field in step.form or []:
+                    if not _IDENTIFIER.match(form_field.name):
+                        self._add("error", f"Form field '{form_field.name}': a name is letters, digits and _ "
+                                  f"(later steps read it as {{{{ steps.{step.id}.<name> }}}}). Name it "
+                                  f"'{_identifier(form_field.name)}' and put the words in its label: "
+                                  f"`label: \"{form_field.name}\"`.", step, path, f"form.{form_field.name}")
                     self._check_value(
                         form_field.default, step, path, f"form.{form_field.name}", own
                     )
@@ -936,6 +949,10 @@ def _plain_number(value: Any) -> bool:
     """A literal number (100 or '100'), not a range or a reference."""
     return (isinstance(value, int) and not isinstance(value, bool)) or (
         isinstance(value, str) and value.strip().isdigit())
+
+
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_identifier = input_name
 
 
 _WHOLE_EXPRESSION = re.compile(r"^\s*\{\{[^{}]*\}\}\s*$")

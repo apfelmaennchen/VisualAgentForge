@@ -18,7 +18,7 @@ import re
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 
 class StepType(str, Enum):
@@ -409,6 +409,15 @@ MAIL_INPUTS = ("email_id", "mail_folder", "sender", "to", "subject", "date", "bo
 INBOX = ".forge/inbox"
 
 
+def input_name(text: str) -> str:
+    """A name an input can have, from its words: 'EMail Adresse' ->
+    'email_adresse', 'Größe' -> 'groesse' (steps write {{ inputs.<name> }})."""
+    for umlaut, plain in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss"), ("Ä", "Ae"), ("Ö", "Oe"), ("Ü", "Ue")):
+        text = text.replace(umlaut, plain)
+    name = re.sub(r"[^A-Za-z0-9]+", "_", text).strip("_").lower() or "value"
+    return f"_{name}" if name[0].isdigit() else name
+
+
 def every_seconds(text: str, field: str = "every") -> int:
     """'15m', '2h', '1d' in seconds; ValueError for anything else."""
     match = _EVERY.match(text or "")
@@ -677,6 +686,8 @@ class FlowTrigger(BaseModel):
 
 
 class FlowConfig(BaseModel):
+    # Keys the file has twice in one place (set by the loader; the check warns)
+    _duplicate_keys: list[str] = PrivateAttr(default_factory=list)
     id: str
     name: str
     description: str | None = None
