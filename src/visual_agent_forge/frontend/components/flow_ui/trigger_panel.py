@@ -202,7 +202,8 @@ class TriggerPanel:
                 ).tooltip("Fire now: a test run with the trigger's inputs, on or off"
                           + {"folder": " (the oldest new file in the folder)",
                              "mail": " (the newest matching mail; it is not marked or moved)",
-                             "watch": " (calls the tool now; says what it returned if nothing fires)",
+                             "watch": " (calls the tool now: with items the next new one, counted as seen; "
+                                      "else if the condition holds; says what it returned if nothing fires)",
                              "webhook": " (with the trigger's example as body)",
                              "after": " (as if the newest matching run had just ended)",
                              "knowledge": " (the most recently indexed document)"}.get(

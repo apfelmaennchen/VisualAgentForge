@@ -3002,6 +3002,16 @@ challenge was missing.
       → the flow names the input `email_adresse` with that label, and the
       trial run fills it from the example line.
 
+## 128. Watch items one after the other (2026-11-23)
+
+- [ ] Watch `list_files` on a project folder (`args: {folder: docs}`,
+      `items: data.files`, `once_per: item.path`, `every: 15m`), switched
+      on; `touch` three files → after the next look three runs one after
+      the other, seconds apart, not one per 15 minutes; the Triggers
+      section counts the waiting ones down.
+- [ ] Off, with files in the folder: ⚡ *Fire now* three times → each
+      click a different file (by name); then "no new item (3 seen)".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

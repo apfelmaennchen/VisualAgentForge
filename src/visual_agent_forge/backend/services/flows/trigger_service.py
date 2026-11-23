@@ -198,6 +198,8 @@ class TriggerService:
         self._next: dict[Key, datetime] = _Shown()
         self._waiting: dict[Key, int] = _Shown()  # folder, mail, watch: events waiting for their turn
         self._looks: dict[Key, tuple[datetime, str | None, str | None]] = _Shown()  # watch: when, value, error
+        # watch: events of the last look still waiting for the previous run to end
+        self._pending: dict[Key, list[trigger_watch.Candidate]] = {}
         # Webhooks switched on: token hash -> (project, flow id, trigger)
         self._hooks: dict[str, tuple[ProjectContext, str, FlowTrigger]] = {}
         self._rate = trigger_webhook.RateLimit()
@@ -218,6 +220,7 @@ class TriggerService:
         self._next.clear()
         self._waiting.clear()
         self._looks.clear()
+        self._pending.clear()
         self._hooks.clear()
         self._projects.clear()
         self._supervisor = None
@@ -589,7 +592,18 @@ class TriggerService:
                 if str(err) != last_error:  # once per problem, not every look
                     logger.error(f"Trigger '{trigger.id}' of flow '{flow_id}' ({project.slug}): {err}")
                     last_error = str(err)
-            await asyncio.sleep(every)
+            # Until the next look: events still waiting start as soon as the
+            # previous run ended, without calling the tool again (an API)
+            deadline = time.monotonic() + every
+            while (left := deadline - time.monotonic()) > 0:
+                if not self._pending.get(key):
+                    await asyncio.sleep(left)
+                    break
+                await asyncio.sleep(min(FOLDER_POLL_SECONDS, left))
+                try:
+                    await self._fire_pending(key, project, flow_id, trigger)
+                except Exception as err:
+                    logger.error(f"Trigger '{trigger.id}' of flow '{flow_id}' ({project.slug}): {err}")
 
     async def _look_watch(self, key: Key, project: ProjectContext, flow_id: str,
                           trigger: FlowTrigger) -> list[str] | None:
@@ -629,20 +643,25 @@ class TriggerService:
                 return [c.key for c in look.candidates] if spec.items else None
         new = await asyncio.to_thread(trigger_store.unseen, project.db_path, flow_id, trigger.id,
                                       [c.key for c in firing])
-        pending = [c for c in firing if c.key in new]
-        self._waiting[key] = len(pending)
-        for candidate in pending:
-            if await self._busy(project, flow_id, trigger):
-                break  # its turn comes when the previous run ended
-            await self.fire_watch(project, flow_id, trigger, candidate)
-            self._waiting[key] -= 1
+        self._pending[key] = [c for c in firing if c.key in new]
+        await self._fire_pending(key, project, flow_id, trigger)
         return [c.key for c in look.candidates] if spec.items else None
+
+    async def _fire_pending(self, key: Key, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> None:
+        """Starts the waiting events one after the other, in the tool's
+        order, as far as the previous run lets them (one run at a time)."""
+        pending = self._pending.get(key) or []
+        while pending and not await self._busy(project, flow_id, trigger):
+            # Claimed in the database: a test fire may have taken it meanwhile
+            await self.fire_watch(project, flow_id, trigger, pending.pop(0))
+        self._waiting[key] = len(pending)
 
     async def fire_watch(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger,
                          candidate: trigger_watch.Candidate, manual: bool = False,
                          claim: bool = True) -> TriggerFireInfo | None:
-        """Starts a run for an event; None if another process took it."""
-        if claim and not manual and not await asyncio.to_thread(
+        """Starts a run for an event; None if another process took it (or
+        a look, before a test fire)."""
+        if claim and not await asyncio.to_thread(
                 trigger_store.claim_file, project.db_path, flow_id, trigger.id, candidate.key):
             return None
         planned = now_utc()
@@ -664,9 +683,12 @@ class TriggerService:
                                reason=reason, execution_id=execution_id, subject=candidate.label)
 
     async def _test_watch(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> TriggerFireInfo:
-        """A test fire: one look now; the first event that would fire
-        starts a run, seen or not. Says what the tool returned otherwise."""
+        """A fire by hand: one look now. With items the next new one starts
+        a run and counts as seen, like on a look (the next click takes the
+        one after it); without, a run starts if the condition holds now.
+        Says what the tool returned otherwise."""
         reason = await self._busy(project, flow_id, trigger)
+        items = bool(trigger.watch and trigger.watch.items)
         if not reason:
             try:
                 data = await asyncio.to_thread(trigger_watch.probe, project, flow_id, trigger)
@@ -674,12 +696,20 @@ class TriggerService:
             except Exception as err:
                 look, reason = None, f"The look failed: {err}"
             if look is not None:
-                candidate = next((c for c in look.candidates if c.fires), None)
-                if candidate is not None:
-                    info = await self.fire_watch(project, flow_id, trigger, candidate, manual=True)
-                    assert info is not None  # a test fire claims nothing
-                    return info
-                what = "no items" if trigger.watch and trigger.watch.items else "the condition does not hold"
+                firing = [c for c in look.candidates if c.fires]
+                if items:
+                    new = await asyncio.to_thread(trigger_store.unseen, project.db_path, flow_id, trigger.id,
+                                                  [c.key for c in firing])
+                    for candidate in (c for c in firing if c.key in new):
+                        info = await self.fire_watch(project, flow_id, trigger, candidate, manual=True)
+                        if info is not None:  # else a look took it meanwhile: the next one
+                            return info
+                    what = (f"no new item ({len(firing)} seen)" if firing else
+                            "no items" if not look.candidates else "no item fits the condition")
+                elif firing:
+                    return await self.fire_watch(project, flow_id, trigger, firing[0], manual=True, claim=False)
+                else:
+                    what = "the condition does not hold"
                 reason = f"Nothing to fire: {what}. The tool returned: {trigger_watch.preview(data)}"
         planned = now_utc()
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)

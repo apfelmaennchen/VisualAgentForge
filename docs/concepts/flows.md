@@ -1114,7 +1114,10 @@ new mails matching a search (`imap_read_emails`), rows of a table
   condition that already holds when you switch the trigger on starts a run
   on the first look.
 - **`items`** (optional), an expression giving a list (`data.entries`):
-  a run per **new** item; `item` is the element, `when` can test it.
+  a run per **new** item, in the order of the list (`list_files`: by
+  name, not by when a file came); `item` is the element, `when` can test
+  it. New items wait for the previous run and start as soon as it ended
+  (checked every few seconds, without calling the tool again).
 - **`once_per`** (optional): what makes two events the same, e.g.
   `item.id` (new entries) or `data.version` (a new release); default: the
   item itself, or the condition.
@@ -1123,9 +1126,11 @@ new mails matching a search (`imap_read_emails`), rows of a table
 - `inputs` take templates on the result: `{{ data.id }}`, `{{ item.title }}`
   (a single `{{ … }}` keeps its type, a number stays a number).
 - The *Triggers* section shows when it last looked and what the tool
-  returned (or its error). ⚡ *Fire now* calls the tool once and starts a
-  run for the first event, or says what the tool returned when nothing
-  would fire, which is how you find the right `when`.
+  returned (or its error). ⚡ *Fire now* calls the tool once: with
+  `items` it starts the next **new** item and counts it as seen, like a
+  look (the next click takes the one after it); without, it starts a run
+  if the condition holds now. Otherwise it says what the tool returned,
+  which is how you find the right `when`.
 - One run after the other; an event waits while the previous run goes on.
 
 ### A mail folder

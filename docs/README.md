@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Watch triggers with `items`: new items start one after the other as
+  soon as the previous run ended, not one per look (`every`, 15 minutes
+  by default); ⚡ *Fire now* takes the next new item and counts it as
+  seen, instead of always the first item of the list.
 - `list_files`, `move_file`: their folder arguments say they are relative
   to the project folder (`ablage/2026`); a refused folder (`.forge/…`,
   `agents`) says how to write one, and for `.forge/inbox` that new files
