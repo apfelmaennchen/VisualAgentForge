@@ -85,8 +85,10 @@ from visual_agent_forge.backend.services.flows.flow_run_manager import (
 )
 from visual_agent_forge.schemas.flow_runs import FlowRunRequest, FlowRunStatus
 from visual_agent_forge.schemas.flows import FlowTrigger, every_seconds
+from visual_agent_forge.backend.core import project_events
 from visual_agent_forge.backend.core.job_broadcaster import broadcaster
-from visual_agent_forge.schemas.triggers import ScheduledFire, TriggerEvent, TriggerFireInfo, TriggerInfo
+from visual_agent_forge.schemas.dashboard import ProjectEvent
+from visual_agent_forge.schemas.triggers import TriggerEvent, TriggerFireInfo, TriggerInfo
 
 RESCAN_SECONDS = 30
 # A slot fired this late counts as missed (catch_up decides); below it the
@@ -167,6 +169,7 @@ def publish(project_id: str, flow_id: str, trigger_id: str, outcome: str | None 
             execution_id: str | None = None) -> None:
     broadcaster.publish_nowait(trigger_channel(project_id, flow_id), TriggerEvent(
         flow_id=flow_id, trigger_id=trigger_id, outcome=outcome, execution_id=execution_id))
+    project_events.publish(project_id, ProjectEvent(kind="triggers_changed"))  # the dashboard's list
 
 
 class _Shown(dict):
@@ -1152,12 +1155,21 @@ class TriggerService:
             planned += timedelta(microseconds=1)
         return info
 
-    def next_fires(self, project: ProjectContext) -> list[ScheduledFire]:
-        return sorted(
-            (ScheduledFire(flow_id=flow_id, trigger_id=trigger_id, next_fire=when)
-             for (project_id, flow_id, trigger_id), when in self._next.items() if project_id == project.id),
-            key=lambda fire: fire.next_fire,
-        )
+    async def overview(self, project: ProjectContext) -> tuple[list[TriggerInfo], int]:
+        """The switched-on triggers of all flows (the dashboard), the next
+        to fire first, and how many are off."""
+        known = self._projects.get(project.id)
+        flows = known.flows if known else (await asyncio.to_thread(scan_flows, project))[1] or {}
+        infos: list[TriggerInfo] = []
+        for flow_id in sorted(flows):
+            try:
+                infos.extend(await self.list(project, flow_id))
+            except Exception as err:  # a flow file broken since the scan: its own view says why
+                logger.warning(f"Triggers of flow '{flow_id}' for the dashboard: {err}")
+        on = [info for info in infos if info.enabled]
+        far = datetime.max.replace(tzinfo=timezone.utc)
+        on.sort(key=lambda info: (info.next_fire or far, info.flow_id, info.id))
+        return on, len(infos) - len(on)
 
     async def _triggers_of(self, project: ProjectContext, flow_id: str) -> list[FlowTrigger]:
         return (await self._flow(project, flow_id)).triggers

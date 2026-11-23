@@ -99,6 +99,7 @@ class TriggerPanel:
         # outside a click has no page context to draw or notify in
         self._events: list[TriggerEvent] = []
         self._stale = False
+        self.open_first = False  # the panel opens on the first flow shown
 
     def render(self) -> None:
         self.box = ui.expansion("TRIGGERS", icon="schedule", value=False).classes(
@@ -116,6 +117,9 @@ class TriggerPanel:
         if not self.box:
             return
         self.box.set_visibility(bool(flow_id and has_triggers))
+        if flow_id and has_triggers and self.open_first:
+            self.open_first = False
+            self.box.set_value(True)
         if flow_id and has_triggers:
             # Fires happen without a click (a file, a schedule): the server says when
             self._listener = asyncio.create_task(self._listen(flow_id))

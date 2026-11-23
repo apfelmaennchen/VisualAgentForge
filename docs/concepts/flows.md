@@ -1227,9 +1227,11 @@ file in, a run starts with it.
   them as true/false. A faulty trigger does not block the flow: it still
   runs by hand and by its other triggers; the faulty one's fires fail
   with the reason.
-- **Where it shows:** the dashboard lists the next times under
-  *Scheduled*; every run a trigger started is in *Runs and chats* like
-  any other. Changes to the file apply within half a minute.
+- **Where it shows:** the dashboard's *Triggers* lists the switched-on
+  triggers of all flows (what each watches, its next time or last fire,
+  files or mails waiting, a problem in red; a click opens the flow with
+  its Triggers panel); every run a trigger started is in *Runs and chats*
+  like any other. Changes to the file apply within half a minute.
 - **Once per time, even with two VAFs:** a run is recorded under its
   planned time in the project database before it starts; a second VAF on
   the same project (or a `vaf` process) sees the record and skips it.

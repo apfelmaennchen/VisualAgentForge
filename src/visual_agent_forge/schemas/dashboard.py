@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from visual_agent_forge.schemas.triggers import ScheduledFire
+from visual_agent_forge.schemas.triggers import TriggerInfo
 
 # Flow runs and chat jobs use different words for the same states; the
 # dashboard shows one set: running, paused, awaiting_input, completed,
@@ -87,9 +87,10 @@ class DashboardResponse(BaseModel):
     waiting: list[WaitingItem] = Field(default_factory=list)
     activity: list[ActivityItem] = Field(default_factory=list, description="Newest first")
     usage: list[UsageRow] = Field(default_factory=list, description="Most turns first")
-    scheduled: list[ScheduledFire] = Field(
-        default_factory=list, description="Next fires of switched-on flow triggers, soonest first"
+    triggers: list[TriggerInfo] = Field(
+        default_factory=list, description="The switched-on triggers of all flows, the next to fire first"
     )
+    triggers_off: int = Field(default=0, description="How many triggers of the flows are switched off")
 
 
 # ---------------------------------------------------------------------------
@@ -175,10 +176,11 @@ class LogResponse(BaseModel):
 
 class ProjectEvent(BaseModel):
     """What changed in the project for an open page (GET /dashboard/events):
-    a job started in a session (its chat follows it), or what waits for a
-    person changed (a review, an approval: the badge counts again)."""
+    a job started in a session (its chat follows it), what waits for a
+    person changed (a review, an approval: the badge counts again), or a
+    trigger fired or was switched (the dashboard's list)."""
 
-    kind: Literal["job_started", "waiting_changed"]
+    kind: Literal["job_started", "waiting_changed", "triggers_changed"]
     session_id: str | None = Field(default=None, description="job_started: the session it runs in")
     job_id: str | None = None
     agent_id: str | None = None

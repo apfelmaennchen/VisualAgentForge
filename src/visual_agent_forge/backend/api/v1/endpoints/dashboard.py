@@ -71,7 +71,7 @@ async def get_dashboard(
         build_dashboard, project.db_path, approval_registry.pending(), days, limit,
         None, job_slots.queued(),
     )
-    dashboard.scheduled = trigger_service.next_fires(project)
+    dashboard.triggers, dashboard.triggers_off = await trigger_service.overview(project)
     return dashboard
 
 

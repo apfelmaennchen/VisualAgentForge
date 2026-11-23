@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Dashboard: *Triggers* lists the switched-on triggers of all flows, not
+  only the scheduled ones (a mail chat, a folder, a webhook): what each
+  watches, next time or last fire, waiting items, problems; a click opens
+  the flow's Triggers panel. It replaces *Scheduled*.
 - Flows: `smtp_send_email` with its recipients written as fixed values
   (`to_addresses: ["you@example.com"]`) may run with `approve: true` and
   no review step before it, e.g. a mail chat with Trico that always

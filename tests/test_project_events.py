@@ -78,3 +78,17 @@ def test_a_closed_loop_is_no_error():
     loop = asyncio.new_event_loop()
     loop.close()
     project_events.publish_from_thread(loop, "p1", ProjectEvent(kind="waiting_changed"))
+
+
+def test_a_trigger_event_tells_the_dashboard_too():
+    from visual_agent_forge.backend.services.flows import trigger_service
+
+    channel = project_events.channel("p1")
+
+    async def main():
+        queue = broadcaster.subscribe(channel)
+        trigger_service.publish("p1", "chat", "mail", "started", "run-1")
+        broadcaster.unsubscribe(channel, queue)
+        return drain(queue)
+
+    assert [e.kind for e in asyncio.run(main())] == ["triggers_changed"]

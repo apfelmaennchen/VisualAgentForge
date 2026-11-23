@@ -65,11 +65,3 @@ class TriggerEvent(BaseModel):
 
 class TriggerUpdateRequest(BaseModel):
     enabled: bool = Field(..., description="Switch the trigger on or off")
-
-
-class ScheduledFire(BaseModel):
-    """A switched-on trigger's next fire, for the dashboard."""
-
-    flow_id: str
-    trigger_id: str
-    next_fire: datetime

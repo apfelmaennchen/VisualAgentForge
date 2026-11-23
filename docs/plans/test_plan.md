@@ -2968,6 +2968,18 @@ challenge was missing.
 - [ ] The same with `to_addresses: ["{{ inputs.reply_to }}"]` → the check
       reports it and names the fixed-address way.
 
+## 125. Triggers in the dashboard (2026-11-23)
+
+- [ ] Switch on a schedule, a mail and a folder trigger in different flows
+      → Dashboard › *Triggers · 3 on, N off*: the schedule first with its
+      next time, the others with what they watch (`mail INBOX ·
+      SUBJECT "…"`, `folder .forge/inbox/…`) and "not fired yet".
+- [ ] A mail to the mail trigger → its row shows *started* and the time
+      without reloading; with several mails, "N waiting".
+- [ ] Click a row → Flows on that flow, the Triggers panel open.
+- [ ] A folder trigger whose folder was deleted → its row is red with the
+      problem.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

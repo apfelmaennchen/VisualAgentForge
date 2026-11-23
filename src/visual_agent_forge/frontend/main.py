@@ -263,6 +263,7 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
                     on_unsaved=lambda texts, pid=project_id: (
                         remember("flow_unsaved", pid, texts) if texts else forget("flow_unsaved", pid)),
                     prefer_active=not asked_for_run,
+                    show_triggers=bool(target.get("show_triggers")),
                 )
                 active_view["component"] = flow
                 flow.render()

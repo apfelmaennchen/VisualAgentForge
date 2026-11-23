@@ -370,25 +370,32 @@ def test_trigger_endpoints(tmp_path, started, monkeypatch):
     assert missing.status_code == 404 and no_flow.status_code == 404
 
 
-def test_next_fires_for_the_dashboard(tmp_path, started, monkeypatch):
+def test_the_dashboard_lists_the_triggers_that_are_on(tmp_path, started, monkeypatch):
+    """All flows' switched-on triggers, the next to fire first, also those
+    without a time (a mail chat); the ones off only counted."""
     monkeypatch.setattr(service_module, "now_utc", lambda: T0)
     project = make_project(tmp_path)
     write_flow(project, "report", "  - id: t\n    schedule: '30 6 * * *'\n  - id: hourly\n    every: 1h\n")
+    write_flow(project, "a_inbox", "  - id: drop\n    folder: scans\n")
     trigger_store.set_enabled(project.db_path, "report", "t", True, T0)
+    trigger_store.set_enabled(project.db_path, "a_inbox", "drop", True, T0)
 
     async def main():
         service = TriggerService()
         await service.reload(project)
         for _ in range(500):  # until its task computed the next time
-            if service.next_fires(project):
+            on, _ = await service.overview(project)
+            if any(info.next_fire for info in on):
                 break
             await asyncio.sleep(0.01)
-        fires = service.next_fires(project)
+        result = await service.overview(project)
         await service.stop()
-        return fires
+        return result
 
-    fires = asyncio.run(main())
-    assert [(f.flow_id, f.trigger_id, f.next_fire) for f in fires] == [("report", "t", T0 + timedelta(minutes=30))]
+    on, off = asyncio.run(main())
+    assert [(i.flow_id, i.id, i.next_fire) for i in on] == [
+        ("report", "t", T0 + timedelta(minutes=30)), ("a_inbox", "drop", None)]
+    assert off == 1
 
 
 def test_a_faulty_trigger_does_not_block_the_flow(tmp_path):

@@ -201,6 +201,12 @@ manager and the log.
 - **Waiting for you:** review steps of flow runs and tool calls waiting for
   approval (e.g. an email to send). *Open* leads to the run or the chat
   where you decide. The badge on the dashboard icon counts them on every page.
+- **Triggers:** the switched-on triggers of all flows, the next to fire
+  first: what each watches (a schedule, a mail folder and its search, a
+  folder), its next time or what it did last, files or mails waiting, a
+  problem in red. The header counts those off. A click opens the flow
+  with its *Triggers* panel, to switch it off or fire it. A fire shows at
+  once.
 - **Runs and chats** of the last 24 hours, 7 or 30 days, newest first, also
   those started by `vaf` from a terminal or cron: status, progress, how long
   they took, the error of failed ones. The selectors on top filter by

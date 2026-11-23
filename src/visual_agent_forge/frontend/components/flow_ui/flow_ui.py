@@ -125,6 +125,7 @@ class FlowUI:
         unsaved: dict[str, str] | None = None,
         on_unsaved: Callable[[dict[str, str]], None] | None = None,
         prefer_active: bool = False,
+        show_triggers: bool = False,
     ):
         """`flow_id` / `execution_id` open that flow and run (from the
         dashboard, or the ones open last) instead of the first flow and its
@@ -167,6 +168,8 @@ class FlowUI:
         self._start_form_kinds: dict[str, str] = {}
         self.triggers = TriggerPanel(api_client, on_run_started=self._show_triggered_run,
                                      on_triggered_run=self._follow_triggered_run)
+        # Opened from the dashboard's list of triggers: their panel open
+        self.triggers.open_first = show_triggers
 
         self._client: Client | None = None
         self._subscribed = False
