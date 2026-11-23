@@ -317,8 +317,9 @@ Tried so far (2026-11-23, Stefan):
   the value passed as an input).
 - `webhook` without a signature, POST and GET (`query` in the inputs).
 - `knowledge`: a run per indexed document, `file.*` in the inputs.
+- `after` another flow with `status: completed`.
 
-Not yet: `after` (an error flow), a signed webhook, `catch_up` after VAF
+Not yet: `after` with `status: failed` (an error flow), a signed webhook, `catch_up` after VAF
 was off, watch with other tools.
 
 - [ ] An every-15-minutes trigger on a small flow, left on for a working
