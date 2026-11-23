@@ -1301,12 +1301,13 @@ class FlowUI:
                 ):
                     with ui.card().classes("w-full p-3 gap-1 shadow-xs"):
                         self.header_box = ui.column().classes("w-full gap-1")
+                    # Who starts it, what a run gets, what it does: the order of Edit mode
+                    self.triggers.render()
                     with ui.expansion("INPUTS", icon="tune", value=True).classes(
                         "w-full border border-slate-200 rounded-lg bg-white text-xs font-bold "
                         "text-slate-700 shadow-xs"
                     ):
                         self.inputs_box = ui.column().classes("w-full gap-2 p-2 font-normal")
-                    self.triggers.render()
                     self.steps_box = ui.column().classes("w-full gap-2 items-stretch")
 
                 with ui.row().classes(

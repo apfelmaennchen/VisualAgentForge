@@ -300,6 +300,12 @@ makes sense, and the steps can be opened and read.
 The details of each trigger kind are in the [test plan](test_plan.md)
 (sections 7-8f, 12); here the everyday use.
 
+Tried so far (2026-11-23, Stefan): `schedule` (`45 7 * * *`, the first
+fire on time), `every`, `mail` (a run per mail on INBOX with `SUBJECT
+"Invoice"`; `move_to` into a folder the mailbox did not have failed and
+is fixed since, to try again). Not yet: `folder`, `watch`, `webhook`,
+`after`, `knowledge`, `catch_up` after VAF was off.
+
 - [ ] An every-15-minutes trigger on a small flow, left on for a working
       day → every run in the history, none twice, none missing while VAF
       ran.

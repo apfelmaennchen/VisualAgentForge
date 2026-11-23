@@ -1168,7 +1168,7 @@ file in, a run starts with it.
   takes the oldest new file.
 
 - **Off until you switch it on.** The *Triggers* section of the run view
-  (under *Inputs*, only for flows that have triggers) lists each trigger
+  (above *Inputs*, only for flows that have triggers) lists each trigger
   with a switch, its next time and what it did last; the switch is not in
   the file, so a flow copied or pulled from git never starts by surprise.
   ⚡ *Fire now* starts a test run with the trigger's inputs and session,

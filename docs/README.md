@@ -37,6 +37,8 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Flows › Run: the Triggers panel comes before *Inputs*, as in Edit mode
+  (who starts the flow, what a run gets, what it does).
 - A flow run's session in the Workbench shows its script, tool and
   decision steps (inputs and result, collapsed), not only the agent
   steps; decision steps are now kept in the session too.
