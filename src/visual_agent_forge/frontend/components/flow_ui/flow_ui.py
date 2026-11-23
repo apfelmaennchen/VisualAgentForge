@@ -499,6 +499,22 @@ class FlowUI:
         self.execution_id = None  # force re-selection
         await self._refresh_runs()
         await self._select_run(execution_id)
+        await self._note_triggers()
+
+    async def _note_triggers(self) -> None:
+        """A flow with triggers, started by hand: say that this was one run and
+        the triggers act on their own (a tester thought Start switches them on)."""
+        info = self.flows.get(self.flow_id or "")
+        if not (info and info.config.triggers):
+            return
+        infos, err = await self.api_client.flows.triggers(self.flow_id)
+        if err or not infos:
+            return
+        on = [i for i in infos if i.enabled]
+        state = (f"{len(on)} of {len(infos)} on" if on else f"{len(infos)}, all off")
+        ui.notify(f"This was one run. The flow's triggers ({state}) start it on their own while VAF runs, "
+                  "without Start; switch them on or off in the Triggers panel above.",
+                  type="info", timeout=9000, close_button=True)
 
     async def _confirm_run_despite(self, problems: list[Any]) -> bool:
         """Shows the problems that blocked the start; nothing ran yet."""

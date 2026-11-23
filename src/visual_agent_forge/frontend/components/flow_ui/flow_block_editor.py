@@ -159,9 +159,12 @@ class BlockEditor(FlowEditor):
         self._code_editors = {}
         self._fields = {}
         with self.cards_box:
-            with ui.expansion("Flow: name, description, result, triggers", icon="tune").classes(
+            # Open stays open: a field left (a trigger's schedule) redraws the cards
+            with ui.expansion("Flow: name, description, result, triggers", icon="tune",
+                              value=self._open.get("flow:header", False)).classes(
                 "w-full bg-white border border-slate-200 rounded-lg text-xs mb-2"
-            ).props("dense"):
+            ).props("dense") as header:
+                header.on_value_change(lambda e: self._open.__setitem__("flow:header", e.value))
                 self._render_header()
             with ui.row().classes("items-center gap-3 px-1 pb-1 text-[11px] text-slate-500"):
                 for label, classes in (("input of the flow", "bg-emerald-100 text-emerald-800"),

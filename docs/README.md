@@ -36,6 +36,12 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-23
+- Flows: a manual start of a flow with triggers says it was one run and
+  that the triggers act on their own (switched in the Triggers panel).
+- Fix: in the Blocks editor the section "Flow: name, description, result,
+  triggers" closed when a field (a trigger's id) was left.
+
 ### 2026-11-22
 - Fix: the inspector's preview showed a PDF page shrunk and cut at top and
   bottom; now the whole page, scrolled when taller than the panel.

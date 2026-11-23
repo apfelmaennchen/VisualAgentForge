@@ -1168,6 +1168,8 @@ file in, a run starts with it.
   the file, so a flow copied or pulled from git never starts by surprise.
   ⚡ *Fire now* starts a test run with the trigger's inputs and session,
   on or off. From a terminal: [`vaf triggers`](../reference/cli.md).
+  *Start* (▶) is one run and does not switch triggers on: a flow with
+  triggers says so after a manual start ("1 of 1 on", "all off").
 - **Schedule** is a standard cron expression (minute hour day month
   weekday; weekday 0 or 7 is Sunday, 1 Monday, names like `mon-fri` work
   too). **every** counts from the moment the trigger was switched on.

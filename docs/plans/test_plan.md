@@ -2882,6 +2882,15 @@ challenge was missing.
       (the title), the rest is reached by scrolling the panel; nothing is
       cut in the middle.
 
+## 117. Triggers: the start note, the editor stays open (2026-11-23)
+
+- [ ] A flow with a schedule trigger, ▶ in Run mode → a note: one run, the
+      triggers (n of m on) start it on their own; the Triggers panel
+      switches them.
+- [ ] Edit › Blocks, open "Flow: name, description, result, triggers",
+      change a trigger's id, cron or missed runs and leave the field → the
+      section and the trigger's card stay open.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
