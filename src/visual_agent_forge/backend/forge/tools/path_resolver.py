@@ -294,9 +294,13 @@ def project_folder(project: ProjectContext, folder: str, create: bool = False) -
     target = Path(raw) if Path(raw).is_absolute() else root / raw
     relative = filing_relative(project, target)
     if relative is None:
+        inbox = raw.replace("\\", "/").startswith(".forge/inbox")
         raise PermissionError(
-            f"Folder '{folder}' is not open for filing: only the project's own folders, not "
-            f"{', '.join(sorted(_definition_folders()))} or hidden ones (.forge, .git).")
+            f"Folder '{folder}' is not one of the project's own folders. Write a folder relative to the "
+            "project folder, e.g. 'ablage' or 'ablage/2026' ('.' is the project folder itself); VAF's own "
+            f"folders ({', '.join(sorted(_definition_folders()))}) and hidden ones (.forge, .git) are left out."
+            + (" New files in .forge/inbox are a folder trigger's job (folder: <name in the inbox>)."
+               if inbox else ""))
     resolved = target.resolve()
     if create and resolved != root:
         resolved.mkdir(parents=True, exist_ok=True)

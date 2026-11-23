@@ -112,3 +112,11 @@ def test_a_missing_folder_names_the_folders_there(project):
     missing = run_tool(list_files, project.project, json_output=True, folder="knowledge/berufung")
     assert "Folder 'knowledge/berufung' not found in the project. Folders in 'knowledge': " in missing
     assert "quellen" in str(missing)
+
+
+def test_a_refused_folder_says_how_folders_are_written(project):
+    """'.forge/inbox/docs' for list_files: the old message ('not open for
+    filing') did not say what to write instead."""
+    error = str(run_tool(list_files, project.project, folder=".forge/inbox/docs"))
+    assert "relative to the project folder, e.g. 'ablage'" in error and "folder trigger" in error
+    assert "folder trigger" not in str(run_tool(list_files, project.project, folder="agents"))

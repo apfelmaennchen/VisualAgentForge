@@ -67,7 +67,8 @@ def move_file(
     _project: ProjectContext,
     _session_id: str,
     source: Annotated[str, Field(description="The file: a name in the work folder, or a path in the project, e.g. 'inbox/scan.pdf'")],
-    target_folder: Annotated[str, Field(description="Folder in the project, e.g. 'ablage/rechnungen'")],
+    target_folder: Annotated[str, Field(description="Folder relative to the project folder, e.g. 'ablage/rechnungen' "
+                                                    "(created if missing)")],
     new_name: Annotated[
         str | None, Field(description="Optional new file name; without an extension the old one is kept")
     ] = None,
@@ -130,7 +131,8 @@ def move_file(
 )
 def list_files(
     _project: ProjectContext,
-    folder: Annotated[str, Field(description="Folder in the project, e.g. 'ablage'; '.' for the top")] = ".",
+    folder: Annotated[str, Field(description="Folder relative to the project folder, e.g. 'ablage' or "
+                                             "'ablage/2026'; '.' for the project folder itself")] = ".",
     pattern: Annotated[str, Field(description="Only files matching this, e.g. '*.pdf'")] = "*",
     recursive: Annotated[bool, Field(description="Also the files of sub-folders")] = False,
     _json_output: bool = False,

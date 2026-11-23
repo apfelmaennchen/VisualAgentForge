@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- `list_files`, `move_file`: their folder arguments say they are relative
+  to the project folder (`ablage/2026`); a refused folder (`.forge/…`,
+  `agents`) says how to write one, and for `.forge/inbox` that new files
+  there are a folder trigger's job.
 - Tools: `list_files` says plainly what it lists; a tool's short text
   (selectors, the builder's list, `vaf tools`) ends at a sentence instead
   of breaking off in the middle; the watch form shows the whole

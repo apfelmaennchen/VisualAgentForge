@@ -359,7 +359,7 @@ Moves (or copies) a file into a folder of the project, e.g. 'ablage/rechnungen/2
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `source` | text | yes |  | The file: a name in the work folder, or a path in the project, e.g. 'inbox/scan.pdf' |
-| `target_folder` | text | yes |  | Folder in the project, e.g. 'ablage/rechnungen' |
+| `target_folder` | text | yes |  | Folder relative to the project folder, e.g. 'ablage/rechnungen' (created if missing) |
 | `new_name` | text |  |  | Optional new file name; without an extension the old one is kept |
 | `keep_source` | true/false |  | `False` | Copy instead of move: the source stays |
 | `on_conflict` | text |  | `rename` | When the name is taken: 'rename' (default, adds a number), 'skip' or 'error' |
@@ -372,7 +372,7 @@ Lists the folders and files in a folder of the project. folder '.' is the projec
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `folder` | text |  | `.` | Folder in the project, e.g. 'ablage'; '.' for the top |
+| `folder` | text |  | `.` | Folder relative to the project folder, e.g. 'ablage' or 'ablage/2026'; '.' for the project folder itself |
 | `pattern` | text |  | `*` | Only files matching this, e.g. '*.pdf' |
 | `recursive` | true/false |  | `False` | Also the files of sub-folders |
 
