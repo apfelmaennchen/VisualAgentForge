@@ -27,7 +27,7 @@ from visual_agent_forge.schemas.flows import (
     FlowInfo,
     FlowProblem,
 )
-from visual_agent_forge.schemas.triggers import TriggerFireInfo, TriggerInfo, TriggerUpdateRequest
+from visual_agent_forge.schemas.triggers import TriggerEvent, TriggerFireInfo, TriggerInfo, TriggerUpdateRequest
 from visual_agent_forge.frontend.api_clients.backend_api_client.errors import error_detail, error_text
 
 T = TypeVar("T")
@@ -93,6 +93,24 @@ class FlowsClient:
         return await self._call("POST", f"/{flow_id}/triggers/{trigger_id}/fire", TriggerFireInfo.model_validate)
 
     # --- runs ---
+
+    async def trigger_events(self, flow_id: str) -> AsyncGenerator[TriggerEvent, None]:
+        """What the flow's triggers do, as it happens; ends when the
+        connection does (the server stopped): the caller connects again."""
+        url = f"{self._base}/{flow_id}/triggers/stream"
+        try:
+            async with self._client.stream("GET", url, timeout=None) as response:
+                if response.status_code != 200:
+                    await response.aread()
+                    return
+                async for line in response.aiter_lines():
+                    if line.startswith("data:"):
+                        try:
+                            yield TriggerEvent.model_validate_json(line[5:].strip())
+                        except ValidationError:
+                            return
+        except httpx.HTTPError:
+            return
 
     async def check(
         self, text: str, flow_id: str | None = None, inputs: dict[str, Any] | None = None,

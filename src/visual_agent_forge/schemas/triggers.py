@@ -51,6 +51,18 @@ class TriggerInfo(BaseModel):
     recent: list[TriggerFireInfo] = Field(default_factory=list, description="Latest fires, newest first")
 
 
+class TriggerEvent(BaseModel):
+    """Something a trigger of the flow did (GET /flows/{id}/triggers/stream):
+    a fire with its outcome, or a change of what the panel shows (switched,
+    files waiting, a watch's look) with outcome None. The run view reads the
+    triggers again and follows a run that was started."""
+
+    flow_id: str
+    trigger_id: str
+    outcome: FireOutcome | None = None
+    execution_id: str | None = Field(default=None, description="The run it started")
+
+
 class TriggerUpdateRequest(BaseModel):
     enabled: bool = Field(..., description="Switch the trigger on or off")
 

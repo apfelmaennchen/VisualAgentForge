@@ -85,7 +85,8 @@ from visual_agent_forge.backend.services.flows.flow_run_manager import (
 )
 from visual_agent_forge.schemas.flow_runs import FlowRunRequest, FlowRunStatus
 from visual_agent_forge.schemas.flows import FlowTrigger, every_seconds
-from visual_agent_forge.schemas.triggers import ScheduledFire, TriggerFireInfo, TriggerInfo
+from visual_agent_forge.backend.core.job_broadcaster import broadcaster
+from visual_agent_forge.schemas.triggers import ScheduledFire, TriggerEvent, TriggerFireInfo, TriggerInfo
 
 RESCAN_SECONDS = 30
 # A slot fired this late counts as missed (catch_up decides); below it the
@@ -157,6 +158,28 @@ def scan_signature(project: ProjectContext) -> tuple:
     return tuple(entries)
 
 
+def trigger_channel(project_id: str, flow_id: str) -> str:
+    """The broadcaster channel of a flow's trigger events."""
+    return f"triggers:{project_id}:{flow_id}"
+
+
+def publish(project_id: str, flow_id: str, trigger_id: str, outcome: str | None = None,
+            execution_id: str | None = None) -> None:
+    broadcaster.publish_nowait(trigger_channel(project_id, flow_id), TriggerEvent(
+        flow_id=flow_id, trigger_id=trigger_id, outcome=outcome, execution_id=execution_id))
+
+
+class _Shown(dict):
+    """Per-trigger state the panel shows (files waiting, a watch's last
+    look, the next time): a change is an event, so the panel need not ask."""
+
+    def __setitem__(self, key: Key, value: Any) -> None:
+        changed = self.get(key) != value
+        super().__setitem__(key, value)
+        if changed:
+            publish(*key)
+
+
 async def sleep_until(target: datetime) -> None:
     while (remaining := (target - now_utc()).total_seconds()) > 0:
         await asyncio.sleep(min(remaining, MAX_SLEEP_SECONDS))
@@ -169,9 +192,9 @@ class TriggerService:
     def __init__(self) -> None:
         self._projects: dict[str, _ProjectTriggers] = {}
         self._tasks: dict[Key, asyncio.Task] = {}
-        self._next: dict[Key, datetime] = {}
-        self._waiting: dict[Key, int] = {}  # folder, mail, watch: events waiting for their turn
-        self._looks: dict[Key, tuple[datetime, str | None, str | None]] = {}  # watch: when, value, error
+        self._next: dict[Key, datetime] = _Shown()
+        self._waiting: dict[Key, int] = _Shown()  # folder, mail, watch: events waiting for their turn
+        self._looks: dict[Key, tuple[datetime, str | None, str | None]] = _Shown()  # watch: when, value, error
         # Webhooks switched on: token hash -> (project, flow id, trigger)
         self._hooks: dict[str, tuple[ProjectContext, str, FlowTrigger]] = {}
         self._rate = trigger_webhook.RateLimit()
@@ -362,7 +385,7 @@ class TriggerService:
         if outcome != "started" and placed is not None:
             await asyncio.to_thread(trigger_folder.undo, file, placed, trigger.move)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+            await self._finish(project, flow_id, trigger.id, fire_id, outcome, reason, execution_id)
         if outcome == "started":
             logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' for {file.name} "
                         f"(run {execution_id}, {project.slug}).")
@@ -370,6 +393,13 @@ class TriggerService:
             logger.warning(f"Trigger '{trigger.id}' of flow '{flow_id}' for {file.name}: {outcome}: {reason}")
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=manual, outcome=outcome,
                                reason=reason, execution_id=execution_id, subject=file.name)
+
+    @staticmethod
+    async def _finish(project: ProjectContext, flow_id: str, trigger_id: str, fire_id: int, outcome: str,
+                      reason: str | None, execution_id: str | None = None) -> None:
+        """The fire's outcome in the log, and as an event for the run view."""
+        await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+        publish(project.id, flow_id, trigger_id, outcome, execution_id)
 
     async def _baseline(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> str:
         """Switched on: the folder exists, and the files already in it are
@@ -416,7 +446,7 @@ class TriggerService:
         planned = now_utc()
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+            await self._finish(project, flow_id, trigger.id, fire_id, "skipped", reason)
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
 
     # --- mail ---------------------------------------------------------------------
@@ -503,7 +533,7 @@ class TriggerService:
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
                                           planned, manual, subject)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+            await self._finish(project, flow_id, trigger.id, fire_id, outcome, reason, execution_id)
         if outcome == "started" and not reason:
             logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' for mail '{subject}' "
                         f"(run {execution_id}, {project.slug}).")
@@ -531,7 +561,7 @@ class TriggerService:
         planned = now_utc()
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+            await self._finish(project, flow_id, trigger.id, fire_id, "skipped", reason)
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
 
     # --- watch --------------------------------------------------------------------
@@ -621,7 +651,7 @@ class TriggerService:
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
                                           planned, manual, candidate.label)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+            await self._finish(project, flow_id, trigger.id, fire_id, outcome, reason, execution_id)
         if outcome == "started":
             logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' for {candidate.label!r} "
                         f"(run {execution_id}, {project.slug}).")
@@ -651,7 +681,7 @@ class TriggerService:
         planned = now_utc()
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+            await self._finish(project, flow_id, trigger.id, fire_id, "skipped", reason)
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
 
     # --- after another flow -------------------------------------------------------
@@ -734,7 +764,7 @@ class TriggerService:
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
                                           planned, manual, subject)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+            await self._finish(project, flow_id, trigger.id, fire_id, outcome, reason, execution_id)
         if outcome == "started":
             logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' after {subject} "
                         f"(run {execution_id}, {project.slug}).")
@@ -758,7 +788,7 @@ class TriggerService:
         planned = now_utc()
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+            await self._finish(project, flow_id, trigger.id, fire_id, "skipped", reason)
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
 
     # --- knowledge ----------------------------------------------------------------
@@ -825,7 +855,7 @@ class TriggerService:
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
                                           planned, manual, document.path)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+            await self._finish(project, flow_id, trigger.id, fire_id, outcome, reason, execution_id)
         if outcome == "started":
             logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' for {document.path} "
                         f"(run {execution_id}, {project.slug}).")
@@ -848,7 +878,7 @@ class TriggerService:
         planned = now_utc()
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned, True)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+            await self._finish(project, flow_id, trigger.id, fire_id, "skipped", reason)
         return TriggerFireInfo(planned_at=planned, fired_at=now_utc(), manual=True, outcome="skipped", reason=reason)
 
     # --- webhook ------------------------------------------------------------------
@@ -904,7 +934,7 @@ class TriggerService:
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id,
                                           planned, manual, subject)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+            await self._finish(project, flow_id, trigger.id, fire_id, outcome, reason, execution_id)
         if outcome == "started":
             logger.info(f"Webhook '{trigger.id}' started flow '{flow_id}' (run {execution_id}, {project.slug}).")
         else:
@@ -920,6 +950,7 @@ class TriggerService:
         await self._new_token(project, flow_id, trigger_id)
         logger.info(f"Webhook '{trigger_id}' of flow '{flow_id}' got a new URL ({project.slug}).")
         await self.reload(project)
+        publish(project.id, flow_id, trigger_id)  # another window shows the switch too
         return next(info for info in await self.list(project, flow_id) if info.id == trigger_id)
 
     # --- firing -------------------------------------------------------------------
@@ -952,7 +983,7 @@ class TriggerService:
         else:
             outcome, reason, execution_id = await self._start(project, flow_id, trigger.session,
                                                               dict(trigger.inputs))
-        await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, outcome, reason, execution_id)
+        await self._finish(project, flow_id, trigger.id, fire_id, outcome, reason, execution_id)
         how = "by hand" if manual else f"for {planned.astimezone(trigger_schedule.local_zone()):%Y-%m-%d %H:%M}"
         if outcome == "started":
             logger.info(f"Trigger '{trigger.id}' started flow '{flow_id}' {how} (run {execution_id}, {project.slug}).")
@@ -965,7 +996,7 @@ class TriggerService:
                           planned: datetime, reason: str) -> None:
         fire_id = await asyncio.to_thread(trigger_store.claim, project.db_path, flow_id, trigger.id, planned)
         if fire_id is not None:
-            await asyncio.to_thread(trigger_store.finish, project.db_path, fire_id, "skipped", reason)
+            await self._finish(project, flow_id, trigger.id, fire_id, "skipped", reason)
             logger.info(f"Trigger '{trigger.id}' of flow '{flow_id}': {reason}")
 
     async def _busy(self, project: ProjectContext, flow_id: str, trigger: FlowTrigger) -> str | None:

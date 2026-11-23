@@ -55,6 +55,8 @@ _BARE_REF = re.compile(r"\{\{\s*(\w+)\s*[|}]")
 _RESERVED_NAMES = {"steps", "inputs", "initial_inputs", "loop"}
 
 NEW_SESSION = "__new__"
+# A run someone is working on: a run a trigger starts does not replace it in the view
+BUSY_STATUSES = (FlowRunStatus.RUNNING, FlowRunStatus.PAUSED, FlowRunStatus.AWAITING_INPUT)
 
 RUN_STATUS_COLOR = {
     "running": "primary",
@@ -163,7 +165,8 @@ class FlowUI:
         # was typed
         self._start_form_flow: str | None = None
         self._start_form_kinds: dict[str, str] = {}
-        self.triggers = TriggerPanel(api_client, on_run_started=self._show_triggered_run)
+        self.triggers = TriggerPanel(api_client, on_run_started=self._show_triggered_run,
+                                     on_triggered_run=self._follow_triggered_run)
 
         self._client: Client | None = None
         self._subscribed = False
@@ -287,6 +290,7 @@ class FlowUI:
             await self._refresh_sessions(select=session)
 
     def dispose(self) -> None:
+        self.triggers.stop()
         if self._subscribed:
             self.store.unsubscribe(self._on_store_update)
             bus.off(DEFINITIONS_CHANGED, self._on_definitions_changed)
@@ -391,6 +395,17 @@ class FlowUI:
         """A run a trigger started (a test fire, a click on its last fire)."""
         await self._refresh_runs()
         await self._select_run(execution_id)
+
+    async def _follow_triggered_run(self, execution_id: str) -> None:
+        """A run a trigger started on its own (a file, a mail, a schedule):
+        shown, so its result appears without a refresh; unless the run shown
+        still runs or waits for its review, which is not taken away."""
+        view = self._view()
+        if view and view.run.execution_id != execution_id and view.run.status in BUSY_STATUSES:
+            await self._refresh_runs()
+            ui.notify("A trigger started a new run; it is listed under Run.", color="info")
+            return
+        await self._show_triggered_run(execution_id)
 
     async def _run_exists(self, execution_id: str) -> bool:
         run, err = await self.api_client.flows.get_run(execution_id)

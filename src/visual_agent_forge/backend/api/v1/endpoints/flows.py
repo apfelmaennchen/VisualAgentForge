@@ -54,6 +54,7 @@ from visual_agent_forge.schemas.flow_runs import (
 from visual_agent_forge.backend.services.flows.trigger_service import (
     TriggerNotFound,
     TriggerSetupError,
+    trigger_channel,
     trigger_service,
 )
 from visual_agent_forge.schemas.triggers import TriggerFireInfo, TriggerInfo, TriggerUpdateRequest
@@ -332,6 +333,35 @@ async def list_triggers(flow_id: str, project: CurrentProject) -> list[TriggerIn
         return await trigger_service.list(project, flow_id)
     except Exception as exc:
         raise _trigger_error(exc) from exc
+
+
+@router.get("/{flow_id}/triggers/stream")
+async def stream_triggers(flow_id: str, project: CurrentProject) -> StreamingResponse:
+    """SSE stream of what the flow's triggers do (TriggerEvent), while the
+    client listens: the run view follows a run a trigger started, without
+    asking every few seconds."""
+    channel = trigger_channel(project.id, flow_id)
+    queue = broadcaster.subscribe(channel)
+
+    async def event_generator() -> AsyncGenerator[str, None]:
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=15.0)
+                except TimeoutError:
+                    yield ": keep-alive\n\n"
+                    continue
+                yield _sse(event)
+        except asyncio.CancelledError:
+            pass
+        finally:
+            broadcaster.unsubscribe(channel, queue)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.put("/{flow_id}/triggers/{trigger_id}", response_model=TriggerInfo,

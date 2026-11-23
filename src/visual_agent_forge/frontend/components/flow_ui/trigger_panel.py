@@ -8,15 +8,17 @@ last. The triggers themselves are written in the flow file.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
 
 from nicegui import ui
 
-from visual_agent_forge.schemas.triggers import TriggerFireInfo, TriggerInfo
+from visual_agent_forge.schemas.triggers import TriggerEvent, TriggerFireInfo, TriggerInfo
 
-REFRESH_SECONDS = 5
+RECONNECT_SECONDS = 3  # the event stream ended (the server restarted): listen again
 OUTCOME_COLOR = {"started": "positive", "skipped": "grey-6", "failed": "negative", "claimed": "grey-5"}
 
 
@@ -83,13 +85,20 @@ def fire_text(fire: TriggerFireInfo, outcome: bool = True) -> str:
 
 
 class TriggerPanel:
-    def __init__(self, api_client: Any, on_run_started: Callable[[str], Awaitable[None]]) -> None:
+    def __init__(self, api_client: Any, on_run_started: Callable[[str], Awaitable[None]],
+                 on_triggered_run: Callable[[str], Awaitable[None]] | None = None) -> None:
         self.api_client = api_client
-        self.on_run_started = on_run_started
+        self.on_run_started = on_run_started  # a run to show: a test fire, a click on a fire
+        self.on_triggered_run = on_triggered_run  # a run a trigger started on its own
         self.flow_id: str | None = None
         self.box: ui.expansion | None = None
         self.body: ui.column | None = None
         self._shown = ""  # what is drawn, so a refresh without changes draws nothing
+        self._listener: asyncio.Task | None = None
+        # Events the listener received, applied by the page's timer: a task
+        # outside a click has no page context to draw or notify in
+        self._events: list[TriggerEvent] = []
+        self._stale = False
 
     def render(self) -> None:
         self.box = ui.expansion("TRIGGERS", icon="schedule", value=False).classes(
@@ -98,21 +107,44 @@ class TriggerPanel:
         with self.box:
             self.body = ui.column().classes("w-full gap-2 p-2 font-normal")
         self.box.set_visibility(False)
-        # Fires happen without a click (a file, a schedule): look again now and then
-        ui.timer(REFRESH_SECONDS, self._poll)
-
-    async def _poll(self) -> None:
-        if self.box and self.box.visible and self.box.value:
-            await self.refresh()
+        ui.timer(0.3, self._apply)
 
     async def load(self, flow_id: str | None, has_triggers: bool) -> None:
         self.flow_id = flow_id
         self._shown = ""
+        self.stop()
         if not self.box:
             return
         self.box.set_visibility(bool(flow_id and has_triggers))
         if flow_id and has_triggers:
+            # Fires happen without a click (a file, a schedule): the server says when
+            self._listener = asyncio.create_task(self._listen(flow_id))
             await self.refresh()
+
+    def stop(self) -> None:
+        if self._listener:
+            self._listener.cancel()
+            self._listener = None
+        self._events.clear()
+
+    async def _listen(self, flow_id: str) -> None:
+        with contextlib.suppress(asyncio.CancelledError):
+            while self.flow_id == flow_id:
+                async for event in self.api_client.flows.trigger_events(flow_id):
+                    self._events.append(event)
+                # Ended: the server restarted; what happened meanwhile is read again
+                await asyncio.sleep(RECONNECT_SECONDS)
+                self._stale = True
+
+    async def _apply(self) -> None:
+        if not (self._events or self._stale):
+            return
+        events, self._events, self._stale = self._events, [], False
+        await self.refresh()
+        if self.on_triggered_run:
+            for event in events:
+                if event.outcome == "started" and event.execution_id:
+                    await self.on_triggered_run(event.execution_id)
 
     async def refresh(self) -> None:
         if not self.flow_id or not self.body:

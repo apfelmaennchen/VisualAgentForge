@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-23
+- Flows › Run: a run a trigger starts (a file, a mail, a schedule) is
+  shown at once, with its result, no refresh needed; a run still running
+  or waiting for its review stays shown, with a note. The Triggers panel
+  is told by the server (an event stream) instead of asking every 5 s.
 - Folder triggers: the folder is written relative to the project's inbox,
   `folder: scans` watches `.forge/inbox/scans`; other folders of the
   project can no longer be watched (`folder: inbox` used to mean

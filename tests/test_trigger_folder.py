@@ -319,3 +319,32 @@ def test_switching_on_logs_the_folder_and_a_fire_says_why_nothing_is_new(tmp_pat
     assert fired.outcome == "skipped"
     assert str(folder) in fired.reason and "1 file(s) there count as seen" in fired.reason
     assert "1 file(s) do not match *.pdf" in fired.reason
+
+
+def test_a_fire_and_a_waiting_file_are_events(tmp_path, started, monkeypatch):
+    """The run view listens instead of asking: a started run and a change of
+    what the panel shows come as events on the flow's channel."""
+    from visual_agent_forge.backend.core.job_broadcaster import broadcaster
+
+    monkeypatch.setattr(trigger_folder, "SETTLE_SECONDS", 0)
+    project = make_project(tmp_path)
+    write_flow(project, "  - folder: inbox\n")
+    channel = service_module.trigger_channel(project.id, "scans")
+
+    async def main():
+        queue = broadcaster.subscribe(channel)
+        service = TriggerService()
+        await service.set_enabled(project, "scans", "folder", True)
+        write(watched(tmp_path), "a.pdf")
+        fired = await service.fire_now(project, "scans", "folder")
+        service._waiting[(project.id, "scans", "folder")] = 2
+        service._waiting[(project.id, "scans", "folder")] = 2  # unchanged: no event
+        await service.stop()
+        broadcaster.unsubscribe(channel, queue)
+        return fired, [queue.get_nowait() for _ in range(queue.qsize())]
+
+    fired, events = asyncio.run(main())
+    assert all(e.flow_id == "scans" and e.trigger_id == "folder" for e in events)
+    assert [e.outcome for e in events].count(None) == 2  # switched on, files waiting
+    started_events = [e for e in events if e.outcome == "started"]
+    assert len(started_events) == 1 and started_events[0].execution_id == fired.execution_id

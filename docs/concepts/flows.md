@@ -997,6 +997,8 @@ consistency check's messages for that trigger.
 - Switching triggers on and off, *Fire now* and the last fires stay in
   *Run* mode (Triggers panel), which shows a saved trigger right away.
 
+### A knowledge folder
+
 **A knowledge folder** (`knowledge: contracts`, `"."` for the whole
 knowledge base, optionally `pattern: "*.pdf"`) starts a run per document
 once it has been **indexed**, so the flow can already search and read it
@@ -1012,6 +1014,8 @@ register.
   left alone. Indexing by `vaf knowledge reindex` counts too.
 - One run after the other; ⚡ *Fire now* takes the most recently indexed
   document of the folder.
+
+### After another flow
 
 **After another flow** chains flows and gives a project an error flow.
 
@@ -1035,6 +1039,8 @@ register.
   not started again inside its own chain (A after B after A), a chain
   stops after 5 flows, and `after: "*"` never means the flow itself. A
   stopped chain is logged as skipped with the reason.
+
+### A webhook
 
 **A webhook** is a URL that starts the flow: a shop that reports an order,
 GitHub that reports a push, Home Assistant, a script, a bookmarklet.
@@ -1077,6 +1083,8 @@ GitHub that reports a push, Home Assistant, a script, a bookmarklet.
   address so the shown URL is the public one. Never forward the whole
   server: the UI has no login.
 
+### A watch
+
 **A watch** covers every "when X happens in Y" that can be read: a stock
 level (`generic_api_request`), a web page that changed (`scrape_website`),
 new mails matching a search (`imap_read_emails`), rows of a table
@@ -1106,6 +1114,8 @@ new mails matching a search (`imap_read_emails`), rows of a table
   would fire, which is how you find the right `when`.
 - One run after the other; an event waits while the previous run goes on.
 
+### A mail folder
+
 **A mail folder** turns a gesture into a command: move a mail into
 *VAF/Invoices* in your mail program, and a run starts with it.
 
@@ -1131,6 +1141,8 @@ new mails matching a search (`imap_read_emails`), rows of a table
   cannot start leaves the mail where it is.
 - One run after the other, as for folders; ⚡ *Fire now* runs the newest
   matching mail as a test, without marking or moving it.
+
+### A folder
 
 **A folder** is the scanner inbox or the Automator folder action: drop a
 file in, a run starts with it.
@@ -1171,12 +1183,15 @@ file in, a run starts with it.
   says why: files seen (there before the switch, or done: drop a new
   one) and files `pattern` leaves out.
 
+### Switching on, schedules, safety
+
 - **Off until you switch it on.** The *Triggers* section of the run view
   (above *Inputs*, only for flows that have triggers) lists each trigger
   with a switch, its next time and what it did last; the switch is not in
   the file, so a flow copied or pulled from git never starts by surprise.
   ⚡ *Fire now* starts a test run with the trigger's inputs and session,
-  on or off. From a terminal: [`vaf triggers`](../reference/cli.md).
+  on or off. A run a trigger starts is shown at once, with its result;
+  a run you are on (running, in review) stays, and a note says so. From a terminal: [`vaf triggers`](../reference/cli.md).
   *Start* (▶) is one run and does not switch triggers on: a flow with
   triggers says so after a manual start ("1 of 1 on", "all off").
 - **Schedule** is a standard cron expression (minute hour day month

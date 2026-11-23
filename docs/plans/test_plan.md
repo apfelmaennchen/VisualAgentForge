@@ -2923,6 +2923,19 @@ challenge was missing.
 - [ ] A flow written with `folder: .forge/inbox/scans` → the check says
       the folder is written relative to the inbox ("e.g. 'scans'").
 
+## 121. The run view follows a trigger (2026-11-23)
+
+- [ ] Flows › Run on a flow with a folder trigger, switched on; drop a
+      file → without a click the run appears, selected, and its result
+      opens beside it; the Triggers panel shows the fire.
+- [ ] While a run waits for its review, drop a file → the view stays on
+      the review, a note "A trigger started a new run" appears, the new
+      run is in the Run list.
+- [ ] Restart VAF with the page open → after reconnecting, a new file is
+      still followed (the stream connects again).
+- [ ] Two browser windows on the same flow: switching the trigger in one
+      shows it in the other.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
