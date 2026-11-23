@@ -325,9 +325,11 @@ Tried so far (2026-11-23, Stefan):
 - `catch_up: last`: VAF closed over 21:54, started at 22:06 → a run
   "for 21:54", the next time moved to the next day.
 
-Not yet: `catch_up: none` (VAF must be off for more than 2 minutes past
-the time: a restart at 22:19 for 22:18 still ran, as meant), watch with
-other tools.
+- `catch_up: none`: VAF off over 22:24, started at 22:29 → skipped
+  "Missed while VAF was not running"; a restart within 2 minutes of the
+  time still runs it (22:19 for 22:18), as meant.
+
+Not yet: watch with other tools.
 
 - [ ] An every-15-minutes trigger on a small flow, left on for a working
       day → every run in the history, none twice, none missing while VAF
