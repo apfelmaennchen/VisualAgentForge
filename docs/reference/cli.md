@@ -75,7 +75,7 @@ $ echo $?
 | `vaf flow run <flow>` | Starts a run and waits for its end; prints progress and a report |
 | `vaf flow runs [<flow>]` | Recent runs: time, status, flow, session, run id, error |
 | `vaf flow record <run id>` | Writes the [run record](../concepts/flows.md#the-run-record) (what happened, as Markdown) into the run's work folder and prints where; `--print` prints the record instead |
-| `vaf triggers list [<flow>]` | The flows' [triggers](../concepts/flows.md#triggers-flows-that-start-themselves): on/off, schedule, next time, last fire |
+| `vaf triggers list [<flow>]` | The flows' [triggers](../concepts/triggers.md): on/off, schedule, next time, last fire |
 | `vaf triggers on\|off <flow> [<trigger>]` | Switches a trigger on or off (default: the flow's only trigger); a running VAF picks it up within half a minute |
 | `vaf triggers fire <flow> [<trigger>]` | A test fire in this process: the trigger's inputs and session, now (a folder trigger: its oldest new file; a mail trigger: the newest matching mail, left where it is; a watch trigger: one look, the first event, or what the tool returned; a webhook: its `example` as body; after another flow: its newest matching run; knowledge: the most recently indexed document); waits for the run like `flow run` (same exit codes; 4 when its previous run is still going or no new file is there) |
 | `vaf knowledge reindex` | Indexes new and changed files of the project's `knowledge/` folder (or one sub-folder), removes deleted ones; see [knowledge](../concepts/knowledge.md) |
@@ -326,7 +326,7 @@ left behind by a crashed run is taken over automatically. Runs without
 ## Scheduling
 
 While VAF runs, a flow can schedule itself with
-[triggers](../concepts/flows.md#triggers-flows-that-start-themselves)
+[triggers](../concepts/triggers.md)
 (switched on in the Flows view or with `vaf triggers on`). cron, systemd or
 the Windows Task Scheduler with `vaf flow run` work without VAF running:
 

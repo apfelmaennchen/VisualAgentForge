@@ -339,7 +339,7 @@ triggers:
 ```
 
 Other kinds (`every`, `watch`, `webhook`, `after`, `knowledge`) are on the
-page `concepts/flows.md`; triggers are switched on in the Flows view.
+page `concepts/triggers.md`; triggers are switched on in the Flows view.
 
 ## Output format for the Flows editor
 

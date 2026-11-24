@@ -269,7 +269,7 @@ Found in the review:
 | later | `mqtt`, `calendar`, `idle` / night | open |
 | ✅ | **Mail from a verified sender** (2026-11-23): `senders:` on a `mail` trigger lets only those addresses or domains in, each with a valid DKIM signature of the sender's domain, checked by VAF itself (`dkimpy`, the key from DNS), not by trusting an `Authentication-Results` header (which servers write differently or not at all). Others are skipped with the reason and stay in the folder; without DNS the mail waits for the next look. The check warns about a mail trigger without `senders` in a flow without a review step. PGP signatures are not planned | ✅ |
 
-Each phase updates `docs/concepts/flows.md` (a *Triggers* section), the
+Each phase updates `docs/concepts/triggers.md` (since 2026-11-24 a page of its own), the
 CLI reference and this table.
 
 ---

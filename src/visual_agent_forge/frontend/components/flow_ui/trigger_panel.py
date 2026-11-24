@@ -230,7 +230,7 @@ class TriggerPanel:
         with ui.row().classes("w-full items-center gap-1 no-wrap"):
             ui.label(info.url or "").classes("text-[10px] font-mono text-slate-600 truncate flex-1").tooltip(
                 "Its secret URL: whoever has it can start this flow. Senders outside this computer need "
-                "a tunnel or reverse proxy (VAF_PUBLIC_URL), see the Flows docs.")
+                "a tunnel or reverse proxy (VAF_PUBLIC_URL), see the Triggers docs.")
             ui.button(icon="content_copy", on_click=lambda u=info.url: self._copy(u)).props(
                 "flat round dense size=xs").tooltip("Copy the URL")
             ui.button(icon="autorenew", on_click=lambda i=info: self._rotate(i)).props(

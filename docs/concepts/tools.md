@@ -114,7 +114,7 @@ versions are still read in that session.)
 
 **Read-only tools** only read (mail, tables, PDFs, the knowledge base, the
 web, places, the clock, remembered facts) and change nothing; the tool
-reference marks them. A flow's [watch trigger](flows.md#triggers-flows-that-start-themselves)
+reference marks them. A flow's [watch trigger](triggers.md#a-watch)
 may call only those, unattended. Needing no approval is not the same:
 moving a mail or writing a table needs none either, but changes something.
 `generic_api_request` reads with GET only (anything else needs approval).
@@ -208,7 +208,7 @@ received mail or on a scraped page) cannot turn an agent against you:
 - **API keys** are sent only to the hosts listed in `<NAME>_HOSTS`, never
   on a redirect, and are masked in responses.
 - **Mail triggers** let only proven senders in with `senders:` (a valid
-  DKIM signature of the sender's domain, see [flows](flows.md#a-mail-folder)):
+  DKIM signature of the sender's domain, see [triggers](triggers.md#a-mail-folder)):
   a forged From line does not start a flow.
 - **Mail** attachments can only come from the work or knowledge folder;
   message ids are real IMAP UIDs, each checked on its own; ranges like `1:*`
