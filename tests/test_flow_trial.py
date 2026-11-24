@@ -215,3 +215,15 @@ def test_a_list_for_a_text_input_and_an_explicit_string():
     resolver = InputResolverService()
     assert resolver.resolve_value("{{ q | string }}", {"q": "['a', 'b']"}) == "['a', 'b']"
     assert resolver.resolve_value("{{ q }}", {"q": "['a', 'b']"}) == ["a", "b"]  # agent JSON stays data
+
+
+def test_example_inputs_in_words_find_the_named_input():
+    """The builder names 'EMail Adresse' email_adresse (label "EMail
+    Adresse"); the person's example line still fills it."""
+    from visual_agent_forge.backend.services.flows.flow_trial import parse_inputs
+    from visual_agent_forge.schemas.flows import FormField
+
+    fields = [FormField(name="email_adresse", type="text", label="EMail Adresse"), FormField(name="agent", type="text")]
+    assert parse_inputs("EMail Adresse: sof@example.com\nAgent: trico", fields) == {
+        "email_adresse": "sof@example.com", "agent": "trico"}
+    assert parse_inputs("email_adresse: a@b.c", fields) == {"email_adresse": "a@b.c"}

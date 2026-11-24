@@ -20,7 +20,7 @@ import yaml
 from yaml.error import YAMLError
 
 from visual_agent_forge.backend.core import definition_paths
-from visual_agent_forge.backend.core.frontmatter import frontmatter_parts, yaml_hint
+from visual_agent_forge.backend.core.frontmatter import duplicate_keys, frontmatter_parts, yaml_hint
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.config import PACKAGE_DIR
 
@@ -171,7 +171,7 @@ class FlowLoaderService:
         raw_data.setdefault("name", raw_data["id"])
         raw_data["inline_scripts"] = inline_scripts
         raw_data["documentation"] = documentation
-        return FlowConfig.model_validate(raw_data)
+        return _with_duplicates(FlowConfig.model_validate(raw_data), text)
 
     def load_flow_from_file(self, file_path: Path) -> FlowConfig:
         """
@@ -198,7 +198,7 @@ class FlowLoaderService:
             raw_data["inline_scripts"] = inline_scripts
             raw_data["documentation"] = documentation
 
-            return FlowConfig.model_validate(raw_data)
+            return _with_duplicates(FlowConfig.model_validate(raw_data), content)
         except Exception as exc:
             logger.error(
                 f"Failed to load flow from '{file_path}': {exc}", exc_info=True
@@ -303,3 +303,10 @@ def _pop_path(data: Any, path: tuple[Any, ...]) -> None:
             return
     if isinstance(data, dict):
         data.pop(path[-1], None)
+
+
+def _with_duplicates(config: FlowConfig, text: str) -> FlowConfig:
+    """Notes the keys written twice in the frontmatter, for the check."""
+    parts = frontmatter_parts(text) if text.startswith("---") else None
+    config._duplicate_keys = duplicate_keys(parts[0] if parts else text)
+    return config

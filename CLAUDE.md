@@ -14,10 +14,11 @@
 - Every user-visible change updates `docs/` in the same commit:
   - `vaf` command → `docs/reference/cli.md`
   - settings → `docs/reference/configuration.md` (+ `config.py` or the template's `.env.example`)
-  - flows → `docs/concepts/flows.md`; tools, approvals, safety rules → `docs/concepts/tools.md`
+  - flows → `docs/concepts/flows.md`, triggers → `docs/concepts/triggers.md`; tools, approvals, safety rules → `docs/concepts/tools.md`
   - a tool added or changed → regenerate `docs/reference/tools.md` with
     `uv run vaf tools --markdown > docs/reference/tools.md` (a test checks it)
-  - a line under the day's `### date` in "Recent changes" in `docs/README.md`
+  - a line under the day's `### date` in "Recent changes" in `docs/README.md` (days older than two
+    weeks move to `docs/changelog.md`)
   - its manual checks (what needs a real Ollama, real files or real time) in a dated section of
     `docs/plans/test_plan.md`; a change to a way users take (install, first run, a template flow,
     safety) also updates `docs/plans/release_test_plan.md`

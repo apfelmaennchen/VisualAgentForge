@@ -70,7 +70,8 @@ FIELDS: dict[str, list[TriggerField]] = {
         _CATCH_UP, _SESSION,
     ],
     "folder": [
-        TriggerField(("folder",), "Project folder", hint="A folder of the project, e.g. '.forge/inbox/scans' (git ignores .forge): every "
+        TriggerField(("folder",), "Folder in .forge/inbox", hint="Relative to the project's inbox: 'scans' watches "
+                     ".forge/inbox/scans (git ignores .forge), created when the trigger is switched on. Every "
                      "new file starts a run with a copy of it in the run's work folder."),
         TriggerField(("pattern",), "Only files like", "list", hint="e.g. '*.pdf' or '*.pdf, *.jpg'; empty: all."),
         TriggerField(("input",), "Input for the file name", "select", "inputs",
@@ -85,6 +86,9 @@ FIELDS: dict[str, list[TriggerField]] = {
                      "declares them."),
         TriggerField(("search",), "Only mails matching", hint="IMAP search, e.g. FROM \"billing@acme.com\" "
                      "or SUBJECT \"Invoice\"."),
+        TriggerField(("senders",), "Only from (DKIM)", "list", hint="Only these senders, e.g. 'you@example.com' "
+                     "or '@example.com' (several: separated by commas), each proven by a valid DKIM signature of "
+                     "its domain: a From line alone can be forged. Others start nothing and stay in the folder."),
         TriggerField(("poll",), "Look every", hint="'2m' (default), at least '1m'."),
         TriggerField(("move_to",), "Move to folder", hint="Move the mail there once its run started, "
                      "e.g. 'VAF/Done'."),
@@ -187,7 +191,7 @@ def new_trigger(kind: str, other_flows: list[str] | None = None, read_only_tools
     if kind == "every":
         return {"every": "1h"}
     if kind == "folder":
-        return {"folder": "inbox", "pattern": "*.pdf"}
+        return {"folder": "scans", "pattern": "*.pdf"}
     if kind == "mail":
         return {"mail": "INBOX"}
     if kind == "watch":
@@ -201,6 +205,24 @@ def new_trigger(kind: str, other_flows: list[str] | None = None, read_only_tools
     if kind == "knowledge":
         return {"knowledge": "."}
     raise ValueError(f"Unknown trigger kind '{kind}'.")
+
+
+def arg_value(type_words: str, raw: str) -> Any:
+    """A watch tool's argument as typed into its field, in the type the
+    tool takes ('integer', 'number', 'list of text', 'text', as the tool
+    reference names them); '' is None (left out). A list is a list also for
+    one value: the tool refuses a single text."""
+    text = (raw or "").strip()
+    if not text:
+        return None
+    if type_words.startswith("list"):
+        return [part.strip() for part in text.split(",") if part.strip()]
+    if type_words in ("integer", "number"):
+        try:
+            return int(text) if type_words == "integer" else float(text)
+        except ValueError:
+            return text  # the check says what is wrong
+    return text
 
 
 def list_value(raw: str) -> str | list[str] | None:
@@ -326,9 +348,11 @@ def preview(trigger: Any) -> str:
         return f"every {t['every']} from when it is switched on"
     if kind == "folder":
         files = f"new {patterns} file" if patterns else "new file"
-        return f"every {files} in {t['folder']}/" + (" (moved into the run)" if t.get("move") else "")
+        return f"every {files} in .forge/inbox/{t['folder']}/" + (" (moved into the run)" if t.get("move") else "")
     if kind == "mail":
         text = f"every new mail in {t['mail']}" + (f" matching {t['search']}" if t.get("search") else "")
+        if t.get("senders"):
+            text += f" from {list_text(t['senders'])} (DKIM)"
         return text + (f", then moved to {t['move_to']}" if t.get("move_to") else "")
     if kind == "watch":
         watch = t["watch"] if isinstance(t["watch"], dict) else {}

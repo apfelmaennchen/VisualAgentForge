@@ -167,7 +167,7 @@ steps:
         tool: smtp_send_email
         approve: true              # the review above is the approval
         inputs:
-          to_addresses: "{{ steps.draft.to }}"
+          to_addresses: "{{ steps.draft.to }}"   # a list already; one address: ["{{ inputs.reply_to }}"]
           cc_addresses: "{{ inputs.cc }}"
           subject: "Re: {{ steps.draft.subject }}"
           body: "{{ steps.review.body }}"
@@ -179,7 +179,7 @@ steps:
 | Type | Required fields | Result `{{ steps.<id> }}` |
 |---|---|---|
 | `agent` | `agent_id`, `task_id`, `inputs` for the task's variables | The answer; an object when the task has an `output_schema` |
-| `tool` | `tool`, `inputs` = its arguments; `approve: true` for tools that need approval, always after a review step | The tool's data (e.g. `imap_read_emails` → `{emails: [...]}`) |
+| `tool` | `tool`, `inputs` = its arguments; `approve: true` for tools that need approval, always after a review step (only `smtp_send_email` to fixed addresses, `to_addresses: ["you@example.com"]`, needs none) | The tool's data (e.g. `imap_read_emails` → `{emails: [...]}`) |
 | `script` | `script` = an inline function name, `execution_mode: python`, `inputs` = its arguments | The function's return value |
 | `hitl` | `message` (Markdown); optional `show` (what to review) and `form` (fields like `inputs`) | The answered form fields |
 | `condition` | `condition` (an expression), `then` and/or `else` (steps) | The result of the branch that ran |
@@ -332,13 +332,14 @@ user wants that, with the inputs each run gets:
 triggers:
   - schedule: "0 7 * * 1"          # cron: Mondays at 7:00
     inputs: {topic: weekly}
-  - folder: .forge/inbox/scans     # a run per new file (git ignores .forge)
+  - folder: scans                  # a run per new file in .forge/inbox/scans
     pattern: "*.pdf"
   - mail: VAF/Invoices             # a run per mail moved into this folder
+    senders: you@example.com       # optional: only these senders, proven by DKIM
 ```
 
 Other kinds (`every`, `watch`, `webhook`, `after`, `knowledge`) are on the
-page `concepts/flows.md`; triggers are switched on in the Flows view.
+page `concepts/triggers.md`; triggers are switched on in the Flows view.
 
 ## Output format for the Flows editor
 

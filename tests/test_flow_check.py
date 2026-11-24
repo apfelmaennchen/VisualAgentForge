@@ -348,3 +348,117 @@ def test_a_script_file_or_a_program_is_no_error(project, tmp_path):
     assert not [p for p in problems(project, GRANITE) if p[2] == "script"]
     program = GRANITE.replace("script: collect_unique", f"script: '\"{sys.executable}\" -c \"print(1)\"'")
     assert not [p for p in problems(project, program.replace("collect_unique", "x")) if p[2] == "script"]
+
+
+SEND_FLOW = """---
+name: Send
+inputs:
+  - name: reply_to
+    type: {input_type}
+steps:
+  - id: review
+    type: hitl
+    message: "Send?"
+    form:
+      - name: to
+        type: text
+  - id: send
+    type: tool
+    tool: smtp_send_email
+    approve: true
+    inputs:
+      to_addresses: {to}
+      subject: "Hi"
+      body: "Text"
+---
+"""
+
+
+@pytest.mark.parametrize("input_type, to, why", [
+    ("text", '"{{ inputs.reply_to }}"', "flow input 'reply_to' is text, one value"),
+    ("text", '"anna@example.com"', 'gets the text "anna@example.com"'),
+    ("text", '"{{ inputs.reply_to }}, bob@example.com"', "text with a template in it is one text"),
+])
+def test_one_text_for_a_list_argument_is_an_error(project, input_type, to, why):
+    """A run stopped at smtp_send_email: 'to_addresses: Input should be a
+    valid list'; the check says so before the run, with the brackets."""
+    found = problems(project, SEND_FLOW.format(input_type=input_type, to=to))
+    errors = [m for s, step, f, m in found if f == "inputs.to_addresses"]
+    assert len(errors) == 1 and why in errors[0] and "write it in brackets" in errors[0]
+
+
+@pytest.mark.parametrize("input_type, to", [
+    ("text", '["{{ inputs.reply_to }}"]'),
+    ("list", '"{{ inputs.reply_to }}"'),
+    ("text", '"{{ steps.review.to }}"'),  # known only when it runs
+])
+def test_a_list_or_an_unknown_value_is_left_alone(project, input_type, to):
+    found = problems(project, SEND_FLOW.format(input_type=input_type, to=to))
+    assert not [m for s, step, f, m in found if f == "inputs.to_addresses"]
+
+
+UNATTENDED = """---
+name: Mail chat
+inputs:
+  - name: reply_to
+    type: text
+steps:
+  - id: send
+    type: tool
+    tool: smtp_send_email
+    approve: true
+    inputs:
+      to_addresses: {to}
+      subject: "Re"
+      body: "{{{{ inputs.reply_to }}}}"
+---
+"""
+
+
+def test_fixed_recipients_need_no_review(project):
+    """A mail chat that always answers the same address: nobody but the
+    flow's author chooses where it goes, so it may send unattended."""
+    found = problems(project, UNATTENDED.format(to='["sof@example.com"]'))
+    assert not [m for s, step, f, m in found if f == "approve"]
+
+
+@pytest.mark.parametrize("to", ['["{{ inputs.reply_to }}"]', '"{{ steps.x.to }}"'])
+def test_recipients_from_a_template_still_need_a_review(project, to):
+    """An input can be set from outside (start_flow, a trigger's mail), a
+    step's result by a model: a person sees the mail first."""
+    found = problems(project, UNATTENDED.format(to=to))
+    errors = [m for s, step, f, m in found if f == "approve"]
+    assert len(errors) == 1 and "no review is needed" in errors[0] and 'to_addresses: ["you@example.com"]' in errors[0]
+
+
+def test_a_key_written_twice_is_a_warning(project):
+    """YAML keeps the lower one silently: 'every: 15m' above 'every: 2m'."""
+    text = FLOW_OK.replace("    task_id: search\n", "    task_id: search\n    task_id: search\n")
+    found = problems(project, text)
+    assert ("warning", None, "steps[0].task_id",
+            "'steps[0].task_id' is written twice: YAML keeps only the lower one, the upper is ignored. "
+            "Remove one of them.") in found
+
+
+def test_an_input_name_with_a_space_is_an_error_with_the_name_to_use(project):
+    """'EMail Adresse' from the example inputs: {{ inputs.EMail Adresse }}
+    is no template, and the check's own hint sent a builder into errors."""
+    text = FLOW_OK.replace("steps:\n", 'inputs:\n  - name: "EMail Adresse"\n    type: text\nsteps:\n', 1)
+    found = problems(project, text)
+    errors = [m for s, step, f, m in found if f == "inputs.EMail Adresse"]
+    assert len(errors) == 1 and "Name it 'email_adresse'" in errors[0] and 'label: "EMail Adresse"' in errors[0]
+
+
+def test_a_form_field_name_with_a_space_is_an_error(project):
+    text = FLOW_OK.replace("  - id: shout\n", '  - id: ask\n    type: hitl\n    message: "?"\n    form:\n'
+                           '      - name: "Ihre Größe"\n        type: text\n  - id: shout\n', 1)
+    errors = [m for s, step, f, m in problems(project, text) if f == "form.Ihre Größe" and "a name is" in m]
+    assert len(errors) == 1 and "Name it 'ihre_groesse'" in errors[0]
+
+
+def test_a_list_in_quotes_is_told_to_lose_them(project):
+    """The editor once wrote a list back as Python text ("['a@b.de']"); the
+    hint then put that text into brackets once more."""
+    found = problems(project, SEND_FLOW.format(input_type="text", to='"[\'anna@example.com\']"'))
+    errors = [m for s, step, f, m in found if f == "inputs.to_addresses"]
+    assert len(errors) == 1 and 'write it without them: to_addresses: ["anna@example.com"]' in errors[0]

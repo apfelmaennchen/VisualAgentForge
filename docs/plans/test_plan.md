@@ -2817,6 +2817,227 @@ challenge was missing.
 - [ ] A Word file with headings (or a PDF) → its outline and a section
       work the same.
 
+## 111. A flow's result as a file (2026-11-18)
+
+- [ ] Trico summarizes a book with a flow; "save the summary" →
+      `get_flow_run` with `save_as`, the file shows beside the chat, the
+      characters match the run's result (no shortening).
+- [ ] Days later in the same session: "what does chapter 5 say?" → he
+      reads the file with `read_file` (outline, `section`), not the run.
+- [ ] The same name again → error, he picks another name.
+- [ ] Paging a long result with gemma4:12b (32k) → parts of about 28,000
+      characters.
+
+## 112. Trico offers the knowledge flows (2026-11-18)
+
+- [ ] A project with the pack *Text*: "summarize the whole book
+      knowledge/x.pdf" → Trico offers `summarize_document` (not only the
+      sub-agent), starts it after your yes; "a dossier on … from the
+      folder" → `synthesize_documents`.
+- [ ] A project without the pack → he hands it to vaf_knowledge_analyzer
+      and does not name flows the project lacks.
+- [ ] A quick question ("what does the contract say about notice?") →
+      still `knowledge_search` or the sub-agent, no flow.
+
+## 113. A replaced draft is kept (2026-11-19)
+
+- [ ] Trico's blueprint, then "write it anew, scientific" → he replaces
+      it; beside it `blueprint.<date>_<time>.md` with the old text, his
+      answer names it; a much shorter new text: he says so.
+- [ ] "Take the Löhr part back from the old version" → he reads the copy
+      and inserts it with `edit_text_file`.
+- [ ] Six replacements → five copies left, the oldest gone; the panel
+      beside the chat shows the draft, not a copy.
+
+## 114. A session as JSON (2026-11-19)
+
+- [ ] Dashboard › Sessions, Trico's session of more than 10 turns: ⬇ → a
+      file `session_trico.json` with every turn (count the prompts), tool
+      steps and telemetry included.
+- [ ] /docs: the history endpoint with `max_turns` 0 → all turns, 3 → the
+      last three.
+- [ ] Dashboard › Sessions: ⬇ on a flow run → its session and every loop
+      iteration under `sub_sessions`; on an archived session too.
+- [ ] The downloaded JSON into Trico's work folder (upload in *Files of
+      this session*): "what did we write about Löhr in that session?" →
+      he reads it with `read_file` (in parts) and answers from it.
+
+## 115. Markdown to PDF, the Typst source kept (2026-11-22)
+
+- [ ] First use with internet: Trico, "make a PDF of blueprint.md" →
+      `markdown_to_pdf` (not `run_sub_agent`); cmarker is downloaded into
+      `~/VisualAgentForge/cache/typst-packages`, the PDF shows beside the
+      chat; every section of the file is in it (tables, lists, umlauts).
+- [ ] Without internet before the first use → a clear error naming
+      packages.typst.org; after one use with internet it works offline.
+- [ ] A one-pager through `document_designer` → beside the PDF a
+      `onepager.typ`; "logo top right" → he edits that file and renders it
+      as template, no new markup; the old one stays as a dated copy when
+      it is written anew.
+
+## 116. The whole page in the preview (2026-11-22)
+
+- [ ] A PDF in the inspector (a chip under an answer, *Files of this
+      session*) on a laptop screen → the page starts with its top line
+      (the title), the rest is reached by scrolling the panel; nothing is
+      cut in the middle.
+
+## 117. Triggers: the start note, the editor stays open (2026-11-23)
+
+- [ ] A flow with a schedule trigger, ▶ in Run mode → a note: one run, the
+      triggers (n of m on) start it on their own; the Triggers panel
+      switches them.
+- [ ] Edit › Blocks, open "Flow: name, description, result, triggers",
+      change a trigger's id, cron or missed runs and leave the field → the
+      section and the trigger's card stay open.
+
+## 118. A mail trigger's folder that is not there (2026-11-23)
+
+- [ ] A mail trigger with `move_to: VAF/Done` on a mailbox without that
+      folder → the first mail's run starts, the folder appears in the mail
+      program, the mail is in it; the log says "started" (INFO).
+- [ ] Trico, "move this mail to Archiv/Kundne" (a folder that is not
+      there) → he is told to create it, asks or creates it on purpose.
+
+## 119. The whole run in its session (2026-11-23)
+
+- [ ] A flow with an agent, a script, a tool and a decision step (e.g.
+      *Triage a message*), then *Open session in the Workbench* → every
+      step in order: the agent's turn as before, the others as cards
+      "Script step · …", "Tool step · …", "Decision step · …" with inputs
+      and result.
+- [ ] A tool step that reads a long file → its card ends "… more
+      characters in the run record"; the flow's result is whole.
+
+## 120. Why a folder trigger does nothing (2026-11-23)
+
+- [ ] A flow with `folder: scans` (watches `.forge/inbox/scans`; the
+      editor's field *Folder in .forge/inbox*), a file already in it,
+      switch the trigger on → the log says "watching <full path> every 5 s
+      for new files; 1 file(s) already there are left alone".
+- [ ] ⚡ *Fire now* → skipped, with the full path and "1 file(s) there
+      count as seen …"; a new file dropped in → ⚡ starts a run with it,
+      and with the trigger on a run starts by itself within ~15 s.
+- [ ] With `pattern: '*.pdf'` and a `.txt` in the folder → the reason
+      also says "1 file(s) do not match *.pdf".
+- [ ] A flow written with `folder: .forge/inbox/scans` → the check says
+      the folder is written relative to the inbox ("e.g. 'scans'").
+
+## 121. The run view follows a trigger (2026-11-23)
+
+- [ ] Flows › Run on a flow with a folder trigger, switched on; drop a
+      file → without a click the run appears, selected, and its result
+      opens beside it; the Triggers panel shows the fire.
+- [ ] While a run waits for its review, drop a file → the view stays on
+      the review, a note "A trigger started a new run" appears, the new
+      run is in the Run list.
+- [ ] Restart VAF with the page open → after reconnecting, a new file is
+      still followed (the stream connects again).
+- [ ] Two browser windows on the same flow: switching the trigger in one
+      shows it in the other.
+
+## 122. Chat and badge without polling (2026-11-23)
+
+- [ ] Workbench on a session, then start a flow whose agent step runs in
+      that session (or a chat message in the same session from a second
+      window) → the job shows live in the first window at once, without
+      a reload.
+- [ ] A flow with a review step → the badge on the dashboard icon shows
+      1 within a second, on every page; answer the review → it goes away.
+- [ ] A tool needing approval in a chat → the badge counts it; approve →
+      it goes away.
+- [ ] Restart VAF with a page open → once reconnected, both still react
+      (the stream connects again).
+
+## 123. One text for a list argument (2026-11-23)
+
+- [ ] A flow with `smtp_send_email` and `to_addresses: "{{ inputs.reply_to }}"`
+      → the check in the editor marks it: takes a list, write it in
+      brackets; with `["{{ inputs.reply_to }}"]` the mark goes and the run
+      sends.
+- [ ] *Build a flow* for a mail to a fixed address → the draft writes the
+      brackets, or the correction round adds them.
+
+## 124. A mail chat without a review (2026-11-23)
+
+- [ ] The Trico mail chat flow without its review step, `send` with
+      `approve: true` and `to_addresses: ["<your address>"]` → the check
+      has no error; a mail with "Trico-Chat" in the subject → Trico's
+      answer arrives at your address without a click, the mail is in
+      `Trico`.
+- [ ] The same with `to_addresses: ["{{ inputs.reply_to }}"]` → the check
+      reports it and names the fixed-address way.
+
+## 125. Triggers in the dashboard (2026-11-23)
+
+- [ ] Switch on a schedule, a mail and a folder trigger in different flows
+      → Dashboard › *Triggers · 3 on, N off*: the schedule first with its
+      next time, the others with what they watch (`mail INBOX ·
+      SUBJECT "…"`, `folder .forge/inbox/…`) and "not fired yet".
+- [ ] A mail to the mail trigger → its row shows *started* and the time
+      without reloading; with several mails, "N waiting".
+- [ ] Click a row → Flows on that flow, the Triggers panel open.
+- [ ] A folder trigger whose folder was deleted → its row is red with the
+      problem.
+
+## 126. Arguments of a watch trigger in the editor (2026-11-23)
+
+- [ ] Edit › Triggers › Add trigger › Watch, tool `search_tabular_file_rows`
+      → *Arguments of search_tabular_file_rows* with `file_path *`,
+      `column *`, `search_value *` and the optional ones; filled in, the
+      file has them under `args:` and the check finds no problem.
+- [ ] Another tool chosen → the old arguments are gone from the file.
+- [ ] ⚡ *Fire now* in Run → the tool is called with these arguments (the
+      panel shows what it returned).
+
+## 127. Keys twice, names with spaces (2026-11-23)
+
+- [ ] A flow file with `every: 15m` and below it `every: 2m` in one
+      trigger → the editor's check warns "'triggers[0].watch.every' is
+      written twice"; the trigger looks every 2 minutes.
+- [ ] A flow input `name: "EMail Adresse"` → an error: name it
+      `email_adresse` with `label: "EMail Adresse"`; after renaming (and
+      `{{ inputs.email_adresse }}` in the steps) no problem.
+- [ ] *Build a flow* with example inputs `EMail Adresse: you@example.com`
+      → the flow names the input `email_adresse` with that label, and the
+      trial run fills it from the example line.
+
+## 128. Watch items one after the other (2026-11-23)
+
+- [ ] Watch `list_files` on a project folder (`args: {folder: docs}`,
+      `items: data.files`, `once_per: item.path`, `every: 15m`), switched
+      on; `touch` three files → after the next look three runs one after
+      the other, seconds apart, not one per 15 minutes; the Triggers
+      section counts the waiting ones down.
+- [ ] Off, with files in the folder: ⚡ *Fire now* three times → each
+      click a different file (by name); then "no new item (3 seen)".
+
+## 129. Mail triggers only from proven senders (2026-11-23)
+
+- [ ] The Trico mail chat with `senders: <your address>` (Edit › trigger
+      › *Only from (DKIM)*): a mail from your own account → a run, as
+      before; the panel line says "from … (DKIM)".
+- [ ] A mail with "Trico-Chat" in the subject from another account →
+      *skipped*: "… is not one of the trigger's senders", the mail stays
+      in INBOX, no attachment in Trico's folder.
+- [ ] A forged sender, e.g. `swaks --from <your address> --server <a
+      server that does not sign for your domain>` or a test mail service
+      → *skipped*: "Not signed" or "No valid DKIM signature of …".
+- [ ] No network for a moment (DNS down) → the panel shows "could not be
+      checked … tried again on the next look"; back online, the mail
+      starts its run.
+- [ ] The check without `senders` and without a review step → a warning
+      naming `senders`.
+
+## 130. Lists in input fields (2026-11-24)
+
+- [ ] A tool step with `to_addresses: ["you@example.com"]` → in Blocks and
+      Cards the value shows as `["you@example.com"]`; change it to
+      `["you@example.com", "other@example.com"]` → the file has a list
+      with both, the check no problem, a run sends to both.
+- [ ] A flow file with `to_addresses: "['you@example.com']"` → the check
+      says "a list in quotes is text; write it without them".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

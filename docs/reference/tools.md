@@ -1,12 +1,12 @@
 # Tool reference
 
-**All 57 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 58 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
-- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`read_file`](#read_file), [`write_text_file`](#write_text_file), [`edit_text_file`](#edit_text_file), [`render_typst`](#render_typst), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
+- **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`read_file`](#read_file), [`write_text_file`](#write_text_file), [`edit_text_file`](#edit_text_file), [`render_typst`](#render_typst), [`markdown_to_pdf`](#markdown_to_pdf), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
 - **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`openalex_search`](#openalex_search), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
@@ -96,7 +96,7 @@ Saves the attachments of one email into the session's work folder and returns th
 
 Sends an email to one or more recipients, as plain text or HTML, optionally with attachments (file names from the session's work folder or the knowledge folder). A person approves every email before it is sent.
 
-**Approval:** always · **Settings:** `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_SENDER_EMAIL`, `SMTP_SERVER`, `SMTP_USER`, `SMTP_USE_SSL`, `SMTP_USE_TLS` · **Data in flows:** text: a confirmation (to whom, which subject)
+**Approval:** always (in a flow with `to_addresses` and `cc_addresses` written as fixed values: no review step needed) · **Settings:** `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_SENDER_EMAIL`, `SMTP_SERVER`, `SMTP_USER`, `SMTP_USE_SSL`, `SMTP_USE_TLS` · **Data in flows:** text: a confirmation (to whom, which subject)
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -243,7 +243,7 @@ Reads a PDF file from the session's work folder or the knowledge folder. Without
 
 ### `read_file`
 
-Reads a document from the work or knowledge folder as text: Markdown and text as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns a part per call (a quarter of your context; call again with 'start' for the rest); a longer file starts with its outline (headings with their characters), and 'section' reads one section by its heading. Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub.
+Reads a document from the work or knowledge folder as text: Markdown, text, JSON and YAML as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns a part per call (a quarter of your context; call again with 'start' for the rest); a longer file starts with its outline (headings with their characters), and 'section' reads one section by its heading. Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub, .json, .yaml, .yml.
 
 **Data in flows:** text: the whole file as Markdown (from 'start' on, without it all of it); the section under one heading only with section · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
@@ -255,9 +255,9 @@ Reads a document from the work or knowledge folder as text: Markdown and text as
 
 ### `write_text_file`
 
-Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan to work on over time. An existing file of that name is only replaced with replace=true; to change parts of it, use edit_text_file.
+Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan to work on over time. An existing file of that name is only replaced with replace=true (its old version is kept as a dated copy); to change parts of it, use edit_text_file.
 
-**Data in flows:** {path, characters, replaced}
+**Data in flows:** {path, characters, replaced, backup}: backup the old version's dated copy when one was replaced, else null
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -279,9 +279,9 @@ Changes a text file and saves it: replaces each 'old' passage with its 'new' one
 
 ### `render_typst`
 
-Renders a document with Typst into the session's work folder: PDF, SVG or PNG (the extension of output_name decides). Either template + data (a template of the skill typst_documents filled from JSON: invoice, cv, letter, chart, ...) or source (Typst markup). Images or data files the document uses go into files.
+Renders a document with Typst into the session's work folder: PDF, SVG or PNG (the extension of output_name decides). Either template + data (a template of the skill typst_documents filled from JSON: invoice, cv, letter, chart, ...) or source (Typst markup; it is kept as <name>.typ, change that file and render it as template). Images or data files the document uses go into files. A Markdown file becomes a PDF with markdown_to_pdf.
 
-**Data in flows:** {files: [file names, one per page for SVG/PNG], paths: [workbench/... paths]}
+**Data in flows:** {files: [file names, one per page for SVG/PNG], paths: [workbench/... paths], source}: source the kept .typ file of a source document (null with a template)
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -290,6 +290,17 @@ Renders a document with Typst into the session's work folder: PDF, SVG or PNG (t
 | `data` | object |  |  | The template's data as a JSON object (see the template's example in the skill) |
 | `source` | text |  |  | Typst markup of the whole document, instead of a template |
 | `files` | list of text |  |  | Files from the work or knowledge folder the document uses, e.g. ['logo.png']; used by their plain names |
+
+### `markdown_to_pdf`
+
+Makes a PDF of a Markdown file from the work or knowledge folder, word for word and without rewriting it: headings, lists, tables, code, links and the file's images, A4 with page numbers. For a draft, a blueprint, a dossier or a saved flow result; to change the text, edit the Markdown file and make the PDF again.
+
+**Data in flows:** {path, pages}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `file_path` | text | yes |  | The Markdown file, e.g. 'blueprint.md' |
+| `output_name` | text |  |  | File name of the PDF; default: the Markdown file's name with .pdf |
 
 ### `apply_text_edits`
 
@@ -348,20 +359,20 @@ Moves (or copies) a file into a folder of the project, e.g. 'ablage/rechnungen/2
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `source` | text | yes |  | The file: a name in the work folder, or a path in the project, e.g. 'inbox/scan.pdf' |
-| `target_folder` | text | yes |  | Folder in the project, e.g. 'ablage/rechnungen' |
+| `target_folder` | text | yes |  | Folder relative to the project folder, e.g. 'ablage/rechnungen' (created if missing) |
 | `new_name` | text |  |  | Optional new file name; without an extension the old one is kept |
 | `keep_source` | true/false |  | `False` | Copy instead of move: the source stays |
 | `on_conflict` | text |  | `rename` | When the name is taken: 'rename' (default, adds a number), 'skip' or 'error' |
 
 ### `list_files`
 
-Lists the sub-folders and files of a folder of the project ('.' for the project's own folders), e.g. to see which filing folders exist before moving a file. Optional pattern ('*.pdf') and sub-folders (recursive).
+Lists the folders and files in a folder of the project. folder '.' is the project folder itself, 'ablage' a folder in it; VAF's own folders (agents, flows, .forge …) are left out. Optional: only some files (pattern '*.pdf'), also those in sub-folders (recursive). E.g. to see which filing folders exist before moving a file.
 
 **Data in flows:** {folder, folders: [path], files: [{path, name, size, modified}], truncated} · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `folder` | text |  | `.` | Folder in the project, e.g. 'ablage'; '.' for the top |
+| `folder` | text |  | `.` | Folder relative to the project folder, e.g. 'ablage' or 'ablage/2026'; '.' for the project folder itself |
 | `pattern` | text |  | `*` | Only files matching this, e.g. '*.pdf' |
 | `recursive` | true/false |  | `False` | Also the files of sub-folders |
 
@@ -686,7 +697,7 @@ Starts a flow of this project in the background (the user approves the start). '
 
 ### `get_flow_run`
 
-The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made. To discuss a result, read it whole: 'start' pages through the result, 'step' reads one step's result (the report lists the step ids), e.g. the sources a dossier was written from, and 'find' reads only the parts holding a text (the section under its heading), e.g. one source's summary by its file name.
+The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made. To discuss a result, read it whole: 'start' pages through the result, 'step' reads one step's result (the report lists the step ids), e.g. the sources a dossier was written from, and 'find' reads only the parts holding a text (the section under its heading), e.g. one source's summary by its file name. 'save_as' saves the whole result (or the step's) as a file in your work folder, without reading it: to keep, read by section (read_file), change or add to the knowledge base.
 
 **Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow). · **Outside content:** the model reads the result framed as data
 
@@ -696,6 +707,7 @@ The state of a flow run started with start_flow: running, waiting for the user's
 | `step` | text |  |  | A step id (or path such as 'summarize[2].one') whose result to read |
 | `start` | integer |  | `0` | Read from this character on (the report says where to go on) |
 | `find` | text |  |  | Only the parts holding this text, e.g. a file name or a heading |
+| `save_as` | text |  |  | A file name, e.g. 'book_summary.md': saves the result (or the step's) whole in your work folder instead of showing it |
 
 ### `check_flow_draft`
 

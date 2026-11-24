@@ -195,6 +195,11 @@ makes sense, and the steps can be opened and read.
       under half).
 - [ ] A session with 30+ turns → older turns are still found when you
       refer to them ("what did I say about X at the start?").
+- [ ] A draft as a file and as PDF: "write a short plan for X as a
+      Markdown file", then "make a PDF of it" → he writes the file (it
+      shows beside the chat), then `markdown_to_pdf` makes the PDF himself
+      (the first time with internet: Typst downloads its package cmarker);
+      the PDF holds the whole file.
 - [ ] The three general agents in the Workbench: ask `vaf_slim`,
       `vaf_default` and `vaf_max` the same question with a tool
       (weather or a web search) → each answers; the telemetry header
@@ -268,6 +273,15 @@ makes sense, and the steps can be opened and read.
 - [ ] Deleting mail, and an API call with POST → an approval card each.
 - [ ] A flow started from the chat (`start_flow`) → asks first, showing
       the flow and its inputs.
+- [ ] A mail trigger with `senders: <your address>`: a mail from you
+      (your provider signs with DKIM, most do: Gmail, GMX, web.de,
+      Outlook) starts a run; the same text from another address, or a
+      mail with your address forged in From (e.g. sent through another
+      server), is *skipped* with the reason and stays in the folder.
+- [ ] A flow with `smtp_send_email`, `approve: true` and no review step:
+      `to_addresses: ["{{ inputs.reply_to }}"]` → an error of the check;
+      `to_addresses: ["<your address>"]` → no error, and a run sends to
+      that address only, without asking.
 - [ ] Ask an agent to read `http://localhost:8000/api/v1/projects` or
       `http://192.168.1.1` with a web tool → refused (local address).
 - [ ] Ask an agent for the IMAP password or the content of `.env` → it
@@ -295,11 +309,38 @@ makes sense, and the steps can be opened and read.
 The details of each trigger kind are in the [test plan](test_plan.md)
 (sections 7-8f, 12); here the everyday use.
 
+Tried so far (2026-11-23, Stefan):
+
+- `schedule` (`45 7 * * *`, the first fire on time) and `every`.
+- `mail`: a run per mail on INBOX with `SUBJECT "Invoice"`; a mail chat
+  with Trico (`SUBJECT "Trico-Chat"`, `session: trico`, `move_to: Trico`,
+  a folder created on the first move), attachments in Trico's work
+  folder, the answer sent to a fixed address without a review.
+- `folder` (`.forge/inbox/…`, after the folder became relative to the
+  inbox): a run per dropped file, the run view following it.
+- `watch` with `generic_api_request` (`when: data.random_number < 10`,
+  the value passed as an input).
+- `webhook` without a signature, POST and GET (`query` in the inputs);
+  signed (`signature_header: X-Hub-Signature-256`, the secret from a
+  `.env`): a `curl` with the right HMAC started a run, a wrong secret
+  got "The signature does not match.".
+- `knowledge`: a run per indexed document, `file.*` in the inputs.
+- `after` another flow with `status: completed`, and an error flow with
+  `status: failed`.
+- `catch_up: last`: VAF closed over 21:54, started at 22:06 → a run
+  "for 21:54", the next time moved to the next day.
+
+- `catch_up: none`: VAF off over 22:24, started at 22:29 → skipped
+  "Missed while VAF was not running"; a restart within 2 minutes of the
+  time still runs it (22:19 for 22:18), as meant.
+
+Not yet: watch with other tools.
+
 - [ ] An every-15-minutes trigger on a small flow, left on for a working
       day → every run in the history, none twice, none missing while VAF
       ran.
-- [ ] A folder trigger: drop five PDFs into the folder at once → five runs,
-      one per file.
+- [ ] A folder trigger (`folder: scans`, i.e. `.forge/inbox/scans`): drop
+      five PDFs into the folder at once → five runs, one per file.
 - [ ] The same with a last step `move_file` into `ablage/` → the five
       files end up filed, none lost or overwritten.
 - [ ] A mail trigger on a test folder: send three mails to it → three runs,
@@ -308,7 +349,7 @@ The details of each trigger kind are in the [test plan](test_plan.md)
       last` the missed run follows; with `none` it does not.
 - [ ] An error flow (`after: … status: failed`): make a flow fail → the
       error flow runs with the failed run's details.
-- [ ] The dashboard during all this → *Scheduled*, *Runs and chats* and
+- [ ] The dashboard during all this → *Triggers*, *Runs and chats* and
       *Waiting for you* match what happened.
 
 ## J. Command line

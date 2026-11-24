@@ -8,13 +8,17 @@ for a person and model usage of the current project.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncGenerator
 
 from fastapi import APIRouter, Query
+from fastapi.responses import StreamingResponse
 
 from visual_agent_forge import setup_check
 from visual_agent_forge import APP_VERSION
 from visual_agent_forge.config import settings
 
+from visual_agent_forge.backend.core import project_events
+from visual_agent_forge.backend.core.job_broadcaster import broadcaster
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.services.approval_service import approval_registry
 from visual_agent_forge.backend.services.job_slots import job_slots
@@ -67,7 +71,7 @@ async def get_dashboard(
         build_dashboard, project.db_path, approval_registry.pending(), days, limit,
         None, job_slots.queued(),
     )
-    dashboard.scheduled = trigger_service.next_fires(project)
+    dashboard.triggers, dashboard.triggers_off = await trigger_service.overview(project)
     return dashboard
 
 
@@ -75,7 +79,37 @@ async def get_dashboard(
 async def cleanup_history(req: CleanupRequest, project: CurrentProject) -> CleanupResponse:
     """Deletes finished (optionally also waiting) flow runs and finished job
     records. Sessions, chat histories, work files and usage data stay."""
-    return await asyncio.to_thread(cleanup, project.db_path, req, flow_run_manager.active_ids())
+    result = await asyncio.to_thread(cleanup, project.db_path, req, flow_run_manager.active_ids())
+    project_events.waiting_changed(project.id)  # waiting runs may be gone
+    return result
+
+
+@router.get("/events")
+async def stream_events(project: CurrentProject) -> StreamingResponse:
+    """SSE stream of the project's changes (ProjectEvent) while the page
+    listens: the chat and the waiting badge are told instead of asking."""
+    channel = project_events.channel(project.id)
+    queue = broadcaster.subscribe(channel)
+
+    async def event_generator() -> AsyncGenerator[str, None]:
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=15.0)
+                except TimeoutError:
+                    yield ": keep-alive\n\n"
+                    continue
+                yield f"data: {event.model_dump_json()}\n\n"
+        except asyncio.CancelledError:
+            pass
+        finally:
+            broadcaster.unsubscribe(channel, queue)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/log", response_model=LogResponse, summary="The newest entries of the VAF log file")

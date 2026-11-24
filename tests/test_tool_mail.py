@@ -114,6 +114,8 @@ class FakeIMAP:
             return "OK", [(f"1 (UID {uid} RFC822.SIZE {len(raw)}{structure} BODY[] {{{len(body)}}}".encode(), body), b")"]
         if command in ("MOVE", "COPY"):
             target = self._name(args[1])
+            if target not in self.folders:  # what servers answer (RFC 3501)
+                return "NO", [b"[TRYCREATE] Mailbox doesn't exist: " + target.encode()]
             self.folders[target][uid] = box[uid]
             if command == "MOVE":
                 del box[uid]
@@ -228,6 +230,14 @@ def test_move_uses_uid_move_or_copy_and_expunge(workbench, imap):
     assert not result.is_error, result
     assert uid2 in imap.folders["Gelöschte Elemente"] and uid2 not in imap.folders["INBOX"]
     assert [c for c, _ in imap.commands[-3:]] == ["COPY", "STORE", "EXPUNGE"]
+
+
+def test_an_agent_moving_to_a_missing_folder_is_told_to_create_it(workbench, imap):
+    """A typo must not make a folder: the agent creates it on purpose."""
+    uid = imap.add("INBOX", make_mail("Move me"))
+    result = run_tool(imap_move_email, workbench.project, email_ids=[str(uid)], target_folder="Archiv/Kundne")
+    assert "There is no folder 'Archiv/Kundne'" in str(result) and "imap_create_folder" in str(result)
+    assert "Archiv/Kundne" not in imap.folders and uid in imap.folders["INBOX"]
 
 
 def test_delete_moves_to_the_trash_found_by_flag(workbench, imap):

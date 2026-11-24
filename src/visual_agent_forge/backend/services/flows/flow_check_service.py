@@ -43,10 +43,13 @@ import ast
 import difflib
 import json
 import re
+import types
+import typing
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import yaml
 from jinja2 import TemplateSyntaxError, meta
 from pydantic import ValidationError
 from jinja2.sandbox import SandboxedEnvironment
@@ -59,7 +62,7 @@ from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.files import definition_slug
-from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep, validate_form_values
+from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep, input_name, validate_form_values
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed, is_cloud_model
 
 _ENV = SandboxedEnvironment()
@@ -163,7 +166,15 @@ class FlowChecker:
         self._check_review_answers()
         self._check_output()
         self._check_triggers()
+        for where in self.flow._duplicate_keys:
+            self._add("warning", f"'{where}' is written twice: YAML keeps only the lower one, the upper is "
+                      "ignored. Remove one of them.", field_name=where)
         for field in self.flow.inputs:
+            if not _IDENTIFIER.match(field.name):
+                self._add("error", f"Flow input '{field.name}': a name is letters, digits and _ (steps write "
+                          f"it as {{{{ inputs.<name> }}}}). Name it '{_identifier(field.name)}' and put the words "
+                          f"in its label: `label: \"{field.name}\"`.", field_name=f"inputs.{field.name}")
+                continue
             said = f"{field.label or ''} {field.description or ''}".lower()
             if (field.required and field.type.value != "bool" and field.default in (None, "")
                     and any(word in said for word in OPTIONAL_WORDS)):
@@ -305,6 +316,14 @@ class FlowChecker:
                     continue
                 inputs[trigger.input] = "example.pdf"
             if trigger.mail:
+                if not trigger.sender_list and not _has_review(self.flow.steps):
+                    self._add(
+                        "warning",
+                        f"Trigger '{trigger.id}': anyone who writes to this mail folder starts the flow, and no "
+                        "review step stops it: the mail decides what its agents do. `senders: you@example.com` "
+                        "lets only those senders in, each proven by a DKIM signature.",
+                        field_name=f"{where}.mail",
+                    )
                 if self.flow.inputs and not self.declared & set(MAIL_INPUTS):
                     self._add(
                         "error",
@@ -474,6 +493,11 @@ class FlowChecker:
                 self._check_value(step.message, step, path, "message", own)
                 self._check_value(step.show, step, path, "show", own)
                 for form_field in step.form or []:
+                    if not _IDENTIFIER.match(form_field.name):
+                        self._add("error", f"Form field '{form_field.name}': a name is letters, digits and _ "
+                                  f"(later steps read it as {{{{ steps.{step.id}.<name> }}}}). Name it "
+                                  f"'{_identifier(form_field.name)}' and put the words in its label: "
+                                  f"`label: \"{form_field.name}\"`.", step, path, f"form.{form_field.name}")
                     self._check_value(
                         form_field.default, step, path, f"form.{form_field.name}", own
                     )
@@ -681,6 +705,10 @@ class FlowChecker:
                     self._add("error", f"'{name}: {value}' on tool '{step.tool}' selects number {value} alone: "
                               f"{info.description}. Leave '{name}' out, or write a range such as '0-99'.",
                               step, path, f"inputs.{name}")
+            for name, info in fields.items():
+                if name in mapped and (why := self._text_for_list(info.annotation, step.inputs[name])):
+                    self._add("error", f"'{name}' on tool '{step.tool}' takes a list, {why}: "
+                              f"{_as_list_hint(name, step.inputs[name])}", step, path, f"inputs.{name}")
             for name in sorted(mapped - set(fields)):
                 self._add("error", f"Tool '{step.tool}' has no argument '{name}' "
                           f"(arguments: {', '.join(fields) or '-'}).{_hint(name, list(fields), show_all=False)}",
@@ -698,14 +726,34 @@ class FlowChecker:
                 step, path, "approve",
             )
         elif flag and _approval_needed(flag, step.inputs or {}) is not False and \
-                not any(s.type.value == "hitl" for s in scope.earlier_steps.values()):
+                not any(s.type.value == "hitl" for s in scope.earlier_steps.values()) and \
+                not _fixed_in_file(tool, step.inputs or {}):
             self._add(
                 "error",
                 f"Tool '{step.tool}' runs without asking ('approve: true') and no review step comes before it: "
                 "nobody sees what it will do. Put a 'hitl' step before it (or before the loop it is in) that "
-                "shows what will happen.",
+                "shows what will happen." + _fixed_hint(tool),
                 step, path, "approve",
             )
+
+    def _text_for_list(self, annotation: Any, value: Any) -> str | None:
+        """Why a list argument gets one text (the tool refuses it when the
+        step runs), or None: fixed text, text around a template, or a flow
+        input that is not a list. A step's result is left to the run, its
+        type is often only known then."""
+        if not _takes_list(annotation) or not isinstance(value, str):
+            return None
+        if "{" not in value:
+            return "but gets the text " + json.dumps(value, ensure_ascii=False)
+        whole = _WHOLE_INPUT.match(value)
+        if whole:
+            declared = next((f for f in self.flow.inputs if f.name == whole.group(1)), None)
+            if declared is not None and declared.type.value != "list":
+                return f"but flow input '{declared.name}' is {declared.type.value}, one value"
+            return None
+        if not _WHOLE_EXPRESSION.match(value):
+            return "but text with a template in it is one text"
+        return None
 
     # --- references ------------------------------------------------------------
 
@@ -909,6 +957,64 @@ def _plain_number(value: Any) -> bool:
     """A literal number (100 or '100'), not a range or a reference."""
     return (isinstance(value, int) and not isinstance(value, bool)) or (
         isinstance(value, str) and value.strip().isdigit())
+
+
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_identifier = input_name
+
+
+_WHOLE_EXPRESSION = re.compile(r"^\s*\{\{[^{}]*\}\}\s*$")
+_WHOLE_INPUT = re.compile(r"^\s*\{\{\s*inputs\.(\w+)\s*\}\}\s*$")
+
+
+def _has_review(steps: list[FlowStep]) -> bool:
+    """A hitl step anywhere, also in branches and loops."""
+    for step in steps:
+        if step.type.value == "hitl":
+            return True
+        nested = [getattr(step, name, None) for name in ("steps", "then_steps", "else_steps")]
+        if any(isinstance(part, list) and _has_review(part) for part in nested):
+            return True
+    return False
+
+
+def _fixed_in_file(tool: Any, inputs: dict[str, Any]) -> bool:
+    """The arguments that decide where the call goes (safe_when_fixed) are
+    plain values of the flow file or left out: no template, so no model and
+    no input set from outside (a trigger's mail, start_flow) chooses them."""
+    names = getattr(tool, "safe_when_fixed", ())
+    return bool(names) and not any(_is_template(inputs.get(name)) for name in names)
+
+
+def _fixed_hint(tool: Any) -> str:
+    names = getattr(tool, "safe_when_fixed", ())
+    if not names:
+        return ""
+    return (f" Or write {' and '.join(f'`{n}`' for n in names)} as fixed values (e.g. "
+            f"{names[0]}: [\"you@example.com\"]): then it reaches only them, and no review is needed.")
+
+
+def _as_list_hint(name: str, text: str) -> str:
+    """How to write it: a list in quotes ("['a@b.de']") loses the quotes,
+    one value gets brackets."""
+    try:
+        parsed = yaml.safe_load(text.strip()) if text.strip().startswith("[") else None
+    except yaml.YAMLError:
+        parsed = None
+    if isinstance(parsed, list):
+        return (f"a list in quotes is text; write it without them: {name}: "
+                f"{json.dumps(parsed, ensure_ascii=False)}.")
+    return f"write it in brackets, e.g. {name}: [{json.dumps(text, ensure_ascii=False)}]."
+
+
+def _takes_list(annotation: Any) -> bool:
+    """list[...] or list[...] | None, without a text alternative."""
+    if typing.get_origin(annotation) is list or annotation is list:
+        return True
+    if typing.get_origin(annotation) in (typing.Union, types.UnionType):
+        options = [a for a in typing.get_args(annotation) if a is not type(None)]
+        return bool(options) and all(typing.get_origin(a) is list or a is list for a in options)
+    return False
 
 
 def _hint(name: str | None, known: list[str], show_all: bool = True, what: str = "Known") -> str:

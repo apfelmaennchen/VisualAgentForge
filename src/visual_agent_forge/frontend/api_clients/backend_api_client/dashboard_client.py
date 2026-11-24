@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
+
 import httpx
 from pydantic import ValidationError
 
@@ -10,6 +12,7 @@ from visual_agent_forge.schemas.dashboard import (
     CleanupResponse,
     DashboardResponse,
     LogResponse,
+    ProjectEvent,
     SystemInfo,
 )
 
@@ -30,6 +33,23 @@ class DashboardClient:
             return DashboardResponse.model_validate(res.json()), None
         except ValidationError as e:
             return None, f"Unexpected dashboard response: {e}"
+
+    async def events(self) -> AsyncGenerator[ProjectEvent, None]:
+        """The project's changes as they happen; ends when the connection
+        does (the server stopped): the caller connects again."""
+        try:
+            async with self._client.stream("GET", f"{self._url}/events", timeout=None) as response:
+                if response.status_code != 200:
+                    await response.aread()
+                    return
+                async for line in response.aiter_lines():
+                    if line.startswith("data:"):
+                        try:
+                            yield ProjectEvent.model_validate_json(line[5:].strip())
+                        except ValidationError:
+                            return
+        except httpx.HTTPError:
+            return
 
     async def system(self) -> tuple[SystemInfo | None, str | None]:
         """Ollama and model status, project statistics. Takes up to a few

@@ -79,18 +79,19 @@ def sections(value: Any) -> list[str]:
     return [m.group(0).lstrip("#").strip() for m in HEADING.finditer(as_text(value))][:MAX_SECTIONS]
 
 
-def page(value: Any, start: int, more: str) -> str:
-    """`PAGE_CHARS` of a result from `start` on, and how to go on (`more`
-    with `{next}` for the next start): a model reads a long result whole,
-    piece by piece, instead of a cut-off first part."""
+def page(value: Any, start: int, more: str, size: int = PAGE_CHARS) -> str:
+    """`size` characters of a result from `start` on (get_flow_run sizes
+    them to the agent's context), and how to go on (`more` with `{next}`
+    for the next start): a model reads a long result whole, piece by
+    piece, instead of a cut-off first part."""
     text = as_text(value)
     if start >= len(text):
         return f"Nothing from character {start} on: the result has {len(text):,} characters."
-    if start == 0 and len(text) > PAGE_CHARS:
+    if start == 0 and len(text) > size:
         # The first page of a long text brings its end along (a report's
         # check, a dossier's sources not used) and its sections: Trico read
         # a dossier's first page as the whole and counted sources from it
-        cut = PAGE_CHARS - TAIL_CHARS
+        cut = size - TAIL_CHARS
         tail_from = len(text) - TAIL_CHARS
         line = text.find("\n", tail_from)
         if 0 <= line < tail_from + 200:
@@ -99,7 +100,7 @@ def page(value: Any, start: int, more: str) -> str:
         outline = f"\n[Its sections (find='<heading>' reads one): {' · '.join(heads)}]" if heads else ""
         return (f"{text[:cut]}\n… [characters {cut:,}–{tail_from:,} of {len(text):,} left out here; go on with "
                 f"{more.format(next=cut)}; the end follows] …\n{text[tail_from:]}{outline}")
-    end = min(start + PAGE_CHARS, len(text))
+    end = min(start + size, len(text))
     piece = text[start:end]
     if end < len(text):
         return f"{piece}\n… [characters {start:,}–{end:,} of {len(text):,}; go on with {more.format(next=end)}]"

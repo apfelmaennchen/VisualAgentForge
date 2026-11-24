@@ -239,3 +239,46 @@ def test_a_failing_look_is_shown(project, started):
 
     info = asyncio.run(main())[0]
     assert info.enabled and "the API is down" in info.last_error and info.poll == "15m"
+
+
+def test_waiting_items_start_when_the_previous_run_ended_without_a_new_look(project, started):
+    """Three new files of list_files: one run per look and 15 minutes
+    between looks was one file per quarter of an hour."""
+    trigger = write_flow(project, "      tool: probe_tool\n      items: data.entries\n      once_per: item.id\n",
+                         "    inputs:\n      title: '{{ item.title }}'\n")
+    new = [{"id": n, "title": t} for n, t in ((1, "a"), (2, "b"), (3, "c"))]
+    service = looks(project, trigger, [{"entries": []}, {"entries": new}])
+    assert started == [{"title": "a"}] and service._waiting[KEY] == 2
+    calls = PROBE["calls"]
+
+    async def ended_then_check():
+        finish_runs(project, started)
+        await service._fire_pending(KEY, project, "watched", trigger)
+
+    asyncio.run(ended_then_check())
+    asyncio.run(ended_then_check())
+    assert started == [{"title": "a"}, {"title": "b"}, {"title": "c"}] and service._waiting[KEY] == 0
+    assert PROBE["calls"] == calls  # the tool was not called again
+
+
+def test_fire_now_takes_the_next_new_item(project, started):
+    """Each click the next one, counted as seen, as on a look; the same
+    first item every time looked like a broken trigger."""
+    trigger = write_flow(project, "      tool: probe_tool\n      items: data.entries\n      once_per: item.id\n",
+                         "    inputs:\n      title: '{{ item.title }}'\n")
+    PROBE["data"] = {"entries": [{"id": 1, "title": "a"}, {"id": 2, "title": "b"}]}
+
+    def fire():
+        info = asyncio.run(TriggerService().fire_now(project, "watched", "w"))
+        finish_runs(project, started)
+        return info
+
+    first, second, third = fire(), fire(), fire()
+    assert started == [{"title": "a"}, {"title": "b"}] and first.manual and second.outcome == "started"
+    assert third.outcome == "skipped" and "no new item (2 seen)" in third.reason
+    # A look after them starts nothing again
+    looks_service = TriggerService()
+    trigger_store.set_enabled(project.db_path, "watched", "w", True, service_module.now_utc())
+    asyncio.run(looks_service._look_watch(KEY, project, "watched", trigger))
+    asyncio.run(looks_service._look_watch(KEY, project, "watched", trigger))
+    assert len(started) == 2

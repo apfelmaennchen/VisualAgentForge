@@ -88,10 +88,10 @@ def unarchive_session_endpoint(session_id: str, db: Session = Depends(get_db)) -
 )
 def get_session_history_endpoint(
     session_id: str,
-    max_turns: int | None = Query(
+    max_turns: int = Query(
         default=10,
-        ge=1,
-        description="Number of recent turns to retrieve. If omitted, all available turns will be loaded.",
+        ge=0,
+        description="Number of recent turns to retrieve (default 10); 0 loads all turns of the session.",
     ),
     job_id: str | None = Query(
         default=None,

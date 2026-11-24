@@ -120,7 +120,8 @@ def test_flow_check_for_mail_triggers(project):
     def problems(inputs, env=IMAP_ENV):
         project.env_vars = dict(env)
         config = FlowConfig(id="f", name="f", steps=[], inputs=inputs, triggers=[{"mail": "INBOX"}])
-        return [(p.severity, p.message) for p in check_flow(config, project) if (p.field or "").startswith("triggers.")]
+        return [(p.severity, p.message) for p in check_flow(config, project)
+                if (p.field or "").startswith("triggers.") and "anyone who writes" not in p.message]
 
     assert problems([{"name": "subject"}, {"name": "attachments", "type": "list"}]) == []
     assert problems([]) == []  # undeclared: the runs get every mail input
@@ -170,6 +171,16 @@ def test_fetch_and_after_start(project, imap, tmp_path):
     trigger_mail.after_start(project, trigger, uid)
     assert uid in imap.folders["VAF/Done"] and uid not in imap.folders["VAF/Invoices"]
     assert ("STORE", (str(uid).encode(), "+FLAGS.SILENT", r"(\Seen)")) in imap.commands
+
+
+def test_move_to_a_folder_that_is_not_there_creates_it(project, imap, tmp_path):
+    """The flow's author named it: the trigger creates the folder instead of
+    leaving every mail where it was."""
+    trigger = FlowConfig(id="f", name="f", steps=[], triggers=[
+        {"mail": "VAF/Invoices", "move_to": "VAF/Archive/2026"}]).triggers[0]
+    uid = imap.add("VAF/Invoices", make_mail("Invoice 002/2026", "Please pay"))
+    trigger_mail.after_start(project, trigger, uid)
+    assert uid in imap.folders["VAF/Archive/2026"] and uid not in imap.folders["VAF/Invoices"]
 
 
 # --- the service ------------------------------------------------------------------------------------

@@ -416,6 +416,36 @@ def _delete_work_folder(workbench_root: Path, session_id: str) -> list[str]:
     return kept
 
 
+# A flow step's result in the session (a tool's, a decision's): long results
+# are cut there; the run record and the step's card keep them whole
+STEP_TURN_CHARS = 20_000
+
+
+def record_step_turn(db_path: Any, session_id: str, kind: str, name: str, inputs: dict[str, Any],
+                     output: str) -> None:
+    """A flow step without an agent (tool, decision) as a turn of its session,
+    like a script step: the Workbench shows it, the session_history tools
+    find it."""
+    if len(output) > STEP_TURN_CHARS:
+        output = output[:STEP_TURN_CHARS] + f"\n… [{len(output) - STEP_TURN_CHARS:,} more characters in the run record]"
+    from visual_agent_forge.backend.core.database import get_session_by_path  # the module imports this one
+
+    db = get_session_by_path(db_path)
+    try:
+        save_script_turn(
+            db=db, session_id=session_id, turn_index=get_next_turn_index(db, session_id),
+            script_name=f"{kind} {name}", output=output,
+            steps_data=[{"type": f"{kind}_execution", kind: name,
+                         "inputs": json.loads(json.dumps(inputs, default=str))}],
+        )
+        db.commit()
+    except Exception as err:
+        db.rollback()
+        logger.error(f"Could not save the {kind} step '{name}' in session '{session_id}': {err}")
+    finally:
+        db.close()
+
+
 def save_script_turn(
     db: Session,
     session_id: str,

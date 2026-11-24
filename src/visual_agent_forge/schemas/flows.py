@@ -18,7 +18,7 @@ import re
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 
 class StepType(str, Enum):
@@ -403,10 +403,21 @@ RUN_END_STATUSES = ("completed", "failed", "cancelled")
 # What a mail trigger hands its runs; a flow with declared inputs gets the
 # ones it declares
 MAIL_INPUTS = ("email_id", "mail_folder", "sender", "to", "subject", "date", "body", "attachments")
-# Folders of the project a folder trigger may not watch: VAF's own data,
-# except its inbox (.forge/inbox/...): temporary, and git ignores .forge
-_HIDDEN_FOLDERS = {".forge", ".git"}
+# Where folder triggers watch: a folder of the project's inbox. Scans and
+# transcripts are private and only pass through, and git ignores .forge;
+# the folder is written relative to it, so it cannot point anywhere else
 INBOX = ".forge/inbox"
+# A mail trigger's senders: an address or '@domain'
+_SENDER = re.compile(r"^([^@\s]+)?@[a-z0-9.-]+\.[a-z]{2,}$")
+
+
+def input_name(text: str) -> str:
+    """A name an input can have, from its words: 'EMail Adresse' ->
+    'email_adresse', 'Größe' -> 'groesse' (steps write {{ inputs.<name> }})."""
+    for umlaut, plain in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss"), ("Ä", "Ae"), ("Ö", "Oe"), ("Ü", "Ue")):
+        text = text.replace(umlaut, plain)
+    name = re.sub(r"[^A-Za-z0-9]+", "_", text).strip("_").lower() or "value"
+    return f"_{name}" if name[0].isdigit() else name
 
 
 def every_seconds(text: str, field: str = "every") -> int:
@@ -421,15 +432,15 @@ def every_seconds(text: str, field: str = "every") -> int:
 
 
 def folder_path(text: str) -> str:
-    """A folder inside the project, as '.forge/inbox/scans'; ValueError for
-    absolute paths, '..' and VAF's own folders but its inbox."""
+    """A folder of the project's inbox, as 'scans' or 'scans/2026' (for
+    .forge/inbox/scans); ValueError for absolute paths, '..' and names
+    starting with '.' (hidden, or the inbox's own path written out)."""
     raw = str(text or "").strip().replace("\\", "/").strip("/")
     parts = [part for part in raw.split("/") if part not in ("", ".")]
-    if not parts or re.match(r"^[A-Za-z]:", raw) or str(text).strip().startswith(("/", "\\", "~")):
-        raise ValueError(f"folder: '{text}' must be a folder inside the project, e.g. '{INBOX}/scans'.")
-    inbox = parts[:2] == INBOX.split("/") and len(parts) > 2
-    if ".." in parts or (parts[0] in _HIDDEN_FOLDERS and not inbox):
-        raise ValueError(f"folder: '{text}' leaves the project or is one of VAF's own folders.")
+    if (not parts or re.match(r"^[A-Za-z]:", raw) or str(text).strip().startswith(("/", "\\", "~"))
+            or any(part.startswith(".") for part in parts)):
+        raise ValueError(f"folder: '{text}' must be a folder in the project's inbox ({INBOX}), written "
+                         f"relative to it, e.g. 'scans' for {INBOX}/scans.")
     return "/".join(parts)
 
 
@@ -521,7 +532,8 @@ class FlowTrigger(BaseModel):
     )
     folder: str | None = Field(
         default=None,
-        description="A folder of the project to watch, e.g. '.forge/inbox/scans' (git ignores .forge): "
+        description=f"A folder of the project's inbox to watch, relative to {INBOX}: 'scans' watches "
+        f"{INBOX}/scans (git ignores .forge): "
         "every new file starts a run with a copy of it in the run's work folder",
     )
     pattern: str | list[str] | None = Field(
@@ -549,6 +561,11 @@ class FlowTrigger(BaseModel):
         default=None, description="Mail: move the mail into this folder once its run started, e.g. 'VAF/Done'"
     )
     mark_read: bool = Field(default=False, description="Mail: mark the mail read once its run started")
+    senders: str | list[str] | None = Field(
+        default=None,
+        description="Mail: only mails from these addresses ('you@example.com') or domains ('@example.com'), "
+        "and only with a valid DKIM signature of the sender's domain: a From line alone can be forged",
+    )
     watch: WatchSpec | None = Field(
         default=None, description="Calls a read-only tool every so often and starts the flow on what it finds"
     )
@@ -602,7 +619,7 @@ class FlowTrigger(BaseModel):
         if len(kinds) != 1:
             raise ValueError(
                 "A trigger needs exactly one of: schedule (cron, e.g. '0 7 * * 1'), every (e.g. '15m'), "
-                "folder (e.g. '.forge/inbox/scans'), mail (e.g. 'INBOX'), watch (a tool and a condition), "
+                "folder (e.g. 'scans' for .forge/inbox/scans), mail (e.g. 'INBOX'), watch (a tool and a condition), "
                 "webhook (true), after (another flow's id) or knowledge (a folder of the knowledge base)."
             )
         if self.folder:
@@ -624,8 +641,12 @@ class FlowTrigger(BaseModel):
             every_seconds(self.poll, "poll")
             if self.search and any(ch in self.search for ch in "\r\n"):
                 raise ValueError("search: one line of IMAP search criteria.")
-        elif self.search is not None or self.poll != "2m" or self.move_to or self.mark_read:
-            raise ValueError("search, poll, move_to and mark_read belong to a mail trigger.")
+            for sender in self.sender_list:
+                if not _SENDER.match(sender):
+                    raise ValueError(f"senders: '{sender}' is neither an address ('you@example.com') nor a "
+                                     "domain ('@example.com').")
+        elif self.search is not None or self.poll != "2m" or self.move_to or self.mark_read or self.senders:
+            raise ValueError("search, poll, move_to, mark_read and senders belong to a mail trigger.")
         if self.every:
             every_seconds(self.every)
         if self.schedule and len(self.schedule.split()) != 5:
@@ -634,6 +655,12 @@ class FlowTrigger(BaseModel):
                 "e.g. '0 7 * * 1'."
             )
         return self
+
+    @property
+    def sender_list(self) -> list[str]:
+        """senders as a list, lower case (addresses and domains are)."""
+        value = [self.senders] if isinstance(self.senders, str) else list(self.senders or [])
+        return [s.strip().lower() for s in value if s and s.strip()]
 
     @property
     def kind(self) -> str:
@@ -676,6 +703,8 @@ class FlowTrigger(BaseModel):
 
 
 class FlowConfig(BaseModel):
+    # Keys the file has twice in one place (set by the loader; the check warns)
+    _duplicate_keys: list[str] = PrivateAttr(default_factory=list)
     id: str
     name: str
     description: str | None = None

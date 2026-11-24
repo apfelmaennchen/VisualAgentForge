@@ -201,6 +201,12 @@ manager and the log.
 - **Waiting for you:** review steps of flow runs and tool calls waiting for
   approval (e.g. an email to send). *Open* leads to the run or the chat
   where you decide. The badge on the dashboard icon counts them on every page.
+- **Triggers:** the switched-on triggers of all flows, the next to fire
+  first: what each watches (a schedule, a mail folder and its search, a
+  folder), its next time or what it did last, files or mails waiting, a
+  problem in red. The header counts those off. A click opens the flow
+  with its *Triggers* panel, to switch it off or fire it. A fire shows at
+  once.
 - **Runs and chats** of the last 24 hours, 7 or 30 days, newest first, also
   those started by `vaf` from a terminal or cron: status, progress, how long
   they took, the error of failed ones. The selectors on top filter by
@@ -233,6 +239,13 @@ chats, flow runs and test sessions (of the Agents, Tasks and Skills views)
 apart. *Search* (name or first message), *Kind* and *Last use* ("unused for
 30 days") filter the list; a click opens the session in the *Workbench*.
 
+- **Download** (⬇) saves it as JSON: every turn with its tool calls,
+  results and telemetry, its sub-sessions (a flow run's loop iterations
+  and sub-agents) under `sub_sessions`; the format is the API's
+  `GET /api/v1/sessions/{session_id}/history` with `max_turns=0` (all
+  turns; a number gives the last ones, the default is 10). To read a
+  conversation outside VAF, to get back what a turn wrote, or before you
+  archive or delete it.
 - **Archive** keeps a session whole (history, files, the agents' history
   search) but takes it out of the session selectors of the Workbench and
   the flow view; the 🗃 switch shows archived ones, *Restore* brings one
@@ -268,8 +281,8 @@ Content (prompts, answers, tool arguments and results, review texts)
 stays out of the log, it is in the project's database; `vaf tool-calls`
 shows the tool calls. Requests to the API with a wrong or missing API key
 are always logged as warnings (method, path, client address; never the
-key). The server logs no line per HTTP request (the UI polls every few
-seconds); `VAF_ACCESS_LOG=true` switches that on, e.g. to follow another
+key). The server logs no line per HTTP request (the dashboard asks every
+few seconds while it is open); `VAF_ACCESS_LOG=true` switches that on, e.g. to follow another
 app using the API.
 
 ## Choosing models

@@ -452,11 +452,13 @@ def _gb(value: int | None) -> str:
     return f"{value / 1e9:.1f} GB" if value else "?"
 
 
-def _cell(prompt: PromptResult) -> list[str]:
+def _cell(prompt: PromptResult, model_name: str = "") -> list[str]:
     if prompt.error:
         return ["✘ " + prompt.error[:60], "", "", "", "", "", "", ""]
     if prompt.cloud:
-        model = [f"☁ {prompt.model_wall:.1f} s", f"{prompt.prefill_tokens:,} in", f"{prompt.generated_tokens:,} out"]
+        # No timings: a cloud model, or a local server that sends none (Lemonade with FastFlowLM on the NPU)
+        mark = "☁" if is_cloud_model(model_name) else "no timings,"
+        model = [f"{mark} {prompt.model_wall:.1f} s", f"{prompt.prefill_tokens:,} in", f"{prompt.generated_tokens:,} out"]
     else:
         model = [f"{prompt.load:.1f} s",
                  f"{prompt.prefill:.1f} s · {prompt.prefill_tokens:,} @ {prompt.prefill_rate:,.0f} T/s",
@@ -487,7 +489,7 @@ def markdown(bench: Bench) -> str:
              "|---|---|---|---|---|---|---|---|---|---|---|"]
     for result in bench.results:
         for prompt in result.prompts:
-            cells = _cell(prompt)
+            cells = _cell(prompt, result.model)
             lines.append(f"| {result.model} | {result.agent} | {prompt.prompt} | " + " | ".join(cells) + " |")
     agents = {result.agent: result for result in bench.results}
     lines += ["", "Agents (the project template's, with the options given):", ""]
@@ -610,16 +612,46 @@ def _too_small(info: ModelInfo) -> bool:
 
 def rounds_section(bench: Bench) -> list[str]:
     """Each model call of a turn: whether Ollama took the prompt's start
-    from its cache shows in the seconds, not in the tokens it reports."""
+    from its cache shows in the seconds, not in the tokens it reports. A
+    later call shows the tokens added since the call before and their
+    reading pace: a tool result of 5,700 tokens takes a slow reader long
+    even from the cache (qwen3.8:27b, about 210 per second, was once read
+    as having no cache)."""
     lines = ["", "Model calls per prompt (tokens of the prompt as Ollama reported them · prefill seconds · "
-             "generated tokens): a call whose prompt grew only by the last tool result but took long was not "
-             "served from the cache.", ""]
+             "generated tokens). A later call of a turn adds its new tokens (since the call before, whose "
+             "prompt and answer are in the cache) and their reading pace: close to the cold call's pace, the "
+             "cache worked; far below it, the whole prompt was read again.", ""]
     for result in bench.results:
         for prompt in result.prompts:
             if prompt.rounds:
-                calls = "; ".join(f"{tokens:,} · {seconds:.1f} s · {out:,}" for tokens, seconds, out in prompt.rounds)
+                cold = prompt.prompt == 1
+                calls = "; ".join(call_text(prompt.rounds, i, cold) for i in range(len(prompt.rounds)))
                 lines.append(f"- {result.model} ({result.agent}), prompt {prompt.prompt}: {calls}")
-    return lines if len(lines) > 4 else []
+    return lines if len(lines) > 3 else []  # the heading lines alone: no calls
+
+
+MIN_PACE_TOKENS = 1_000  # fewer new tokens than this: their seconds are mostly the call's fixed cost
+
+
+def call_text(rounds: list[tuple[int, float, int]], index: int, cold: bool) -> str:
+    """'12,600 (+5,546 new) · 26.8 s (207 new T/s) · 719': the first call
+    of the bench's first prompt read everything (cold), so its pace is the
+    model's reading pace; a turn's later call reads what its prompt grew by
+    beyond the call before and that call's answer."""
+    tokens, seconds, out = rounds[index]
+    if seconds <= 0:
+        return f"{tokens:,} · no timings · {out:,}"  # the server sent none
+    if index == 0:
+        pace = f" ({tokens / seconds:,.0f} T/s, all read)" if cold and seconds > 0 else ""
+        return f"{tokens:,} · {seconds:.1f} s{pace} · {out:,}"
+    before, _, answer = rounds[index - 1]
+    added = tokens - before - answer
+    if added <= 0 or seconds <= 0:
+        return f"{tokens:,} · {seconds:.1f} s · {out:,}"
+    if added < MIN_PACE_TOKENS:
+        # A few tokens take a fixed moment: 62 in 0.3 s is no reading pace
+        return f"{tokens:,} (+{added:,} new) · {seconds:.1f} s · {out:,}"
+    return f"{tokens:,} (+{added:,} new) · {seconds:.1f} s ({added / seconds:,.0f} new T/s) · {out:,}"
 
 
 def save(bench: Bench) -> Path:

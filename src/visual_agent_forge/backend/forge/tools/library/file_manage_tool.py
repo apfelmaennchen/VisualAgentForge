@@ -67,7 +67,8 @@ def move_file(
     _project: ProjectContext,
     _session_id: str,
     source: Annotated[str, Field(description="The file: a name in the work folder, or a path in the project, e.g. 'inbox/scan.pdf'")],
-    target_folder: Annotated[str, Field(description="Folder in the project, e.g. 'ablage/rechnungen'")],
+    target_folder: Annotated[str, Field(description="Folder relative to the project folder, e.g. 'ablage/rechnungen' "
+                                                    "(created if missing)")],
     new_name: Annotated[
         str | None, Field(description="Optional new file name; without an extension the old one is kept")
     ] = None,
@@ -120,16 +121,18 @@ def move_file(
     category=ToolCategory.DOCUMENTS,
     name="list_files",
     description=(
-        "Lists the sub-folders and files of a folder of the project ('.' for the project's own "
-        "folders), e.g. to see which filing folders exist before moving a file. Optional pattern "
-        "('*.pdf') and sub-folders (recursive)."
+        "Lists the folders and files in a folder of the project. folder '.' is the project folder "
+        "itself, 'ablage' a folder in it; VAF's own folders (agents, flows, .forge …) are left out. "
+        "Optional: only some files (pattern '*.pdf'), also those in sub-folders (recursive). "
+        "E.g. to see which filing folders exist before moving a file."
     ),
     data_note="{folder, folders: [path], files: [{path, name, size, modified}], truncated}",
     read_only=True,
 )
 def list_files(
     _project: ProjectContext,
-    folder: Annotated[str, Field(description="Folder in the project, e.g. 'ablage'; '.' for the top")] = ".",
+    folder: Annotated[str, Field(description="Folder relative to the project folder, e.g. 'ablage' or "
+                                             "'ablage/2026'; '.' for the project folder itself")] = ".",
     pattern: Annotated[str, Field(description="Only files matching this, e.g. '*.pdf'")] = "*",
     recursive: Annotated[bool, Field(description="Also the files of sub-folders")] = False,
     _json_output: bool = False,

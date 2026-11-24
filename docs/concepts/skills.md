@@ -149,6 +149,33 @@ The assistant cannot write files itself: tools only write into the
 session's work folder and `knowledge/`, never into `skills/`, `agents/` or
 `flows/`. What becomes a skill is decided by you, with *Save*.
 
+### Example: an agent fitted to a skill
+
+You have a skill (here `calling_coach`, a guide for conversations about
+finding one's calling) and an agent from another project or an earlier
+draft that should work with it. The builder does it in the Skills view,
+without switching views:
+
+1. **Skills** › *Edit*, choose the skill. Tick **Include SKILL.md**, so the
+   builder reads the skill as it is.
+2. Paste the agent file (frontmatter and prompt) into the message and ask,
+   e.g. "Fit this agent to the skill: only the tools the skill needs,
+   preload the skill, keep the tone of the prompt."
+3. The builder answers with the complete agent file and says what it
+   changed and what you decide (here: whether the web tools stay out, and
+   whether the skill is preloaded or loaded at the start).
+4. **→ Agent inspector** under the answer: the button follows what the
+   answer holds, not the view you are in, so the agent opens in the
+   inspector beside the Skills chat ("Taken over …, not saved yet"). Check
+   the model, the tools and *Preload skills* there.
+5. **Save** writes `agents/<name>.md`; try it in **Agents** › *Run* or in
+   the Workbench.
+
+Measured with `qwen3.8:27b` as the builder (a project copy of `vaf_builder`
+with that model): it kept the agent's prompt, cut the tools to the skill's
+and explained its two open choices. A slow model for this is fine: one
+answer, read carefully, beats three quick ones.
+
 ## Under the hood
 
 - Loading and lookup: `backend/core/skill_loader.py` (built-in skills in

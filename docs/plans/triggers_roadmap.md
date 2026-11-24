@@ -267,8 +267,9 @@ Found in the review:
 | 6 | `after` (flow events): a run per end of another flow (`status`), `after: "*"` for an error flow, inputs from `run.output`/`run.error`, `share_session`; ends found in the project DB (server, `vaf`, other servers alike), the run's `chain` against loops (max. 5). `knowledge`: a run per document of a knowledge folder once indexed, new or changed (path, size, time: a rebuild starts nothing). `/flow` moved to the roadmap (D5) | ✅ |
 | 7 | Trigger editor: a *Triggers* section in the flow editor, a card per trigger with the fields of its kind, pickers (cron presets, flows, read-only tools, knowledge folders, declared inputs), a preview in words, the check's messages on the card, `{}` menus for the event's values | ✅ |
 | later | `mqtt`, `calendar`, `idle` / night | open |
+| ✅ | **Mail from a verified sender** (2026-11-23): `senders:` on a `mail` trigger lets only those addresses or domains in, each with a valid DKIM signature of the sender's domain, checked by VAF itself (`dkimpy`, the key from DNS), not by trusting an `Authentication-Results` header (which servers write differently or not at all). Others are skipped with the reason and stay in the folder; without DNS the mail waits for the next look. The check warns about a mail trigger without `senders` in a flow without a review step. PGP signatures are not planned | ✅ |
 
-Each phase updates `docs/concepts/flows.md` (a *Triggers* section), the
+Each phase updates `docs/concepts/triggers.md` (since 2026-11-24 a page of its own), the
 CLI reference and this table.
 
 ---

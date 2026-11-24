@@ -141,6 +141,10 @@ def render_tool(tool: Callable, heading: str = "###") -> str:
     facts = []
     rule = approval_rule(tool)
     if rule:
+        fixed = getattr(tool, "safe_when_fixed", ())
+        if fixed:
+            rule += (f" (in a flow with {' and '.join(f'`{n}`' for n in fixed)} written as fixed values: "
+                     "no review step needed)")
         facts.append(f"**Approval:** {rule}")
     used = settings_used(tool)
     if used:

@@ -102,3 +102,33 @@ def repair_colon_values(yaml_text: str) -> tuple[str, list[str]] | None:
     except yaml.YAMLError:
         return None
     return repaired, quoted
+
+
+def duplicate_keys(yaml_text: str) -> list[str]:
+    """Keys written twice in one mapping, as paths ('triggers[0].watch.every').
+    YAML keeps the last silently: with different values the upper one is
+    lost unseen. Empty when the text does not parse (that error is reported
+    elsewhere)."""
+    try:
+        root = yaml.compose(yaml_text, Loader=yaml.SafeLoader)
+    except yaml.YAMLError:
+        return []
+    found: list[str] = []
+
+    def walk(node: yaml.Node, path: str) -> None:
+        if isinstance(node, yaml.MappingNode):
+            seen: set[str] = set()
+            for key_node, value_node in node.value:
+                key = str(key_node.value)
+                where = f"{path}.{key}" if path else key
+                if key in seen:
+                    found.append(where)
+                seen.add(key)
+                walk(value_node, where)
+        elif isinstance(node, yaml.SequenceNode):
+            for index, item in enumerate(node.value):
+                walk(item, f"{path}[{index}]")
+
+    if root is not None:
+        walk(root, "")
+    return found

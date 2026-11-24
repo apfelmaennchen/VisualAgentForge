@@ -14,6 +14,13 @@ a new baseline. Moving a mail into the folder by hand gives it a new UID, so
 
 Mails are read with BODY.PEEK: looking does not mark them read.
 
+`senders` lets only some senders in, and only with proof: the From line of
+a mail is written by its sender, so anyone can write "From: you@…". A
+valid DKIM signature of the sender's domain is the proof (its provider
+signs what it sends; the public key is in that domain's DNS). A mail
+without one starts nothing and stays where it is; when DNS cannot be asked,
+the mail waits for the next look.
+
 Call from worker threads (asyncio.to_thread): IMAP is blocking.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
@@ -22,10 +29,17 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 
 from __future__ import annotations
 
+import email
+import email.policy
+import email.utils
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+import dkim
+import dns.exception
 
 from visual_agent_forge.backend.forge.tools.library import imap_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
@@ -74,6 +88,58 @@ class Mail:
             "subject": self.subject, "date": self.date, "body": self.body,
             "attachments": [path.name for path in self.attachments],
         }
+
+
+class SenderRefused(Exception):
+    """Not one of the trigger's senders, or not proven by DKIM: no run."""
+
+    def __init__(self, reason: str, label: str) -> None:
+        super().__init__(reason)
+        self.label = label
+
+
+class SenderUnchecked(Exception):
+    """DNS could not be asked for the signature's key: try again later."""
+
+
+def check_sender(raw: bytes, senders: list[str], dnsfunc: Callable[..., Any] | None = None) -> str:
+    """The domain whose valid DKIM signature proves the mail's sender, one
+    of `senders`. SenderRefused otherwise, SenderUnchecked without DNS.
+    A signature counts if its domain (d=) is the sender's domain or one
+    of them is a subdomain of the other (the same owner)."""
+    message = email.message_from_bytes(raw, policy=email.policy.compat32)
+    addresses = email.utils.getaddresses([imap_tool.decode_mime_header(v) for v in message.get_all("From") or []])
+    label = f"{imap_tool.decode_mime_header(message.get('Subject')) or '(no subject)'} " \
+            f"({imap_tool.decode_mime_header(message.get('From'))})"[:150]
+    if len(addresses) != 1 or "@" not in addresses[0][1]:
+        raise SenderRefused("The mail does not have exactly one sender address (From).", label)
+    address = addresses[0][1].strip().lower()
+    domain = address.rsplit("@", 1)[1]
+    if not any(address == s or (s.startswith("@") and address.endswith(s)) for s in senders):
+        raise SenderRefused(f"{address} is not one of the trigger's senders ({', '.join(senders)}).", label)
+    signer = dkim.DKIM(raw)
+    count = sum(1 for name, _ in signer.headers if name.lower() == b"dkim-signature")
+    if not count:
+        raise SenderRefused(f"Not signed (no DKIM signature): anyone can write 'From: {address}'.", label)
+    others: list[str] = []
+    unchecked: Exception | None = None
+    for index in range(count):
+        try:
+            valid = signer.verify(idx=index, dnsfunc=dnsfunc or dkim.dnsplug.get_txt)
+        except (dkim.DnsTimeoutError, OSError, dns.exception.DNSException) as err:
+            unchecked = err
+            continue
+        except dkim.DKIMException as err:
+            others.append(f"an invalid one ({err})")
+            continue
+        signed_by = (signer.domain or b"").decode(errors="replace").lower()
+        if valid and (signed_by == domain or domain.endswith("." + signed_by) or signed_by.endswith("." + domain)):
+            return signed_by
+        others.append(f"{signed_by}" if valid else f"an invalid one of {signed_by}")
+    if unchecked is not None:
+        raise SenderUnchecked(f"The DKIM signature of {address} could not be checked: {unchecked}")
+    raise SenderRefused(f"No valid DKIM signature of {domain} (the mail has {', '.join(others)}): "
+                        f"it may not come from {address}.", label)
 
 
 def missing_settings(project: ProjectContext) -> list[str]:
@@ -145,11 +211,15 @@ def newest(project: ProjectContext, trigger: FlowTrigger) -> int | None:
 
 def fetch(project: ProjectContext, trigger: FlowTrigger, uid: int, destination: Path) -> Mail:
     """The mail with its attachments saved into `destination` (the run's
-    work folder)."""
+    work folder); SenderRefused / SenderUnchecked for a sender `senders`
+    does not let in."""
     folder = trigger.mail or "INBOX"
     with imap_tool.imap_connection(project) as imap:
         imap_tool._select(imap, folder, readonly=True)
-        message = imap_tool.fetch_message(imap, str(uid).encode(), folder)
+        raw = imap_tool.fetch_raw(imap, str(uid).encode(), folder)
+    if trigger.sender_list:
+        check_sender(raw, trigger.sender_list)  # before anything of it is saved
+    message = email.message_from_bytes(raw, policy=email.policy.compat32)
     body = imap_tool._text_body(message)
     if len(body) > MAX_BODY_CHARS:
         body = body[:MAX_BODY_CHARS] + "\n... [text shortened]"
@@ -179,4 +249,4 @@ def after_start(project: ProjectContext, trigger: FlowTrigger, uid: int) -> None
             status, data = imap.uid("STORE", target, "+FLAGS.SILENT", r"(\Seen)")
             imap_tool._ok(status, data, "Marking the mail read")
         if trigger.move_to:
-            imap_tool._move(imap, target, trigger.move_to)
+            imap_tool._move(imap, target, trigger.move_to, create=True)

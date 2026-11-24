@@ -90,6 +90,9 @@ stand-in's numbers).
 | `qwen3.8:27b` again (2026-11-15, Ollama 0.40.16: an update meant for Vulkan had not been installed; `vaf_default` with one tool more, `openalex_search`) | 121.5 / 60.1 s | 21–24 tok/s | 328 / 676 tok/s | ✔ | ✔ | 18.4 GB |
 | `gemma4:26b`, the same | 37.6 / 28.9 s | 58 tok/s | 1,530–2,120 tok/s | ✔ | ✔ | (1.3 GB shown) |
 | `gemma4:12b`, the same | 47.6 / 49.2 s | 41 tok/s | 1,040–1,550 tok/s | ✔ | ✔ | (2.2 GB shown) |
+| `qwen3.8:27b` (2026-11-19, Ollama 0.40.17-rc1, three runs) | 104.6–111.7 / 80.4–87.5 s | 20.7–23.7 tok/s | 343–545 tok/s; new tokens 195–231 tok/s | ✔ | ✔ | 18.4 GB |
+| `gemma4:26b`, the same | 35.7–40.7 / 23.8–38.8 s | 54.1–61.8 tok/s | 1,547–3,236 tok/s; new tokens about 900–1,100 tok/s | ✔ | ✔ | (1.3 GB shown) |
+| `nemotron-3.5-lightning`, the same (`vaf_default` without `draft_num_predict`: its own 2) | 49.3–59.9 / 35.0–55.7 s | 65.0–74.4 tok/s | 1,527–3,446 tok/s; new tokens about 900–1,000 tok/s | ✔ (+get_current_datetime once) | ✔ | 25.7 GB |
 
 Run again on 2026-11-15 (the same Ollama; an update had failed): the
 speeds are those of before within the spread of single runs;
@@ -97,6 +100,35 @@ speeds are those of before within the spread of single runs;
 not by reading. Ollama's `ps` showed only 1.3 and 2.2 GB for the gemma4
 models (19 and 8 GB before), though they ran as fast and wholly on the
 GPU: what it reports varies, not what they use.
+
+Run three times on 2026-11-19 (Ollama 0.40.17-rc1), the three candidates
+for Trico. All three read only the new tokens of a call; each call in the
+bench brings about 5,700 new ones (the weather data of a tool result), so
+the seconds per call are the reading pace of new tokens: `qwen3.8:27b`
+about 200–230 per second (26.8 s for +5,681), `gemma4:26b` and
+`nemotron-3.5-lightning` about 900–1,100 (6.4 s and 6.7 s for the same).
+(A first reading as "qwen3.8:27b has no cache" was wrong: reading all
+12,600 tokens anew would have taken about 55 s.) In a long chat that is
+qwen's cost of each tool round: a PDF page set of 10,000 tokens takes it
+about 45 s to read, on top of its 15 tok/s writing with 64k. Two runs
+with `LLAMA_ARG_CHECKPOINT_MIN_SPACING_NT=0` on `ollama serve` (more
+checkpoints for hybrid models, from ollama/ollama#19767) changed nothing:
+the same 5,546 new tokens in 26.7–26.8 s. The cache already worked; the
+reading pace is the model's. What the three took on the graphics side while
+loaded (num_ctx 32,768, read from the system, not `ollama ps`): `qwen3.8:27b`
+21.0 GB VRAM + 0.2 GB GTT, `gemma4:26b` 19.8 + 0.3 GB (`ollama ps` said
+1.3), `nemotron-3.5-lightning` 24.9 + 0.2 GB: about 4–5 GB more, most of
+it its larger weights (32.9B against 25–27B). With num_ctx 65,536 the
+context's cache shows: `qwen3.8:27b` 23.4 GB (+2.4 GB for 32k tokens
+more), `nemotron-3.5-lightning` 25.3 GB (+0.35 GB: its Mamba layers keep a
+state of fixed size, only its few attention layers grow); at about 128k
+qwen would take more than nemotron. The speeds stayed (qwen writing 20
+tok/s with the same 19,000 tokens in use, against 21–24 with 32k).
+`nemotron-3.5-lightning` now writes 65–74 tok/s (its own draft value 2,
+no longer the 4 of `vaf_default`); how long it thinks varies (1,500–3,100
+tokens an answer), so it took 35–56 s warm, against 24–39 s for gemma and
+80–88 s for qwen. The first prompts are about 1,000 tokens longer than on
+2026-11-02 (more tools in `vaf_default`).
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
@@ -1013,6 +1045,80 @@ candidates in one call):
   search does not bring, no reranker finds.
 - The earlier runs (2026-10-03, search alone 36/68) found 44/68 for the
   0.6B and 48/68 for the 4B: the same order, on a slightly older index.
+
+### The NPU: FastFlowLM through Lemonade (2026-11-21)
+
+The Ryzen AI Max has an NPU (XDNA 2) beside the iGPU. On Linux it runs
+language models through FastFlowLM, here served by AMD's Lemonade
+(`lemonade backends install flm:npu`; kernel 7.0 with the `amdxdna`
+driver). Lemonade also speaks Ollama's API, so `vaf bench` measured it
+with `OLLAMA_HOST=http://localhost:13305`. That it ran on the NPU:
+`amdgpu_top` showed the iGPU idle (0 %, 147 MiB VRAM, 26 W for the chip),
+the CPU stayed idle (`flm-real` at 6.6 %).
+
+| `gemma4-it-12b-FLM` (NPU) against `gemma4:12b` (iGPU) | NPU | iGPU |
+|---|---|---|
+| `vaf bench`, `vaf_default`, cold / warm | 120.3 / 120.6 s, right | 43–49 / 48–58 s, right |
+| Reading 1,400–1,500 / 6,315 / 15,415 tokens | 307–334 / 317 / 289 tok/s, plus about 1.7 s per call | about 1,000–1,500 tok/s |
+| Writing (FastFlowLM's own figures, `decoding_speed_tps`, `eval_duration`) | 5.4–6.4 tok/s | 41–46 tok/s |
+
+- **Its own figures:** FastFlowLM's OpenAI endpoint (`/v1/chat/completions`)
+  reports prefill and decoding: 5.8 tok/s writing, 1.7 s before the first
+  token even for 62 tokens. Lemonade's `/api/v1/stats` once said 1,034
+  tok/s reading (3,698 tokens) and 56 tok/s writing, which no other
+  measure matched; take FastFlowLM's.
+- **The cache:** Lemonade's statistics show `cache_tokens: 0`, but
+  FastFlowLM keeps a prefix cache of its own on its OpenAI endpoint
+  (`flm_prefix_cache`: up to 8 snapshots in 4 GB). It serves a prompt that
+  extends a saved one, as a tool round does (a question, its tool call and
+  result: 62 of 102 tokens from the cache), not the same prompt again
+  ("the prompt is not longer than a saved one"). The 1.7 s before the
+  first token stayed: a fixed cost of each call on the NPU, whatever its
+  length. An agent with tools
+  (6,500+ tokens of system prompt and tools) still took two and a half
+  times the iGPU's time.
+- **Tools only through Lemonade:** FastFlowLM's own Ollama endpoint
+  (`/api/chat`) leaves the tools out of the prompt (16 prompt tokens for a
+  question with a tool; `ollama show`: no "tools"); its OpenAI endpoint
+  returns proper `tool_calls`. Lemonade takes VAF's Ollama requests and
+  passes them on there.
+- **No streaming with tools:** Lemonade calls FastFlowLM without
+  streaming when tools are offered ("Streaming requested with tools;
+  using non-streaming backend call"), so the answer comes at once and
+  without timings (the bench shows "no timings"). Its backend call ends
+  after 10 minutes: one run stopped there ("CURL error: Timeout was
+  reached"), the next went through in 120 s.
+- **Memory:** the NPU's models sit in the system memory (here 31 GB, the
+  other 32 GB given to the iGPU), not in the iGPU's share: a 12B on the
+  NPU and `qwen3.8:27b` on the iGPU fit side by side.
+- **For VAF:** interactive work belongs on the iGPU: the NPU writes a
+  seventh as fast and reads a third to a fifth. What it offers is a second
+  engine beside the iGPU at little power: a flow at night, a trigger's
+  short steps, while the iGPU serves the chat. That needs a model host per
+  agent or step (on the roadmap with `VAF_EMBEDDINGS_HOST`).
+- **Embeddings are only reading,** where the NPU's slow writing does not
+  count. FastFlowLM's only embedding model, `embed-gemma-300m-FLM`, answers
+  Lemonade's Ollama `/api/embed` as VAF asks it (768 numbers each,
+  `prompt_eval_count` 0): 32 different passages of about 300 tokens (a
+  batch as VAF indexes them) in 7.8 s, twice the same, against 9.5 s for
+  `qwen3-embedding:4b` on the iGPU (warm), with the iGPU free; one
+  question in 0.3 s. But its vectors do not find: `vaf knowledge eval` on
+  the space set (68 questions) put the right chunk on place 1 with the
+  meaning side 0 times (42 not among the first 200; `qwen3-embedding:4b`:
+  38 with the whole search). Every text lies close to every other (cosine
+  0.73–0.82 between a Moon landing, an apple cake and the Webb telescope;
+  with EmbeddingGemma's prompts 0.84–0.89), and the question about the
+  Moon lies closest to the telescope. Batches and single texts give the
+  same vectors, so the batch is not the fault. Ollama's `embeddinggemma`
+  (the same model, on the iGPU) with the same texts and prompts: 0.22–0.29
+  between the passages, the question 0.44 to the Moon landing, 0.02 to the
+  cake, 0.09 to the telescope. FastFlowLM is at fault (v1.0.11 in
+  Lemonade, 2026-11-21): a known regression since v0.9.45
+  (ROCm/FastFlowLM issues #661, #732), the same weights giving vectors
+  uncorrelated with those of v0.9.42; the NPU kernel files (xclbins) of
+  `embed-gemma` from v0.9.42 put into a newer install give right
+  embeddings again. Measure again after an update of the FastFlowLM
+  backend.
 
 ### For VAF on this machine
 

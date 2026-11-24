@@ -33,10 +33,12 @@ def render(editor: FlowEditor) -> None:
     triggers = triggers if isinstance(triggers, list) else []
     ids = model.effective_ids(triggers)
     editor._trigger_headers = {}
+    editor._triggers_box = None
     with ui.expansion(
         f"Triggers ({len(triggers)})", icon="bolt", value=editor._open.get("trigger:section", bool(triggers))
     ).classes("w-full bg-slate-50 border border-slate-200 rounded-md").props("dense") as box:
         box.on_value_change(lambda e: editor._open.__setitem__("trigger:section", e.value))
+        editor._triggers_box = box
         with ui.column().classes("w-full gap-1 p-1"):
             ui.label(HINT if triggers else "None: the flow starts when someone clicks Run (or by vaf flow run). "
                      + HINT.split(". ", 1)[1]).classes("text-[11px] text-slate-500")
@@ -66,6 +68,9 @@ def _card(editor: FlowEditor, trigger: dict[str, Any], index: int, trigger_id: s
                 ui.icon(model.KIND_ICON.get(kind or "", "help_outline")).classes("text-lg text-slate-500")
                 ui.label(trigger_id).classes("font-bold text-xs text-slate-800 flex-none")
                 summary = ui.label(model.preview(trigger)).classes("text-xs text-slate-600 truncate flex-1")
+                # Marks the card while it is closed: its problems are inside
+                mark = ui.icon("warning").classes("text-base text-amber-600")
+                mark.set_visibility(False)
                 ui.badge(model.KIND_LABEL.get(kind or "", "?"), color="grey-6").props("outline")
                 with ui.row().classes("gap-0 no-wrap").on("click.stop", lambda: None):
                     ui.button(icon="delete", on_click=lambda i=index: remove(editor, i)).props(
@@ -78,9 +83,11 @@ def _card(editor: FlowEditor, trigger: dict[str, Any], index: int, trigger_id: s
                             "renaming it switches it off.")
                 for spec in model.FIELDS.get(kind or "", []):
                     _field(editor, trigger, base, spec)
+            if kind == "watch":
+                _watch_args(editor, trigger, base)
             _inputs(editor, trigger, base, kind)
             problems = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
-    editor._trigger_headers[index] = (summary, problems, trigger_id)
+    editor._trigger_headers[index] = (summary, problems, trigger_id, mark)
 
 
 def _field(editor: FlowEditor, trigger: dict[str, Any], base: list, spec: model.TriggerField) -> None:
@@ -95,7 +102,7 @@ def _field(editor: FlowEditor, trigger: dict[str, Any], base: list, spec: model.
             options = options + [str(value)]
         widget = ui.select(
             options, value=None if value is None else str(value), label=spec.label, with_input=True,
-            on_change=lambda e, p=path: _set(editor, p, e.value or None, structural=True),
+            on_change=lambda e, p=path, k=spec.key: _select(editor, p, k, e.value or None),
         ).props("dense outlined options-dense clearable").classes("min-w-[180px] flex-1 text-xs")
     elif spec.widget == "statuses":
         current = value if isinstance(value, list) else [value] if value else []
@@ -120,6 +127,48 @@ def _field(editor: FlowEditor, trigger: dict[str, Any], base: list, spec: model.
             _cron_presets(widget)
     if spec.hint:
         widget.tooltip(spec.hint)
+
+
+def _select(editor: FlowEditor, path: list, key: tuple, value: Any) -> None:
+    """Another watched tool takes other arguments: the old ones go."""
+    if key == ("watch", "tool") and editor._can_edit() and not editor._syncing \
+            and value != editor.doc.get(path):
+        editor.doc.delete(path[:-1] + ["args"])
+    _set(editor, path, value, structural=True)
+
+
+def _watch_args(editor: FlowEditor, trigger: dict[str, Any], base: list) -> None:
+    """The arguments of the watched tool, one field each (as `args:`): what
+    to read, which search, which URL."""
+    watch = trigger.get("watch") if isinstance(trigger.get("watch"), dict) else {}
+    info = editor.tools.get(str(watch.get("tool") or ""))
+    if info is None or not info.parameters:
+        return
+    args = watch.get("args") if isinstance(watch.get("args"), dict) else {}
+    with ui.expansion(f"Arguments of {info.name} ({len(args)})", icon="tune",
+                      value=bool(args) or any(p.required for p in info.parameters)).classes(
+        "w-full bg-slate-50 border border-slate-200 rounded-md"
+    ).props("dense"):
+        with ui.column().classes("w-full gap-1 p-1"):
+            ui.label(info.description or info.summary).classes("text-[11px] text-slate-500")
+            for param in info.parameters:
+                path = base + ["watch", "args", param.name]
+                value = args.get(param.name)
+                label = param.name + (" *" if param.required else "")
+                tip = " · ".join(t for t in (param.type, param.description,
+                                             f"default: {param.default}" if param.default not in (None, "") else "")
+                                 if t)
+                if param.type == "true/false":
+                    widget = ui.checkbox(label, value=bool(value), on_change=lambda e, p=path: _set(
+                        editor, p, True if e.value else None)).props("dense").classes("text-xs")
+                else:
+                    shown = model.list_text(value) if param.type.startswith("list") else (
+                        "" if value is None else str(value))
+                    widget = ui.input(label, value=shown).props("dense outlined").classes("w-full text-xs")
+                    if param.type.startswith("list"):
+                        widget.props("hint='several: separated by commas'")
+                    widget.on_value_change(lambda e, p=path, t=param.type: _set(editor, p, model.arg_value(t, e.value)))
+                widget.tooltip(tip)
 
 
 def _cron_presets(field: ui.input) -> None:
@@ -255,10 +304,34 @@ def refresh(editor: FlowEditor, local: list[str], server: list[Any]) -> None:
     """Updates each card's preview and problems after a change (no rebuild)."""
     triggers = editor.doc.get(["triggers"])
     triggers = triggers if isinstance(triggers, list) else []
-    for index, (summary, problems, trigger_id) in getattr(editor, "_trigger_headers", {}).items():
+    total: list[tuple[str, str]] = []
+    for index, (summary, problems, trigger_id, mark) in getattr(editor, "_trigger_headers", {}).items():
         if index < len(triggers):
             summary.set_text(model.preview(triggers[index]))
         items = model.problems_for(index, trigger_id, local, server)
+        total += items
         problems.set_text("\n".join(("✖ " if sev == "error" else "⚠ ") + msg for sev, msg in items))
         color = "text-rose-600" if any(sev == "error" for sev, _ in items) else "text-amber-700"
         problems.classes(replace=f"text-xs whitespace-pre-line {color}")
+        mark_problems(mark, items)
+    box = getattr(editor, "_triggers_box", None)
+    if box is not None:
+        box.props(f'caption="{problem_count(total)}"' if total else "remove=caption")
+
+
+def problem_count(items: list[tuple[str, str]]) -> str:
+    """'1 error, 2 warnings' for a closed section's caption."""
+    errors = sum(sev == "error" for sev, _ in items)
+    warnings = len(items) - errors
+    parts = ([f"✖ {errors} error{'s' if errors != 1 else ''}"] if errors else []) + (
+        [f"⚠ {warnings} warning{'s' if warnings != 1 else ''}"] if warnings else [])
+    return ", ".join(parts)
+
+
+def mark_problems(mark: ui.icon, items: list[tuple[str, str]]) -> None:
+    mark.set_visibility(bool(items))
+    if items:
+        error = any(sev == "error" for sev, _ in items)
+        mark.props(f'name={"error" if error else "warning"}')
+        mark.classes(replace=f"text-base {'text-rose-600' if error else 'text-amber-600'}")
+        mark.tooltip("\n".join(msg for _, msg in items))

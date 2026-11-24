@@ -116,3 +116,10 @@ def test_a_draft_written_by_a_tool_is_a_document_a_read_note_is_not():
         {"type": "tool", "name": "edit_text_file", "is_error": True, "result": "Saved workbench/trico/broken.md"},
     ]
     assert find_documents([steps]) == [("workbench", "trico/blueprint.md")]
+    # A flow's result saved as a file shows; a report naming the run's Markdown files does not
+    flow = [
+        {"type": "tool", "name": "get_flow_run", "result": "Flow 'X' completed. Documents: workbench/f1/notes.md"},
+        {"type": "tool", "name": "get_flow_run", "result": "Saved the result as workbench/trico/book.md (52,300 "
+                                                            "characters). Read it with read_file"},
+    ]
+    assert find_documents([flow]) == [("workbench", "trico/book.md")]

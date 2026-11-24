@@ -64,6 +64,12 @@ read what you need whole instead of guessing from the start:
   one source's summary by its file name (`step="sources"`,
   `find="Popping Consulting"`), or a section of the dossier (`find="Check"`).
   One call per source instead of paging through all of them.
+- `save_as`: a long result to keep or work on (a book's summary, a
+  dossier): `save_as="book_summary.md"` saves it whole in your work folder
+  without reading it (with `step`, that step's result). Then `read_file`
+  shows its outline and reads one part with `section`, `edit_text_file`
+  changes it, `knowledge_add` takes it into the knowledge base; the file
+  stays when the run is long gone from the conversation.
 Then answer from what you read, and say which step it came from. Back a
 judgement on a source ("adds nothing", "was rightly left out") with a
 quote from what you read; what you did not read, call a guess. A change

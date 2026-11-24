@@ -150,7 +150,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         merge_texts,
         split_text,
     )
-    from visual_agent_forge.backend.forge.tools.library.typst_tool import render_typst
+    from visual_agent_forge.backend.forge.tools.library.typst_tool import markdown_to_pdf, render_typst
     from visual_agent_forge.backend.forge.tools.library.file_manage_tool import list_files, move_file
 
     default_tools = [
@@ -179,6 +179,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         write_text_file,
         edit_text_file,
         render_typst,
+        markdown_to_pdf,
         apply_text_edits,
         compare_texts,
         split_text,

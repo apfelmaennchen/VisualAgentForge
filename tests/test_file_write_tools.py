@@ -30,6 +30,34 @@ def test_a_draft_is_written_and_then_edited_in_place(workbench):
     assert "Nothing changed" in missing and "Not found (edit): 'not in the file'" in missing
 
 
+def test_replacing_keeps_the_old_version(workbench, monkeypatch):
+    from visual_agent_forge.backend.forge.tools.library import file_write_tool
+
+    p = workbench.project
+    folder = workbench.root / "trico"
+    old = "# Blueprint V1.5\n\n" + "Löhr method, question bank. " * 300
+    run_tool(write_text_file, p, session_id="trico", name="blueprint.md", text=old)
+    new = "# Blueprint V2\n\nScientific version."
+    answer = str(run_tool(write_text_file, p, session_id="trico", name="blueprint.md", text=new, replace=True))
+    backups = sorted(folder.glob("blueprint.*-*-*_*.md"))
+    assert len(backups) == 1 and backups[0].read_text(encoding="utf-8") == old
+    assert (folder / "blueprint.md").read_text(encoding="utf-8") == new
+    assert f"it is kept as {backups[0].name}" in answer and "% shorter" in answer
+    # The copy by name only: a workbench path would show the backup beside the chat as the draft
+    assert f"workbench/trico/{backups[0].name}" not in answer
+    same_size = run_tool(write_text_file, p, session_id="trico", name="blueprint.md", text=new + "!",
+                         replace=True, json_output=True).data
+    assert same_size["replaced"] and same_size["backup"].startswith("workbench/trico/blueprint.")
+    fresh = run_tool(write_text_file, p, session_id="trico", name="notes.md", text="x", json_output=True).data
+    assert fresh == {"path": "workbench/trico/notes.md", "characters": 1, "replaced": False, "backup": None}
+    # Only the newest copies stay
+    monkeypatch.setattr(file_write_tool, "KEPT_VERSIONS", 2)
+    for n in range(3):
+        run_tool(write_text_file, p, session_id="trico", name="blueprint.md", text=f"v{n}", replace=True)
+    assert len(list(folder.glob("blueprint.*-*-*_*.md"))) == 2
+    assert not list(folder.glob("blueprint_hybrid*"))  # another draft's name is not touched
+
+
 def test_only_text_and_never_a_shared_file(workbench):
     p = workbench.project
     assert run_tool(write_text_file, p, name="table.xlsx", text="x").is_error

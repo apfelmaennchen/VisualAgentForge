@@ -7,7 +7,7 @@ description: >-
   chart as a file.
 version: "1.0.0"
 tags: [documents, pdf, typst]
-tools: [render_typst, load_skill_resource]
+tools: [render_typst, load_skill_resource, edit_text_file, markdown_to_pdf]
 ---
 # Documents with Typst
 
@@ -80,6 +80,21 @@ next line. A blank line starts a new paragraph.
   `[...]`, strings are in `"..."`.
 - Files (images, CSV) must be listed in `files` and are used by their plain
   name.
+
+## Changing a document made from markup
+
+`render_typst` keeps the markup next to the document (`onepager.typ` for
+`onepager.pdf`). To change the document, do not write the markup again:
+
+1. change the `.typ` file with `edit_text_file` (only the passages that
+   change);
+2. `render_typst(template="onepager.typ", output_name="onepager.pdf")`.
+
+## A Markdown file as PDF
+
+Text that is already a Markdown file (a draft, a blueprint, a dossier):
+`markdown_to_pdf(file_path="blueprint.md")`, not Typst markup. It keeps
+every word; a long text written again as markup loses parts.
 
 ## When render_typst reports an error
 

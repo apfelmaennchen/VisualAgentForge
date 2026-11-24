@@ -1,8 +1,9 @@
 """
 Visual Agent Forge - Folder Trigger Files
 =========================================
-What a folder trigger sees: the files of a project folder, when one is
-ready (fully written), and how it gets into the run.
+What a folder trigger sees: the files of a folder in the project's inbox
+(.forge/inbox), when one is ready (fully written), and how it gets into the
+run.
 
 Polled, not watched: the same on Linux, macOS and Windows, on network
 drives too, and files that arrived while VAF was not running are found on
@@ -26,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.schemas.flows import FlowTrigger
+from visual_agent_forge.schemas.flows import INBOX, FlowTrigger
 
 SETTLE_SECONDS = 5
 # Files still being written by browsers, office programs and copy tools
@@ -47,12 +48,13 @@ class FolderFile:
 
 
 def folder_dir(project: ProjectContext, trigger: FlowTrigger) -> Path:
-    """The watched folder; PermissionError if it resolves outside the
-    project (a symbolic link pointing elsewhere)."""
+    """The watched folder in the project's inbox; PermissionError if it
+    resolves outside it (a symbolic link pointing elsewhere)."""
     root = Path(project.path).resolve()
-    folder = (root / (trigger.folder or "")).resolve()
-    if folder == root or not folder.is_relative_to(root):
-        raise PermissionError(f"Folder '{trigger.folder}' lies outside the project.")
+    inbox = (root / INBOX).resolve()
+    folder = (inbox / (trigger.folder or "")).resolve()
+    if folder == inbox or not folder.is_relative_to(inbox):
+        raise PermissionError(f"Folder '{trigger.folder}' lies outside the project's inbox ({INBOX}).")
     return folder
 
 

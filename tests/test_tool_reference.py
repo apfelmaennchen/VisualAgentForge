@@ -85,3 +85,17 @@ def test_every_tool_for_flows_says_what_it_gives():
     missing = [get_tool_name(t) for t in get_all_tools_map().values()
                if getattr(t, "in_flows", True) and not getattr(t, "data_note", None)]
     assert not missing, f"Add data_note=... to @ollama_tool of: {missing}"
+
+
+def test_a_summary_ends_at_a_sentence_not_in_its_middle():
+    """The watch form and the builder show it: 'Lists the sub-folders and
+    files of a folder of the project ('.' for the project's own folders),
+    e.g. to see which fil...' told nobody anything."""
+    from visual_agent_forge.backend.forge.tools.tool_decorator import summary_of
+
+    text = "Lists the folders and files in a folder of the project. Folder '.' is the project folder itself."
+    assert summary_of(text, 80) == "Lists the folders and files in a folder of the project."
+    # Too little said by the first sentence: the next one too, cut at a word
+    assert summary_of("Mail tool. Lists or searches emails in INBOX or another folder, newest first.", 60) == \
+        "Mail tool. Lists or searches emails in INBOX or another…"
+    assert summary_of("Short.", 60) == "Short."

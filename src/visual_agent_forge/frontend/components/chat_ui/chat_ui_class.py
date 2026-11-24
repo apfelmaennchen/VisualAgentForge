@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from contextlib import nullcontext
 from typing import Any, Awaitable, Callable
@@ -23,6 +24,7 @@ from visual_agent_forge.frontend.components.definition_files import (
     is_own_event,
     take_over_buttons,
 )
+from visual_agent_forge.frontend.components import project_events
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.file_preview import find_documents, render_document_chips
 from visual_agent_forge.frontend.components.knowledge_sources import render_source_chips
@@ -137,6 +139,9 @@ class ChatUI:
         self.new_session_button: ui.button | None = None
         self.edit_agent_button: ui.button | None = None
         self._checking_jobs = False
+        # The server said a job started in this session ("started"), or the
+        # event stream connected again ("look"): looked at on the next tick
+        self._job_hint: str | None = "look"
 
         # The store observer is registered in render() (once a client exists)
         # and removed again in dispose().
@@ -153,13 +158,14 @@ class ChatUI:
             self.on_agent_change(self.agent_id)
         await self._follow_running_job()
 
-    async def _follow_running_job(self) -> None:
+    async def _follow_running_job(self) -> bool:
         """Shows a job that runs in this session but was started elsewhere
         (an agent step of a flow, another tab) live, like a chat job.
-        Called on open, on session switch and by a timer while idle: a flow
-        starts a new job for every agent step."""
+        Called on open, on session switch and when the server says a job
+        started here (a flow starts a new job for every agent step). True
+        when a job of the session is shown."""
         if self._checking_jobs or self.job_store.get_active_job_for_session(self.session_id):
-            return
+            return True
         self._checking_jobs = True
         session_id = self.session_id
         try:
@@ -167,11 +173,25 @@ class ChatUI:
         finally:
             self._checking_jobs = False
         if err or not job or session_id != self.session_id:
-            return
+            return False
         # History first: it holds the job's prompt, the live area follows it
         await self.fetch_remote_history()
         self.job_store.attach(session_id, job["id"], job.get("agent_id") or "")
         self._update_ui_state()
+        return True
+
+    def _note_event(self, event: Any) -> None:
+        if event is None:
+            self._job_hint = self._job_hint or "look"
+        elif event.kind == "job_started" and event.session_id == self.session_id:
+            self._job_hint = "started"
+
+    async def _apply_events(self) -> None:
+        hint, self._job_hint = self._job_hint, None
+        if hint and not await self._follow_running_job() and hint == "started":
+            # Over before we looked (a model that does not answer): its turn is in the history
+            await self.fetch_remote_history()
+            self._update_ui_state()
 
     def dispose(self) -> None:
         """Unsubscribes from the (process-wide) job store. Called when the view
@@ -180,6 +200,7 @@ class ChatUI:
         keep receiving callbacks. Safe to call more than once."""
         if self._subscribed:
             self.job_store.unsubscribe(self._poll_store_state)
+            project_events.of(self.api_client).unsubscribe(self._note_event)
             bus.off(DEFINITIONS_CHANGED, self._on_definitions_changed)
             self._subscribed = False
 
@@ -422,6 +443,8 @@ class ChatUI:
 
             if role == "user":
                 self.messages.append({"role": "user", "content": content})
+            elif role == "script":
+                self.messages.append(flow_step_message(content, steps))
             elif role in ("assistant", "agent"):
                 self.messages.append(
                     {
@@ -489,7 +512,7 @@ class ChatUI:
             self.chat_container.clear()
 
             # The newest answer's flow gets checked (older ones were replaced)
-            newest = next((m for m in reversed(self.messages) if m.get("role") != "user"), None)
+            newest = next((m for m in reversed(self.messages) if m.get("role") not in ("user", "flow_step")), None)
             # Render DB history (past turns, and running ones of other processes)
             for msg in self.messages:
                 role = msg.get("role")
@@ -498,6 +521,9 @@ class ChatUI:
                 if status == "running" and job_is_live:
                     continue
 
+                if role == "flow_step":
+                    render_flow_step(msg)
+                    continue
                 if is_user:
                     with ui.row().classes("w-full justify-end my-1"):
                         with ui.column().classes(
@@ -879,14 +905,15 @@ class ChatUI:
         self._drawn_history = None  # new containers: nothing drawn yet
         if not self._subscribed:
             self.job_store.subscribe(self._poll_store_state)
+            project_events.of(self.api_client).subscribe(self._note_event)
             bus.on(DEFINITIONS_CHANGED, self._on_definitions_changed)
             self._subscribed = True
             self._client.on_delete(self.dispose)
 
         # Polling timer so live events are rendered smoothly on the main thread
         ui.timer(STREAM_DRAW_INTERVAL, self._poll_store_state)
-        # Jobs started elsewhere in this session (flow steps)
-        ui.timer(2.0, self._follow_running_job)
+        # Jobs started elsewhere in this session (flow steps): the server says so
+        ui.timer(0.3, self._apply_events)
 
         with ui.column().classes("w-full h-full p-0 gap-1.5 flex-col items-stretch"):
             # --- TOP CONTROL BAR (without project selector) ---
@@ -1047,3 +1074,37 @@ class ChatUI:
                 self.send_button = ui.button(
                     icon="send", on_click=self.submit_prompt
                 ).props("round flat color=primary")
+
+
+FLOW_STEP_KINDS = {"script": ("terminal", "Script step"), "tool": ("build", "Tool step"),
+                   "decision": ("rule", "Decision step")}
+
+
+def flow_step_message(content: str, steps: list[dict[str, Any]]) -> dict[str, Any]:
+    """A flow step without an agent, as its session keeps it (role 'script':
+    '[<kind> <name>] <output>', the step's inputs in its steps)."""
+    step = steps[0] if steps and isinstance(steps[0], dict) else {}
+    kind = str(step.get("type") or "script_execution").removesuffix("_execution")
+    name = str(step.get(kind) or step.get("script_name") or "")
+    output = content.split("] ", 1)[1] if content.startswith("[") and "] " in content else content
+    return {"role": "flow_step", "kind": kind if kind in FLOW_STEP_KINDS else "script", "name": name,
+            "inputs": step.get("inputs"), "output": output}
+
+
+def render_flow_step(msg: dict[str, Any]) -> None:
+    """A tool, script or decision step of a flow run in this session: what it
+    got and what it gave, collapsed (the flow view has the run)."""
+    icon, label = FLOW_STEP_KINDS.get(msg["kind"], FLOW_STEP_KINDS["script"])
+    with ui.column().classes("w-full min-w-0 gap-1 my-1 border-l-2 border-slate-300 pl-3"):
+        with ui.expansion(f"{label} · {msg['name']}", icon=icon).props(
+                'dense header-class="text-xs text-slate-700 font-semibold"').classes(
+                "w-full bg-slate-100 border border-slate-200 rounded-lg"):
+            with ui.column().classes("w-full p-2 gap-1 text-xs min-w-0 overflow-x-auto"):
+                if msg.get("inputs"):
+                    ui.label("Inputs").classes("font-bold text-slate-600")
+                    ui.label(json.dumps(msg["inputs"], ensure_ascii=False, indent=2)).classes(
+                        "w-full whitespace-pre-wrap break-words font-mono text-[11px] bg-white p-2 rounded")
+                ui.label("Result").classes("font-bold text-slate-600")
+                ui.label(msg.get("output") or "(empty)").classes(
+                    "w-full whitespace-pre-wrap break-words font-mono text-[11px] bg-white p-2 rounded")
+

@@ -20,7 +20,10 @@ from typing import Any
 
 from nicegui import ui
 
+from visual_agent_forge.frontend.components import project_events
 from visual_agent_forge.frontend.components.flow_ui.flow_ui import RUN_STATUS_COLOR
+from visual_agent_forge.frontend.components.flow_ui.trigger_editor_model import KIND_ICON
+from visual_agent_forge.frontend.components.flow_ui.trigger_panel import OUTCOME_COLOR, describe, fire_text, when
 from visual_agent_forge.schemas.dashboard import (
     ActivityItem,
     CleanupRequest,
@@ -171,8 +174,10 @@ class DashboardUI:
         self.tiles_box: ui.row | None = None
         self.waiting_box: ui.column | None = None
         self.activity_box: ui.column | None = None
-        self.scheduled_card: ui.card | None = None
-        self.scheduled_box: ui.column | None = None
+        self.triggers_card: ui.card | None = None
+        self.triggers_box: ui.column | None = None
+        self.triggers_label: ui.label | None = None
+        self._triggers_stale = False  # a trigger fired or was switched: read again
         self.usage_box: ui.column | None = None
         self.system_box: ui.column | None = None
         self.project_box: ui.column | None = None
@@ -247,10 +252,10 @@ class DashboardUI:
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("WAITING FOR YOU").classes("text-xs font-bold text-slate-600")
                     self.waiting_box = ui.column().classes("w-full gap-1")
-                with ui.card().classes("w-full p-3 gap-2 shadow-xs") as self.scheduled_card:
-                    ui.label("SCHEDULED").classes("text-xs font-bold text-slate-600")
-                    self.scheduled_box = ui.column().classes("w-full gap-0")
-                self.scheduled_card.set_visibility(False)
+                with ui.card().classes("w-full p-3 gap-2 shadow-xs") as self.triggers_card:
+                    self.triggers_label = ui.label("TRIGGERS").classes("text-xs font-bold text-slate-600")
+                    self.triggers_box = ui.column().classes("w-full gap-0")
+                self.triggers_card.set_visibility(False)
                 with ui.card().classes("w-full p-3 gap-2 shadow-xs"):
                     ui.label("RUNS AND CHATS").classes("text-xs font-bold text-slate-600")
                     self.activity_box = ui.column().classes("w-full gap-0")
@@ -288,6 +293,8 @@ class DashboardUI:
                     self.system_box = ui.column().classes("w-full gap-1")
 
         ui.timer(REFRESH_SECONDS, self.refresh)
+        project_events.of(self.api_client).subscribe(self._note_event)
+        ui.timer(0.5, self._apply_events)
         ui.timer(SYSTEM_REFRESH_SECONDS, self.refresh_system)
         ui.timer(LOG_REFRESH_SECONDS, self._follow_log)
 
@@ -380,7 +387,18 @@ class DashboardUI:
         self._render_system()
 
     def dispose(self) -> None:
-        """Nothing process-wide to release; the timer goes with the elements."""
+        """The project's event listener; the timers go with the elements."""
+        project_events.of(self.api_client).unsubscribe(self._note_event)
+
+    def _note_event(self, event: Any) -> None:
+        if event is None or event.kind == "triggers_changed":
+            self._triggers_stale = True
+
+    async def _apply_events(self) -> None:
+        """A fire shows at once, not with the next refresh."""
+        if self._triggers_stale:
+            self._triggers_stale = False
+            await self.refresh(force=True)
 
     # --- data --------------------------------------------------------------
 
@@ -474,7 +492,7 @@ class DashboardUI:
     def _render_all(self) -> None:
         self._render_tiles()
         self._render_waiting()
-        self._render_scheduled()
+        self._render_triggers()
         self._render_activity()
         self._render_usage()
 
@@ -533,23 +551,47 @@ class DashboardUI:
                         "dense no-caps color=warning"
                     )
 
-    def _render_scheduled(self) -> None:
-        """The next fires of switched-on flow triggers."""
-        if not self.scheduled_box or not self.scheduled_card or not self.data:
+    def _render_triggers(self) -> None:
+        """The switched-on triggers of all flows: what each watches, when it
+        fires next or what it did last; a click opens the flow's panel."""
+        if not self.triggers_box or not self.triggers_card or not self.data:
             return
-        self.scheduled_card.set_visibility(bool(self.data.scheduled))
-        self.scheduled_box.clear()
-        with self.scheduled_box:
-            for fire in self.data.scheduled:
-                with ui.row().classes(
-                    "w-full items-center gap-2 no-wrap px-1 py-1 border-b border-slate-100 "
-                    "hover:bg-slate-50 cursor-pointer"
-                ).on("click", lambda f=fire: self._open({"view": "flows", "flow_id": f.flow_id})):
-                    ui.icon("schedule", color="grey-7").classes("text-base")
-                    ui.label(f"{fire.flow_id} · {fire.trigger_id}").classes("text-sm text-slate-800 truncate flex-1")
-                    ui.label(f"{fire.next_fire.astimezone():%a %d.%m. %H:%M}").classes(
-                        "text-xs text-slate-500 whitespace-nowrap"
-                    )
+        on, off = self.data.triggers, self.data.triggers_off
+        self.triggers_card.set_visibility(bool(on or off))
+        if self.triggers_label:
+            self.triggers_label.set_text(f"TRIGGERS · {len(on)} on" + (f", {off} off" if off else ""))
+        self.triggers_box.clear()
+        with self.triggers_box:
+            if not on:
+                ui.label("All triggers are off; switch one on in its flow (Flows › Run › Triggers).").classes(
+                    "text-xs text-slate-400")
+            for info in on:
+                self._trigger_row(info)
+
+    def _trigger_row(self, info: Any) -> None:
+        target = {"view": "flows", "flow_id": info.flow_id, "show_triggers": True}
+        with ui.row().classes(
+            "w-full items-center gap-2 no-wrap px-1 py-1 border-b border-slate-100 hover:bg-slate-50 cursor-pointer"
+        ).on("click", lambda t=target: self._open(dict(t))):
+            ui.icon(KIND_ICON.get(info.kind, "bolt"), color="negative" if info.problem else "grey-7").classes(
+                "text-base")
+            with ui.column().classes("flex-1 min-w-0 gap-0"):
+                ui.label(f"{info.flow_id} · {info.id}").classes("text-sm text-slate-800 truncate")
+                detail = info.problem or describe(info)
+                ui.label(detail).classes(
+                    "text-[11px] truncate " + ("text-rose-600" if info.problem else "text-slate-500 font-mono")
+                ).tooltip(detail)
+            if info.waiting:
+                ui.badge(f"{info.waiting} waiting", color="warning").classes("text-[10px]")
+            if info.next_fire:
+                ui.label(f"next {when(info.next_fire)}").classes("text-xs text-slate-500 whitespace-nowrap")
+            elif info.recent:
+                last = info.recent[0]
+                ui.badge(last.outcome, color=OUTCOME_COLOR.get(last.outcome, "grey-6")).classes("text-[10px]")
+                ui.label(when(last.fired_at)).classes("text-xs text-slate-500 whitespace-nowrap").tooltip(
+                    fire_text(last))
+            else:
+                ui.label("not fired yet").classes("text-xs text-slate-400 whitespace-nowrap")
 
     def _render_activity(self) -> None:
         if not self.activity_box or not self.data:

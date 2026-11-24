@@ -173,6 +173,34 @@ def test_a_long_result_and_a_steps_result_are_read_whole(project, loop):
     assert beyond == "Nothing from character 20000 on: the result has 10,999 characters."
 
 
+def test_pages_follow_the_agents_context(project, loop):
+    run_id = execution_id(start_flow(_project=project, _session_id="chat", _event_loop=loop,
+                                     flow_id="greeting", inputs={"who": "Anna", "times": 1000}))
+    wait_for(lambda: on(loop, flow_run_manager.get(project, run_id)).status is FlowRunStatus.COMPLETED)
+    # 8k context: about 7,000 characters per page instead of 6,000
+    page = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, start=1500, _num_ctx=8192)
+    assert "[characters 1,500–8,668 of 10,999; go on with get_flow_run(execution_id, start=8668)]" in page
+
+
+def test_a_result_is_saved_as_a_file_without_reading_it(project, loop):
+    run_id = execution_id(start_flow(_project=project, _session_id="chat", _event_loop=loop,
+                                     flow_id="greeting", inputs={"who": "Anna", "times": 1000}))
+    wait_for(lambda: on(loop, flow_run_manager.get(project, run_id)).status is FlowRunStatus.COMPLETED)
+    whole = " ".join(["hello Anna"] * 1000)
+    saved = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, save_as="book.md",
+                         _session_id="chat")
+    assert saved.startswith("Saved the result as workbench/chat/book.md (10,999 characters).")
+    assert "hello Anna hello" not in saved  # the text itself does not go through the model
+    assert (project.workbench_dir / "chat" / "book.md").read_text(encoding="utf-8") == whole
+    step = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, step="greet",
+                        save_as="greet.txt", _session_id="chat")
+    assert "Saved step 'greet' as workbench/chat/greet.txt" in step
+    with pytest.raises(ValueError, match="exists already"):
+        get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, save_as="book.md", _session_id="chat")
+    with pytest.raises(ValueError, match="only text files"):
+        get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, save_as="book.pdf", _session_id="chat")
+
+
 def test_review_note_is_replaced_by_the_newer_one(project, loop):
     run_id = execution_id(start_flow(_project=project, _session_id="chat", _event_loop=loop, flow_id="reviewed"))
     wait_for(lambda: on(loop, flow_run_manager.get(project, run_id)).status is FlowRunStatus.AWAITING_INPUT)

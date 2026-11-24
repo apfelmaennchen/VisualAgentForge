@@ -35,10 +35,12 @@ class TriggerInfo(BaseModel):
     search: str | None = Field(default=None, description="Mail: the IMAP search that narrows the mails")
     poll: str | None = Field(default=None, description="Mail and watch: how often it looks, e.g. '2m'")
     move_to: str | None = Field(default=None, description="Mail: where a mail goes once its run started")
+    senders: list[str] = Field(default_factory=list,
+                               description="Mail: the only senders let in, each proven by a DKIM signature")
     when: str | None = Field(default=None, description="Watch: the condition on the tool's result")
     last_look: datetime | None = Field(default=None, description="Watch: when the tool was last called")
     last_value: str | None = Field(default=None, description="Watch: the tool's last result, shortened")
-    last_error: str | None = Field(default=None, description="Folder, mail, watch: the last look's error")
+    last_error: str | None = Field(default=None, description="Mail, watch: the last look's error")
     url: str | None = Field(default=None, description="Webhook: its secret URL (made when first switched on)")
     statuses: list[str] = Field(default_factory=list, description="After: which ends of the other flow count")
     inputs: dict[str, Any] = Field(default_factory=dict)
@@ -51,13 +53,17 @@ class TriggerInfo(BaseModel):
     recent: list[TriggerFireInfo] = Field(default_factory=list, description="Latest fires, newest first")
 
 
-class TriggerUpdateRequest(BaseModel):
-    enabled: bool = Field(..., description="Switch the trigger on or off")
-
-
-class ScheduledFire(BaseModel):
-    """A switched-on trigger's next fire, for the dashboard."""
+class TriggerEvent(BaseModel):
+    """Something a trigger of the flow did (GET /flows/{id}/triggers/stream):
+    a fire with its outcome, or a change of what the panel shows (switched,
+    files waiting, a watch's look) with outcome None. The run view reads the
+    triggers again and follows a run that was started."""
 
     flow_id: str
     trigger_id: str
-    next_fire: datetime
+    outcome: FireOutcome | None = None
+    execution_id: str | None = Field(default=None, description="The run it started")
+
+
+class TriggerUpdateRequest(BaseModel):
+    enabled: bool = Field(..., description="Switch the trigger on or off")

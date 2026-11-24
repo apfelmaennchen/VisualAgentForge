@@ -55,6 +55,8 @@ _BARE_REF = re.compile(r"\{\{\s*(\w+)\s*[|}]")
 _RESERVED_NAMES = {"steps", "inputs", "initial_inputs", "loop"}
 
 NEW_SESSION = "__new__"
+# A run someone is working on: a run a trigger starts does not replace it in the view
+BUSY_STATUSES = (FlowRunStatus.RUNNING, FlowRunStatus.PAUSED, FlowRunStatus.AWAITING_INPUT)
 
 RUN_STATUS_COLOR = {
     "running": "primary",
@@ -123,6 +125,7 @@ class FlowUI:
         unsaved: dict[str, str] | None = None,
         on_unsaved: Callable[[dict[str, str]], None] | None = None,
         prefer_active: bool = False,
+        show_triggers: bool = False,
     ):
         """`flow_id` / `execution_id` open that flow and run (from the
         dashboard, or the ones open last) instead of the first flow and its
@@ -163,7 +166,10 @@ class FlowUI:
         # was typed
         self._start_form_flow: str | None = None
         self._start_form_kinds: dict[str, str] = {}
-        self.triggers = TriggerPanel(api_client, on_run_started=self._show_triggered_run)
+        self.triggers = TriggerPanel(api_client, on_run_started=self._show_triggered_run,
+                                     on_triggered_run=self._follow_triggered_run)
+        # Opened from the dashboard's list of triggers: their panel open
+        self.triggers.open_first = show_triggers
 
         self._client: Client | None = None
         self._subscribed = False
@@ -287,6 +293,7 @@ class FlowUI:
             await self._refresh_sessions(select=session)
 
     def dispose(self) -> None:
+        self.triggers.stop()
         if self._subscribed:
             self.store.unsubscribe(self._on_store_update)
             bus.off(DEFINITIONS_CHANGED, self._on_definitions_changed)
@@ -391,6 +398,17 @@ class FlowUI:
         """A run a trigger started (a test fire, a click on its last fire)."""
         await self._refresh_runs()
         await self._select_run(execution_id)
+
+    async def _follow_triggered_run(self, execution_id: str) -> None:
+        """A run a trigger started on its own (a file, a mail, a schedule):
+        shown, so its result appears without a refresh; unless the run shown
+        still runs or waits for its review, which is not taken away."""
+        view = self._view()
+        if view and view.run.execution_id != execution_id and view.run.status in BUSY_STATUSES:
+            await self._refresh_runs()
+            ui.notify("A trigger started a new run; it is listed under Run.", color="info")
+            return
+        await self._show_triggered_run(execution_id)
 
     async def _run_exists(self, execution_id: str) -> bool:
         run, err = await self.api_client.flows.get_run(execution_id)
@@ -499,6 +517,22 @@ class FlowUI:
         self.execution_id = None  # force re-selection
         await self._refresh_runs()
         await self._select_run(execution_id)
+        await self._note_triggers()
+
+    async def _note_triggers(self) -> None:
+        """A flow with triggers, started by hand: say that this was one run and
+        the triggers act on their own (a tester thought Start switches them on)."""
+        info = self.flows.get(self.flow_id or "")
+        if not (info and info.config.triggers):
+            return
+        infos, err = await self.api_client.flows.triggers(self.flow_id)
+        if err or not infos:
+            return
+        on = [i for i in infos if i.enabled]
+        state = (f"{len(on)} of {len(infos)} on" if on else f"{len(infos)}, all off")
+        ui.notify(f"This was one run. The flow's triggers ({state}) start it on their own while VAF runs, "
+                  "without Start; switch them on or off in the Triggers panel above.",
+                  type="info", timeout=9000, close_button=True)
 
     async def _confirm_run_despite(self, problems: list[Any]) -> bool:
         """Shows the problems that blocked the start; nothing ran yet."""
@@ -1285,12 +1319,13 @@ class FlowUI:
                 ):
                     with ui.card().classes("w-full p-3 gap-1 shadow-xs"):
                         self.header_box = ui.column().classes("w-full gap-1")
+                    # Who starts it, what a run gets, what it does: the order of Edit mode
+                    self.triggers.render()
                     with ui.expansion("INPUTS", icon="tune", value=True).classes(
                         "w-full border border-slate-200 rounded-lg bg-white text-xs font-bold "
                         "text-slate-700 shadow-xs"
                     ):
                         self.inputs_box = ui.column().classes("w-full gap-2 p-2 font-normal")
-                    self.triggers.render()
                     self.steps_box = ui.column().classes("w-full gap-2 items-stretch")
 
                 with ui.row().classes(

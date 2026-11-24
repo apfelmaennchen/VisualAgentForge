@@ -228,6 +228,24 @@ vaf knowledge reindex [--project P] [--folder F]
      e.g. `RECORD_MODEL_CALLS=true`, could keep the whole call with the
      turn for later (a test series, a flow run to look into next day). Off
      by default: a call holds the whole conversation and its tool results.
+   - **Small screens** (after the release; seen 2026-11-22 on a laptop,
+     about 1,900 px wide at 150 % scaling): the inspector's header buttons
+     overlap (the download icon over the "AGENT" label, the refresh icon
+     over *Flows*), the sidebar scrolls sideways and cuts the logo, the
+     builder selector is cut to "vaf_b…". To check: the inspector header
+     wrapping to a second row or moving rare buttons into a ⋮ menu, the
+     sidebar narrower (icons only below a width), the chat and inspector
+     columns' minimum widths; a Playwright pass at 1,280 × 720 and at 125 /
+     150 % scaling. Until then the browser's zoom helps: at 80 % that laptop
+     shows everything right.
+   - **Flow steps in the agents' history** (after the release; 2026-11-23):
+     script, tool and decision steps are turns of the session and shown in
+     the Workbench, but the history sent to a model leaves them out (agents
+     find them with the session history tools). In a shared session (a
+     mail trigger with `session: trico`) Trico would see that a tool step
+     sent his answer. Then as tool calls in the history, so a tool step
+     that read outside content counts as outside content
+     (`external_results`), and a long result shortened like an agent's.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.
    - Idea: a **UI agent** in the chat that does what the UI does (create an
@@ -362,8 +380,9 @@ vaf knowledge reindex [--project P] [--folder F]
   - **The chat shows the news at once** (2026-11-13): when the run stops
     or waits for a review, a notice appears in the chat that started it
     ("⚑ Collect sources waits for your review → open run"), without an
-    agent turn: the chat polls its session anyway, and the note is stored
-    already (today the agent tells it only with the next message; Trico
+    agent turn: the chat listens to the project's events anyway (a job
+    started, what waits changed; 2026-11-23), a notice would be one more,
+    and the note is stored already (today the agent tells it only with the next message; Trico
     had promised "I'll report back", which an agent cannot).
   - **A link to the run in the answer**, like the dashboard's rows: a chip
     under the `start_flow` call (built from the tool's result, not written
@@ -545,6 +564,64 @@ the dashboard. All get their server from one module.
   0.9999, another quantisation less: measure it (e.g. `qwen3-embedding:4b`
   in two quantisations). With one Ollama, today's usual case, it cannot
   happen: after the release.
+
+### D4b. A second engine: the NPU and the CPU (idea 2026-11-21, after the release)
+
+A server that runs day and night has more than its GPU: the NPU of a
+Ryzen AI Max (XDNA 2) and the CPU's cores sit idle while the iGPU serves
+the chat. Use what is there: work that does not hurry runs there, around
+the clock, at little power, and hands its result to a flow on the GPU
+(a `mail`, `folder` or `after` trigger, or a sub-flow).
+
+What the NPU does today ([model benchmarks](../reference/model_benchmarks.md#the-npu-fastflowlm-through-lemonade-2026-11-21),
+FastFlowLM through Lemonade, a 12B): it writes about 6 tokens a second
+(the iGPU 41–46), reads about 300 (the iGPU 1,000–1,500), 1.7 s per call;
+tools only through Lemonade, without streaming. So: **short output, no
+hurry**; nothing interactive.
+
+- **Sorting mail** (the first pilot): the mail trigger, a small model on
+  the NPU gives one label (invoice, request, newsletter, urgent): a short
+  prompt, a few tokens, 3–5 s a mail, the GPU untouched; only what
+  matters goes to a flow on the GPU that drafts a reply.
+- **Embeddings while indexing** (the biggest gain, once FastFlowLM's
+  `embed-gemma` is right again: a regression since v0.9.45): only reading,
+  32 passages in 7.8 s against 9.5 s on the iGPU, the iGPU free while a
+  book is indexed. With `VAF_EMBEDDINGS_HOST` (D4).
+- **Sorting documents:** a folder trigger for scans, OCR on the CPU, the
+  NPU names kind, date and sender (short JSON); checking an invoice goes
+  to the GPU.
+- **Work at night with much writing:** summaries of newly collected
+  sources (the per-document summaries of *Synthesize documents*): about
+  50 s per 300 tokens, a hundred in an hour and a half; in the morning
+  the GPU is free for the dossier. Also a long chat's history summary
+  (`vaf_session_summarizer`) after the conversation.
+- **Audio:** transcription before a summary on the GPU; Lemonade's
+  Whisper uses the NPU only on Windows, on Linux whisper.cpp runs on the
+  CPU, the third engine.
+- **Not for it:** Trico, the builder, anything a person waits for; a
+  check of every tool result (the 1.7 s per call add up).
+
+What VAF needs:
+
+- **A host per agent or model** (the core; D4's `VAF_OLLAMA_HOSTS`
+  pinning, or a host named in the setting for a model): an agent such as
+  `inbox_classifier` runs on the host *npu*. Lemonade speaks Ollama's API
+  (`/api/chat` with tools, `/api/embed`).
+- **One at a time:** the NPU queues requests (FastFlowLM's log: "NPU
+  busy, request queued"); flows on it run one after another, Lemonade
+  ends a backend call after 10 minutes.
+- **Check before a pilot:** structured output (`format` with a JSON
+  schema, used by classifying steps), `think`, the context size (Lemonade
+  sets it at load, not per request), and that the telemetry copes without
+  timings (`vaf bench` does).
+- **Intel NPUs** (low priority, a look when an Intel device is at hand):
+  Ollama does not use them; OpenVINO GenAI runs language models on the
+  NPU (Core Ultra, from Meteor Lake; older Intel CPUs have none).
+  [NoLlama](https://github.com/aweussom/NoLlama) (one maintainer) serves
+  Intel NPU, Arc GPU and CPU with Ollama's API, so VAF could talk to it
+  like to Lemonade: measure it with `vaf bench` (`OLLAMA_HOST` on it).
+  Reports so far: small models slow on the NPU (Lunar Lake, a 1B model at
+  2 tokens a second), speech recognition (Whisper) its real use.
 
 ### D5. Chat commands
 
@@ -960,6 +1037,11 @@ A tutorial in the getting started guide that leads through building
 run record, a change request, a step by hand), next to or instead of some
 example flows: a user gets the example and learns how to get there. Its
 material: [builder_journey.md](builder_journey.md).
+
+Small examples from real use go into the concept pages first, for the
+tutorial to take up: an agent fitted to a skill in the Skills view
+([skills](../concepts/skills.md#example-an-agent-fitted-to-a-skill),
+2026-11-22).
 
 A second chapter, **extending a flow** (idea, 2026-11-15): *Collect
 sources* gets papers from OpenAlex as a second source next to the web

@@ -78,13 +78,14 @@ class SessionsClient:
         job_id: str | None = None,
         flow_id: str | None = None,
         flow_execution_id: str | None = None,
+        timeout: float = 5.0,
     ) -> tuple[list[dict[str, Any]], str | None]:
         """Fetches the message history for a session, preserving 'steps' and
 
         'telemetry' objects for assistant turns.
 
         Supports optional telemetry metadata filtering by job_id, flow_id, or
-        flow_execution_id.
+        flow_execution_id. max_turns=0: all turns (a download of the session).
         """
         try:
             params: dict[str, Any] = {}
@@ -100,7 +101,7 @@ class SessionsClient:
             res = await self._client.get(
                 f"{self._base_url}/api/v1/sessions/{session_id}/history",
                 params=params,
-                timeout=5.0,
+                timeout=timeout,
             )
             if res.status_code == 404:
                 return [], None

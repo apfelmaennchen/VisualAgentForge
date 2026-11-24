@@ -145,7 +145,7 @@ like everything else (large binaries may belong into `.gitignore`).
    ([model benchmarks](../reference/model_benchmarks.md#reranking-the-knowledge-search-2026-11-16)).
 
 A flow can start for every document once it is indexed (summarize it,
-sort it into a register): a [knowledge trigger](flows.md#triggers-flows-that-start-themselves).
+sort it into a register): a [knowledge trigger](triggers.md#a-knowledge-folder).
 
 From a terminal: `vaf knowledge reindex [--folder F] [--force]`, see
 [the CLI](../reference/cli.md).

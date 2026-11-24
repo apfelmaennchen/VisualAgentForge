@@ -37,7 +37,7 @@ Every tool with its parameters, approval rule and settings:
 | Mail (IMAP) | `imap_read_emails` (search with IMAP criteria), `imap_list_folders`, `imap_create_folder`, `imap_move_email`, `imap_set_flags`, `imap_delete_email` (these three take a list of up to 50 IDs: one call, one approval), `imap_download_attachments` |
 | Mail (SMTP) | `smtp_send_email` (with attachments from the work or knowledge folder) |
 | Spreadsheets (CSV/XLSX/ODS) | `analyze_tabular_file`, `search_tabular_file_rows`, `compare_tabular_files`, `add_tabular_column`, `append_tabular_rows`, `update_tabular_file_cell`, `batch_update_tabular_rows` |
-| Documents | `read_file` (any document the knowledge base reads, as Markdown: text, Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books; a flow gets all of it, a chat a quarter of the agent's context per call, a long file with its outline first, one section by its heading with `section`), `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst), `apply_text_edits` (build changes old → new and insertions into a text word for word), `compare_texts` (changed sentences, word counts, passages that must stay), `split_text`, `merge_texts` |
+| Documents | `markdown_to_pdf` (a Markdown file as PDF, word for word), `read_file` (any document the knowledge base reads, as Markdown: text, Word, PowerPoint, Excel, OpenDocument, PDF, HTML, e-books; JSON and YAML as they are, e.g. a session downloaded as JSON; a flow gets all of it, a chat a quarter of the agent's context per call, a long file with its outline first, one section by its heading with `section`), `analyze_pdf_file`, `ocr_image_file`, `download_file`, `render_typst` (PDF, SVG, PNG with Typst), `apply_text_edits` (build changes old → new and insertions into a text word for word), `compare_texts` (changed sentences, word counts, passages that must stay), `split_text`, `merge_texts` |
 | Filing | `move_file` (moves or copies a file into a folder of the project, e.g. `ablage/rechnungen`; never overwrites), `list_files` (the folders and files of a project folder) |
 | Knowledge | `knowledge_list_structure`, `knowledge_search`, `knowledge_fetch_context_window`, `knowledge_file_outline`, `knowledge_fetch_chunks`, `knowledge_add` (a web page, a file behind a URL or a work file into `knowledge/`, indexed in the background) |
 | Web | `websearch`, `scrape_website` (a page's main text, a PDF behind the link too), `openalex_search` (scholarly papers, see below), `xray_search_linkedin`, `generic_api_request` |
@@ -61,7 +61,10 @@ only. OpenAlex's notes to AI agents in its answers are not passed on.
 
 **Drafts as files:** `write_text_file` saves a text file (Markdown, text,
 JSON, YAML) in the session's work folder, a draft to work on over time;
-it replaces a file of the same name only with `replace: true`.
+it replaces a file of the same name only with `replace: true`, and then
+keeps the old version beside it as a dated copy (`blueprint.2026-11-19_001005.md`,
+the newest five); a new text much shorter than the old gets a word in the
+answer, with the copy's name to take lost parts from.
 `edit_text_file` changes such a file in parts and saves it: the model
 quotes the passage to replace or to insert after, VAF finds it (whitespace
 and quotation marks do not count) and says what it did not find, so a
@@ -111,7 +114,7 @@ versions are still read in that session.)
 
 **Read-only tools** only read (mail, tables, PDFs, the knowledge base, the
 web, places, the clock, remembered facts) and change nothing; the tool
-reference marks them. A flow's [watch trigger](flows.md#triggers-flows-that-start-themselves)
+reference marks them. A flow's [watch trigger](triggers.md#a-watch)
 may call only those, unattended. Needing no approval is not the same:
 moving a mail or writing a table needs none either, but changes something.
 `generic_api_request` reads with GET only (anything else needs approval).
@@ -138,7 +141,9 @@ arguments (recipient, subject, text, attachments …), and the reason when a
 tool that usually runs unasked asks this time. *Approve* runs the tool,
 *Reject* returns your note to the agent. (A flow's `tool` step has no
 approval card: a tool that needs approval runs there only with `approve:
-true` on the step, see [flows](flows.md#tools-tool).) The decision stays in the session
+true` on the step and a review step before it, see [flows](flows.md#tools-tool);
+`smtp_send_email` with its recipients written as fixed values needs no
+review there.) The decision stays in the session
 history. Without a decision the call is denied after
 `VAF_APPROVAL_TIMEOUT_SECONDS` (30 minutes).
 
@@ -202,6 +207,9 @@ received mail or on a scraped page) cannot turn an agent against you:
   allows local services with `ALLOW_PRIVATE_HOSTS`.
 - **API keys** are sent only to the hosts listed in `<NAME>_HOSTS`, never
   on a redirect, and are masked in responses.
+- **Mail triggers** let only proven senders in with `senders:` (a valid
+  DKIM signature of the sender's domain, see [triggers](triggers.md#a-mail-folder)):
+  a forged From line does not start a flow.
 - **Mail** attachments can only come from the work or knowledge folder;
   message ids are real IMAP UIDs, each checked on its own; ranges like `1:*`
   are refused, and move/delete/flag take at most 50 IDs per call. Deleting
@@ -279,7 +287,10 @@ compiler built into VAF (no LaTeX, no server). The template's agent
   from. This works well with small models; Typst itself they know less
   well.
 - **source:** Typst markup for anything else; the skill has a short cheat
-  sheet (Typst is not LaTeX and not Markdown).
+  sheet (Typst is not LaTeX and not Markdown). The markup is kept beside
+  the document (`onepager.typ` for `onepager.pdf`; an older one as a dated
+  copy): a change is an edit of that file (`edit_text_file`) and a render
+  with `template="onepager.typ"`, not the whole markup written again.
 - **files:** images or data from the work or knowledge folder, found with
   the usual file rules and used by their plain names. Typst reads only
   inside a fresh temporary folder per call, never other project files.
@@ -315,6 +326,16 @@ finds it by name (the tool lists the templates when a name is wrong).
 are downloaded once from packages.typst.org into VAF's folder
 (`cache/typst-packages`, shared by all projects) and then work offline.
 
+**Markdown as PDF:** `markdown_to_pdf(file_path="blueprint.md")` makes a
+PDF of a Markdown file without a model: Typst's package
+[cmarker](https://typst.app/universe/package/cmarker) turns it into Typst
+(headings, lists, tables, code, links, the file's own images; a web image
+or a missing one becomes its alt text), A4 with page numbers, hyphenation
+in the text's language. Every word arrives as written; a long draft that a
+model had to write anew as markup lost parts. Trico has the tool for his
+drafts; the package is downloaded once like any `@preview` package (offline
+afterwards). HTML comments with Typst code in the Markdown are not run.
+
 ## Images and sub-agents
 
 `run_sub_agent` (only to agents a skill of the caller names, see
@@ -344,12 +365,16 @@ built-in skill `run_flows`):
 - `get_flow_run`: the state of a run: running, waiting for a review,
   failed, or completed with its result and documents (a long result as
   its start, its end, where a dossier's check stands, and its sections). To
-  discuss a result the agent reads it whole: `start` pages on (6,000
-  characters at a time), `step` reads one step's result (the report lists
+  discuss a result the agent reads it whole: `start` pages on (a quarter
+  of the agent's context at a time, as `read_file`), `step` reads one step's result (the report lists
   the step ids), e.g. the summaries a dossier was written from, and `find`
   only the parts holding a text (the section under its heading, e.g. one
-  source's summary by its file name). Its text counts as outside content
-  (what the run's steps read).
+  source's summary by its file name). `save_as` saves the result (or a
+  step's) whole as a text file in the agent's work folder, written by VAF,
+  not copied by the model: a book's summary of 50,000 characters is then
+  read by section (`read_file`), changed (`edit_text_file`) or added to
+  the knowledge base, and shows beside the chat. Its text counts as
+  outside content (what the run's steps read).
 
 When a run the agent started stops (completed, failed, cancelled, waiting
 for a review), its chat session gets a **note**. The next message in that

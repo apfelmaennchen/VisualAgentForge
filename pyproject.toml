@@ -54,6 +54,7 @@ dependencies = [
     "typst>=0.15",
     "py3langid>=0.4.0", # knowledge: language of each file (97 languages, model shipped)
     "apscheduler>=3.11,<4",
+    "dkimpy>=1.1.8",
 ]
 
 [project.urls]
@@ -97,6 +98,7 @@ packages = ["src/visual_agent_forge"]
 [tool.hatch.build.targets.wheel.force-include]
 "docs/README.md" = "visual_agent_forge/builtin_skills/vaf_help/docs/README.md"
 "docs/getting-started.md" = "visual_agent_forge/builtin_skills/vaf_help/docs/getting-started.md"
+"docs/changelog.md" = "visual_agent_forge/builtin_skills/vaf_help/docs/changelog.md"
 "docs/concepts" = "visual_agent_forge/builtin_skills/vaf_help/docs/concepts"
 "docs/reference" = "visual_agent_forge/builtin_skills/vaf_help/docs/reference"
 "docs/plans" = "visual_agent_forge/builtin_skills/vaf_help/docs/plans"

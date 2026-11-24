@@ -19,6 +19,8 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
+    input_text,
+    input_value,
     DECISION_FIELDS,
     DECISION_TYPES,
     FIELD_HINTS,
@@ -702,7 +704,8 @@ class FlowEditor:
         Applying rebuilds the cards; the cursor then goes back to where the
         user sent it: `tab_to` after TAB, the same field after ENTER."""
         value = self.doc.get(path)
-        field = ui.input(label=label, value="" if value is None else str(value)).props(
+        shown = input_text(value) if self._is_input(path) else "" if value is None else str(value)
+        field = ui.input(label=label, value=shown).props(
             "dense outlined"
         ).classes(f"text-xs {classes}")
         self._fields[tuple(path)] = field
@@ -923,6 +926,8 @@ class FlowEditor:
         """Value change that does not affect the card structure."""
         if self._syncing or not self._can_edit():
             return
+        if self._is_input(path) and isinstance(value, str):
+            value = input_value(value)  # ["a@b.de"] is a list, as in the file
         if value in (None, "") and path[-1] not in ("name", "description") and not self._is_input(path):
             self.doc.delete(path)
         else:
@@ -1174,6 +1179,14 @@ class FlowEditor:
 
     def _show_errors(self) -> None:
         trigger_cards.refresh(self, self._report.header, self._server_problems)
+        box = getattr(self, "_header_box", None)
+        if box is not None:
+            # Closed, the flow's header still says what is wrong in it (and its triggers)
+            items = self._problems_for(()) + [
+                ("error", m) for m in self._report.header if is_trigger_problem(m)] + [
+                (p.severity, p.message) for p in self._server_problems
+                if not p.step_path and is_trigger_problem(p.field or "")]
+            box.props(f'caption="{trigger_cards.problem_count(items)}"' if items else "remove=caption")
         targets = list(self._error_labels.items())
         if self._header_errors:
             targets.append(((), self._header_errors))
