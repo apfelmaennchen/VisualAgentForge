@@ -1106,7 +1106,7 @@ allows it already). Examples then do not tie the code, its tests and its
 documentation to them.
 
 Launch polish: a version number that is shown and released, CI running the
-tests, screenshots in the README, `docs/developer/writing-tools.md` (B).
+tests, screenshots in the README, ✅ `docs/developer/writing-tools.md` (B, 2026-11-24).
 When the repository goes public: switch on *Settings › Code security ›
 Private vulnerability reporting* (GitHub offers it for public repositories
 only); `SECURITY.md` points to it.
