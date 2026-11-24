@@ -46,6 +46,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_blocks_model import (
 from visual_agent_forge.frontend.components.definition_files import create_definition
 from visual_agent_forge.frontend.components.flow_ui.flow_editor import FlowEditor
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
+    input_text,
     StepPath,
     available_references,
     child_path,
@@ -510,7 +511,8 @@ class BlockEditor(FlowEditor):
         layout = "flex-wrap gap-y-1" if bare else "no-wrap overflow-hidden"
         layout += " flex-1" if grow else " flex-shrink"
         with ui.row().classes(f"items-center gap-1 cursor-pointer min-w-0 {layout}") as box:
-            parts = [p for p in segments(value, scope, bare=bare) if p.kind == "ref" or p.text.strip()]
+            shown = input_text(value) if isinstance(value, (list, dict)) else value
+            parts = [p for p in segments(shown, scope, bare=bare) if p.kind == "ref" or p.text.strip()]
             if not parts:
                 ui.label("empty").classes(f"{PILL} border border-dashed border-slate-300 text-slate-400 italic")
             for part in parts:
@@ -524,7 +526,7 @@ class BlockEditor(FlowEditor):
                     ui.label(part.text.strip()).classes(f"{PILL} bg-slate-100 text-slate-700 font-normal")
             with ui.menu().props("anchor='bottom left' self='top left'") as menu:
                 with ui.column().classes("w-[460px] gap-2 p-3"):
-                    field = ui.textarea(value="" if value is None else str(value)).props(
+                    field = ui.textarea(value=input_text(value)).props(
                         "dense outlined autogrow").classes("w-full text-xs font-mono")
                     field.on_value_change(lambda e, p=path: self._set(p, e.value))
                     references = available_references(

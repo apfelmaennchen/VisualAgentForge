@@ -454,3 +454,11 @@ def test_a_form_field_name_with_a_space_is_an_error(project):
                            '      - name: "Ihre Größe"\n        type: text\n  - id: shout\n', 1)
     errors = [m for s, step, f, m in problems(project, text) if f == "form.Ihre Größe" and "a name is" in m]
     assert len(errors) == 1 and "Name it 'ihre_groesse'" in errors[0]
+
+
+def test_a_list_in_quotes_is_told_to_lose_them(project):
+    """The editor once wrote a list back as Python text ("['a@b.de']"); the
+    hint then put that text into brackets once more."""
+    found = problems(project, SEND_FLOW.format(input_type="text", to='"[\'anna@example.com\']"'))
+    errors = [m for s, step, f, m in found if f == "inputs.to_addresses"]
+    assert len(errors) == 1 and 'write it without them: to_addresses: ["anna@example.com"]' in errors[0]

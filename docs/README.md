@@ -36,6 +36,13 @@ developers.
 
 Newest first. Details are in the pages above and in the git log.
 
+### 2026-11-24
+- Flow editor: an input that is a list (`to_addresses: ["a@b.de"]`) is
+  shown as `["a@b.de"]` and stays a list when its field is edited; it was
+  written back as the text `"['a@b.de']"`, which the tool refused. A list
+  typed in brackets is a list. The check's hint for such a text says to
+  drop the quotes instead of putting brackets around it.
+
 ### 2026-11-23
 - Mail triggers: `senders: you@example.com` (or `@example.com`) lets only
   those senders in, each proven by a valid DKIM signature of their

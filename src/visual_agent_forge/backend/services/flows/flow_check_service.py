@@ -49,6 +49,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import yaml
 from jinja2 import TemplateSyntaxError, meta
 from pydantic import ValidationError
 from jinja2.sandbox import SandboxedEnvironment
@@ -706,9 +707,8 @@ class FlowChecker:
                               step, path, f"inputs.{name}")
             for name, info in fields.items():
                 if name in mapped and (why := self._text_for_list(info.annotation, step.inputs[name])):
-                    self._add("error", f"'{name}' on tool '{step.tool}' takes a list, {why}: write it in brackets, "
-                              f"e.g. {name}: [{json.dumps(step.inputs[name], ensure_ascii=False)}].",
-                              step, path, f"inputs.{name}")
+                    self._add("error", f"'{name}' on tool '{step.tool}' takes a list, {why}: "
+                              f"{_as_list_hint(name, step.inputs[name])}", step, path, f"inputs.{name}")
             for name in sorted(mapped - set(fields)):
                 self._add("error", f"Tool '{step.tool}' has no argument '{name}' "
                           f"(arguments: {', '.join(fields) or '-'}).{_hint(name, list(fields), show_all=False)}",
@@ -992,6 +992,19 @@ def _fixed_hint(tool: Any) -> str:
         return ""
     return (f" Or write {' and '.join(f'`{n}`' for n in names)} as fixed values (e.g. "
             f"{names[0]}: [\"you@example.com\"]): then it reaches only them, and no review is needed.")
+
+
+def _as_list_hint(name: str, text: str) -> str:
+    """How to write it: a list in quotes ("['a@b.de']") loses the quotes,
+    one value gets brackets."""
+    try:
+        parsed = yaml.safe_load(text.strip()) if text.strip().startswith("[") else None
+    except yaml.YAMLError:
+        parsed = None
+    if isinstance(parsed, list):
+        return (f"a list in quotes is text; write it without them: {name}: "
+                f"{json.dumps(parsed, ensure_ascii=False)}.")
+    return f"write it in brackets, e.g. {name}: [{json.dumps(text, ensure_ascii=False)}]."
 
 
 def _takes_list(annotation: Any) -> bool:

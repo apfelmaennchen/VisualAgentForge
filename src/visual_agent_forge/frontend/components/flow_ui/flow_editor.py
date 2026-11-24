@@ -19,6 +19,8 @@ from typing import Any
 from nicegui import ui
 
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
+    input_text,
+    input_value,
     DECISION_FIELDS,
     DECISION_TYPES,
     FIELD_HINTS,
@@ -702,7 +704,8 @@ class FlowEditor:
         Applying rebuilds the cards; the cursor then goes back to where the
         user sent it: `tab_to` after TAB, the same field after ENTER."""
         value = self.doc.get(path)
-        field = ui.input(label=label, value="" if value is None else str(value)).props(
+        shown = input_text(value) if self._is_input(path) else "" if value is None else str(value)
+        field = ui.input(label=label, value=shown).props(
             "dense outlined"
         ).classes(f"text-xs {classes}")
         self._fields[tuple(path)] = field
@@ -923,6 +926,8 @@ class FlowEditor:
         """Value change that does not affect the card structure."""
         if self._syncing or not self._can_edit():
             return
+        if self._is_input(path) and isinstance(value, str):
+            value = input_value(value)  # ["a@b.de"] is a list, as in the file
         if value in (None, "") and path[-1] not in ("name", "description") and not self._is_input(path):
             self.doc.delete(path)
         else:

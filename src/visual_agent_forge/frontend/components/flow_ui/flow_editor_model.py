@@ -8,10 +8,12 @@ schema (errors mapped to the step cards) and templates for new steps/flows.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from typing import Any
 
+import yaml
 from pydantic import ValidationError
 
 from visual_agent_forge.frontend.components.frontmatter_document import (
@@ -197,6 +199,31 @@ def step_number(path: StepPath) -> str:
 def doc_path(step_path: StepPath) -> list[str | int]:
     """Document path of the step mapping itself."""
     return list_path(step_path) + [step_path[-1]]
+
+
+def input_text(value: Any) -> str:
+    """An input's value in its field: a list or mapping as JSON
+    (["a@b.de"]), not Python's ['a@b.de'] (written back, that is text)."""
+    if value is None:
+        return ""
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False, default=str)
+    return str(value)
+
+
+def input_value(text: str) -> Any:
+    """What an input's field holds, for the file: a list or mapping written
+    in brackets (["a@b.de"], ['a@b.de'], {"k": 1}) is one, everything else
+    stays text (also "{{ steps.x }}" and a text with brackets in it)."""
+    stripped = (text or "").strip()
+    if not (stripped.startswith("[") and stripped.endswith("]")) and not (
+            stripped.startswith("{") and stripped.endswith("}") and not stripped.startswith(("{{", "{%"))):
+        return text
+    try:
+        value = yaml.safe_load(stripped)
+    except yaml.YAMLError:
+        return text
+    return value if isinstance(value, (list, dict)) else text
 
 
 def inputs_key(step: dict[str, Any]) -> str:

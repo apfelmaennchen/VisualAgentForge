@@ -3029,6 +3029,15 @@ challenge was missing.
 - [ ] The check without `senders` and without a review step → a warning
       naming `senders`.
 
+## 130. Lists in input fields (2026-11-24)
+
+- [ ] A tool step with `to_addresses: ["you@example.com"]` → in Blocks and
+      Cards the value shows as `["you@example.com"]`; change it to
+      `["you@example.com", "other@example.com"]` → the file has a list
+      with both, the check no problem, a run sends to both.
+- [ ] A flow file with `to_addresses: "['you@example.com']"` → the check
+      says "a list in quotes is text; write it without them".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

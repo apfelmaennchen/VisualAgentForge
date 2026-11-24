@@ -1,5 +1,7 @@
 """UI-free logic of the flow editor."""
 
+import pytest
+
 from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     all_step_ids,
     doc_path,
@@ -256,3 +258,21 @@ def test_new_flow_step_and_loop_on_error_validate():
 
     doc.set(["steps", 0, "on_error"], "continue")  # only loops have on_error
     assert (0,) in validate_flow(doc, "demo").steps
+
+
+@pytest.mark.parametrize("text, value", [
+    ('["a@b.de"]', ["a@b.de"]),
+    ("['a@b.de', 'c@d.de']", ["a@b.de", "c@d.de"]),
+    ('{"k": 1}', {"k": 1}),
+    ("{{ steps.x.to }}", "{{ steps.x.to }}"),  # a template stays a template
+    ("[draft] notes", "[draft] notes"),
+    ("anna@example.com", "anna@example.com"),
+])
+def test_an_input_field_writes_a_list_as_a_list(text, value):
+    """Shown as JSON, written back as what it is: a list became the text
+    "['a@b.de']" when its field was edited, and the tool refused it."""
+    from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import input_text, input_value
+
+    assert input_value(text) == value
+    if isinstance(value, list):
+        assert input_value(input_text(value)) == value and input_text(value).startswith('["')
