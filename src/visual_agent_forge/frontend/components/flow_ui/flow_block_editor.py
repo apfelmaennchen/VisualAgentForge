@@ -166,6 +166,7 @@ class BlockEditor(FlowEditor):
                 "w-full bg-white border border-slate-200 rounded-lg text-xs mb-2"
             ).props("dense") as header:
                 header.on_value_change(lambda e: self._open.__setitem__("flow:header", e.value))
+                self._header_box = header
                 self._render_header()
             with ui.row().classes("items-center gap-3 px-1 pb-1 text-[11px] text-slate-500"):
                 for label, classes in (("input of the flow", "bg-emerald-100 text-emerald-800"),

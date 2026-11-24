@@ -1179,6 +1179,14 @@ class FlowEditor:
 
     def _show_errors(self) -> None:
         trigger_cards.refresh(self, self._report.header, self._server_problems)
+        box = getattr(self, "_header_box", None)
+        if box is not None:
+            # Closed, the flow's header still says what is wrong in it (and its triggers)
+            items = self._problems_for(()) + [
+                ("error", m) for m in self._report.header if is_trigger_problem(m)] + [
+                (p.severity, p.message) for p in self._server_problems
+                if not p.step_path and is_trigger_problem(p.field or "")]
+            box.props(f'caption="{trigger_cards.problem_count(items)}"' if items else "remove=caption")
         targets = list(self._error_labels.items())
         if self._header_errors:
             targets.append(((), self._header_errors))

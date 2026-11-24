@@ -37,6 +37,10 @@ developers.
 Newest first. Details are in the pages above and in the git log.
 
 ### 2026-11-24
+- Flow editor: problems inside a closed part are marked on it: the flow's
+  header and the Triggers section count them ("⚠ 2 warnings"), a closed
+  trigger card shows ⚠ or ✖ with the messages as tooltip. "See the
+  marked cards" pointed at nothing when they were closed.
 - Flow editor: an input that is a list (`to_addresses: ["a@b.de"]`) is
   shown as `["a@b.de"]` and stays a list when its field is edited; it was
   written back as the text `"['a@b.de']"`, which the tool refused. A list

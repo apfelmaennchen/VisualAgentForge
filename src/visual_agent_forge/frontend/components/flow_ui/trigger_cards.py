@@ -33,10 +33,12 @@ def render(editor: FlowEditor) -> None:
     triggers = triggers if isinstance(triggers, list) else []
     ids = model.effective_ids(triggers)
     editor._trigger_headers = {}
+    editor._triggers_box = None
     with ui.expansion(
         f"Triggers ({len(triggers)})", icon="bolt", value=editor._open.get("trigger:section", bool(triggers))
     ).classes("w-full bg-slate-50 border border-slate-200 rounded-md").props("dense") as box:
         box.on_value_change(lambda e: editor._open.__setitem__("trigger:section", e.value))
+        editor._triggers_box = box
         with ui.column().classes("w-full gap-1 p-1"):
             ui.label(HINT if triggers else "None: the flow starts when someone clicks Run (or by vaf flow run). "
                      + HINT.split(". ", 1)[1]).classes("text-[11px] text-slate-500")
@@ -66,6 +68,9 @@ def _card(editor: FlowEditor, trigger: dict[str, Any], index: int, trigger_id: s
                 ui.icon(model.KIND_ICON.get(kind or "", "help_outline")).classes("text-lg text-slate-500")
                 ui.label(trigger_id).classes("font-bold text-xs text-slate-800 flex-none")
                 summary = ui.label(model.preview(trigger)).classes("text-xs text-slate-600 truncate flex-1")
+                # Marks the card while it is closed: its problems are inside
+                mark = ui.icon("warning").classes("text-base text-amber-600")
+                mark.set_visibility(False)
                 ui.badge(model.KIND_LABEL.get(kind or "", "?"), color="grey-6").props("outline")
                 with ui.row().classes("gap-0 no-wrap").on("click.stop", lambda: None):
                     ui.button(icon="delete", on_click=lambda i=index: remove(editor, i)).props(
@@ -82,7 +87,7 @@ def _card(editor: FlowEditor, trigger: dict[str, Any], index: int, trigger_id: s
                 _watch_args(editor, trigger, base)
             _inputs(editor, trigger, base, kind)
             problems = ui.label("").classes("text-xs text-rose-600 whitespace-pre-line")
-    editor._trigger_headers[index] = (summary, problems, trigger_id)
+    editor._trigger_headers[index] = (summary, problems, trigger_id, mark)
 
 
 def _field(editor: FlowEditor, trigger: dict[str, Any], base: list, spec: model.TriggerField) -> None:
@@ -299,10 +304,34 @@ def refresh(editor: FlowEditor, local: list[str], server: list[Any]) -> None:
     """Updates each card's preview and problems after a change (no rebuild)."""
     triggers = editor.doc.get(["triggers"])
     triggers = triggers if isinstance(triggers, list) else []
-    for index, (summary, problems, trigger_id) in getattr(editor, "_trigger_headers", {}).items():
+    total: list[tuple[str, str]] = []
+    for index, (summary, problems, trigger_id, mark) in getattr(editor, "_trigger_headers", {}).items():
         if index < len(triggers):
             summary.set_text(model.preview(triggers[index]))
         items = model.problems_for(index, trigger_id, local, server)
+        total += items
         problems.set_text("\n".join(("✖ " if sev == "error" else "⚠ ") + msg for sev, msg in items))
         color = "text-rose-600" if any(sev == "error" for sev, _ in items) else "text-amber-700"
         problems.classes(replace=f"text-xs whitespace-pre-line {color}")
+        mark_problems(mark, items)
+    box = getattr(editor, "_triggers_box", None)
+    if box is not None:
+        box.props(f'caption="{problem_count(total)}"' if total else "remove=caption")
+
+
+def problem_count(items: list[tuple[str, str]]) -> str:
+    """'1 error, 2 warnings' for a closed section's caption."""
+    errors = sum(sev == "error" for sev, _ in items)
+    warnings = len(items) - errors
+    parts = ([f"✖ {errors} error{'s' if errors != 1 else ''}"] if errors else []) + (
+        [f"⚠ {warnings} warning{'s' if warnings != 1 else ''}"] if warnings else [])
+    return ", ".join(parts)
+
+
+def mark_problems(mark: ui.icon, items: list[tuple[str, str]]) -> None:
+    mark.set_visibility(bool(items))
+    if items:
+        error = any(sev == "error" for sev, _ in items)
+        mark.props(f'name={"error" if error else "warning"}')
+        mark.classes(replace=f"text-base {'text-rose-600' if error else 'text-amber-600'}")
+        mark.tooltip("\n".join(msg for _, msg in items))
