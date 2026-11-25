@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +49,28 @@ class ProjectKey(BaseModel):
     name: str
     slug: str
     api_key: str
+
+
+def storage_secret(path: Path) -> str:
+    """The secret that signs NiceGUI's browser storage cookie, made at the
+    first start and kept in the data folder (mode 0600). A fixed secret in
+    the code would let anyone who knows it forge the cookie of every VAF."""
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        pass
+    path.parent.mkdir(parents=True, exist_ok=True)
+    secret = secrets.token_urlsafe(32)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".storage_secret.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(secret)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+    return secret
 
 
 class ProjectKeyring:

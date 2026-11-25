@@ -116,6 +116,7 @@ the project's git history.
 |---|---|---|
 | `projects.json` | backend | Registered projects with a hash of their API key |
 | `project_keys.json` | UI | The projects' API keys and the active project (readable by your user only) |
+| `storage_secret` | UI | Signs the browser's storage cookie; made at the first start (readable by your user only) |
 | `.env` | you | App settings (see above) |
 | `log/vaf.log` | VAF | Log file (rotating, 10 MB × 5) |
 

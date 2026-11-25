@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 - Dependencies with known vulnerabilities updated (pillow 13, urllib3,
   aiohttp, soupsieve, h2, multidict, brotli, certifi); `pip-audit` finds
   none.
+- Task and agent prompts are rendered in Jinja's sandbox: a template
+  (a model may write task files) cannot reach Python objects.
+- The UI's storage cookie is signed with a secret made per install
+  (`storage_secret` in the data folder) instead of one fixed in the code.
 - README: new screenshots from real runs: *Build a flow* beside the block
   editor, the dashboard with its triggers, an agent's turn with approval
   and telemetry.

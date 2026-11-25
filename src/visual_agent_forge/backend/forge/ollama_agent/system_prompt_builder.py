@@ -1,4 +1,6 @@
-from jinja2 import Template
+from jinja2.sandbox import SandboxedEnvironment
+
+_ENV = SandboxedEnvironment()
 
 
 class SystemPromptBuilder:
@@ -39,7 +41,8 @@ class SystemPromptBuilder:
             template_str = template_str.replace(f"${key}", f"{{{{ {key} }}}}")
             template_str = template_str.replace(f"{{{key}}}", f"{{{{ {key} }}}}")
 
-        template = Template(template_str)
+        # Sandboxed: an agent file may come from a model (the builder drafts them)
+        template = _ENV.from_string(template_str)
         prompt = template.render(
             max_tool_turns=max_tool_turns,
             formatted_skills=formatted_skills,
