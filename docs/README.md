@@ -41,6 +41,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-25
+- Dependencies with known vulnerabilities updated (pillow 13, urllib3,
+  aiohttp, soupsieve, h2, multidict, brotli, certifi); `pip-audit` finds
+  none.
 - README: new screenshots from real runs: *Build a flow* beside the block
   editor, the dashboard with its triggers, an agent's turn with approval
   and telemetry.
