@@ -33,7 +33,7 @@ class FakeOllama:
         if request.url.path == "/api/pull":
             name = json.loads(request.content)["model"]
             if name == self.fail_pull:
-                lines = [{"status": "pulling manifest"}, {"error": f"pull model manifest: file does not exist"}]
+                lines = [{"status": "pulling manifest"}, {"error": "pull model manifest: file does not exist"}]
             else:
                 self.pulled.append(name)
                 self.installed.append(name)

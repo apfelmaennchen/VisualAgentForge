@@ -1,6 +1,5 @@
 """Images given to a job reach the model (e.g. run_sub_agent -> vaf_image_analyzer)."""
 
-from types import SimpleNamespace
 
 from visual_agent_forge.backend.forge.ollama_agent.history_to_ollama_messages import (
     history_to_ollama_messages,

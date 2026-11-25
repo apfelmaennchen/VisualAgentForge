@@ -11,7 +11,7 @@ import pytest
 
 from test_trigger_mail import KEY, MailIMAP, finish_run, imap, project, started, write_flow  # noqa: F401
 from test_tool_mail import make_mail
-from visual_agent_forge.backend.services.flows import trigger_mail, trigger_store
+from visual_agent_forge.backend.services.flows import trigger_store
 from visual_agent_forge.backend.services.flows.trigger_mail import SenderRefused, SenderUnchecked, check_sender
 from visual_agent_forge.backend.services.flows.trigger_service import TriggerService
 from visual_agent_forge.schemas.flows import FlowConfig

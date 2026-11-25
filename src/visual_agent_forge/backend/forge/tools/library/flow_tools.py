@@ -519,7 +519,8 @@ def _used_files(project: ProjectContext, flow_text: str) -> list[tuple[str, str,
         if not path.is_relative_to(root):
             continue
         others = [f for f in users_of(project, kind, path.stem) if f not in this_flow]
-        exists = (lambda n: _defined(project, kind, n))
+        def exists(n: str, kind: str = kind) -> bool:
+            return _defined(project, kind, n)
         note = (f"also used by flow {', '.join(others)}: a change goes into a copy named "
                 f"{next_version(path.stem, exists)}" if others else "only this flow uses it")
         found.append((path.relative_to(root).as_posix(), note, path.read_text(encoding="utf-8")))

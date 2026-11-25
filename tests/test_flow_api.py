@@ -1,7 +1,6 @@
 """API tests for /flows: run lifecycle, persistence and the SSE stream."""
 
 import asyncio
-import json
 
 import httpx
 import pytest

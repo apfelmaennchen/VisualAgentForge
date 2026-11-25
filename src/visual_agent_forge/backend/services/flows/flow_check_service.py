@@ -169,38 +169,38 @@ class FlowChecker:
         for where in self.flow._duplicate_keys:
             self._add("warning", f"'{where}' is written twice: YAML keeps only the lower one, the upper is "
                       "ignored. Remove one of them.", field_name=where)
-        for field in self.flow.inputs:
-            if not _IDENTIFIER.match(field.name):
-                self._add("error", f"Flow input '{field.name}': a name is letters, digits and _ (steps write "
-                          f"it as {{{{ inputs.<name> }}}}). Name it '{_identifier(field.name)}' and put the words "
-                          f"in its label: `label: \"{field.name}\"`.", field_name=f"inputs.{field.name}")
+        for item in self.flow.inputs:
+            if not _IDENTIFIER.match(item.name):
+                self._add("error", f"Flow input '{item.name}': a name is letters, digits and _ (steps write "
+                          f"it as {{{{ inputs.<name> }}}}). Name it '{_identifier(item.name)}' and put the words "
+                          f"in its label: `label: \"{item.name}\"`.", field_name=f"inputs.{item.name}")
                 continue
-            said = f"{field.label or ''} {field.description or ''}".lower()
-            if (field.required and field.type.value != "bool" and field.default in (None, "")
+            said = f"{item.label or ''} {item.description or ''}".lower()
+            if (item.required and item.type.value != "bool" and item.default in (None, "")
                     and any(word in said for word in OPTIONAL_WORDS)):
                 # A builder wrote "Paper query (optional)" without required:
                 # an input is required unless the file says otherwise
                 self._add(
                     "error",
-                    f"Flow input '{field.name}' says it is optional but is required (inputs are, unless "
+                    f"Flow input '{item.name}' says it is optional but is required (inputs are, unless "
                     "`required: false`), so the start refuses it empty. Add `required: false`.",
-                    field_name=f"inputs.{field.name}",
+                    field_name=f"inputs.{item.name}",
                 )
-            elif field.required and field.type.value != "bool" and field.default == "":
+            elif item.required and item.type.value != "bool" and item.default == "":
                 # qwen3.8 wrote 'can stay empty' in the description and
                 # default: "", which the start form refuses as missing
                 self._add(
                     "error",
-                    f"Flow input '{field.name}' has the empty default \"\" but is required, so the start "
+                    f"Flow input '{item.name}' has the empty default \"\" but is required, so the start "
                     "refuses it empty. If it may stay empty, add `required: false`.",
-                    field_name=f"inputs.{field.name}",
+                    field_name=f"inputs.{item.name}",
                 )
-            if field.name not in self._used_inputs:
+            if item.name not in self._used_inputs:
                 self._add(
                     "warning",
-                    f"Flow input '{field.name}' is declared but no step uses it "
-                    f"(reference it as {{{{ inputs.{field.name} }}}}).",
-                    field_name=f"inputs.{field.name}",
+                    f"Flow input '{item.name}' is declared but no step uses it "
+                    f"(reference it as {{{{ inputs.{item.name} }}}}).",
+                    field_name=f"inputs.{item.name}",
                 )
         return self.problems
 

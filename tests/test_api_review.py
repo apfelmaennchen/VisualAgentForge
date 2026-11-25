@@ -2,7 +2,6 @@
 approvals belong to one project, every endpoint needs a key, and the
 clients read error details the same way."""
 
-import asyncio
 
 import httpx
 import pytest

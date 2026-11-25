@@ -6,6 +6,7 @@
   CI (`.github/workflows/tests.yml`) runs them on Linux, macOS and Windows (a push to a branch
   without PR: Linux only, to save Actions minutes; push in batches): no `sh`, `cat` or
   `/proc` in tests without a skip for the other systems; commands via `python -c`.
+- Lint: `uvx ruff@0.17.6 check src tests` (rules in `pyproject.toml`; CI runs it too).
 - UI changes: verify in a browser (Playwright with `/opt/pw-browsers`, see earlier e2e scripts' pattern:
   start `visual_agent_forge.frontend.main:app` with uvicorn on 127.0.0.1 in a thread).
 

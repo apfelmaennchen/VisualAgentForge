@@ -48,6 +48,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   (a model may write task files) cannot reach Python objects.
 - The UI's storage cookie is signed with a secret made per install
   (`storage_secret` in the data folder) instead of one fixed in the code.
+- CI runs ruff (errors, unused and undefined names); its findings are
+  fixed.
 - README: new screenshots from real runs: *Build a flow* beside the block
   editor, the dashboard with its triggers, an agent's turn with approval
   and telemetry.

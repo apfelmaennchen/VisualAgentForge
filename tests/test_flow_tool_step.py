@@ -3,7 +3,6 @@ context, log); the result is the tool's value, structured where the tool
 returns data; approval only with 'approve: true'; the consistency check."""
 
 import asyncio
-import json
 
 import pytest
 

@@ -170,7 +170,8 @@ def test_refuses_what_it_cannot_read(workbench):
 
 Test what a model gets wrong as well: a wrong path, a missing file, an
 argument in the wrong type. The tests run without Ollama
-(`uv run pytest -q tests`) on Linux, macOS and Windows.
+(`uv run pytest -q tests`) on Linux, macOS and Windows; CI also runs
+`uvx ruff@0.17.6 check src tests` (unused imports, undefined names).
 
 ## Documentation
 

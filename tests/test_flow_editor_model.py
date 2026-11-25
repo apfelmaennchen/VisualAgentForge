@@ -144,7 +144,8 @@ steps:
     script: w
 ---
 ''')
-    exprs = lambda path: [e for _, e in available_references(doc, path)]
+    def exprs(path):
+        return [e for _, e in available_references(doc, path)]
     assert exprs((0,)) == ["{{ inputs.topic }}"]
     assert exprs((1, 1)) == [
         "{{ inputs.topic }}", "{{ steps.a }}",

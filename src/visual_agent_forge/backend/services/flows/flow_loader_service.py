@@ -23,6 +23,7 @@ from visual_agent_forge.backend.core import definition_paths
 from visual_agent_forge.backend.core.frontmatter import duplicate_keys, frontmatter_parts, yaml_hint
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.config import PACKAGE_DIR
+from visual_agent_forge.schemas.flows import FlowConfig, FlowInfo
 
 # Flows that ship with VAF (Build a flow), as built-in agents and tasks do:
 # every project has them and they improve with updates; a project file of
@@ -36,7 +37,6 @@ def builtin_flow_files() -> dict[str, Path]:
 
 def is_builtin_flow(flow_id: str) -> bool:
     return flow_id in builtin_flow_files()
-from visual_agent_forge.schemas.flows import FlowConfig, FlowInfo
 
 
 class FlowLoaderError(Exception):

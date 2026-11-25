@@ -23,7 +23,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from visual_agent_forge.backend.models.chat import SessionMessage, SessionTurn
+from visual_agent_forge.backend.models.chat import SessionTurn
 
 PROMPT_CHARS = 200  # of a compressed turn
 ANSWER_CHARS = 300

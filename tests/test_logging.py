@@ -2,7 +2,6 @@
 accesses as warnings, changed definitions, knowledge files, deleted
 sessions, Ollama coming and going. Content stays in the database."""
 
-import pytest
 
 from flow_helpers import make_project
 from visual_agent_forge import setup_check
