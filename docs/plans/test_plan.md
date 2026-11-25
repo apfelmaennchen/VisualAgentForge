@@ -2339,7 +2339,7 @@ question as in section 50.
       his session is `trico`; he introduces himself as Trico.
 - [ ] A project with a copy `agents/rufus.md`: it stays as an agent of the
       project, Trico is there beside it (built in).
-- [ ] A new screenshot `docs/img/trico.png` (the file is still Rufus's).
+- [x] A new screenshot `docs/img/trico.png` (the file is still Rufus's). (2026-11-25: the README shows the dashboard instead; trico.png is gone.)
 
 ## 66. The minutes challenge (2026-11-06)
 

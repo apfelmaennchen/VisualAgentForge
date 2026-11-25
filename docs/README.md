@@ -40,6 +40,11 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-11-25
+- README: new screenshots from real runs: *Build a flow* beside the block
+  editor, the dashboard with its triggers, an agent's turn with approval
+  and telemetry.
+
 ### 2026-11-24
 - Docs: [Writing a tool](developer/writing-tools.md), the first developer
   page: a tool's shape, `@ollama_tool`, the injected `_` parameters, the
