@@ -10,6 +10,7 @@ from visual_agent_forge.schemas.sessions import (
     SessionClearedResponse,
     SessionListResponse,
     SessionOverviewResponse,
+    UIMessageResponse,
     UISessionHistoryResponse,
 )
 from visual_agent_forge.backend.services import session_manager
@@ -118,7 +119,7 @@ def get_session_history_endpoint(
 
     return UISessionHistoryResponse(
         session_id=session_id,
-        messages=history or [],
+        messages=[UIMessageResponse.model_validate(message) for message in history or []],
     )
 
 

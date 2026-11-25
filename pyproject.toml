@@ -128,3 +128,11 @@ select = ["E4", "E7", "E9", "F"]
 "src/visual_agent_forge/backend/models/__init__.py" = ["E402"]
 # Tests import pytest fixtures by name and take them as parameters
 "tests/**" = ["F811"]
+
+# Type check in CI for the contracts and the core: the API schemas, the
+# endpoints and backend/core. Other modules are read for their types but
+# not reported (follow_imports = silent); they follow area by area.
+[tool.mypy]
+files = ["src/visual_agent_forge/schemas", "src/visual_agent_forge/backend/api", "src/visual_agent_forge/backend/core"]
+follow_imports = "silent"
+ignore_missing_imports = true

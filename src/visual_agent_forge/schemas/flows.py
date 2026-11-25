@@ -124,7 +124,7 @@ class DecisionQuestion(BaseModel):
         if self.instructions is None or (isinstance(self.instructions, str) and not self.instructions.strip()):
             raise ValueError("instructions: ask the question.")
         if self.type == "choice":
-            options = self.criteria if isinstance(self.criteria, dict) else {
+            options: dict[str, str | None] = self.criteria if isinstance(self.criteria, dict) else {
                 str(key): None for key in self.criteria or []}
             if not 2 <= len(options) <= 26:
                 raise ValueError("choice: give 2-26 options in 'criteria'.")
@@ -758,12 +758,13 @@ class FlowConfig(BaseModel):
         """Unnamed triggers get their kind as id, numbered from the second
         of a kind on ('schedule', 'schedule_2')."""
         seen: dict[str, int] = {}
+        ids: list[str] = []
         for trigger in self.triggers:
             if trigger.id is None:
                 seen[trigger.kind] = seen.get(trigger.kind, 0) + 1
                 count = seen[trigger.kind]
                 trigger.id = trigger.kind if count == 1 else f"{trigger.kind}_{count}"
-        ids = [trigger.id for trigger in self.triggers]
+            ids.append(trigger.id)
         duplicates = sorted({i for i in ids if ids.count(i) > 1})
         if duplicates:
             raise ValueError(f"Trigger ids used twice: {', '.join(duplicates)}; give each an 'id'.")
@@ -914,7 +915,7 @@ def validate_form_values(
         if field.type is FormFieldType.BOOL:
             result[field.name] = _to_bool(value)
             continue
-        if _empty(value):
+        if value is None or _empty(value):
             if field.required:
                 raise ValueError(f"'{label}' is required.")
             # An empty text is "" as an empty list is []: a step's

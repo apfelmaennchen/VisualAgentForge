@@ -50,6 +50,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   (`storage_secret` in the data folder) instead of one fixed in the code.
 - CI runs ruff (errors, unused and undefined names); its findings are
   fixed.
+- CI checks the types of the API schemas, the endpoints and `backend/core`
+  with mypy.
 - Security review:
   - VAF answers only requests addressed to its own names (localhost, the
     `VAF_HOST` addresses, the hosts of `VAF_API_URL` and `VAF_PUBLIC_URL`):

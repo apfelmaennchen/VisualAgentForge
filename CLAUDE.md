@@ -7,6 +7,9 @@
   without PR: Linux only, to save Actions minutes; push in batches): no `sh`, `cat` or
   `/proc` in tests without a skip for the other systems; commands via `python -c`.
 - Lint: `uvx ruff@0.17.6 check src tests` (rules in `pyproject.toml`; CI runs it too).
+- Types: `uv run --with mypy==2.4.1 mypy` checks `schemas/`, `backend/api/`, `backend/core/`
+  (`[tool.mypy]` in `pyproject.toml`; CI runs it too). Windows-only code under
+  `if sys.platform == "win32":`, so it is checked for Windows only.
 - UI changes: verify in a browser (Playwright with `/opt/pw-browsers`, see earlier e2e scripts' pattern:
   start `visual_agent_forge.frontend.main:app` with uvicorn on 127.0.0.1 in a thread).
 

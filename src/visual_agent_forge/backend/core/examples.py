@@ -120,13 +120,13 @@ def resolve(entry: dict[str, Any]) -> Selection:
                     continue
                 if kind == "agents" and agent_loader.is_builtin(name):
                     continue  # ships with VAF (vaf_builder, trico), not a project file
-                folder = {"agents": settings.AGENTS_DIRNAME, "tasks": "tasks", "flows": "flows"}[kind]
-                path = definition_paths.find(root / folder, name)
-                if not path:
+                dirname = {"agents": settings.AGENTS_DIRNAME, "tasks": "tasks", "flows": "flows"}[kind]
+                found_file = definition_paths.find(root / dirname, name)
+                if not found_file:
                     selection.missing.append(f"{kind[:-1]} {name}")
                     continue
-                selection.files.add(path.relative_to(root).as_posix())
-                meta = _frontmatter(path)
+                selection.files.add(found_file.relative_to(root).as_posix())
+                meta = _frontmatter(found_file)
                 if kind == "agents":
                     todo["skills"] |= {s for s in meta.get("skills") or [] if s != "*"}
                 elif kind == "flows":
