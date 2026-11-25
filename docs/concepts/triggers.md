@@ -205,7 +205,10 @@ new mails matching a search (`imap_read_emails`), rows of a table
   the sender's domain. The From line is written by whoever sends the
   mail, so anyone can write `From: you@…`; the signature is made by the
   sender's mail provider and checked with the key in that domain's DNS
-  (a subdomain may sign for its domain). A mail that fails starts
+  (a subdomain may sign for its domain). Only that domain's DNS is asked:
+  a signature of another domain counts for nothing, and one that covers
+  only the first part of the text (`l=`) neither, since text appended to
+  a real mail would still pass. A mail that fails starts
   nothing, leaves no attachment and stays in the folder; the Triggers
   section lists it as *skipped* with the reason ("Not signed", "No valid
   DKIM signature of example.com"). When DNS cannot be asked, the mail

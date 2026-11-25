@@ -50,6 +50,20 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   (`storage_secret` in the data folder) instead of one fixed in the code.
 - CI runs ruff (errors, unused and undefined names); its findings are
   fixed.
+- Security review:
+  - VAF answers only requests addressed to its own names (localhost, the
+    `VAF_HOST` addresses, the hosts of `VAF_API_URL` and `VAF_PUBLIC_URL`):
+    a web page that points its name at 127.0.0.1 cannot use the UI.
+  - Mail triggers with `senders` ask DNS only for the sender's domain (a
+    stranger's signature whose DNS never answers held up every later mail)
+    and do not count signatures over part of the text (`l=`).
+  - A drafted agent with `auto_approve` is an error of the flow check.
+  - Filing refuses `Agents/` and other spellings of the folders that
+    define what runs (macOS, Windows).
+  - A webhook signature header with other than ASCII letters is a wrong
+    signature (401), not a server error.
+  - SECURITY.md and tools say that reading from the web needs no approval
+    and a URL can carry data.
 - README: new screenshots from real runs: *Build a flow* beside the block
   editor, the dashboard with its triggers, an agent's turn with approval
   and telemetry.

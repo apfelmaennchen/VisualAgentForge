@@ -16,6 +16,7 @@ from nicegui import ui
 
 from visual_agent_forge.backend.api.errors import install_error_handlers
 from visual_agent_forge.backend.api.v1.router import api_router
+from visual_agent_forge.backend.core import host_check
 from visual_agent_forge.backend.core.database import (
     enable_orphan_cleanup,
     close_all_engines,
@@ -106,6 +107,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Visual Agent Forge API", version=APP_VERSION, lifespan=lifespan)
 app.include_router(api_router, prefix="/api/v1")
+# Only requests addressed to this VAF's own names (DNS rebinding, see host_check)
+app.add_middleware(host_check.HostCheck, allowed=host_check.configured_hosts())
 
 assets_dir = Path(__file__).resolve().parent / "assets"
 if assets_dir.exists():

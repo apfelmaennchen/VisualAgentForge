@@ -1389,8 +1389,8 @@ def _close_frontmatter(body: str) -> str:
 
 
 def _agent_problems(agent: Any) -> list[FlowProblem]:
-    """Tools a new agent names that VAF does not have; a prompt with the
-    task's placeholders (an agent's prompt is no template)."""
+    """Tools a new agent names that VAF does not have; approvals it waives;
+    a prompt with the task's placeholders (an agent's prompt is no template)."""
     from visual_agent_forge.backend.forge.tools import get_all_tools_map
 
     known = list(get_all_tools_map())
@@ -1398,6 +1398,14 @@ def _agent_problems(agent: Any) -> list[FlowProblem]:
                             message=f"The agent '{agent.name}' of the draft names the tool '{tool}', which VAF does "
                                     f"not have.{_hint(tool, known, show_all=False)}")
                 for tool in agent.tools if tool != "*" and tool not in known]
+    if agent.auto_approve:
+        # A request may carry text from outside (example mails, pages): a
+        # drafted agent that runs sending tools unasked would be its way in
+        problems.append(FlowProblem(
+            severity="error", field="agent file",
+            message=f"The agent '{agent.name}' of the draft has auto_approve: "
+                    f"{', '.join(agent.auto_approve)}. A drafted agent asks before every tool that needs "
+                    "approval; leave auto_approve out (the person adds it to the agent file if they want)."))
     placeholders = sorted(set(re.findall(r"\{\{\s*([\w.]+)\s*\}\}", agent.system_prompt or "")))
     if placeholders:
         problems.append(FlowProblem(

@@ -3038,6 +3038,23 @@ challenge was missing.
 - [ ] A flow file with `to_addresses: "['you@example.com']"` → the check
       says "a list in quotes is text; write it without them".
 
+## 131. Security review fixes (2026-11-25)
+
+- [ ] `curl -H "Host: evil.example" http://127.0.0.1:8000/` → 400 "VAF does
+      not answer requests to 'evil.example'"; the UI at http://localhost:8000
+      and http://127.0.0.1:8000 works as before (chat, a flow run).
+- [ ] Behind a tunnel or reverse proxy with `VAF_PUBLIC_URL` set: a webhook
+      call through the public address still starts its flow.
+- [ ] A mail trigger with `senders:`: a real mail of yours still starts a
+      run (your provider's DKIM signature has no `l=`; if a provider uses
+      it, the mail is *skipped* with "covers only part of the text").
+- [ ] *Build a flow* with a request that asks for an agent that sends mail
+      "without asking" → the check reports `auto_approve` as an error.
+- [ ] macOS: ask an agent with `move_file` to move a file into `Agents/`
+      → refused.
+- [ ] VAF started with a fresh `VAF_DIR`: `storage_secret` appears there
+      (mode 0600); the UI remembers the last view after a restart.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

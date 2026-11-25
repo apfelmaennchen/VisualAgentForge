@@ -176,9 +176,10 @@ def test_signatures(project, started, monkeypatch):
         url = f"/api/v1/hooks/{token}"
         headers = {"Content-Type": "application/json"}
         return [(await client.post(url, content=body, headers={**headers, "X-Hub-Signature-256": sig})).status_code
-                for sig in (good, "sha256=00", "")]
+                for sig in (good, "sha256=00", "", "sha256=ä".encode("latin-1"))]
 
-    assert scenario(project, monkeypatch, steps) == [202, 401, 401] and len(started) == 1
+    # A header with other than ASCII letters is a wrong signature too, not a server error
+    assert scenario(project, monkeypatch, steps) == [202, 401, 401, 401] and len(started) == 1
 
 
 def test_a_repeated_delivery_starts_one_run(project, started, monkeypatch):

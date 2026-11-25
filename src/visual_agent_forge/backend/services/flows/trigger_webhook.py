@@ -98,7 +98,8 @@ def check_signature(project: ProjectContext, trigger: FlowTrigger, headers: dict
     given = headers.get(spec.signature_header.lower(), "").strip()
     given = given.split("=", 1)[1] if given.lower().startswith("sha256=") else given
     expected = hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).hexdigest()
-    if not given or not hmac.compare_digest(given.lower(), expected):
+    # As bytes: compare_digest refuses str with other than ASCII letters
+    if not given or not hmac.compare_digest(given.lower().encode("utf-8"), expected.encode("ascii")):
         raise HookRefused(401, "The signature does not match.")
 
 

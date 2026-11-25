@@ -118,12 +118,27 @@ def check_sender(raw: bytes, senders: list[str], dnsfunc: Callable[..., Any] | N
     if not any(address == s or (s.startswith("@") and address.endswith(s)) for s in senders):
         raise SenderRefused(f"{address} is not one of the trigger's senders ({', '.join(senders)}).", label)
     signer = dkim.DKIM(raw)
-    count = sum(1 for name, _ in signer.headers if name.lower() == b"dkim-signature")
-    if not count:
+    signatures = [value for name, value in signer.headers if name.lower() == b"dkim-signature"]
+    if not signatures:
         raise SenderRefused(f"Not signed (no DKIM signature): anyone can write 'From: {address}'.", label)
     others: list[str] = []
     unchecked: Exception | None = None
-    for index in range(count):
+    for index, value in enumerate(signatures):
+        try:
+            tags = dkim.util.parse_tag_value(value)
+        except dkim.util.InvalidTagValueList as err:
+            others.append(f"an unreadable one ({err})")
+            continue
+        claimed = tags.get(b"d", b"").decode(errors="replace").strip().lower()
+        if not _aligned(claimed, domain):
+            # Only the sender's own domain is asked: a stranger's domain
+            # whose DNS never answers must not hold up the mails after it
+            others.append(claimed or "one without a domain")
+            continue
+        if b"l" in tags:
+            # A body length: text appended to a real mail would still verify
+            others.append(f"one of {claimed} that covers only part of the text (l=)")
+            continue
         try:
             valid = signer.verify(idx=index, dnsfunc=dnsfunc or dkim.dnsplug.get_txt)
         except (dkim.DnsTimeoutError, OSError, dns.exception.DNSException) as err:
@@ -133,13 +148,19 @@ def check_sender(raw: bytes, senders: list[str], dnsfunc: Callable[..., Any] | N
             others.append(f"an invalid one ({err})")
             continue
         signed_by = (signer.domain or b"").decode(errors="replace").lower()
-        if valid and (signed_by == domain or domain.endswith("." + signed_by) or signed_by.endswith("." + domain)):
+        if valid and _aligned(signed_by, domain):
             return signed_by
         others.append(f"{signed_by}" if valid else f"an invalid one of {signed_by}")
     if unchecked is not None:
         raise SenderUnchecked(f"The DKIM signature of {address} could not be checked: {unchecked}")
     raise SenderRefused(f"No valid DKIM signature of {domain} (the mail has {', '.join(others)}): "
                         f"it may not come from {address}.", label)
+
+
+def _aligned(signed_by: str, domain: str) -> bool:
+    """The signing domain is the sender's, or one is a subdomain of the other."""
+    return bool(signed_by) and (signed_by == domain or domain.endswith("." + signed_by)
+                                or signed_by.endswith("." + domain))
 
 
 def missing_settings(project: ProjectContext) -> list[str]:

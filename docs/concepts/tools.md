@@ -195,7 +195,8 @@ received mail or on a scraped page) cannot turn an agent against you:
   run's folder first: the person chooses it, not a model.
 - **Filing** (`move_file`, `list_files`) also reaches the project's own
   folders (`inbox/`, `ablage/`, `knowledge/` …), but never `agents/`,
-  `tasks/`, `skills/`, `flows/`, `scripts/` (what runs) or anything hidden
+  `tasks/`, `skills/`, `flows/`, `scripts/` (what runs, in any spelling:
+  macOS and Windows open `Agents/` as `agents/`) or anything hidden
   (`.forge` with the database and the other sessions' work folders,
   `.git`, `.env`). It never overwrites (a taken name gets a number:
   `scan (2).pdf`) and never deletes; a flow's shared inputs are only
@@ -204,7 +205,10 @@ received mail or on a scraped page) cannot turn an agent against you:
 - **Web tools** (`download_file`, `scrape_website`, `generic_api_request`)
   reach public hosts only — not `localhost` (the VAF API), not your router
   or other devices on your network, also not through a redirect. A project
-  allows local services with `ALLOW_PRIVATE_HOSTS`.
+  allows local services with `ALLOW_PRIVATE_HOSTS`. Reading (GET) needs
+  no approval, so a URL a misled agent writes can carry what it read to a
+  public host: an agent that reads private files or mail and has no need
+  for the web gets no web tools, or `approval_required` for them.
 - **API keys** are sent only to the hosts listed in `<NAME>_HOSTS`, never
   on a redirect, and are masked in responses.
 - **Mail triggers** let only proven senders in with `senders:` (a valid
