@@ -44,6 +44,7 @@ the user is running.
 | Tasks: task files (inputs, answer format, output schema), the Tasks view (run a task like a flow step), writing a task with the assistant (→ Task inspector), a task as prompt in the Workbench | `concepts/tasks.md` |
 | Skills: what a skill is, SKILL.md fields, how agents load skills, the skill picker, writing skills in the Skills view with the assistant, the skill inspector, built-in skills | `concepts/skills.md` |
 | Tools in general: which tools exist, approvals, `auto_approve`, the tool call log and stopped turns, safety rules, files, sub-agents, images | `concepts/tools.md` |
+| Writing a new tool (for developers of VAF): `@ollama_tool`, injected `_` parameters, `data_note`, path and URL rules, registering, tests | `developer/writing-tools.md` |
 | One tool in detail: its parameters, approval rule, settings | `reference/tools.md` |
 | The German example pack Arbeitszeugnis: its skills and flows (check, bring to a target grade, revise), the test set, sorting first with a decision model | `examples/arbeitszeugnis.md` |
 | Which models work as agents, measured with `vaf bench`: speed, tool calls, multi-token prediction, mixture of experts, models whose template drops the tools | `reference/model_benchmarks.md` |

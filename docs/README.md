@@ -26,7 +26,9 @@ developer's.
 | **Examples** | |
 | [Arbeitszeugnis](examples/arbeitszeugnis.md): the German example pack (not in the release) | written |
 | **Guides** (task recipes, e.g. "process invoices from the inbox") | planned |
-| **Developer** (architecture, flow engine, writing tools) | planned |
+| **Developer** | |
+| [Writing a tool](developer/writing-tools.md): the decorator, injected parameters, safety rules, registering and testing a tool | written |
+| Architecture, flow engine | planned |
 | [Changelog](changelog.md): what changed before the last two weeks | kept current |
 | [Roadmap](plans/roadmap.md), [flows roadmap](plans/flows_roadmap.md), [triggers roadmap](plans/triggers_roadmap.md), [manual test plan](plans/test_plan.md), [Build a flow: what we learned](plans/builder_journey.md), [release test plan](plans/release_test_plan.md) | kept current |
 
@@ -38,7 +40,15 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-11-25
+- README: new screenshots from real runs: *Build a flow* beside the block
+  editor, the dashboard with its triggers, an agent's turn with approval
+  and telemetry.
+
 ### 2026-11-24
+- Docs: [Writing a tool](developer/writing-tools.md), the first developer
+  page: a tool's shape, `@ollama_tool`, the injected `_` parameters, the
+  rules (files, URLs, settings, no silent cut), registering and testing.
 - Docs: triggers have a page of their own, [Triggers](concepts/triggers.md)
   (was a section of *Flows*); *Recent changes* keeps the last two weeks,
   older days are in the [changelog](changelog.md).

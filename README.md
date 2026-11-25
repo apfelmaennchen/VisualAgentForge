@@ -9,7 +9,7 @@
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
 ![Build a flow beside the block editor](docs/img/flow-builder.png)
-*Describe the work, and a flow builds the flow (an example run, the builder's answers scripted for the picture): `vaf_builder` drafts with the project's own agents and tools, the flow check found two errors, one correction fixed them. The blocks show the result, the design checklist sits beside it, and nothing is saved until you click Save.*
+*Describe the work, and a flow builds the flow: a real run of *Build a flow* with qwen3.8:27b for a morning inbox digest. `vaf_builder` drafted it with the project's own agents and tools in nine minutes, the flow check found no errors, a second model reviewed the design. The blocks show the result; nothing is saved until you take it over.*
 
 > **Status: pre-release (0.x).** VAF is used daily by its author, but it has not yet been tried on
 > many other computers. Expect rough edges; files and settings may still change between versions.
@@ -63,6 +63,9 @@ gives. The model's judgment goes where it is needed, not into the plumbing.
 - 🔒 **Local and private:** Ollama and your own file system; your data stays on your machine unless you allow a cloud model or a tool that goes online.
 - 🚀 **Made for Ollama:** cache-friendly history, one context size for all agents (no reloads), and `vaf bench` to measure which model suits your hardware.
 
+![An agent's turn with its approval and telemetry](docs/img/telemetry.png)
+*Every agent turn shows what it did and what it cost: a fact stored only after approval (outside content was in the conversation), how full the context got, what the model got, and the time per phase. The agent's file is beside it, no hidden prompts.*
+
 ---
 
 ## 📄 An example: a dossier from your documents
@@ -82,16 +85,14 @@ dossier agent got.
 ## 🚀 What you can do with it
 
 - **Inbox triage:** an agent reads new mail and suggests where it goes as a table; you review, and the moves run after your OK.
-- **Payment reminders** (the flow in the picture above, built with *Build a flow*): a script finds what is overdue in a CSV, you check the list, an agent drafts one friendly reminder per customer.
+- **A morning inbox digest** (the flow in the picture above, built with *Build a flow*): every day at 8, each unread mail summarized by a small model and marked *act* or *can delete*, counted by a script, sent to you as one mail.
+- **Payment reminders:** a script finds what is overdue in a CSV, you check the list, an agent drafts one friendly reminder per customer.
 - **From notes to invoice:** type the items as you would say them, check the table, get a PDF rendered with Typst and a drafted email.
 - **A dossier from your documents:** every paper in a folder read in full, one dossier on your question with sources, contradictions and open questions, its numbers and citations checked by code.
 - **Reviewing documents:** an employment reference graded sentence by sentence, with a decision model sorting first and an agent only for the unsure ones.
 
-![Trico beside his welcome panel](docs/img/trico.png)
-*Trico opens first: what he can do, where the project stands, and a click puts a question into the message field.*
-
-![A flow waits for a person to review the research](docs/img/flow-review.png)
-*A running flow: an agent drafted the research, a person reviews and decides, the flow carries on.*
+![The dashboard with triggers, what waits for you, and every run](docs/img/dashboard.png)
+*The dashboard: the switched-on triggers (a digest every morning, a mail chat that lets in only a DKIM-signed sender), what waits for your decision, every run and chat, and which agent used which model how much.*
 
 ---
 
