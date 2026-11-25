@@ -15,14 +15,14 @@ class ProjectContext(BaseModel):
     id: str
     name: str
     slug: str
-    path: str | Path
-    db_path: str | Path
-    workbench_dir: str | Path
-    knowledge_dir: str | Path
-    skills_dir: str | Path
-    agents_dir: str | Path
-    tasks_dir: str | Path
-    flows_dir: str | Path
+    path: Path
+    db_path: Path
+    workbench_dir: Path
+    knowledge_dir: Path
+    skills_dir: Path
+    agents_dir: Path
+    tasks_dir: Path
+    flows_dir: Path
 
     # Project secrets/settings from <project>/.env (kept in memory only)
     env_vars: Dict[str, str] = Field(default_factory=dict)

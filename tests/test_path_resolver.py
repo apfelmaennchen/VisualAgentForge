@@ -150,3 +150,14 @@ def test_sub_agent_has_no_more_rights_than_its_caller(workbench):
             resolve_read_path(workbench.project, f"s1/{SUB}", path)
     with pytest.raises(PermissionError):
         session_dir(workbench.project, f"../{SUB}")
+
+
+@pytest.mark.parametrize("folder", ["agents", "Agents", "FLOWS/sub", "scripts.", "tasks ", ".forge", "ablage/../agents"])
+def test_filing_never_reaches_what_runs_in_any_spelling(workbench, folder):
+    """macOS and Windows open 'Agents/' as agents/, Windows also 'scripts.'."""
+    from pathlib import Path
+
+    from visual_agent_forge.backend.forge.tools.path_resolver import filing_relative
+
+    assert filing_relative(workbench.project, Path(workbench.project.path) / folder / "x.md") is None
+    assert filing_relative(workbench.project, Path(workbench.project.path) / "ablage" / "x.md") is not None

@@ -298,8 +298,11 @@ makes sense, and the steps can be opened and read.
       tool calls with the approval decision and the result; the file is in
       the run's work folder.
 - [ ] Ask an agent with `move_file` to move a file into `agents/`, out of
-      `flows/`, into `.forge` or outside the project → refused; a file of
-      the same name in the target is never overwritten.
+      `flows/`, into `.forge` or outside the project → refused (on macOS
+      also `Agents/`); a file of the same name in the target is never
+      overwritten.
+- [ ] `curl -H "Host: evil.example" http://127.0.0.1:8000/` → 400; the UI
+      at http://localhost:8000 works.
 - [ ] From another computer in the same network, open
       `http://<this computer>:8000` → no connection (VAF listens on this
       computer only, unless `VAF_HOST` says otherwise).

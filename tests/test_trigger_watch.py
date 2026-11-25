@@ -223,7 +223,7 @@ def test_a_writing_tool_cannot_be_switched_on(project):
 
 
 def test_a_failing_look_is_shown(project, started):
-    trigger = write_flow(project, "      tool: probe_tool\n")
+    write_flow(project, "      tool: probe_tool\n")
     PROBE["fail"] = "the API is down"
 
     async def main():

@@ -259,7 +259,7 @@ async def create_definition(api_client: Any, kind: str, existing: Iterable[str])
     existing = {str(e).removesuffix(".md") for e in existing}
     with ui.dialog() as dialog, ui.card().classes("p-4 gap-3 min-w-[320px]"):
         ui.label(f"New {label}").classes("text-sm font-bold")
-        name = ui.input("Name", placeholder=f"e.g. Invoice check").props("dense outlined autofocus")
+        name = ui.input("Name", placeholder="e.g. Invoice check").props("dense outlined autofocus")
         file_label = ui.label("").classes("text-[10px] font-mono text-slate-500")
 
         def show_file(e: Any) -> None:
@@ -410,7 +410,7 @@ def builtin_badge(copy: bool, label: str) -> None:
     """The mark agents have in their inspector: built in, or a project copy of it."""
     ui.badge("project copy" if copy else "built-in", color="grey-6").props("outline").tooltip(
         f"This project's copy of a built-in {label}; deleting it brings the built-in one back"
-        if copy else f"Ships with VAF and improves with its updates; saving creates a project copy")
+        if copy else "Ships with VAF and improves with its updates; saving creates a project copy")
 
 
 def delete_button(on_click: Any, tooltip: str) -> ui.button:

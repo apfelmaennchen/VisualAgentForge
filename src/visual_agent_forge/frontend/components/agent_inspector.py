@@ -1,5 +1,5 @@
 import re
-from typing import List, Any, Optional
+from typing import Any, Optional
 from ruamel.yaml import YAML
 from nicegui import ui
 

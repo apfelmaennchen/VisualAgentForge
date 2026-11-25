@@ -8,7 +8,6 @@ import pytest
 from flow_helpers import agent, flow, make_executor, make_project, make_run
 from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
 from visual_agent_forge.schemas.flow_runs import FlowRunStatus, StepRunStatus
-from visual_agent_forge.schemas.flows import FlowConfig
 
 
 def run_sync(coro):

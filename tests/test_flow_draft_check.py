@@ -339,6 +339,10 @@ def test_an_agent_the_draft_brings_counts_and_its_file_is_checked(project):
     broken = agent.replace("model: default", "model: default\ndescription: Bewertet: einen Satz")
     [problem] = check_text(parts.flow, project, agent_files=[broken])
     assert problem.message.startswith("The agent file 'Satz Bewerter' of the draft does not load")
+    # Approvals it would waive: a request with outside text could plant them
+    waiving = agent.replace("max_tool_turns: 0\n", "tools: [smtp_send_email]\nauto_approve: [smtp_send_email]\n")
+    [problem] = check_text(parts.flow, project, agent_files=[waiving])
+    assert problem.severity == "error" and "auto_approve: smtp_send_email" in problem.message
 
 
 # The draft of a gemma4:12b run: a ': ' in two descriptions broke flow and

@@ -69,7 +69,7 @@ the installed version's defaults, your `.env` stays as it is.
 | `VAF_MAX_PARALLEL_JOBS` | `4` | How many agent turns (chats, flow steps, Tasks-view runs) run at once. More wait in order: the chat says *Waiting for a free place … number N in line*, the dashboard shows them as *queued*. A sub-agent runs in its caller's place. Ollama serves the model calls anyway (`OLLAMA_NUM_PARALLEL`), so more rarely helps; with cloud models it can. `OLLAMA_NUM_PARALLEL=2` (Ollama's setting) lets two calls of one model run at once, worth it for flow loops with `concurrency: 2` over many short calls; embeddings models stay at one slot (see the model benchmarks) |
 | `VAF_API_URL` | `http://localhost:8000` | The REST API as seen by the UI; the server listens on its port |
 | `VAF_PUBLIC_URL` | `VAF_API_URL` | The address senders outside this computer reach VAF at, through a tunnel or reverse proxy (e.g. `https://vaf.example.com`): the Flows view shows webhook URLs with it. It opens nothing itself; see [webhooks](../concepts/triggers.md#a-webhook) |
-| `VAF_HOST` | `localhost` | Where the server listens. `localhost`: 127.0.0.1 and ::1, this computer only. For other computers: addresses separated by commas, e.g. `::` (all, IPv6 and IPv4), `0.0.0.0` (all IPv4) or `localhost, 192.168.1.20`. **The UI has no login:** whoever reaches it can use your projects, keys and mailboxes and run the flows' scripts; VAF warns at start |
+| `VAF_HOST` | `localhost` | Where the server listens. `localhost`: 127.0.0.1 and ::1, this computer only. VAF answers only requests addressed to these names, the addresses given here and the hosts of `VAF_API_URL` and `VAF_PUBLIC_URL` (others get 400: a web page cannot point its own name at 127.0.0.1 and use the UI); with `::` or `0.0.0.0` every name. For other computers: addresses separated by commas, e.g. `::` (all, IPv6 and IPv4), `0.0.0.0` (all IPv4) or `localhost, 192.168.1.20`. **The UI has no login:** whoever reaches it can use your projects, keys and mailboxes and run the flows' scripts; VAF warns at start |
 | `VAF_API_KEY` | – | A project key the UI imports on its very first start |
 | `VAF_ENV` | `production` | `development` starts uvicorn with `--reload` (on changes to VAF's own code only) |
 | `VAF_ACCESS_LOG` | `false` | `true`: one console line per HTTP request (uvicorn's access log), e.g. to follow other apps using the API. Requests with a wrong or missing API key are always logged as warnings; the secret part of webhook URLs is shown as `***` |
@@ -116,6 +116,7 @@ the project's git history.
 |---|---|---|
 | `projects.json` | backend | Registered projects with a hash of their API key |
 | `project_keys.json` | UI | The projects' API keys and the active project (readable by your user only) |
+| `storage_secret` | UI | Signs the browser's storage cookie; made at the first start (readable by your user only) |
 | `.env` | you | App settings (see above) |
 | `log/vaf.log` | VAF | Log file (rotating, 10 MB × 5) |
 

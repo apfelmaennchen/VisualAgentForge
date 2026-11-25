@@ -214,7 +214,7 @@ async def cancel_job(
 
     if job.status in FINAL_JOB_STATUSES:
         return JobCancelResponse(
-            job_id=job_id, status=job.status, message=f"Job is already finished with status '{job.status}'."
+            job_id=job_id, status=str(job.status), message=f"Job is already finished with status '{job.status}'."
         )
 
     task = RUNNING_TASKS.get(job_id)
@@ -267,7 +267,7 @@ async def stream_job(
     q = broadcaster.subscribe(job_id)
     job = db.query(AgentJob).filter(AgentJob.id == job_id).first()
     ended = job is not None and job.status in FINAL_JOB_STATUSES
-    ended_reason = JOB_CANCELLED if ended and job.status == JOB_CANCELLED else None
+    ended_reason = JOB_CANCELLED if job is not None and job.status == JOB_CANCELLED else None
 
     async def event_generator() -> AsyncGenerator[str, None]:
         try:

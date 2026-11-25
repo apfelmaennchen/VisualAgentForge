@@ -29,7 +29,7 @@ from visual_agent_forge.backend.services.db_services import (
     save_user_prompt_turn,
     start_assistant_message,
 )
-from visual_agent_forge.schemas.job_stream_event import StopEvent, StreamUpdateEvent
+from visual_agent_forge.schemas.job_stream_event import StreamUpdateEvent
 
 DELETED: list[str] = []
 

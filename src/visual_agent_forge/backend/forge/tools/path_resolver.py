@@ -280,7 +280,9 @@ def filing_relative(project: ProjectContext, path: Path) -> Path | None:
     relative = resolved.relative_to(root)
     if any(part.startswith(".") for part in relative.parts):
         return None
-    if relative.parts and relative.parts[0] in _definition_folders():
+    # macOS and Windows find 'Agents/' (and on Windows 'agents./') as agents/
+    if relative.parts and relative.parts[0].casefold().rstrip(". ") in {
+            name.casefold() for name in _definition_folders()}:
         return None
     return relative
 

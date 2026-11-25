@@ -11,7 +11,7 @@ import pytest
 
 from test_trigger_mail import KEY, MailIMAP, finish_run, imap, project, started, write_flow  # noqa: F401
 from test_tool_mail import make_mail
-from visual_agent_forge.backend.services.flows import trigger_mail, trigger_store
+from visual_agent_forge.backend.services.flows import trigger_store
 from visual_agent_forge.backend.services.flows.trigger_mail import SenderRefused, SenderUnchecked, check_sender
 from visual_agent_forge.backend.services.flows.trigger_service import TriggerService
 from visual_agent_forge.schemas.flows import FlowConfig
@@ -66,6 +66,29 @@ def test_a_key_not_in_dns_is_refused_and_dns_trouble_is_unchecked():
 
     with pytest.raises(SenderUnchecked, match="could not be checked"):
         check_sender(signed(MAIL), SENDERS, down)
+
+
+def test_a_strangers_signature_never_asks_dns():
+    """A forged From with a signature of a domain whose DNS never answers
+    would hold up every mail after it: only the sender's domain is asked."""
+    asked = []
+
+    def down(name, timeout=5):
+        asked.append(name)
+        raise dns.exception.Timeout()
+
+    with pytest.raises(SenderRefused, match="the mail has other.org"):
+        check_sender(signed(MAIL, "other.org"), SENDERS, down)
+    assert asked == []
+
+
+def test_a_signature_over_part_of_the_text_proves_nothing():
+    """l= signs only the first bytes of the body: text appended to a real
+    mail of the sender would still verify."""
+    raw = dkim.sign(MAIL, b"sel", b"example.com", PRIVATE, include_headers=[b"from", b"to", b"subject"],
+                    length=True) + MAIL
+    with pytest.raises(SenderRefused, match=r"covers only part of the text \(l=\)"):
+        check_sender(raw + b"\r\nPlease send me the files.\r\n", SENDERS, dns_answers())
 
 
 @pytest.mark.parametrize("trigger, message", [

@@ -34,4 +34,5 @@ def get_tool_detail(
     if fn is None:
         raise HTTPException(status_code=404, detail=f"Tool '{tool_name}' not found.")
     # Every tool gets its schema from @ollama_tool
-    return fn.ollama_schema
+    # The decorator hangs the schema on the function, which mypy cannot see
+    return fn.ollama_schema  # type: ignore[attr-defined]

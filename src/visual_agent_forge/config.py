@@ -273,6 +273,11 @@ class Settings(BaseSettings):
         return self.DIR / "project_keys.json"
 
     @property
+    def STORAGE_SECRET_FILE(self) -> Path:
+        """Signs the UI's browser storage cookie; made once per install."""
+        return self.DIR / "storage_secret"
+
+    @property
     def TYPST_PACKAGE_CACHE(self) -> Path:
         """Typst packages (@preview/...) downloaded by render_typst, shared
         by all projects: fetched once, then used offline."""

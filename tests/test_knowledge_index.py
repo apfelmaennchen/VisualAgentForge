@@ -609,9 +609,9 @@ def test_odt_files_are_converted_with_their_structure(project, tmp_path):
     doc.text.addElement(H(outlinelevel=1, text="Größe und Preise"))
     doc.text.addElement(P(text="Die Zahlung erfolgt in 30 Tagen."))
     items = List()
-    for text in ("Erstens", "Zweitens"):
+    for words in ("Erstens", "Zweitens"):
         item = ListItem()
-        item.addElement(P(text=text))
+        item.addElement(P(text=words))
         items.addElement(item)
     doc.text.addElement(items)
     table = Table()

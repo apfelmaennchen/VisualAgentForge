@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from jinja2 import Environment, StrictUndefined
+from jinja2 import StrictUndefined
+from jinja2.sandbox import SandboxedEnvironment
 from pydantic import BaseModel
 
 from visual_agent_forge.backend.core import agent_loader, task_loader
@@ -75,7 +76,10 @@ def _framed_blocks(template: str) -> str:
     return _BLOCK_PLACEHOLDER.sub(frame, template)
 
 
-_ENV = Environment(undefined=StrictUndefined)
+# Sandboxed like the flows' templates: a task file may come from a model (the
+# builder drafts them), and a plain environment runs whatever Python a
+# template reaches through attributes ({{ cycler.__init__.__globals__ ... }})
+_ENV = SandboxedEnvironment(undefined=StrictUndefined)
 _ENV.filters["external_data"] = lambda value, name: frame_external(str(value), "input", name)
 
 

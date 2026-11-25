@@ -121,7 +121,7 @@ def invalidate_key_cache() -> None:
     _KEY_CACHE.clear()
 
 
-def resolve_project_from_key(x_api_key: str) -> ProjectContext:
+def resolve_project_from_key(x_api_key: str | None) -> ProjectContext:
     """The project of an API key. Its folders are (re)created on every
     request: a folder deleted by hand while VAF runs comes back empty
     instead of breaking the tools that write into it."""

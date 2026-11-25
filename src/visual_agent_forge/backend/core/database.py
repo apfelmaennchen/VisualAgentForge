@@ -12,7 +12,6 @@ from visual_agent_forge.schemas.jobs import JOB_CANCELLED, JOB_STARTED
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.models import Base, AgentJob
-from visual_agent_forge.config import settings
 
 # Global cache for database engines and session factories: { db_path: (engine, session_factory) }
 _engine_cache: Dict[str, Tuple[Engine, sessionmaker]] = {}

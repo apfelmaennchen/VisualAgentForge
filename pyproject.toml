@@ -112,3 +112,27 @@ dev = [
 ]
 
 
+
+# Lint in CI: errors and unused or undefined names only (pyflakes plus the
+# pycodestyle error classes); style is left to the reader.
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# The NiceGUI entry points import after setting up logging and the path
+"**/main.py" = ["E402"]
+# The models import Base, so they are imported after it is defined
+"src/visual_agent_forge/backend/models/__init__.py" = ["E402"]
+# Tests import pytest fixtures by name and take them as parameters
+"tests/**" = ["F811"]
+
+# Type check in CI for the contracts and the core: the API schemas, the
+# endpoints and backend/core. Other modules are read for their types but
+# not reported (follow_imports = silent); they follow area by area.
+[tool.mypy]
+files = ["src/visual_agent_forge/schemas", "src/visual_agent_forge/backend/api", "src/visual_agent_forge/backend/core"]
+follow_imports = "silent"
+ignore_missing_imports = true

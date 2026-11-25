@@ -1,7 +1,7 @@
 """Visual Agent Forge - Tools Package"""
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING
 
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.forge.tools.tool_executor import ToolExecutor, ToolResult

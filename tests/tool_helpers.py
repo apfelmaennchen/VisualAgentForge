@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import httpx as _httpx
 import pytest
 
 from flow_helpers import make_project
@@ -121,8 +122,6 @@ def make_pdf(path: Path, pages: list[str]) -> Path:
         doc.save(path)
     return path
 
-
-import httpx as _httpx
 
 _REAL_HTTPX_CLIENT = _httpx.Client
 

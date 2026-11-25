@@ -216,3 +216,32 @@ def test_the_preview_lists_what_vaf_adds_to_the_agent_file(tmp_path):
     assert agent_context.system_prompt_preview(project, bare).additions == []
     empty = agent_context.system_prompt_preview(project, agent_context.parse("---\nname: c\nmodel: m\n---\n"))
     assert empty.additions[0].title == "Default system prompt"
+
+
+@pytest.mark.parametrize("template", [
+    "Hi {{ cycler.__init__.__globals__.os.getcwd() }}",
+    "Hi {{ ''.__class__.__mro__[1].__subclasses__() }}",
+])
+def test_prompt_templates_cannot_reach_python(template):
+    """A task or agent file may come from a model (the builder drafts them):
+    its template runs sandboxed, like the flows' own templates, so it cannot
+    reach os through attributes."""
+    from jinja2.exceptions import SecurityError
+
+    from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
+    from visual_agent_forge.backend.forge.ollama_agent.system_prompt_builder import SystemPromptBuilder
+    from visual_agent_forge.backend.schemas.task_files import TaskConfig
+
+    task = TaskConfig.model_validate({"name": "t", "prompt_template": template, "input_variables": []})
+    with pytest.raises(ValueError, match="unsafe"):  # the task's own error, naming why
+        render_task_prompt(task, {})
+    with pytest.raises(SecurityError):
+        SystemPromptBuilder.build_prompt(template)
+
+
+def test_storage_secret_is_random_per_install_and_kept(tmp_path):
+    from visual_agent_forge.frontend.project_workspace import storage_secret
+
+    first = storage_secret(tmp_path / "a" / "storage_secret")
+    assert len(first) >= 40 and first == storage_secret(tmp_path / "a" / "storage_secret")
+    assert first != storage_secret(tmp_path / "b" / "storage_secret")

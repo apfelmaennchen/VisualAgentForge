@@ -16,6 +16,7 @@ from nicegui import ui
 
 from visual_agent_forge.backend.api.errors import install_error_handlers
 from visual_agent_forge.backend.api.v1.router import api_router
+from visual_agent_forge.backend.core import host_check
 from visual_agent_forge.backend.core.database import (
     enable_orphan_cleanup,
     close_all_engines,
@@ -29,7 +30,7 @@ from visual_agent_forge.frontend.components.project_selector import (
     open_project_dialog,
     render_project_selector,
 )
-from visual_agent_forge.frontend.project_workspace import ProjectKeyring, ProjectWorkspace
+from visual_agent_forge.frontend.project_workspace import ProjectKeyring, ProjectWorkspace, storage_secret
 from visual_agent_forge.frontend.api_clients.ollama_api_client import OllamaClient
 from visual_agent_forge.frontend.components.agent_inspector import AgentInspectorEditor
 from visual_agent_forge.frontend.components import project_events
@@ -106,6 +107,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Visual Agent Forge API", version=APP_VERSION, lifespan=lifespan)
 app.include_router(api_router, prefix="/api/v1")
+# Only requests addressed to this VAF's own names (DNS rebinding, see host_check)
+app.add_middleware(host_check.HostCheck, allowed=host_check.configured_hosts())
 
 assets_dir = Path(__file__).resolve().parent / "assets"
 if assets_dir.exists():
@@ -596,7 +599,7 @@ RECONNECT_TIMEOUT = 15.0
 ui.run_with(
     app,
     title="Visual Agent Forge",
-    storage_secret="visual_agent_forge_secret_key",
+    storage_secret=storage_secret(settings.STORAGE_SECRET_FILE),
     reconnect_timeout=RECONNECT_TIMEOUT,
 )
 

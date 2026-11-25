@@ -289,9 +289,13 @@ def test_dropping_a_block_moves_it_in_the_file():
     editor.doc.set_text("---\nname: F\nsteps:\n  - id: a\n    type: tool\n    tool: x  # keep me\n"
                         "  - id: b\n    type: tool\n    tool: y\n"
                         "  - id: c\n    type: loop\n    over: '[1]'\n    steps: []\n---\n")
-    ids = lambda: [s["id"] for s in editor.doc.get(["steps"])]
     import asyncio
-    drop = lambda parent, index: asyncio.run(editor._drop(parent, index))
+
+    def ids():
+        return [s["id"] for s in editor.doc.get(["steps"])]
+
+    def drop(parent, index):
+        return asyncio.run(editor._drop(parent, index))
     # a into the repeat (which moves up once a is out)
     editor._start_drag((0,))
     drop((2,), 0)
