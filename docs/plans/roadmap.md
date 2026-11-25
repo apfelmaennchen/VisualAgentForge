@@ -1012,6 +1012,40 @@ Checklist per area:
 
 ✅ Small known item: the example flow's script tag `#pdate` (now `#hello`).
 
+#### After the release: code quality (assessment of 2026-11-25)
+
+Static analysis (ruff, mypy, bandit) and the security review of 2026-11-25
+found no real errors left in the core, but four structural weak spots,
+in this order:
+
+1. **Broad exception handlers.** About 120 `except Exception` in `src/`.
+   Many are deliberate (a broken trigger must not stop the server, a tool
+   error becomes a result the model reads); some may swallow errors that
+   should be seen. Go through them: keep the deliberate ones with a comment
+   why, narrow the others to the exceptions meant, log what is caught.
+   First, because it helps most when VAF runs on other people's computers.
+2. **Split `trigger_service.py`** (about 1,240 lines, one class for all five
+   trigger kinds) into one part per kind (schedule, folder, mail, webhook,
+   watch) behind the shared start, claim and event logic. The kind modules
+   (`trigger_mail`, `trigger_webhook`, …) are there already.
+3. **Types beyond the core.**
+   - The SQLAlchemy models move to `Mapped[...]`: mypy then sees `job.status`
+     as `str` instead of `Column[str]` (about 50 findings).
+   - Tools become a typed object instead of a function with attributes
+     hung on it by `@ollama_tool` (`ollama_schema`, `args_model`, …).
+   - `FlowTrigger.id` is a `str` after validation (about 60 findings in
+     `trigger_service`), and the `Optional`s that are never `None` at run
+     time (`self.db` in the job worker) are resolved.
+   - Then mypy in CI ([tool.mypy] `files`) grows area by area: services,
+     tools, frontend.
+4. **Split `flow_check_service.py`** (about 1,670 lines) by subject: inputs,
+   steps and references, tool arguments, triggers, drafts of the builder.
+
+Not urgent: the remaining classes of only static methods
+(`SystemPromptBuilder`, `FlowLoaderService`), `List`/`Dict` next to
+`list`/`dict`, and the two most nested functions (the ReAct turn loop,
+the page setup in `frontend/main.py`).
+
 ### F. Audit trail (designed, postponed)
 
 Goal: for every output, show exactly what produced it.
@@ -1134,6 +1168,7 @@ only); `SECURITY.md` points to it.
 | 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
 | 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
+| 18 | E Code quality after the release: exception handlers, split `trigger_service`, types, split `flow_check_service` | Errors visible on other computers; the largest modules easier to change |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).
