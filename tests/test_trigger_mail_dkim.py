@@ -17,7 +17,9 @@ from visual_agent_forge.backend.services.flows.trigger_service import TriggerSer
 from visual_agent_forge.schemas.flows import FlowConfig
 
 DATA = Path(__file__).parent / "data"
-PRIVATE = (DATA / "dkim_test.key").read_bytes()  # a key for these tests only (openssl genrsa 1024)
+# A key for these tests only (openssl genrsa 1024). git on Windows checks it out
+# with \r\n line ends, and dkimpy then finds no PEM block in it
+PRIVATE = (DATA / "dkim_test.key").read_bytes().replace(b"\r\n", b"\n")
 PUBLIC = (DATA / "dkim_test.pub").read_text().strip()  # its public part as the DNS record has it
 
 
