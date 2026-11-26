@@ -41,6 +41,11 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-26
+- *Build a flow*: "answer with just the changed agent or task, the flow
+  stays as it is" is only said when a flow is changed; for a new flow the
+  builder is told the flow file always belongs to its answer (inkling-2-mini
+  took the rule literally and answered a correction with the agent alone,
+  which cost a round of 16 minutes).
 - The project key that was written into the code before projects had a UI
   is no longer imported on a first start (only `VAF_API_KEY` is).
 - `include_thinking_history` is `auto` by default: the thinking of earlier

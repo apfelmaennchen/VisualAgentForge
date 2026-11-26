@@ -1356,3 +1356,19 @@ def test_a_task_input_its_prompt_does_not_use_is_an_error(tmp_path):
     messages = [p.message for p in check_text(flow, project, new_tasks={"rate_page"}, task_files=[task])]
     assert any("declares input 'text' but its prompt does not use it" in m and "'{{ text }}'" in m for m in messages)
     assert not any("input 'topic' but" in m for m in messages)
+
+
+@pytest.mark.parametrize("task_id", ["vaf_draft_flow", "vaf_correct_flow"])
+def test_only_a_changed_flow_may_be_left_out_of_the_answer(task_id):
+    """'Just those files, the flow stays as it is' holds for a flow the
+    request changes; for a new flow there is none to stay (inkling-2-mini
+    answered a correction with the agent alone, 2026-11-26)."""
+    from visual_agent_forge.backend.core import task_loader
+    from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
+
+    task = task_loader.load_from_file(task_loader.BUILTIN_TASKS_DIR / f"{task_id}.md")
+    values = {name: "" for name in task.input_variables} | {"request": "r", "draft": "d", "problems": "p"}
+    new = render_task_prompt(task, values)
+    changed = render_task_prompt(task, values | {"current_flow": "---\nname: F\nsteps: []\n---\n"})
+    assert "This is a new flow" in new and "the flow stays as it is" not in new
+    assert "the flow stays as it is" in changed and "This is a new flow" not in changed

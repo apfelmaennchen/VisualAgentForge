@@ -3068,6 +3068,16 @@ challenge was missing.
 - [ ] `vaf bench qwen3.8:27b gemma4:26b` → the model lines say kept and
       left out.
 
+## 133. A new flow is always answered whole (2026-11-26)
+
+- [ ] *Build a flow* for a new flow whose draft names an agent it does not
+      write (the check: "Agent '…' not found") → the correction brings the
+      agent file **and** the complete flow file; the next check has no
+      "The answer has no flow file".
+- [ ] *Flow to change* with a request that changes only an agent's options
+      → the answer may be just the agent file; the check takes the flow from
+      the editor.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
