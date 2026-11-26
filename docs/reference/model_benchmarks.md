@@ -1193,7 +1193,34 @@ Worth trying as a flow builder (its page claims 82.7 % on MCP Atlas, tool
 use of agents): `vaf bench-build inkling-2-mini qwen3.8:27b` is next, and
 a new measurement after an Ollama update that lowers its memory.
 
-### For VAF on this machine
+### Thinking of earlier turns: kept or left out (2026-11-26)
+
+`include_thinking_history: auto` leaves the thinking of earlier turns out
+for gemma4 and keeps it for other models. Whether that is right shows in
+the second prompt's first model call: the tokens Ollama read after its
+chat template rendered the history, and whether they came from the cache.
+
+```
+vaf bench gemma4:26b qwen3.8:27b inkling-2-mini --agent vaf_default --thinking-history
+vaf bench gemma4:26b qwen3.8:27b inkling-2-mini --agent vaf_default --no-thinking-history
+```
+
+| Prompt 2, first call | kept | left out | Prompt 2 in all, kept · left out |
+|---|---|---|---|
+| gemma4:26b | 12,419 tokens · 5.8 s | 12,435 tokens · 5.5 s | 33 s · 29 s |
+| qwen3.8:27b | 13,207 tokens · **0.5 s** (cache) | 13,037 tokens · 21.0 s (read again) | 49 s · 65 s |
+| inkling-2-mini | 15,385 tokens · **0.3 s** (cache) | 13,367 tokens · 15.2 s (read again) | 57 s · 111 s |
+
+- **gemma4** removes the earlier thinking in its own template: the same
+  tokens either way. Leaving it out only saves sending it.
+- **qwen3.8** and **inkling-2-mini** keep it in the prompt: kept, the
+  history is what the model saw in the last turn and Ollama takes it from
+  the cache; left out, the history differs from it and is read again (15
+  to 21 s here, more in longer sessions). Inkling's thinking adds some
+  2,000 tokens of context, qwen's about 170.
+- So `auto` is right for all three. Whatever the family, sending the
+  thinking does no harm where a template drops it itself.
+
 
 | Role | Model |
 |---|---|

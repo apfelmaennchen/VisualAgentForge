@@ -162,7 +162,9 @@ file decides for the agent whatever the model; most agents name
 `model: default`, so leave it at `auto` unless the agent always runs one
 model. The telemetry of each turn says what it came to ("thinking of
 earlier turns: left out (auto: gemma4 family)"); without an answer from
-Ollama the model's name stands in for the family. The history gives each turn
+Ollama the model's name stands in for the family. Measured for gemma4,
+qwen3.8 and inkling-2-mini in the
+[model benchmarks](../reference/model_benchmarks.md#thinking-of-earlier-turns-kept-or-left-out-2026-11-26). The history gives each turn
 back as the model saw it (a round's tool calls in one message), so Ollama
 can take it from its cache.
 
