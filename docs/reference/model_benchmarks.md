@@ -1122,54 +1122,74 @@ the CPU stayed idle (`flm-real` at 6.6 %).
 
 ### inkling-2-mini, new in Ollama (2026-11-26)
 
-`inkling-2-mini` (architecture `inkling2_loop`, 26.1B, IQ4_NL; tools,
-thinking with levels from `false` to `max`, default `high`; vision;
-context up to 1M) runs on Linux since Ollama 0.40.18. Measured on the
-same computer as above (Ryzen AI Max 385, 64 GB, Vulkan) the day support
-came, against the two models of the same size we use:
+`inkling-2-mini` (Ollama: architecture `inkling2_loop`, 26.1B, IQ4_NL;
+tools, vision, thinking with the levels `false`, `true`, `none`,
+`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, default `high`;
+context up to 1M) runs on Linux since Ollama 0.40.18. A MoE with 5.4B
+of its parameters active per token, and **looping**: 12 of its 24 layers
+run three times per token ("more computation on each token instead of
+writing more tokens", its Ollama page). Trained in NVFP4; on this AMD
+computer Ollama runs it as IQ4_NL. Its model file brings no sampling
+values (`ollama show` lists no parameters), so a VAF agent without its
+own gets Ollama's defaults; Unsloth recommends `temperature 1.0`,
+`top_p 1.0`, `top_k 0`.
+
+Measured on the computer above (Ryzen AI Max 385, 64 GB, Vulkan) the day
+support came, as `vaf_default`, against the two models of its size we use:
 
 ```
 vaf bench inkling-2-mini gemma4:26b qwen3.8:27b --agent vaf_slim,vaf_default,vaf_max
-vaf bench inkling-2-mini --agent vaf_default --option think=low
-vaf bench inkling-2-mini --agent vaf_default --option think=false
+vaf bench inkling-2-mini --agent vaf_default --option think=low      # and think=false
+vaf bench inkling-2-mini --agent vaf_default --option think=minimal \
+  --option temperature=1.0 --option top_p=1.0 --option top_k=0
+vaf bench qwen3.8:27b --agent vaf_default --option think=false
 ```
 
 | vaf_default, prompt 1 · prompt 2 | Total | Generated tokens | Model calls | Failed tool calls |
 |---|---|---|---|---|
 | inkling-2-mini, `think` high (its default) | 141 s · 69 s | 2,771 · 971 | 4 · 3 | 6 · 0 |
 | inkling-2-mini, `think=low` (two runs) | 105 s · 69 s; 79 s · 40 s | 1,584 · 1,000; 1,121 · 293 | 3–4 · 2–3 | 2 · 0; 1 · 0 |
-| inkling-2-mini, `think=false` | 57 s · 35 s | 544 · 496 | 2 · 2 | 0 · 0 |
-| qwen3.8:27b | 70 s · 63 s | 566 · 556 | 2 · 2 | 0 |
-| gemma4:26b | 24 s · 23 s | 725 · 768 | 2 · 2 | 0 |
+| inkling-2-mini, `think=minimal`, Unsloth's sampling | 83 s · 53 s | 1,051 · 475 | 4 · 3 | 2 · 0 |
+| inkling-2-mini, `think=false` | **57 s · 35 s** | 544 · 496 | 2 · 2 | 0 · 0 |
+| qwen3.8:27b, `think=false` | 89 s · 50 s | 877 · 713 | 3 · 2 | 0 · 0 |
+| qwen3.8:27b, its default thinking | 70 s · 63 s | 566 · 556 | 2 · 2 | 0 · 0 |
+| gemma4:26b, its default | 24 s · 23 s | 725 · 768 | 2 · 2 | 0 · 0 |
 
-- **Right every time:** all cities looked up, Munich named, in all ten
-  prompts. Its answers are the most detailed (wind, rain in mm, a table, a
-  summary), which is most of its tokens: with `think=low` the last call
-  still wrote 700–900 tokens.
-- **Speed of the hardware** like qwen3.8:27b: reading 340–430 tokens a
-  second (qwen 300–320), writing 25–28 (qwen 20–27); the cache works (a
-  call with 18 new tokens: 0.3 s). It is slower because it writes more and
-  calls tools nobody asked for (`calculator`, `get_current_datetime`) in
-  every run with thinking: an extra round each. Without thinking
-  (`think=false`) it called only the weather, in two calls like the
-  others, and wrote about as much as they did.
+- **Right every time:** all cities looked up, Munich named, in all
+  prompts and settings. Its answers are the most detailed (wind, rain in
+  mm, a table, a summary).
+- **Thinking costs a detour:** with any level of thinking it checked the
+  numbers with `calculator` (and `get_current_datetime`), an extra round
+  or two; without thinking it called only the weather, in two calls like
+  the others, and wrote less than qwen3.8:27b. `minimal` came between
+  `low` and `false`.
+- **Without thinking, faster than qwen3.8:27b without thinking** (57 s
+  against 89 s, 35 s against 50 s): fewer tokens and rounds, not a faster
+  pace. Single runs; two runs of the same setting differed by up to 25 s.
+- **The pace is set by the looping:** reading 340–430 tokens a second
+  (qwen3.8:27b 300–320), writing 25–28 (qwen 20–27, gemma4:26b 63–78).
+  5.4B active weights with half the layers run three times are read about
+  twice per token, some 11B: from gemma4:26b's 3.8B at about 70 tokens a
+  second that gives about 24, as measured. It is the design (more
+  computation per token), so a newer Ollama is unlikely to change it much.
+- **Memory:** 24.9 GB loaded, 6.5 GB more than qwen3.8:27b at the same
+  context, more than its weights suggest (17–18 GB at 4 bit by Unsloth's
+  table); perhaps a KV cache per pass of the looped layers and the vision
+  projector. That part a newer Ollama may improve.
 - **The failed calls** were `calculator` calls: the one the log shows
   (`vaf -v bench`) had several calculations in one expression
-  (`a - b, c - d`); the others came at the same point of the turn. The calculator answered "use '.' for
-  decimals", which sent the model looking for a mistake it had not made;
-  it now says "one expression per call".
-- **Memory:** 24.9 GB loaded, 6.5 GB more than qwen3.8:27b at the same
-  context.
-- Weekdays: once "Tue 27 Nov" for a Friday (vaf_default, both prompts);
+  (`a - b, c - d`), and the calculator answered "use '.' for decimals",
+  which sent the model looking for a mistake it had not made; it now says
+  "one expression per call".
+- Weekdays: once "Tue 27 Nov" for a Friday (`think` high, both prompts);
   qwen3.8:27b wrote "Thu" twice. The bench does not check this.
 
-So, for now: right in every setting; with `think=false` faster than
-qwen3.8:27b with its thinking (which is not the same comparison) and
-still more than twice as slow as gemma4:26b, a MoE, with more memory than
-both. No reason to change models on this computer.
-The model and its support in Ollama are a day old (an optimization for
-macOS came with it): measure again after the next Ollama update, then
-also *Synthesize documents* and `vaf bench-build`.
+So, for now: as an agent, right and with `think=false` faster than
+qwen3.8:27b, but more than twice as slow as gemma4:26b and with more
+memory than both: no reason to change the agents' model on this computer.
+Worth trying as a flow builder (its page claims 82.7 % on MCP Atlas, tool
+use of agents): `vaf bench-build inkling-2-mini qwen3.8:27b` is next, and
+a new measurement after an Ollama update that lowers its memory.
 
 ### For VAF on this machine
 
