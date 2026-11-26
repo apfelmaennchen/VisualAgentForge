@@ -41,6 +41,11 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-26
+- Model benchmarks: inkling-2-mini as a flow builder at three thinking
+  levels against qwen3.8:27b. With `think: medium` it built two of three
+  requests right in 6 to 7 minutes (qwen: 8 to 17), *minutes* with
+  duplicates merged only by text; `high` five times as slow, `low` broke
+  *sources*.
 - *Build a flow*: "answer with just the changed agent or task, the flow
   stays as it is" is only said when a flow is changed; for a new flow the
   builder is told the flow file always belongs to its answer (inkling-2-mini

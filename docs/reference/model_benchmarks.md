@@ -17,6 +17,7 @@ What the runs below measured, as a choice (November 2026):
 | Role | Take | Why |
 |---|---|---|
 | **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` with the default thinking (about 17 GB, 32 GB of memory or more) | the local model whose flows were right every time, 5 to 12 minutes a draft; nothing leaves the computer |
+| Building flows faster, with 64 GB | `inkling-2-mini` with `think: medium` (about 26 GB loaded) | sources and reminders right in 6 to 7 minutes, minutes in 13 with duplicates merged only by text (one build each, 2026-11-26): [as a builder](#as-a-flow-builder-2026-11-26) |
 | Building flows in the cloud, when the request may leave the computer | `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_builder` with that model, `ALLOW_CLOUD_MODELS=true`) | both built all three requests right in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
@@ -1189,9 +1190,66 @@ vaf bench qwen3.8:27b --agent vaf_default --option think=false
 So, for now: as an agent, right and with `think=false` faster than
 qwen3.8:27b, but more than twice as slow as gemma4:26b and with more
 memory than both: no reason to change the agents' model on this computer.
-Worth trying as a flow builder (its page claims 82.7 % on MCP Atlas, tool
-use of agents): `vaf bench-build inkling-2-mini qwen3.8:27b` is next, and
-a new measurement after an Ollama update that lowers its memory.
+As a flow builder it is the first local alternative to qwen3.8:27b (below);
+measure again after an Ollama update that lowers its memory.
+
+#### As a flow builder (2026-11-26)
+
+`vaf bench-build` with the three requests, inkling-2-mini with Unsloth's
+sampling (`--option temperature=1.0 --option top_p=1.0 --option top_k=0`)
+at three thinking levels, and qwen3.8:27b again as the reference with the
+current VAF (builder skills and `include_thinking_history: auto` changed
+since 2026-11-02). One build each; every flow read by hand.
+
+| Builder | sources | reminders | minutes | All three |
+|---|---|---|---|---|
+| inkling-2-mini, `think` high | 35.6 min · `1 → 1 → 0` · right | 12.9 · `0` · right | 73.3 · `1 → 1 → 0` · the shape right, duplicates merged only by text | 122 min |
+| inkling-2-mini, `think=medium` | **5.9** · `0` · right | **7.3** · `0` · right | **12.7** · `1 → 0` · the shape right, duplicates merged only by text | **26 min** |
+| inkling-2-mini, `think=low` | 4.0 · `0` · **broken** | 4.9 · `1 → 0` · right | 3.7 · `0` · weak | 13 min |
+| qwen3.8:27b | 16.7 · `1 → 1 → 1` · **not finished** | 8.4 · `0` · right | 13.0 · `0` · right | 38 min |
+
+Tokens written per draft: inkling high 18,000–48,600 (minutes filled the
+64K context), medium 7,600–10,400, low 3,200–4,800; qwen 10,500–16,200.
+
+- **sources**: inkling high and medium pair the pages with their hits by
+  position (the loop's `on_error: collect` keeps the place of a failed
+  page) and add what the review kept; medium's table shows only the useful
+  sources, not all rated ones. With `low` the rating loop's answers carry
+  no URL, so the review's `keep` is always empty (the field a script reads
+  that is not there; the check cannot see into a script). qwen3.8:27b ran
+  into the same loss of the URL in its second correction, which the check
+  caught in the review's message, and ended with that error; before it a
+  trial error (below) and an empty answer.
+- **reminders**: right at every level and for qwen: one script filters
+  and groups per customer, the review shows the list with a working
+  cancel, one draft per customer, nothing sent.
+- **minutes**: qwen3.8:27b's extraction task asks for every task exactly
+  once, and an agent merges the parts' lists when there are several: the
+  reference again. inkling's flows have the right shape (parts, a review
+  with an editable list read back, open tasks apart without a mail, a
+  draft per person, an overview as `output`), but merge duplicates only
+  where the words are the same and do not ask the extraction for each task
+  once. With `low` the transcript is cut by `split_text` by paragraph: a
+  part per turn, where "Ben: Mache ich" alone says nothing (gemma4:26b's
+  mistake of 2026-11-06).
+- **Correction rounds**: in the `high` run (before the task text fix of
+  the same day) a correction answered with the missing agent alone, no
+  flow: "the flow stays as it is" was meant for a changed flow. The
+  correction tasks now say so only when a flow is changed.
+
+Two things of the trial run showed: in the `medium` and `low` runs (20:17
+and 20:43) all five pages of the trial failed to load, so the rating loop
+got nothing and `low`'s missing URL stayed unseen (the high run at 17:36
+and qwen's at 19:38 loaded them; the record does not keep why). And the
+trial runs a loop on its first items only: qwen's script that compared
+five page texts with all 24 URLs failed there although a real run would
+not have.
+
+So: **`think=medium` is the level for building** (more thinking did not
+make the flows better, only five times as slow; less broke one), three
+times as fast as qwen3.8:27b here and right in two of three, with
+qwen3.8:27b still ahead on the hardest request. A second build of
+*minutes* would tell whether that holds.
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
