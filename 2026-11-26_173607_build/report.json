@@ -1,0 +1,115 @@
+{
+  "started": "2026-11-26T17:36:07+01:00",
+  "ollama_version": "0.40.18",
+  "system": "Linux 7.0.0-43-generic (x86_64), Python 3.12.13",
+  "note": "Ryzen AI Max 385, 64 GB, Vulkan; Unsloth sampling, think high (default)",
+  "reviewer": null,
+  "results": [
+    {
+      "model": "inkling-2-mini",
+      "task": "sources",
+      "status": "completed",
+      "error": null,
+      "minutes": 35.59034801666667,
+      "rounds": [
+        {
+          "step": "draft",
+          "seconds": 1000.828634,
+          "tokens_in": 139525,
+          "tokens_out": 22363,
+          "context_share": 0.6684417724609375,
+          "errors": 1,
+          "warnings": 0
+        },
+        {
+          "step": "correction_1",
+          "seconds": 157.970655,
+          "tokens_in": 19746,
+          "tokens_out": 2597,
+          "context_share": 0.3409271240234375,
+          "errors": 1,
+          "warnings": 0
+        },
+        {
+          "step": "correction_2",
+          "seconds": 970.473441,
+          "tokens_in": 197446,
+          "tokens_out": 21631,
+          "context_share": 0.6947784423828125,
+          "errors": 0,
+          "warnings": 0
+        }
+      ],
+      "trial": "Trial run with the example inputs: ran for real: websearch × 2, script collect_hits, scrape_website × 5, script filter_sources, script build_rows; samples for: eval × 2, review, add_one; loops on their first 2 items (5 where on_error keeps failures).",
+      "steps": 12,
+      "review_concerns": null,
+      "flow_file": "inkling-2-mini_sources.md",
+      "record_file": "inkling-2-mini_sources_run_record.md"
+    },
+    {
+      "model": "inkling-2-mini",
+      "task": "reminders",
+      "status": "completed",
+      "error": null,
+      "minutes": 12.851141233333333,
+      "rounds": [
+        {
+          "step": "draft",
+          "seconds": 770.667501,
+          "tokens_in": 16933,
+          "tokens_out": 18038,
+          "context_share": 0.5336151123046875,
+          "errors": 0,
+          "warnings": 0
+        }
+      ],
+      "trial": "Trial run with the example inputs: ran for real: analyze_tabular_file, get_current_datetime, script overdue_invoices; samples for: review, draft × 2.",
+      "steps": 8,
+      "review_concerns": null,
+      "flow_file": "inkling-2-mini_reminders.md",
+      "record_file": "inkling-2-mini_reminders_run_record.md"
+    },
+    {
+      "model": "inkling-2-mini",
+      "task": "minutes",
+      "status": "completed",
+      "error": null,
+      "minutes": 73.33420141666667,
+      "rounds": [
+        {
+          "step": "draft",
+          "seconds": 2125.464963,
+          "tokens_in": 16957,
+          "tokens_out": 48579,
+          "context_share": 1.0,
+          "errors": 1,
+          "warnings": 0
+        },
+        {
+          "step": "correction_1",
+          "seconds": 1404.787911,
+          "tokens_in": 17127,
+          "tokens_out": 32750,
+          "context_share": 0.7610626220703125,
+          "errors": 1,
+          "warnings": 0
+        },
+        {
+          "step": "correction_2",
+          "seconds": 868.946752,
+          "tokens_in": 21718,
+          "tokens_out": 19610,
+          "context_share": 0.630615234375,
+          "errors": 0,
+          "warnings": 1
+        }
+      ],
+      "trial": "Trial run with the example inputs: ran for real: read_file, script split_parts, script merge_tasks, script format_list, script parse_list, script group_tasks, script overview; samples for: extract_part, review.",
+      "steps": 12,
+      "review_concerns": null,
+      "flow_file": "inkling-2-mini_minutes.md",
+      "record_file": "inkling-2-mini_minutes_run_record.md"
+    }
+  ],
+  "path": "/home/sof/VisualAgentForge/bench/2026-11-26_173607_build/report.md"
+}

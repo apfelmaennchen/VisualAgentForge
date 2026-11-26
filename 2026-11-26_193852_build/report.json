@@ -1,0 +1,97 @@
+{
+  "started": "2026-11-26T19:38:52+01:00",
+  "ollama_version": "0.40.18",
+  "system": "Linux 7.0.0-43-generic (x86_64), Python 3.12.13",
+  "note": "Ryzen AI Max 385, 64 GB, Vulkan; reference, current VAF",
+  "reviewer": null,
+  "results": [
+    {
+      "model": "qwen3.8:27b",
+      "task": "sources",
+      "status": "completed",
+      "error": null,
+      "minutes": 16.726862733333334,
+      "rounds": [
+        {
+          "step": "draft",
+          "seconds": 583.98652,
+          "tokens_in": 15443,
+          "tokens_out": 13051,
+          "context_share": 0.434783935546875,
+          "errors": 1,
+          "warnings": 0
+        },
+        {
+          "step": "correction_1",
+          "seconds": 272.912092,
+          "tokens_in": 15625,
+          "tokens_out": 5150,
+          "context_share": 0.3170013427734375,
+          "errors": 1,
+          "warnings": 0
+        },
+        {
+          "step": "correction_2",
+          "seconds": 138.716601,
+          "tokens_in": 17375,
+          "tokens_out": 2228,
+          "context_share": 0.2991180419921875,
+          "errors": 1,
+          "warnings": 0
+        }
+      ],
+      "trial": "Trial run with the example inputs: ran for real: websearch × 3, script dedupe_results, scrape_website × 5, script collect_texts; loops on their first 2 items (5 where on_error keeps failures).",
+      "steps": 11,
+      "review_concerns": null,
+      "flow_file": "qwen3.8_27b_sources.md",
+      "record_file": "qwen3.8_27b_sources_run_record.md"
+    },
+    {
+      "model": "qwen3.8:27b",
+      "task": "reminders",
+      "status": "completed",
+      "error": null,
+      "minutes": 8.427733216666667,
+      "rounds": [
+        {
+          "step": "draft",
+          "seconds": 505.161379,
+          "tokens_in": 15215,
+          "tokens_out": 10495,
+          "context_share": 0.392303466796875,
+          "errors": 0,
+          "warnings": 0
+        }
+      ],
+      "trial": "Trial run with the example inputs: ran for real: analyze_tabular_file, get_current_datetime, script overdue_customers; samples for: review, write × 2.",
+      "steps": 8,
+      "review_concerns": null,
+      "flow_file": "qwen3.8_27b_reminders.md",
+      "record_file": "qwen3.8_27b_reminders_run_record.md"
+    },
+    {
+      "model": "qwen3.8:27b",
+      "task": "minutes",
+      "status": "completed",
+      "error": null,
+      "minutes": 13.014185516666666,
+      "rounds": [
+        {
+          "step": "draft",
+          "seconds": 780.291589,
+          "tokens_in": 15232,
+          "tokens_out": 16171,
+          "context_share": 0.4791717529296875,
+          "errors": 0,
+          "warnings": 1
+        }
+      ],
+      "trial": "Trial run with the example inputs: ran for real: read_file, script chunk_transcript, script join_tasks, script keep_tasks, script format_tasks, script parse_tasks, script group_tasks, script build_overview; samples for: tasks, review.",
+      "steps": 17,
+      "review_concerns": null,
+      "flow_file": "qwen3.8_27b_minutes.md",
+      "record_file": "qwen3.8_27b_minutes_run_record.md"
+    }
+  ],
+  "path": "/home/sof/VisualAgentForge/bench/2026-11-26_193852_build/report.md"
+}

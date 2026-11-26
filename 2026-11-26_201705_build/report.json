@@ -1,0 +1,88 @@
+{
+  "started": "2026-11-26T20:17:05+01:00",
+  "ollama_version": "0.40.18",
+  "system": "Linux 7.0.0-43-generic (x86_64), Python 3.12.13",
+  "note": "Ryzen AI Max 385, 64 GB, Vulkan; think=medium, Unsloth sampling",
+  "reviewer": null,
+  "results": [
+    {
+      "model": "inkling-2-mini",
+      "task": "sources",
+      "status": "completed",
+      "error": null,
+      "minutes": 5.9358806333333325,
+      "rounds": [
+        {
+          "step": "draft",
+          "seconds": 352.076832,
+          "tokens_in": 17185,
+          "tokens_out": 7577,
+          "context_share": 0.377838134765625,
+          "errors": 0,
+          "warnings": 1
+        }
+      ],
+      "trial": "Trial run with the example inputs: ran for real: websearch × 2, script dedupe, scrape_website × 5, script merge_pages, script join_results, script make_table; samples for: review, add_source; failed and kept as error entries by the loop's on_error: page × 5; loops on their first 2 items (5 where on_error keeps failures).",
+      "steps": 13,
+      "review_concerns": null,
+      "flow_file": "inkling-2-mini_sources.md",
+      "record_file": "inkling-2-mini_sources_run_record.md"
+    },
+    {
+      "model": "inkling-2-mini",
+      "task": "reminders",
+      "status": "completed",
+      "error": null,
+      "minutes": 7.335832933333333,
+      "rounds": [
+        {
+          "step": "draft",
+          "seconds": 439.738817,
+          "tokens_in": 16927,
+          "tokens_out": 9970,
+          "context_share": 0.4104156494140625,
+          "errors": 0,
+          "warnings": 0
+        }
+      ],
+      "trial": "Trial run with the example inputs: ran for real: analyze_tabular_file, script filter_group; samples for: review, draft × 2.",
+      "steps": 7,
+      "review_concerns": null,
+      "flow_file": "inkling-2-mini_reminders.md",
+      "record_file": "inkling-2-mini_reminders_run_record.md"
+    },
+    {
+      "model": "inkling-2-mini",
+      "task": "minutes",
+      "status": "completed",
+      "error": null,
+      "minutes": 12.701033983333334,
+      "rounds": [
+        {
+          "step": "draft",
+          "seconds": 457.836798,
+          "tokens_in": 16951,
+          "tokens_out": 10413,
+          "context_share": 0.41754150390625,
+          "errors": 1,
+          "warnings": 0
+        },
+        {
+          "step": "correction_1",
+          "seconds": 303.61482,
+          "tokens_in": 20527,
+          "tokens_out": 6146,
+          "context_share": 0.4069976806640625,
+          "errors": 0,
+          "warnings": 0
+        }
+      ],
+      "trial": "Trial run with the example inputs: ran for real: read_file, script chunk_transcript, script dedupe, script format_review, script group_tasks, script overview; samples for: extrakt, review, parsed, mail.",
+      "steps": 12,
+      "review_concerns": null,
+      "flow_file": "inkling-2-mini_minutes.md",
+      "record_file": "inkling-2-mini_minutes_run_record.md"
+    }
+  ],
+  "path": "/home/sof/VisualAgentForge/bench/2026-11-26_201705_build/report.md"
+}
