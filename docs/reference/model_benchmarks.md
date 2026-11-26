@@ -1179,8 +1179,10 @@ vaf bench qwen3.8:27b --agent vaf_default --option think=false
 - **The failed calls** were `calculator` calls: the one the log shows
   (`vaf -v bench`) had several calculations in one expression
   (`a - b, c - d`), and the calculator answered "use '.' for decimals",
-  which sent the model looking for a mistake it had not made; it now says
-  "one expression per call".
+  which sent the model looking for a mistake it had not made. Its next try
+  was a list (`[a - b, c - d]`), answered with "does not produce a number".
+  Both now say what to do: one expression per call, or combine them
+  (`max(a, b)`).
 - Weekdays: once "Tue 27 Nov" for a Friday (`think` high, both prompts);
   qwen3.8:27b wrote "Thu" twice. The bench does not check this.
 

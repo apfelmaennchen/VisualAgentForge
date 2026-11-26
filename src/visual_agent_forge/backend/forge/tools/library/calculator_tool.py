@@ -119,6 +119,10 @@ def evaluate(expression: str) -> int | float:
     if isinstance(tree.body, ast.Tuple):
         raise ValueError(_tuple_message(text, len(tree.body.elts)))
     result = _evaluate(tree.body)
+    if isinstance(result, list):
+        # The next try after "one expression per call" was '[a - b, c - d]'
+        raise ValueError(f"'{text}' gives {len(result)} numbers; calculator returns one. Call it once for each, "
+                         "or combine them in one, e.g. max(a, b).")
     if isinstance(result, bool) or not isinstance(result, (int, float)):
         raise ValueError("The expression does not produce a number.")
     return result

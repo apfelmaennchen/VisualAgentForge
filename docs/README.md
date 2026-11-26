@@ -43,7 +43,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 ### 2026-11-26
 - `calculator`: several calculations in one expression (`a - b, c - d`)
   get "one expression per call" instead of "use '.' for decimals", which
-  sent a model looking for a decimal comma it had not written.
+  sent a model looking for a decimal comma it had not written; a list
+  (`[a - b, c - d]`) gets the same advice instead of "does not produce a
+  number".
 - Model benchmarks: inkling-2-mini, new in Ollama (right every time,
   slower than gemma4:26b, more memory; measure again after the next
   Ollama update).
