@@ -1131,12 +1131,14 @@ came, against the two models of the same size we use:
 ```
 vaf bench inkling-2-mini gemma4:26b qwen3.8:27b --agent vaf_slim,vaf_default,vaf_max
 vaf bench inkling-2-mini --agent vaf_default --option think=low
+vaf bench inkling-2-mini --agent vaf_default --option think=false
 ```
 
 | vaf_default, prompt 1 · prompt 2 | Total | Generated tokens | Model calls | Failed tool calls |
 |---|---|---|---|---|
 | inkling-2-mini, `think` high (its default) | 141 s · 69 s | 2,771 · 971 | 4 · 3 | 6 · 0 |
 | inkling-2-mini, `think=low` (two runs) | 105 s · 69 s; 79 s · 40 s | 1,584 · 1,000; 1,121 · 293 | 3–4 · 2–3 | 2 · 0; 1 · 0 |
+| inkling-2-mini, `think=false` | 57 s · 35 s | 544 · 496 | 2 · 2 | 0 · 0 |
 | qwen3.8:27b | 70 s · 63 s | 566 · 556 | 2 · 2 | 0 |
 | gemma4:26b | 24 s · 23 s | 725 · 768 | 2 · 2 | 0 |
 
@@ -1148,7 +1150,9 @@ vaf bench inkling-2-mini --agent vaf_default --option think=low
   second (qwen 300–320), writing 25–28 (qwen 20–27); the cache works (a
   call with 18 new tokens: 0.3 s). It is slower because it writes more and
   calls tools nobody asked for (`calculator`, `get_current_datetime`) in
-  every run: an extra round each.
+  every run with thinking: an extra round each. Without thinking
+  (`think=false`) it called only the weather, in two calls like the
+  others, and wrote about as much as they did.
 - **The failed calls** were `calculator` calls: the one the log shows
   (`vaf -v bench`) had several calculations in one expression
   (`a - b, c - d`); the others came at the same point of the turn. The calculator answered "use '.' for
@@ -1159,8 +1163,10 @@ vaf bench inkling-2-mini --agent vaf_default --option think=low
 - Weekdays: once "Tue 27 Nov" for a Friday (vaf_default, both prompts);
   qwen3.8:27b wrote "Thu" twice. The bench does not check this.
 
-So, for now: right, with `think=low` between qwen3.8:27b and gemma4:26b
-in time, with more memory; no reason to change models on this computer.
+So, for now: right in every setting; with `think=false` faster than
+qwen3.8:27b with its thinking (which is not the same comparison) and
+still more than twice as slow as gemma4:26b, a MoE, with more memory than
+both. No reason to change models on this computer.
 The model and its support in Ollama are a day old (an optimization for
 macOS came with it): measure again after the next Ollama update, then
 also *Synthesize documents* and `vaf bench-build`.
