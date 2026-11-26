@@ -1140,8 +1140,8 @@ vaf bench inkling-2-mini --agent vaf_default --option think=low
 | qwen3.8:27b | 70 s · 63 s | 566 · 556 | 2 · 2 | 0 |
 | gemma4:26b | 24 s · 23 s | 725 · 768 | 2 · 2 | 0 |
 
-- **Right every time:** all cities looked up, Munich named, in all nine
-  runs. Its answers are the most detailed (wind, rain in mm, a table, a
+- **Right every time:** all cities looked up, Munich named, in all ten
+  prompts. Its answers are the most detailed (wind, rain in mm, a table, a
   summary), which is most of its tokens: with `think=low` the last call
   still wrote 700–900 tokens.
 - **Speed of the hardware** like qwen3.8:27b: reading 340–430 tokens a
@@ -1149,8 +1149,9 @@ vaf bench inkling-2-mini --agent vaf_default --option think=low
   call with 18 new tokens: 0.3 s). It is slower because it writes more and
   calls tools nobody asked for (`calculator`, `get_current_datetime`) in
   every run: an extra round each.
-- **The failed calls** were all `calculator` with several calculations
-  in one expression (`a - b, c - d`). The calculator answered "use '.' for
+- **The failed calls** were `calculator` calls: the one the log shows
+  (`vaf -v bench`) had several calculations in one expression
+  (`a - b, c - d`); the others came at the same point of the turn. The calculator answered "use '.' for
   decimals", which sent the model looking for a mistake it had not made;
   it now says "one expression per call".
 - **Memory:** 24.9 GB loaded, 6.5 GB more than qwen3.8:27b at the same
