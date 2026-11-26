@@ -40,6 +40,14 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-11-26
+- `calculator`: several calculations in one expression (`a - b, c - d`)
+  get "one expression per call" instead of "use '.' for decimals", which
+  sent a model looking for a decimal comma it had not written.
+- Model benchmarks: inkling-2-mini, new in Ollama (right every time,
+  slower than gemma4:26b, more memory; measure again after the next
+  Ollama update).
+
 ### 2026-11-25
 - Dependencies with known vulnerabilities updated (pillow 13, urllib3,
   aiohttp, soupsieve, h2, multidict, brotli, certifi); `pip-audit` finds

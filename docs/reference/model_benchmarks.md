@@ -1120,6 +1120,50 @@ the CPU stayed idle (`flm-real` at 6.6 %).
   embeddings again. Measure again after an update of the FastFlowLM
   backend.
 
+### inkling-2-mini, new in Ollama (2026-11-26)
+
+`inkling-2-mini` (architecture `inkling2_loop`, 26.1B, IQ4_NL; tools,
+thinking with levels from `false` to `max`, default `high`; vision;
+context up to 1M) runs on Linux since Ollama 0.40.18. Measured on the
+same computer as above (Ryzen AI Max 385, 64 GB, Vulkan) the day support
+came, against the two models of the same size we use:
+
+```
+vaf bench inkling-2-mini gemma4:26b qwen3.8:27b --agent vaf_slim,vaf_default,vaf_max
+vaf bench inkling-2-mini --agent vaf_default --option think=low
+```
+
+| vaf_default, prompt 1 · prompt 2 | Total | Generated tokens | Model calls | Failed tool calls |
+|---|---|---|---|---|
+| inkling-2-mini, `think` high (its default) | 141 s · 69 s | 2,771 · 971 | 4 · 3 | 6 · 0 |
+| inkling-2-mini, `think=low` (two runs) | 105 s · 69 s; 79 s · 40 s | 1,584 · 1,000; 1,121 · 293 | 3–4 · 2–3 | 2 · 0; 1 · 0 |
+| qwen3.8:27b | 70 s · 63 s | 566 · 556 | 2 · 2 | 0 |
+| gemma4:26b | 24 s · 23 s | 725 · 768 | 2 · 2 | 0 |
+
+- **Right every time:** all cities looked up, Munich named, in all nine
+  runs. Its answers are the most detailed (wind, rain in mm, a table, a
+  summary), which is most of its tokens: with `think=low` the last call
+  still wrote 700–900 tokens.
+- **Speed of the hardware** like qwen3.8:27b: reading 340–430 tokens a
+  second (qwen 300–320), writing 25–28 (qwen 20–27); the cache works (a
+  call with 18 new tokens: 0.3 s). It is slower because it writes more and
+  calls tools nobody asked for (`calculator`, `get_current_datetime`) in
+  every run: an extra round each.
+- **The failed calls** were all `calculator` with several calculations
+  in one expression (`a - b, c - d`). The calculator answered "use '.' for
+  decimals", which sent the model looking for a mistake it had not made;
+  it now says "one expression per call".
+- **Memory:** 24.9 GB loaded, 6.5 GB more than qwen3.8:27b at the same
+  context.
+- Weekdays: once "Tue 27 Nov" for a Friday (vaf_default, both prompts);
+  qwen3.8:27b wrote "Thu" twice. The bench does not check this.
+
+So, for now: right, with `think=low` between qwen3.8:27b and gemma4:26b
+in time, with more memory; no reason to change models on this computer.
+The model and its support in Ollama are a day old (an optimization for
+macOS came with it): measure again after the next Ollama update, then
+also *Synthesize documents* and `vaf bench-build`.
+
 ### For VAF on this machine
 
 | Role | Model |

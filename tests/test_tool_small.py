@@ -53,6 +53,7 @@ def test_calculator(expression, expected):
         ("10**5000 * 10**5000", "too large"),
         ("1/0", "Division by zero"),
         ("16,5 * 2", "Use '.' for decimals"),
+        ("21.2 - 14.2, 24.2 - 15.2", "One expression per call: '21.2 - 14.2, 24.2 - 15.2' are 2 expressions"),
         ("__import__('os')", "Unknown function"),
         ("().__class__", "Not allowed"),
         ("75 kWh * 0.7", "not a valid expression"),
