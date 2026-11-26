@@ -106,6 +106,11 @@ class AgentTurnTelemetry(BaseModel):
         description="Ollama options the turn ran with (num_ctx, think, ...): an agent file edited "
         "later no longer tells which model and options an older turn used",
     )
+    thinking_history: str | None = Field(
+        default=None,
+        description="Whether the thinking of earlier turns was sent and how that was decided, e.g. "
+        "'left out (auto: gemma4 family)'",
+    )
     system_prompt: str | None = Field(
         default=None,
         description="The system prompt the turn was sent, when the project keeps them "

@@ -818,7 +818,8 @@ def build_parser() -> argparse.ArgumentParser:
                        "vaf_slim,vaf_default,vaf_max (default vaf_default)")
     bench.add_argument("--thinking-history", action=argparse.BooleanOptionalAction, default=None,
                        help="include_thinking_history for the agents: --thinking-history (keep the thinking of "
-                       "earlier turns, e.g. qwen3) or --no-thinking-history (default: the agent's, false)")
+                       "earlier turns) or --no-thinking-history (default: the agent's, auto: left out for gemma4, "
+                       "kept for other models)")
     bench.add_argument("--warm", action="store_true",
                        help="do not unload a model first (its first prompt then is no cold start)")
     bench.add_argument("--num-ctx", type=int, metavar="N",

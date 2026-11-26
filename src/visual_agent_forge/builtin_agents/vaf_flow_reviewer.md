@@ -1,7 +1,6 @@
 ---
 name: "vaf_flow_reviewer"
 model: "default"
-include_thinking_history: false
 options:
   num_ctx: default
   # Judging, not planning: without the thinking phase a review takes a

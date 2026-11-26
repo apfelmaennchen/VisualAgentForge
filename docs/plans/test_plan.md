@@ -3055,6 +3055,19 @@ challenge was missing.
 - [ ] VAF started with a fresh `VAF_DIR`: `storage_secret` appears there
       (mode 0600); the UI remembers the last view after a restart.
 
+## 132. Thinking of earlier turns by model (2026-11-26)
+
+- [ ] With gemma4:26b as default model, two questions to Trico → the
+      second turn's telemetry says "thinking of earlier turns: left out
+      (auto: gemma4 family)".
+- [ ] The same with qwen3.8:27b → "kept (auto: qwen35 family)"; the second
+      turn's first model call is far faster than the first's (cache).
+- [ ] Agent inspector: the field *Thinking of earlier turns* shows *auto*
+      for an agent without the line; *kept* writes `include_thinking_history:
+      true` (not `"true"`), *auto* writes `auto`.
+- [ ] `vaf bench qwen3.8:27b gemma4:26b` → the model lines say kept and
+      left out.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

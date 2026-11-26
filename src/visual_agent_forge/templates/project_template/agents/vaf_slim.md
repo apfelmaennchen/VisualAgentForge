@@ -2,7 +2,6 @@
 name: "vaf_slim"
 model: "default"
 max_tool_turns: 6
-include_thinking_history: false
 # A few tools and the delegation skills: the fastest first answer, for
 # 8-16 GB of GPU memory (there set VAF_DEFAULT_CONTEXT=16384). Mail,
 # documents, images, the knowledge base and long histories go to the

@@ -2,7 +2,6 @@
 name: "vaf_builder"
 model: "default-builder"
 max_tool_turns: 10
-include_thinking_history: false
 tools:
   - "load_skill_profile"
   - "load_skill_resource"

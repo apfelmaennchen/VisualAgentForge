@@ -9,7 +9,7 @@ result as data.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -42,7 +42,7 @@ class AgentInfo(BaseModel):
     auto_approve: list[str] = Field(default_factory=list)
     options: dict[str, Any] = Field(default_factory=dict)
     system_prompt: str = ""
-    include_thinking_history: bool = False
+    include_thinking_history: bool | Literal["auto"] = "auto"
     preload_skills: bool = False
     session: str | None = Field(default=None, description="The agent's own conversation, if it has one")
 

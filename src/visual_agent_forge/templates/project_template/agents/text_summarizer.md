@@ -2,7 +2,6 @@
 name: "text_summarizer"
 model: "default"
 max_tool_turns: 1
-include_thinking_history: false
 # No tools: it gets the text in its task (a flow reads it with a tool step)
 tools: []
 skills: []

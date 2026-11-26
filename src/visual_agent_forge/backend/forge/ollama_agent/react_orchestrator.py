@@ -86,6 +86,7 @@ class ReActOrchestrator:
         response_format: dict[str, Any] | type[BaseModel] | None = None,
         tool_context: dict[str, Any] | None = None,
         include_thinking_history: bool = False,
+        thinking_history_note: str = "",
         job_id: str | None = None,
         agent_id: str | None = None,
         task_id: str | None = None,
@@ -103,6 +104,7 @@ class ReActOrchestrator:
         :param response_format: Desired JSON Schema or Pydantic BaseModel class for structured output.
         :param tool_context: Context payload passed to tool execution calls (e.g., auth tokens, session state).
         :param include_thinking_history: Whether to preserve thinking/reasoning blocks in persistent message history.
+        :param thinking_history_note: How that was decided ("left out (auto: gemma4 family)"), for the telemetry.
         """
         self.model = model
         self.system_instructions = system_instructions or ""
@@ -113,6 +115,7 @@ class ReActOrchestrator:
         self.tool_context = tool_context or {}
         self.raw_response_format = response_format
         self.include_thinking_history = include_thinking_history
+        self.thinking_history_note = thinking_history_note
 
         # Who runs the turn, for the telemetry
         self.job_id = job_id
@@ -225,6 +228,7 @@ class ReActOrchestrator:
             task_id=self.task_id,
             flow_id=self.flow_id,
             model=self.model,
+            thinking_history=self.thinking_history_note or None,
         )
 
         # 1. Convert incoming UI step history into native Ollama chat messages

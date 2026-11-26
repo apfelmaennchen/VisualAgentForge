@@ -2,7 +2,6 @@
 name: "vaf_max"
 model: "default"
 max_tool_turns: 10
-include_thinking_history: false
 # Every tool and every skill: about 9k tokens before the first question,
 # for 64 GB of (shared) memory and more. The everyday set: vaf_default;
 # small computers: vaf_slim.

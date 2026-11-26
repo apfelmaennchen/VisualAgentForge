@@ -41,6 +41,12 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-26
+- `include_thinking_history` is `auto` by default: the thinking of earlier
+  turns is left out for gemma4 (its guidelines) and kept for other models
+  (qwen3.8 wants it; it keeps Ollama's cache across turns). Before, every
+  agent had `false`, wrong as soon as the default model was not gemma4.
+  `true`/`false` in an agent file still decide; the inspector offers *auto*,
+  *kept*, *left out*; the telemetry and `vaf bench` say what it came to.
 - `calculator`: several calculations in one expression (`a - b, c - d`)
   get "one expression per call" instead of "use '.' for decimals", which
   sent a model looking for a decimal comma it had not written; a list

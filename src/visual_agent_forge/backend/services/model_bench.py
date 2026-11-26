@@ -46,6 +46,7 @@ from visual_agent_forge.backend.core.project_loader import build_project_context
 from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import resolve_job
 from visual_agent_forge.backend.forge.tools.library import bench_weather_tool
 from visual_agent_forge.backend.models.chat import SessionTurn
+from visual_agent_forge.backend.forge.ollama_agent import thinking_history as thinking_history_rule
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services import job_service
 from visual_agent_forge.backend.services.tool_call_log import tool_calls
@@ -148,7 +149,7 @@ class ModelResult:
     model: str
     agent: str = DEFAULT_AGENT
     options: dict[str, Any] = field(default_factory=dict)  # the agent's, with the ones given
-    thinking_history: bool = False  # the agent's include_thinking_history
+    thinking_history: str = ""  # the agent's include_thinking_history as resolved: "kept (auto: qwen35 family)"
     info: ModelInfo = field(default_factory=ModelInfo)
     prompts: list[PromptResult] = field(default_factory=list)
     error: str | None = None
@@ -200,7 +201,7 @@ def write_agent(project: ProjectContext, agent: str, model: str, options: dict[s
                 thinking_history: bool | None = None) -> Path:
     """The template's agent with the model, the options given and the
     weather stand-in instead of the weather skill; `thinking_history` sets
-    include_thinking_history (None: the template's)."""
+    include_thinking_history (None: the template's, auto by the model)."""
     frontmatter, body = read_frontmatter(template_agent(agent))
     if thinking_history is not None:
         frontmatter["include_thinking_history"] = thinking_history
@@ -372,7 +373,7 @@ async def bench_model(project: ProjectContext, agent: str, model: str, index: in
     path = write_agent(project, agent, model, options, thinking_history)
     result.options = agent_options(project)
     config = agent_loader.load_from_file(path)
-    result.thinking_history = config.include_thinking_history
+    result.thinking_history = thinking_history_rule.resolve(config.include_thinking_history, model)[1]
     result.expected_prompt = _expected_prompt(project, config)
     if cold and not is_cloud_model(model):
         unload(client, model)
@@ -494,7 +495,6 @@ def markdown(bench: Bench) -> str:
     agents = {result.agent: result for result in bench.results}
     lines += ["", "Agents (the project template's, with the options given):", ""]
     lines += [f"- {agent}: " + (", ".join(f"{k} {v}" for k, v in result.options.items()) or "no options")
-              + f"; thinking of earlier turns {'kept' if result.thinking_history else 'left out'}"
               for agent, result in agents.items()]
     lines += ["", "Models (Ollama's show and ps; with a draft head (MTP) the memory may be more than shown):", ""]
     for result in bench.results:
@@ -510,6 +510,9 @@ def markdown(bench: Bench) -> str:
                          + (" (less than its weights: probably only part of it, e.g. a draft head)"
                             if _too_small(info) else "")
                          + (f", {share:.0%} on the GPU" if share is not None else ""))
+        if result.thinking_history:
+            # Per model, not per agent: auto decides by the model's family
+            parts.append(f"thinking of earlier turns {result.thinking_history}")
         who = f"{result.model} as {result.agent}" if len(agents) > 1 else result.model
         lines.append(f"- {who}: " + ("; ".join(parts) or "no details from Ollama"))
     lines += rounds_section(bench)

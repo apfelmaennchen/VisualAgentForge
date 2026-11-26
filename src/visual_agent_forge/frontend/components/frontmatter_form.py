@@ -191,6 +191,9 @@ class FrontmatterForm(ui.card):
                         self.inputs[key].value = [str(val)]
                     else:
                         self.inputs[key].value = []
+                elif f_type == 'select' and field.get('booleans'):
+                    # true/false/auto: YAML booleans shown as the options' keys, nothing written is auto
+                    self.inputs[key].value = str(val).lower() if val is not None else 'auto'
                 elif f_type == 'select':
                     self.inputs[key].value = str(val) if val is not None else None
                 else:
@@ -209,7 +212,11 @@ class FrontmatterForm(ui.card):
 
         field_def = next((f for f in self.fields if f['key'] == key), None)
 
-        if field_def and field_def.get('type') == 'select':
+        if field_def and field_def.get('booleans'):
+            # Written as YAML true/false (not the strings "true"/"false"), auto as a plain word
+            self.inputs[key].value = value
+            self.doc.set([key], {'true': True, 'false': False}.get(str(value), value))
+        elif field_def and field_def.get('type') == 'select':
             if isinstance(value, list):
                 clean_ui_val = [str(v) for v in value]
                 yaml_val = [DoubleQuotedScalarString(v) for v in clean_ui_val]

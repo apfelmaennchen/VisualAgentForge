@@ -139,7 +139,6 @@ def new_agent_text(name: str) -> str:
         f"name: {_yaml_string(name)}\n"
         f"model: {_yaml_string(settings.DEFAULT_MODEL)}\n"
         "max_tool_turns: 10\n"
-        "include_thinking_history: false\n"
         "tools: []\n"
         "skills: []\n"
         "options:\n"

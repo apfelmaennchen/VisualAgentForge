@@ -2,7 +2,6 @@
 name: "vaf_default"
 model: "default"
 max_tool_turns: 10
-include_thinking_history: false
 # The everyday set: about 30 tools and the weather and delegation skills.
 # Mail, documents and images go to the specialized agents through the
 # delegate_* skills. Fewer tools: vaf_slim; all tools: vaf_max.

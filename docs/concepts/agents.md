@@ -149,15 +149,20 @@ session history. VAF keeps it in
 memory for the newest answers only, not stored: after a restart, or for a
 run of `vaf` on the command line, the dialog says it is not kept.
 
-**Thinking in the history:** `include_thinking_history: false` (the
-default; gemma4's guidelines: earlier thinking stays out) leaves the
-thinking of earlier turns out of what the model gets; within a turn the
-model keeps it between its tool rounds. Models that want to see it (qwen3)
-get it with `include_thinking_history: true`; then the history is also
-what the model saw during the turn, and Ollama reuses its cache across
+**Thinking in the history:** `include_thinking_history` says whether the
+thinking of earlier turns goes back to the model; within a turn the model
+keeps it between its tool rounds anyway. `auto` (the default) decides by
+the model's family as `ollama show` reports it: **left out for gemma4**
+(its guidelines say so), **kept for every other model**. Kept, the history
+is what the model saw during the turn, and Ollama reuses its cache across
 turns (measured with qwen3.8:27b, 2026-10-05: the follow-up's first call
-4 s instead of 27 s). The price: the thinking stays in the context, which
-fills faster (24k instead of 18k after two weather questions). The history gives each turn
+4 s instead of 27 s); the price is context, which fills faster (24k
+instead of 18k after two weather questions). `true` or `false` in the
+file decides for the agent whatever the model; most agents name
+`model: default`, so leave it at `auto` unless the agent always runs one
+model. The telemetry of each turn says what it came to ("thinking of
+earlier turns: left out (auto: gemma4 family)"); without an answer from
+Ollama the model's name stands in for the family. The history gives each turn
 back as the model saw it (a round's tool calls in one message), so Ollama
 can take it from its cache.
 

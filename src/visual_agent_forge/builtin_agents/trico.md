@@ -7,7 +7,6 @@ name: "trico"
 # drier; every project has it, so Trico answers from the first start.
 model: "default"
 max_tool_turns: 6
-include_thinking_history: false
 # His own conversation: picking Trico in the Workbench opens it
 session: "trico"
 tools:

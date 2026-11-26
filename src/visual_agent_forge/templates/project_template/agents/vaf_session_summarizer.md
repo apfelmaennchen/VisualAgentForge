@@ -2,7 +2,6 @@
 name: "vaf_session_summarizer"
 model: "default"
 max_tool_turns: 8
-include_thinking_history: false
 tools:
   - "session_history_search"
   - "session_history_read"

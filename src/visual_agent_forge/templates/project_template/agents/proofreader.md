@@ -4,7 +4,6 @@ model: "default"
 # Only answers: no tools, no thinking. Correcting a paragraph needs neither,
 # and both only cost time and context (gemma4:12b is enough)
 max_tool_turns: 0
-include_thinking_history: false
 tools: []
 skills: []
 options:

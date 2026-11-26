@@ -2,7 +2,6 @@
 name: "vaf_knowledge_analyzer"
 model: "default"
 max_tool_turns: 10
-include_thinking_history: false
 tools:
   - "knowledge_list_structure"
   # Which files a folder holds (knowledge_list_structure names only folders)

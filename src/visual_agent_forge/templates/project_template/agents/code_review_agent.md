@@ -2,7 +2,6 @@
 name: "code_review_agent"
 model: "default"
 max_tool_turns: 10
-include_thinking_history: true
 tools:
   - "*"
 skills:

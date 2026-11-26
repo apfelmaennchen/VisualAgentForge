@@ -2,7 +2,6 @@
 name: "email_manager"
 model: "default"
 max_tool_turns: 12
-include_thinking_history: false
 tools:
   - "load_skill_profile"
   - "get_current_datetime"

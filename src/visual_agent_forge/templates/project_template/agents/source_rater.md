@@ -2,7 +2,6 @@
 name: "source_rater"
 model: "default"
 max_tool_turns: 0
-include_thinking_history: false
 # No tools: it gets one page's text in its task. No thinking: four short
 # fields per page, many pages per run (with thinking it took 500 to 1,200
 # tokens per page)
