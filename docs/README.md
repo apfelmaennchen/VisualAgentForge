@@ -41,6 +41,8 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-26
+- The project key that was written into the code before projects had a UI
+  is no longer imported on a first start (only `VAF_API_KEY` is).
 - `include_thinking_history` is `auto` by default: the thinking of earlier
   turns is left out for gemma4 (its guidelines) and kept for other models
   (qwen3.8 wants it; it keeps Ollama's cache across turns). Before, every
