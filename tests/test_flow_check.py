@@ -239,7 +239,7 @@ def test_hitl_form_fields_are_output_fields(project):
     ("agnet_id: x", "'agnet_id' is no field of a step; it would be ignored. Did you mean 'agent_id'?"),
 ])
 def test_an_unknown_step_field_is_an_error(tmp_path, line, expected):
-    from visual_agent_forge.backend.services.flows.flow_check_service import check_text
+    from visual_agent_forge.backend.services.flows.flow_draft import check_text
 
     text = ("---\nname: F\nsteps:\n  - id: a\n    type: script\n    script: f\n    execution_mode: python\n"
             f"    {line}\n---\n```python\ndef f():\n    return 1\n```\n")

@@ -1038,8 +1038,26 @@ in this order:
      time (`self.db` in the job worker) are resolved.
    - Then mypy in CI ([tool.mypy] `files`) grows area by area: services,
      tools, frontend.
-4. **Split `flow_check_service.py`** (about 1,670 lines) by subject: inputs,
-   steps and references, tool arguments, triggers, drafts of the builder.
+4. ✅ **Split `flow_check_service.py`** (1,670 lines, 2026-11-27): pure moves
+   by subject, behaviour unchanged (all tests unchanged but their imports):
+   - `flow_draft.py` (~525): what *Build a flow* does with an answer:
+     `check_text`, `draft_parts`, `repair_draft`, `repair_field_refs`,
+     `tool_notes`, `outline`;
+   - `flow_versions.py` (~105): saving a built flow: `replaced_files`,
+     `users_of`, `next_version`, `own_flow_ids`;
+   - `trigger_check.py` (~210): the triggers' part, functions on the flow
+     instead of methods of the checker;
+   - `script_escapes.py`: doubled backslashes in scripts;
+   - `flow_check_service.py` (~915): the check of a flow's steps and
+     references.
+   Still to do when the core is next changed: the tool-argument checks
+   (`_check_tool`, `_text_for_list` and their helpers, ~150 lines) into a
+   module of their own; they read the scope of the steps seen so far.
+5. **The other large modules** (no module over about 800 lines, see
+   CLAUDE.md), split by subject when a change touches them:
+   `frontend/.../flow_ui.py` (1,433), `trigger_service.py` (1,239, item 2),
+   `flow_editor.py` (1,226), `chat_ui_class.py` (1,110), `cli.py` (1,105:
+   one module per command group), `schemas/flows.py` (965).
 
 Not urgent: the remaining classes of only static methods
 (`SystemPromptBuilder`, `FlowLoaderService`), `List`/`Dict` next to
@@ -1168,7 +1186,7 @@ only); `SECURITY.md` points to it.
 | 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
 | 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
-| 18 | E Code quality after the release: exception handlers, split `trigger_service`, types, split `flow_check_service` | Errors visible on other computers; the largest modules easier to change |
+| 18 | E Code quality after the release: exception handlers, split `trigger_service`, types, split `flow_check_service` ✅ and the other large modules | Errors visible on other computers; the largest modules easier to change |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).

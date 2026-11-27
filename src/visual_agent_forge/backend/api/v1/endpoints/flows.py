@@ -31,7 +31,8 @@ from visual_agent_forge.backend.services.flows.flow_loader_service import (
 )
 from pydantic import ValidationError
 
-from visual_agent_forge.backend.services.flows.flow_check_service import check_flow, check_text
+from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
+from visual_agent_forge.backend.services.flows.flow_draft import check_text
 from visual_agent_forge.backend.services.flows.flow_run_manager import (
     FlowCheckFailed,
     FlowInputInvalid,

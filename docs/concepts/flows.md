@@ -995,7 +995,10 @@ it on. Everything about them is on the page [Triggers](triggers.md).
   `validate_form_values`) and `flow_runs.py` (run state, stream events).
 - Engine: `backend/services/flows/` — `flow_executor_service.py`, one handler
   per step type in `step_handlers/`, `flow_run_manager.py` (start, resume,
-  restart, input, persistence), `flow_check_service.py`.
+  restart, input, persistence), the check `flow_check_service.py` (steps and
+  references) with `trigger_check.py` and `script_escapes.py`, and for *Build
+  a flow* `flow_draft.py` (an answer split into files, repaired, checked) and
+  `flow_versions.py` (saving a built flow).
 - Triggers: `trigger_schedule.py` (cron and interval arithmetic from
   APScheduler's triggers; weekdays counted like cron), `trigger_service.py`
   (a task per switched-on trigger, rescans the flow files every 30 s),

@@ -291,7 +291,8 @@ Mapping variables is the biggest pitfall of flows, and mistakes used to
 surface only at runtime (tasks render with StrictUndefined, inline scripts
 are called with fn(**inputs)), after earlier steps already spent LLM time.
 
-- Backend consistency check (`flow_check_service.py`, `POST /flows/check`):
+- Backend consistency check (`flow_check_service.py`, since 2026-11-27 with
+  `flow_draft.py`, `trigger_check.py`; `POST /flows/check`):
   task variables and prompt variables mapped, unused inputs, inline function
   parameters, `steps.<id>` only to earlier steps in scope,
   `steps.<id>.<field>` against the task's output_schema, flow inputs and

@@ -7,7 +7,7 @@ import pytest
 
 from flow_helpers import make_project
 from visual_agent_forge.backend.services.flows import script_escapes
-from visual_agent_forge.backend.services.flows.flow_check_service import check_text
+from visual_agent_forge.backend.services.flows.flow_draft import check_text
 
 BS = "\\"  # one backslash, so the cases below read as the code a model wrote
 

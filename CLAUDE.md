@@ -36,6 +36,10 @@
 ## Conventions
 
 - English comments and docstrings; explain why, not what.
+- No module over about 800 lines: new code goes into a module of its own
+  by subject rather than into a large one, and a large module a change
+  touches is split by subject first (pure moves, tests unchanged; the list
+  of the large ones in `docs/plans/roadmap.md`, E item 5).
 - App settings only in `config.py` (`VAF_*`), project settings via `project.get_env()` and documented
   in `templates/project_template/.env.example` (`tests/test_config.py` enforces both).
 - Tools touch files only through `path_resolver`, URLs only through `http_utils`.
