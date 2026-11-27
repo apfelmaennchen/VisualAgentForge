@@ -496,7 +496,8 @@ def markdown(bench: Bench) -> str:
     lines += ["", "Agents (the project template's, with the options given):", ""]
     lines += [f"- {agent}: " + (", ".join(f"{k} {v}" for k, v in result.options.items()) or "no options")
               for agent, result in agents.items()]
-    lines += ["", "Models (Ollama's show and ps; with a draft head (MTP) the memory may be more than shown):", ""]
+    lines += ["", "Models (Ollama's show and ps; the memory is what ollama ps says, which can be several GB off "
+                  "what the graphics card holds: amdgpu_top, nvidia-smi or Activity Monitor tell):", ""]
     for result in bench.results:
         info = result.info
         parts = [p for p in (info.family, info.parameters, info.quantization) if p]
@@ -506,7 +507,7 @@ def markdown(bench: Bench) -> str:
             parts.append(f"context up to {info.max_context:,}")
         if info.loaded_bytes:
             share = info.gpu_share
-            parts.append(f"loaded {_gb(info.loaded_bytes)}"
+            parts.append(f"loaded {_gb(info.loaded_bytes)} by ollama ps"
                          + (" (less than its weights: probably only part of it, e.g. a draft head)"
                             if _too_small(info) else "")
                          + (f", {share:.0%} on the GPU" if share is not None else ""))

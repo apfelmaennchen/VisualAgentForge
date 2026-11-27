@@ -141,7 +141,7 @@ def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ol
     assert "- vaf_default: num_ctx 16384, num_gpu 99, draft_num_predict 3\n" in out
     # auto: gemma4 leaves the thinking of earlier turns out (per model, so in the model's line)
     assert "gemma4:12b: gemma4; 12.2B; Q4_K_M; completion, tools, vision; context up to 131,072; " \
-           "loaded 11.2 GB, 100% on the GPU; thinking of earlier turns left out (auto: gemma4 family)" in out
+           "loaded 11.2 GB by ollama ps, 100% on the GPU; thinking of earlier turns left out (auto: gemma4 family)" in out
 
     # Each model call: whether the cache served the prompt shows in its seconds
     assert "- gemma4:12b (vaf_default), prompt 1: 1,000 · 1.0 s (1,000 T/s, all read) · 40; 3,000 (+1,960 new) · 1.0 s (1,960 new T/s) · 200" in out

@@ -198,10 +198,15 @@ up the prompt's cities (and which other tools it called); *Warmest*
 whether the last line of its answer names the right city (known from the
 stand-in's numbers). Below the table, what Ollama says about each model
 (`ollama show`: size, quantization, capabilities) and its memory while
-loaded (`ollama ps`). For a model with a draft head (MTP) Ollama may report
-less memory than it uses (the report says so when the number is below
-what the weights take); check with your system's tools (`nvidia-smi`,
-`amdgpu_top`, Activity Monitor) if it matters.
+loaded, as `ollama ps` says it ("loaded 18.4 GB by ollama ps"). That is
+Ollama's own figure, and it can be several GB off what the graphics card
+holds, in both directions: on a Ryzen AI Max (2026-11-27) it said 17 GB
+for qwen3.8:27b and 24 GB for inkling-2-mini, `amdgpu_top` showed about
+23.5 and 22 GB. For a model with a draft head (MTP) it may report less
+than the weights take (the report says so). Measuring graphics memory
+the same way on every system and vendor is not simple, so the bench does
+not try: check with your system's tools (`nvidia-smi`, `amdgpu_top`,
+Activity Monitor) if it matters.
 
 Last, every model call of each prompt: the prompt's tokens as Ollama
 reported them, the prefill seconds, the tokens generated. Ollama may
