@@ -49,6 +49,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 - `vaf_flow_reviewer` thinks briefly (`think: low` instead of `false`):
   qwen3.8:27b raised 3 concerns instead of 8, none wrong, in about two
   minutes a review.
+- Model benchmarks: a second reviewer run with `think: low` (6 concerns in
+  two runs, none wrong; qwen3.8:27b found a doubled `\\n` in a script).
 - Model benchmarks: qwen3.8:27b as the design reviewer of inkling-2-mini's
   builds: 8 concerns, 2 on a real weak spot (with advice towards another),
   none on the two faults in the scripts' code.

@@ -1426,6 +1426,17 @@ wrong). What it does not see: code that reads plausibly (the doubled
 backslash) and merging by text, which it took for the right use of a
 script. `vaf_flow_reviewer` thinks with `low` since.
 
+A second run with `low` (18:24, the trial fix in place): *sources* right,
+one concern (again no `on_error` in the add loop); *reminders* works, but
+its script for the saved drafts joins with `"\\n"`, and qwen named
+exactly that ("a literal backslash-n … one long line"); *minutes* has the
+right shape and merges by text again (unnamed), and its first draft's
+`r"^\\d+[.)\\-:]"` failed in the trial ("bad character range"), which
+one round fixed; qwen's one concern there: the extraction is the judging
+step and runs without thinking. Two runs with `low`: 6 concerns, none
+wrong. The doubled backslash came in each of inkling-2-mini's last three
+runs (five places), qwen3.8:27b's flows did not have it.
+
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
 `include_thinking_history: auto` leaves the thinking of earlier turns out
