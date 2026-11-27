@@ -17,7 +17,7 @@ What the runs below measured, as a choice (November 2026):
 | Role | Take | Why |
 |---|---|---|
 | **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with the default thinking (about 17 GB, 32 GB of memory or more) | the local model whose flows were right every time, 5 to 12 minutes a draft; nothing leaves the computer |
-| Building flows faster, with 64 GB | `inkling-2-mini` with `think: medium` (about 22 GB with Ollama 0.40.19) | one and a half to two times as fast as qwen3.8:27b; with every fix both built all three requests right (one run each), before them both had weak spots (merging tasks said twice in other words); more runs to come (2026-11-26/27): [as a builder](#as-a-flow-builder-2026-11-26) |
+| Building flows faster, with 64 GB | `inkling-2-mini` with `think: medium` (about 22 GB with Ollama 0.40.19) | one and a half to two times as fast as qwen3.8:27b; with every fix in two runs each four of six right (qwen3.8:27b: five of six), each with a broken or weak build now and then (2026-11-26/27): [as a builder](#as-a-flow-builder-2026-11-26) |
 | Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer` with that model, `ALLOW_CLOUD_MODELS=true`) | inkling-2-small built all three requests right in 3 minutes for about 7 cents (2026-11-27), glm-5.3-flash and beam in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
@@ -1216,6 +1216,8 @@ since 2026-11-02). One build each; every flow read by hand.
 | `inkling-2-small:cloud` (594B MoE, 17B active), all trial fixes | **0.6** · `0` · right | **0.7** · `0` · right | **1.5** · `0` · **right** | **3 min** |
 | qwen3.8:27b, all trial fixes (2026-11-27, 12:14) | 15.6 · `0` · right | 11.0 · `0` · right (also saves the drafts to a file) | 11.2 · `0` · **right** | 38 min |
 | inkling-2-mini, `medium`, all trial fixes (12:54) | 6.6 · `0` · right | 5.5 · `0` · right | 14.2 · `5 → 0` · **right** | 26 min |
+| inkling-2-mini, `medium`, all trial fixes (14:31) | 9.6 · `0` · right | 10.4 · `0` · works, a second review per customer | 9.3 · `0` · weak: a part per turn, duplicates by text | 29 min |
+| qwen3.8:27b, all trial fixes (15:17) | 8.3 · `3 → 0` · **broken** | 12.6 · `0` · right | 35.0 · `1 → 0` · right | 56 min |
 
 Tokens written per draft: inkling high 18,000–48,600 (minutes filled the
 64K context), medium 7,600–10,400, low 3,200–4,800; qwen 10,500–16,200.
@@ -1313,6 +1315,20 @@ left out `script:` in five script steps, which the check found and one
 round fixed. In both *sources* the trial's add loop got nothing: its
 sample ratings say `useful: false`, so the prefilled list was empty, the
 flow's part was right.
+
+The second runs on the same terms: qwen3.8:27b's *sources* names each
+deduplicated hit `url` in the reading loop and passes the whole record as
+the URL (`url: "{{ url }}"` for `{url, title, snippet}`), so every page
+fails; the trial showed it (all three pages kept as error entries, then
+a rating loop with nothing to go over), as hints. inkling-2-mini's
+*minutes* splits the transcript with `split_text` by paragraph (a part
+per turn) and merges duplicates by text; its *reminders* asks again per
+customer after the review of the list.
+
+With every fix, two runs each: qwen3.8:27b five of six builds right
+(38 and 56 minutes), inkling-2-mini four of six right and one more
+working (26 and 29 minutes). Each model has a build the trial's hints
+pointed at and no round corrected.
 
 So: **`think=medium` is the level for building** (more thinking did not
 make the flows better, only five times as slow; less broke one): *sources*

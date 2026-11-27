@@ -67,7 +67,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   error fixed since. `inkling-2-small:cloud`: all three right at the
   first draft in 3 minutes for about 7 cents, *minutes* merging by meaning.
   With every fix in place both local builders built all three right:
-  qwen3.8:27b in 38 minutes, inkling-2-mini (`medium`) in 26.
+  qwen3.8:27b in 38 minutes, inkling-2-mini (`medium`) in 26. A second
+  round: qwen3.8:27b broke *sources* (it passed the whole hit as the URL),
+  inkling-2-mini's *minutes* was weak (a part per turn).
 - The trial of *Build a flow*: a script that fails because it reads a loop
   the trial cut short (five page texts against 24 URLs) is a hint, not an
   error that costs a correction round.
