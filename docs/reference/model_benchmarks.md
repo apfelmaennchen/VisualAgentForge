@@ -1353,6 +1353,48 @@ is off by several GB in opposite directions. What a model really takes
 on this computer, `amdgpu_top` (or the system's GPU monitor) tells; the
 bench's "loaded" figure comes from `ollama ps`.
 
+#### qwen3.8:27b as the design reviewer (2026-11-27)
+
+inkling-2-mini (`think=medium`) built, qwen3.8:27b answered the design
+review's nine questions (`--reviewer-option`, the builder's options not
+passed on). All three builds passed the check; every flow read by hand and
+its scripts run on sample data.
+
+| Request | Minutes | Errors per check | Concerns | The flow |
+|---|---|---|---|---|
+| sources | 7.0 | `0` | 5 | the review's table is one line with a literal `\n` |
+| reminders | 15.0 | `1 → 0` | 0 | right |
+| minutes | 11.4 | `0` | 3 | an agent merges the parts' tasks; the edited list is read back wrong |
+
+- **sources**: the flow is right but for one thing: `build_review` joins
+  the table's lines with `"\\n"`, a backslash and an n, so the review
+  shows the table as one line. None of qwen's five concerns names it.
+  Three are wrong (`item_var: query` against the input `queries`, a list
+  input "one query per line", `show:` as "model-like" output), two are
+  matters of taste (a larger model for the rating, 8,000 characters for
+  the rating agent).
+- **minutes**: the shape is the one the challenge describes (parts of
+  1,800 words, an agent merges the parts' tasks "dieselbe Aufgabe nur
+  einmal", a review with the list, a mail per person). Two of qwen's
+  concerns name the merging agent, but advise a script "for determinism",
+  which can only merge by text: the weak spot of earlier builds. The
+  third asks for `on_error: collect` in both loops. The real fault is
+  unnamed: `parse_tasks` strips the line numbers with
+  `r'^\\s*\\d+…'`, a raw string with doubled backslashes that matches
+  nothing, so the person of `1. Anna | …` is "1. Anna", the mail begins
+  "Hallo 1. Anna," and "(offen)" never goes to the open tasks; the
+  overview is one line with literal `\n` as well.
+- **reminders**: nine times "ok", and the flow is right.
+
+So the design review asks about the design and answers about it: 8
+concerns, 2 of them on a real weak spot, with advice that leads to another
+one, and 3 wrong. The two faults of this run are in the scripts' code
+(the same doubled backslash, as in a JSON string), which neither the
+review nor the trial sees: the trial runs the scripts, but "1. Anna" and
+a line with `\n` in it are data it cannot tell from right ones. One run;
+a review concern does not start a correction round, and on these answers
+it should not.
+
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
 `include_thinking_history: auto` leaves the thinking of earlier turns out

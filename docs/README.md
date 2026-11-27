@@ -41,6 +41,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-27
+- Model benchmarks: qwen3.8:27b as the design reviewer of inkling-2-mini's
+  builds: 8 concerns, 2 on a real weak spot (with advice towards another),
+  none on the two faults in the scripts' code.
 - The trial of *Build a flow*: a tool's text argument that gets a whole
   record (a hit `{url, title, snippet}` as the URL) is an error that names
   the field to take, also inside a loop with `on_error: collect`, where the
