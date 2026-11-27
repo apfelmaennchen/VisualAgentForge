@@ -1266,7 +1266,11 @@ other two have the right shape but would list a task said in other words
 twice); 4.4 to 14.7 minutes a build, about twice as fast as qwen3.8:27b,
 which merged duplicates in its *minutes* both times. With 0.40.19-rc0 it took 21.5 GB of graphics memory and
 0.8 GB GTT while building (`amdgpu_top`), about 4 GB less than with
-0.40.18; the speed did not change (27–28 tokens a second).
+0.40.18; the speed did not change (27–28 tokens a second). As builders,
+with the builder's 64K context and `OLLAMA_NUM_PARALLEL=2`, inkling-2-mini
+then took less memory than qwen3.8:27b: 21.5 GB graphics memory and
+0.3–0.8 GB GTT against 22.2 GB and 1.3 GB. A long context costs a dense
+model far more (qwen's context cache), while inkling's grows little.
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
