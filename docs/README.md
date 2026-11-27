@@ -64,7 +64,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   51 minutes (*minutes* alone 39: it called the check itself three times).
   Both again as `vaf_flow_writer`: qwen3.8:27b broke *sources* (it read the
   page texts as records), inkling-2-mini's *minutes* failed on a trial
-  error fixed since.
+  error fixed since. `inkling-2-small:cloud`: all three right at the
+  first draft in 3 minutes for about 7 cents, *minutes* merging by meaning.
 - The trial of *Build a flow*: a script that fails because it reads a loop
   the trial cut short (five page texts against 24 URLs) is a hint, not an
   error that costs a correction round.

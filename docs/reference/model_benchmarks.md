@@ -18,7 +18,7 @@ What the runs below measured, as a choice (November 2026):
 |---|---|---|
 | **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with the default thinking (about 17 GB, 32 GB of memory or more) | the local model whose flows were right every time, 5 to 12 minutes a draft; nothing leaves the computer |
 | Building flows faster, with 64 GB | `inkling-2-mini` with `think: medium` (about 22 GB with Ollama 0.40.19) | about twice as fast as qwen3.8:27b, with weak spots of its own as qwen has (merging tasks said twice in other words); more runs needed (2026-11-26/27): [as a builder](#as-a-flow-builder-2026-11-26) |
-| Building flows in the cloud, when the request may leave the computer | `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer` with that model, `ALLOW_CLOUD_MODELS=true`) | both built all three requests right in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
+| Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer` with that model, `ALLOW_CLOUD_MODELS=true`) | inkling-2-small built all three requests right in 3 minutes for about 7 cents (2026-11-27), glm-5.3-flash and beam in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
 | Reranking the knowledge search | with a System One model pulled anyway: `VAF_KNOWLEDGE_RERANK=decision` with `d3:2b` (51/68 on place 1, 0.9 s) or `d3:4b` (54/68, 2.2 s); else `VAF_RERANKER_MODEL=gemma4:e2b` | a decision model judges all ten candidates in one call and put more on place 1 than any dedicated reranker; without one, e2b is as good as Qwen3-Reranker 0.6B and as fast ([Reranking](#reranking-the-knowledge-search-2026-11-16)) |
@@ -1213,6 +1213,7 @@ since 2026-11-02). One build each; every flow read by hand.
 | qwen3.8:27b again, fixed web and trial fix (2026-11-27) | 7.1 · `0` · right | 4.8 · `0` · right | 38.8 · `0` · right | 51 min |
 | qwen3.8:27b as `vaf_flow_writer` (2026-11-27) | 6.5 · `0` · **broken** | 9.7 · `0` · right | 33.9 · `0` · the shape right, duplicates merged only by text | 50 min |
 | inkling-2-mini, `medium`, as `vaf_flow_writer` | 6.2 · `0` · right | 4.3 · `0` · works, a review per customer | 21.8 · `1 → 1 → 1` · not finished (a trial error, fixed since) | 32 min |
+| `inkling-2-small:cloud` (594B MoE, 17B active), all trial fixes | **0.6** · `0` · right | **0.7** · `0` · right | **1.5** · `0` · **right** | **3 min** |
 
 Tokens written per draft: inkling high 18,000–48,600 (minutes filled the
 64K context), medium 7,600–10,400, low 3,200–4,800; qwen 10,500–16,200.
@@ -1289,6 +1290,16 @@ the script reading the answer back could not parse it. The trial renders
 the defaults as the real step does since. The same had hidden a gap in
 qwen's *minutes*: its tolerant script read nothing from that text, and
 the mail loop was never tried.
+
+`inkling-2-small:cloud`, the large model of the same family, as the upper
+bound with every trial fix: all three right at the first draft in under
+three minutes, for about 7 cents (87,000 tokens in, 45,000 out). Its
+*minutes* is the one the challenge describes: the extraction leaves out
+discussion and what is done, an agent merges the parts' tasks "even when
+they are worded differently; one entry per task", the edited list is read
+back by a script, open tasks apart, a mail per person, an overview. So
+the request, the builder's skills and the check carry a model that can
+do it; what the local models miss is theirs.
 
 So: **`think=medium` is the level for building** (more thinking did not
 make the flows better, only five times as slow; less broke one): *sources*
