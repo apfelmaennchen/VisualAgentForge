@@ -3097,6 +3097,13 @@ challenge was missing.
       with another model is used by *Build a flow*.
 - [ ] In the Workbench, `vaf_builder` still checks its flows itself.
 
+## 136. The trial renders a review's defaults (2026-11-27)
+
+- [ ] *Build a flow* for the minutes request (review with an editable list
+      prefilled from a script step, then a script that reads it back) → no
+      trial error about a line '{{ steps.… }}' it cannot parse; the steps
+      after the review are tried (the mail loop gets samples).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

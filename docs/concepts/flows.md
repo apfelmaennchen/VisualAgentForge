@@ -291,8 +291,10 @@ base, the inbox) and the draft's Python scripts; loops on their first two
 items (five when the loop has `on_error: collect` or `continue`: it expects
 failures, and a few paywalls should not leave the steps after it untried). Not run: agent steps (a sample in the shape of the task's
 `output_schema`, or a text), tools that change something (a sample of
-their data), review steps (the form's defaults) and decisions (the first
-option). What fails there (a column the file does not have, a script that
+their data), review steps (the form's defaults, rendered as the person
+would see them, so `default: "{{ steps.format }}"` is the list the step
+before made; a list field's lines come back as a list) and decisions
+(the first option). What fails there (a column the file does not have, a script that
 trips over a record) is an error for the next correction round; a loop with
 nothing to go over is a hint. When an example value names something that
 is not there (a folder, a file), the correction keeps the flow: the example

@@ -12,8 +12,8 @@ base, the inbox) and the draft's inline Python scripts; conditions and
 loops (a loop only its first items). What does not: agent steps (no model
 time: their answer is a sample in the shape of the task's output_schema, or
 a text), tools that change something (a sample in the shape of their
-data_note), review steps (the form's defaults), decisions (the first
-option) and sub-flows.
+data_note), review steps (the form's defaults, rendered as the real step
+renders them), decisions (the first option) and sub-flows.
 
 A sample whose shape is unknown stands in as a Placeholder; an error after
 one may be the placeholder's, so it is a warning there, never a round of
@@ -205,6 +205,8 @@ class _Sample(BaseStepHandler):
     async def execute(self, step: FlowStep, step_index: int, context: FlowExecutionContext,
                       resolved_inputs: dict[str, Any]) -> Any:
         self.trial.sampled[step.id] += 1
+        if step.type is StepType.HITL:
+            return self.trial.guess(step, _review_answer(step, context, resolved_inputs))
         return self.trial.guess(step, self.sample(step))
 
     def sample(self, step: FlowStep) -> Any:
@@ -215,8 +217,6 @@ class _Sample(BaseStepHandler):
             if isinstance(schema, dict) and schema.get("type") == "object":
                 return sample_of_schema(schema, label)
             return f"(answer of agent step '{step.id}')"
-        if step.type is StepType.HITL:
-            return {f.name: _form_sample(f) for f in step.form or []}
         if step.type is StepType.DECISION:
             return {name: _decision_sample(q) for name, q in (step.questions or {}).items()}
         return None  # a sub-flow: unknown
@@ -283,6 +283,32 @@ class _Loop(LoopStepHandler):
             self.trial.cut_loops += 1
             self.trial.cut[step.id] = (limit, len(items))
         return items[:limit]
+
+
+def _review_answer(step: FlowStep, context: FlowExecutionContext, resolved_inputs: dict[str, Any]) -> Any:
+    """A review answered with its form's defaults as the person sees them:
+    rendered like the real step renders them ('{{ steps.format }}' is the
+    list the step before made, not that text, which a script reading the
+    answer then failed on: inkling-2-mini, 2026-11-27), and read back like
+    a real answer (a list field's lines a list)."""
+    from visual_agent_forge.backend.services.flows.input_resolver_service import InputResolverService
+
+    resolver = InputResolverService()
+    jinja = resolver.build_context(context.scope_results, {**context.scope_inputs, **resolved_inputs})
+    fields = []
+    for field in step.form or []:
+        default = field.default
+        if default is not None:
+            try:
+                default = resolver.resolve_value(default, jinja, f"form.{field.name}")
+            except Exception:
+                pass  # a default that does not render: the real step would say so, the sample stays
+        fields.append(field.model_copy(update={"default": default}))
+    values = {field.name: _form_sample(field) for field in fields}
+    try:
+        return validate_form_values(fields, values, use_defaults=True)
+    except Exception:
+        return values
 
 
 def _form_sample(field: Any) -> Any:

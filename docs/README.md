@@ -41,6 +41,11 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-27
+- The trial of *Build a flow* answers a review with its form's defaults
+  rendered, as the person would see them: a review prefilled with the list
+  the step before made (`default: "{{ steps.format }}"`) gave the trial
+  that text, a script reading the answer failed on it, and a builder lost
+  its correction rounds on an error a real run does not have.
 - *Build a flow* writes with a built-in agent of its own, `vaf_flow_writer`:
   `vaf_builder` without `check_flow_draft` and `flow_building_blocks`. The
   flow lists the building blocks and checks every answer around it;

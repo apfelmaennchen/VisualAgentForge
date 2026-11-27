@@ -280,3 +280,59 @@ def pair(texts, urls):
     assert "The trial ran loop 'fetch' on its first 5 of 8 items; a real run gives this script all of them" \
         in result["report"]
     assert result["errors"] == 0 and result["warnings"] == 1, result["report"]
+
+
+def test_a_review_answers_with_its_defaults_rendered(invoices):
+    """A review that prefills the list the step before made
+    (default: "{{ steps.format }}") answered the trial with that text, not
+    the list; a script that read the answer back failed on it, and
+    inkling-2-mini lost two correction rounds (2026-11-27). The trial
+    renders defaults as the real step does and reads a list field's lines
+    back as a list."""
+    draft = """---
+name: list review
+inputs:
+  - name: file
+    type: text
+steps:
+  - id: read
+    type: tool
+    tool: analyze_tabular_file
+    inputs:
+      file_path: "{{ inputs.file }}"
+  - id: format
+    type: script
+    script: lines
+    inputs:
+      rows: "{{ steps.read.rows }}"
+  - id: review
+    type: hitl
+    message: Check the list
+    form:
+      - name: text
+        type: textarea
+        default: "{{ steps.format }}"
+      - name: keep
+        type: list
+        default: "{{ steps.format }}"
+  - id: parse
+    type: script
+    script: parse
+    inputs:
+      text: "{{ steps.review.text }}"
+      keep: "{{ steps.review.keep }}"
+---
+
+```python
+def lines(rows):
+    return "\\n".join(f"{r['kunde']} | {r['bezahlt']}" for r in rows)
+
+def parse(text, keep):
+    if "{{" in text or not isinstance(keep, list) or len(keep) != 4:
+        raise ValueError(f"not the list: {text!r} {keep!r}")
+    return [line.split(" | ") for line in text.splitlines()]
+```
+"""
+    result = run_tool(check_flow_draft, invoices.project, json_output=True, flow_text=f"````markdown\n{draft}````\n",
+                      example_inputs="file: rechnungen.csv").data
+    assert result["errors"] == 0, result["report"]
