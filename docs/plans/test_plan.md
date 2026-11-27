@@ -3125,6 +3125,15 @@ challenge was missing.
       tokens in `design_review`, about two minutes; with a model whose
       thinking is only on/off (`think: true` in the file) it runs too.
 
+## 139. Doubled backslashes in scripts (2026-11-27)
+
+- [ ] A flow whose script returns `"\\n".join(lines)`, or a regex
+      `r"^\\d+"` → the check reports an error with the script and the
+      line; with `"\n"` and `r"^\d+"` none. `text.replace("\\n", "\n")`
+      stays without an error.
+- [ ] *Build a flow* with inkling-2-mini (`think=medium`): a draft with a
+      doubled backslash gets a correction round, the saved flow has none.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

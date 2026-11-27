@@ -1435,7 +1435,9 @@ right shape and merges by text again (unnamed), and its first draft's
 one round fixed; qwen's one concern there: the extraction is the judging
 step and runs without thinking. Two runs with `low`: 6 concerns, none
 wrong. The doubled backslash came in each of inkling-2-mini's last three
-runs (five places), qwen3.8:27b's flows did not have it.
+runs (five places), qwen3.8:27b's flows did not have it. The flow check
+reports it as an error since, so a correction round fixes it (all five
+places of those runs are found, `replace("\\n", " ")` is not).
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 

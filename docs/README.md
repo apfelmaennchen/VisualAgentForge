@@ -41,6 +41,11 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-27
+- The flow check reports doubled backslashes in a flow's scripts as errors:
+  `"\\n".join(…)` is a backslash and an n, not a line break, and
+  `r"\\d"` matches a backslash and a d. inkling-2-mini wrote them in each
+  of its last three bench runs; they ran without an error, so the trial
+  did not see them, and now a correction round fixes them.
 - A review's field prefilled with data is shown whole: a JSON text as
   indented JSON (before, the display's cut at 20,000 characters went into
   the field, and a list sent back unchanged came back cut). The trial of

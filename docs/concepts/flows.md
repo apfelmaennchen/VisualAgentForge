@@ -459,6 +459,16 @@ A name that is none of the three is an error of the check (before, it
 passed as a command and failed only in the run): VAF has no built-in
 scripts.
 
+Doubled backslashes in a ```` ```python ```` block are an error of the
+check too, with the line: `"\\n".join(lines)` is a backslash and an n,
+not a line break (a table or a file becomes one long line with `\n` in
+it), and `r"^\\d+"` matches a backslash and a d, not a digit. A model
+that writes the code as if inside a JSON string does that, and the script
+runs without an error. What looks for a backslash and an n on purpose is
+left alone (the first argument of `replace`, `split`, `in` …, an ordinary
+string given to `re`); a backslash meant as text can be written
+`chr(92)`.
+
 Each script runs in a process of its own, in the project folder, with the
 project's `.env` (e.g. an API key a script needs) but not VAF's own
 settings. `print()` output does not end up in the result; if the script

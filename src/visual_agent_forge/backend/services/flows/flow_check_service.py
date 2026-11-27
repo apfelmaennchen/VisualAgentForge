@@ -57,7 +57,7 @@ from jinja2.sandbox import SandboxedEnvironment
 from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.backend.core.frontmatter import frontmatter_parts, repair_colon_values
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
-from visual_agent_forge.backend.services.flows import result_shapes, script_runner, trigger_schedule
+from visual_agent_forge.backend.services.flows import result_shapes, script_escapes, script_runner, trigger_schedule
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
 from visual_agent_forge.config import settings
@@ -143,6 +143,7 @@ class FlowChecker:
     def __init__(self, flow: FlowConfig, project: ProjectContext, inputs: dict[str, Any] | None,
                  new_tasks: set[str] | None = None, new_agents: set[str] | None = None):
         self.flow = flow
+        self._escapes_checked: set[str] = set()  # code blocks checked for doubled backslashes
         # Tasks a draft brings along (not saved yet): they exist, their
         # variables are checked once they are saved
         self.new_tasks = new_tasks or set()
@@ -646,6 +647,11 @@ class FlowChecker:
         if function is None:
             self._add("error", f"Inline function '{step.script}' is not defined.", step, path, "script")
             return
+        if code not in self._escapes_checked:
+            # once per code block, at the first step that runs it
+            self._escapes_checked.add(code)
+            for message in script_escapes.problems(code):
+                self._add("error", f"Script '{step.script}', {message}", step, path, "script")
         params, required, accepts_any = function
         mapped = set((step.inputs or {}).keys())
         for name in required:
