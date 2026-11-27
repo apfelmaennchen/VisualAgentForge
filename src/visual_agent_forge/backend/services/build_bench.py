@@ -294,8 +294,7 @@ async def run(models: list[str], folder: Path, out: Path, tasks: list[str], revi
             (Path(project.path) / name).unlink(missing_ok=True)
     if reviewer:
         # Its own options, not the builder's: the builder's think and sampling
-        # are for the builder's model, and vaf_flow_reviewer judges with
-        # think: false (a review with thinking took as long as a build)
+        # are for the builder's model; vaf_flow_reviewer's file says think: low
         write_builtin_agent(project, REVIEWER, reviewer, reviewer_options or {})
     out.mkdir(parents=True, exist_ok=True)
     with model_bench.ollama_client() as client:

@@ -42,7 +42,8 @@ from visual_agent_forge.backend.services.flows.step_handlers.loop_handler import
 from visual_agent_forge.backend.services.flows.step_handlers.script_handler import ScriptStepHandler
 from visual_agent_forge.backend.services.flows.step_handlers.tool_handler import ToolStepHandler
 from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunStatus
-from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep, StepType, input_name, validate_form_values
+from visual_agent_forge.schemas.flows import (FlowConfig, FlowProblem, FlowStep, StepType, form_default_text, input_name,
+                                            validate_form_values)
 
 LOOP_ITEMS = 2
 # A loop that keeps going past failures (on_error: collect/continue) expects
@@ -349,6 +350,10 @@ def _review_answer(step: FlowStep, context: FlowExecutionContext, resolved_input
                 default = resolver.resolve_value(default, jinja, f"form.{field.name}")
             except Exception:
                 pass  # a default that does not render: the real step would say so, the sample stays
+            # as the form shows it: a JSON text rendered into a list goes back
+            # to the textarea as JSON, not one Python repr per line
+            # (inkling-2-mini's parse script failed on that, 2026-11-27)
+            default = form_default_text(field.type.value, default)
         fields.append(field.model_copy(update={"default": default}))
     values = {field.name: _form_sample(field) for field in fields}
     try:

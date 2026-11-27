@@ -1356,8 +1356,8 @@ bench's "loaded" figure comes from `ollama ps`.
 #### qwen3.8:27b as the design reviewer (2026-11-27)
 
 inkling-2-mini (`think=medium`) built, qwen3.8:27b answered the design
-review's nine questions (`--reviewer-option`, the builder's options not
-passed on). All three builds passed the check; every flow read by hand and
+review's nine questions, first without thinking (the agent's `think:
+false` then), then with `low`. All three builds passed the check; every flow read by hand and
 its scripts run on sample data.
 
 | Request | Minutes | Errors per check | Concerns | The flow |
@@ -1394,6 +1394,37 @@ review nor the trial sees: the trial runs the scripts, but "1. Anna" and
 a line with `\n` in it are data it cannot tell from right ones. One run;
 a review concern does not start a correction round, and on these answers
 it should not.
+
+The same again with `--reviewer-option think=low` (17:23): a review took
+1:42 to 2:23 minutes instead of about 45 seconds.
+
+| Request | Minutes | Errors per check | Concerns | The flow |
+|---|---|---|---|---|
+| sources | 10.2 | `0` | 1 | the table one line with a literal `\n` again |
+| reminders | 7.8 | `0` | 2 | right, with the two gaps qwen named |
+| minutes | 16.9 | `1 → 1 → 1` | 0 | not finished (an error of the trial, fixed since); duplicates by text |
+
+- **reminders**: both concerns are right, and neither the trial nor a
+  reading by hand had seen them: a failed draft ends up as `subject: null,
+  body: null` without a word of the error, and `analyze_tabular_file`
+  reads at most 100 rows without `rows`, so a longer list makes `read`
+  fail.
+- **sources**: one concern, right and small (no `on_error: collect` in the
+  search and the add loop); the table's `"\\n"` stays unseen.
+- **minutes**: nine times "ok", although `merge_tasks` merges by the first
+  60 characters of the normalised text, and the extraction's "the same
+  task only once" sees one part at a time. The build failed on the trial:
+  the review prefilled a textarea with the merge's JSON text, which the
+  template reads as a list; the form shows it as JSON, the trial wrote one
+  Python repr per line, and the script reading the JSON failed in the
+  draft and both corrections. The trial answers with the form's text
+  since.
+
+With `low` qwen3.8:27b's review is worth its two minutes: 3 concerns, all
+right, 2 of them gaps nothing else found, none wrong (with `false` 8, 3
+wrong). What it does not see: code that reads plausibly (the doubled
+backslash) and merging by text, which it took for the right use of a
+script. `vaf_flow_reviewer` thinks with `low` since.
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 

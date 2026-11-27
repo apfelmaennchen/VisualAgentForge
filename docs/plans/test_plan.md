@@ -3113,6 +3113,18 @@ challenge was missing.
       → the reviewer's agent file in the bench project keeps `think: false`;
       with `--reviewer-option think=low` it has that.
 
+## 138. A review prefilled with JSON; the reviewer thinks briefly (2026-11-27)
+
+- [ ] A flow whose review prefills a textarea with a JSON text from a
+      script (`default: "{{ steps.merge.tasks_json }}"`), a long one (over
+      20,000 characters) → the field shows indented JSON, whole (no
+      "… more characters"); *Submit* unchanged → the next script gets the
+      list.
+- [ ] *Build a flow* with *Design review by a model* and
+      `vaf_flow_reviewer` on qwen3.8:27b → its run record shows thinking
+      tokens in `design_review`, about two minutes; with a model whose
+      thinking is only on/off (`think: true` in the file) it runs too.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

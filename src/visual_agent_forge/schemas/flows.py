@@ -886,6 +886,22 @@ def _empty(value: Any) -> bool:
     return value is None or (isinstance(value, str) and not value.strip()) or value == []
 
 
+def form_default_text(field_type: str, value: Any) -> Any:
+    """A form field's default as the form shows it to the person: a list
+    field one item per line, a text field a structured value as indented
+    JSON (a review prefilled with a JSON text gets it back, rendered into
+    a list, as JSON to edit); other fields and text unchanged. Never cut:
+    what the person sends back unchanged is the whole value. The trial of
+    *Build a flow* answers a review with the same text."""
+    if value is None or isinstance(value, str):
+        return value
+    if field_type == "list" and isinstance(value, (list, tuple)):
+        return "\n".join(str(item) for item in value)
+    if field_type in ("list", "text", "textarea"):
+        return json.dumps(value, indent=2, ensure_ascii=False, default=str)
+    return value
+
+
 def validate_form_values(
     fields: list[FormField] | list[dict[str, Any]],
     values: dict[str, Any] | None,

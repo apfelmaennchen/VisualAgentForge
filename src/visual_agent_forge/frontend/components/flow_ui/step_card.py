@@ -28,7 +28,7 @@ from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.approval_card import Decider
 from visual_agent_forge.frontend.components.live_steps_view import LiveStepsView
 from visual_agent_forge.schemas.flow_runs import StepRunState
-from visual_agent_forge.schemas.flows import FlowStep
+from visual_agent_forge.schemas.flows import FlowStep, form_default_text
 from visual_agent_forge.schemas.models import is_cloud_model
 
 MAX_VALUE_CHARS = 20_000
@@ -381,10 +381,7 @@ class FormFields:
         label = spec.get("label") or name
         if spec.get("required", True) and kind != "bool":
             label += " *"
-        if kind == "list" and isinstance(default, (list, tuple)):
-            default = "\n".join(str(item) for item in default)
-        elif default is not None and kind in ("text", "textarea", "list") and not isinstance(default, str):
-            default = format_value(default)[0]
+        default = form_default_text(kind, default)
 
         if kind == "bool":
             element = ui.checkbox(label, value=bool(default))

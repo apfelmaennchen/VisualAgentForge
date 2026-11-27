@@ -41,6 +41,14 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-27
+- A review's field prefilled with data is shown whole: a JSON text as
+  indented JSON (before, the display's cut at 20,000 characters went into
+  the field, and a list sent back unchanged came back cut). The trial of
+  *Build a flow* answers with the same text: it wrote a Python repr per
+  line, a script reading the JSON failed, and a builder lost its rounds.
+- `vaf_flow_reviewer` thinks briefly (`think: low` instead of `false`):
+  qwen3.8:27b raised 3 concerns instead of 8, none wrong, in about two
+  minutes a review.
 - Model benchmarks: qwen3.8:27b as the design reviewer of inkling-2-mini's
   builds: 8 concerns, 2 on a real weak spot (with advice towards another),
   none on the two faults in the scripts' code.

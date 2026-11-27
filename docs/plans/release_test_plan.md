@@ -229,7 +229,8 @@ makes sense, and the steps can be opened and read.
       the flow's inputs have that name, *Check 1* includes the trial run,
       and nothing is sent or moved by it.
 - [ ] *Builder* with *Design review by a model* ticked: *Design review*
-      runs after the check, its ✓/⚠/? stand under the checklist questions.
+      runs after the check (`vaf_flow_reviewer` thinks briefly, `think: low`),
+      its ✓/⚠/? stand under the checklist questions.
 - [ ] *Flows* in a new project lists *Build a flow* as *built-in* (no file in
       `flows/`); saving it makes a *project copy*, deleting the copy resets it.
 - [ ] *Flows › Build a flow* in a new project: describe a small job → the run

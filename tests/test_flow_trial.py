@@ -2,6 +2,8 @@
 reading tools and its Python scripts run, agents, sending and reviews give
 samples; what fails there is a problem for the next correction round."""
 
+import json
+
 import pytest
 
 from tool_helpers import run_tool, workbench  # noqa: F401
@@ -336,6 +338,75 @@ def parse(text, keep):
     result = run_tool(check_flow_draft, invoices.project, json_output=True, flow_text=f"````markdown\n{draft}````\n",
                       example_inputs="file: rechnungen.csv").data
     assert result["errors"] == 0, result["report"]
+
+
+
+def test_a_review_prefilled_with_json_gets_json_back(invoices):
+    """A textarea prefilled with a JSON text ("{{ steps.merge.tasks_json }}")
+    renders into a list; the form shows it as JSON, but the trial wrote one
+    Python repr per line, the script reading the answer back failed on it,
+    and inkling-2-mini lost both correction rounds (2026-11-27)."""
+    draft = """---
+name: json review
+inputs:
+  - name: file
+    type: text
+steps:
+  - id: read
+    type: tool
+    tool: analyze_tabular_file
+    inputs:
+      file_path: "{{ inputs.file }}"
+  - id: merge
+    type: script
+    script: as_json
+    inputs:
+      rows: "{{ steps.read.rows }}"
+  - id: review
+    type: hitl
+    message: Check the list
+    form:
+      - name: tasks_json
+        type: textarea
+        default: |
+          {{ steps.merge.tasks_json }}
+  - id: parse
+    type: script
+    script: parse
+    inputs:
+      tasks_json: "{{ steps.review.tasks_json }}"
+---
+
+```python
+import json
+
+def as_json(rows):
+    return {"tasks_json": json.dumps([{"kunde": r["kunde"]} for r in rows], indent=2)}
+
+def parse(tasks_json):
+    # the answer's JSON text is read as data by "{{ steps.review.tasks_json }}"
+    if not isinstance(tasks_json, list) or len(tasks_json) != 4:
+        raise ValueError(f"not the list: {tasks_json!r}")
+    return tasks_json
+```
+"""
+    result = run_tool(check_flow_draft, invoices.project, json_output=True, flow_text=f"````markdown\n{draft}````\n",
+                      example_inputs="file: rechnungen.csv").data
+    assert result["errors"] == 0, result["report"]
+
+
+def test_a_form_default_is_shown_whole():
+    """The form shows a default as the person gets to send it back: a list
+    field's items a line each, structured data as JSON, never cut (the
+    display of values cuts at 20,000 characters; a prefilled list sent back
+    unchanged came back cut)."""
+    from visual_agent_forge.schemas.flows import form_default_text
+
+    tasks = [{"person": "Anna", "task": "x" * 30_000}]
+    assert json.loads(form_default_text("textarea", tasks)) == tasks
+    assert form_default_text("list", ["a", "b"]) == "a\nb"
+    assert form_default_text("text", "as it is") == "as it is"
+    assert form_default_text("number", 3) == 3
 
 
 def test_a_whole_record_for_a_text_argument_is_an_error(workbench):  # noqa: F811

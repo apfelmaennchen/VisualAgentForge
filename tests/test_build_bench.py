@@ -110,7 +110,7 @@ def test_a_request_hides_the_example_made_from_it(tmp_path, monkeypatch):
 
 def test_the_reviewer_keeps_its_own_options(tmp_path, monkeypatch):
     """--option is the builder's (think and sampling for its model); the
-    reviewer gets --reviewer-option only, else its file's think: false."""
+    reviewer gets --reviewer-option only, else its file's think: low."""
     written = {}
 
     async def build_one(project, model, task, review, out, progress, executor):

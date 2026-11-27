@@ -323,9 +323,13 @@ it guessed that `scrape_website` gives a dict) (task `vaf_review_flow`): ✓ ok,
 a sentence naming the step, beside the question in the result. It is a
 second opinion, not a verdict, and it does not start a correction: you
 decide; its concerns stand on top of the result, under the check's.
-`vaf_flow_reviewer` runs without its thinking phase (`think: false` in
-its file): it judges, it does not plan, and with thinking a review took as
-long as the whole build. The checklist leaves out what the check already
+`vaf_flow_reviewer` thinks briefly (`think: low` in its file): it judges,
+it does not plan. qwen3.8:27b without thinking raised concerns that were
+wrong (a mismatch that was not there); with `low` fewer and right ones, in
+about two minutes a review; at its default level (`medium`) a review took
+as long as the whole build. A model whose thinking is only on or off
+(`ollama show <model>`: levels `false, true`) needs `think: true` or
+`false` in the agent file. The checklist leaves out what the check already
 reports (a review before `approve: true`). A model rarely finds fault with its own draft, so give
 `vaf_flow_reviewer` another model than `vaf_flow_writer`'s (its file in the
 Agents view). Questions it cannot judge from the files (does the folder
@@ -815,8 +819,10 @@ message*; the decision step took 6.5 s including loading the model.)
 The run stops with status `awaiting_input` until someone answers in the run
 view (also for runs started with `vaf`). The form uses the same field types
 as inputs; defaults may be templates, e.g. `default: "{{ steps.draft }}"` to
-let the reviewer edit a draft. A `hitl` step without `form` is a simple
-*Continue* gate.
+let the reviewer edit a draft. A default that renders to data (a list, a
+JSON text the template reads as data) is shown whole: in a list field one
+item per line, in a text field as indented JSON, so a JSON text comes back
+as JSON. A `hitl` step without `form` is a simple *Continue* gate.
 
 A decision the reviewer makes with a click is a `buttons` field: each of
 its `options` becomes a button that sends the form, and the step's result
