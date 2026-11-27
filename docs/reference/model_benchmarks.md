@@ -1210,6 +1210,7 @@ since 2026-11-02). One build each; every flow read by hand.
 | and a third time, with the fixed web and the trial fix | 7.7 · `0` · right | 4.4 · `0` · right | 14.7 · `1 → 0` · the shape right, duplicates merged only by text | 27 min |
 | inkling-2-mini, `think=low` | 4.0 · `0` · **broken** | 4.9 · `1 → 0` · right | 3.7 · `0` · weak | 13 min |
 | qwen3.8:27b | 16.7 · `1 → 1 → 1` · **not finished** | 8.4 · `0` · right | 13.0 · `0` · right | 38 min |
+| qwen3.8:27b again, fixed web and trial fix (2026-11-27) | 7.1 · `0` · right | 4.8 · `0` · right | 38.8 · `0` · right | 51 min |
 
 Tokens written per draft: inkling high 18,000–48,600 (minutes filled the
 64K context), medium 7,600–10,400, low 3,200–4,800; qwen 10,500–16,200.
@@ -1259,6 +1260,15 @@ model and level differ: one run is a sample.
 The third run, on the bench's fixed web (a paywall and a short page among
 the hits), met real data in the trial's rating loop and built *sources*
 and *reminders* right again; *minutes* merged duplicates by text again.
+
+qwen3.8:27b on the same terms built all three right without a correction.
+Its *sources* checks strictly that ratings and sources match in number;
+in the trial, which rated two of three sources, that raised, and the
+trial fix made it a hint instead of a round (the day before the same kind
+of check cost it the build). Its *minutes* took 38.8 minutes in a single
+draft: it called `check_flow_draft` three times and `flow_building_blocks`
+once itself, although the draft task says not to (the next step checks),
+and ended at 97 % of its 64K context with 128,000 tokens read.
 
 So: **`think=medium` is the level for building** (more thinking did not
 make the flows better, only five times as slow; less broke one): *sources*
