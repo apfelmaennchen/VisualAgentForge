@@ -1274,8 +1274,10 @@ So: **`think=medium` is the level for building** (more thinking did not
 make the flows better, only five times as slow; less broke one): *sources*
 and *reminders* right in all three runs, *minutes* in one of three (the
 other two have the right shape but would list a task said in other words
-twice); 4.4 to 14.7 minutes a build, about twice as fast as qwen3.8:27b,
-which merged duplicates in its *minutes* both times. With 0.40.19-rc0 it took 21.5 GB of graphics memory and
+twice); 4.4 to 14.7 minutes a build (21 to 27 minutes for all three),
+about twice as fast as qwen3.8:27b (38 and 51 minutes), which merged
+duplicates in its *minutes* both times and stays the builder for the
+hardest requests. With 0.40.19-rc0 it took 21.5 GB of graphics memory and
 0.8 GB GTT while building (`amdgpu_top`), about 4 GB less than with
 0.40.18; the speed did not change (27–28 tokens a second). As builders,
 with the builder's 64K context and `OLLAMA_NUM_PARALLEL=2`, inkling-2-mini

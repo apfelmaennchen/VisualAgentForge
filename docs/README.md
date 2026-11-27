@@ -47,7 +47,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   inkling-2-mini, `think: medium`: all right, no errors, 21 minutes
   (Ollama 0.40.19-rc0, about 4 GB less memory, the same speed); a third on
   the fixed web: *sources* and *reminders* right, *minutes* merged
-  duplicates only by text.
+  duplicates only by text. qwen3.8:27b on the fixed web: all three right,
+  51 minutes (*minutes* alone 39: it called the check itself three times).
 - The trial of *Build a flow*: a script that fails because it reads a loop
   the trial cut short (five page texts against 24 URLs) is a hint, not an
   error that costs a correction round.
