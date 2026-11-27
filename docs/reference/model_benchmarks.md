@@ -1173,10 +1173,11 @@ vaf bench qwen3.8:27b --agent vaf_default --option think=false
   twice per token, some 11B: from gemma4:26b's 3.8B at about 70 tokens a
   second that gives about 24, as measured. It is the design (more
   computation per token), so a newer Ollama is unlikely to change it much.
-- **Memory:** 24.9 GB loaded, 6.5 GB more than qwen3.8:27b at the same
-  context, more than its weights suggest (17–18 GB at 4 bit by Unsloth's
-  table); perhaps a KV cache per pass of the looped layers and the vision
-  projector. That part a newer Ollama may improve.
+- **Memory:** `ollama ps` (what the bench reports) said 24.9 GB, 6.5 GB
+  more than qwen3.8:27b at the same context and more than its weights
+  suggest (17–18 GB at 4 bit by Unsloth's table). That is Ollama's own
+  figure, not what the graphics card holds: see the builder runs below,
+  where `amdgpu_top` showed the opposite.
 - **The failed calls** were `calculator` calls: the one the log shows
   (`vaf -v bench`) had several calculations in one expression
   (`a - b, c - d`), and the calculator answered "use '.' for decimals",
@@ -1271,6 +1272,11 @@ with the builder's 64K context and `OLLAMA_NUM_PARALLEL=2`, inkling-2-mini
 then took less memory than qwen3.8:27b: 21.5 GB graphics memory and
 0.3–0.8 GB GTT against 22.2 GB and 1.3 GB. A long context costs a dense
 model far more (qwen's context cache), while inkling's grows little.
+`ollama ps` said the reverse at the same time (qwen3.8:27b 17 GB, inkling
+24 GB): its figure is what Ollama plans for, and for these two models it
+is off by several GB in opposite directions. What a model really takes
+on this computer, `amdgpu_top` (or the system's GPU monitor) tells; the
+bench's "loaded" figure comes from `ollama ps`.
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
