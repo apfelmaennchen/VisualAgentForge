@@ -3104,6 +3104,15 @@ challenge was missing.
       trial error about a line '{{ steps.… }}' it cannot parse; the steps
       after the review are tried (the mail loop gets samples).
 
+## 137. A record where text belongs; options of the reviewer (2026-11-27)
+
+- [ ] A flow draft whose reading loop passes each hit as the URL
+      (`item_var: url`, `url: "{{ url }}"`) → the check reports an error
+      naming the fields and `{{ url.url }}`; a correction round follows.
+- [ ] `vaf bench-build <model> --reviewer <other> --option think=medium`
+      → the reviewer's agent file in the bench project keeps `think: false`;
+      with `--reviewer-option think=low` it has that.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

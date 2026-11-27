@@ -336,3 +336,72 @@ def parse(text, keep):
     result = run_tool(check_flow_draft, invoices.project, json_output=True, flow_text=f"````markdown\n{draft}````\n",
                       example_inputs="file: rechnungen.csv").data
     assert result["errors"] == 0, result["report"]
+
+
+def test_a_whole_record_for_a_text_argument_is_an_error(workbench):  # noqa: F811
+    """qwen3.8:27b (2026-11-27) named each hit `url` in the reading loop and
+    passed the whole record as the URL: every page failed, the loop's
+    on_error kept the failures, and the trial reported them as the pages'
+    trouble, a hint. The record where text belongs is the flow's mistake:
+    an error that names the field to take."""
+    from visual_agent_forge.backend.services import bench_web
+    from visual_agent_forge.backend.services.build_bench import TASKS
+
+    def draft(argument):
+        return f"""---
+name: pages
+inputs:
+  - name: queries
+    type: list
+steps:
+  - id: search
+    type: loop
+    over: "{{{{ inputs.queries }}}}"
+    item_var: q
+    steps:
+      - id: hits
+        type: tool
+        tool: websearch
+        inputs:
+          query: "{{{{ q }}}}"
+  - id: unique
+    type: script
+    script: unique
+    inputs:
+      found: "{{{{ steps.search }}}}"
+  - id: read
+    type: loop
+    over: "{{{{ steps.unique }}}}"
+    item_var: url
+    on_error: collect
+    steps:
+      - id: page
+        type: tool
+        tool: scrape_website
+        inputs:
+          url: "{argument}"
+---
+
+```python
+def unique(found):
+    seen, out = set(), []
+    for result in found:
+        for r in result["results"]:
+            if r["url"] not in seen:
+                seen.add(r["url"])
+                out.append(r)
+    return out
+```
+"""
+
+    queries = TASKS["sources"].example_inputs.split("queries: ", 1)[1].split("\n", 1)[0]
+    with bench_web.fixed_web():
+        wrong = run_tool(check_flow_draft, workbench.project, json_output=True,
+                         flow_text=f"````markdown\n{draft('{{ url }}')}````\n", example_inputs=f"queries: {queries}").data
+        right = run_tool(check_flow_draft, workbench.project, json_output=True,
+                         flow_text=f"````markdown\n{draft('{{ url.url }}')}````\n",
+                         example_inputs=f"queries: {queries}").data
+    assert wrong["errors"] == 1, wrong["report"]
+    assert "'url' of 'scrape_website' takes text, but got a whole record (fields: title, url, snippet)" \
+        in wrong["report"] and "e.g. {{ url.url }}" in wrong["report"], wrong["report"]
+    assert right["errors"] == 0, right["report"]

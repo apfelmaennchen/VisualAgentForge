@@ -280,6 +280,7 @@ def _safe(name: str) -> str:
 
 async def run(models: list[str], folder: Path, out: Path, tasks: list[str], reviewer: str | None = None,
               options: dict[str, Any] | None = None, note: str = "",
+              reviewer_options: dict[str, Any] | None = None,
               progress: Callable[[str], None] | None = None, executor: Any = None) -> BuildBench:
     """Every task with every model as vaf_flow_writer (and `reviewer` as
     vaf_flow_reviewer: a design review in each build). Between models the
@@ -292,7 +293,10 @@ async def run(models: list[str], folder: Path, out: Path, tasks: list[str], revi
         for name in task.hide:
             (Path(project.path) / name).unlink(missing_ok=True)
     if reviewer:
-        write_builtin_agent(project, REVIEWER, reviewer, options or {})
+        # Its own options, not the builder's: the builder's think and sampling
+        # are for the builder's model, and vaf_flow_reviewer judges with
+        # think: false (a review with thinking took as long as a build)
+        write_builtin_agent(project, REVIEWER, reviewer, reviewer_options or {})
     out.mkdir(parents=True, exist_ok=True)
     with model_bench.ollama_client() as client:
         bench = BuildBench(started=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),

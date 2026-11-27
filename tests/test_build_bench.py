@@ -72,9 +72,11 @@ def test_the_command_takes_models_tasks_and_a_reviewer():
     from visual_agent_forge.cli import build_parser
 
     args = build_parser().parse_args(["bench-build", "qwen3.8:27b", "gemma4:26b", "--task", "sources",
-                                      "--reviewer", "gemma4:26b", "--option", "think=false"])
+                                      "--reviewer", "gemma4:26b", "--option", "think=false",
+                                      "--reviewer-option", "temperature=0.2"])
     assert args.models == ["qwen3.8:27b", "gemma4:26b"] and args.task == "sources"
     assert args.reviewer == "gemma4:26b" and args.option == [("think", False)]
+    assert args.reviewer_option == [("temperature", 0.2)]
 
 
 @pytest.mark.parametrize("line, failed", [
@@ -104,6 +106,26 @@ def test_a_request_hides_the_example_made_from_it(tmp_path, monkeypatch):
     asyncio.run(build_bench.run(["m"], tmp_path, tmp_path / "out", ["sources"]))
     assert sorted(hidden) == ["agents/source_rater.md", "flows/collect_sources.md", "tasks/rate_source.md"]
     assert (tmp_path / "bench" / "flows").is_dir()
+
+
+def test_the_reviewer_keeps_its_own_options(tmp_path, monkeypatch):
+    """--option is the builder's (think and sampling for its model); the
+    reviewer gets --reviewer-option only, else its file's think: false."""
+    written = {}
+
+    async def build_one(project, model, task, review, out, progress, executor):
+        return build_bench.BuildResult(model=model, task=task.id)
+
+    monkeypatch.setattr(build_bench, "build_one", build_one)
+    monkeypatch.setattr(build_bench, "write_builtin_agent",
+                        lambda project, agent, model, options: written.__setitem__(agent, (model, options)))
+    monkeypatch.setattr(model_bench, "ollama_client", _NoClient)
+    monkeypatch.setattr(model_bench, "ollama_version", lambda client: "test")
+    monkeypatch.setattr(model_bench, "unload", lambda client, model: None)
+    asyncio.run(build_bench.run(["inkling-2-mini"], tmp_path, tmp_path / "out", ["reminders"],
+                                reviewer="qwen3.8:27b", options={"think": "medium", "temperature": 1.0}))
+    assert written == {build_bench.REVIEWER: ("qwen3.8:27b", {}),
+                       build_bench.BUILDER: ("inkling-2-mini", {"think": "medium", "temperature": 1.0})}
 
 
 class _NoClient:

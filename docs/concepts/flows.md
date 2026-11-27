@@ -304,7 +304,10 @@ it is the flow working as written: the summary counts it, it is no problem. Afte
 a failure is only a hint, since it may be the sample's. So is a script's failure when the
 script reads a loop the trial cut short: comparing its few items with a full list (five page
 texts against 24 URLs) fails only in the trial, and the hint says so ("The trial ran loop
-'scrape' on its first 5 of 24 items"). The result names
+'scrape' on its first 5 of 24 items"). A tool argument that takes text but gets a whole
+record (a loop's item `{url, title, snippet}` passed as the URL) is an error, also inside a
+loop whose `on_error` keeps failures: every item would fail the same way, which looked like
+the pages' trouble. The message names the fields and the likely one (`{{ url.url }}`). The result names
 what the trial did ("ran for real: websearch × 3, scrape_website × 2, script
 dedupe; samples for: evaluate × 2, review; loops on their first 2 items"),
 also when it found nothing: a quiet trial looked like none. The check reads

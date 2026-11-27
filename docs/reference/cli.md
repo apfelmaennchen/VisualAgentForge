@@ -269,7 +269,10 @@ internet: live hits change from run to run and can all want a captcha,
 and then the trial reads nothing. Its example queries give five hits
 after a duplicate, among them a paywall that fails and a landing page
 under 2,000 characters, so a right flow keeps three. `--reviewer MODEL` adds a design review by that model to every
-build; `--option` and `--num-ctx` set the builder's Ollama options.
+build; `--option` and `--num-ctx` set the builder's Ollama options,
+`--reviewer-option` the reviewer's (without it the reviewer keeps its
+own, `think: false`): a builder's thinking level and sampling are for its
+model, not for another model reviewing its drafts.
 Between models the last one is unloaded.
 
 The report has a row per build: status, minutes, the errors each check

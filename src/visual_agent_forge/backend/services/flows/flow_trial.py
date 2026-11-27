@@ -24,8 +24,10 @@ here (qwen3.8:27b's five page texts against 24 URLs, 2026-11-26).
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import re
+import typing
 import uuid
 from collections import Counter
 from typing import Any
@@ -180,6 +182,8 @@ class _Trial:
         # scripts that read one, with the loop they read
         self.cut: dict[str, tuple[int, int]] = {}
         self.reads_cut: dict[str, str] = {}
+        # Tool steps whose text argument got a whole record, by step id
+        self.wrong_shapes: dict[str, str] = {}
 
     def task(self, task_id: str | None) -> Any:
         from visual_agent_forge.backend.core import task_loader
@@ -234,6 +238,12 @@ class _Tool(_Sample):
         from visual_agent_forge.backend.forge.tools import get_all_tools_map
 
         tool = get_all_tools_map().get(step.tool or "")
+        wrong = _record_for_text(tool, step, resolved_inputs)
+        if wrong:
+            # The flow's own mistake, also inside a loop whose on_error keeps
+            # failures: every item would fail the same way
+            self.trial.wrong_shapes.setdefault(step.id, wrong)
+            raise ValueError(wrong)
         if tool is not None and getattr(tool, "read_only", False):
             self.trial.ran[str(step.tool)] += 1
             return await self.real.execute(step, step_index, context, resolved_inputs)
@@ -283,6 +293,42 @@ class _Loop(LoopStepHandler):
             self.trial.cut_loops += 1
             self.trial.cut[step.id] = (limit, len(items))
         return items[:limit]
+
+
+def _text_params(tool: Any) -> set[str]:
+    """The tool's arguments that take text (str, or str or None)."""
+    model = getattr(tool, "args_model", None)
+    names = set()
+    for name, field in (getattr(model, "model_fields", None) or {}).items():
+        kinds = set(typing.get_args(field.annotation)) or {field.annotation}
+        if str in kinds and not kinds - {str, type(None)}:
+            names.add(name)
+    return names
+
+
+def _record_for_text(tool: Any, step: FlowStep, resolved: dict[str, Any]) -> str | None:
+    """A text argument that got a whole record ({'url': …, 'title': …} for
+    a URL): a loop variable taken for one of its fields. On real pages
+    every item fails the same way, and the failures a loop's on_error keeps
+    looked like a site's trouble (qwen3.8:27b passed each hit as the URL,
+    2026-11-27)."""
+    for name in sorted(_text_params(tool) & set(resolved)):
+        value = resolved[name]
+        if isinstance(value, str) and re.match(r"^\s*\{\s*['\"][^'\"]+['\"]\s*:", value):
+            try:
+                value = ast.literal_eval(value.strip())
+            except (ValueError, SyntaxError):
+                continue
+        if isinstance(value, dict) and value:
+            written = str((step.inputs or {}).get(name, "")).strip()
+            inner = re.fullmatch(r"\{\{\s*([\w.]+)\s*\}\}", written)
+            fields = ", ".join(map(str, list(value)[:6]))
+            # The field named like the argument ('url' for url) is the likely one
+            field = name if name in value else list(value)[0]
+            hint = (f" Take the field you mean, e.g. {{{{ {inner.group(1)}.{field} }}}}." if inner else "")
+            return (f"'{name}' of '{step.tool}' takes text, but got a whole record (fields: {fields}) from "
+                    f"'{written}'.{hint}")
+    return None
 
 
 def _review_answer(step: FlowStep, context: FlowExecutionContext, resolved_inputs: dict[str, Any]) -> Any:
@@ -393,8 +439,15 @@ def _problems(run: FlowRunState, trial: _Trial) -> list[FlowProblem]:
     guessed = (f" Samples stood in for {', '.join(repr(s) for s in trial.guessed)} (not run in a trial): "
                "if the error comes from them, a real run will tell.") if trial.guessed else ""
     problems = []
+    reported: set[str] = set()
     for state in run.steps.values():
         if state.status is StepRunStatus.FAILED and state.error and not _has_failed_child(run, state.path):
+            if state.step_id in trial.wrong_shapes:
+                if state.step_id not in reported:
+                    reported.add(state.step_id)
+                    problems.append(FlowProblem(severity="error", step_id=state.step_id,
+                                                message=f"{PREFIX}step '{state.path}': {trial.wrong_shapes[state.step_id]}"))
+                continue
             if any(state.path.startswith(f"{loop}[") for loop in trial.catching):
                 # A paywall in a loop with on_error: collect: handled as written
                 trial.collected[state.step_id] += 1

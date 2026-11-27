@@ -844,6 +844,8 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--num-ctx", type=int, metavar="N", help="context size for the builder (default its own)")
     build.add_argument("--option", action="append", type=_option, metavar="KEY=VALUE",
                        help="an Ollama option for the builder, e.g. think=false (repeatable)")
+    build.add_argument("--reviewer-option", action="append", type=_option, metavar="KEY=VALUE",
+                       help="an Ollama option for the reviewer (repeatable; default: its own, think: false)")
     build.add_argument("--note", help="written into the report, e.g. 'Ryzen AI Max 385, 64 GB, Vulkan'")
     build.add_argument("--json", action="store_true", help="the results as JSON")
     build.set_defaults(func=cmd_bench_build)
@@ -1060,7 +1062,8 @@ async def cmd_bench_build(args) -> int:
     with tempfile.TemporaryDirectory(prefix="vaf-bench-build-", ignore_cleanup_errors=True) as folder:
         try:
             bench = await build_bench.run(args.models, Path(folder), out, tasks, reviewer=args.reviewer,
-                                          options=options, note=args.note or "", progress=progress)
+                                          options=options, reviewer_options=dict(args.reviewer_option or []),
+                                          note=args.note or "", progress=progress)
         finally:
             close_all_engines()  # the database file is deleted with the folder (Windows: not while open)
     build_bench.save(bench, out)

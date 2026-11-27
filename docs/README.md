@@ -41,6 +41,13 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-27
+- The trial of *Build a flow*: a tool's text argument that gets a whole
+  record (a hit `{url, title, snippet}` as the URL) is an error that names
+  the field to take, also inside a loop with `on_error: collect`, where the
+  failures looked like the pages' trouble and passed as a hint.
+- `vaf bench-build --reviewer-option KEY=VALUE`: Ollama options for the
+  reviewer; `--option` is the builder's only (before, the reviewer got the
+  builder's thinking and sampling).
 - The trial of *Build a flow* answers a review with its form's defaults
   rendered, as the person would see them: a review prefilled with the list
   the step before made (`default: "{{ steps.format }}"`) gave the trial
