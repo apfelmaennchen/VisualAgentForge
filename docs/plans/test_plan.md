@@ -3078,6 +3078,16 @@ challenge was missing.
       → the answer may be just the agent file; the check takes the flow from
       the editor.
 
+## 134. Trial of cut loops, a fixed web for the bench (2026-11-27)
+
+- [ ] *Build a flow* for *Collect sources* whose script compares the page
+      texts with all URLs → if the trial cuts the reading loop, the check
+      shows a warning naming "first 5 of N items", no correction round
+      for it.
+- [ ] `vaf bench-build <model> --task sources` without network → the trial
+      line names `websearch × 2`, `scrape_website × 5` and one page kept as
+      an error entry; the report says *sources* reads a fixed web.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

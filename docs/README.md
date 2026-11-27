@@ -40,6 +40,14 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-11-27
+- The trial of *Build a flow*: a script that fails because it reads a loop
+  the trial cut short (five page texts against 24 URLs) is a hint, not an
+  error that costs a correction round.
+- `vaf bench-build`: *sources* searches and reads a fixed web (the same
+  pages every run, a paywall and a landing page among them), not the
+  internet.
+
 ### 2026-11-26
 - Model benchmarks: inkling-2-mini as a flow builder at three thinking
   levels against qwen3.8:27b. With `think: medium` it built two of three

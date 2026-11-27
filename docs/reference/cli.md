@@ -259,7 +259,11 @@ into the work folder (parts, merging, a review that edits the list, one
 draft per person, tasks nobody took on; what a right flow does:
 [model benchmarks](model_benchmarks.md#the-minutes-challenge)). Each build
 gets the request's example inputs, so a draft without errors gets a
-trial. `--reviewer MODEL` adds a design review by that model to every
+trial. `sources` searches and reads a fixed web during the bench, not the
+internet: live hits change from run to run and can all want a captcha,
+and then the trial reads nothing. Its example queries give five hits
+after a duplicate, among them a paywall that fails and a landing page
+under 2,000 characters, so a right flow keeps three. `--reviewer MODEL` adds a design review by that model to every
 build; `--option` and `--num-ctx` set the builder's Ollama options.
 Between models the last one is unloaded.
 

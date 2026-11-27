@@ -295,7 +295,10 @@ is not there (a folder, a file), the correction keeps the flow: the example
 is wrong, and the tool's message names what is there (`Folders in
 'knowledge': …`). A failure inside a loop whose `on_error` keeps
 it is the flow working as written: the summary counts it, it is no problem. After a sample of unknown shape (a sub-flow)
-a failure is only a hint, since it may be the sample's. The result names
+a failure is only a hint, since it may be the sample's. So is a script's failure when the
+script reads a loop the trial cut short: comparing its few items with a full list (five page
+texts against 24 URLs) fails only in the trial, and the hint says so ("The trial ran loop
+'scrape' on its first 5 of 24 items"). The result names
 what the trial did ("ran for real: websearch × 3, scrape_website × 2, script
 dedupe; samples for: evaluate × 2, review; loops on their first 2 items"),
 also when it found nothing: a quiet trial looked like none. The check reads

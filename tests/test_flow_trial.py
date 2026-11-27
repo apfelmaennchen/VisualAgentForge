@@ -227,3 +227,56 @@ def test_example_inputs_in_words_find_the_named_input():
     assert parse_inputs("EMail Adresse: sof@example.com\nAgent: trico", fields) == {
         "email_adresse": "sof@example.com", "agent": "trico"}
     assert parse_inputs("email_adresse: a@b.c", fields) == {"email_adresse": "a@b.c"}
+
+
+def test_a_script_that_reads_a_loop_the_trial_cut_short_gets_a_warning(workbench, monkeypatch):  # noqa: F811
+    """qwen3.8:27b's Collect sources (2026-11-26): its script compared the
+    page texts with all URLs; the trial had read 5 of 24 pages, the script
+    raised, and the error cost a correction round a real run would not
+    have needed (a script that fails on its own data stays an error:
+    test_what_only_the_data_shows_is_an_error_for_the_next_round)."""
+    from visual_agent_forge.backend.forge.tools.library import trafilatura_tool
+
+    pages = {f"https://p.example/{i}": b"x" * 2500 for i in range(8)}
+    monkeypatch.setattr(trafilatura_tool, "validate_public_url", lambda url, project: None)
+    monkeypatch.setattr(trafilatura_tool, "fetch_page", lambda url, project: pages[url])
+    monkeypatch.setattr(trafilatura_tool.trafilatura, "extract", lambda page, **kwargs: page.decode())
+    draft = """---
+name: pages
+inputs:
+  - name: urls
+    type: list
+steps:
+  - id: fetch
+    type: loop
+    over: "{{ inputs.urls }}"
+    item_var: url
+    on_error: collect
+    steps:
+      - id: page
+        type: tool
+        tool: scrape_website
+        inputs:
+          url: "{{ url }}"
+  - id: pair
+    type: script
+    script: pair
+    inputs:
+      texts: "{{ steps.fetch }}"
+      urls: "{{ inputs.urls }}"
+---
+
+```python
+def pair(texts, urls):
+    if len(texts) != len(urls):
+        raise ValueError(f"results ({len(texts)}) and urls ({len(urls)}) do not match")
+    return list(zip(urls, texts))
+```
+"""
+    urls = ", ".join(f'"{u}"' for u in pages)
+    result = run_tool(check_flow_draft, workbench.project, json_output=True, flow_text=f"````markdown\n{draft}````\n",
+                      example_inputs=f"urls: [{urls}]").data
+    assert "results (5) and urls (8) do not match" in result["report"], result["report"]
+    assert "The trial ran loop 'fetch' on its first 5 of 8 items; a real run gives this script all of them" \
+        in result["report"]
+    assert result["errors"] == 0 and result["warnings"] == 1, result["report"]

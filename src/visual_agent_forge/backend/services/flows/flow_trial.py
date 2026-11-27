@@ -17,12 +17,15 @@ option) and sub-flows.
 
 A sample whose shape is unknown stands in as a Placeholder; an error after
 one may be the placeholder's, so it is a warning there, never a round of
-corrections on a guess.
+corrections on a guess. So is a script's error when the script reads a loop
+the trial cut short: comparing its few items with a full list fails only
+here (qwen3.8:27b's five page texts against 24 URLs, 2026-11-26).
 """
 
 from __future__ import annotations
 
 import asyncio
+import re
 import uuid
 from collections import Counter
 from typing import Any
@@ -173,6 +176,10 @@ class _Trial:
         # them are the flow working as written, not problems
         self.catching: set[str] = set()
         self.collected: Counter[str] = Counter()
+        # Loops cut short, by step id: (items kept, items it had); and the
+        # scripts that read one, with the loop they read
+        self.cut: dict[str, tuple[int, int]] = {}
+        self.reads_cut: dict[str, str] = {}
 
     def task(self, task_id: str | None) -> Any:
         from visual_agent_forge.backend.core import task_loader
@@ -246,6 +253,10 @@ class _Script(_Sample):
                       resolved_inputs: dict[str, Any]) -> Any:
         if (step.script or "") in (context.flow_config.inline_scripts or {}):
             self.trial.ran[f"script {step.script}"] += 1
+            written = str(step.inputs or "")
+            loop = next((loop for loop in self.trial.cut if re.search(rf"steps\.{re.escape(loop)}\b", written)), None)
+            if loop:
+                self.trial.reads_cut[step.id] = loop
             return await self.real.execute(step, step_index, context, resolved_inputs)
         self.trial.sampled[step.id] += 1
         return self.trial.guess(step, None)
@@ -270,6 +281,7 @@ class _Loop(LoopStepHandler):
             limit = LOOP_ITEMS_CATCHING
         if len(items) > limit:
             self.trial.cut_loops += 1
+            self.trial.cut[step.id] = (limit, len(items))
         return items[:limit]
 
 
@@ -360,6 +372,15 @@ def _problems(run: FlowRunState, trial: _Trial) -> list[FlowProblem]:
             if any(state.path.startswith(f"{loop}[") for loop in trial.catching):
                 # A paywall in a loop with on_error: collect: handled as written
                 trial.collected[state.step_id] += 1
+                continue
+            loop = trial.reads_cut.get(state.step_id)
+            if loop:
+                kept, total = trial.cut[loop]
+                problems.append(FlowProblem(
+                    severity="warning", step_id=state.step_id,
+                    message=f"{PREFIX}step '{state.path}' failed: {state.error.splitlines()[0][:400]} The trial ran "
+                            f"loop '{loop}' on its first {kept} of {total} items; a real run gives this script all "
+                            "of them. If it fails only for that (a count compared with a full list), keep it."))
                 continue
             problems.append(FlowProblem(
                 severity=severity, step_id=state.step_id,
