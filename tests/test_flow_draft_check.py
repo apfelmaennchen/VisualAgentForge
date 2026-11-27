@@ -1372,3 +1372,31 @@ def test_only_a_changed_flow_may_be_left_out_of_the_answer(task_id):
     changed = render_task_prompt(task, values | {"current_flow": "---\nname: F\nsteps: []\n---\n"})
     assert "This is a new flow" in new and "the flow stays as it is" not in new
     assert "the flow stays as it is" in changed and "This is a new flow" not in changed
+
+
+def test_build_a_flow_writes_with_an_agent_that_does_not_check_itself():
+    """Build a flow lists the building blocks before the draft and checks
+    every answer after it. vaf_builder's own prompt told it to do both
+    itself, the task said not to; qwen3.8:27b followed the agent and
+    checked its draft three times, filling 97 % of its context
+    (2026-11-27). The flow's writer has no such tools."""
+    from visual_agent_forge.backend.core import agent_loader
+    from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService, builtin_flow_files
+
+    flow = FlowLoaderService().load_flow_from_text(builtin_flow_files()["vaf_build_flow"].read_text(encoding="utf-8"),
+                                                   "vaf_build_flow")
+
+    def agents(steps):
+        for step in steps:
+            if step.agent_id:
+                yield step.id, step.agent_id
+            for nested in (step.steps, step.then_steps, step.else_steps):
+                yield from agents(nested or [])
+
+    used = dict(agents(flow.steps))
+    assert {used[s] for s in ("draft", "correction_1", "correction_2")} == {"vaf_flow_writer"}, used
+    writer = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "vaf_flow_writer.md")
+    assert not {"check_flow_draft", "flow_building_blocks"} & set(writer.tools)
+    assert "check_flow_draft" not in writer.system_prompt
+    builder = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "vaf_builder.md")
+    assert writer.model == builder.model and writer.options.num_ctx == builder.options.num_ctx

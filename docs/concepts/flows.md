@@ -172,8 +172,8 @@ flow* run in *Run* has the same buttons. Beside *Build a flow* itself the
 builder makes a new flow and never puts its result into that file.
 
 *Build a flow* and its tasks (`vaf_draft_flow`, `vaf_correct_flow`,
-`vaf_review_flow`) are **built in**, like the agents `vaf_builder` and
-Trico: every project has them, they improve with every update of VAF, and
+`vaf_review_flow`) are **built in**, like the agents `vaf_flow_writer`
+(who writes in it), `vaf_builder` and Trico: every project has them, they improve with every update of VAF, and
 the Flows view and the task inspector mark them *built-in*. They are
 files you can read like any other (the flow in the editor, the tasks in
 the task inspector). Saving one, e.g. with a question of your own in the
@@ -210,15 +210,19 @@ instead of reporting the task missing.
 flow, without relying on the model to call the check: a tool step
 `flow_building_blocks` lists what the project has (its agents, its tasks
 with their variables and answer fields, its flows with their inputs, and
-every tool with its arguments and data fields), so `vaf_builder` takes
-names instead of guessing them when it writes a draft (task
-`vaf_draft_flow`); a tool step `check_flow_draft` checks it,
+every tool with its arguments and data fields), so its writer
+`vaf_flow_writer` takes names instead of guessing them when it writes a
+draft (task `vaf_draft_flow`); a tool step `check_flow_draft` checks it,
 and with errors a correction (task `vaf_correct_flow`) gets only that draft
 and its problems (and the *Flow to change*, whose parts the request leaves
 alone it keeps; a draft cut off at the context limit gets its missing
 parts from there), up to two times; then the check again. An answer that
-ends inside its code block is reported as cut off (`vaf_builder` has
-`num_ctx: 65536` for that reason). Every round is a
+ends inside its code block is reported as cut off (`vaf_flow_writer` has
+`num_ctx: 65536` for that reason). `vaf_flow_writer` is `vaf_builder`
+without `check_flow_draft` and `flow_building_blocks`: the flow does both
+around it, and a writer told by its own prompt to check itself did so
+three times in one draft and filled its context (qwen3.8:27b,
+2026-11-27). Both run on `model: default-builder`. Every round is a
 step you can open, and the run record shows how the flow came about. The
 result is the flow and its new task as code blocks with what the last
 check found; **→ Flow editor** and **→ Task inspector** under it take them
@@ -318,7 +322,7 @@ decide; its concerns stand on top of the result, under the check's.
 its file): it judges, it does not plan, and with thinking a review took as
 long as the whole build. The checklist leaves out what the check already
 reports (a review before `approve: true`). A model rarely finds fault with its own draft, so give
-`vaf_flow_reviewer` another model than `vaf_builder`'s (its file in the
+`vaf_flow_reviewer` another model than `vaf_flow_writer`'s (its file in the
 Agents view). Questions it cannot judge from the files (does the folder
 exist, how large is the file) it should answer with ?.
 

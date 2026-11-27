@@ -26,7 +26,7 @@ your GPU's memory (a graphics card's own, or the share of shared memory
 the GPU may use, e.g. on an AMD Ryzen AI or Apple Silicon); VAF does not
 guess it:
 
-| Choice | GPU memory | Agents and chat | Builder (`vaf_builder`) |
+| Choice | GPU memory | Agents and chat | Builder (`vaf_builder`, `vaf_flow_writer`) |
 |---|---|---|---|
 | 1 Small | up to 12 GB | `gemma4:e4b` | `gemma4:e4b`: build flows on a bigger computer or with a cloud model, run them here |
 | 2 Standard (Enter) | 12 to 24 GB | `gemma4:12b` | `gemma4:12b`: read the flows it writes before you trust them |
@@ -71,7 +71,7 @@ for chat and Trico and the packs you ticked:
 ```
 
 Every project has the flow *Build a flow*, built into VAF: describe a
-flow, `vaf_builder` writes it, the flow check checks it and the builder
+flow, `vaf_flow_writer` writes it, the flow check checks it and the builder
 corrects what it finds (see [Flows](concepts/flows.md)).
 
 **Example packs** bring agents, tasks, skills and flows for one subject;
@@ -296,7 +296,7 @@ runs and the numbers. What came out of them:
 |---|---|---|
 | Agents, chat, flows | `gemma4:12b` (the default); `gemma4:26b` with 32 GB or more | `VAF_DEFAULT_MODEL` |
 | Small computers (up to 12 GB) | `gemma4:e4b` (the size *Small*); `gemma4:e2b` only with 8 GB, it is noticeably more limited | `VAF_DEFAULT_MODEL` |
-| Building flows (`vaf_builder`) | `qwen3.8:27b` | `VAF_BUILDER_MODEL` |
+| Building flows (`vaf_flow_writer`, `vaf_builder`) | `qwen3.8:27b` | `VAF_BUILDER_MODEL` |
 | Decision steps | `nimble` | `VAF_DECISION_MODEL` |
 | The knowledge search | `qwen3-embedding:4b` | `VAF_DEFAULT_EMBEDDINGS_MODEL` |
 

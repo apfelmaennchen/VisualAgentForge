@@ -1,6 +1,6 @@
 ---
 name: vaf_correct_flow
-description: "vaf_builder corrects the problems the flow check found in a flow draft (flow Build a flow)."
+description: "vaf_flow_writer corrects the problems the flow check found in a flow draft (flow Build a flow)."
 input_variables:
   - request
   - current_flow

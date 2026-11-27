@@ -83,7 +83,7 @@ $ echo $?
 | `vaf knowledge eval` | Measures the knowledge search with the questions of the project's `knowledge_eval.yaml`: per question the place of the right chunk in the search, on the meaning side, on the keyword side (and after reranking), then top 1 / top 5 / MRR, compared with the previous run; see [measuring the search](../concepts/knowledge.md#measuring-the-search). Exit code 1 when the file is missing or invalid or a question failed |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones; `--models` chooses them |
 | `vaf bench [<model> …]` | Measures models as agents on this computer: the same two chat prompts with tool calls for each model, a report like the chat's telemetry; see [measuring models](#measuring-models). Exit code 1 when a model failed |
-| `vaf bench-build <model> …` | Measures models as flow builders: the same requests built with *Build a flow*, each model as `vaf_builder`; unattended, takes hours; see [measuring builders](#measuring-builders). Exit code 1 when a build did not complete |
+| `vaf bench-build <model> …` | Measures models as flow builders: the same requests built with *Build a flow*, each model as its writer `vaf_flow_writer`; unattended, takes hours; see [measuring builders](#measuring-builders). Exit code 1 when a build did not complete |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
 | `vaf tool-calls` | The log of tool calls agents made, oldest of the newest N first: time, ✔ ran / ✘ failed or refused / – not run, tool, approval, arguments, agent, session; results of failed calls below. See [tools](../concepts/tools.md#what-happened-history-and-tool-call-log) |
 
@@ -246,7 +246,7 @@ of 16k; `vaf_max` with every tool: about 33k.)
 `vaf bench` measures a model as an agent; *Build a flow* asks more of it:
 a whole flow file from a request, then corrections of what the check
 finds. `vaf bench-build` builds the same requests with each model as
-`vaf_builder`, one after the other, in a copy of the project template
+`vaf_flow_writer` (the writer of *Build a flow*), one after the other, in a copy of the project template
 (your project is not touched):
 
 ```console

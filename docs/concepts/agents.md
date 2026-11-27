@@ -219,9 +219,12 @@ several turns belong in the Workbench.
 ### Built-in agents
 
 `trico`, `vaf_builder` (the assistant that writes agents, tasks,
-skills and flows) and `vaf_flow_reviewer` (answers the design checklist of
+skills and flows in the Workbench), `vaf_flow_writer` (writes and corrects
+the drafts of *Build a flow*: `vaf_builder` without the check and the
+building blocks as tools, since the flow does both around it) and
+`vaf_flow_reviewer` (answers the design checklist of
 *Build a flow* when you ask for a design review) ship with VAF, like the built-in skills: every project has them,
-and they improve with every update. `vaf_builder` runs on `model: default-builder`, the
+and they improve with every update. `vaf_builder` and `vaf_flow_writer` run on `model: default-builder`, the
 app setting `VAF_BUILDER_MODEL` (unset: the default model): writing flows asks more of a
 model than running them. The inspector marks them *built-in*.
 Saving one there (e.g. with another model) writes a **project copy**

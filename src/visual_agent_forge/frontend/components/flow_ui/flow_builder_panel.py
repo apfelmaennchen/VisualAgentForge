@@ -101,7 +101,7 @@ class BuilderPanel:
                 "text-xs text-slate-600")
             self.design_review.tooltip("vaf_flow_reviewer answers the design checklist after the check: a second "
                                        "opinion beside the questions, slower; best with another model than "
-                                       "vaf_builder's")
+                                       "vaf_flow_writer's")
             with ui.row().classes("w-full items-center gap-2"):
                 ui.button("Build", icon="auto_awesome", on_click=self.start).props(
                     "unelevated no-caps color=primary dense")

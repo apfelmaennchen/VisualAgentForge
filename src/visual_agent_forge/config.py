@@ -102,13 +102,13 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("VAF_DEFAULT_VISION_MODEL"),
         description="Model for `model: default-vision` (the image analyzer); empty: VAF_DEFAULT_MODEL",
     )
-    # vaf_builder (`model: default-builder`): writing flows asks more of a
+    # vaf_builder and vaf_flow_writer (`model: default-builder`): writing flows asks more of a
     # model than running them (measured with `vaf bench-build`); unset: the
     # default model (read BUILDER_MODEL, which resolves that)
     BUILDER_MODEL_SETTING: str = Field(
         default="",
         validation_alias=AliasChoices("VAF_BUILDER_MODEL"),
-        description="Model for `model: default-builder` (vaf_builder, which writes flows, agents and tasks); "
+        description="Model for `model: default-builder` (vaf_builder and vaf_flow_writer, which write flows, agents and tasks); "
         "empty: VAF_DEFAULT_MODEL",
     )
     DEFAULT_MAX_TOOL_TURNS: int = 10

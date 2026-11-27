@@ -1,6 +1,6 @@
 ---
 name: vaf_draft_flow
-description: "vaf_builder writes a flow file from a description, or changes an existing flow (flow Build a flow)."
+description: "vaf_flow_writer writes a flow file from a description, or changes an existing flow (flow Build a flow)."
 input_variables:
   - request
   - current_flow

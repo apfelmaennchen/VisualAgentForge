@@ -390,8 +390,9 @@ run replaces one not yet delivered. The three tools are not for flows
 `check_flow_draft` is for writing flows: it checks a flow file an agent
 drafted (or a whole answer with the flow and its task in code blocks) as
 the Flows editor does and names the closest known name for an unknown
-one; it reads only. `vaf_builder` may use it before it answers, the flow
-*Build a flow* after each draft (see [Flows](flows.md)).
+one; it reads only. `vaf_builder` may use it before it answers in the
+Workbench; the flow *Build a flow* runs it after each draft of its writer
+`vaf_flow_writer`, which does not have it (see [Flows](flows.md)).
 `flow_building_blocks` lists what a flow of the project can use: its
 agents, tasks (variables, answer fields), flows (inputs), and every tool
 for flows with its arguments and data fields; the builder takes names from

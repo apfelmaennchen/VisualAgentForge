@@ -41,6 +41,14 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-27
+- *Build a flow* writes with a built-in agent of its own, `vaf_flow_writer`:
+  `vaf_builder` without `check_flow_draft` and `flow_building_blocks`. The
+  flow lists the building blocks and checks every answer around it;
+  `vaf_builder`'s prompt told it to do both itself, and qwen3.8:27b
+  checked one draft three times, filling its context. `vaf_builder` stays
+  the Workbench's builder. A project copy of `vaf_builder` with another
+  model (e.g. a cloud model) for *Build a flow*: make it of
+  `vaf_flow_writer` now.
 - `vaf bench`: the report writes the memory as "loaded … by ollama ps" and
   says that this figure can be several GB off what the graphics card holds.
 - Model benchmarks: a second build of all three requests with

@@ -833,7 +833,7 @@ def build_parser() -> argparse.ArgumentParser:
     bench.set_defaults(func=cmd_bench)
 
     build = sub.add_parser("bench-build", help="measure models as flow builders: the same requests with Build a "
-                           "flow, each model as vaf_builder (unattended, takes hours)")
+                           "flow, each model as vaf_flow_writer (unattended, takes hours)")
     build.add_argument("models", nargs="+", metavar="model", help="Ollama models to build with, one after the other")
     build.add_argument("--task", metavar="TASK,TASK",
                        help="the requests to build (default all): sources (Collect sources: search, read, rate, "

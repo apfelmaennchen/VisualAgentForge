@@ -2,7 +2,7 @@
 Visual Agent Forge - Builder Bench
 ==================================
 `vaf bench-build`: the same flow requests built with *Build a flow*, each
-model as `vaf_builder`, in a copy of the project template. What it
+model as `vaf_flow_writer` (the writer of *Build a flow*), in a copy of the project template. What it
 measures is what a person sees in the builder panel: how many rounds,
 the errors each check found, whether the trial ran, the minutes; and
 what came out (the flow file and the run record of every build, next to
@@ -38,7 +38,7 @@ from visual_agent_forge.backend.services import bench_web, model_bench
 from visual_agent_forge.config import settings
 
 BUILD_FLOW = "vaf_build_flow"
-BUILDER = "vaf_builder"
+BUILDER = "vaf_flow_writer"
 REVIEWER = "vaf_flow_reviewer"
 
 
@@ -281,7 +281,7 @@ def _safe(name: str) -> str:
 async def run(models: list[str], folder: Path, out: Path, tasks: list[str], reviewer: str | None = None,
               options: dict[str, Any] | None = None, note: str = "",
               progress: Callable[[str], None] | None = None, executor: Any = None) -> BuildBench:
-    """Every task with every model as vaf_builder (and `reviewer` as
+    """Every task with every model as vaf_flow_writer (and `reviewer` as
     vaf_flow_reviewer: a design review in each build). Between models the
     last one is unloaded, so the next one has the memory."""
     project = model_bench.make_project(folder)
@@ -323,7 +323,7 @@ def _round_errors(result: BuildResult) -> str:
 def markdown(bench: BuildBench) -> str:
     lines = [f"# vaf bench-build, {bench.started}", "",
              f"{bench.system}; Ollama {bench.ollama_version}" + (f"; {bench.note}" if bench.note else ""), "",
-             "Each model as vaf_builder builds each request with *Build a flow* (draft, check with a trial on "
+             "Each model as vaf_flow_writer builds each request with *Build a flow* (draft, check with a trial on "
              "the example inputs, up to two corrections; *sources* searches and reads a fixed web)"
              + (f"; design review by {bench.reviewer}" if bench.reviewer else "") + ".", "",
              "| Model | Request | Status | Minutes | Errors per check | Last check | Trial | Steps"

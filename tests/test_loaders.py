@@ -53,7 +53,7 @@ def test_agent_file_and_system_prompt(project):
     # The whole body is the system prompt, also after a Markdown rule
     assert config.system_prompt == "You write.\n\n---\n\nMore rules."
     # Files in sub-folders count by their name, plus the built-in agents
-    assert agent_loader.agent_ids(project.agents_dir) == ["nested", "trico", "vaf_builder", "vaf_flow_reviewer", "writer"]
+    assert agent_loader.agent_ids(project.agents_dir) == ["nested", "trico", "vaf_builder", "vaf_flow_reviewer", "vaf_flow_writer", "writer"]
     assert agent_loader.agent_file(project, "nested")[1] == project.agents_dir / "sub" / "nested.md"
     # A path is not an id
     for bad in ("sub/nested", "../tasks/mail", "missing"):
@@ -92,8 +92,8 @@ def test_agents_api(project):
     app.dependency_overrides[get_current_project] = lambda: project
     client = TestClient(app)
     assert client.get("/agents").json() == {
-        "agents": ["nested", "trico", "vaf_builder", "vaf_flow_reviewer", "writer"], "count": 5,
-        "builtin": ["trico", "vaf_builder", "vaf_flow_reviewer"]}
+        "agents": ["nested", "trico", "vaf_builder", "vaf_flow_reviewer", "vaf_flow_writer", "writer"], "count": 6,
+        "builtin": ["trico", "vaf_builder", "vaf_flow_reviewer", "vaf_flow_writer"]}
     assert client.get("/agents/writer").json()["system_prompt"].endswith("More rules.")
     assert client.get("/agents/missing").status_code == 404
     assert client.get("/agents/sub/nested").status_code == 404

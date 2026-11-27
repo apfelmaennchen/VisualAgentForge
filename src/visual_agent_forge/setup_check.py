@@ -7,7 +7,7 @@ the UI's model banner, so all three agree.
 
 The models come from the app settings: VAF_DEFAULT_MODEL (what agents with
 `model: default` use), VAF_BUILDER_MODEL (`model: default-builder`, the
-agent vaf_builder), VAF_DEFAULT_EMBEDDINGS_MODEL (knowledge base) and,
+agents vaf_builder and vaf_flow_writer), VAF_DEFAULT_EMBEDDINGS_MODEL (knowledge base) and,
 optional, VAF_DEFAULT_VISION_MODEL (`model: default-vision`, the image
 analyzer). Nothing is pulled without being asked: models are gigabytes.
 
@@ -130,7 +130,7 @@ def required_models() -> list[RequiredModel]:
     models = [chat, RequiredModel("embeddings", settings.DEFAULT_EMBEDDINGS_MODEL, True, "the knowledge base")]
     same = settings.DEFAULT_MODEL.strip().lower()
     for role, name, required, purpose, alias in (
-            ("builder", settings.BUILDER_MODEL, True, "vaf_builder, which writes flows (model: default-builder)",
+            ("builder", settings.BUILDER_MODEL, True, "vaf_builder and vaf_flow_writer, which write flows (model: default-builder)",
              "default-builder"),
             ("vision", settings.DEFAULT_VISION_MODEL, False, "the image analyzer (model: default-vision)",
              "default-vision")):
@@ -331,7 +331,7 @@ def pull_in_terminal(name: str, out: Callable[[str], None] = print,
 
 MODEL_SETTINGS = {  # role -> (setting, what it is for)
     "chat": ("VAF_DEFAULT_MODEL", "Chat model: agents with model: default"),
-    "builder": ("VAF_BUILDER_MODEL", "Builder model: vaf_builder, which writes flows (model: default-builder)"),
+    "builder": ("VAF_BUILDER_MODEL", "Builder model: vaf_builder and vaf_flow_writer, which write flows (model: default-builder)"),
     "vision": ("VAF_DEFAULT_VISION_MODEL", "Vision model: the image analyzer (model: default-vision)"),
     "embeddings": ("VAF_DEFAULT_EMBEDDINGS_MODEL", "Embeddings model: the knowledge base"),
 }

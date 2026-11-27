@@ -16,9 +16,9 @@ What the runs below measured, as a choice (November 2026):
 
 | Role | Take | Why |
 |---|---|---|
-| **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` with the default thinking (about 17 GB, 32 GB of memory or more) | the local model whose flows were right every time, 5 to 12 minutes a draft; nothing leaves the computer |
+| **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with the default thinking (about 17 GB, 32 GB of memory or more) | the local model whose flows were right every time, 5 to 12 minutes a draft; nothing leaves the computer |
 | Building flows faster, with 64 GB | `inkling-2-mini` with `think: medium` (about 22 GB with Ollama 0.40.19) | *sources* and *reminders* right in three of three builds, *minutes* in one of three (duplicates by text in the others), 4.4 to 14.7 minutes, about twice as fast as qwen3.8:27b (2026-11-26/27): [as a builder](#as-a-flow-builder-2026-11-26) |
-| Building flows in the cloud, when the request may leave the computer | `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_builder` with that model, `ALLOW_CLOUD_MODELS=true`) | both built all three requests right in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
+| Building flows in the cloud, when the request may leave the computer | `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer` with that model, `ALLOW_CLOUD_MODELS=true`) | both built all three requests right in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
 | Reranking the knowledge search | with a System One model pulled anyway: `VAF_KNOWLEDGE_RERANK=decision` with `d3:2b` (51/68 on place 1, 0.9 s) or `d3:4b` (54/68, 2.2 s); else `VAF_RERANKER_MODEL=gemma4:e2b` | a decision model judges all ten candidates in one call and put more on place 1 than any dedicated reranker; without one, e2b is as good as Qwen3-Reranker 0.6B and as fast ([Reranking](#reranking-the-knowledge-search-2026-11-16)) |
@@ -1268,7 +1268,9 @@ trial fix made it a hint instead of a round (the day before the same kind
 of check cost it the build). Its *minutes* took 38.8 minutes in a single
 draft: it called `check_flow_draft` three times and `flow_building_blocks`
 once itself, although the draft task says not to (the next step checks),
-and ended at 97 % of its 64K context with 128,000 tokens read.
+and ended at 97 % of its 64K context with 128,000 tokens read. Its agent
+`vaf_builder` told it to do both in its own prompt; *Build a flow* now
+writes with `vaf_flow_writer`, which has neither tool.
 
 So: **`think=medium` is the level for building** (more thinking did not
 make the flows better, only five times as slow; less broke one): *sources*

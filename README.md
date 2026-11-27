@@ -35,7 +35,7 @@ Visual Agent Forge builds such processes with local models on [Ollama](https://o
 And every run can be followed: each step, each input, each model call. VAF is not a black box but a workshop where you see, and learn, how AI agents actually work.
 
 - **Visual:** every flow is a column of blocks (*Ask an agent*, *Repeat with each*, *Ask a person*, *Run a script* …) with pills that show where each value comes from, or the same file as YAML. Both edit the same Markdown file.
-- **Forge:** VAF builds flows with a flow of its own. *Build a flow* hands `vaf_builder` the project's agents, tasks and tools, checks the draft (YAML, names, tool arguments, the fields of tool data, a review before every step that sends or deletes) and lets the builder correct what the check finds. You see every round, a checklist for the design, and you decide.
+- **Forge:** VAF builds flows with a flow of its own. *Build a flow* hands its writer `vaf_flow_writer` the project's agents, tasks and tools, checks the draft (YAML, names, tool arguments, the fields of tool data, a review before every step that sends or deletes) and lets the builder correct what the check finds. You see every round, a checklist for the design, and you decide.
 - **Transparent:** a project is a folder (`agents/`, `tasks/`, `flows/`, `skills/`, `scripts/`, `knowledge/`), and agents, tasks, skills and flows in it are Markdown files with YAML frontmatter, ready for git; there are no hidden prompts. Every flow run leaves a run record: each step with what went in and came out, the agents' instructions, tool calls and approvals.
 
 ### Why flows, not one agent that does it all

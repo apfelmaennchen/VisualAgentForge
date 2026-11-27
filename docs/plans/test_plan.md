@@ -3088,6 +3088,15 @@ challenge was missing.
       line names `websearch × 2`, `scrape_website × 5` and one page kept as
       an error entry; the report says *sources* reads a fixed web.
 
+## 135. Build a flow writes with vaf_flow_writer (2026-11-27)
+
+- [ ] *Build a flow* → the draft step's agent is `vaf_flow_writer`; its run
+      record shows no `check_flow_draft` or `flow_building_blocks` call in
+      the draft or correction steps, only the flow's own check steps.
+- [ ] The Agents view lists `vaf_flow_writer` as *built-in*; a project copy
+      with another model is used by *Build a flow*.
+- [ ] In the Workbench, `vaf_builder` still checks its flows itself.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
