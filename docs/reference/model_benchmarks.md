@@ -17,7 +17,7 @@ What the runs below measured, as a choice (November 2026):
 | Role | Take | Why |
 |---|---|---|
 | **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` with the default thinking (about 17 GB, 32 GB of memory or more) | the local model whose flows were right every time, 5 to 12 minutes a draft; nothing leaves the computer |
-| Building flows faster, with 64 GB | `inkling-2-mini` with `think: medium` (about 26 GB loaded) | sources and reminders right in 6 to 7 minutes, minutes in 13 with duplicates merged only by text (one build each, 2026-11-26): [as a builder](#as-a-flow-builder-2026-11-26) |
+| Building flows faster, with 64 GB | `inkling-2-mini` with `think: medium` (about 22 GB with Ollama 0.40.19) | five of six builds right in 4.5 to 12.7 minutes, about twice as fast as qwen3.8:27b (2026-11-26/27): [as a builder](#as-a-flow-builder-2026-11-26) |
 | Building flows in the cloud, when the request may leave the computer | `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_builder` with that model, `ALLOW_CLOUD_MODELS=true`) | both built all three requests right in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
@@ -1205,6 +1205,7 @@ since 2026-11-02). One build each; every flow read by hand.
 |---|---|---|---|---|
 | inkling-2-mini, `think` high | 35.6 min · `1 → 1 → 0` · right | 12.9 · `0` · right | 73.3 · `1 → 1 → 0` · the shape right, duplicates merged only by text | 122 min |
 | inkling-2-mini, `think=medium` | **5.9** · `0` · right | **7.3** · `0` · right | **12.7** · `1 → 0` · the shape right, duplicates merged only by text | **26 min** |
+| the same again, Ollama 0.40.19-rc0 (2026-11-27) | **7.4** · `0` · right | **4.5** · `0` · right | **9.1** · `0` · **right** | **21 min** |
 | inkling-2-mini, `think=low` | 4.0 · `0` · **broken** | 4.9 · `1 → 0` · right | 3.7 · `0` · weak | 13 min |
 | qwen3.8:27b | 16.7 · `1 → 1 → 1` · **not finished** | 8.4 · `0` · right | 13.0 · `0` · right | 38 min |
 
@@ -1245,11 +1246,20 @@ trial runs a loop on its first items only: qwen's script that compared
 five page texts with all 24 URLs failed there although a real run would
 not have.
 
+The second `medium` run (2026-11-27, Ollama 0.40.19-rc0, still live web
+and the trial before its fix) built all three right without a single
+error: *sources* with a table of every rated source, *minutes* with an
+agent that merges the parts' tasks ("the same person and the same or a
+very similar task only once"), the edited list read back by a script, the
+open tasks apart, a mail per person and an overview. Builds of the same
+model and level differ: one run is a sample.
+
 So: **`think=medium` is the level for building** (more thinking did not
-make the flows better, only five times as slow; less broke one), three
-times as fast as qwen3.8:27b here and right in two of three, with
-qwen3.8:27b still ahead on the hardest request. A second build of
-*minutes* would tell whether that holds.
+make the flows better, only five times as slow; less broke one): five of
+six builds right, in 4.5 to 12.7 minutes, about twice as fast as
+qwen3.8:27b. With 0.40.19-rc0 it took 21.5 GB of graphics memory and
+0.8 GB GTT while building (`amdgpu_top`), about 4 GB less than with
+0.40.18; the speed did not change (27–28 tokens a second).
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 

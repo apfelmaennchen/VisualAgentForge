@@ -41,6 +41,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-11-27
+- Model benchmarks: a second build of all three requests with
+  inkling-2-mini, `think: medium`: all right, no errors, 21 minutes
+  (Ollama 0.40.19-rc0, about 4 GB less memory, the same speed).
 - The trial of *Build a flow*: a script that fails because it reads a loop
   the trial cut short (five page texts against 24 URLs) is a hint, not an
   error that costs a correction round.
