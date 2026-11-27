@@ -17,7 +17,7 @@ What the runs below measured, as a choice (November 2026):
 | Role | Take | Why |
 |---|---|---|
 | **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with the default thinking (about 17 GB, 32 GB of memory or more) | the local model whose flows were right every time, 5 to 12 minutes a draft; nothing leaves the computer |
-| Building flows faster, with 64 GB | `inkling-2-mini` with `think: medium` (about 22 GB with Ollama 0.40.19) | about twice as fast as qwen3.8:27b, with weak spots of its own as qwen has (merging tasks said twice in other words); more runs needed (2026-11-26/27): [as a builder](#as-a-flow-builder-2026-11-26) |
+| Building flows faster, with 64 GB | `inkling-2-mini` with `think: medium` (about 22 GB with Ollama 0.40.19) | one and a half to two times as fast as qwen3.8:27b; with every fix both built all three requests right (one run each), before them both had weak spots (merging tasks said twice in other words); more runs to come (2026-11-26/27): [as a builder](#as-a-flow-builder-2026-11-26) |
 | Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer` with that model, `ALLOW_CLOUD_MODELS=true`) | inkling-2-small built all three requests right in 3 minutes for about 7 cents (2026-11-27), glm-5.3-flash and beam in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
@@ -1214,6 +1214,8 @@ since 2026-11-02). One build each; every flow read by hand.
 | qwen3.8:27b as `vaf_flow_writer` (2026-11-27) | 6.5 · `0` · **broken** | 9.7 · `0` · right | 33.9 · `0` · the shape right, duplicates merged only by text | 50 min |
 | inkling-2-mini, `medium`, as `vaf_flow_writer` | 6.2 · `0` · right | 4.3 · `0` · works, a review per customer | 21.8 · `1 → 1 → 1` · not finished (a trial error, fixed since) | 32 min |
 | `inkling-2-small:cloud` (594B MoE, 17B active), all trial fixes | **0.6** · `0` · right | **0.7** · `0` · right | **1.5** · `0` · **right** | **3 min** |
+| qwen3.8:27b, all trial fixes (2026-11-27, 12:14) | 15.6 · `0` · right | 11.0 · `0` · right (also saves the drafts to a file) | 11.2 · `0` · **right** | 38 min |
+| inkling-2-mini, `medium`, all trial fixes (12:54) | 6.6 · `0` · right | 5.5 · `0` · right | 14.2 · `5 → 0` · **right** | 26 min |
 
 Tokens written per draft: inkling high 18,000–48,600 (minutes filled the
 64K context), medium 7,600–10,400, low 3,200–4,800; qwen 10,500–16,200.
@@ -1300,6 +1302,17 @@ they are worded differently; one entry per task", the edited list is read
 back by a script, open tasks apart, a mail per person, an overview. So
 the request, the builder's skills and the check carry a model that can
 do it; what the local models miss is theirs.
+
+The first runs of both local models with every fix in place (the fixed
+web, the trial's cut loops and rendered reviews, `vaf_flow_writer`) built
+all three right: both *minutes* merge the parts' tasks with an agent
+(inkling-2-mini's task says "the same person and the same task, also in
+other words"), read the edited list back by a script, keep the open
+tasks apart and draft a mail per person. inkling-2-mini's first draft
+left out `script:` in five script steps, which the check found and one
+round fixed. In both *sources* the trial's add loop got nothing: its
+sample ratings say `useful: false`, so the prefilled list was empty, the
+flow's part was right.
 
 So: **`think=medium` is the level for building** (more thinking did not
 make the flows better, only five times as slow; less broke one): *sources*
