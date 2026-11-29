@@ -131,6 +131,13 @@ tokens an answer), so it took 35–56 s warm, against 24–39 s for gemma and
 80–88 s for qwen. The first prompts are about 1,000 tokens longer than on
 2026-11-02 (more tools in `vaf_default`).
 
+`inkling-2-mini` as Trico (2026-11-29, after its update, `think: low`,
+Unsloth's sampling, tried in the Workbench): it uses the tools very well
+and keeps a very matter-of-fact tone, but writes only 18–28 tok/s there
+(38 in the bench's short answers) and reads new tokens at about
+310–360 a second: too slow for a conversation partner, and drier than
+Trico is meant to be. gemma4:26b stays the model for Trico.
+
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
 read again, so it is a comparison, not a pace.

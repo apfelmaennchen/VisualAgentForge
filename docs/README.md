@@ -43,7 +43,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 ### 2026-11-29
 - Model benchmarks: inkling-2-mini after its update writes 38 tokens a
   second as an agent (25–28 before), but its long builder drafts only
-  28–29; the builds took as long as before.
+  28–29; the builds took as long as before. As Trico: tools used very
+  well, a matter-of-fact tone, 18–28 tokens a second: too slow, gemma4:26b
+  stays.
 
 ### 2026-11-27
 - The flow check reports doubled backslashes in a flow's scripts as errors:
