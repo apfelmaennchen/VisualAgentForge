@@ -40,6 +40,11 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-11-29
+- Model benchmarks: inkling-2-mini after its update writes 38 tokens a
+  second as an agent (25–28 before), but its long builder drafts only
+  28–29; the builds took as long as before.
+
 ### 2026-11-27
 - The flow check reports doubled backslashes in a flow's scripts as errors:
   `"\\n".join(…)` is a backslash and an n, not a line break, and

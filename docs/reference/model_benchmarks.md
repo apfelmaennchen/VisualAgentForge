@@ -1194,6 +1194,23 @@ memory than both: no reason to change the agents' model on this computer.
 As a flow builder it is the first local alternative to qwen3.8:27b (below);
 measure again after an Ollama update that lowers its memory.
 
+**After the model's update (2026-11-29, Ollama 0.40.19)**, `think=medium`
+with Unsloth's sampling, as `vaf_default`: 105.5 s · 39.1 s, both cities,
+Munich, with the `calculator` detour of a thinking level. It wrote 38 tokens
+a second (25–28 before) and read at the same pace (410 a second cold).
+`ollama ps` said 8.3 GB, less than its weights: not what the card holds.
+The model and Ollama changed together, so the run does not say which of
+them made it faster.
+
+In the builder's drafts the gain mostly did not show: 27.6–29.3 tokens a
+second over 10,500–12,500 tokens (26.5–27.1 before), the short correction
+36. *sources* right after one round (the first answer had no flow block),
+*reminders* right, *minutes* the shape right with duplicates merged by
+text; 7.2–9.6 minutes a build, 25 for all three (21–29 before). qwen3.8:27b
+reviewed with `think: low`, about two minutes each: one concern per flow,
+each a loop without `on_error: collect`, right every time. No doubled
+backslash this run.
+
 #### As a flow builder (2026-11-26)
 
 `vaf bench-build` with the three requests, inkling-2-mini with Unsloth's
