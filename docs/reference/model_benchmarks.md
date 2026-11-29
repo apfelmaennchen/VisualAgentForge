@@ -1199,12 +1199,17 @@ with Unsloth's sampling, as `vaf_default`: 105.5 s · 39.1 s, both cities,
 Munich, with the `calculator` detour of a thinking level. It wrote 38 tokens
 a second (25–28 before) and read at the same pace (410 a second cold).
 `ollama ps` said 8.3 GB, less than its weights: not what the card holds.
-The model and Ollama changed together, so the run does not say which of
-them made it faster.
+The update is Ollama's inkling2 change for short histories and draft
+proposals (PR 19881): its attention kernels for short histories are
+Metal's only, its 1.2–1.26× were measured there; what reaches Vulkan is
+the cheaper draft proposals of its speculative decoding (outputs
+unchanged).
 
 In the builder's drafts the gain mostly did not show: 27.6–29.3 tokens a
 second over 10,500–12,500 tokens (26.5–27.1 before), the short correction
-36. *sources* right after one round (the first answer had no flow block),
+36. That fits speculative decoding: short, predictable output (tool calls,
+a short answer) takes many of the drafter's tokens at once, long thinking
+and code few. *sources* right after one round (the first answer had no flow block),
 *reminders* right, *minutes* the shape right with duplicates merged by
 text; 7.2–9.6 minutes a build, 25 for all three (21–29 before). qwen3.8:27b
 reviewed with `think: low`, about two minutes each: one concern per flow,
