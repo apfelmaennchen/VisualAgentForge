@@ -1157,8 +1157,10 @@ or git URL>` (the pack format, `examples.yaml` and its folders, nearly
 allows it already). Examples then do not tie the code, its tests and its
 documentation to them.
 
-Launch polish: a version number that is shown and released, CI running the
-tests, screenshots in the README, ✅ `docs/developer/writing-tools.md` (B, 2026-11-24).
+Launch polish: a version number that is shown (✅ `v0.1.0` in the footer
+and the API) and released (a git tag and a GitHub release: open), ✅ CI
+running the tests and ruff/mypy, ✅ screenshots in the README, ✅
+`docs/developer/writing-tools.md` (B, 2026-11-24).
 When the repository goes public: switch on *Settings › Code security ›
 Private vulnerability reporting* (GitHub offers it for public repositories
 only); `SECURITY.md` points to it.

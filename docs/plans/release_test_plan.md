@@ -3,7 +3,7 @@
 The whole product, along the ways a user takes: install, first steps, the
 template flows, safety, what happens when things go wrong, and VAF running
 for days. Written for testers who do not know VAF; no knowledge of its
-code is needed. The automated tests (about 1000, on Linux, macOS and
+code is needed. The automated tests (about 1,600, on Linux, macOS and
 Windows) check the code without a model; this plan checks what only a
 person with real models, real files and real time can see.
 
