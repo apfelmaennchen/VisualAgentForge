@@ -1482,6 +1482,8 @@ thinking `high`), on the computer above:
 |---|---|---|---|---|---|
 | prompt 1 (cold) | 47.4 s | 1,340 tokens at 53.8 tok/s | 828 tok/s, new tokens 911 | ✔ (+calculator) | – |
 | prompt 2 (warm) | 25.5 s | 972 tokens at 53.3 tok/s | new tokens 828 | ✔ (+calculator) | ✔ Munich |
+| `think=low`, prompt 1 | 30.9 s | 726 tokens at 53.0 tok/s | 945 tok/s, new tokens 918 | ✔ (+calculator) | – |
+| `think=low`, prompt 2 | **18.9 s** | 725 tokens at 52.1 tok/s | new tokens 822 | ✔ (+calculator, get_current_datetime) | ✔ Munich |
 
 - **Fast for its size:** writing 53–54 tokens a second, about as fast as
   gemma4:26b (54–62) and twice qwen3.8:27b (20–27); reading new tokens
@@ -1493,7 +1495,12 @@ thinking `high`), on the computer above:
   its new tokens.
 - **Memory:** `ollama ps` said 22.3 GB, less than 56.4B at 4 bit
   (about 33 GB): Ollama's figure again, not what the card holds.
-- Single run. As a builder and in the flows not measured yet.
+- **With `think=low`** it wrote half as many tokens at the same pace:
+  30.9 s cold, 18.9 s warm, right again. Warm that is faster than
+  gemma4:26b (23–24 s), cold a little slower (24 s): a model more than
+  twice gemma4:26b's size as fast as it, a candidate for the agents and
+  Trico once measured in flows and long chats.
+- Single runs. As a builder and in the flows not measured yet.
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
