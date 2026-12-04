@@ -59,7 +59,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 - Model benchmarks: qwen4 as a flow builder (`think=medium`, a draft of
   2): all three requests built in 13 minutes (qwen3.8:27b 38–56), writing
   62–67 tokens a second in long drafts; *sources* and *reminders* right,
-  *minutes* in one part for usual lengths.
+  *minutes* in one part for usual lengths. With `think=high` 19 minutes,
+  better designs (parts as asked, duplicates merged by word overlap), more
+  rounds for slips of form.
 - The agents VAF ships carry measured options for inkling-2-mini and qwen4
   as comments in their files (`vaf_flow_writer`, `vaf_builder`, Trico,
   `vaf_default`, `vaf_max`): uncomment the lines of the model in use.

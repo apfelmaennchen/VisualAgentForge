@@ -1547,7 +1547,22 @@ thinking `high`), on the computer above:
   `on_error: continue` where a list is joined by position, and a part size
   that sidesteps what *minutes* asks for.
 
-One run. More runs, and `think=high`, follow.
+The same with `--option think=high` (18:09, before the `on_error` rule):
+
+| Request | Build | Errors per check | The flow | Review |
+|---|---|---|---|---|
+| sources | 4.4 min | `0` (1 hint: the trial's cut rating loop) | right; each page paired with its URL inside the reading loop, duplicate URLs also without `#`/`?`, the review script checks one rating per source | 1 concern, half right: no `on_error` on the rating loop (a failed rating stops the run); "with collect the join would crash" is wrong |
+| reminders | 4.1 min | `1 → 1 → 0` (no flow block, then `output` a nested step) | right; the drafts loop has `on_error: continue` | 1 concern: that `continue` |
+| minutes | 10.3 min | `1 → 3 → 0` (YAML, then fences that did not close, `output` nested) | right: parts of 2,500 words at paragraphs or sentences, duplicates merged per person when most of a task's words match (not only the same words), two lists in the review (assigned, open) and *release* / *cancel* | 1 concern: thinking for the extraction |
+
+- **Better designs, more slips of form:** with `high` qwen4 joined by
+  URL instead of position, took the parts as asked and merged duplicates
+  by word overlap, a step towards "the same task in other words"; but
+  wrapped or fenced its answers wrongly more often, and three of six
+  rounds went to that. 18.8 minutes for the three builds (13 with
+  `medium`), still half of qwen3.8:27b's time.
+- **Writing pace held:** 62–71 tokens a second, also over the 21,500
+  tokens of *minutes*' draft.
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
