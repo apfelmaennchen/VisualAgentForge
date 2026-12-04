@@ -46,7 +46,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   fast as gemma4:26b; 47 s and 26 s for the two prompts with its default
   thinking (`high`), 31 s and 19 s with `think=low`; with
   `draft_num_predict=2` instead of its own 4 it writes 67 tokens a second;
-  both together 28 s and 16 s (gemma4:26b 24 s and 23 s).
+  both together 28 s and 16 s (gemma4:26b 24 s and 23 s). While building it
+  took 25.5 GB of graphics memory (part of its 56.4B is an n-gram table
+  in RAM).
 - The agents VAF ships carry measured options for inkling-2-mini and qwen4
   as comments in their files (`vaf_flow_writer`, `vaf_builder`, Trico,
   `vaf_default`, `vaf_max`): uncomment the lines of the model in use.
