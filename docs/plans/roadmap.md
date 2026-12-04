@@ -246,6 +246,16 @@ vaf knowledge reindex [--project P] [--folder F]
      sent his answer. Then as tool calls in the history, so a tool step
      that read outside content counts as outside content
      (`external_results`), and a long result shortened like an agent's.
+   - **A history strategy per agent** (after the release; idea 2026-12-04):
+     since 2026-12-04 the history moves in steps for Ollama's cache (5 to 9
+     turns). An agent setting (e.g. `history: steps | sliding | summary`)
+     could choose: `steps` (now), `sliding` (always the last N, cheaper in
+     context, every prompt read anew), `summary` (at each step a model call
+     writes a summary of the turns that drop out, kept as the history's
+     first part until the next step). It matters for chat agents (Trico,
+     the general agents); agent steps of flows mostly run as single calls
+     without history. Measure first: Prefill pace and answer quality in
+     long chats with the current steps.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.
    - Idea: a **UI agent** in the chat that does what the UI does (create an
