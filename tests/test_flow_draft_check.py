@@ -1253,10 +1253,23 @@ def test_an_answer_cut_off_inside_its_flow_block_says_so(project):
     cut = ("So umgebaut:\n\n`````markdown\n---\nname: f\ninputs:\n  - name: max_words\n"
            "    description: \"Wann das Transkript in einen neuen Abschnitt zer")
     data = run_tool(check_flow_draft, project, json_output=True, flow_text=cut).data
-    assert data["errors"] == 1 and "it was cut off" in data["report"] and "num_ctx" in data["report"]
+    assert data["errors"] == 1 and "was cut off instead" in data["report"] and "num_ctx" in data["report"]
     # A closed block without a flow is still 'no flow file'
     closed = run_tool(check_flow_draft, project, json_output=True, flow_text=cut + "\n`````\n").data
     assert "The answer has no flow file" in closed["report"]
+
+
+def test_a_block_closed_with_another_fence_names_the_fence(project):
+    """qwen4 opened a block with six backticks and closed it with four at a
+    third of its context (2026-12-04): 'most likely the context was full'
+    sent it the wrong way. The message names the fence it opened with and
+    puts the mismatch first."""
+    answer = ("Hier:\n\n``````text\nDer Flow:\n````markdown\n---\nname: f\nsteps:\n  - id: s\n"
+              "    type: script\n    script: double\n---\n```python\ndef double():\n    return 2\n```\n"
+              "````\n")
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
+    assert "The answer ends inside a code block opened with ``````: no line closes it with that same " \
+           "fence. Close each block with the fence it opened with" in data["report"]
 
 
 def test_a_new_agent_the_draft_does_not_bring_is_named(project):

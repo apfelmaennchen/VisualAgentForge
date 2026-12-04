@@ -1594,7 +1594,9 @@ transcript), duplicates merged per person by word overlap (70 %). The
 rounds were all form: a task declaring inputs its prompt does not use
 (one cause, five errors), an answer whose last block was not closed by its
 own fence (the check called it "cut off, most likely because the context
-was full" at 33 % of it: misleading), and the Python block left out again.
+was full" at 33 % of it: misleading; since then the message names the
+fence the block opened with and puts the mismatch first), and the Python
+block left out again.
 
 So far with `high`, two runs: all six builds right in the end, 4–10
 minutes each; at least one round of form in five of six (the Python

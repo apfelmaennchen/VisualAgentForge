@@ -41,6 +41,11 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-04
+- *Build a flow*'s check: an answer that ends inside a code block names the
+  fence the block opened with and says to close each block with its own
+  fence, before "or it was cut off at the context limit". It said "most
+  likely the context was full" when qwen4 had mixed fences of four, five
+  and six backticks at a third of its context.
 - The session history counts the tool calls' arguments and leaves long
   texts in them out of older turns (a file written with `write_text_file`
   is all in its call: three versions of a guide were 23,000 tokens the
