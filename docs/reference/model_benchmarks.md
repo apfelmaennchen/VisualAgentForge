@@ -1471,8 +1471,12 @@ places of those runs are found, `replace("\\n", " ")` is not).
 ### qwen4, new in Ollama (2026-12-04)
 
 `qwen4` (Ollama 0.40.21: architecture `qwen4exp`, 56.4B, Q4_K_M; tools,
-vision, thinking; context up to 1M), as `vaf_default` with its own
-defaults (`vaf bench qwen4`), on the computer above:
+vision, thinking with the levels `false`, `low`, `medium`, `high`, `xhigh`,
+`max`, default `high`; context up to 1M; Apache 2.0). Its model file
+brings its sampling (`temperature 1`, `top_k 20`, `top_p 0.95`) and
+`draft_num_predict 4`: speculative decoding with a draft of 4 tokens, part
+of its pace. As `vaf_default` with those defaults (`vaf bench qwen4`, so
+thinking `high`), on the computer above:
 
 | vaf_default | Total | Generation | Reading (cold) | Cities | Warmest |
 |---|---|---|---|---|---|
