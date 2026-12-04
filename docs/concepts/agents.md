@@ -137,7 +137,18 @@ start moves 5 turns at once (with the default: 5 turns sent, then 6, 7, 8,
 beyond a quarter of the context, their long results only then; between
 the steps each prompt is the previous one plus the new turn. When even
 that does not fit, every turn but the newest becomes an outline at once,
-not one more each prompt. Whether it worked, the *Prefill* pace under an
+not one more each prompt; and when even that is too much, the newest
+becomes an outline too and the oldest turns go, until the history fits.
+The tool calls' arguments count as well, and long texts in them (the
+`text` of `write_text_file`, the `new` of an edit) are left out of older
+turns with the turn to read them in full: a file written three times is
+otherwise all in the history (in one session 80,000 characters, about
+23,000 tokens unseen by the budget, so every prompt after it overflowed).
+
+When a model call runs into the end of its context (Ollama's
+`done_reason: length`), the chat says so: "(No answer: the context was
+full (num_ctx …)…)" instead of a blank answer, or a notice under an
+answer that may be cut off. Whether it worked, the *Prefill* pace under an
 answer shows (high with the cache). Ollama's own settings matter too: see
 [Ollama's settings](../reference/configuration.md#ollamas-settings-for-vaf).
 

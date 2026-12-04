@@ -307,11 +307,27 @@ def fit_history(messages: list[dict[str, Any]], num_ctx: int | None, share: floa
             # Still too large: every turn but the newest at once, not one
             # more each prompt (each would make Ollama read on from there)
             result = [m if m.get("turn_id") in newest else _outlined(m) for m in result]
-        return result
+        return _last_resort(result, budget)
     for turn_id in turn_ids[:-1]:
         if _size(result) <= budget:
             break
         result = [_outlined(m) if m.get("turn_id") == turn_id else m for m in result]
+    return _last_resort(result, budget)
+
+
+def _last_resort(messages: list[dict[str, Any]], budget: float) -> list[dict[str, Any]]:
+    """When the outlined older turns still do not fit, the newest is outlined
+    too, then the oldest turns go, until it fits: a history over the
+    context made every later prompt overflow as well, and the model stopped
+    without an answer each time."""
+    if _size(messages) <= budget:
+        return messages
+    result = [_outlined(m) for m in messages]
+    turn_ids = list(dict.fromkeys(m.get("turn_id") for m in result))
+    for turn_id in turn_ids[:-1]:
+        if _size(result) <= budget:
+            break
+        result = [m for m in result if m.get("turn_id") != turn_id]
     return result
 
 
@@ -335,12 +351,30 @@ def history_report(messages: list[dict[str, Any]], total_turns: int) -> dict[str
 
 
 def _size(messages: list[dict[str, Any]]) -> int:
+    """Characters the model gets: answers, thinking, tool results and the
+    tool calls' arguments (a file written with write_text_file is all in
+    its call: three drafts of a guide, 80,000 characters, went unseen and
+    filled a 32k context on every prompt, 2026-12-04)."""
     total = 0
     for message in messages:
         total += len(str(message.get("content") or ""))
         for step in message.get("steps") or []:
             total += len(str(step.get("content") or "")) + len(str(step.get("result") or ""))
+            if step.get("args"):
+                total += len(json.dumps(step["args"], ensure_ascii=False, default=str))
     return total
+
+
+def _short_args(value: Any, where: str) -> Any:
+    """Long texts in a tool call's arguments left out (the file it wrote is
+    in the work folder, the call itself in the session history)."""
+    if isinstance(value, str) and len(value) > OUTLINE_CHARS:
+        return f"[{len(value):,} characters, left out here; {where} shows them]"
+    if isinstance(value, dict):
+        return {key: _short_args(item, where) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_short_args(item, where) for item in value]
+    return value
 
 
 def _without_skills(message: dict[str, Any]) -> dict[str, Any]:
@@ -357,6 +391,8 @@ def _outlined(message: dict[str, Any]) -> dict[str, Any]:
     where = f"session_history_read(turn={message['turn_index']})" if message.get("turn_index") else "session_history_read"
     steps = []
     for step in message["steps"]:
+        if step.get("type") == "tool" and step.get("args"):
+            step = {**step, "args": _short_args(step["args"], where)}
         text = str(step.get("result", ""))
         if step.get("type") == "tool" and step.get("result") != SKILL_LEFT_OUT and len(text) > OUTLINE_CHARS:
             again = f"; for the current state call {step['name']} again" if step.get("name") in STATE_TOOLS else ""

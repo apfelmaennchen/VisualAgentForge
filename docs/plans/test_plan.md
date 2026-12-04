@@ -3169,6 +3169,17 @@ challenge was missing.
 - [ ] A flow with `apply_text_edits` whose suggestions carry a `reason`
       (the *Arbeitszeugnis* pack) → the edits are applied as before.
 
+## 143. A full context: history with arguments, a message (2026-12-04)
+
+- [ ] A chat that writes and rewrites a long Markdown file several times
+      (`write_text_file`, `edit_text_file`) → the history telemetry shows
+      older turns shortened to outlines; the *Prefill* tokens of later
+      prompts stay under half of `num_ctx` plus the new turn, and the
+      answers keep coming.
+- [ ] An agent with a small `num_ctx` (8192) asked to rewrite a long text
+      → the chat says "(No answer: the context was full …)" or shows the
+      notice under a cut answer, not a blank answer.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

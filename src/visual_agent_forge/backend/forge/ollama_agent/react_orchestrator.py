@@ -66,6 +66,19 @@ def empty_answer_text(rounds: int) -> str:
             "had a result.)")
 
 
+def context_full_text(num_ctx: int | None) -> str:
+    size = f"num_ctx {num_ctx:,} tokens" if num_ctx else "the agent's num_ctx"
+    return (f"(No answer: the context was full ({size}) before the agent answered: the conversation, "
+            "the tool results and its thinking used it up. Start a new session, or give the agent a "
+            "larger num_ctx.)")
+
+
+def context_full_notice(num_ctx: int | None) -> str:
+    size = f" ({num_ctx:,} tokens)" if num_ctx else ""
+    return (f"The answer stopped at the end of the context{size}: it may be cut off. A new session, or a "
+            "larger num_ctx for the agent, gives it room.")
+
+
 class ReActOrchestrator:
     """
     Reason & Act (ReAct) Orchestrator for managing iterative model reasoning, tool execution
@@ -392,6 +405,18 @@ class ReActOrchestrator:
 
             current_text = "".join(current_text_chunks)
             current_thinking = "".join(current_thinking_chunks)
+
+            # Ollama stops a call at num_ctx (done_reason "length"): without
+            # this the chat showed the telemetry and no answer, and nobody said why
+            num_ctx = self.options.get("num_ctx") if isinstance(self.options.get("num_ctx"), int) else None
+            context_full = final_reasoning_telemetry.done_reason == "length" or bool(
+                num_ctx and final_reasoning_telemetry.prompt_tokens + final_reasoning_telemetry.eval_tokens >= num_ctx)
+            if context_full and not detected_tool_calls and not self.response_format:
+                if not current_text.strip():
+                    current_text = context_full_text(num_ctx)
+                    yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, content_delta=current_text)
+                else:
+                    yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, notice=context_full_notice(num_ctx))
 
             if is_final_budget_turn and not current_text.strip() and not self.response_format:
                 # Some models answer the budget announcement with nothing (or

@@ -178,9 +178,35 @@ def test_beyond_the_share_older_results_become_outlines_oldest_first():
     assert oldest.startswith("Report title\n## Part 1\n## Part 2") and "z" * 100 not in oldest
     assert oldest.endswith(f"[shortened from {len(page):,} characters: an outline only, the rest is not "
                            "shown here; session_history_read(turn=6) shows it all]")
-    # The newest earlier turn stays whole even when nothing fits
+    # When even the outlined older turns do not fit, the newest is outlined
+    # too and the oldest turns go: a history over the context made every
+    # later prompt overflow (2026-12-04)
     tight = session_history.fit_history(history, 2048, 0.5)
-    assert tight[5]["steps"][0]["result"] == page and tight[3]["steps"][0]["result"] != page
+    assert session_history._size(tight) <= 2048 * 0.5 * session_history.CHARS_PER_TOKEN
+    assert tight[-1]["steps"][0]["result"].startswith("Report title\n## Part 1")
+    assert "[shortened from" in tight[-1]["steps"][0]["result"]
+
+
+def test_long_tool_arguments_count_and_are_left_out_in_older_turns():
+    """A file written with write_text_file is all in its call's arguments:
+    three drafts of a guide (80,000 characters) went uncounted and filled a
+    32k context on every prompt, and the model stopped without an answer."""
+    def write_turn(turn_id, text):
+        return [
+            {"role": "user", "turn_id": turn_id, "turn_index": int(turn_id), "content": "write it"},
+            {"role": "assistant", "turn_id": turn_id, "turn_index": int(turn_id), "steps": [
+                {"type": "tool", "name": "write_text_file", "args": {"name": "guide.md", "text": text},
+                 "result": "Saved workbench/s/guide.md"},
+                {"type": "content", "content": "done"}]},
+        ]
+
+    history = write_turn("3", "a" * 21500) + write_turn("5", "b" * 27900) + write_turn("6", "c" * 300)
+    sent = session_history.fit_history(history, 32768, 0.5, settled=5)
+    assert session_history._size(sent) <= 32768 * 0.5 * session_history.CHARS_PER_TOKEN
+    first = sent[1]["steps"][0]["args"]
+    assert first["name"] == "guide.md"
+    assert first["text"] == "[21,500 characters, left out here; session_history_read(turn=3) shows them]"
+    assert sent[-1]["steps"][0]["args"]["text"] == "c" * 300  # short arguments stay
 
 
 def test_a_listing_keeps_its_head_line_and_says_how_to_get_the_state_now():

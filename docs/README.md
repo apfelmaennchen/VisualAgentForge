@@ -41,6 +41,13 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-04
+- The session history counts the tool calls' arguments and leaves long
+  texts in them out of older turns (a file written with `write_text_file`
+  is all in its call: three versions of a guide were 23,000 tokens the
+  budget did not see, and every later prompt overflowed a 64k context).
+  When even outlines do not fit, the newest turn is outlined and the oldest
+  turns go. A call that runs into the end of its context says so in the
+  chat instead of a blank answer.
 - `edit_text_file` and `apply_text_edits`: an edit without `new` (or an
   insertion without `text`) is an error that names the key it had, and
   nothing of the call is applied; `"new": ""` deletes. Before, a missing

@@ -114,3 +114,39 @@ def test_the_notice_step_passes_the_stream_contract():
     _, steps, _ = run(1, [[call("A")], [call("B")], "ok"])
     event = StreamUpdateEvent(steps=steps)
     assert any(step.type == "notice" and step.status == "limit" for step in event.steps)
+
+
+class FullContextClient:
+    """A call that ends at num_ctx: Ollama's done_reason 'length'."""
+
+    def __init__(self, text):
+        self.text = text
+
+    def chat(self, **kwargs):
+        return iter([{"message": {"content": self.text, "thinking": "a long plan"}, "done": True,
+                      "done_reason": "length", "prompt_eval_count": 30000, "eval_count": 2768}])
+
+
+def run_full(text):
+    orchestrator = ReActOrchestrator(model="m", max_tool_turns=3, options={"num_ctx": 32768},
+                                     tool_executor=ToolExecutor([lookup], context={}))
+    orchestrator.client = FullContextClient(text)
+    sequencer = StreamSequencer()
+    stream = orchestrator.run_turn_stream(0, [{"role": "user", "content": "Rewrite the guide"}])
+    try:
+        while True:
+            sequencer.consume(next(stream))
+    except StopIteration:
+        pass
+    return sequencer.finalize()
+
+
+def test_a_full_context_is_said_instead_of_a_blank_answer():
+    """The chat showed the telemetry and no answer when the context ran
+    full (qwen4 rewriting a 21,500-character guide in a long session)."""
+    steps = run_full("")
+    assert steps[-1]["type"] == "content"
+    assert steps[-1]["content"].startswith("(No answer: the context was full (num_ctx 32,768 tokens)")
+    cut = run_full("The guide begins with")
+    notice = next(s for s in cut if s["type"] == "notice")
+    assert "may be cut off" in notice["content"] and cut[-1]["content"] == "The guide begins with"
