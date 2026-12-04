@@ -17,6 +17,8 @@ options:
   # qwen4 (2026-12-04): right, 16 s warm, faster than gemma4:26b (23 s)
   # think: low
   # draft_num_predict: 2
+  # (its model file brings Qwen's sampling for thinking; with think: false
+  # Qwen recommends temperature: 0.7, top_p: 0.8, presence_penalty: 1.5)
   # inkling-2-mini (2026-11-26): fastest without thinking (35 s warm), its
   # model file brings no sampling
   # think: false

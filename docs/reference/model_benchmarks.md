@@ -1475,7 +1475,14 @@ vision, thinking with the levels `false`, `low`, `medium`, `high`, `xhigh`,
 `max`, default `high`; context up to 1M; Apache 2.0). Its model file
 brings its sampling (`temperature 1`, `top_k 20`, `top_p 0.95`) and
 `draft_num_predict 4`: speculative decoding with a draft of 4 tokens, part
-of its pace. As `vaf_default` with those defaults (`vaf bench qwen4`, so
+of its pace. Those are Qwen's settings for thinking (Unsloth's page for
+Qwen4-35B-A3B: `temperature 1.0`, `top_p 0.95`, `top_k 20`, no presence
+penalty); without thinking Qwen recommends `temperature 0.7`, `top_p 0.8`,
+`presence_penalty 1.5`, which an agent with `think: false` sets itself. A
+35B model with 3B active parameters plus the n-gram table would fit both
+its size and its pace; Ollama's page does not say which variant it is.
+Qwen keeps the thinking of earlier turns ("preserve thinking"), as VAF's
+`auto` does for this family. As `vaf_default` with those defaults (`vaf bench qwen4`, so
 thinking `high`), on the computer above:
 
 | vaf_default | Total | Generation | Reading (cold) | Cities | Warmest |
