@@ -1484,6 +1484,8 @@ thinking `high`), on the computer above:
 | prompt 2 (warm) | 25.5 s | 972 tokens at 53.3 tok/s | new tokens 828 | ✔ (+calculator) | ✔ Munich |
 | `think=low`, prompt 1 | 30.9 s | 726 tokens at 53.0 tok/s | 945 tok/s, new tokens 918 | ✔ (+calculator) | – |
 | `think=low`, prompt 2 | **18.9 s** | 725 tokens at 52.1 tok/s | new tokens 822 | ✔ (+calculator, get_current_datetime) | ✔ Munich |
+| `draft_num_predict=2` (thinking `high`), prompt 1 | 36.1 s | 1,273 tokens at **67.1 tok/s** | 945 tok/s, new tokens 918 | ✔ (+calculator) | – |
+| `draft_num_predict=2`, prompt 2 | 18.6 s | 923 tokens at **67.5 tok/s** | new tokens 819 | ✔ (+calculator) | ✔ Munich |
 
 - **Fast for its size:** writing 53–54 tokens a second, about as fast as
   gemma4:26b (54–62) and twice qwen3.8:27b (20–27); reading new tokens
@@ -1500,6 +1502,11 @@ thinking `high`), on the computer above:
   gemma4:26b (23–24 s), cold a little slower (24 s): a model more than
   twice gemma4:26b's size as fast as it, a candidate for the agents and
   Trico once measured in flows and long chats.
+- **`draft_num_predict=2` writes a quarter faster** than its own 4: 67
+  tokens a second instead of 53, the same answers at the same length
+  (36.1 s and 18.6 s with `high`). As with nemotron-3.5-lightning, a
+  shorter draft is accepted more often; for qwen4 an agent of its own
+  with `draft_num_predict: 2`.
 - Single runs. As a builder and in the flows not measured yet.
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
