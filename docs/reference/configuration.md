@@ -100,10 +100,12 @@ Environment="OLLAMA_NUM_PARALLEL=2"
 ```
 
 and `sudo systemctl restart ollama`. On Windows and macOS as environment
-variables of the user, then quit and start Ollama again. Whether a call
-reused the cache, the telemetry of a turn shows: a later call reads only
-its new tokens ("+4,451 new"), a call that read everything again says
-"all read".
+variables of the user, then quit and start Ollama again. Whether Ollama
+reused its cache, the *Prefill* line under an answer shows: it counts
+every token of every call, the cached ones too, so with the cache its
+pace is far above what the model reads per second (gemma4:26b about
+1,000, qwen3.8:27b about 200–230); near that pace it read everything
+again. `vaf bench` lists each call with the tokens it read new.
 
 ### Model aliases
 

@@ -195,8 +195,8 @@ makes sense, and the steps can be opened and read.
       under half).
 - [ ] A session with 30+ turns → older turns are still found when you
       refer to them ("what did I say about X at the start?"); the answers
-      do not get slower turn by turn (the telemetry's first model call
-      reads only the new tokens, "+N new", on most prompts).
+      do not get slower turn by turn (the *Prefill* pace under most
+      answers stays far above the model's reading pace: Ollama's cache).
 - [ ] A draft as a file and as PDF: "write a short plan for X as a
       Markdown file", then "make a PDF of it" → he writes the file (it
       shows beside the chat), then `markdown_to_pdf` makes the PDF himself

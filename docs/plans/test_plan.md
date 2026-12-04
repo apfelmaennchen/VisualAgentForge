@@ -3138,15 +3138,15 @@ challenge was missing.
 
 - [ ] A chat with Trico (or `vaf_default`) of 12 prompts, each reading a
       file or the web → the telemetry under prompts 6 to 9 says 6 to 9
-      earlier turns sent, under prompt 10 five again; the first model call
-      of prompts 7, 8, 9 reads only the new tokens ("+N new"), that of
-      prompts 6 and 10 more.
+      earlier turns sent, under prompt 10 five again; the *Prefill* pace
+      of prompts 7, 8, 9 is far above the model's reading pace (cache),
+      that of prompt 10 close to it (all read again).
 - [ ] The same with `num_ctx: 8192` → outlines appear in a block, not one
       more turn each prompt; the answers still refer to earlier turns right.
 - [ ] `OLLAMA_KEEP_ALIVE=30m` on the Ollama service, a pause of 10 minutes
-      in a chat → the next prompt starts without loading the model and reads
-      only its new tokens; with Ollama's default 5 minutes it loads and
-      reads everything.
+      in a chat → the next prompt starts without loading the model (no
+      *Load* time) and its *Prefill* pace stays high; with Ollama's default
+      5 minutes it loads and reads everything.
 
 ## Worth writing down while testing
 

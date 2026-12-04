@@ -137,7 +137,8 @@ start moves 5 turns at once (with the default: 5 turns sent, then 6, 7, 8,
 beyond a quarter of the context, their long results only then; between
 the steps each prompt is the previous one plus the new turn. When even
 that does not fit, every turn but the newest becomes an outline at once,
-not one more each prompt. Ollama's own settings matter too: see
+not one more each prompt. Whether it worked, the *Prefill* pace under an
+answer shows (high with the cache). Ollama's own settings matter too: see
 [Ollama's settings](../reference/configuration.md#ollamas-settings-for-vaf).
 
 An outline keeps a result's first line, its headings and
