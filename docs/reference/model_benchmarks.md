@@ -1585,6 +1585,22 @@ at its own 1.0. The trial of *sources* stopped at the reading join (6
 hits, 5 pages read: its loop cut short, reported as a hint), so the
 rating loop and the review went untried.
 
+A second run with `think=high` and a draft of 2 (20:02, the `on_error`
+rule in place): 6.4, 5.0 and 9.4 minutes with the reviews, `5 → 0`,
+`1 → 0`, `4 → 0`, and **no concern** from the review in any of the
+three. All three right; every loop `on_error: collect`; *minutes* in
+parts of 4,000 words by default again (one call for the bench's
+transcript), duplicates merged per person by word overlap (70 %). The
+rounds were all form: a task declaring inputs its prompt does not use
+(one cause, five errors), an answer whose last block was not closed by its
+own fence (the check called it "cut off, most likely because the context
+was full" at 33 % of it: misleading), and the Python block left out again.
+
+So far with `high`, two runs: all six builds right in the end, 4–10
+minutes each; at least one round of form in five of six (the Python
+block missing three times in four qwen4 runs), each fixed in about a
+minute.
+
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
 `include_thinking_history: auto` leaves the thinking of earlier turns out
