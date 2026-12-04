@@ -656,6 +656,21 @@ By default one failed iteration fails the loop (and the run). With
 step can report or retry them. Either way the loop's step state lists them
 under `failed_iterations`, and the log has a warning per failure.
 
+Which one fits:
+
+| The loop … | `on_error` |
+|---|---|
+| goes over data from outside (web pages, mails, files) or calls a model per item | `collect`; the scripts after it skip or name the entries with `error` |
+| gives results a later step pairs with another list by position | `collect`, never `continue`: a left-out item puts every result after it on the wrong entry, and the output looks right |
+| gives results that each stand alone, and a missing one is fine | `continue` |
+| must not be incomplete, because a missing item makes the result wrong | none (the run stops); the flow's description says why |
+
+The consistency check reports a `continue` loop whose results a script
+step gets together with the list the loop goes over (the same
+`steps.x.field` or `inputs.x`) as an error: it cannot see whether the
+script pairs them by position, and `collect` loses nothing either way.
+The builder's skill has the same rule, and the design review asks for it.
+
 ### Templates
 
 Values in `inputs`, `over`, `condition`, `message` and `show` are Jinja

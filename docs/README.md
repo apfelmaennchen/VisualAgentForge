@@ -41,6 +41,13 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-04
+- A rule for `on_error` in loops (flows page, the builder's skill and the
+  design review's question): `collect` for data from outside and whenever a
+  later step pairs the results by position, `continue` only for results
+  that stand alone, none when a missing item makes the result wrong. The
+  check reports a `continue` loop whose results a script gets together
+  with the list the loop goes over (qwen4 built one: ratings joined with
+  pages by index).
 - Model benchmarks: qwen4 (56.4B, new in Ollama 0.40.21) as `vaf_default`:
   right, writing 54 tokens a second and reading new ones at 830–910, as
   fast as gemma4:26b; 47 s and 26 s for the two prompts with its default

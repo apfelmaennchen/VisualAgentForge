@@ -3148,6 +3148,17 @@ challenge was missing.
       *Load* time) and its *Prefill* pace stays high; with Ollama's default
       5 minutes it loads and reads everything.
 
+## 141. A rule for `on_error` in loops (2026-12-04)
+
+- [ ] A flow whose loop over `steps.x.items` has `on_error: continue` and
+      whose next script gets `steps.<loop>` and `steps.x.items` → the
+      check reports an error at the loop's `on_error` naming the script;
+      with `collect`, or a script that gets only the loop's results, none.
+- [ ] *Build a flow* for the sources request (with *Design review*) → the
+      rating loop has `on_error: collect` (or the check made a round
+      change it); the review's question on loops does not raise a concern
+      about a loop that stops on purpose when the description says why.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

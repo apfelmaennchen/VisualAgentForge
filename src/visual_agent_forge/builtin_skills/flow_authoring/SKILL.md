@@ -119,6 +119,18 @@ An agent step gets only what it needs for its judgment: never a whole
 table or mailbox in one prompt. As a rule of thumb its prompt plus answer
 stays below half of its context; tool results count too.
 
+### When an item of a loop fails (`on_error`)
+
+| The loop … | `on_error` |
+|---|---|
+| goes over data from outside (web pages, mails, files) or calls a model per item | `collect`: a failed item keeps its place as `{error, failed_step, item}`; the scripts after it skip or name entries with `error` |
+| gives results a later step pairs with another list by position (`zip`, an index) | `collect`, never `continue`: `continue` leaves the failed item out, and every result after it lands on the wrong entry |
+| gives results that each stand alone, and a missing one is fine (each kept source into Knowledge) | `continue` |
+| must not be incomplete, because a missing item makes the result wrong | leave it out (the run stops) and say why in the flow's description |
+
+The check reports a `continue` loop whose results a script gets together
+with the list the loop goes over.
+
 ## Frontmatter
 
 ```yaml

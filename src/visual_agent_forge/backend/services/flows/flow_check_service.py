@@ -56,7 +56,7 @@ from jinja2.sandbox import SandboxedEnvironment
 
 from visual_agent_forge.backend.core import agent_loader, task_loader
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
-from visual_agent_forge.backend.services.flows import result_shapes, script_escapes, script_runner, trigger_check
+from visual_agent_forge.backend.services.flows import loop_errors, result_shapes, script_escapes, script_runner, trigger_check
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
 from visual_agent_forge.config import settings
@@ -162,6 +162,7 @@ class FlowChecker:
         self._check_review_answers()
         self._check_output()
         self.problems += trigger_check.problems(self.flow, self.project)
+        self.problems += loop_errors.problems(self.flow)
         for where in self.flow._duplicate_keys:
             self._add("warning", f"'{where}' is written twice: YAML keeps only the lower one, the upper is "
                       "ignored. Remove one of them.", field_name=where)

@@ -177,8 +177,11 @@ DESIGN_CHECKLIST = [
     "Each agent step gets one piece (an item, a group, a short summary), not all the data: "
     "prepare in a script, one agent call per item in a loop, join in a script; its card shows "
     "how full the context got.",
-    "A loop over data from outside (web pages, mails, files) survives one broken item: "
-    "on_error: collect, and the steps after it can handle the error entries.",
+    "Each loop's on_error fits: collect for data from outside (web pages, mails, files) or a model "
+    "call per item, and always when a later step pairs its results with another list by position; "
+    "continue only when each result stands alone and a missing one is fine; none (the run stops) "
+    "only when a missing item would make the result wrong, and then the description says so. "
+    "The steps after a collect loop handle its error entries.",
     "The values fit: folders, ids, which folder or file a tool reads from or writes to; a review "
     "before a change shows what will happen.",
     "The flow's description says what it really does.",
