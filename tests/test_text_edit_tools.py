@@ -101,3 +101,34 @@ def test_sentences_do_not_end_at_a_date_or_an_abbreviation():
     assert parts == ["Frau Anna Beispiel war vom 1. April 2019 bis 30. September 2026 bei uns tätig.",
                      "Sie hat z. B. den Einkauf bzw. das Lager geleitet.", "Er arbeitet seit 2019.",
                      "Dr. Meier lobt sie!", "Hamburg, 30. September 2026"]
+
+
+def test_an_edit_with_a_key_it_does_not_know_changes_nothing():
+    """qwen4 wrote 'new_text' for 'new' (2026-12-04): the missing 'new' was
+    read as empty, the passage deleted and "1 change(s)" reported, four
+    times. Now an unknown key, a missing 'new' or a missing 'text' is an
+    error, and no edit of the call is applied."""
+    import pytest
+
+    with pytest.raises(ValueError) as err:
+        apply_text_edits(text=TEXT, edits=[
+            {"old": "einwandfrei", "new": "tadellos"},
+            {"old": "Ihr Verhalten", "new_text": "Ihr Auftreten"},
+        ])
+    message = str(err.value)
+    assert message.startswith("Edit 2 has no text for 'new' (it has 'new_text', which edits do not know): "
+                              "write it as {'old': 'passage of the text', 'new': 'its replacement'}")
+    assert message.endswith("Nothing was changed.")
+    for edits, insertions, expected in [
+        ([{"old": "einwandfrei"}], None, "Edit 1 has no text for 'new'"),
+        ([{"new": "x"}], None, "Edit 1 has no 'old' passage"),
+        (None, [{"after": "", "content": "x"}], "Insertion 1 has no text for 'text' (it has 'content'"),
+        (None, [{"after": ""}], "Insertion 1 has no text for 'text'"),
+    ]:
+        with pytest.raises(ValueError, match=expected.replace("(", r"\(").replace(")", r"\)")):
+            apply_text_edits(text=TEXT, edits=edits, insertions=insertions)
+    # Other keys beside 'new' come along from a model's suggestions
+    assert apply_text_edits(text=TEXT, edits=[{"old": "einwandfrei", "new": "tadellos", "reason": "milder"}],
+                            _json_output=True)["applied"] == 1
+    # Deleting is said so: an empty 'new'
+    assert "war ." in apply_text_edits(text=TEXT, edits=[{"old": "einwandfrei", "new": ""}], _json_output=True)["text"]

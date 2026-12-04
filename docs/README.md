@@ -41,6 +41,11 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-04
+- `edit_text_file` and `apply_text_edits`: an edit without `new` (or an
+  insertion without `text`) is an error that names the key it had, and
+  nothing of the call is applied; `"new": ""` deletes. Before, a missing
+  `new` deleted the passage and counted as a change: qwen4 wrote
+  `new_text` and took four passages out of a document one by one.
 - A rule for `on_error` in loops (flows page, the builder's skill and the
   design review's question): `collect` for data from outside and whenever a
   later step pairs the results by position, `continue` only for results

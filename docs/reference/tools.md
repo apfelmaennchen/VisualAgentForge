@@ -267,7 +267,7 @@ Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, not
 
 ### `edit_text_file`
 
-Changes a text file and saves it: replaces each 'old' passage with its 'new' one and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end). Quote passages as they are in the file (read it with read_file first); whitespace and quotation marks do not need to match. Says what was not found; the rest stays as it was. A file of the knowledge base is saved as a copy in your work folder.
+Changes a text file and saves it: replaces each 'old' passage with its 'new' one and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end). Quote passages as they are in the file (read it with read_file first); whitespace and quotation marks do not need to match. Every edit needs 'old' and 'new' ('new': '' deletes the passage), every insertion 'text'; one without changes nothing. Says what was not found; the rest stays as it was. A file of the knowledge base is saved as a copy in your work folder.
 
 **Data in flows:** {path, applied, not_found: [{kind: edit|insertion, find, new}], characters}
 
@@ -304,7 +304,7 @@ Makes a PDF of a Markdown file from the work or knowledge folder, word for word 
 
 ### `apply_text_edits`
 
-For flows: builds changes a model suggested into a text, by code, word for word (to change a file, use edit_text_file): replaces each 'old' passage with its 'new' one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end; a passage an edit replaced: after its new wording). Whitespace, line breaks, quotation marks and commas between words do not need to match exactly. Returns the changed text and lists what was not found; the rest of the text stays as it was.
+For flows: builds changes a model suggested into a text, by code, word for word (to change a file, use edit_text_file): replaces each 'old' passage with its 'new' one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end; a passage an edit replaced: after its new wording). Whitespace, line breaks, quotation marks and commas between words do not need to match exactly. Every edit needs 'old' and 'new' ('new': '' deletes), every insertion 'text'; one without changes nothing. Returns the changed text and lists what was not found; the rest of the text stays as it was.
 
 **Data in flows:** {text, applied, not_found: [{kind: edit|insertion, find, new}]}
 

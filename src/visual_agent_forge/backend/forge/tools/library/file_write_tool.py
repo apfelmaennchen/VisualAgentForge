@@ -122,8 +122,9 @@ def keep_old_version(target: Path) -> Path:
         "Changes a text file and saves it: replaces each 'old' passage with its 'new' one and inserts each "
         "insertion's 'text' after its 'after' passage (empty 'after': at the end). Quote passages as they "
         "are in the file (read it with read_file first); whitespace and quotation marks do not need to match. "
-        "Says what was not found; the rest stays as it was. A file of the knowledge base is saved as a copy "
-        "in your work folder."
+        "Every edit needs 'old' and 'new' ('new': '' deletes the passage), every insertion 'text'; one "
+        "without changes nothing. Says what was not found; the rest stays as it was. A file of the "
+        "knowledge base is saved as a copy in your work folder."
     ),
     data_note="{path, applied, not_found: [{kind: edit|insertion, find, new}], characters}",
 )

@@ -3159,6 +3159,16 @@ challenge was missing.
       change it); the review's question on loops does not raise a concern
       about a loop that stops on purpose when the description says why.
 
+## 142. Text edits without `new` (2026-12-04)
+
+- [ ] In a chat with qwen4 (or another model) let it add a chapter to a
+      Markdown file of the work folder with `edit_text_file` → the chapter
+      is there and nothing else is gone; if the model writes another key
+      (`new_text`), the answer says so, the file is unchanged, and its
+      next call uses `new`.
+- [ ] A flow with `apply_text_edits` whose suggestions carry a `reason`
+      (the *Arbeitszeugnis* pack) → the edits are applied as before.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

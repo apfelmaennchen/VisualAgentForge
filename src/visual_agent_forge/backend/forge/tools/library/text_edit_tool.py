@@ -102,6 +102,40 @@ def _closest(passage: str, text: str) -> tuple[str, float]:
     return best, round(score, 2)
 
 
+EDIT_KEYS = ("old", "new")
+INSERTION_KEYS = ("after", "text")
+
+
+def check_items(edits: list[Any] | None, insertions: list[Any] | None) -> None:
+    """Every edit {old, new} and insertion {after, text} as the tools take
+    them, before any is applied: a missing 'new' read as empty deleted the
+    passage it should replace, and the tool said "1 change(s)" (qwen4 wrote
+    'new_text', 2026-12-04, and lost four passages of a guide one by one).
+    Other keys may come along (a flow passes a model's suggestions with
+    their 'reason'); without 'new' they are named, as the likely slip. One
+    bad item changes nothing, so the text is never left half edited."""
+    def problem(kind: str, number: int, item: Any, keys: tuple[str, ...], needed: str) -> str | None:
+        shape = ("{'old': 'passage of the text', 'new': 'its replacement'} ('new': '' deletes the passage)"
+                 if kind == "Edit" else "{'after': 'passage of the text', 'text': 'new passage'} "
+                 "(no 'after': at the end)")
+        if not isinstance(item, dict):
+            return f"{kind} {number} is not an object: write it as {shape}."
+        if needed not in item or not isinstance(item[needed], str):
+            unknown = [key for key in item if key not in keys]
+            also = (f" (it has {', '.join(repr(k) for k in unknown)}, which {kind.lower()}s do not know)"
+                    if unknown else "")
+            return f"{kind} {number} has no text for '{needed}'{also}: write it as {shape}."
+        if kind == "Edit" and not str(item.get("old") or "").strip():
+            return f"Edit {number} has no 'old' passage: write it as {shape}."
+        return None
+
+    found = [problem("Edit", n, item, EDIT_KEYS, "new") for n, item in enumerate(edits or [], 1)]
+    found += [problem("Insertion", n, item, INSERTION_KEYS, "text") for n, item in enumerate(insertions or [], 1)]
+    found = [message for message in found if message]
+    if found:
+        raise ValueError(" ".join(found) + " Nothing was changed.")
+
+
 def _without_lead_in(text: str) -> str:
     """A model's answer without code fences and a short lead-in line ending
     in ':' ("Here is the revised text:")."""
@@ -120,7 +154,8 @@ def _without_lead_in(text: str) -> str:
         "a file, use edit_text_file): replaces each 'old' passage with its 'new' "
         "one, and inserts each insertion's 'text' after its 'after' passage (empty 'after': at "
         "the end; a passage an edit replaced: after its new wording). Whitespace, line breaks, "
-        "quotation marks and commas between words do not need to match exactly. "
+        "quotation marks and commas between words do not need to match exactly. Every edit needs "
+        "'old' and 'new' ('new': '' deletes), every insertion 'text'; one without changes nothing. "
         "Returns the changed text and lists what was not found; the rest of the text stays as it was."
     ),
     data_note="{text, applied, not_found: [{kind: edit|insertion, find, new}]}",
@@ -137,6 +172,7 @@ def apply_text_edits(
     ] = None,
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
+    check_items(edits, insertions)
     result, applied, not_found = text or "", 0, []
     done: list[tuple[str, str]] = []
     for edit in edits or []:

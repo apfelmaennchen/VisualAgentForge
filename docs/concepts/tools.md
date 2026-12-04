@@ -69,6 +69,12 @@ answer, with the copy's name to take lost parts from.
 quotes the passage to replace or to insert after, VAF finds it (whitespace
 and quotation marks do not count) and says what it did not find, so a
 small model does not rewrite and shorten the whole document each time.
+Each edit needs `old` and `new` (`"new": ""` deletes the passage), each
+insertion `text`; one without changes nothing, and the answer names the
+key it had instead. Before, a missing `new` deleted the passage: qwen4
+wrote `new_text` and lost four passages of a guide one by one, each
+reported as a change (2026-12-04). `apply_text_edits` in flows checks the
+same; other keys beside `new` (a model's `reason`) may come along.
 To change a long draft the model need not read all of it: `read_file`
 starts a file longer than one part with its outline (each heading with
 its characters) and reads one section by its heading (`section:
