@@ -1571,6 +1571,20 @@ The same with `--option think=high` (18:09, before the `on_error` rule):
 - **Writing pace held:** 62–71 tokens a second, also over the 21,500
   tokens of *minutes*' draft.
 
+`think=high` with `temperature=0.8` (18:56, after the `on_error` rule;
+Qwen recommends 1.0 for thinking): 4.7, 4.9 and 9.8 minutes with the
+reviews, `3 → 0`, `0`, `1 → 0` (four scripts without their Python block,
+a syntax error). Two rounds of form instead of three, within what single
+runs vary; no faster (63–70 tokens a second). Every loop now has
+`on_error: collect`. *sources* and *reminders* right (*reminders* also
+saves the drafts to a file); *minutes* weaker than at 1.0: parts of 4,000
+words by default (the bench's transcript in one call again), duplicates
+only by the same words and across people, and the mails written by a
+script from a template instead of a model. Nothing for 0.8; qwen4 stays
+at its own 1.0. The trial of *sources* stopped at the reading join (6
+hits, 5 pages read: its loop cut short, reported as a hint), so the
+rating loop and the review went untried.
+
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
 `include_thinking_history: auto` leaves the thinking of earlier turns out
