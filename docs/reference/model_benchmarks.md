@@ -1524,6 +1524,31 @@ thinking `high`), on the computer above:
   with `draft_num_predict: 2`.
 - Single runs. As a builder and in the flows not measured yet.
 
+#### qwen4 as a flow builder (2026-12-04)
+
+`vaf bench-build qwen4 --reviewer qwen3.8:27b --option think=medium
+--option draft_num_predict=2`, the day it came; every flow read by hand.
+
+| Request | Build | Errors per check | The flow | Review (qwen3.8:27b, `low`) |
+|---|---|---|---|---|
+| sources | 4.5 min | `4 → 0` | right; pages and hits joined by URL; the rating loop has `on_error: continue` while the review joins ratings by position | 1 concern: exactly that gap, with the fix |
+| reminders | 3.1 min | `0` | right; the digest numbers the drafts without customer and address | 1 concern: 100 rows at most in `analyze_tabular_file` |
+| minutes | 5.3 min | `1 → 0` | the shape right, but parts of 8,000 words by default ("holds a usual transcript as one part"), so the bench's 775 words go in one call; across parts duplicates only by text | 2 concerns: thinking off for the extraction; a failed part stops the run (by design: an error, not a silent gap) |
+
+- **Fast without slowing down in long drafts:** 61.8–66.8 tokens a second
+  over 7,000–14,000 tokens (inkling-2-mini 28–29 there), 74.6 in a short
+  correction; 13 minutes for all three builds, the reviews took longer
+  (2–3 minutes each). qwen3.8:27b took 38 to 56 minutes for the three.
+- **The first drafts had form slips the check caught:** *sources* named
+  four scripts without writing the Python block, *minutes* put the flow in
+  a block of six backticks; one round fixed each.
+- **The code is careful:** explicit errors for unexpected shapes, ISO
+  dates checked, no doubled backslashes. Its weak spots are of the design:
+  `on_error: continue` where a list is joined by position, and a part size
+  that sidesteps what *minutes* asks for.
+
+One run. More runs, and `think=high`, follow.
+
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
 `include_thinking_history: auto` leaves the thinking of earlier turns out
