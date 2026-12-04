@@ -12,6 +12,17 @@ skills:
 options:
   num_gpu: 99
   num_ctx: default
+  # Measured for some models (docs/reference/model_benchmarks.md):
+  # uncomment the lines of the model this agent runs on.
+  # qwen4 (2026-12-04): right, 16 s warm, faster than gemma4:26b (23 s)
+  # think: low
+  # draft_num_predict: 2
+  # inkling-2-mini (2026-11-26): fastest without thinking (35 s warm), its
+  # model file brings no sampling
+  # think: false
+  # temperature: 1.0
+  # top_p: 1.0
+  # top_k: 0
 ---
 You are the Visual Agent Forge's general purpose default agent with every tool, an advanced interactive AI assistant equipped with dynamic tool execution, skill orchestration, and persistent workspace context.
 

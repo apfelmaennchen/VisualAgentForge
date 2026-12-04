@@ -200,7 +200,15 @@ many tokens a draft head guesses ahead) to the model: for `gemma4:12b`
 its own 3 and the 4 VAF set until 2026-11-10 wrote equally fast, and
 `nemotron-3.5-lightning` writes faster with its own 2. Set it in an agent
 only for a model without a value of its own, or when you measured that
-another one is faster (`vaf bench … --option draft_num_predict=N`).
+another one is faster (`vaf bench … --option draft_num_predict=N`):
+`qwen4` writes 67 tokens a second with 2 against 53 with its own 4.
+
+Options measured for particular models stand as comments in the agents
+VAF ships (`vaf_flow_writer`, `vaf_builder`, Trico, `vaf_default`,
+`vaf_max`): for inkling-2-mini its level and Unsloth's sampling, for
+qwen4 `think: low` and `draft_num_predict: 2`. When an agent runs on one
+of them, uncomment those lines (in the inspector's file view; a built-in
+agent then becomes a project copy, which keeps the comments).
 
 **Which model answered:** the telemetry under an answer names the model in
 its header and lists the Ollama options the turn ran with (`num_ctx`,

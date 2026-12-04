@@ -45,7 +45,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   right, writing 54 tokens a second and reading new ones at 830–910, as
   fast as gemma4:26b; 47 s and 26 s for the two prompts with its default
   thinking (`high`), 31 s and 19 s with `think=low`; with
-  `draft_num_predict=2` instead of its own 4 it writes 67 tokens a second.
+  `draft_num_predict=2` instead of its own 4 it writes 67 tokens a second;
+  both together 28 s and 16 s (gemma4:26b 24 s and 23 s).
+- The agents VAF ships carry measured options for inkling-2-mini and qwen4
+  as comments in their files (`vaf_flow_writer`, `vaf_builder`, Trico,
+  `vaf_default`, `vaf_max`): uncomment the lines of the model in use.
 - The session history the model gets changes in steps, for Ollama's cache:
   the window moves `VAF_HISTORY_TURNS` turns at once (5 to 9 turns with the
   default), and the older turns lose their skills and long results only at

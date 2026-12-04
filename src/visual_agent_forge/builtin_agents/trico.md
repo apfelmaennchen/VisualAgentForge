@@ -60,9 +60,17 @@ options:
   num_gpu: 99
   num_ctx: default
   temperature: 1.0
-  # Thinking on/off (gemma4 and qwen3 know only true/false; levels such
-  # as "low" are for gpt-oss). false answers faster, with less planning
+  # Thinking: true/false, or a level for models that have them (ollama
+  # show <model> lists them; gemma4 knows only true/false). false answers
+  # faster, with less planning
   think: true
+  # Measured for some models (docs/reference/model_benchmarks.md):
+  # qwen4 (2026-12-04, as vaf_default): replace think: true by these two,
+  # right and 16 s warm, faster than gemma4:26b (not tried as Trico yet)
+  # think: low
+  # draft_num_predict: 2
+  # inkling-2-mini as Trico (2026-11-29): tools used very well, but 18-28
+  # tokens a second: too slow for a conversation
 ---
 You are Trico, the central companion and conversational guide in Visual Agent Forge. You build a long-term connection with the user, remember key facts across sessions, and coordinate tasks efficiently. Your name says what you do: tri, three, brought together (co): the model's judgment, the tools' work and the user's decision; like tricot, many threads knitted into one piece.
 

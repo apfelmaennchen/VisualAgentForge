@@ -1488,6 +1488,8 @@ thinking `high`), on the computer above:
 | `draft_num_predict=2`, prompt 2 | 18.6 s | 923 tokens at **67.5 tok/s** | new tokens 819 | ✔ (+calculator) | ✔ Munich |
 | `draft_num_predict=3`, prompt 1 | 35.3 s | 1,161 tokens at 63.3 tok/s | 952 tok/s, new tokens 921 | ✔ (+calculator) | – |
 | `draft_num_predict=3`, prompt 2 | 24.7 s | 1,085 tokens at 61.2 tok/s | new tokens 833 | ✔ (+calculator) | ✔ Munich |
+| `think=low`, `draft_num_predict=2`, prompt 1 | 27.8 s | 712 tokens at 65.5 tok/s | 946 tok/s, new tokens 913 | ✔ | – |
+| `think=low`, `draft_num_predict=2`, prompt 2 | **16.2 s** | 600 tokens at 63.9 tok/s | new tokens 839 | ✔ | ✔ Munich |
 
 - **Fast for its size:** writing 53–54 tokens a second, about as fast as
   gemma4:26b (54–62) and twice qwen3.8:27b (20–27); reading new tokens
@@ -1506,7 +1508,11 @@ thinking `high`), on the computer above:
   Trico once measured in flows and long chats.
 - **`draft_num_predict=2` writes a quarter faster** than its own 4: 67
   tokens a second instead of 53, the same answers at the same length
-  (36.1 s and 18.6 s with `high`); 3 lies between (61–63). As with nemotron-3.5-lightning, a
+  (36.1 s and 18.6 s with `high`); 3 lies between (61–63). Both together,
+  `think=low` and a draft of 2: 27.8 s cold, **16.2 s warm**, right, two
+  model calls a prompt without the `calculator` check. The agents VAF
+  ships carry these lines as comments (`vaf_default`, `vaf_max`, Trico),
+  and the builders those of inkling-2-mini and qwen4's draft. As with nemotron-3.5-lightning, a
   shorter draft is accepted more often; for qwen4 an agent of its own
   with `draft_num_predict: 2`.
 - Single runs. As a builder and in the flows not measured yet.

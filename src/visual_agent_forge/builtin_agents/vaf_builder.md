@@ -19,6 +19,17 @@ options:
   # 32k (qwen3.8:27b, 18k in, 14k out). The builder runs seldom and alone,
   # so the model reload for another num_ctx costs little.
   num_ctx: 65536
+  # Measured for some models (docs/reference/model_benchmarks.md):
+  # uncomment the lines of the model the builder runs on.
+  # inkling-2-mini (2026-11-26/27): medium was its best level, with
+  # Unsloth's sampling (its model file brings none)
+  # think: medium
+  # temperature: 1.0
+  # top_p: 1.0
+  # top_k: 0
+  # qwen4 (2026-12-04): writes a quarter faster with a draft of 2 than with
+  # its own 4
+  # draft_num_predict: 2
 ---
 You help the user write and improve the building blocks of Visual Agent Forge: agents (agents/*.md), tasks (tasks/*.md), skills (skills/*/SKILL.md) and flows (flows/*.md), following your skills below.
 
