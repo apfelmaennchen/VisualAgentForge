@@ -194,7 +194,9 @@ makes sense, and the steps can be opened and read.
       a section of a long page, not all of it (his context bar stays
       under half).
 - [ ] A session with 30+ turns → older turns are still found when you
-      refer to them ("what did I say about X at the start?").
+      refer to them ("what did I say about X at the start?"); the answers
+      do not get slower turn by turn (the telemetry's first model call
+      reads only the new tokens, "+N new", on most prompts).
 - [ ] A draft as a file and as PDF: "write a short plan for X as a
       Markdown file", then "make a PDF of it" → he writes the file (it
       shows beside the chat), then `markdown_to_pdf` makes the PDF himself

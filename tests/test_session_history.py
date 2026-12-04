@@ -249,3 +249,54 @@ def test_the_telemetry_says_what_of_the_history_the_model_got():
     assert history_text(report) == "📜 Context: 3 earlier turns sent · 1 shortened to outlines · 7 older turn(s) not sent"
     whole = session_history.history_report(session_history.fit_history(turn("8", "ok"), 32768, 0.5), 1)
     assert history_text(whole) == "📜 Context: 1 earlier turn sent · all whole"
+
+
+def _sent(history, n, num_ctx=32768):
+    """What the model gets as earlier turns, as job_service builds it."""
+    return session_history.fit_history(session_history.window(history, n), num_ctx, 0.5, settled=n)
+
+
+def _session(turns):
+    """Earlier turns 1..turns, each with a skill loaded and a long result,
+    so leaving skills out and outlines both happen."""
+    history = []
+    for index in range(1, turns + 1):
+        page = f"Page {index}\n" + "\n".join(f"## Part {p}\n{'z' * 1500}" for p in range(4))
+        history += [
+            {"role": "user", "turn_id": str(index), "turn_index": index, "content": f"q{index}"},
+            {"role": "assistant", "turn_id": str(index), "turn_index": index, "steps": [
+                {"type": "tool", "name": "load_skill_profile", "args": {"skill_name": "s"},
+                 "result": "Loaded Skill Profile [s]: steps"},
+                {"type": "tool", "name": "read", "args": {}, "result": page},
+                {"type": "content", "content": f"a{index}"}]},
+        ]
+    return history
+
+
+def test_the_window_moves_in_steps():
+    """5 turns at least, up to 9; the start moves 5 turns at once."""
+    shown = [[m["turn_index"] for m in session_history.window(_session(total), 5)][::2] for total in (4, 5, 9, 10, 14)]
+    assert shown == [[1, 2, 3, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6, 7, 8, 9], [6, 7, 8, 9, 10],
+                     [6, 7, 8, 9, 10, 11, 12, 13, 14]]
+
+
+@pytest.mark.parametrize("num_ctx, expected", [
+    (32768, [10, 15, 20, 25]),
+    # Too small for the turns until the next step: once per window every
+    # turn but the newest becomes an outline at once
+    (8192, [8, 10, 13, 15, 18, 20, 23, 25, 28]),
+])
+def test_between_steps_each_prompt_extends_the_last(num_ctx, expected):
+    """Ollama reuses its cache up to the first token that differs: between
+    the window's steps the history must be the last one plus the new turn
+    (a window sliding by one turn made it read everything again on every
+    prompt, and so did shortening one more turn each prompt)."""
+    moved = []
+    for total in range(6, 29):
+        before, after = _sent(_session(total), 5, num_ctx), _sent(_session(total + 1), 5, num_ctx)
+        # What may change: the last turn of `before`, no longer the newest
+        # (its skills go when it joins the settled block); Ollama reads it again
+        prefix = [m for m in before if m["turn_id"] != str(total)]
+        if after[:len(prefix)] != prefix:
+            moved.append(total + 1)
+    assert moved == expected

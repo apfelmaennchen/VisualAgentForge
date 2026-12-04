@@ -62,7 +62,7 @@ the installed version's defaults, your `.env` stays as it is.
 | `VAF_KNOWLEDGE_RRF_K` | `5` | k of the knowledge search's rank fusion: a place counts 1/(k + place). Smaller lets a side's first places count more against chunks both sides find lower (`vaf knowledge eval --rrf-k 10,20,30` measures it first) |
 | `VAF_DEFAULT_MAX_TOOL_TURNS` | `10` | Tool turns of new agents |
 | `VAF_DEFAULT_CONTEXT` | `32768` | Context size (`num_ctx`) of agents with `num_ctx: default` (all agents VAF ships but `vaf_builder`, which has 65536; new agent files) and of reranking with the chat model. One size for all: Ollama reloads a model whose `num_ctx` changes, seconds on every hand-over between agents. `16384` for 8–16 GB of GPU memory |
-| `VAF_HISTORY_TURNS` | `5` | Earlier turns of a session the model gets; older turns are found with `session_history_search` ([agents](../concepts/agents.md)) |
+| `VAF_HISTORY_TURNS` | `5` | Earlier turns of a session the model gets at least; the window moves this many turns at once, so it holds up to twice as many less one, and Ollama reuses its cache between the steps. Older turns are found with `session_history_search` ([agents](../concepts/agents.md)) |
 | `VAF_HISTORY_CONTEXT_SHARE` | `0.5` | Share of an agent's `num_ctx` those turns may fill (estimated at 3.5 characters a token; 4,096 tokens for an agent without `num_ctx`) before the tool results of older turns are shortened to outlines, oldest turn first, never the newest ([agents](../concepts/agents.md)) |
 | `VAF_DEFAULT_EMBEDDINGS_MODEL` | `qwen3-embedding:4b` | Embeddings for the knowledge base; after a change, *Rebuild* the index ([knowledge](../concepts/knowledge.md)). Much faster for large collections: `qwen3-embedding:0.6b` |
 | `VAF_APPROVAL_TIMEOUT_SECONDS` | `1800` | How long a tool call waits for approval in the UI before it is denied |
@@ -79,6 +79,31 @@ Knowledge chunking (`VAF_DEFAULT_CHUNK_TOKENS` 260,
 tokens of a full chunk repeated at the start of the next, off since it made
 the search worse in our measurement; after a change the next index update takes the files again, they
 show as *changed*) and the project folder layout are in `config.py` too; the folder names are not meant to be changed.
+
+### Ollama's settings for VAF
+
+Ollama has settings of its own, set where Ollama runs, not in VAF's
+`.env`. Three matter for VAF:
+
+| Variable | Ollama's default | For VAF |
+|---|---|---|
+| `OLLAMA_KEEP_ALIVE` | `5m` | How long a model stays loaded without a call. Unloaded, its cache is gone: the next prompt of a chat loads the model and reads the whole history again. `30m` keeps it through a pause, `-1` until Ollama stops (the memory stays taken) |
+| `OLLAMA_NUM_PARALLEL` | `1` | Calls of one model at once, each in a slot with its own cache. `2` helps flow loops with `concurrency: 2`; a chat and a flow running at the same time then take a slot each instead of pushing each other's cache out |
+| `OLLAMA_MAX_LOADED_MODELS` | depends on memory | Models loaded at once. Agents on different models (Trico on gemma4:26b, a flow on gemma4:12b) unload each other below 2, losing their caches |
+
+On Linux with the systemd service: `sudo systemctl edit ollama`, then
+
+```ini
+[Service]
+Environment="OLLAMA_KEEP_ALIVE=30m"
+Environment="OLLAMA_NUM_PARALLEL=2"
+```
+
+and `sudo systemctl restart ollama`. On Windows and macOS as environment
+variables of the user, then quit and start Ollama again. Whether a call
+reused the cache, the telemetry of a turn shows: a later call reads only
+its new tokens ("+4,451 new"), a call that read everything again says
+"all read".
 
 ### Model aliases
 

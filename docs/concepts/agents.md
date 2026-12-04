@@ -120,12 +120,27 @@ added to what it sees; the system prompt is the agent's):
 The announcements are not kept in the session history.
 
 **Session history:** in the chat (and in flow steps with
-`session_history`), the agent gets the last `VAF_HISTORY_TURNS` turns of
-the session (default 5), whole as long as they fill at most half of the
+`session_history`), the agent gets the last turns of the session, at least
+`VAF_HISTORY_TURNS` (default 5), whole as long as they fill at most half of the
 agent's `num_ctx` (`VAF_HISTORY_CONTEXT_SHARE`). Beyond that the tool
 results of older turns become outlines, oldest turn first, never the
 newest, so a spreadsheet read three turns ago does not fill the context
-on every turn: an outline keeps a result's first line, its headings and
+on every turn.
+
+The history changes in steps, for Ollama's cache: Ollama reuses what it
+read for the last call up to the first token that differs, so a history
+that dropped its oldest turn on every prompt made it read everything
+again each time (25,000 tokens of history: about 25 s with gemma4:26b,
+70 s with inkling-2-mini, two minutes with qwen3.8:27b). The window's
+start moves 5 turns at once (with the default: 5 turns sent, then 6, 7, 8,
+9, then 5 again), and the turns it held at that step lose their skills and,
+beyond a quarter of the context, their long results only then; between
+the steps each prompt is the previous one plus the new turn. When even
+that does not fit, every turn but the newest becomes an outline at once,
+not one more each prompt. Ollama's own settings matter too: see
+[Ollama's settings](../reference/configuration.md#ollamas-settings-for-vaf).
+
+An outline keeps a result's first line, its headings and
 the first line of each list item (for JSON its keys and how many items),
 and says how long the result was and that `session_history_read` shows it
 all; for a tool that shows a current state (`list_flows`, `list_files`,

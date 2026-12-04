@@ -40,6 +40,17 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-04
+- The session history the model gets changes in steps, for Ollama's cache:
+  the window moves `VAF_HISTORY_TURNS` turns at once (5 to 9 turns with the
+  default), and the older turns lose their skills and long results only at
+  those steps. Before, the oldest turn dropped out on every prompt, and
+  Ollama read the whole history again each time (25,000 tokens: about 25 s
+  with gemma4:26b, two minutes with qwen3.8:27b).
+- Configuration: Ollama's own settings for VAF (`OLLAMA_KEEP_ALIVE`,
+  `OLLAMA_NUM_PARALLEL`, `OLLAMA_MAX_LOADED_MODELS`): an unloaded model
+  loses its cache.
+
 ### 2026-11-29
 - Model benchmarks: inkling-2-mini after its update writes 38 tokens a
   second as an agent (25–28 before), but its long builder drafts only
