@@ -1500,7 +1500,11 @@ thinking `high`), on the computer above:
   (its default thinking). The cache worked: each later call read only
   its new tokens.
 - **Memory:** `ollama ps` said 22.3 GB, less than 56.4B at 4 bit
-  (about 33 GB): Ollama's figure again, not what the card holds.
+  (about 33 GB): Ollama's figure again, not what the card holds. While
+  building (`vaf bench-build`, 64K context) `amdgpu_top` showed 24,272 MiB
+  of graphics memory (about 25.5 GB), against 21.5 GB for inkling-2-mini
+  and 22.2 GB for qwen3.8:27b in the same role (their GTT 0.3–1.3 GB on
+  top).
 - **With `think=low`** it wrote half as many tokens at the same pace:
   30.9 s cold, 18.9 s warm, right again. Warm that is faster than
   gemma4:26b (23–24 s), cold a little slower (24 s): a model more than
