@@ -1468,6 +1468,29 @@ runs (five places), qwen3.8:27b's flows did not have it. The flow check
 reports it as an error since, so a correction round fixes it (all five
 places of those runs are found, `replace("\\n", " ")` is not).
 
+### qwen4, new in Ollama (2026-12-04)
+
+`qwen4` (Ollama 0.40.21: architecture `qwen4exp`, 56.4B, Q4_K_M; tools,
+vision, thinking; context up to 1M), as `vaf_default` with its own
+defaults (`vaf bench qwen4`), on the computer above:
+
+| vaf_default | Total | Generation | Reading (cold) | Cities | Warmest |
+|---|---|---|---|---|---|
+| prompt 1 (cold) | 47.4 s | 1,340 tokens at 53.8 tok/s | 828 tok/s, new tokens 911 | ✔ (+calculator) | – |
+| prompt 2 (warm) | 25.5 s | 972 tokens at 53.3 tok/s | new tokens 828 | ✔ (+calculator) | ✔ Munich |
+
+- **Fast for its size:** writing 53–54 tokens a second, about as fast as
+  gemma4:26b (54–62) and twice qwen3.8:27b (20–27); reading new tokens
+  at 830–910 a second, close to gemma4:26b (900–1,100), four times
+  qwen3.8:27b. That pace with 56B weights means few of them are active
+  per token (a MoE); how many, `ollama show` does not say.
+- **Right**, both cities, Munich, with one `calculator` check per prompt
+  (its default thinking). The cache worked: each later call read only
+  its new tokens.
+- **Memory:** `ollama ps` said 22.3 GB, less than 56.4B at 4 bit
+  (about 33 GB): Ollama's figure again, not what the card holds.
+- Single run. As a builder and in the flows not measured yet.
+
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
 `include_thinking_history: auto` leaves the thinking of earlier turns out

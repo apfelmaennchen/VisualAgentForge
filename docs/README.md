@@ -41,6 +41,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-04
+- Model benchmarks: qwen4 (56.4B, new in Ollama 0.40.21) as `vaf_default`:
+  right, writing 54 tokens a second and reading new ones at 830–910, as
+  fast as gemma4:26b; 47 s and 26 s for the two prompts.
 - The session history the model gets changes in steps, for Ollama's cache:
   the window moves `VAF_HISTORY_TURNS` turns at once (5 to 9 turns with the
   default), and the older turns lose their skills and long results only at
