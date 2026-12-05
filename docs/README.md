@@ -40,6 +40,14 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-05
+- Model benchmarks, *In short*: `qwen4` (`think: high`, `draft_num_predict:
+  2`) is the recommendation for building flows with 64 GB, qwen3.8:27b for
+  32 GB; the builders' comments name qwen4's two lines.
+- *Build a flow*: a frontmatter marked with `----` (four or more dashes) is
+  repaired to `---` with a warning, like a value that needs quotes; qwen4
+  lost a build to it.
+
 ### 2026-12-04
 - *Build a flow*'s check: an answer that ends inside a code block names the
   fence the block opened with and says to close each block with its own

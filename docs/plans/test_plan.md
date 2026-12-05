@@ -3180,6 +3180,14 @@ challenge was missing.
       → the chat says "(No answer: the context was full …)" or shows the
       notice under a cut answer, not a blank answer.
 
+## 144. Four dashes; qwen4 as the builder (2026-12-05)
+
+- [ ] `vaf bench-build qwen4 --option think=high --option draft_num_predict=2`
+      twice more → builds right, 4–10 minutes each; a flow opened with
+      `----` (if it happens) gets the warning and loads.
+- [ ] `vaf_flow_writer` as a project copy with qwen4 and its two lines
+      uncommented → *Build a flow* in the UI builds the minutes request.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

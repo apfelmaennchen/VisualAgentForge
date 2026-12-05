@@ -27,8 +27,9 @@ options:
   # temperature: 1.0
   # top_p: 1.0
   # top_k: 0
-  # qwen4 (2026-12-04): writes a quarter faster with a draft of 2 than with
-  # its own 4
+  # qwen4 (2026-12-04): 11 of 12 builds right in four runs with high (its
+  # default level), a draft of 2 writes a quarter faster than its own 4
+  # think: high
   # draft_num_predict: 2
 ---
 You help the user write and improve the building blocks of Visual Agent Forge: agents (agents/*.md), tasks (tasks/*.md), skills (skills/*/SKILL.md) and flows (flows/*.md), following your skills below.

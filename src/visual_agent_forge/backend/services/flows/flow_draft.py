@@ -257,6 +257,14 @@ def repair_draft(answer: str) -> tuple[str, list[FlowProblem]]:
     that loads, and its other problems in the same round."""
     notes: list[FlowProblem] = []
     for body in _code_blocks(answer or ""):
+        if (dashed := _dashed_frontmatter(body)) is not None:
+            # qwen4 opened its flow with '----' in its last round (2026-12-04):
+            # no frontmatter, "no flow file", and the build was lost
+            answer = answer.replace(body, dashed, 1)
+            notes.append(FlowProblem(severity="warning", field="yaml", message=(
+                f"The frontmatter of '{name_in(dashed) or '?'}' was marked with more than three dashes; made "
+                "it '---' (the line before and after the frontmatter are exactly three dashes).")))
+            body = dashed
         if (reopened := _early_closed_flow(body)) is not None:
             # gpt-oss closed the frontmatter after `inputs`: the block was no
             # flow then, and the check read the whole answer as YAML
@@ -304,6 +312,23 @@ def repair_field_refs(flow: str, problems: list[FlowProblem]) -> tuple[str, list
             f"or text without fields; done in the flow below. A loop's, a list script's or a text tool's "
             "result is the value itself, with no field around it.")))
     return flow, notes
+
+def _dashed_frontmatter(body: str) -> str | None:
+    """A file whose frontmatter opens with four or more dashes ('----'): the
+    block with that line, and its closing one before the first code block,
+    as '---'. A rule of dashes further down (Markdown) stays. None for any
+    other block."""
+    lines = body.split("\n")
+    if not lines or not re.fullmatch(r"-{4,}[ \t]*", lines[0]):
+        return None
+    end = next((i for i, line in enumerate(lines[1:], 1) if line.startswith(("```", "~~~"))), len(lines))
+    if not any(re.match(r"(name|steps|input_variables):", line) for line in lines[1:end]):
+        return None
+    lines[0] = "---"
+    closing = next((i for i in range(1, end) if re.fullmatch(r"-{3,}[ \t]*", lines[i])), None)
+    if closing is not None:
+        lines[closing] = "---"
+    return "\n".join(lines)
 
 def _unclosed_flow(body: str) -> bool:
     """A flow file whose frontmatter opens but never closes."""

@@ -1413,3 +1413,18 @@ def test_build_a_flow_writes_with_an_agent_that_does_not_check_itself():
     assert "check_flow_draft" not in writer.system_prompt
     builder = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "vaf_builder.md")
     assert writer.model == builder.model and writer.options.num_ctx == builder.options.num_ctx
+
+
+def test_a_frontmatter_marked_with_four_dashes_is_repaired(project):
+    """qwen4 opened its flow with '----' in its last round (2026-12-04): no
+    frontmatter, 'no flow file', and the build was lost. Now the lines are
+    made '---' with a warning; a rule of dashes in the body stays."""
+    flow = ("----\nname: f\nsteps:\n  - id: s\n    type: script\n    script: double\n    execution_mode: python\n"
+            "----\n\nSome notes\n\n----\n\n```python\ndef double():\n    return 2\n```\n")
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=f"````markdown\n{flow}````\n").data
+    assert data["errors"] == 0, data["report"]
+    assert "was marked with more than three dashes; made it '---'" in data["report"]
+    from visual_agent_forge.backend.services.flows.flow_draft import repair_draft
+
+    fixed, _ = repair_draft(f"````markdown\n{flow}````\n")
+    assert "\n---\nname: f\n" in fixed and "Some notes\n\n----\n" in fixed
