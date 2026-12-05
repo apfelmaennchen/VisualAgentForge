@@ -1598,10 +1598,28 @@ was full" at 33 % of it: misleading; since then the message names the
 fence the block opened with and puts the mismatch first), and the Python
 block left out again.
 
-So far with `high`, two runs: all six builds right in the end, 4–10
-minutes each; at least one round of form in five of six (the Python
-block missing three times in four qwen4 runs), each fixed in about a
-minute.
+Two more runs with `high` (20:51 and 21:10, the new fence message in
+place):
+
+| Run | sources | reminders | minutes |
+|---|---|---|---|
+| 20:51 | 4.5 min · `0` · right | 5.7 · `1 → 0` · right | 8.9 · `6 → 0` · right (parts of 1,500 words, duplicates per person by `difflib` ≥ 0.85) |
+| 21:10 | 6.3 · `4 → 1 → 1` · **not finished** | 5.0 · `1 → 0` · right (`on_error: continue` on the drafts) | 8.6 · `1 → 0` · right (parts of 6,000 words) |
+
+*sources* at 21:10 failed on form alone: the first draft left out the
+Python block, the first correction left out the new task, and the last
+answer opened its flow with `----` (four dashes), which is no
+frontmatter, so the check found "no flow file". The trial caught a real
+slip in *minutes* (a constant used but not defined). Again `output` on a
+step inside a condition (third time) and a task declaring an input its
+prompt does not use.
+
+**qwen4 with `high`, four runs:** 11 of 12 builds right, 4–10 minutes
+each (with the review), one lost to form. At least one round of form in
+nine of twelve; the Python block left out in five of the 16 qwen4 drafts
+so far. The designs vary from run to run (parts of 1,500 to 6,000 words,
+duplicates by word overlap or `difflib`), the flows hold. qwen3.8:27b
+took 38–56 minutes for the three and built five of six right.
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 

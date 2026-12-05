@@ -81,6 +81,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   rounds for slips of form; `temperature=0.8` brought nothing (one round
   less, a weaker *minutes*), qwen4 stays at its own 1.0. A second run with
   `high`: all three right, no review concern, a round of form in each.
+  Four runs with `high`: 11 of 12 builds right, one lost to form (a
+  frontmatter opened with `----`).
 - The agents VAF ships carry measured options for inkling-2-mini and qwen4
   as comments in their files (`vaf_flow_writer`, `vaf_builder`, Trico,
   `vaf_default`, `vaf_max`): uncomment the lines of the model in use.
