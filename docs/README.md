@@ -41,6 +41,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-05
+- README: *What it is good at* instead of a list of use cases: the patterns
+  VAF is made for, each with an example, and that the blocks make other
+  processes too (the employment reference, a pack not in the release, is
+  out); the builder models as measured this week.
 - Model benchmarks: two more builder runs, qwen4 and qwen3.8:27b. Read
   again, qwen4's *minutes* merges duplicates by similar or the same words,
   never by meaning; *In short* now names qwen4 the fast builder and
