@@ -241,6 +241,44 @@ pub/sub, like `SessionJobStore`) → render components.
 4. A HITL review shows the generated flow as cards, then it runs
    deterministically.
 
+### Several agents on a plan: what VAF can already do (idea 2026-12-05, after the release)
+
+Hermes Agent (Nous Research) coordinates several named agents on a
+durable Kanban board: a planner splits a goal into cards, workers take
+them (*todo → running → blocked → done*), a verifier checks, and the
+board survives the agents. Three ideas in it: planning apart from doing,
+the state outside the agents (durable, visible), and *blocked* as a normal
+state, not an error.
+
+Most of it is a flow in VAF today, with nothing new:
+
+| On the board | In VAF |
+|---|---|
+| a planner splits the goal | an agent step with a JSON list of tasks (kind, description, depends on) |
+| a person checks the plan | a `hitl` review with the list editable, read back by a script |
+| workers in parallel | a loop over the tasks with `concurrency`, a `decision` step per task routing it to the fitting sub-flow or agent, `on_error: collect` |
+| a verifier | an agent step after the loop, or one per task |
+| blocked | a review step: the run waits (`awaiting_input`), the other items go on |
+| durable, visible | flow runs are stored and resume after a restart; the dashboard shows runs and waiting reviews |
+
+What a run cannot do: take up a task found during the work (its steps
+are fixed; M5 above), and share a board across runs, where agents leave
+cards for each other. That can be tried with what VAF has: **cards as
+files**. Folders `board/todo/`, `running/`, `blocked/`, `done/`, a
+Markdown file per card; a folder trigger on `todo/` starts a worker flow
+per new card, which moves it, works on it and may write new cards into
+`todo/`; Trico or a planner flow writes the first ones. Durable (files),
+visible (the folder is the board), new tasks during the work (the
+trigger). To try first: flows that run at once and move files must not
+take a card twice.
+
+Order:
+
+1. An example pack *plan, review, do, check* (a planner flow as above):
+   shows what the building blocks can do, no core code.
+2. The board of card files as an experiment.
+3. Only if it holds: a board view and board tools in the core, and M5.
+
 ---
 
 ### Condition and HITL — done

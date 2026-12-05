@@ -78,6 +78,11 @@ Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
 3. **M3 rest:** edit inputs & retry, skip with manual result. (✅ Approval
    gate per tool is done, see B.)
 4. **M5 Dynamic sub-flows** (later).
+5. **Several agents on a plan** (idea 2026-12-05, after the release; what
+   Hermes Agent does with a Kanban board): a planner flow (plan, review,
+   do, check) as an example pack first, then a board of card files with a
+   folder trigger as an experiment, a board in the core only if that holds
+   ([flows roadmap](flows_roadmap.md#several-agents-on-a-plan-what-vaf-can-already-do-idea-2026-12-05-after-the-release)).
 
 ### B. Tool review and hardening — done
 
