@@ -887,6 +887,32 @@ Safety:
 - Code is outside content (a comment can carry instructions): the git
   tools are `external_content=True`; commit and push ask for approval.
 
+### D10. Ideas from Hermes Agent (idea 2026-12-05, after the release)
+
+Hermes Agent (Nous Research) stands out with a learning loop, a reviewed
+memory and a gateway to messengers (most of it as the project describes
+itself). Three ideas for VAF, each visible and confirmed by the person,
+never in the background (no hidden prompts):
+
+1. **A memory review, proposed:** after a longer session (or on
+   request) Trico proposes what he would keep (facts about the person,
+   decisions, preferences) as a list; the person ticks what goes into
+   memory (`memory_store_fact`). Hermes reviews every 10 turns on its own
+   and saves; here nothing is stored unseen.
+2. **Skills from experience, reviewed:** when a chat solved something
+   hard in several steps, the agent proposes a skill (the steps as
+   instructions), shown in the skill inspector before it is saved and
+   loaded. Close to D8 (a chat becomes a flow): a skill is the smaller
+   step, for work that stays a conversation. Hermes writes and loads its
+   skills itself; a skill that writes itself unreviewed is an opening for
+   whatever a web page or a mail slipped into the chat.
+3. **Trico on a messenger:** Signal, Matrix or Telegram as a channel next
+   to mail (a mail trigger with `session: trico` exists). First with what
+   VAF has: a webhook trigger for incoming messages and a tool step or an
+   `http_utils` call for the answer; a gateway of its own only if that
+   carries. Sender checks as for mail (only known senders, the review
+   rules unchanged).
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -1202,6 +1228,7 @@ only); `SECURITY.md` points to it.
 | 14 | D6 Decisions, ✅ step type; real-endpoint test, setup check, reranker next | Routing with probabilities: what a flow can do and a chat cannot |
 | 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
+| 17a | D10 Ideas from Hermes Agent: a proposed memory review, reviewed skills from experience, Trico on a messenger (after the release) | Agents that remember and learn in the open |
 | 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
 | 18 | E Code quality after the release: exception handlers, split `trigger_service`, types, split `flow_check_service` ✅ and the other large modules | Errors visible on other computers; the largest modules easier to change |
 
