@@ -66,6 +66,19 @@ def empty_answer_text(rounds: int) -> str:
             "had a result.)")
 
 
+def context_full_text(num_ctx: int | None) -> str:
+    size = f"num_ctx {num_ctx:,} tokens" if num_ctx else "the agent's num_ctx"
+    return (f"(No answer: the context was full ({size}) before the agent answered: the conversation, "
+            "the tool results and its thinking used it up. Start a new session, or give the agent a "
+            "larger num_ctx.)")
+
+
+def context_full_notice(num_ctx: int | None) -> str:
+    size = f" ({num_ctx:,} tokens)" if num_ctx else ""
+    return (f"The answer stopped at the end of the context{size}: it may be cut off. A new session, or a "
+            "larger num_ctx for the agent, gives it room.")
+
+
 class ReActOrchestrator:
     """
     Reason & Act (ReAct) Orchestrator for managing iterative model reasoning, tool execution
@@ -86,6 +99,7 @@ class ReActOrchestrator:
         response_format: dict[str, Any] | type[BaseModel] | None = None,
         tool_context: dict[str, Any] | None = None,
         include_thinking_history: bool = False,
+        thinking_history_note: str = "",
         job_id: str | None = None,
         agent_id: str | None = None,
         task_id: str | None = None,
@@ -103,6 +117,7 @@ class ReActOrchestrator:
         :param response_format: Desired JSON Schema or Pydantic BaseModel class for structured output.
         :param tool_context: Context payload passed to tool execution calls (e.g., auth tokens, session state).
         :param include_thinking_history: Whether to preserve thinking/reasoning blocks in persistent message history.
+        :param thinking_history_note: How that was decided ("left out (auto: gemma4 family)"), for the telemetry.
         """
         self.model = model
         self.system_instructions = system_instructions or ""
@@ -113,6 +128,7 @@ class ReActOrchestrator:
         self.tool_context = tool_context or {}
         self.raw_response_format = response_format
         self.include_thinking_history = include_thinking_history
+        self.thinking_history_note = thinking_history_note
 
         # Who runs the turn, for the telemetry
         self.job_id = job_id
@@ -225,6 +241,7 @@ class ReActOrchestrator:
             task_id=self.task_id,
             flow_id=self.flow_id,
             model=self.model,
+            thinking_history=self.thinking_history_note or None,
         )
 
         # 1. Convert incoming UI step history into native Ollama chat messages
@@ -388,6 +405,18 @@ class ReActOrchestrator:
 
             current_text = "".join(current_text_chunks)
             current_thinking = "".join(current_thinking_chunks)
+
+            # Ollama stops a call at num_ctx (done_reason "length"): without
+            # this the chat showed the telemetry and no answer, and nobody said why
+            num_ctx = self.options.get("num_ctx") if isinstance(self.options.get("num_ctx"), int) else None
+            context_full = final_reasoning_telemetry.done_reason == "length" or bool(
+                num_ctx and final_reasoning_telemetry.prompt_tokens + final_reasoning_telemetry.eval_tokens >= num_ctx)
+            if context_full and not detected_tool_calls and not self.response_format:
+                if not current_text.strip():
+                    current_text = context_full_text(num_ctx)
+                    yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, content_delta=current_text)
+                else:
+                    yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, notice=context_full_notice(num_ctx))
 
             if is_final_budget_turn and not current_text.strip() and not self.response_format:
                 # Some models answer the budget announcement with nothing (or

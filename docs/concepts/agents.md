@@ -120,12 +120,39 @@ added to what it sees; the system prompt is the agent's):
 The announcements are not kept in the session history.
 
 **Session history:** in the chat (and in flow steps with
-`session_history`), the agent gets the last `VAF_HISTORY_TURNS` turns of
-the session (default 5), whole as long as they fill at most half of the
+`session_history`), the agent gets the last turns of the session, at least
+`VAF_HISTORY_TURNS` (default 5), whole as long as they fill at most half of the
 agent's `num_ctx` (`VAF_HISTORY_CONTEXT_SHARE`). Beyond that the tool
 results of older turns become outlines, oldest turn first, never the
 newest, so a spreadsheet read three turns ago does not fill the context
-on every turn: an outline keeps a result's first line, its headings and
+on every turn.
+
+The history changes in steps, for Ollama's cache: Ollama reuses what it
+read for the last call up to the first token that differs, so a history
+that dropped its oldest turn on every prompt made it read everything
+again each time (25,000 tokens of history: about 25 s with gemma4:26b,
+70 s with inkling-2-mini, two minutes with qwen3.8:27b). The window's
+start moves 5 turns at once (with the default: 5 turns sent, then 6, 7, 8,
+9, then 5 again), and the turns it held at that step lose their skills and,
+beyond a quarter of the context, their long results only then; between
+the steps each prompt is the previous one plus the new turn. When even
+that does not fit, every turn but the newest becomes an outline at once,
+not one more each prompt; and when even that is too much, the newest
+becomes an outline too and the oldest turns go, until the history fits.
+The tool calls' arguments count as well, and long texts in them (the
+`text` of `write_text_file`, the `new` of an edit) are left out of older
+turns with the turn to read them in full: a file written three times is
+otherwise all in the history (in one session 80,000 characters, about
+23,000 tokens unseen by the budget, so every prompt after it overflowed).
+
+When a model call runs into the end of its context (Ollama's
+`done_reason: length`), the chat says so: "(No answer: the context was
+full (num_ctx …)…)" instead of a blank answer, or a notice under an
+answer that may be cut off. Whether it worked, the *Prefill* pace under an
+answer shows (high with the cache). Ollama's own settings matter too: see
+[Ollama's settings](../reference/configuration.md#ollamas-settings-for-vaf).
+
+An outline keeps a result's first line, its headings and
 the first line of each list item (for JSON its keys and how many items),
 and says how long the result was and that `session_history_read` shows it
 all; for a tool that shows a current state (`list_flows`, `list_files`,
@@ -149,15 +176,22 @@ session history. VAF keeps it in
 memory for the newest answers only, not stored: after a restart, or for a
 run of `vaf` on the command line, the dialog says it is not kept.
 
-**Thinking in the history:** `include_thinking_history: false` (the
-default; gemma4's guidelines: earlier thinking stays out) leaves the
-thinking of earlier turns out of what the model gets; within a turn the
-model keeps it between its tool rounds. Models that want to see it (qwen3)
-get it with `include_thinking_history: true`; then the history is also
-what the model saw during the turn, and Ollama reuses its cache across
+**Thinking in the history:** `include_thinking_history` says whether the
+thinking of earlier turns goes back to the model; within a turn the model
+keeps it between its tool rounds anyway. `auto` (the default) decides by
+the model's family as `ollama show` reports it: **left out for gemma4**
+(its guidelines say so), **kept for every other model**. Kept, the history
+is what the model saw during the turn, and Ollama reuses its cache across
 turns (measured with qwen3.8:27b, 2026-10-05: the follow-up's first call
-4 s instead of 27 s). The price: the thinking stays in the context, which
-fills faster (24k instead of 18k after two weather questions). The history gives each turn
+4 s instead of 27 s); the price is context, which fills faster (24k
+instead of 18k after two weather questions). `true` or `false` in the
+file decides for the agent whatever the model; most agents name
+`model: default`, so leave it at `auto` unless the agent always runs one
+model. The telemetry of each turn says what it came to ("thinking of
+earlier turns: left out (auto: gemma4 family)"); without an answer from
+Ollama the model's name stands in for the family. Measured for gemma4,
+qwen3.8 and inkling-2-mini in the
+[model benchmarks](../reference/model_benchmarks.md#thinking-of-earlier-turns-kept-or-left-out-2026-11-26). The history gives each turn
 back as the model saw it (a round's tool calls in one message), so Ollama
 can take it from its cache.
 
@@ -177,7 +211,15 @@ many tokens a draft head guesses ahead) to the model: for `gemma4:12b`
 its own 3 and the 4 VAF set until 2026-11-10 wrote equally fast, and
 `nemotron-3.5-lightning` writes faster with its own 2. Set it in an agent
 only for a model without a value of its own, or when you measured that
-another one is faster (`vaf bench … --option draft_num_predict=N`).
+another one is faster (`vaf bench … --option draft_num_predict=N`):
+`qwen4` writes 67 tokens a second with 2 against 53 with its own 4.
+
+Options measured for particular models stand as comments in the agents
+VAF ships (`vaf_flow_writer`, `vaf_builder`, Trico, `vaf_default`,
+`vaf_max`): for inkling-2-mini its level and Unsloth's sampling, for
+qwen4 `think: low` and `draft_num_predict: 2`. When an agent runs on one
+of them, uncomment those lines (in the inspector's file view; a built-in
+agent then becomes a project copy, which keeps the comments).
 
 **Which model answered:** the telemetry under an answer names the model in
 its header and lists the Ollama options the turn ran with (`num_ctx`,
@@ -212,9 +254,12 @@ several turns belong in the Workbench.
 ### Built-in agents
 
 `trico`, `vaf_builder` (the assistant that writes agents, tasks,
-skills and flows) and `vaf_flow_reviewer` (answers the design checklist of
+skills and flows in the Workbench), `vaf_flow_writer` (writes and corrects
+the drafts of *Build a flow*: `vaf_builder` without the check and the
+building blocks as tools, since the flow does both around it) and
+`vaf_flow_reviewer` (answers the design checklist of
 *Build a flow* when you ask for a design review) ship with VAF, like the built-in skills: every project has them,
-and they improve with every update. `vaf_builder` runs on `model: default-builder`, the
+and they improve with every update. `vaf_builder` and `vaf_flow_writer` run on `model: default-builder`, the
 app setting `VAF_BUILDER_MODEL` (unset: the default model): writing flows asks more of a
 model than running them. The inspector marks them *built-in*.
 Saving one there (e.g. with another model) writes a **project copy**

@@ -2,7 +2,6 @@
 name: "zeugnis_pruefer"
 model: "default"
 max_tool_turns: 4
-include_thinking_history: false
 # One small skill per job instead of one big prompt: each check loads only
 # the tables it needs (about 1.5k tokens), so a 32k context is plenty
 tools:

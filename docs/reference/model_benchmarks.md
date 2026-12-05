@@ -16,8 +16,10 @@ What the runs below measured, as a choice (November 2026):
 
 | Role | Take | Why |
 |---|---|---|
-| **Building flows** (`vaf_builder`, *Build a flow*) | `qwen3.8:27b` with the default thinking (about 17 GB, 32 GB of memory or more) | the local model whose flows were right every time, 5 to 12 minutes a draft; nothing leaves the computer |
-| Building flows in the cloud, when the request may leave the computer | `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_builder` with that model, `ALLOW_CLOUD_MODELS=true`) | both built all three requests right in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
+| **Building flows** (`vaf_flow_writer`, *Build a flow*), fast | `qwen4` with `think: high` and `draft_num_predict: 2`: about 25.5 GB of graphics memory with the builder's 64K context (a 32 GB graphics card, or 64 GB of shared memory), its n-gram table in the computer's RAM on top | in five runs *sources* and *reminders* right in 9 of 10, *minutes* always in the right shape, but duplicates merged by similar words (3 of 5) or the same words (2), never by meaning; 4 to 10 minutes a build with the review, a third of qwen3.8:27b's time; most builds need a round for a slip of form, which the check catches (2026-12-04/05): [as a builder](#qwen4-as-a-flow-builder-2026-12-04) |
+| Building flows, thorough | `qwen3.8:27b` with the default thinking: about 22 GB of graphics memory with the builder's 64K context (a 24 GB graphics card) | five of six builds right with every fix, and on 2026-12-05 all three without a round; its *minutes* merges duplicates with an agent, by meaning; 38 to 56 minutes for the three requests; nothing leaves the computer |
+| Building flows, a second choice with 64 GB | `inkling-2-mini` with `think: medium` (about 22 GB with Ollama 0.40.19) | one and a half to two times as fast as qwen3.8:27b; with every fix in two runs each four of six right (qwen3.8:27b: five of six), each with a broken or weak build now and then (2026-11-26/27): [as a builder](#as-a-flow-builder-2026-11-26) |
+| Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer` with that model, `ALLOW_CLOUD_MODELS=true`) | inkling-2-small built all three requests right in 3 minutes for about 7 cents (2026-11-27), glm-5.3-flash and beam in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; a small model's slips in long flows |
 | Reranking the knowledge search | with a System One model pulled anyway: `VAF_KNOWLEDGE_RERANK=decision` with `d3:2b` (51/68 on place 1, 0.9 s) or `d3:4b` (54/68, 2.2 s); else `VAF_RERANKER_MODEL=gemma4:e2b` | a decision model judges all ten candidates in one call and put more on place 1 than any dedicated reranker; without one, e2b is as good as Qwen3-Reranker 0.6B and as fast ([Reranking](#reranking-the-knowledge-search-2026-11-16)) |
@@ -129,6 +131,13 @@ no longer the 4 of `vaf_default`); how long it thinks varies (1,500–3,100
 tokens an answer), so it took 35–56 s warm, against 24–39 s for gemma and
 80–88 s for qwen. The first prompts are about 1,000 tokens longer than on
 2026-11-02 (more tools in `vaf_default`).
+
+`inkling-2-mini` as Trico (2026-11-29, after its update, `think: low`,
+Unsloth's sampling, tried in the Workbench): it uses the tools very well
+and keeps a very matter-of-fact tone, but writes only 18–28 tok/s there
+(38 in the bench's short answers) and reads new tokens at about
+310–360 a second: too slow for a conversation partner, and drier than
+Trico is meant to be. gemma4:26b stays the model for Trico.
 
 Ranges where a model ran twice. *Reading* is the reported prompt tokens
 over the prefill seconds: with the cache it counts tokens that were not
@@ -1120,7 +1129,543 @@ the CPU stayed idle (`flm-real` at 6.6 %).
   embeddings again. Measure again after an update of the FastFlowLM
   backend.
 
-### For VAF on this machine
+### inkling-2-mini, new in Ollama (2026-11-26)
+
+`inkling-2-mini` (Ollama: architecture `inkling2_loop`, 26.1B, IQ4_NL;
+tools, vision, thinking with the levels `false`, `true`, `none`,
+`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, default `high`;
+context up to 1M) runs on Linux since Ollama 0.40.18. A MoE with 5.4B
+of its parameters active per token, and **looping**: 12 of its 24 layers
+run three times per token ("more computation on each token instead of
+writing more tokens", its Ollama page). Trained in NVFP4; on this AMD
+computer Ollama runs it as IQ4_NL. Its model file brings no sampling
+values (`ollama show` lists no parameters), so a VAF agent without its
+own gets Ollama's defaults; Unsloth recommends `temperature 1.0`,
+`top_p 1.0`, `top_k 0`.
+
+Measured on the computer above (Ryzen AI Max 385, 64 GB, Vulkan) the day
+support came, as `vaf_default`, against the two models of its size we use:
+
+```
+vaf bench inkling-2-mini gemma4:26b qwen3.8:27b --agent vaf_slim,vaf_default,vaf_max
+vaf bench inkling-2-mini --agent vaf_default --option think=low      # and think=false
+vaf bench inkling-2-mini --agent vaf_default --option think=minimal \
+  --option temperature=1.0 --option top_p=1.0 --option top_k=0
+vaf bench qwen3.8:27b --agent vaf_default --option think=false
+```
+
+| vaf_default, prompt 1 · prompt 2 | Total | Generated tokens | Model calls | Failed tool calls |
+|---|---|---|---|---|
+| inkling-2-mini, `think` high (its default) | 141 s · 69 s | 2,771 · 971 | 4 · 3 | 6 · 0 |
+| inkling-2-mini, `think=low` (two runs) | 105 s · 69 s; 79 s · 40 s | 1,584 · 1,000; 1,121 · 293 | 3–4 · 2–3 | 2 · 0; 1 · 0 |
+| inkling-2-mini, `think=minimal`, Unsloth's sampling | 83 s · 53 s | 1,051 · 475 | 4 · 3 | 2 · 0 |
+| inkling-2-mini, `think=false` | **57 s · 35 s** | 544 · 496 | 2 · 2 | 0 · 0 |
+| qwen3.8:27b, `think=false` | 89 s · 50 s | 877 · 713 | 3 · 2 | 0 · 0 |
+| qwen3.8:27b, its default thinking | 70 s · 63 s | 566 · 556 | 2 · 2 | 0 · 0 |
+| gemma4:26b, its default | 24 s · 23 s | 725 · 768 | 2 · 2 | 0 · 0 |
+
+- **Right every time:** all cities looked up, Munich named, in all
+  prompts and settings. Its answers are the most detailed (wind, rain in
+  mm, a table, a summary).
+- **Thinking costs a detour:** with any level of thinking it checked the
+  numbers with `calculator` (and `get_current_datetime`), an extra round
+  or two; without thinking it called only the weather, in two calls like
+  the others, and wrote less than qwen3.8:27b. `minimal` came between
+  `low` and `false`.
+- **Without thinking, faster than qwen3.8:27b without thinking** (57 s
+  against 89 s, 35 s against 50 s): fewer tokens and rounds, not a faster
+  pace. Single runs; two runs of the same setting differed by up to 25 s.
+- **The pace is set by the looping:** reading 340–430 tokens a second
+  (qwen3.8:27b 300–320), writing 25–28 (qwen 20–27, gemma4:26b 63–78).
+  5.4B active weights with half the layers run three times are read about
+  twice per token, some 11B: from gemma4:26b's 3.8B at about 70 tokens a
+  second that gives about 24, as measured. It is the design (more
+  computation per token), so a newer Ollama is unlikely to change it much.
+- **Memory:** `ollama ps` (what the bench reports) said 24.9 GB, 6.5 GB
+  more than qwen3.8:27b at the same context and more than its weights
+  suggest (17–18 GB at 4 bit by Unsloth's table). That is Ollama's own
+  figure, not what the graphics card holds: see the builder runs below,
+  where `amdgpu_top` showed the opposite.
+- **The failed calls** were `calculator` calls: the one the log shows
+  (`vaf -v bench`) had several calculations in one expression
+  (`a - b, c - d`), and the calculator answered "use '.' for decimals",
+  which sent the model looking for a mistake it had not made. Its next try
+  was a list (`[a - b, c - d]`), answered with "does not produce a number".
+  Both now say what to do: one expression per call, or combine them
+  (`max(a, b)`).
+- Weekdays: once "Tue 27 Nov" for a Friday (`think` high, both prompts);
+  qwen3.8:27b wrote "Thu" twice. The bench does not check this.
+
+So, for now: as an agent, right and with `think=false` faster than
+qwen3.8:27b, but more than twice as slow as gemma4:26b and with more
+memory than both: no reason to change the agents' model on this computer.
+As a flow builder it is the first local alternative to qwen3.8:27b (below);
+measure again after an Ollama update that lowers its memory.
+
+**After the model's update (2026-11-29, Ollama 0.40.19)**, `think=medium`
+with Unsloth's sampling, as `vaf_default`: 105.5 s · 39.1 s, both cities,
+Munich, with the `calculator` detour of a thinking level. It wrote 38 tokens
+a second (25–28 before) and read at the same pace (410 a second cold).
+`ollama ps` said 8.3 GB, less than its weights: not what the card holds.
+The update is Ollama's inkling2 change for short histories and draft
+proposals (PR 19881): its attention kernels for short histories are
+Metal's only, its 1.2–1.26× were measured there; what reaches Vulkan is
+the cheaper draft proposals of its speculative decoding (outputs
+unchanged).
+
+In the builder's drafts the gain mostly did not show: 27.6–29.3 tokens a
+second over 10,500–12,500 tokens (26.5–27.1 before), the short correction
+36. That fits speculative decoding: short, predictable output (tool calls,
+a short answer) takes many of the drafter's tokens at once, long thinking
+and code few. *sources* right after one round (the first answer had no flow block),
+*reminders* right, *minutes* the shape right with duplicates merged by
+text; 7.2–9.6 minutes a build, 25 for all three (21–29 before). qwen3.8:27b
+reviewed with `think: low`, about two minutes each: one concern per flow,
+each a loop without `on_error: collect`, right every time. No doubled
+backslash this run.
+
+#### As a flow builder (2026-11-26)
+
+`vaf bench-build` with the three requests, inkling-2-mini with Unsloth's
+sampling (`--option temperature=1.0 --option top_p=1.0 --option top_k=0`)
+at three thinking levels, and qwen3.8:27b again as the reference with the
+current VAF (builder skills and `include_thinking_history: auto` changed
+since 2026-11-02). One build each; every flow read by hand.
+
+| Builder | sources | reminders | minutes | All three |
+|---|---|---|---|---|
+| inkling-2-mini, `think` high | 35.6 min · `1 → 1 → 0` · right | 12.9 · `0` · right | 73.3 · `1 → 1 → 0` · the shape right, duplicates merged only by text | 122 min |
+| inkling-2-mini, `think=medium` | **5.9** · `0` · right | **7.3** · `0` · right | **12.7** · `1 → 0` · the shape right, duplicates merged only by text | **26 min** |
+| the same again, Ollama 0.40.19-rc0 (2026-11-27) | **7.4** · `0` · right | **4.5** · `0` · right | **9.1** · `0` · **right** | **21 min** |
+| and a third time, with the fixed web and the trial fix | 7.7 · `0` · right | 4.4 · `0` · right | 14.7 · `1 → 0` · the shape right, duplicates merged only by text | 27 min |
+| inkling-2-mini, `think=low` | 4.0 · `0` · **broken** | 4.9 · `1 → 0` · right | 3.7 · `0` · weak | 13 min |
+| qwen3.8:27b | 16.7 · `1 → 1 → 1` · **not finished** | 8.4 · `0` · right | 13.0 · `0` · right | 38 min |
+| qwen3.8:27b again, fixed web and trial fix (2026-11-27) | 7.1 · `0` · right | 4.8 · `0` · right | 38.8 · `0` · right | 51 min |
+| qwen3.8:27b as `vaf_flow_writer` (2026-11-27) | 6.5 · `0` · **broken** | 9.7 · `0` · right | 33.9 · `0` · the shape right, duplicates merged only by text | 50 min |
+| inkling-2-mini, `medium`, as `vaf_flow_writer` | 6.2 · `0` · right | 4.3 · `0` · works, a review per customer | 21.8 · `1 → 1 → 1` · not finished (a trial error, fixed since) | 32 min |
+| `inkling-2-small:cloud` (594B MoE, 17B active), all trial fixes | **0.6** · `0` · right | **0.7** · `0` · right | **1.5** · `0` · **right** | **3 min** |
+| qwen3.8:27b, all trial fixes (2026-11-27, 12:14) | 15.6 · `0` · right | 11.0 · `0` · right (also saves the drafts to a file) | 11.2 · `0` · **right** | 38 min |
+| inkling-2-mini, `medium`, all trial fixes (12:54) | 6.6 · `0` · right | 5.5 · `0` · right | 14.2 · `5 → 0` · **right** | 26 min |
+| inkling-2-mini, `medium`, all trial fixes (14:31) | 9.6 · `0` · right | 10.4 · `0` · works, a second review per customer | 9.3 · `0` · weak: a part per turn, duplicates by text | 29 min |
+| qwen3.8:27b, all trial fixes (15:17) | 8.3 · `3 → 0` · **broken** | 12.6 · `0` · right | 35.0 · `1 → 0` · right | 56 min |
+
+Tokens written per draft: inkling high 18,000–48,600 (minutes filled the
+64K context), medium 7,600–10,400, low 3,200–4,800; qwen 10,500–16,200.
+
+- **sources**: inkling high and medium pair the pages with their hits by
+  position (the loop's `on_error: collect` keeps the place of a failed
+  page) and add what the review kept; medium's table shows only the useful
+  sources, not all rated ones. With `low` the rating loop's answers carry
+  no URL, so the review's `keep` is always empty (the field a script reads
+  that is not there; the check cannot see into a script). qwen3.8:27b ran
+  into the same loss of the URL in its second correction, which the check
+  caught in the review's message, and ended with that error; before it a
+  trial error (below) and an empty answer.
+- **reminders**: right at every level and for qwen: one script filters
+  and groups per customer, the review shows the list with a working
+  cancel, one draft per customer, nothing sent.
+- **minutes**: qwen3.8:27b's extraction task asks for every task exactly
+  once, and an agent merges the parts' lists when there are several: the
+  reference again. inkling's flows have the right shape (parts, a review
+  with an editable list read back, open tasks apart without a mail, a
+  draft per person, an overview as `output`), but merge duplicates only
+  where the words are the same and do not ask the extraction for each task
+  once. With `low` the transcript is cut by `split_text` by paragraph: a
+  part per turn, where "Ben: Mache ich" alone says nothing (gemma4:26b's
+  mistake of 2026-11-06).
+- **Correction rounds**: in the `high` run (before the task text fix of
+  the same day) a correction answered with the missing agent alone, no
+  flow: "the flow stays as it is" was meant for a changed flow. The
+  correction tasks now say so only when a flow is changed.
+
+Two things of the trial run showed: in the `medium` and `low` runs (20:17
+and 20:43) all five pages of the trial failed to load, so the rating loop
+got nothing and `low`'s missing URL stayed unseen (the high run at 17:36
+and qwen's at 19:38 loaded them; the record does not keep why). And the
+trial runs a loop on its first items only: qwen's script that compared
+five page texts with all 24 URLs failed there although a real run would
+not have.
+
+The second `medium` run (2026-11-27, Ollama 0.40.19-rc0, still live web
+and the trial before its fix) built all three right without a single
+error: *sources* with a table of every rated source, *minutes* with an
+agent that merges the parts' tasks ("the same person and the same or a
+very similar task only once"), the edited list read back by a script, the
+open tasks apart, a mail per person and an overview. Builds of the same
+model and level differ: one run is a sample.
+
+The third run, on the bench's fixed web (a paywall and a short page among
+the hits), met real data in the trial's rating loop and built *sources*
+and *reminders* right again; *minutes* merged duplicates by text again.
+
+qwen3.8:27b on the same terms built all three right without a correction.
+Its *sources* checks strictly that ratings and sources match in number;
+in the trial, which rated two of three sources, that raised, and the
+trial fix made it a hint instead of a round (the day before the same kind
+of check cost it the build). Its *minutes* took 38.8 minutes in a single
+draft: it called `check_flow_draft` three times and `flow_building_blocks`
+once itself, although the draft task says not to (the next step checks),
+and ended at 97 % of its 64K context with 128,000 tokens read. Its agent
+`vaf_builder` told it to do both in its own prompt; *Build a flow* now
+writes with `vaf_flow_writer`, which has neither tool.
+
+With `vaf_flow_writer` (no more self-checks: one model call per draft)
+qwen3.8:27b's *minutes* still took 33.9 minutes: 46,700 tokens of
+thinking in a single call, 93 % of its context. Its *sources* read the
+pages as records with a field `text`, while `scrape_website` gives the
+text itself: the filter kept nothing, nothing was rated, the review's
+list stays empty. The fixed web showed it ("loop 'rate' had nothing to
+go over"), but as a hint, so no round corrected it. inkling-2-mini's
+*reminders* asks per customer (*send* / *skip*, nothing is sent) instead
+of one review of the whole list; its *minutes* failed on an error of the
+trial itself: a review prefilled from the step before
+(`default: "{{ steps.format }}"`) answered the trial with that text, and
+the script reading the answer back could not parse it. The trial renders
+the defaults as the real step does since. The same had hidden a gap in
+qwen's *minutes*: its tolerant script read nothing from that text, and
+the mail loop was never tried.
+
+`inkling-2-small:cloud`, the large model of the same family, as the upper
+bound with every trial fix: all three right at the first draft in under
+three minutes, for about 7 cents (87,000 tokens in, 45,000 out). Its
+*minutes* is the one the challenge describes: the extraction leaves out
+discussion and what is done, an agent merges the parts' tasks "even when
+they are worded differently; one entry per task", the edited list is read
+back by a script, open tasks apart, a mail per person, an overview. So
+the request, the builder's skills and the check carry a model that can
+do it; what the local models miss is theirs.
+
+The first runs of both local models with every fix in place (the fixed
+web, the trial's cut loops and rendered reviews, `vaf_flow_writer`) built
+all three right: both *minutes* merge the parts' tasks with an agent
+(inkling-2-mini's task says "the same person and the same task, also in
+other words"), read the edited list back by a script, keep the open
+tasks apart and draft a mail per person. inkling-2-mini's first draft
+left out `script:` in five script steps, which the check found and one
+round fixed. In both *sources* the trial's add loop got nothing: its
+sample ratings say `useful: false`, so the prefilled list was empty, the
+flow's part was right.
+
+The second runs on the same terms: qwen3.8:27b's *sources* names each
+deduplicated hit `url` in the reading loop and passes the whole record as
+the URL (`url: "{{ url }}"` for `{url, title, snippet}`), so every page
+fails; the trial showed it (all three pages kept as error entries, then
+a rating loop with nothing to go over), as hints. inkling-2-mini's
+*minutes* splits the transcript with `split_text` by paragraph (a part
+per turn) and merges duplicates by text; its *reminders* asks again per
+customer after the review of the list.
+
+With every fix, two runs each: qwen3.8:27b five of six builds right
+(38 and 56 minutes), inkling-2-mini four of six right and one more
+working (26 and 29 minutes). Each model has a build the trial's hints
+pointed at and no round corrected.
+
+So: **`think=medium` is the level for building** (more thinking did not
+make the flows better, only five times as slow; less broke one): *sources*
+and *reminders* right in all three runs, *minutes* in one of three (the
+other two have the right shape but would list a task said in other words
+twice); 4.4 to 14.7 minutes a build (21 to 27 minutes for all three),
+about twice as fast as qwen3.8:27b (38 to 51 minutes). Neither is
+reliable at merging what a meeting says twice in other words (qwen3.8:27b
+merged by meaning in two of three builds, inkling-2-mini in one of four),
+and qwen3.8:27b broke *sources* in one of three builds as well: with a
+trial that now meets real pages and rendered reviews, both models'
+weak spots show, and the next runs count more than the earlier ones. With 0.40.19-rc0 it took 21.5 GB of graphics memory and
+0.8 GB GTT while building (`amdgpu_top`), about 4 GB less than with
+0.40.18; the speed did not change (27–28 tokens a second). As builders,
+with the builder's 64K context and `OLLAMA_NUM_PARALLEL=2`, inkling-2-mini
+then took less memory than qwen3.8:27b: 21.5 GB graphics memory and
+0.3–0.8 GB GTT against 22.2 GB and 1.3 GB. A long context costs a dense
+model far more (qwen's context cache), while inkling's grows little.
+`ollama ps` said the reverse at the same time (qwen3.8:27b 17 GB, inkling
+24 GB): its figure is what Ollama plans for, and for these two models it
+is off by several GB in opposite directions. What a model really takes
+on this computer, `amdgpu_top` (or the system's GPU monitor) tells; the
+bench's "loaded" figure comes from `ollama ps`.
+
+#### qwen3.8:27b as the design reviewer (2026-11-27)
+
+inkling-2-mini (`think=medium`) built, qwen3.8:27b answered the design
+review's nine questions, first without thinking (the agent's `think:
+false` then), then with `low`. All three builds passed the check; every flow read by hand and
+its scripts run on sample data.
+
+| Request | Minutes | Errors per check | Concerns | The flow |
+|---|---|---|---|---|
+| sources | 7.0 | `0` | 5 | the review's table is one line with a literal `\n` |
+| reminders | 15.0 | `1 → 0` | 0 | right |
+| minutes | 11.4 | `0` | 3 | an agent merges the parts' tasks; the edited list is read back wrong |
+
+- **sources**: the flow is right but for one thing: `build_review` joins
+  the table's lines with `"\\n"`, a backslash and an n, so the review
+  shows the table as one line. None of qwen's five concerns names it.
+  Three are wrong (`item_var: query` against the input `queries`, a list
+  input "one query per line", `show:` as "model-like" output), two are
+  matters of taste (a larger model for the rating, 8,000 characters for
+  the rating agent).
+- **minutes**: the shape is the one the challenge describes (parts of
+  1,800 words, an agent merges the parts' tasks "dieselbe Aufgabe nur
+  einmal", a review with the list, a mail per person). Two of qwen's
+  concerns name the merging agent, but advise a script "for determinism",
+  which can only merge by text: the weak spot of earlier builds. The
+  third asks for `on_error: collect` in both loops. The real fault is
+  unnamed: `parse_tasks` strips the line numbers with
+  `r'^\\s*\\d+…'`, a raw string with doubled backslashes that matches
+  nothing, so the person of `1. Anna | …` is "1. Anna", the mail begins
+  "Hallo 1. Anna," and "(offen)" never goes to the open tasks; the
+  overview is one line with literal `\n` as well.
+- **reminders**: nine times "ok", and the flow is right.
+
+So the design review asks about the design and answers about it: 8
+concerns, 2 of them on a real weak spot, with advice that leads to another
+one, and 3 wrong. The two faults of this run are in the scripts' code
+(the same doubled backslash, as in a JSON string), which neither the
+review nor the trial sees: the trial runs the scripts, but "1. Anna" and
+a line with `\n` in it are data it cannot tell from right ones. One run;
+a review concern does not start a correction round, and on these answers
+it should not.
+
+The same again with `--reviewer-option think=low` (17:23): a review took
+1:42 to 2:23 minutes instead of about 45 seconds.
+
+| Request | Minutes | Errors per check | Concerns | The flow |
+|---|---|---|---|---|
+| sources | 10.2 | `0` | 1 | the table one line with a literal `\n` again |
+| reminders | 7.8 | `0` | 2 | right, with the two gaps qwen named |
+| minutes | 16.9 | `1 → 1 → 1` | 0 | not finished (an error of the trial, fixed since); duplicates by text |
+
+- **reminders**: both concerns are right, and neither the trial nor a
+  reading by hand had seen them: a failed draft ends up as `subject: null,
+  body: null` without a word of the error, and `analyze_tabular_file`
+  reads at most 100 rows without `rows`, so a longer list makes `read`
+  fail.
+- **sources**: one concern, right and small (no `on_error: collect` in the
+  search and the add loop); the table's `"\\n"` stays unseen.
+- **minutes**: nine times "ok", although `merge_tasks` merges by the first
+  60 characters of the normalised text, and the extraction's "the same
+  task only once" sees one part at a time. The build failed on the trial:
+  the review prefilled a textarea with the merge's JSON text, which the
+  template reads as a list; the form shows it as JSON, the trial wrote one
+  Python repr per line, and the script reading the JSON failed in the
+  draft and both corrections. The trial answers with the form's text
+  since.
+
+With `low` qwen3.8:27b's review is worth its two minutes: 3 concerns, all
+right, 2 of them gaps nothing else found, none wrong (with `false` 8, 3
+wrong). What it does not see: code that reads plausibly (the doubled
+backslash) and merging by text, which it took for the right use of a
+script. `vaf_flow_reviewer` thinks with `low` since.
+
+A second run with `low` (18:24, the trial fix in place): *sources* right,
+one concern (again no `on_error` in the add loop); *reminders* works, but
+its script for the saved drafts joins with `"\\n"`, and qwen named
+exactly that ("a literal backslash-n … one long line"); *minutes* has the
+right shape and merges by text again (unnamed), and its first draft's
+`r"^\\d+[.)\\-:]"` failed in the trial ("bad character range"), which
+one round fixed; qwen's one concern there: the extraction is the judging
+step and runs without thinking. Two runs with `low`: 6 concerns, none
+wrong. The doubled backslash came in each of inkling-2-mini's last three
+runs (five places), qwen3.8:27b's flows did not have it. The flow check
+reports it as an error since, so a correction round fixes it (all five
+places of those runs are found, `replace("\\n", " ")` is not).
+
+### qwen4, new in Ollama (2026-12-04)
+
+`qwen4` (Ollama 0.40.21: architecture `qwen4exp`, 56.4B, Q4_K_M; tools,
+vision, thinking with the levels `false`, `low`, `medium`, `high`, `xhigh`,
+`max`, default `high`; context up to 1M; Apache 2.0). Its model file
+brings its sampling (`temperature 1`, `top_k 20`, `top_p 0.95`) and
+`draft_num_predict 4`: speculative decoding with a draft of 4 tokens, part
+of its pace. Those are Qwen's settings for thinking (Unsloth's page for
+Qwen4-35B-A3B: `temperature 1.0`, `top_p 0.95`, `top_k 20`, no presence
+penalty); without thinking Qwen recommends `temperature 0.7`, `top_p 0.8`,
+`presence_penalty 1.5`, which an agent with `think: false` sets itself. A
+35B model with 3B active parameters plus the n-gram table would fit both
+its size and its pace; Ollama's page does not say which variant it is.
+Qwen keeps the thinking of earlier turns ("preserve thinking"), as VAF's
+`auto` does for this family. As `vaf_default` with those defaults (`vaf bench qwen4`, so
+thinking `high`), on the computer above:
+
+| vaf_default | Total | Generation | Reading (cold) | Cities | Warmest |
+|---|---|---|---|---|---|
+| prompt 1 (cold) | 47.4 s | 1,340 tokens at 53.8 tok/s | 828 tok/s, new tokens 911 | ✔ (+calculator) | – |
+| prompt 2 (warm) | 25.5 s | 972 tokens at 53.3 tok/s | new tokens 828 | ✔ (+calculator) | ✔ Munich |
+| `think=low`, prompt 1 | 30.9 s | 726 tokens at 53.0 tok/s | 945 tok/s, new tokens 918 | ✔ (+calculator) | – |
+| `think=low`, prompt 2 | **18.9 s** | 725 tokens at 52.1 tok/s | new tokens 822 | ✔ (+calculator, get_current_datetime) | ✔ Munich |
+| `draft_num_predict=2` (thinking `high`), prompt 1 | 36.1 s | 1,273 tokens at **67.1 tok/s** | 945 tok/s, new tokens 918 | ✔ (+calculator) | – |
+| `draft_num_predict=2`, prompt 2 | 18.6 s | 923 tokens at **67.5 tok/s** | new tokens 819 | ✔ (+calculator) | ✔ Munich |
+| `draft_num_predict=3`, prompt 1 | 35.3 s | 1,161 tokens at 63.3 tok/s | 952 tok/s, new tokens 921 | ✔ (+calculator) | – |
+| `draft_num_predict=3`, prompt 2 | 24.7 s | 1,085 tokens at 61.2 tok/s | new tokens 833 | ✔ (+calculator) | ✔ Munich |
+| `think=low`, `draft_num_predict=2`, prompt 1 | 27.8 s | 712 tokens at 65.5 tok/s | 946 tok/s, new tokens 913 | ✔ | – |
+| `think=low`, `draft_num_predict=2`, prompt 2 | **16.2 s** | 600 tokens at 63.9 tok/s | new tokens 839 | ✔ | ✔ Munich |
+
+- **Fast for its size:** writing 53–54 tokens a second, about as fast as
+  gemma4:26b (54–62) and twice qwen3.8:27b (20–27); reading new tokens
+  at 830–910 a second, close to gemma4:26b (900–1,100), four times
+  qwen3.8:27b. That pace with 56B weights means few of them are active
+  per token (a MoE); how many, `ollama show` does not say.
+- **Right**, both cities, Munich, with one `calculator` check per prompt
+  (its default thinking). The cache worked: each later call read only
+  its new tokens.
+- **Memory:** `ollama ps` said 22.3 GB, less than 56.4B at 4 bit
+  (about 33 GB): Ollama's figure again, not what the card holds. While
+  building (`vaf bench-build`, 64K context) `amdgpu_top` showed 24,272 MiB
+  of graphics memory (about 25.5 GB) and GTT next to nothing, against
+  21.5 GB for inkling-2-mini and 22.2 GB for qwen3.8:27b in the same role
+  (their GTT 0.3–1.3 GB on top). Part of qwen4's 56.4B is an n-gram table
+  it reads from disk or the computer's RAM, not from graphics memory: the
+  GPU holds the rest, so more model for little more graphics memory than
+  the two (the table's RAM comes on top, outside the graphics figures).
+- **With `think=low`** it wrote half as many tokens at the same pace:
+  30.9 s cold, 18.9 s warm, right again. Warm that is faster than
+  gemma4:26b (23–24 s), cold a little slower (24 s): a model more than
+  twice gemma4:26b's size as fast as it, a candidate for the agents and
+  Trico once measured in flows and long chats.
+- **`draft_num_predict=2` writes a quarter faster** than its own 4: 67
+  tokens a second instead of 53, the same answers at the same length
+  (36.1 s and 18.6 s with `high`); 3 lies between (61–63). Both together,
+  `think=low` and a draft of 2: 27.8 s cold, **16.2 s warm**, right, two
+  model calls a prompt without the `calculator` check. The agents VAF
+  ships carry these lines as comments (`vaf_default`, `vaf_max`, Trico),
+  and the builders those of inkling-2-mini and qwen4's draft. As with nemotron-3.5-lightning, a
+  shorter draft is accepted more often; for qwen4 an agent of its own
+  with `draft_num_predict: 2`.
+- Single runs. As a builder and in the flows not measured yet.
+
+#### qwen4 as a flow builder (2026-12-04)
+
+`vaf bench-build qwen4 --reviewer qwen3.8:27b --option think=medium
+--option draft_num_predict=2`, the day it came; every flow read by hand.
+
+| Request | Build | Errors per check | The flow | Review (qwen3.8:27b, `low`) |
+|---|---|---|---|---|
+| sources | 4.5 min | `4 → 0` | right; pages and hits joined by URL; the rating loop has `on_error: continue` while the review joins ratings by position | 1 concern: exactly that gap, with the fix |
+| reminders | 3.1 min | `0` | right; the digest numbers the drafts without customer and address | 1 concern: 100 rows at most in `analyze_tabular_file` |
+| minutes | 5.3 min | `1 → 0` | the shape right, but parts of 8,000 words by default ("holds a usual transcript as one part"), so the bench's 775 words go in one call; across parts duplicates only by text | 2 concerns: thinking off for the extraction; a failed part stops the run (by design: an error, not a silent gap) |
+
+- **Fast without slowing down in long drafts:** 61.8–66.8 tokens a second
+  over 7,000–14,000 tokens (inkling-2-mini 28–29 there), 74.6 in a short
+  correction; 13 minutes for all three builds, the reviews took longer
+  (2–3 minutes each). qwen3.8:27b took 38 to 56 minutes for the three.
+- **The first drafts had form slips the check caught:** *sources* named
+  four scripts without writing the Python block, *minutes* put the flow in
+  a block of six backticks; one round fixed each.
+- **The code is careful:** explicit errors for unexpected shapes, ISO
+  dates checked, no doubled backslashes. Its weak spots are of the design:
+  `on_error: continue` where a list is joined by position, and a part size
+  that sidesteps what *minutes* asks for.
+
+The same with `--option think=high` (18:09, before the `on_error` rule):
+
+| Request | Build | Errors per check | The flow | Review |
+|---|---|---|---|---|
+| sources | 4.4 min | `0` (1 hint: the trial's cut rating loop) | right; each page paired with its URL inside the reading loop, duplicate URLs also without `#`/`?`, the review script checks one rating per source | 1 concern, half right: no `on_error` on the rating loop (a failed rating stops the run); "with collect the join would crash" is wrong |
+| reminders | 4.1 min | `1 → 1 → 0` (no flow block, then `output` a nested step) | right; the drafts loop has `on_error: continue` | 1 concern: that `continue` |
+| minutes | 10.3 min | `1 → 3 → 0` (YAML, then fences that did not close, `output` nested) | right: parts of 2,500 words at paragraphs or sentences, duplicates merged per person when most of a task's words match (not only the same words), two lists in the review (assigned, open) and *release* / *cancel* | 1 concern: thinking for the extraction |
+
+- **Better designs, more slips of form:** with `high` qwen4 joined by
+  URL instead of position, took the parts as asked and merged duplicates
+  by word overlap, a step towards "the same task in other words"; but
+  wrapped or fenced its answers wrongly more often, and three of six
+  rounds went to that. 18.8 minutes for the three builds (13 with
+  `medium`), still half of qwen3.8:27b's time.
+- **Writing pace held:** 62–71 tokens a second, also over the 21,500
+  tokens of *minutes*' draft.
+
+`think=high` with `temperature=0.8` (18:56, after the `on_error` rule;
+Qwen recommends 1.0 for thinking): 4.7, 4.9 and 9.8 minutes with the
+reviews, `3 → 0`, `0`, `1 → 0` (four scripts without their Python block,
+a syntax error). Two rounds of form instead of three, within what single
+runs vary; no faster (63–70 tokens a second). Every loop now has
+`on_error: collect`. *sources* and *reminders* right (*reminders* also
+saves the drafts to a file); *minutes* weaker than at 1.0: parts of 4,000
+words by default (the bench's transcript in one call again), duplicates
+only by the same words and across people, and the mails written by a
+script from a template instead of a model. Nothing for 0.8; qwen4 stays
+at its own 1.0. The trial of *sources* stopped at the reading join (6
+hits, 5 pages read: its loop cut short, reported as a hint), so the
+rating loop and the review went untried.
+
+A second run with `think=high` and a draft of 2 (20:02, the `on_error`
+rule in place): 6.4, 5.0 and 9.4 minutes with the reviews, `5 → 0`,
+`1 → 0`, `4 → 0`, and **no concern** from the review in any of the
+three. All three right; every loop `on_error: collect`; *minutes* in
+parts of 4,000 words by default again (one call for the bench's
+transcript), duplicates merged per person by word overlap (70 %). The
+rounds were all form: a task declaring inputs its prompt does not use
+(one cause, five errors), an answer whose last block was not closed by its
+own fence (the check called it "cut off, most likely because the context
+was full" at 33 % of it: misleading; since then the message names the
+fence the block opened with and puts the mismatch first), and the Python
+block left out again.
+
+Two more runs with `high` (20:51 and 21:10, the new fence message in
+place):
+
+| Run | sources | reminders | minutes |
+|---|---|---|---|
+| 20:51 | 4.5 min · `0` · right | 5.7 · `1 → 0` · right | 8.9 · `6 → 0` · right (parts of 1,500 words, duplicates per person by `difflib` ≥ 0.85) |
+| 21:10 | 6.3 · `4 → 1 → 1` · **not finished** | 5.0 · `1 → 0` · right (`on_error: continue` on the drafts) | 8.6 · `1 → 0` · right (parts of 6,000 words) |
+
+*sources* at 21:10 failed on form alone: the first draft left out the
+Python block, the first correction left out the new task, and the last
+answer opened its flow with `----` (four dashes), which is no
+frontmatter, so the check found "no flow file". The trial caught a real
+slip in *minutes* (a constant used but not defined). Again `output` on a
+step inside a condition (third time) and a task declaring an input its
+prompt does not use.
+
+**qwen4 with `high`, four runs:** 11 of 12 builds right, 4–10 minutes
+each (with the review), one lost to form. At least one round of form in
+nine of twelve; the Python block left out in five of the 16 qwen4 drafts
+so far. The designs vary from run to run (parts of 1,500 to 6,000 words,
+duplicates by word overlap or `difflib`), the flows hold. qwen3.8:27b
+took 38–56 minutes for the three and built five of six right.
+
+A fifth run (2026-12-05, 12:55): 5.7, 5.9 and 7.7 minutes, `3 → 0`,
+`1 → 0`, `0`, no concern; *sources* and *reminders* right. Read again
+for how *minutes* merges duplicates, the five `high` runs: by word
+overlap (60 % and 70 %), by `difflib` (0.85), and twice only by the same
+words (per person, lower case, without punctuation). The shape is right
+every time, the merging never by meaning, the challenge's point; that
+counts as "the shape right, duplicates by text" as for inkling-2-mini, so
+of the 15 builds: *sources* 4 of 5 right, *reminders* 5 of 5, *minutes*
+3 of 5 with a merging that catches other wordings in part, 2 by text.
+
+qwen3.8:27b on the same day as the comparison (`think` its own, the same
+reviewer): 18.5, 8.8 and 25.2 minutes, 52.5 for the three, all without a
+round, all right; its *minutes* has an agent merge the parts' tasks ("a
+task named more than once comes exactly once"). Five concerns of seven
+from the review.
+
+### Thinking of earlier turns: kept or left out (2026-11-26)
+
+`include_thinking_history: auto` leaves the thinking of earlier turns out
+for gemma4 and keeps it for other models. Whether that is right shows in
+the second prompt's first model call: the tokens Ollama read after its
+chat template rendered the history, and whether they came from the cache.
+
+```
+vaf bench gemma4:26b qwen3.8:27b inkling-2-mini --agent vaf_default --thinking-history
+vaf bench gemma4:26b qwen3.8:27b inkling-2-mini --agent vaf_default --no-thinking-history
+```
+
+| Prompt 2, first call | kept | left out | Prompt 2 in all, kept · left out |
+|---|---|---|---|
+| gemma4:26b | 12,419 tokens · 5.8 s | 12,435 tokens · 5.5 s | 33 s · 29 s |
+| qwen3.8:27b | 13,207 tokens · **0.5 s** (cache) | 13,037 tokens · 21.0 s (read again) | 49 s · 65 s |
+| inkling-2-mini | 15,385 tokens · **0.3 s** (cache) | 13,367 tokens · 15.2 s (read again) | 57 s · 111 s |
+
+- **gemma4** removes the earlier thinking in its own template: the same
+  tokens either way. Leaving it out only saves sending it.
+- **qwen3.8** and **inkling-2-mini** keep it in the prompt: kept, the
+  history is what the model saw in the last turn and Ollama takes it from
+  the cache; left out, the history differs from it and is read again (15
+  to 21 s here, more in longer sessions). Inkling's thinking adds some
+  2,000 tokens of context, qwen's about 170.
+- So `auto` is right for all three. Whatever the family, sending the
+  thinking does no harm where a template drops it itself.
+
 
 | Role | Model |
 |---|---|

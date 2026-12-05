@@ -818,7 +818,8 @@ def build_parser() -> argparse.ArgumentParser:
                        "vaf_slim,vaf_default,vaf_max (default vaf_default)")
     bench.add_argument("--thinking-history", action=argparse.BooleanOptionalAction, default=None,
                        help="include_thinking_history for the agents: --thinking-history (keep the thinking of "
-                       "earlier turns, e.g. qwen3) or --no-thinking-history (default: the agent's, false)")
+                       "earlier turns) or --no-thinking-history (default: the agent's, auto: left out for gemma4, "
+                       "kept for other models)")
     bench.add_argument("--warm", action="store_true",
                        help="do not unload a model first (its first prompt then is no cold start)")
     bench.add_argument("--num-ctx", type=int, metavar="N",
@@ -832,7 +833,7 @@ def build_parser() -> argparse.ArgumentParser:
     bench.set_defaults(func=cmd_bench)
 
     build = sub.add_parser("bench-build", help="measure models as flow builders: the same requests with Build a "
-                           "flow, each model as vaf_builder (unattended, takes hours)")
+                           "flow, each model as vaf_flow_writer (unattended, takes hours)")
     build.add_argument("models", nargs="+", metavar="model", help="Ollama models to build with, one after the other")
     build.add_argument("--task", metavar="TASK,TASK",
                        help="the requests to build (default all): sources (Collect sources: search, read, rate, "
@@ -843,6 +844,8 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--num-ctx", type=int, metavar="N", help="context size for the builder (default its own)")
     build.add_argument("--option", action="append", type=_option, metavar="KEY=VALUE",
                        help="an Ollama option for the builder, e.g. think=false (repeatable)")
+    build.add_argument("--reviewer-option", action="append", type=_option, metavar="KEY=VALUE",
+                       help="an Ollama option for the reviewer (repeatable; default: its own, think: false)")
     build.add_argument("--note", help="written into the report, e.g. 'Ryzen AI Max 385, 64 GB, Vulkan'")
     build.add_argument("--json", action="store_true", help="the results as JSON")
     build.set_defaults(func=cmd_bench_build)
@@ -1059,7 +1062,8 @@ async def cmd_bench_build(args) -> int:
     with tempfile.TemporaryDirectory(prefix="vaf-bench-build-", ignore_cleanup_errors=True) as folder:
         try:
             bench = await build_bench.run(args.models, Path(folder), out, tasks, reviewer=args.reviewer,
-                                          options=options, note=args.note or "", progress=progress)
+                                          options=options, reviewer_options=dict(args.reviewer_option or []),
+                                          note=args.note or "", progress=progress)
         finally:
             close_all_engines()  # the database file is deleted with the folder (Windows: not while open)
     build_bench.save(bench, out)

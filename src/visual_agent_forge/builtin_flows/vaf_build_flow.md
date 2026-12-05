@@ -1,6 +1,6 @@
 ---
 name: Build a flow
-description: vaf_builder writes a flow from your description (or changes one) with the project's agents, tasks and tools, the flow check checks it, and the builder corrects what it finds, up to two times.
+description: vaf_flow_writer writes a flow from your description (or changes one) with the project's agents, tasks and tools, the flow check checks it, and the builder corrects what it finds, up to two times.
 session_history: false
 inputs:
   - name: request
@@ -28,7 +28,7 @@ inputs:
   - name: design_review
     type: bool
     label: Design review by a model (experimental)
-    description: "After the check, the agent vaf_flow_reviewer answers the design checklist (ok, concern, unsure, with why); its answers stand beside the questions in the result. Slower, and a second opinion, not a verdict: give vaf_flow_reviewer another model than vaf_builder's."
+    description: "After the check, the agent vaf_flow_reviewer answers the design checklist (ok, concern, unsure, with why); its answers stand beside the questions in the result. Slower, and a second opinion, not a verdict: give vaf_flow_reviewer another model than vaf_flow_writer's."
     required: false
     default: false
 output: result
@@ -41,7 +41,7 @@ steps:
       current_flow: "{{ inputs.current_flow }}"
   - id: draft
     type: agent
-    agent_id: vaf_builder
+    agent_id: vaf_flow_writer
     task_id: vaf_draft_flow
     inputs:
       request: "{{ inputs.request }}"
@@ -64,7 +64,7 @@ steps:
     then:
       - id: correction_1
         type: agent
-        agent_id: vaf_builder
+        agent_id: vaf_flow_writer
         task_id: vaf_correct_flow
         inputs:
           request: "{{ inputs.request }}"
@@ -87,7 +87,7 @@ steps:
         then:
           - id: correction_2
             type: agent
-            agent_id: vaf_builder
+            agent_id: vaf_flow_writer
             task_id: vaf_correct_flow
             inputs:
               request: "{{ inputs.request }}"
@@ -145,7 +145,7 @@ problems, which correction).
 | Step | What happens |
 |---|---|
 | `blocks` | `flow_building_blocks`: the project's agents, tasks, flows, and the tools with their arguments and data fields; with *Flow to change*, the files of the agents and tasks it uses, so the builder can change them too |
-| `draft` | `vaf_builder` writes the flow (and a new task or agent, if it needs one) |
+| `draft` | `vaf_flow_writer` writes the flow (and a new task or agent, if it needs one) |
 | `check_1` | `check_flow_draft`: the editor's check, plus YAML errors and the task file; with *Example inputs* and no errors also a trial run on them (the result names what ran) |
 | `round_2` | With errors: a correction with only these problems (and, with *Flow to change*, that flow, so a cut-off draft gets its missing parts from it), then the check again |
 | `round_3` | Still errors: a second correction and a last check |
@@ -177,8 +177,11 @@ DESIGN_CHECKLIST = [
     "Each agent step gets one piece (an item, a group, a short summary), not all the data: "
     "prepare in a script, one agent call per item in a loop, join in a script; its card shows "
     "how full the context got.",
-    "A loop over data from outside (web pages, mails, files) survives one broken item: "
-    "on_error: collect, and the steps after it can handle the error entries.",
+    "Each loop's on_error fits: collect for data from outside (web pages, mails, files) or a model "
+    "call per item, and always when a later step pairs its results with another list by position; "
+    "continue only when each result stands alone and a missing one is fine; none (the run stops) "
+    "only when a missing item would make the result wrong, and then the description says so. "
+    "The steps after a collect loop handle its error entries.",
     "The values fit: folders, ids, which folder or file a tool reads from or writes to; a review "
     "before a change shows what will happen.",
     "The flow's description says what it really does.",

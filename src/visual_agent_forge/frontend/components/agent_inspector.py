@@ -304,9 +304,13 @@ class AgentInspectorEditor:
                 'picker_tooltip': 'Choose skills with explanations',
             },
             {
+                # auto: by the model's family (thinking_history.py); the
+                # telemetry of a turn says what it came to
                 'key': 'include_thinking_history',
-                'label': 'Include thinking history',
-                'type': 'checkbox',
+                'label': 'Thinking of earlier turns',
+                'type': 'select',
+                'options': {'auto': 'auto (by model)', 'true': 'kept', 'false': 'left out'},
+                'booleans': True,
             },
             {
                 'key': 'preload_skills',

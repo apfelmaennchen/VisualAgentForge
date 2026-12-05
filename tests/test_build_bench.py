@@ -6,6 +6,7 @@ import asyncio
 
 import pytest
 
+from tool_helpers import workbench  # noqa: F401  (fixture)
 from visual_agent_forge.backend.services import build_bench, model_bench
 from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
 from visual_agent_forge.backend.services.flows.step_handlers import BaseStepHandler
@@ -71,9 +72,11 @@ def test_the_command_takes_models_tasks_and_a_reviewer():
     from visual_agent_forge.cli import build_parser
 
     args = build_parser().parse_args(["bench-build", "qwen3.8:27b", "gemma4:26b", "--task", "sources",
-                                      "--reviewer", "gemma4:26b", "--option", "think=false"])
+                                      "--reviewer", "gemma4:26b", "--option", "think=false",
+                                      "--reviewer-option", "temperature=0.2"])
     assert args.models == ["qwen3.8:27b", "gemma4:26b"] and args.task == "sources"
     assert args.reviewer == "gemma4:26b" and args.option == [("think", False)]
+    assert args.reviewer_option == [("temperature", 0.2)]
 
 
 @pytest.mark.parametrize("line, failed", [
@@ -103,6 +106,26 @@ def test_a_request_hides_the_example_made_from_it(tmp_path, monkeypatch):
     asyncio.run(build_bench.run(["m"], tmp_path, tmp_path / "out", ["sources"]))
     assert sorted(hidden) == ["agents/source_rater.md", "flows/collect_sources.md", "tasks/rate_source.md"]
     assert (tmp_path / "bench" / "flows").is_dir()
+
+
+def test_the_reviewer_keeps_its_own_options(tmp_path, monkeypatch):
+    """--option is the builder's (think and sampling for its model); the
+    reviewer gets --reviewer-option only, else its file's think: low."""
+    written = {}
+
+    async def build_one(project, model, task, review, out, progress, executor):
+        return build_bench.BuildResult(model=model, task=task.id)
+
+    monkeypatch.setattr(build_bench, "build_one", build_one)
+    monkeypatch.setattr(build_bench, "write_builtin_agent",
+                        lambda project, agent, model, options: written.__setitem__(agent, (model, options)))
+    monkeypatch.setattr(model_bench, "ollama_client", _NoClient)
+    monkeypatch.setattr(model_bench, "ollama_version", lambda client: "test")
+    monkeypatch.setattr(model_bench, "unload", lambda client, model: None)
+    asyncio.run(build_bench.run(["inkling-2-mini"], tmp_path, tmp_path / "out", ["reminders"],
+                                reviewer="qwen3.8:27b", options={"think": "medium", "temperature": 1.0}))
+    assert written == {build_bench.REVIEWER: ("qwen3.8:27b", {}),
+                       build_bench.BUILDER: ("inkling-2-mini", {"think": "medium", "temperature": 1.0})}
 
 
 class _NoClient:
@@ -156,3 +179,85 @@ def test_a_meeting_of_another_kind():
     assert "Ich stelle euch den Entwurf bis Freitagmittag ins interne Dokumenten-Portal" in text
     crm = (Path(build_bench.__file__).parent / "bench_data" / "crm_meeting.txt").read_text(encoding="utf-8")
     assert "falls die Agentur bis morgen früh nicht liefert" in crm and "temporär gesperrt" in crm
+
+
+def test_sources_searches_and_reads_a_fixed_web(workbench):  # noqa: F811
+    """Live hits change and can all want a captcha (2026-11-26: the trial
+    read nothing, and a flow that lost its URLs passed). The bench's web is
+    fixed: the example queries give five hits after the duplicate, a
+    paywall that fails and a landing page under 2,000 characters among
+    them; outside the bench the real tools are back."""
+    from tool_helpers import run_tool
+    from visual_agent_forge.backend.forge.tools.library import ddgs_websearch_tool, trafilatura_tool
+    from visual_agent_forge.backend.forge.tools.library.flow_tools import check_flow_draft
+    from visual_agent_forge.backend.services import bench_web
+    from visual_agent_forge.backend.services.build_bench import TASKS
+
+    draft = """---
+name: pages
+inputs:
+  - name: queries
+    type: list
+steps:
+  - id: search
+    type: loop
+    over: "{{ inputs.queries }}"
+    item_var: q
+    steps:
+      - id: hits
+        type: tool
+        tool: websearch
+        inputs:
+          query: "{{ q }}"
+          max_results: 8
+  - id: unique
+    type: script
+    script: unique
+    inputs:
+      found: "{{ steps.search }}"
+  - id: read
+    type: loop
+    over: "{{ steps.unique }}"
+    item_var: hit
+    on_error: collect
+    steps:
+      - id: page
+        type: tool
+        tool: scrape_website
+        inputs:
+          url: "{{ hit.url }}"
+          max_chars: 8000
+  - id: long
+    type: script
+    script: long
+    inputs:
+      hits: "{{ steps.unique }}"
+      texts: "{{ steps.read }}"
+---
+
+```python
+def unique(found):
+    seen, out = set(), []
+    for result in found:
+        for r in result["results"]:
+            if r["url"] not in seen:
+                seen.add(r["url"])
+                out.append(r)
+    return out
+
+def long(hits, texts):
+    kept = [h["url"] for h, t in zip(hits, texts) if isinstance(t, str) and len(t) >= 2000]
+    if len(kept) != 3:
+        raise ValueError(f"kept {len(kept)} of {len(hits)}: {kept}")
+    return kept
+```
+"""
+    queries = TASKS["sources"].example_inputs.split("queries: ", 1)[1].split("\n", 1)[0]
+    real = (ddgs_websearch_tool.DDGS, trafilatura_tool.fetch_page)
+    with bench_web.fixed_web():
+        result = run_tool(check_flow_draft, workbench.project, json_output=True,
+                          flow_text=f"````markdown\n{draft}````\n", example_inputs=f"queries: {queries}").data
+    assert result["errors"] == 0, result["report"]
+    assert "websearch × 2" in result["trial"] and "scrape_website × 5" in result["trial"], result["trial"]
+    assert "failed and kept as error entries by the loop's on_error: page" in result["trial"]
+    assert (ddgs_websearch_tool.DDGS, trafilatura_tool.fetch_page) == real

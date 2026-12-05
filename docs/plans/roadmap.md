@@ -78,6 +78,11 @@ Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
 3. **M3 rest:** edit inputs & retry, skip with manual result. (✅ Approval
    gate per tool is done, see B.)
 4. **M5 Dynamic sub-flows** (later).
+5. **Several agents on a plan** (idea 2026-12-05, after the release; what
+   Hermes Agent does with a Kanban board): a planner flow (plan, review,
+   do, check) as an example pack first, then a board of card files with a
+   folder trigger as an experiment, a board in the core only if that holds
+   ([flows roadmap](flows_roadmap.md#several-agents-on-a-plan-what-vaf-can-already-do-idea-2026-12-05-after-the-release)).
 
 ### B. Tool review and hardening — done
 
@@ -246,6 +251,16 @@ vaf knowledge reindex [--project P] [--folder F]
      sent his answer. Then as tool calls in the history, so a tool step
      that read outside content counts as outside content
      (`external_results`), and a long result shortened like an agent's.
+   - **A history strategy per agent** (after the release; idea 2026-12-04):
+     since 2026-12-04 the history moves in steps for Ollama's cache (5 to 9
+     turns). An agent setting (e.g. `history: steps | sliding | summary`)
+     could choose: `steps` (now), `sliding` (always the last N, cheaper in
+     context, every prompt read anew), `summary` (at each step a model call
+     writes a summary of the turns that drop out, kept as the history's
+     first part until the next step). It matters for chat agents (Trico,
+     the general agents); agent steps of flows mostly run as single calls
+     without history. Measure first: Prefill pace and answer quality in
+     long chats with the current steps.
    - Drag & drop for flow steps (optional; up/down exists).
    - Group loop sub-sessions under their parent in the chat session list.
    - Idea: a **UI agent** in the chat that does what the UI does (create an
@@ -872,6 +887,32 @@ Safety:
 - Code is outside content (a comment can carry instructions): the git
   tools are `external_content=True`; commit and push ask for approval.
 
+### D10. Ideas from Hermes Agent (idea 2026-12-05, after the release)
+
+Hermes Agent (Nous Research) stands out with a learning loop, a reviewed
+memory and a gateway to messengers (most of it as the project describes
+itself). Three ideas for VAF, each visible and confirmed by the person,
+never in the background (no hidden prompts):
+
+1. **A memory review, proposed:** after a longer session (or on
+   request) Trico proposes what he would keep (facts about the person,
+   decisions, preferences) as a list; the person ticks what goes into
+   memory (`memory_store_fact`). Hermes reviews every 10 turns on its own
+   and saves; here nothing is stored unseen.
+2. **Skills from experience, reviewed:** when a chat solved something
+   hard in several steps, the agent proposes a skill (the steps as
+   instructions), shown in the skill inspector before it is saved and
+   loaded. Close to D8 (a chat becomes a flow): a skill is the smaller
+   step, for work that stays a conversation. Hermes writes and loads its
+   skills itself; a skill that writes itself unreviewed is an opening for
+   whatever a web page or a mail slipped into the chat.
+3. **Trico on a messenger:** Signal, Matrix or Telegram as a channel next
+   to mail (a mail trigger with `session: trico` exists). First with what
+   VAF has: a webhook trigger for incoming messages and a tool step or an
+   `http_utils` call for the answer; a gateway of its own only if that
+   carries. Sender checks as for mail (only known senders, the review
+   rules unchanged).
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -1012,6 +1053,58 @@ Checklist per area:
 
 ✅ Small known item: the example flow's script tag `#pdate` (now `#hello`).
 
+#### After the release: code quality (assessment of 2026-11-25)
+
+Static analysis (ruff, mypy, bandit) and the security review of 2026-11-25
+found no real errors left in the core, but four structural weak spots,
+in this order:
+
+1. **Broad exception handlers.** About 120 `except Exception` in `src/`.
+   Many are deliberate (a broken trigger must not stop the server, a tool
+   error becomes a result the model reads); some may swallow errors that
+   should be seen. Go through them: keep the deliberate ones with a comment
+   why, narrow the others to the exceptions meant, log what is caught.
+   First, because it helps most when VAF runs on other people's computers.
+2. **Split `trigger_service.py`** (about 1,240 lines, one class for all five
+   trigger kinds) into one part per kind (schedule, folder, mail, webhook,
+   watch) behind the shared start, claim and event logic. The kind modules
+   (`trigger_mail`, `trigger_webhook`, …) are there already.
+3. **Types beyond the core.**
+   - The SQLAlchemy models move to `Mapped[...]`: mypy then sees `job.status`
+     as `str` instead of `Column[str]` (about 50 findings).
+   - Tools become a typed object instead of a function with attributes
+     hung on it by `@ollama_tool` (`ollama_schema`, `args_model`, …).
+   - `FlowTrigger.id` is a `str` after validation (about 60 findings in
+     `trigger_service`), and the `Optional`s that are never `None` at run
+     time (`self.db` in the job worker) are resolved.
+   - Then mypy in CI ([tool.mypy] `files`) grows area by area: services,
+     tools, frontend.
+4. ✅ **Split `flow_check_service.py`** (1,670 lines, 2026-11-27): pure moves
+   by subject, behaviour unchanged (all tests unchanged but their imports):
+   - `flow_draft.py` (~525): what *Build a flow* does with an answer:
+     `check_text`, `draft_parts`, `repair_draft`, `repair_field_refs`,
+     `tool_notes`, `outline`;
+   - `flow_versions.py` (~105): saving a built flow: `replaced_files`,
+     `users_of`, `next_version`, `own_flow_ids`;
+   - `trigger_check.py` (~210): the triggers' part, functions on the flow
+     instead of methods of the checker;
+   - `script_escapes.py`: doubled backslashes in scripts;
+   - `flow_check_service.py` (~915): the check of a flow's steps and
+     references.
+   Still to do when the core is next changed: the tool-argument checks
+   (`_check_tool`, `_text_for_list` and their helpers, ~150 lines) into a
+   module of their own; they read the scope of the steps seen so far.
+5. **The other large modules** (no module over about 800 lines, see
+   CLAUDE.md), split by subject when a change touches them:
+   `frontend/.../flow_ui.py` (1,433), `trigger_service.py` (1,239, item 2),
+   `flow_editor.py` (1,226), `chat_ui_class.py` (1,110), `cli.py` (1,105:
+   one module per command group), `schemas/flows.py` (965).
+
+Not urgent: the remaining classes of only static methods
+(`SystemPromptBuilder`, `FlowLoaderService`), `List`/`Dict` next to
+`list`/`dict`, and the two most nested functions (the ReAct turn loop,
+the page setup in `frontend/main.py`).
+
 ### F. Audit trail (designed, postponed)
 
 Goal: for every output, show exactly what produced it.
@@ -1105,8 +1198,10 @@ or git URL>` (the pack format, `examples.yaml` and its folders, nearly
 allows it already). Examples then do not tie the code, its tests and its
 documentation to them.
 
-Launch polish: a version number that is shown and released, CI running the
-tests, screenshots in the README, ✅ `docs/developer/writing-tools.md` (B, 2026-11-24).
+Launch polish: a version number that is shown (✅ `v0.1.0` in the footer
+and the API) and released (a git tag and a GitHub release: open), ✅ CI
+running the tests and ruff/mypy, ✅ screenshots in the README, ✅
+`docs/developer/writing-tools.md` (B, 2026-11-24).
 When the repository goes public: switch on *Settings › Code security ›
 Private vulnerability reporting* (GitHub offers it for public repositories
 only); `SECURITY.md` points to it.
@@ -1134,6 +1229,8 @@ only); `SECURITY.md` points to it.
 | 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
 | 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
+| 17a | D10 Ideas from Hermes Agent: a proposed memory review, reviewed skills from experience, Trico on a messenger (after the release) | Agents that remember and learn in the open |
+| 18 | E Code quality after the release: exception handlers, split `trigger_service`, types, split `flow_check_service` ✅ and the other large modules | Errors visible on other computers; the largest modules easier to change |
 
 Running alongside: E (review + tests, one area at a time), G (docs and
 examples), D.3/D.4 (small UI items when they fit).

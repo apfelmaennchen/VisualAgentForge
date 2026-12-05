@@ -3,7 +3,7 @@ An agent file (agents/*.md) as the backend reads it: defaults and the model
 alias come from the app settings. API clients get schemas.agents.AgentInfo.
 """
 
-from typing import Any, List, Optional
+from typing import Any, List, Literal, Optional
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.sessions import SESSION_NAME
@@ -62,7 +62,11 @@ class AgentConfig(BaseModel):
     )
     options: OllamaOptionsSchema = Field(default_factory=OllamaOptionsSchema)
     system_prompt: str
-    include_thinking_history: bool = False
+    include_thinking_history: bool | Literal["auto"] = Field(
+        default="auto",
+        description="Whether earlier turns' thinking goes back to the model; auto: by the model's family "
+        "(left out for gemma4 as its guidelines say, kept for the others, which keeps Ollama's cache)",
+    )
     preload_skills: bool = Field(
         default=False,
         description="Put the instructions of the listed skills into the system prompt instead of "

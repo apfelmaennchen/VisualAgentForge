@@ -33,10 +33,6 @@ from visual_agent_forge.frontend.components.flow_ui.flow_run_store import FlowRu
 
 _SLUG = re.compile(r"[^a-z0-9_-]+")
 
-# Key that was hard-coded in frontend/main.py before projects had a UI; it
-# is imported once if it still belongs to a project, then no longer needed.
-LEGACY_API_KEY = "vaf_live_OwqCalJSbIcan-FuLPBlGzJROw9Jhytr"
-
 
 def project_slug(name: str) -> str:
     """Folder name for a project name: 'Kunde Müller GmbH' -> 'kunde_m_ller_gmbh'."""
@@ -227,9 +223,6 @@ class ProjectWorkspace:
 
     async def _import_keys(self) -> None:
         """First start with an empty keyring: take over the key from the
-        settings (VAF_API_KEY) or the formerly hard-coded one."""
-        for key in (settings.API_KEY, LEGACY_API_KEY):
-            if key:
-                entry, _ = await self.connect(key)
-                if entry:
-                    return
+        settings (VAF_API_KEY)."""
+        if settings.API_KEY:
+            await self.connect(settings.API_KEY)

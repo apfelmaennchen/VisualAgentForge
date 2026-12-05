@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 import math
 import operator
+import re
 from typing import Annotated, Any
 
 from pydantic import Field
@@ -92,6 +93,17 @@ def _evaluate(node: ast.AST) -> Any:
     raise ValueError(f"Not allowed in an expression: {type(node).__name__}.")
 
 
+def _tuple_message(text: str, count: int) -> str:
+    """A comma outside a function call: a decimal comma ('16,5') or several
+    calculations at once ('21.2 - 14.2, 24.2 - 15.2'). Telling a model it
+    wrote a decimal comma when it did not sent it looking for the wrong
+    mistake (seen with inkling-2-mini, 2026-11-26)."""
+    if re.search(r"\d,\d", text):
+        return "Use '.' for decimals (16.5, not 16,5); commas only separate function arguments."
+    return (f"One expression per call: '{text}' are {count} expressions. Call calculator once for each, "
+            "or combine them in one, e.g. max(a, b).")
+
+
 def evaluate(expression: str) -> int | float:
     text = str(expression or "").strip()
     if not text:
@@ -104,7 +116,13 @@ def evaluate(expression: str) -> int | float:
         raise ValueError(
             f"'{text}' is not a valid expression. Use '.' for decimals and no units or text."
         ) from None
+    if isinstance(tree.body, ast.Tuple):
+        raise ValueError(_tuple_message(text, len(tree.body.elts)))
     result = _evaluate(tree.body)
+    if isinstance(result, list):
+        # The next try after "one expression per call" was '[a - b, c - d]'
+        raise ValueError(f"'{text}' gives {len(result)} numbers; calculator returns one. Call it once for each, "
+                         "or combine them in one, e.g. max(a, b).")
     if isinstance(result, bool) or not isinstance(result, (int, float)):
         raise ValueError("The expression does not produce a number.")
     return result

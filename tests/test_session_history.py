@@ -178,9 +178,35 @@ def test_beyond_the_share_older_results_become_outlines_oldest_first():
     assert oldest.startswith("Report title\n## Part 1\n## Part 2") and "z" * 100 not in oldest
     assert oldest.endswith(f"[shortened from {len(page):,} characters: an outline only, the rest is not "
                            "shown here; session_history_read(turn=6) shows it all]")
-    # The newest earlier turn stays whole even when nothing fits
+    # When even the outlined older turns do not fit, the newest is outlined
+    # too and the oldest turns go: a history over the context made every
+    # later prompt overflow (2026-12-04)
     tight = session_history.fit_history(history, 2048, 0.5)
-    assert tight[5]["steps"][0]["result"] == page and tight[3]["steps"][0]["result"] != page
+    assert session_history._size(tight) <= 2048 * 0.5 * session_history.CHARS_PER_TOKEN
+    assert tight[-1]["steps"][0]["result"].startswith("Report title\n## Part 1")
+    assert "[shortened from" in tight[-1]["steps"][0]["result"]
+
+
+def test_long_tool_arguments_count_and_are_left_out_in_older_turns():
+    """A file written with write_text_file is all in its call's arguments:
+    three drafts of a guide (80,000 characters) went uncounted and filled a
+    32k context on every prompt, and the model stopped without an answer."""
+    def write_turn(turn_id, text):
+        return [
+            {"role": "user", "turn_id": turn_id, "turn_index": int(turn_id), "content": "write it"},
+            {"role": "assistant", "turn_id": turn_id, "turn_index": int(turn_id), "steps": [
+                {"type": "tool", "name": "write_text_file", "args": {"name": "guide.md", "text": text},
+                 "result": "Saved workbench/s/guide.md"},
+                {"type": "content", "content": "done"}]},
+        ]
+
+    history = write_turn("3", "a" * 21500) + write_turn("5", "b" * 27900) + write_turn("6", "c" * 300)
+    sent = session_history.fit_history(history, 32768, 0.5, settled=5)
+    assert session_history._size(sent) <= 32768 * 0.5 * session_history.CHARS_PER_TOKEN
+    first = sent[1]["steps"][0]["args"]
+    assert first["name"] == "guide.md"
+    assert first["text"] == "[21,500 characters, left out here; session_history_read(turn=3) shows them]"
+    assert sent[-1]["steps"][0]["args"]["text"] == "c" * 300  # short arguments stay
 
 
 def test_a_listing_keeps_its_head_line_and_says_how_to_get_the_state_now():
@@ -249,3 +275,54 @@ def test_the_telemetry_says_what_of_the_history_the_model_got():
     assert history_text(report) == "📜 Context: 3 earlier turns sent · 1 shortened to outlines · 7 older turn(s) not sent"
     whole = session_history.history_report(session_history.fit_history(turn("8", "ok"), 32768, 0.5), 1)
     assert history_text(whole) == "📜 Context: 1 earlier turn sent · all whole"
+
+
+def _sent(history, n, num_ctx=32768):
+    """What the model gets as earlier turns, as job_service builds it."""
+    return session_history.fit_history(session_history.window(history, n), num_ctx, 0.5, settled=n)
+
+
+def _session(turns):
+    """Earlier turns 1..turns, each with a skill loaded and a long result,
+    so leaving skills out and outlines both happen."""
+    history = []
+    for index in range(1, turns + 1):
+        page = f"Page {index}\n" + "\n".join(f"## Part {p}\n{'z' * 1500}" for p in range(4))
+        history += [
+            {"role": "user", "turn_id": str(index), "turn_index": index, "content": f"q{index}"},
+            {"role": "assistant", "turn_id": str(index), "turn_index": index, "steps": [
+                {"type": "tool", "name": "load_skill_profile", "args": {"skill_name": "s"},
+                 "result": "Loaded Skill Profile [s]: steps"},
+                {"type": "tool", "name": "read", "args": {}, "result": page},
+                {"type": "content", "content": f"a{index}"}]},
+        ]
+    return history
+
+
+def test_the_window_moves_in_steps():
+    """5 turns at least, up to 9; the start moves 5 turns at once."""
+    shown = [[m["turn_index"] for m in session_history.window(_session(total), 5)][::2] for total in (4, 5, 9, 10, 14)]
+    assert shown == [[1, 2, 3, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6, 7, 8, 9], [6, 7, 8, 9, 10],
+                     [6, 7, 8, 9, 10, 11, 12, 13, 14]]
+
+
+@pytest.mark.parametrize("num_ctx, expected", [
+    (32768, [10, 15, 20, 25]),
+    # Too small for the turns until the next step: once per window every
+    # turn but the newest becomes an outline at once
+    (8192, [8, 10, 13, 15, 18, 20, 23, 25, 28]),
+])
+def test_between_steps_each_prompt_extends_the_last(num_ctx, expected):
+    """Ollama reuses its cache up to the first token that differs: between
+    the window's steps the history must be the last one plus the new turn
+    (a window sliding by one turn made it read everything again on every
+    prompt, and so did shortening one more turn each prompt)."""
+    moved = []
+    for total in range(6, 29):
+        before, after = _sent(_session(total), 5, num_ctx), _sent(_session(total + 1), 5, num_ctx)
+        # What may change: the last turn of `before`, no longer the newest
+        # (its skills go when it joins the settled block); Ollama reads it again
+        prefix = [m for m in before if m["turn_id"] != str(total)]
+        if after[:len(prefix)] != prefix:
+            moved.append(total + 1)
+    assert moved == expected

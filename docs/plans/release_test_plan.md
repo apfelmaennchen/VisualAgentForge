@@ -3,7 +3,7 @@
 The whole product, along the ways a user takes: install, first steps, the
 template flows, safety, what happens when things go wrong, and VAF running
 for days. Written for testers who do not know VAF; no knowledge of its
-code is needed. The automated tests (about 1000, on Linux, macOS and
+code is needed. The automated tests (about 1,600, on Linux, macOS and
 Windows) check the code without a model; this plan checks what only a
 person with real models, real files and real time can see.
 
@@ -194,7 +194,9 @@ makes sense, and the steps can be opened and read.
       a section of a long page, not all of it (his context bar stays
       under half).
 - [ ] A session with 30+ turns → older turns are still found when you
-      refer to them ("what did I say about X at the start?").
+      refer to them ("what did I say about X at the start?"); the answers
+      do not get slower turn by turn (the *Prefill* pace under most
+      answers stays far above the model's reading pace: Ollama's cache).
 - [ ] A draft as a file and as PDF: "write a short plan for X as a
       Markdown file", then "make a PDF of it" → he writes the file (it
       shows beside the chat), then `markdown_to_pdf` makes the PDF himself
@@ -229,7 +231,8 @@ makes sense, and the steps can be opened and read.
       the flow's inputs have that name, *Check 1* includes the trial run,
       and nothing is sent or moved by it.
 - [ ] *Builder* with *Design review by a model* ticked: *Design review*
-      runs after the check, its ✓/⚠/? stand under the checklist questions.
+      runs after the check (`vaf_flow_reviewer` thinks briefly, `think: low`),
+      its ✓/⚠/? stand under the checklist questions.
 - [ ] *Flows* in a new project lists *Build a flow* as *built-in* (no file in
       `flows/`); saving it makes a *project copy*, deleting the copy resets it.
 - [ ] *Flows › Build a flow* in a new project: describe a small job → the run

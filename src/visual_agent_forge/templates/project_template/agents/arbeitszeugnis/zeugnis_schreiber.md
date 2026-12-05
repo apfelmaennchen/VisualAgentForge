@@ -8,7 +8,6 @@ name: "zeugnis_schreiber"
 # llama3.3:70b) also set `draft_num_predict: 4` under options.
 model: "default"
 max_tool_turns: 2
-include_thinking_history: false
 tools:
   - "load_skill_profile"
 skills:

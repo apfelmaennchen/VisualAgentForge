@@ -2,7 +2,6 @@
 name: "letter_writer"
 model: "default"
 max_tool_turns: 1
-include_thinking_history: false
 # No tools: the flow gives it the contact's record in the task
 tools: []
 skills: []

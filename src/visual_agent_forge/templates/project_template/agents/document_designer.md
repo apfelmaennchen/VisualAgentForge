@@ -2,7 +2,6 @@
 name: "document_designer"
 model: "default"
 max_tool_turns: 8
-include_thinking_history: false
 tools:
   - "load_skill_profile"
   - "load_skill_resource"

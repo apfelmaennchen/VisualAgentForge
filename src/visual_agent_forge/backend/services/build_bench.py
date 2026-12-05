@@ -2,7 +2,7 @@
 Visual Agent Forge - Builder Bench
 ==================================
 `vaf bench-build`: the same flow requests built with *Build a flow*, each
-model as `vaf_builder`, in a copy of the project template. What it
+model as `vaf_flow_writer` (the writer of *Build a flow*), in a copy of the project template. What it
 measures is what a person sees in the builder panel: how many rounds,
 the errors each check found, whether the trial ran, the minutes; and
 what came out (the flow file and the run record of every build, next to
@@ -11,7 +11,9 @@ the report). Unattended: a set of builds takes hours on a local model.
 A build does not run the flow it made: that would need the person's
 reviews (and sending, adding to knowledge). Whether a flow is good is for
 a person to read in its file; the check, the trial and the rounds say
-whether the model got there.
+whether the model got there. The web the *sources* request searches and
+reads is a fixed one (bench_web.py), so every run's trial meets the same
+pages.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -32,11 +34,11 @@ import yaml
 
 from visual_agent_forge.backend.core.frontmatter import read_frontmatter
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services import model_bench
+from visual_agent_forge.backend.services import bench_web, model_bench
 from visual_agent_forge.config import settings
 
 BUILD_FLOW = "vaf_build_flow"
-BUILDER = "vaf_builder"
+BUILDER = "vaf_flow_writer"
 REVIEWER = "vaf_flow_reviewer"
 
 
@@ -278,8 +280,9 @@ def _safe(name: str) -> str:
 
 async def run(models: list[str], folder: Path, out: Path, tasks: list[str], reviewer: str | None = None,
               options: dict[str, Any] | None = None, note: str = "",
+              reviewer_options: dict[str, Any] | None = None,
               progress: Callable[[str], None] | None = None, executor: Any = None) -> BuildBench:
-    """Every task with every model as vaf_builder (and `reviewer` as
+    """Every task with every model as vaf_flow_writer (and `reviewer` as
     vaf_flow_reviewer: a design review in each build). Between models the
     last one is unloaded, so the next one has the memory."""
     project = model_bench.make_project(folder)
@@ -290,20 +293,23 @@ async def run(models: list[str], folder: Path, out: Path, tasks: list[str], revi
         for name in task.hide:
             (Path(project.path) / name).unlink(missing_ok=True)
     if reviewer:
-        write_builtin_agent(project, REVIEWER, reviewer, options or {})
+        # Its own options, not the builder's: the builder's think and sampling
+        # are for the builder's model; vaf_flow_reviewer's file says think: low
+        write_builtin_agent(project, REVIEWER, reviewer, reviewer_options or {})
     out.mkdir(parents=True, exist_ok=True)
     with model_bench.ollama_client() as client:
         bench = BuildBench(started=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                            ollama_version=model_bench.ollama_version(client), system=model_bench.system_line(),
                            note=note, reviewer=reviewer)
-        for model in models:
-            write_builtin_agent(project, BUILDER, model, options or {})
-            for task_id in tasks:
-                if progress:
-                    progress(f"{model}: {TASKS[task_id].title}")
-                bench.results.append(await build_one(project, model, TASKS[task_id], bool(reviewer), out, progress,
-                                                     executor))
-            model_bench.unload(client, model)
+        with bench_web.fixed_web():
+            for model in models:
+                write_builtin_agent(project, BUILDER, model, options or {})
+                for task_id in tasks:
+                    if progress:
+                        progress(f"{model}: {TASKS[task_id].title}")
+                    bench.results.append(await build_one(project, model, TASKS[task_id], bool(reviewer), out,
+                                                         progress, executor))
+                model_bench.unload(client, model)
     return bench
 
 
@@ -320,8 +326,8 @@ def _round_errors(result: BuildResult) -> str:
 def markdown(bench: BuildBench) -> str:
     lines = [f"# vaf bench-build, {bench.started}", "",
              f"{bench.system}; Ollama {bench.ollama_version}" + (f"; {bench.note}" if bench.note else ""), "",
-             "Each model as vaf_builder builds each request with *Build a flow* (draft, check with a trial on "
-             "the example inputs, up to two corrections)"
+             "Each model as vaf_flow_writer builds each request with *Build a flow* (draft, check with a trial on "
+             "the example inputs, up to two corrections; *sources* searches and reads a fixed web)"
              + (f"; design review by {bench.reviewer}" if bench.reviewer else "") + ".", "",
              "| Model | Request | Status | Minutes | Errors per check | Last check | Trial | Steps"
              + (" | Concerns" if bench.reviewer else "") + " |",

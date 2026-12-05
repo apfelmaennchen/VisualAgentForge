@@ -259,12 +259,15 @@ class AgentJobRun:
         return turn_index, messages
 
     def _history(self) -> list[dict[str, Any]]:
-        """The last VAF_HISTORY_TURNS turns, whole while they fit in
+        """The last VAF_HISTORY_TURNS to twice as many turns (a window that
+        moves in steps, for Ollama's cache), whole while they fit in
         VAF_HISTORY_CONTEXT_SHARE of the agent's context; beyond that older
         tool results become outlines (the session_history tools have them in
         full)."""
-        history = get_ui_session_history(self.db, session_id=self.ctx.session_id, max_turns=settings.HISTORY_TURNS)
-        return session_history.fit_history(model_history(history), self._num_ctx(), settings.HISTORY_CONTEXT_SHARE)
+        history = model_history(get_ui_session_history(self.db, session_id=self.ctx.session_id, max_turns=None))
+        history = session_history.window(history, settings.HISTORY_TURNS)
+        return session_history.fit_history(history, self._num_ctx(), settings.HISTORY_CONTEXT_SHARE,
+                                           settled=settings.HISTORY_TURNS)
 
     def _num_ctx(self) -> int | None:
         """The agent's context (num_ctx), None when its file sets none."""

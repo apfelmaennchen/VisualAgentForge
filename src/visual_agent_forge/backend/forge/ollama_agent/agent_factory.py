@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from visual_agent_forge.backend.core import agent_loader
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.core import skill_loader
-from visual_agent_forge.backend.forge.ollama_agent import ReActOrchestrator
+from visual_agent_forge.backend.forge.ollama_agent import ReActOrchestrator, thinking_history
 from visual_agent_forge.backend.forge.ollama_agent.system_prompt_builder import (
     SystemPromptBuilder,
 )
@@ -128,6 +128,8 @@ class AgentFactory:
             },
         }
 
+        keep_thinking, thinking_note = thinking_history.resolve(agent.include_thinking_history, agent.model)
+
         # Instantiate and return the ReActOrchestrator object
         return ReActOrchestrator(
             model=agent.model,
@@ -137,7 +139,8 @@ class AgentFactory:
             tool_executor=tool_executor,
             response_format=response_format,
             tool_context=tool_context,
-            include_thinking_history=agent.include_thinking_history,
+            include_thinking_history=keep_thinking,
+            thinking_history_note=thinking_note,
             job_id=job_id,
             agent_id=resolved_agent_id,
             task_id=task_id,

@@ -3055,6 +3055,139 @@ challenge was missing.
 - [ ] VAF started with a fresh `VAF_DIR`: `storage_secret` appears there
       (mode 0600); the UI remembers the last view after a restart.
 
+## 132. Thinking of earlier turns by model (2026-11-26)
+
+- [ ] With gemma4:26b as default model, two questions to Trico → the
+      second turn's telemetry says "thinking of earlier turns: left out
+      (auto: gemma4 family)".
+- [ ] The same with qwen3.8:27b → "kept (auto: qwen35 family)"; the second
+      turn's first model call is far faster than the first's (cache).
+- [ ] Agent inspector: the field *Thinking of earlier turns* shows *auto*
+      for an agent without the line; *kept* writes `include_thinking_history:
+      true` (not `"true"`), *auto* writes `auto`.
+- [ ] `vaf bench qwen3.8:27b gemma4:26b` → the model lines say kept and
+      left out.
+
+## 133. A new flow is always answered whole (2026-11-26)
+
+- [ ] *Build a flow* for a new flow whose draft names an agent it does not
+      write (the check: "Agent '…' not found") → the correction brings the
+      agent file **and** the complete flow file; the next check has no
+      "The answer has no flow file".
+- [ ] *Flow to change* with a request that changes only an agent's options
+      → the answer may be just the agent file; the check takes the flow from
+      the editor.
+
+## 134. Trial of cut loops, a fixed web for the bench (2026-11-27)
+
+- [ ] *Build a flow* for *Collect sources* whose script compares the page
+      texts with all URLs → if the trial cuts the reading loop, the check
+      shows a warning naming "first 5 of N items", no correction round
+      for it.
+- [ ] `vaf bench-build <model> --task sources` without network → the trial
+      line names `websearch × 2`, `scrape_website × 5` and one page kept as
+      an error entry; the report says *sources* reads a fixed web.
+
+## 135. Build a flow writes with vaf_flow_writer (2026-11-27)
+
+- [ ] *Build a flow* → the draft step's agent is `vaf_flow_writer`; its run
+      record shows no `check_flow_draft` or `flow_building_blocks` call in
+      the draft or correction steps, only the flow's own check steps.
+- [ ] The Agents view lists `vaf_flow_writer` as *built-in*; a project copy
+      with another model is used by *Build a flow*.
+- [ ] In the Workbench, `vaf_builder` still checks its flows itself.
+
+## 136. The trial renders a review's defaults (2026-11-27)
+
+- [ ] *Build a flow* for the minutes request (review with an editable list
+      prefilled from a script step, then a script that reads it back) → no
+      trial error about a line '{{ steps.… }}' it cannot parse; the steps
+      after the review are tried (the mail loop gets samples).
+
+## 137. A record where text belongs; options of the reviewer (2026-11-27)
+
+- [ ] A flow draft whose reading loop passes each hit as the URL
+      (`item_var: url`, `url: "{{ url }}"`) → the check reports an error
+      naming the fields and `{{ url.url }}`; a correction round follows.
+- [ ] `vaf bench-build <model> --reviewer <other> --option think=medium`
+      → the reviewer's agent file in the bench project keeps `think: false`;
+      with `--reviewer-option think=low` it has that.
+
+## 138. A review prefilled with JSON; the reviewer thinks briefly (2026-11-27)
+
+- [ ] A flow whose review prefills a textarea with a JSON text from a
+      script (`default: "{{ steps.merge.tasks_json }}"`), a long one (over
+      20,000 characters) → the field shows indented JSON, whole (no
+      "… more characters"); *Submit* unchanged → the next script gets the
+      list.
+- [ ] *Build a flow* with *Design review by a model* and
+      `vaf_flow_reviewer` on qwen3.8:27b → its run record shows thinking
+      tokens in `design_review`, about two minutes; with a model whose
+      thinking is only on/off (`think: true` in the file) it runs too.
+
+## 139. Doubled backslashes in scripts (2026-11-27)
+
+- [ ] A flow whose script returns `"\\n".join(lines)`, or a regex
+      `r"^\\d+"` → the check reports an error with the script and the
+      line; with `"\n"` and `r"^\d+"` none. `text.replace("\\n", "\n")`
+      stays without an error.
+- [ ] *Build a flow* with inkling-2-mini (`think=medium`): a draft with a
+      doubled backslash gets a correction round, the saved flow has none.
+
+## 140. The session history in steps; Ollama's settings (2026-12-04)
+
+- [ ] A chat with Trico (or `vaf_default`) of 12 prompts, each reading a
+      file or the web → the telemetry under prompts 6 to 9 says 6 to 9
+      earlier turns sent, under prompt 10 five again; the *Prefill* pace
+      of prompts 7, 8, 9 is far above the model's reading pace (cache),
+      that of prompt 10 close to it (all read again).
+- [ ] The same with `num_ctx: 8192` → outlines appear in a block, not one
+      more turn each prompt; the answers still refer to earlier turns right.
+- [ ] `OLLAMA_KEEP_ALIVE=30m` on the Ollama service, a pause of 10 minutes
+      in a chat → the next prompt starts without loading the model (no
+      *Load* time) and its *Prefill* pace stays high; with Ollama's default
+      5 minutes it loads and reads everything.
+
+## 141. A rule for `on_error` in loops (2026-12-04)
+
+- [ ] A flow whose loop over `steps.x.items` has `on_error: continue` and
+      whose next script gets `steps.<loop>` and `steps.x.items` → the
+      check reports an error at the loop's `on_error` naming the script;
+      with `collect`, or a script that gets only the loop's results, none.
+- [ ] *Build a flow* for the sources request (with *Design review*) → the
+      rating loop has `on_error: collect` (or the check made a round
+      change it); the review's question on loops does not raise a concern
+      about a loop that stops on purpose when the description says why.
+
+## 142. Text edits without `new` (2026-12-04)
+
+- [ ] In a chat with qwen4 (or another model) let it add a chapter to a
+      Markdown file of the work folder with `edit_text_file` → the chapter
+      is there and nothing else is gone; if the model writes another key
+      (`new_text`), the answer says so, the file is unchanged, and its
+      next call uses `new`.
+- [ ] A flow with `apply_text_edits` whose suggestions carry a `reason`
+      (the *Arbeitszeugnis* pack) → the edits are applied as before.
+
+## 143. A full context: history with arguments, a message (2026-12-04)
+
+- [ ] A chat that writes and rewrites a long Markdown file several times
+      (`write_text_file`, `edit_text_file`) → the history telemetry shows
+      older turns shortened to outlines; the *Prefill* tokens of later
+      prompts stay under half of `num_ctx` plus the new turn, and the
+      answers keep coming.
+- [ ] An agent with a small `num_ctx` (8192) asked to rewrite a long text
+      → the chat says "(No answer: the context was full …)" or shows the
+      notice under a cut answer, not a blank answer.
+
+## 144. Four dashes; qwen4 as the builder (2026-12-05)
+
+- [ ] `vaf bench-build qwen4 --option think=high --option draft_num_predict=2`
+      twice more → builds right, 4–10 minutes each; a flow opened with
+      `----` (if it happens) gets the warning and loads.
+- [ ] `vaf_flow_writer` as a project copy with qwen4 and its two lines
+      uncommented → *Build a flow* in the UI builds the minutes request.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

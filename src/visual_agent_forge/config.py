@@ -102,13 +102,13 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("VAF_DEFAULT_VISION_MODEL"),
         description="Model for `model: default-vision` (the image analyzer); empty: VAF_DEFAULT_MODEL",
     )
-    # vaf_builder (`model: default-builder`): writing flows asks more of a
+    # vaf_builder and vaf_flow_writer (`model: default-builder`): writing flows asks more of a
     # model than running them (measured with `vaf bench-build`); unset: the
     # default model (read BUILDER_MODEL, which resolves that)
     BUILDER_MODEL_SETTING: str = Field(
         default="",
         validation_alias=AliasChoices("VAF_BUILDER_MODEL"),
-        description="Model for `model: default-builder` (vaf_builder, which writes flows, agents and tasks); "
+        description="Model for `model: default-builder` (vaf_builder and vaf_flow_writer, which write flows, agents and tasks); "
         "empty: VAF_DEFAULT_MODEL",
     )
     DEFAULT_MAX_TOOL_TURNS: int = 10
@@ -117,7 +117,9 @@ class Settings(BaseSettings):
         description="Context size (num_ctx) of agents with `num_ctx: default` and of reranking with the chat "
         "model: one size for all, because Ollama reloads a model whose num_ctx changes (seconds per switch)",
     )
-    # Earlier turns of a session the model gets (older ones: session_history tools)
+    # Earlier turns of a session the model gets, at least (older ones:
+    # session_history tools); the window moves this many turns at once, so it
+    # holds up to twice as many less one, and Ollama's cache holds between steps
     HISTORY_TURNS: int = 5
     HISTORY_CONTEXT_SHARE: float = Field(
         default=0.5, gt=0, le=0.9,

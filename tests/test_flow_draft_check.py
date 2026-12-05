@@ -14,7 +14,7 @@ from tool_helpers import run_tool
 from visual_agent_forge.backend.api.v1.endpoints import flows as flows_endpoint
 from visual_agent_forge.backend.core.project_loader import get_current_project
 from visual_agent_forge.backend.forge.tools.library.flow_tools import SAME_AGAIN, WORSE, check_flow_draft
-from visual_agent_forge.backend.services.flows.flow_check_service import check_text
+from visual_agent_forge.backend.services.flows.flow_draft import check_text
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.schemas.flows import FlowProblem, problems_text, step_location
 
@@ -321,7 +321,7 @@ def test_header_errors_do_not_hide_the_steps_problems_and_a_task_counts_by_its_f
 def test_an_agent_the_draft_brings_counts_and_its_file_is_checked(project):
     """Text work on a new agent without tools: the builder writes it along
     (educate by doing), and the check takes it as existing."""
-    from visual_agent_forge.backend.services.flows.flow_check_service import draft_parts
+    from visual_agent_forge.backend.services.flows.flow_draft import draft_parts
 
     flow = DRAFT.replace("zeugnis_pruefr", "satz_bewerter").replace("teilenn", "teilen") \
         .replace("split_txt", "split_text").replace("    inputs:\n      satz:", "    inputs:\n      bereich: x\n      satz:")
@@ -453,7 +453,7 @@ Sorts mail."""
 
 
 def test_an_unclosed_last_block_and_yes_no_buttons_pass(project):
-    from visual_agent_forge.backend.services.flows.flow_check_service import draft_parts
+    from visual_agent_forge.backend.services.flows.flow_draft import draft_parts
 
     parts = draft_parts(UNCLOSED)
     assert parts.flow.startswith("---\nname: email_triage_flow") and parts.flow.rstrip().endswith("Sorts mail.")
@@ -611,7 +611,7 @@ AGENT = ("---\nname: reminder_agent\nmodel: m1\ntools: [analyze_tabular_file]\no
 
 
 def test_the_outline_shows_what_runs_on_a_model(project):
-    from visual_agent_forge.backend.services.flows.flow_check_service import outline
+    from visual_agent_forge.backend.services.flows.flow_draft import outline
 
     assert outline(INVOICES, project, [AGENT]) == [
         "- `analyze`: model: agent `reminder_agent` (m1, thinking off, 1 tool(s)), task `analyze_invoices`",
@@ -718,7 +718,7 @@ def test_a_script_dict_field_that_is_not_returned_is_an_error(project):
 def test_a_block_closed_at_the_end_of_a_line_does_not_swallow_the_next_file():
     """gemma4:26b ended a task file with '</code>````': the agent file after
     it was read into the task, and the check reported the agent missing."""
-    from visual_agent_forge.backend.services.flows.flow_check_service import draft_parts
+    from visual_agent_forge.backend.services.flows.flow_draft import draft_parts
 
     fence = "`" * 4
     answer = (f"{fence}markdown\n---\nname: f\nsteps: []\n---\n{fence}\n\n"
@@ -924,7 +924,7 @@ def test_a_python_block_inside_a_flow_in_three_backticks(project):
     block inside, the task in the next ```markdown block, the flow block
     never closed. The python block's fence is not the flow's end: before,
     the flow lost its script (and the trial ran a sample for it)."""
-    from visual_agent_forge.backend.services.flows.flow_check_service import draft_parts
+    from visual_agent_forge.backend.services.flows.flow_draft import draft_parts
 
     flow = ("---\nname: f\nsteps:\n  - id: s\n    type: script\n    script: double\n    execution_mode: python\n"
             "    inputs:\n      n: 2\n---\n")
@@ -1043,7 +1043,7 @@ steps:
 
 
 def test_a_table_in_a_message_does_not_end_the_frontmatter(project):
-    from visual_agent_forge.backend.services.flows.flow_check_service import draft_parts, outline
+    from visual_agent_forge.backend.services.flows.flow_draft import draft_parts, outline
 
     loaded = FlowLoaderService().load_flow_from_text(TABLE, "c")
     assert [s.id for s in loaded.steps] == ["evaluate_loop", "user_review", "add"]
@@ -1253,10 +1253,23 @@ def test_an_answer_cut_off_inside_its_flow_block_says_so(project):
     cut = ("So umgebaut:\n\n`````markdown\n---\nname: f\ninputs:\n  - name: max_words\n"
            "    description: \"Wann das Transkript in einen neuen Abschnitt zer")
     data = run_tool(check_flow_draft, project, json_output=True, flow_text=cut).data
-    assert data["errors"] == 1 and "it was cut off" in data["report"] and "num_ctx" in data["report"]
+    assert data["errors"] == 1 and "was cut off instead" in data["report"] and "num_ctx" in data["report"]
     # A closed block without a flow is still 'no flow file'
     closed = run_tool(check_flow_draft, project, json_output=True, flow_text=cut + "\n`````\n").data
     assert "The answer has no flow file" in closed["report"]
+
+
+def test_a_block_closed_with_another_fence_names_the_fence(project):
+    """qwen4 opened a block with six backticks and closed it with four at a
+    third of its context (2026-12-04): 'most likely the context was full'
+    sent it the wrong way. The message names the fence it opened with and
+    puts the mismatch first."""
+    answer = ("Hier:\n\n``````text\nDer Flow:\n````markdown\n---\nname: f\nsteps:\n  - id: s\n"
+              "    type: script\n    script: double\n---\n```python\ndef double():\n    return 2\n```\n"
+              "````\n")
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
+    assert "The answer ends inside a code block opened with ``````: no line closes it with that same " \
+           "fence. Close each block with the fence it opened with" in data["report"]
 
 
 def test_a_new_agent_the_draft_does_not_bring_is_named(project):
@@ -1356,3 +1369,62 @@ def test_a_task_input_its_prompt_does_not_use_is_an_error(tmp_path):
     messages = [p.message for p in check_text(flow, project, new_tasks={"rate_page"}, task_files=[task])]
     assert any("declares input 'text' but its prompt does not use it" in m and "'{{ text }}'" in m for m in messages)
     assert not any("input 'topic' but" in m for m in messages)
+
+
+@pytest.mark.parametrize("task_id", ["vaf_draft_flow", "vaf_correct_flow"])
+def test_only_a_changed_flow_may_be_left_out_of_the_answer(task_id):
+    """'Just those files, the flow stays as it is' holds for a flow the
+    request changes; for a new flow there is none to stay (inkling-2-mini
+    answered a correction with the agent alone, 2026-11-26)."""
+    from visual_agent_forge.backend.core import task_loader
+    from visual_agent_forge.backend.forge.ollama_agent.job_execution_factory import render_task_prompt
+
+    task = task_loader.load_from_file(task_loader.BUILTIN_TASKS_DIR / f"{task_id}.md")
+    values = {name: "" for name in task.input_variables} | {"request": "r", "draft": "d", "problems": "p"}
+    new = render_task_prompt(task, values)
+    changed = render_task_prompt(task, values | {"current_flow": "---\nname: F\nsteps: []\n---\n"})
+    assert "This is a new flow" in new and "the flow stays as it is" not in new
+    assert "the flow stays as it is" in changed and "This is a new flow" not in changed
+
+
+def test_build_a_flow_writes_with_an_agent_that_does_not_check_itself():
+    """Build a flow lists the building blocks before the draft and checks
+    every answer after it. vaf_builder's own prompt told it to do both
+    itself, the task said not to; qwen3.8:27b followed the agent and
+    checked its draft three times, filling 97 % of its context
+    (2026-11-27). The flow's writer has no such tools."""
+    from visual_agent_forge.backend.core import agent_loader
+    from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService, builtin_flow_files
+
+    flow = FlowLoaderService().load_flow_from_text(builtin_flow_files()["vaf_build_flow"].read_text(encoding="utf-8"),
+                                                   "vaf_build_flow")
+
+    def agents(steps):
+        for step in steps:
+            if step.agent_id:
+                yield step.id, step.agent_id
+            for nested in (step.steps, step.then_steps, step.else_steps):
+                yield from agents(nested or [])
+
+    used = dict(agents(flow.steps))
+    assert {used[s] for s in ("draft", "correction_1", "correction_2")} == {"vaf_flow_writer"}, used
+    writer = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "vaf_flow_writer.md")
+    assert not {"check_flow_draft", "flow_building_blocks"} & set(writer.tools)
+    assert "check_flow_draft" not in writer.system_prompt
+    builder = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "vaf_builder.md")
+    assert writer.model == builder.model and writer.options.num_ctx == builder.options.num_ctx
+
+
+def test_a_frontmatter_marked_with_four_dashes_is_repaired(project):
+    """qwen4 opened its flow with '----' in its last round (2026-12-04): no
+    frontmatter, 'no flow file', and the build was lost. Now the lines are
+    made '---' with a warning; a rule of dashes in the body stays."""
+    flow = ("----\nname: f\nsteps:\n  - id: s\n    type: script\n    script: double\n    execution_mode: python\n"
+            "----\n\nSome notes\n\n----\n\n```python\ndef double():\n    return 2\n```\n")
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=f"````markdown\n{flow}````\n").data
+    assert data["errors"] == 0, data["report"]
+    assert "was marked with more than three dashes; made it '---'" in data["report"]
+    from visual_agent_forge.backend.services.flows.flow_draft import repair_draft
+
+    fixed, _ = repair_draft(f"````markdown\n{flow}````\n")
+    assert "\n---\nname: f\n" in fixed and "Some notes\n\n----\n" in fixed

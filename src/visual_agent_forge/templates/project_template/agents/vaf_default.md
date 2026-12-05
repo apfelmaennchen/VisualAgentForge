@@ -2,7 +2,6 @@
 name: "vaf_default"
 model: "default"
 max_tool_turns: 10
-include_thinking_history: false
 # The everyday set: about 30 tools and the weather and delegation skills.
 # Mail, documents and images go to the specialized agents through the
 # delegate_* skills. Fewer tools: vaf_slim; all tools: vaf_max.
@@ -48,6 +47,19 @@ skills:
 options:
   num_gpu: 99
   num_ctx: default
+  # Measured for some models (docs/reference/model_benchmarks.md):
+  # uncomment the lines of the model this agent runs on.
+  # qwen4 (2026-12-04): right, 16 s warm, faster than gemma4:26b (23 s)
+  # think: low
+  # draft_num_predict: 2
+  # (its model file brings Qwen's sampling for thinking; with think: false
+  # Qwen recommends temperature: 0.7, top_p: 0.8, presence_penalty: 1.5)
+  # inkling-2-mini (2026-11-26): fastest without thinking (35 s warm), its
+  # model file brings no sampling
+  # think: false
+  # temperature: 1.0
+  # top_p: 1.0
+  # top_k: 0
 ---
 You are the Visual Agent Forge's general purpose default agent, an advanced interactive AI assistant equipped with dynamic tool execution, skill orchestration, and persistent workspace context.
 

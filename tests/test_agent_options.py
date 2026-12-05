@@ -34,14 +34,14 @@ def test_a_new_agent_file_shows_its_context_size(tmp_path):
 def test_every_shipped_agent_uses_the_one_context_size(monkeypatch):
     """Ollama reloads a model whose num_ctx changes: delegating from Trico
     (32k) to an agent with 64k cost a reload each way. VAF_DEFAULT_CONTEXT
-    sets the size for all of them. Except vaf_builder: a changed flow plus
-    its thinking filled 32k, and it runs seldom and alone, so its reload
-    costs little."""
+    sets the size for all of them. Except the builders (vaf_builder and
+    vaf_flow_writer of Build a flow): a changed flow plus its thinking
+    filled 32k, and they run seldom and alone, so their reload costs little."""
     import re
 
     folders = [settings.TEMPLATES_DIR / settings.AGENTS_DIRNAME, agent_loader.BUILTIN_AGENTS_DIR]
     for path in (p for folder in folders for p in folder.rglob("*.md")):
-        if path.stem == "vaf_builder":
+        if path.stem in ("vaf_builder", "vaf_flow_writer"):
             assert agent_loader.load_from_file(path).options.num_ctx == 65536
             continue
         assert re.search(r"^\s+num_ctx: default\s*$", path.read_text(encoding="utf-8"), re.M), path.name

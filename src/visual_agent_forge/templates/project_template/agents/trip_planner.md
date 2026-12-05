@@ -2,7 +2,6 @@
 name: "trip_planner"
 model: "default"
 max_tool_turns: 12
-include_thinking_history: false
 # Only what the job needs: places, routes, weather (Open-Meteo via
 # generic_api_request, GET needs no approval), a web search for sights.
 # No API keys anywhere.

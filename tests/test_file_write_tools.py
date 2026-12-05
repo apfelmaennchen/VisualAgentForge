@@ -29,6 +29,14 @@ def test_a_draft_is_written_and_then_edited_in_place(workbench):
                            edits=[{"old": "not in the file", "new": "x"}]))
     assert "Nothing changed" in missing and "Not found (edit): 'not in the file'" in missing
 
+    # A key edits do not know: an error, and the file stays as it was (it
+    # lost four passages when a missing 'new' meant "delete")
+    before = target.read_text()
+    wrong = run_tool(edit_text_file, p, session_id="trico", file_path="blueprint.md",
+                     edits=[{"old": "Fewer manual steps.", "new_text": "Less manual work."}])
+    assert wrong.is_error and "'new_text'" in str(wrong) and "Nothing was changed." in str(wrong)
+    assert target.read_text() == before
+
 
 def test_replacing_keeps_the_old_version(workbench, monkeypatch):
     from visual_agent_forge.backend.forge.tools.library import file_write_tool

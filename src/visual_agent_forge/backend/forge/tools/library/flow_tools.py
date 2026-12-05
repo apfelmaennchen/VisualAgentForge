@@ -294,15 +294,15 @@ def check_flow_draft(
     )] = None,
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
-    from visual_agent_forge.backend.services.flows.flow_check_service import (
+    from visual_agent_forge.backend.services.flows.flow_draft import (
         check_text,
         draft_parts,
         outline,
         repair_draft,
         repair_field_refs,
-        replaced_files,
         tool_notes,
     )
+    from visual_agent_forge.backend.services.flows.flow_versions import replaced_files
 
     # In a flow the next step takes the files from this result: a value with
     # ': ' that breaks the YAML is quoted here (and reported), not a round
@@ -477,9 +477,9 @@ def _used_files(project: ProjectContext, flow_text: str) -> list[tuple[str, str,
     (then a change goes into a copy, name_v2). A built-in one without a
     project copy is VAF's, not the project's to change."""
     from visual_agent_forge.backend.core import agent_loader, task_loader
-    from visual_agent_forge.backend.services.flows.flow_check_service import (
-        _own_flow_ids,
+    from visual_agent_forge.backend.services.flows.flow_versions import (
         next_version,
+        own_flow_ids,
         users_of,
     )
 
@@ -512,7 +512,7 @@ def _used_files(project: ProjectContext, flow_text: str) -> list[tuple[str, str,
         except Exception:
             continue
     root = Path(project.path).resolve()
-    this_flow = _own_flow_ids(project, flow_text)
+    this_flow = own_flow_ids(project, flow_text)
     found = []
     for kind, path in paths:
         path = path.resolve()

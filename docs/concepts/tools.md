@@ -69,6 +69,12 @@ answer, with the copy's name to take lost parts from.
 quotes the passage to replace or to insert after, VAF finds it (whitespace
 and quotation marks do not count) and says what it did not find, so a
 small model does not rewrite and shorten the whole document each time.
+Each edit needs `old` and `new` (`"new": ""` deletes the passage), each
+insertion `text`; one without changes nothing, and the answer names the
+key it had instead. Before, a missing `new` deleted the passage: qwen4
+wrote `new_text` and lost four passages of a guide one by one, each
+reported as a change (2026-12-04). `apply_text_edits` in flows checks the
+same; other keys beside `new` (a model's `reason`) may come along.
 To change a long draft the model need not read all of it: `read_file`
 starts a file longer than one part with its outline (each heading with
 its characters) and reads one section by its heading (`section:
@@ -390,8 +396,9 @@ run replaces one not yet delivered. The three tools are not for flows
 `check_flow_draft` is for writing flows: it checks a flow file an agent
 drafted (or a whole answer with the flow and its task in code blocks) as
 the Flows editor does and names the closest known name for an unknown
-one; it reads only. `vaf_builder` may use it before it answers, the flow
-*Build a flow* after each draft (see [Flows](flows.md)).
+one; it reads only. `vaf_builder` may use it before it answers in the
+Workbench; the flow *Build a flow* runs it after each draft of its writer
+`vaf_flow_writer`, which does not have it (see [Flows](flows.md)).
 `flow_building_blocks` lists what a flow of the project can use: its
 agents, tasks (variables, answer fields), flows (inputs), and every tool
 for flows with its arguments and data fields; the builder takes names from

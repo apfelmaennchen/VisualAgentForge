@@ -172,8 +172,8 @@ flow* run in *Run* has the same buttons. Beside *Build a flow* itself the
 builder makes a new flow and never puts its result into that file.
 
 *Build a flow* and its tasks (`vaf_draft_flow`, `vaf_correct_flow`,
-`vaf_review_flow`) are **built in**, like the agents `vaf_builder` and
-Trico: every project has them, they improve with every update of VAF, and
+`vaf_review_flow`) are **built in**, like the agents `vaf_flow_writer`
+(who writes in it), `vaf_builder` and Trico: every project has them, they improve with every update of VAF, and
 the Flows view and the task inspector mark them *built-in*. They are
 files you can read like any other (the flow in the editor, the tasks in
 the task inspector). Saving one, e.g. with a question of your own in the
@@ -210,15 +210,19 @@ instead of reporting the task missing.
 flow, without relying on the model to call the check: a tool step
 `flow_building_blocks` lists what the project has (its agents, its tasks
 with their variables and answer fields, its flows with their inputs, and
-every tool with its arguments and data fields), so `vaf_builder` takes
-names instead of guessing them when it writes a draft (task
-`vaf_draft_flow`); a tool step `check_flow_draft` checks it,
+every tool with its arguments and data fields), so its writer
+`vaf_flow_writer` takes names instead of guessing them when it writes a
+draft (task `vaf_draft_flow`); a tool step `check_flow_draft` checks it,
 and with errors a correction (task `vaf_correct_flow`) gets only that draft
 and its problems (and the *Flow to change*, whose parts the request leaves
 alone it keeps; a draft cut off at the context limit gets its missing
 parts from there), up to two times; then the check again. An answer that
-ends inside its code block is reported as cut off (`vaf_builder` has
-`num_ctx: 65536` for that reason). Every round is a
+ends inside its code block is reported as cut off (`vaf_flow_writer` has
+`num_ctx: 65536` for that reason). `vaf_flow_writer` is `vaf_builder`
+without `check_flow_draft` and `flow_building_blocks`: the flow does both
+around it, and a writer told by its own prompt to check itself did so
+three times in one draft and filled its context (qwen3.8:27b,
+2026-11-27). Both run on `model: default-builder`. Every round is a
 step you can open, and the run record shows how the flow came about. The
 result is the flow and its new task as code blocks with what the last
 check found; **→ Flow editor** and **→ Task inspector** under it take them
@@ -287,15 +291,23 @@ base, the inbox) and the draft's Python scripts; loops on their first two
 items (five when the loop has `on_error: collect` or `continue`: it expects
 failures, and a few paywalls should not leave the steps after it untried). Not run: agent steps (a sample in the shape of the task's
 `output_schema`, or a text), tools that change something (a sample of
-their data), review steps (the form's defaults) and decisions (the first
-option). What fails there (a column the file does not have, a script that
+their data), review steps (the form's defaults, rendered as the person
+would see them, so `default: "{{ steps.format }}"` is the list the step
+before made; a list field's lines come back as a list) and decisions
+(the first option). What fails there (a column the file does not have, a script that
 trips over a record) is an error for the next correction round; a loop with
 nothing to go over is a hint. When an example value names something that
 is not there (a folder, a file), the correction keeps the flow: the example
 is wrong, and the tool's message names what is there (`Folders in
 'knowledge': …`). A failure inside a loop whose `on_error` keeps
 it is the flow working as written: the summary counts it, it is no problem. After a sample of unknown shape (a sub-flow)
-a failure is only a hint, since it may be the sample's. The result names
+a failure is only a hint, since it may be the sample's. So is a script's failure when the
+script reads a loop the trial cut short: comparing its few items with a full list (five page
+texts against 24 URLs) fails only in the trial, and the hint says so ("The trial ran loop
+'scrape' on its first 5 of 24 items"). A tool argument that takes text but gets a whole
+record (a loop's item `{url, title, snippet}` passed as the URL) is an error, also inside a
+loop whose `on_error` keeps failures: every item would fail the same way, which looked like
+the pages' trouble. The message names the fields and the likely one (`{{ url.url }}`). The result names
 what the trial did ("ran for real: websearch × 3, scrape_website × 2, script
 dedupe; samples for: evaluate × 2, review; loops on their first 2 items"),
 also when it found nothing: a quiet trial looked like none. The check reads
@@ -311,11 +323,15 @@ it guessed that `scrape_website` gives a dict) (task `vaf_review_flow`): ✓ ok,
 a sentence naming the step, beside the question in the result. It is a
 second opinion, not a verdict, and it does not start a correction: you
 decide; its concerns stand on top of the result, under the check's.
-`vaf_flow_reviewer` runs without its thinking phase (`think: false` in
-its file): it judges, it does not plan, and with thinking a review took as
-long as the whole build. The checklist leaves out what the check already
+`vaf_flow_reviewer` thinks briefly (`think: low` in its file): it judges,
+it does not plan. qwen3.8:27b without thinking raised concerns that were
+wrong (a mismatch that was not there); with `low` fewer and right ones, in
+about two minutes a review; at its default level (`medium`) a review took
+as long as the whole build. A model whose thinking is only on or off
+(`ollama show <model>`: levels `false, true`) needs `think: true` or
+`false` in the agent file. The checklist leaves out what the check already
 reports (a review before `approve: true`). A model rarely finds fault with its own draft, so give
-`vaf_flow_reviewer` another model than `vaf_builder`'s (its file in the
+`vaf_flow_reviewer` another model than `vaf_flow_writer`'s (its file in the
 Agents view). Questions it cannot judge from the files (does the folder
 exist, how large is the file) it should answer with ?.
 
@@ -442,6 +458,16 @@ in every flow.
 A name that is none of the three is an error of the check (before, it
 passed as a command and failed only in the run): VAF has no built-in
 scripts.
+
+Doubled backslashes in a ```` ```python ```` block are an error of the
+check too, with the line: `"\\n".join(lines)` is a backslash and an n,
+not a line break (a table or a file becomes one long line with `\n` in
+it), and `r"^\\d+"` matches a backslash and a d, not a digit. A model
+that writes the code as if inside a JSON string does that, and the script
+runs without an error. What looks for a backslash and an n on purpose is
+left alone (the first argument of `replace`, `split`, `in` …, an ordinary
+string given to `re`); a backslash meant as text can be written
+`chr(92)`.
 
 Each script runs in a process of its own, in the project folder, with the
 project's `.env` (e.g. an API key a script needs) but not VAF's own
@@ -630,6 +656,21 @@ By default one failed iteration fails the loop (and the run). With
 step can report or retry them. Either way the loop's step state lists them
 under `failed_iterations`, and the log has a warning per failure.
 
+Which one fits:
+
+| The loop … | `on_error` |
+|---|---|
+| goes over data from outside (web pages, mails, files) or calls a model per item | `collect`; the scripts after it skip or name the entries with `error` |
+| gives results a later step pairs with another list by position | `collect`, never `continue`: a left-out item puts every result after it on the wrong entry, and the output looks right |
+| gives results that each stand alone, and a missing one is fine | `continue` |
+| must not be incomplete, because a missing item makes the result wrong | none (the run stops); the flow's description says why |
+
+The consistency check reports a `continue` loop whose results a script
+step gets together with the list the loop goes over (the same
+`steps.x.field` or `inputs.x`) as an error: it cannot see whether the
+script pairs them by position, and `collect` loses nothing either way.
+The builder's skill has the same rule, and the design review asks for it.
+
 ### Templates
 
 Values in `inputs`, `over`, `condition`, `message` and `show` are Jinja
@@ -803,8 +844,10 @@ message*; the decision step took 6.5 s including loading the model.)
 The run stops with status `awaiting_input` until someone answers in the run
 view (also for runs started with `vaf`). The form uses the same field types
 as inputs; defaults may be templates, e.g. `default: "{{ steps.draft }}"` to
-let the reviewer edit a draft. A `hitl` step without `form` is a simple
-*Continue* gate.
+let the reviewer edit a draft. A default that renders to data (a list, a
+JSON text the template reads as data) is shown whole: in a list field one
+item per line, in a text field as indented JSON, so a JSON text comes back
+as JSON. A `hitl` step without `form` is a simple *Continue* gate.
 
 A decision the reviewer makes with a click is a `buttons` field: each of
 its `options` becomes a button that sends the form, and the step's result
@@ -967,7 +1010,10 @@ it on. Everything about them is on the page [Triggers](triggers.md).
   `validate_form_values`) and `flow_runs.py` (run state, stream events).
 - Engine: `backend/services/flows/` — `flow_executor_service.py`, one handler
   per step type in `step_handlers/`, `flow_run_manager.py` (start, resume,
-  restart, input, persistence), `flow_check_service.py`.
+  restart, input, persistence), the check `flow_check_service.py` (steps and
+  references) with `trigger_check.py` and `script_escapes.py`, and for *Build
+  a flow* `flow_draft.py` (an answer split into files, repaired, checked) and
+  `flow_versions.py` (saving a built flow).
 - Triggers: `trigger_schedule.py` (cron and interval arithmetic from
   APScheduler's triggers; weekdays counted like cron), `trigger_service.py`
   (a task per switched-on trigger, rescans the flow files every 30 s),

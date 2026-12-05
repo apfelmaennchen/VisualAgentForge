@@ -29,7 +29,7 @@ skills:                            # skills it may load; a list, not "*", if pos
 preload_skills: false              # true: skills' instructions in the prompt (a few skills only)
 approval_required: []              # also ask before these tools ("*": before every tool)
 auto_approve: []                   # run these without asking (unattended flows only)
-include_thinking_history: false
+include_thinking_history: auto     # earlier turns' thinking: by the model (left out for gemma4); leave it at auto
 options:
   num_ctx: default                 # VAF_DEFAULT_CONTEXT; a number only if the agent really needs another size (Ollama then reloads the model)
   think: false                     # for an agent that answers one short judgement or summary (a flow step per item); leave it out where reasoning helps

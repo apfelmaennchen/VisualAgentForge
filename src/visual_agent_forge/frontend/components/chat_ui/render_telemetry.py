@@ -89,6 +89,7 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]], api_clie
 
     model = _get_val(turn_telemetry, "model")
     options = _get_val(turn_telemetry, "options") or {}
+    thinking_history = _get_val(turn_telemetry, "thinking_history")
     with ui.expansion(
         # The model in the header: which one answered stays visible after the agent file changed
         text=f"Telemetry & Performance · {model}" if model else "Telemetry & Performance",
@@ -102,6 +103,9 @@ def render_extended_telemetry(turn_telemetry: Optional[Dict[str, Any]], api_clie
                     ui.label(f"🤖 Model: {model}").classes("font-bold")
                     if options:
                         ui.label(options_text(options)).classes("text-slate-500 text-xs")
+                    if thinking_history:
+                        ui.label(f"thinking of earlier turns: {thinking_history}").classes(
+                            "text-slate-500 text-xs")
                 ui.separator()
             with ui.column().classes("w-full gap-1"):
                 with ui.row().classes("w-full justify-between items-center text-sm"):

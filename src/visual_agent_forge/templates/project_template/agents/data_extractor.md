@@ -2,7 +2,6 @@
 name: "data_extractor"
 model: "default"
 max_tool_turns: 1
-include_thinking_history: false
 # No tools: it gets the text in its task and returns data
 tools: []
 skills: []

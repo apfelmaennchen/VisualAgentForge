@@ -139,8 +139,10 @@ as the whole build.
 
 - The checklist asks what the runs showed was missed (loops over outside
   data without `on_error`, values that fit, a review before a change).
-- `vaf_flow_reviewer` runs with `think: false`: 38 seconds instead of ten
-  minutes, no worse.
+- `vaf_flow_reviewer` ran with `think: false`: 38 seconds instead of ten
+  minutes. Later runs showed it was worse after all: qwen3.8:27b raised
+  wrong concerns without thinking; with `think: low` (about two minutes)
+  fewer and right ones, so the agent thinks with `low` since 2026-11-27.
 - Concerns come first in the result; a review with nothing but "ok" says
   little, a concern is worth reading.
 

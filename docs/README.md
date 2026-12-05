@@ -40,6 +40,171 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-05
+- Model benchmarks: two more builder runs, qwen4 and qwen3.8:27b. Read
+  again, qwen4's *minutes* merges duplicates by similar or the same words,
+  never by meaning; *In short* now names qwen4 the fast builder and
+  qwen3.8:27b the thorough one, by graphics memory (32 GB and 24 GB cards).
+- Model benchmarks, *In short*: `qwen4` (`think: high`, `draft_num_predict:
+  2`) is the recommendation for building flows with 64 GB, qwen3.8:27b for
+  32 GB; the builders' comments name qwen4's two lines.
+- *Build a flow*: a frontmatter marked with `----` (four or more dashes) is
+  repaired to `---` with a warning, like a value that needs quotes; qwen4
+  lost a build to it.
+
+### 2026-12-04
+- *Build a flow*'s check: an answer that ends inside a code block names the
+  fence the block opened with and says to close each block with its own
+  fence, before "or it was cut off at the context limit". It said "most
+  likely the context was full" when qwen4 had mixed fences of four, five
+  and six backticks at a third of its context.
+- The session history counts the tool calls' arguments and leaves long
+  texts in them out of older turns (a file written with `write_text_file`
+  is all in its call: three versions of a guide were 23,000 tokens the
+  budget did not see, and every later prompt overflowed a 64k context).
+  When even outlines do not fit, the newest turn is outlined and the oldest
+  turns go. A call that runs into the end of its context says so in the
+  chat instead of a blank answer.
+- `edit_text_file` and `apply_text_edits`: an edit without `new` (or an
+  insertion without `text`) is an error that names the key it had, and
+  nothing of the call is applied; `"new": ""` deletes. Before, a missing
+  `new` deleted the passage and counted as a change: qwen4 wrote
+  `new_text` and took four passages out of a document one by one.
+- A rule for `on_error` in loops (flows page, the builder's skill and the
+  design review's question): `collect` for data from outside and whenever a
+  later step pairs the results by position, `continue` only for results
+  that stand alone, none when a missing item makes the result wrong. The
+  check reports a `continue` loop whose results a script gets together
+  with the list the loop goes over (qwen4 built one: ratings joined with
+  pages by index).
+- Model benchmarks: qwen4 (56.4B, new in Ollama 0.40.21) as `vaf_default`:
+  right, writing 54 tokens a second and reading new ones at 830–910, as
+  fast as gemma4:26b; 47 s and 26 s for the two prompts with its default
+  thinking (`high`), 31 s and 19 s with `think=low`; with
+  `draft_num_predict=2` instead of its own 4 it writes 67 tokens a second;
+  both together 28 s and 16 s (gemma4:26b 24 s and 23 s). While building it
+  took 25.5 GB of graphics memory (part of its 56.4B is an n-gram table
+  in RAM).
+- Model benchmarks: qwen4 as a flow builder (`think=medium`, a draft of
+  2): all three requests built in 13 minutes (qwen3.8:27b 38–56), writing
+  62–67 tokens a second in long drafts; *sources* and *reminders* right,
+  *minutes* in one part for usual lengths. With `think=high` 19 minutes,
+  better designs (parts as asked, duplicates merged by word overlap), more
+  rounds for slips of form; `temperature=0.8` brought nothing (one round
+  less, a weaker *minutes*), qwen4 stays at its own 1.0. A second run with
+  `high`: all three right, no review concern, a round of form in each.
+  Four runs with `high`: 11 of 12 builds right, one lost to form (a
+  frontmatter opened with `----`).
+- The agents VAF ships carry measured options for inkling-2-mini and qwen4
+  as comments in their files (`vaf_flow_writer`, `vaf_builder`, Trico,
+  `vaf_default`, `vaf_max`): uncomment the lines of the model in use.
+- The session history the model gets changes in steps, for Ollama's cache:
+  the window moves `VAF_HISTORY_TURNS` turns at once (5 to 9 turns with the
+  default), and the older turns lose their skills and long results only at
+  those steps. Before, the oldest turn dropped out on every prompt, and
+  Ollama read the whole history again each time (25,000 tokens: about 25 s
+  with gemma4:26b, two minutes with qwen3.8:27b).
+- Configuration: Ollama's own settings for VAF (`OLLAMA_KEEP_ALIVE`,
+  `OLLAMA_NUM_PARALLEL`, `OLLAMA_MAX_LOADED_MODELS`): an unloaded model
+  loses its cache.
+
+### 2026-11-29
+- Model benchmarks: inkling-2-mini after its update writes 38 tokens a
+  second as an agent (25–28 before), but its long builder drafts only
+  28–29; the builds took as long as before. As Trico: tools used very
+  well, a matter-of-fact tone, 18–28 tokens a second: too slow, gemma4:26b
+  stays.
+
+### 2026-11-27
+- The flow check reports doubled backslashes in a flow's scripts as errors:
+  `"\\n".join(…)` is a backslash and an n, not a line break, and
+  `r"\\d"` matches a backslash and a d. inkling-2-mini wrote them in each
+  of its last three bench runs; they ran without an error, so the trial
+  did not see them, and now a correction round fixes them.
+- A review's field prefilled with data is shown whole: a JSON text as
+  indented JSON (before, the display's cut at 20,000 characters went into
+  the field, and a list sent back unchanged came back cut). The trial of
+  *Build a flow* answers with the same text: it wrote a Python repr per
+  line, a script reading the JSON failed, and a builder lost its rounds.
+- `vaf_flow_reviewer` thinks briefly (`think: low` instead of `false`):
+  qwen3.8:27b raised 3 concerns instead of 8, none wrong, in about two
+  minutes a review.
+- Model benchmarks: a second reviewer run with `think: low` (6 concerns in
+  two runs, none wrong; qwen3.8:27b found a doubled `\\n` in a script).
+- Model benchmarks: qwen3.8:27b as the design reviewer of inkling-2-mini's
+  builds: 8 concerns, 2 on a real weak spot (with advice towards another),
+  none on the two faults in the scripts' code.
+- The trial of *Build a flow*: a tool's text argument that gets a whole
+  record (a hit `{url, title, snippet}` as the URL) is an error that names
+  the field to take, also inside a loop with `on_error: collect`, where the
+  failures looked like the pages' trouble and passed as a hint.
+- `vaf bench-build --reviewer-option KEY=VALUE`: Ollama options for the
+  reviewer; `--option` is the builder's only (before, the reviewer got the
+  builder's thinking and sampling).
+- The trial of *Build a flow* answers a review with its form's defaults
+  rendered, as the person would see them: a review prefilled with the list
+  the step before made (`default: "{{ steps.format }}"`) gave the trial
+  that text, a script reading the answer failed on it, and a builder lost
+  its correction rounds on an error a real run does not have.
+- *Build a flow* writes with a built-in agent of its own, `vaf_flow_writer`:
+  `vaf_builder` without `check_flow_draft` and `flow_building_blocks`. The
+  flow lists the building blocks and checks every answer around it;
+  `vaf_builder`'s prompt told it to do both itself, and qwen3.8:27b
+  checked one draft three times, filling its context. `vaf_builder` stays
+  the Workbench's builder. A project copy of `vaf_builder` with another
+  model (e.g. a cloud model) for *Build a flow*: make it of
+  `vaf_flow_writer` now.
+- `vaf bench`: the report writes the memory as "loaded … by ollama ps" and
+  says that this figure can be several GB off what the graphics card holds.
+- Model benchmarks: a second build of all three requests with
+  inkling-2-mini, `think: medium`: all right, no errors, 21 minutes
+  (Ollama 0.40.19-rc0, about 4 GB less memory, the same speed); a third on
+  the fixed web: *sources* and *reminders* right, *minutes* merged
+  duplicates only by text. qwen3.8:27b on the fixed web: all three right,
+  51 minutes (*minutes* alone 39: it called the check itself three times).
+  Both again as `vaf_flow_writer`: qwen3.8:27b broke *sources* (it read the
+  page texts as records), inkling-2-mini's *minutes* failed on a trial
+  error fixed since. `inkling-2-small:cloud`: all three right at the
+  first draft in 3 minutes for about 7 cents, *minutes* merging by meaning.
+  With every fix in place both local builders built all three right:
+  qwen3.8:27b in 38 minutes, inkling-2-mini (`medium`) in 26. A second
+  round: qwen3.8:27b broke *sources* (it passed the whole hit as the URL),
+  inkling-2-mini's *minutes* was weak (a part per turn).
+- The trial of *Build a flow*: a script that fails because it reads a loop
+  the trial cut short (five page texts against 24 URLs) is a hint, not an
+  error that costs a correction round.
+- `vaf bench-build`: *sources* searches and reads a fixed web (the same
+  pages every run, a paywall and a landing page among them), not the
+  internet.
+
+### 2026-11-26
+- Model benchmarks: inkling-2-mini as a flow builder at three thinking
+  levels against qwen3.8:27b. With `think: medium` it built two of three
+  requests right in 6 to 7 minutes (qwen: 8 to 17), *minutes* with
+  duplicates merged only by text; `high` five times as slow, `low` broke
+  *sources*.
+- *Build a flow*: "answer with just the changed agent or task, the flow
+  stays as it is" is only said when a flow is changed; for a new flow the
+  builder is told the flow file always belongs to its answer (inkling-2-mini
+  took the rule literally and answered a correction with the agent alone,
+  which cost a round of 16 minutes).
+- The project key that was written into the code before projects had a UI
+  is no longer imported on a first start (only `VAF_API_KEY` is).
+- `include_thinking_history` is `auto` by default: the thinking of earlier
+  turns is left out for gemma4 (its guidelines) and kept for other models
+  (qwen3.8 wants it; it keeps Ollama's cache across turns). Before, every
+  agent had `false`, wrong as soon as the default model was not gemma4.
+  `true`/`false` in an agent file still decide; the inspector offers *auto*,
+  *kept*, *left out*; the telemetry and `vaf bench` say what it came to.
+- `calculator`: several calculations in one expression (`a - b, c - d`)
+  get "one expression per call" instead of "use '.' for decimals", which
+  sent a model looking for a decimal comma it had not written; a list
+  (`[a - b, c - d]`) gets the same advice instead of "does not produce a
+  number".
+- Model benchmarks: inkling-2-mini, new in Ollama (right every time,
+  slower than gemma4:26b, more memory; measure again after the next
+  Ollama update).
+
 ### 2026-11-25
 - Dependencies with known vulnerabilities updated (pillow 13, urllib3,
   aiohttp, soupsieve, h2, multidict, brotli, certifi); `pip-audit` finds

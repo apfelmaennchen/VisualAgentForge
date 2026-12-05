@@ -2,7 +2,6 @@
 name: "tabular_file_sub_agent"
 model: "default"
 max_tool_turns: 5
-include_thinking_history: false
 tools:
   - "analyze_tabular_file"
   - "batch_update_tabular_rows"

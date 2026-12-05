@@ -2,7 +2,6 @@
 name: "vaf_image_analyzer"
 model: "default-vision"
 max_tool_turns: 1
-include_thinking_history: false
 tools: []
 skills: []
 options:

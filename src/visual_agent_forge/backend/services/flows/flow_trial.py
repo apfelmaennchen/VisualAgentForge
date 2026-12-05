@@ -12,17 +12,22 @@ base, the inbox) and the draft's inline Python scripts; conditions and
 loops (a loop only its first items). What does not: agent steps (no model
 time: their answer is a sample in the shape of the task's output_schema, or
 a text), tools that change something (a sample in the shape of their
-data_note), review steps (the form's defaults), decisions (the first
-option) and sub-flows.
+data_note), review steps (the form's defaults, rendered as the real step
+renders them), decisions (the first option) and sub-flows.
 
 A sample whose shape is unknown stands in as a Placeholder; an error after
 one may be the placeholder's, so it is a warning there, never a round of
-corrections on a guess.
+corrections on a guess. So is a script's error when the script reads a loop
+the trial cut short: comparing its few items with a full list fails only
+here (qwen3.8:27b's five page texts against 24 URLs, 2026-11-26).
 """
 
 from __future__ import annotations
 
+import ast
 import asyncio
+import re
+import typing
 import uuid
 from collections import Counter
 from typing import Any
@@ -37,7 +42,8 @@ from visual_agent_forge.backend.services.flows.step_handlers.loop_handler import
 from visual_agent_forge.backend.services.flows.step_handlers.script_handler import ScriptStepHandler
 from visual_agent_forge.backend.services.flows.step_handlers.tool_handler import ToolStepHandler
 from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunStatus
-from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep, StepType, input_name, validate_form_values
+from visual_agent_forge.schemas.flows import (FlowConfig, FlowProblem, FlowStep, StepType, form_default_text, input_name,
+                                            validate_form_values)
 
 LOOP_ITEMS = 2
 # A loop that keeps going past failures (on_error: collect/continue) expects
@@ -173,6 +179,12 @@ class _Trial:
         # them are the flow working as written, not problems
         self.catching: set[str] = set()
         self.collected: Counter[str] = Counter()
+        # Loops cut short, by step id: (items kept, items it had); and the
+        # scripts that read one, with the loop they read
+        self.cut: dict[str, tuple[int, int]] = {}
+        self.reads_cut: dict[str, str] = {}
+        # Tool steps whose text argument got a whole record, by step id
+        self.wrong_shapes: dict[str, str] = {}
 
     def task(self, task_id: str | None) -> Any:
         from visual_agent_forge.backend.core import task_loader
@@ -198,6 +210,8 @@ class _Sample(BaseStepHandler):
     async def execute(self, step: FlowStep, step_index: int, context: FlowExecutionContext,
                       resolved_inputs: dict[str, Any]) -> Any:
         self.trial.sampled[step.id] += 1
+        if step.type is StepType.HITL:
+            return self.trial.guess(step, _review_answer(step, context, resolved_inputs))
         return self.trial.guess(step, self.sample(step))
 
     def sample(self, step: FlowStep) -> Any:
@@ -208,8 +222,6 @@ class _Sample(BaseStepHandler):
             if isinstance(schema, dict) and schema.get("type") == "object":
                 return sample_of_schema(schema, label)
             return f"(answer of agent step '{step.id}')"
-        if step.type is StepType.HITL:
-            return {f.name: _form_sample(f) for f in step.form or []}
         if step.type is StepType.DECISION:
             return {name: _decision_sample(q) for name, q in (step.questions or {}).items()}
         return None  # a sub-flow: unknown
@@ -227,6 +239,12 @@ class _Tool(_Sample):
         from visual_agent_forge.backend.forge.tools import get_all_tools_map
 
         tool = get_all_tools_map().get(step.tool or "")
+        wrong = _record_for_text(tool, step, resolved_inputs)
+        if wrong:
+            # The flow's own mistake, also inside a loop whose on_error keeps
+            # failures: every item would fail the same way
+            self.trial.wrong_shapes.setdefault(step.id, wrong)
+            raise ValueError(wrong)
         if tool is not None and getattr(tool, "read_only", False):
             self.trial.ran[str(step.tool)] += 1
             return await self.real.execute(step, step_index, context, resolved_inputs)
@@ -246,6 +264,10 @@ class _Script(_Sample):
                       resolved_inputs: dict[str, Any]) -> Any:
         if (step.script or "") in (context.flow_config.inline_scripts or {}):
             self.trial.ran[f"script {step.script}"] += 1
+            written = str(step.inputs or "")
+            loop = next((loop for loop in self.trial.cut if re.search(rf"steps\.{re.escape(loop)}\b", written)), None)
+            if loop:
+                self.trial.reads_cut[step.id] = loop
             return await self.real.execute(step, step_index, context, resolved_inputs)
         self.trial.sampled[step.id] += 1
         return self.trial.guess(step, None)
@@ -270,7 +292,74 @@ class _Loop(LoopStepHandler):
             limit = LOOP_ITEMS_CATCHING
         if len(items) > limit:
             self.trial.cut_loops += 1
+            self.trial.cut[step.id] = (limit, len(items))
         return items[:limit]
+
+
+def _text_params(tool: Any) -> set[str]:
+    """The tool's arguments that take text (str, or str or None)."""
+    model = getattr(tool, "args_model", None)
+    names = set()
+    for name, field in (getattr(model, "model_fields", None) or {}).items():
+        kinds = set(typing.get_args(field.annotation)) or {field.annotation}
+        if str in kinds and not kinds - {str, type(None)}:
+            names.add(name)
+    return names
+
+
+def _record_for_text(tool: Any, step: FlowStep, resolved: dict[str, Any]) -> str | None:
+    """A text argument that got a whole record ({'url': …, 'title': …} for
+    a URL): a loop variable taken for one of its fields. On real pages
+    every item fails the same way, and the failures a loop's on_error keeps
+    looked like a site's trouble (qwen3.8:27b passed each hit as the URL,
+    2026-11-27)."""
+    for name in sorted(_text_params(tool) & set(resolved)):
+        value = resolved[name]
+        if isinstance(value, str) and re.match(r"^\s*\{\s*['\"][^'\"]+['\"]\s*:", value):
+            try:
+                value = ast.literal_eval(value.strip())
+            except (ValueError, SyntaxError):
+                continue
+        if isinstance(value, dict) and value:
+            written = str((step.inputs or {}).get(name, "")).strip()
+            inner = re.fullmatch(r"\{\{\s*([\w.]+)\s*\}\}", written)
+            fields = ", ".join(map(str, list(value)[:6]))
+            # The field named like the argument ('url' for url) is the likely one
+            field = name if name in value else list(value)[0]
+            hint = (f" Take the field you mean, e.g. {{{{ {inner.group(1)}.{field} }}}}." if inner else "")
+            return (f"'{name}' of '{step.tool}' takes text, but got a whole record (fields: {fields}) from "
+                    f"'{written}'.{hint}")
+    return None
+
+
+def _review_answer(step: FlowStep, context: FlowExecutionContext, resolved_inputs: dict[str, Any]) -> Any:
+    """A review answered with its form's defaults as the person sees them:
+    rendered like the real step renders them ('{{ steps.format }}' is the
+    list the step before made, not that text, which a script reading the
+    answer then failed on: inkling-2-mini, 2026-11-27), and read back like
+    a real answer (a list field's lines a list)."""
+    from visual_agent_forge.backend.services.flows.input_resolver_service import InputResolverService
+
+    resolver = InputResolverService()
+    jinja = resolver.build_context(context.scope_results, {**context.scope_inputs, **resolved_inputs})
+    fields = []
+    for field in step.form or []:
+        default = field.default
+        if default is not None:
+            try:
+                default = resolver.resolve_value(default, jinja, f"form.{field.name}")
+            except Exception:
+                pass  # a default that does not render: the real step would say so, the sample stays
+            # as the form shows it: a JSON text rendered into a list goes back
+            # to the textarea as JSON, not one Python repr per line
+            # (inkling-2-mini's parse script failed on that, 2026-11-27)
+            default = form_default_text(field.type.value, default)
+        fields.append(field.model_copy(update={"default": default}))
+    values = {field.name: _form_sample(field) for field in fields}
+    try:
+        return validate_form_values(fields, values, use_defaults=True)
+    except Exception:
+        return values
 
 
 def _form_sample(field: Any) -> Any:
@@ -355,11 +444,27 @@ def _problems(run: FlowRunState, trial: _Trial) -> list[FlowProblem]:
     guessed = (f" Samples stood in for {', '.join(repr(s) for s in trial.guessed)} (not run in a trial): "
                "if the error comes from them, a real run will tell.") if trial.guessed else ""
     problems = []
+    reported: set[str] = set()
     for state in run.steps.values():
         if state.status is StepRunStatus.FAILED and state.error and not _has_failed_child(run, state.path):
+            if state.step_id in trial.wrong_shapes:
+                if state.step_id not in reported:
+                    reported.add(state.step_id)
+                    problems.append(FlowProblem(severity="error", step_id=state.step_id,
+                                                message=f"{PREFIX}step '{state.path}': {trial.wrong_shapes[state.step_id]}"))
+                continue
             if any(state.path.startswith(f"{loop}[") for loop in trial.catching):
                 # A paywall in a loop with on_error: collect: handled as written
                 trial.collected[state.step_id] += 1
+                continue
+            loop = trial.reads_cut.get(state.step_id)
+            if loop:
+                kept, total = trial.cut[loop]
+                problems.append(FlowProblem(
+                    severity="warning", step_id=state.step_id,
+                    message=f"{PREFIX}step '{state.path}' failed: {state.error.splitlines()[0][:400]} The trial ran "
+                            f"loop '{loop}' on its first {kept} of {total} items; a real run gives this script all "
+                            "of them. If it fails only for that (a count compared with a full list), keep it."))
                 continue
             problems.append(FlowProblem(
                 severity=severity, step_id=state.step_id,

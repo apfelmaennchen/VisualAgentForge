@@ -83,7 +83,7 @@ $ echo $?
 | `vaf knowledge eval` | Measures the knowledge search with the questions of the project's `knowledge_eval.yaml`: per question the place of the right chunk in the search, on the meaning side, on the keyword side (and after reranking), then top 1 / top 5 / MRR, compared with the previous run; see [measuring the search](../concepts/knowledge.md#measuring-the-search). Exit code 1 when the file is missing or invalid or a question failed |
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones; `--models` chooses them |
 | `vaf bench [<model> …]` | Measures models as agents on this computer: the same two chat prompts with tool calls for each model, a report like the chat's telemetry; see [measuring models](#measuring-models). Exit code 1 when a model failed |
-| `vaf bench-build <model> …` | Measures models as flow builders: the same requests built with *Build a flow*, each model as `vaf_builder`; unattended, takes hours; see [measuring builders](#measuring-builders). Exit code 1 when a build did not complete |
+| `vaf bench-build <model> …` | Measures models as flow builders: the same requests built with *Build a flow*, each model as its writer `vaf_flow_writer`; unattended, takes hours; see [measuring builders](#measuring-builders). Exit code 1 when a build did not complete |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
 | `vaf tool-calls` | The log of tool calls agents made, oldest of the newest N first: time, ✔ ran / ✘ failed or refused / – not run, tool, approval, arguments, agent, session; results of failed calls below. See [tools](../concepts/tools.md#what-happened-history-and-tool-call-log) |
 
@@ -118,7 +118,7 @@ $ echo $?
 | `--with-vision` | `setup` | Also pull `VAF_DEFAULT_VISION_MODEL` when it differs from the default model (then it is optional) |
 | `--with-decisions` | `setup` | Also pull `VAF_DECISION_MODEL`, the model of [decision steps](../concepts/flows.md#decisions-decision) (optional, several GB) |
 | `--agent A,A` | `bench` | The project template's agents to run each model as, e.g. `vaf_slim,vaf_default,vaf_max` (default `vaf_default`) |
-| `--thinking-history`, `--no-thinking-history` | `bench` | `include_thinking_history` for the agents: keep the thinking of earlier turns (models that want it, e.g. qwen3) or leave it out (default, gemma4's guidelines). The *Model calls* lines show the effect on the cache: prompt 2's first call |
+| `--thinking-history`, `--no-thinking-history` | `bench` | `include_thinking_history` for the agents: keep the thinking of earlier turns or leave it out, whatever the model (default: the agent's, `auto`: left out for gemma4, kept for other models; the report's model lines say which). The *Model calls* lines show the effect on the cache: prompt 2's first call |
 | `--warm` | `bench` | Do not unload a model before its first prompt (no cold start) |
 | `--num-ctx N`, `--option KEY=VALUE` | `bench` | Ollama options for all models and agents, over the agent's own (`num_ctx`, e.g. `think=false`, `draft_num_predict=4`; repeatable) |
 | `--note TEXT` | `bench` | Written into the report, e.g. your hardware: `"Ryzen AI Max 385, 64 GB, Vulkan"` |
@@ -198,10 +198,15 @@ up the prompt's cities (and which other tools it called); *Warmest*
 whether the last line of its answer names the right city (known from the
 stand-in's numbers). Below the table, what Ollama says about each model
 (`ollama show`: size, quantization, capabilities) and its memory while
-loaded (`ollama ps`). For a model with a draft head (MTP) Ollama may report
-less memory than it uses (the report says so when the number is below
-what the weights take); check with your system's tools (`nvidia-smi`,
-`amdgpu_top`, Activity Monitor) if it matters.
+loaded, as `ollama ps` says it ("loaded 18.4 GB by ollama ps"). That is
+Ollama's own figure, and it can be several GB off what the graphics card
+holds, in both directions: on a Ryzen AI Max (2026-11-27) it said 17 GB
+for qwen3.8:27b and 24 GB for inkling-2-mini, `amdgpu_top` showed about
+23.5 and 22 GB. For a model with a draft head (MTP) it may report less
+than the weights take (the report says so). Measuring graphics memory
+the same way on every system and vendor is not simple, so the bench does
+not try: check with your system's tools (`nvidia-smi`, `amdgpu_top`,
+Activity Monitor) if it matters.
 
 Last, every model call of each prompt: the prompt's tokens as Ollama
 reported them, the prefill seconds, the tokens generated. Ollama may
@@ -241,7 +246,7 @@ of 16k; `vaf_max` with every tool: about 33k.)
 `vaf bench` measures a model as an agent; *Build a flow* asks more of it:
 a whole flow file from a request, then corrections of what the check
 finds. `vaf bench-build` builds the same requests with each model as
-`vaf_builder`, one after the other, in a copy of the project template
+`vaf_flow_writer` (the writer of *Build a flow*), one after the other, in a copy of the project template
 (your project is not touched):
 
 ```console
@@ -259,8 +264,15 @@ into the work folder (parts, merging, a review that edits the list, one
 draft per person, tasks nobody took on; what a right flow does:
 [model benchmarks](model_benchmarks.md#the-minutes-challenge)). Each build
 gets the request's example inputs, so a draft without errors gets a
-trial. `--reviewer MODEL` adds a design review by that model to every
-build; `--option` and `--num-ctx` set the builder's Ollama options.
+trial. `sources` searches and reads a fixed web during the bench, not the
+internet: live hits change from run to run and can all want a captcha,
+and then the trial reads nothing. Its example queries give five hits
+after a duplicate, among them a paywall that fails and a landing page
+under 2,000 characters, so a right flow keeps three. `--reviewer MODEL` adds a design review by that model to every
+build; `--option` and `--num-ctx` set the builder's Ollama options,
+`--reviewer-option` the reviewer's (without it the reviewer keeps its
+own, `think: low`): a builder's thinking level and sampling are for its
+model, not for another model reviewing its drafts.
 Between models the last one is unloaded.
 
 The report has a row per build: status, minutes, the errors each check

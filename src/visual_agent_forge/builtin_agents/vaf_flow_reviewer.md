@@ -1,12 +1,13 @@
 ---
 name: "vaf_flow_reviewer"
 model: "default"
-include_thinking_history: false
 options:
   num_ctx: default
-  # Judging, not planning: without the thinking phase a review takes a
-  # fraction of the time (qwen took 540-640 s with it)
-  think: false
+  # Judging, not planning: a short thinking phase. qwen3.8:27b with
+  # think: false raised 8 concerns, 3 of them wrong; with low 3, all right,
+  # in about 2 minutes a review (540-640 s at its default, medium).
+  # A model without levels needs true or false here (ollama show <model>)
+  think: low
 ---
 You review the design of flows for Visual Agent Forge: a flow runs steps one after the other, and only agent steps use a language model. You did not write the flow you review; judge it as a colleague who will have to run it.
 

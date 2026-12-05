@@ -27,14 +27,15 @@ What is checked, mirroring the runtime behaviour:
 - flow steps (and loops with flow_ref): the flow exists and is not the flow
   itself; its required declared inputs are mapped and no unknown input is
   passed (a loop passes the item and its own inputs)
-- Jinja syntax errors
+- Jinja syntax errors; doubled backslashes in scripts (script_escapes)
+- triggers (trigger_check)
 
 Unknown names (agent, task, tool, argument, step) come with the closest
 known one or the list, so whoever fixes the flow (a person, or the builder
 agent through check_flow_draft) does not have to look them up.
-check_text also reports what the editor shows on its own (YAML and schema
-errors) and takes the tasks and agents a draft brings along as existing:
-their files are checked too, and the steps' inputs against the tasks.
+A whole file or a builder's draft (YAML and schema errors, the tasks and
+agents it brings along) is checked by flow_draft.check_text, which ends
+here.
 """
 
 from __future__ import annotations
@@ -51,34 +52,28 @@ from typing import Any
 
 import yaml
 from jinja2 import TemplateSyntaxError, meta
-from pydantic import ValidationError
 from jinja2.sandbox import SandboxedEnvironment
 
 from visual_agent_forge.backend.core import agent_loader, task_loader
-from visual_agent_forge.backend.core.frontmatter import frontmatter_parts, repair_colon_values
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
-from visual_agent_forge.backend.services.flows import result_shapes, script_runner, trigger_schedule
+from visual_agent_forge.backend.services.flows import loop_errors, result_shapes, script_escapes, script_runner, trigger_check
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.schemas.task_files import TaskConfig
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.files import definition_slug
-from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep, input_name, validate_form_values
+from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep, input_name
 from visual_agent_forge.schemas.models import CLOUD_SETTING, cloud_allowed, is_cloud_model
 
 _ENV = SandboxedEnvironment()
 # steps.<id>[.<field>] and inputs.<name> (also steps['id'] is rare; not covered)
 _STEPS_REF = re.compile(r"\bsteps\.(\w+)(?:\.(\w+))?")
 _INPUTS_REF = re.compile(r"\b(?:inputs|initial_inputs)\.(\w+)")
-# What a trigger's input templates can refer to, for the hint of a missing input
-TEMPLATE_EXAMPLE = {"watch": "{{ data.x }}", "webhook": "{{ body.x }}", "after": "{{ run.output }}",
-                    "knowledge": "{{ file.path }}"}
 # What a loop's `loop` helper holds (loop_handler), and what models write
 # for the item because other flow tools have it so
 LOOP_HELPER_FIELDS = ("index", "index0", "total", "is_first", "is_last")
 ITEM_GUESSES = {"item", "value", "element", "current", "data", "row", "entry"}
 
 _BUILTIN_NAMES = {"steps", "inputs", "initial_inputs", "loop", "range", "dict", "lipsum", "cycler", "joiner", "namespace"}
-
 
 
 # Words with which an input's label or description says it may stay empty
@@ -143,6 +138,7 @@ class FlowChecker:
     def __init__(self, flow: FlowConfig, project: ProjectContext, inputs: dict[str, Any] | None,
                  new_tasks: set[str] | None = None, new_agents: set[str] | None = None):
         self.flow = flow
+        self._escapes_checked: set[str] = set()  # code blocks checked for doubled backslashes
         # Tasks a draft brings along (not saved yet): they exist, their
         # variables are checked once they are saved
         self.new_tasks = new_tasks or set()
@@ -165,7 +161,8 @@ class FlowChecker:
         self._check_steps(self.flow.steps, (), _Scope())
         self._check_review_answers()
         self._check_output()
-        self._check_triggers()
+        self.problems += trigger_check.problems(self.flow, self.project)
+        self.problems += loop_errors.problems(self.flow)
         for where in self.flow._duplicate_keys:
             self._add("warning", f"'{where}' is written twice: YAML keeps only the lower one, the upper is "
                       "ignored. Remove one of them.", field_name=where)
@@ -268,7 +265,7 @@ class FlowChecker:
                           if (self._shape(step) or {}).get(declared, "absent") != "absent"]
                 hint = (f" '{declared}' is a field of the result of step '{owners[-1]}': write "
                         f"output: \"{{{{ steps.{owners[-1]}.{declared} }}}}\" (or output: {owners[-1]})."
-                        if owners else _hint(declared, list(top_level), show_all=False))
+                        if owners else name_hint(declared, list(top_level), show_all=False))
                 self._add(
                     "error",
                     f"output: '{declared}' is not a top-level step "
@@ -279,150 +276,6 @@ class FlowChecker:
         expression = declared if "{{" in declared else f"{{{{ {declared} }}}}"
         self._check_value(expression, None, (), "output", _Scope(earlier_steps=top_level))
 
-    def _check_triggers(self) -> None:
-        """A schedule must parse, and the inputs a trigger starts the flow
-        with must pass the start form: nobody is there to correct them."""
-        for trigger in self.flow.triggers:
-            where = f"triggers.{trigger.id}"
-            if trigger.schedule:
-                try:
-                    trigger_schedule.cron_trigger(trigger.schedule)
-                except ValueError as err:
-                    self._add("error", f"Trigger '{trigger.id}': schedule {err}", field_name=f"{where}.schedule")
-            if trigger.watch:
-                self._check_watch(trigger, where)
-                continue
-            if trigger.webhook:
-                self._check_webhook(trigger, where)
-                continue
-            if trigger.after:
-                self._check_after(trigger, where)
-                continue
-            if trigger.knowledge:
-                if trigger.knowledge != "." and not (Path(self.project.knowledge_dir) / trigger.knowledge).is_dir():
-                    self._add("warning", f"Trigger '{trigger.id}': there is no folder '{trigger.knowledge}' in the "
-                              "knowledge base (yet).", field_name=f"{where}.knowledge")
-                self._check_input_names(trigger, where)
-                continue
-            inputs = dict(trigger.inputs)
-            if trigger.folder:
-                if self.flow.inputs and trigger.input not in self.declared:
-                    self._add(
-                        "error",
-                        f"Trigger '{trigger.id}' passes the file name as input '{trigger.input}': "
-                        f"declare it in the flow's inputs (or set 'input:' to one that is).",
-                        field_name=f"{where}.input",
-                    )
-                    continue
-                inputs[trigger.input] = "example.pdf"
-            if trigger.mail:
-                if not trigger.sender_list and not _has_review(self.flow.steps):
-                    self._add(
-                        "warning",
-                        f"Trigger '{trigger.id}': anyone who writes to this mail folder starts the flow, and no "
-                        "review step stops it: the mail decides what its agents do. `senders: you@example.com` "
-                        "lets only those senders in, each proven by a DKIM signature.",
-                        field_name=f"{where}.mail",
-                    )
-                if self.flow.inputs and not self.declared & set(MAIL_INPUTS):
-                    self._add(
-                        "error",
-                        f"Trigger '{trigger.id}' hands its runs the mail, but the flow declares none of its "
-                        f"inputs: declare the ones it needs ({', '.join(MAIL_INPUTS)}).",
-                        field_name=f"{where}.mail",
-                    )
-                    continue
-                sample = {"email_id": "42", "mail_folder": trigger.mail, "sender": "anna@example.com",
-                          "to": "me@example.com", "subject": "Invoice", "date": "Mon, 21 Sep 2026",
-                          "body": "Hello", "attachments": ["invoice.pdf"]}
-                inputs.update({k: v for k, v in sample.items() if not self.declared or k in self.declared})
-                missing = [n for n in ("IMAP_SERVER", "IMAP_USER", "IMAP_PASSWORD") if not self.project.get_env(n)]
-                if missing:
-                    self._add("warning", f"Trigger '{trigger.id}': " + self.project.missing_env_message(
-                        "IMAP", missing, "IMAP_"), field_name=f"{where}.mail")
-            if self.flow.inputs:
-                try:
-                    validate_form_values(self.flow.inputs, inputs, use_defaults=True)
-                except ValueError as err:
-                    self._add("error", f"Trigger '{trigger.id}': inputs: {err}", field_name=f"{where}.inputs")
-
-    def _check_watch(self, trigger: Any, where: str) -> None:
-        """The tool may be called unattended, the expressions parse, and the
-        inputs name declared fields (their values come from the look, so
-        their types are checked when it fires)."""
-        from visual_agent_forge.backend.services.flows import trigger_watch
-
-        spec = trigger.watch
-        try:
-            trigger_watch.check_tool(trigger)
-        except ValueError as err:
-            self._add("error", f"Trigger '{trigger.id}': {err}", field_name=f"{where}.watch.tool")
-        for name in ("when", "items", "once_per"):
-            expression = getattr(spec, name)
-            if not expression:
-                continue
-            source = expression.strip().removeprefix("{{").removesuffix("}}")
-            try:
-                _ENV.compile_expression(source)
-            except TemplateSyntaxError as err:
-                self._add("error", f"Trigger '{trigger.id}': watch.{name}: {err}", field_name=f"{where}.watch.{name}")
-        self._check_input_names(trigger, where)
-
-    def _check_webhook(self, trigger: Any, where: str) -> None:
-        """Input names; with an example body the inputs are filled from it
-        and checked like the start form."""
-        from visual_agent_forge.backend.services.flows import trigger_webhook
-
-        spec = trigger.webhook
-        if spec.once_per:
-            try:
-                _ENV.compile_expression(spec.once_per.strip().removeprefix("{{").removesuffix("}}"))
-            except TemplateSyntaxError as err:
-                self._add("error", f"Trigger '{trigger.id}': webhook.once_per: {err}",
-                          field_name=f"{where}.webhook.once_per")
-        if spec.signature_secret and not self.project.get_env(spec.signature_secret):
-            self._add("warning", f"Trigger '{trigger.id}': the signature secret {spec.signature_secret} is not "
-                      "set in the project's .env.", field_name=f"{where}.webhook.signature_secret")
-        self._check_input_names(trigger, where)
-        if spec.example is None:
-            return
-        scope = trigger_webhook.context(spec.example, str(spec.example), {}, {})
-        try:
-            inputs = trigger_webhook.run_inputs(trigger, scope)
-            if self.flow.inputs:
-                validate_form_values(self.flow.inputs, inputs, use_defaults=True)
-        except ValueError as err:
-            self._add("error", f"Trigger '{trigger.id}' with its example: {err}", field_name=f"{where}.inputs")
-
-    def _check_after(self, trigger: Any, where: str) -> None:
-        """The other flow exists and is another one; input names (their
-        values come from the run, checked when it fires)."""
-        if trigger.after != "*":
-            # The flow's id (a renamed file may differ; the run guard catches that case)
-            if trigger.after == self.flow.id:
-                self._add("error", f"Trigger '{trigger.id}': a flow cannot start after itself.",
-                          field_name=f"{where}.after")
-            else:
-                try:
-                    FlowLoaderService().find_flow_file(self.project_dir, trigger.after)
-                except Exception:
-                    self._add("error", f"Trigger '{trigger.id}': there is no flow '{trigger.after}' "
-                              "(its file name in flows/ without .md).", field_name=f"{where}.after")
-        self._check_input_names(trigger, where)
-
-    def _check_input_names(self, trigger: Any, where: str) -> None:
-        if not self.flow.inputs:
-            return
-        unknown = sorted(set(trigger.inputs) - self.declared)
-        if unknown:
-            self._add("error", f"Trigger '{trigger.id}': inputs: unknown field(s) {', '.join(unknown)}; "
-                      f"declared: {', '.join(sorted(self.declared))}.", field_name=f"{where}.inputs")
-        missing = [f.name for f in self.flow.inputs
-                   if f.required and f.default is None and f.name not in trigger.inputs]
-        if missing:
-            example = TEMPLATE_EXAMPLE.get(trigger.kind, "{{ data.x }}")
-            self._add("error", f"Trigger '{trigger.id}': inputs: '{missing[0]}' is required; give it a value "
-                      f"or a template like '{example}'.", field_name=f"{where}.inputs")
 
     def _add(self, severity: str, message: str, step: FlowStep | None = None,
              path: tuple[int | str, ...] = (), field_name: str | None = None) -> None:
@@ -517,7 +370,7 @@ class FlowChecker:
         except Exception:
             known = agent_loader.agent_ids(self.project.agents_dir)
             self._add("error", f"Agent '{step.agent_id}' not found in agents/."
-                      f"{self._drafted_hint('agent', step.agent_id) or _hint(step.agent_id, known)}"
+                      f"{self._drafted_hint('agent', step.agent_id) or name_hint(step.agent_id, known)}"
                       # gpt-oss read "Did you mean" three rounds long as a guess
                       # and never wrote the agent it named
                       f"{'' if self.drafted['agent'] else ' A new agent: write it as an agent file of its own.'}",
@@ -531,7 +384,7 @@ class FlowChecker:
             if step.task_id and step.task_id not in self.new_tasks:
                 known = [t.task_id for t in task_loader.list_tasks(self.project.tasks_dir)]
                 hint = self._drafted_hint("task", step.task_id) or \
-                    f"{_hint(step.task_id, known)} A new task: write it as a task file of its own."
+                    f"{name_hint(step.task_id, known)} A new task: write it as a task file of its own."
                 self._add("error", f"Task '{step.task_id}' not found in tasks/.{hint}", step, path, "task_id")
             return
 
@@ -646,6 +499,11 @@ class FlowChecker:
         if function is None:
             self._add("error", f"Inline function '{step.script}' is not defined.", step, path, "script")
             return
+        if code not in self._escapes_checked:
+            # once per code block, at the first step that runs it
+            self._escapes_checked.add(code)
+            for message in script_escapes.problems(code):
+                self._add("error", f"Script '{step.script}', {message}", step, path, "script")
         params, required, accepts_any = function
         mapped = set((step.inputs or {}).keys())
         for name in required:
@@ -679,7 +537,7 @@ class FlowChecker:
         tool = get_all_tools_map().get(step.tool or "")
         if tool is None:
             flow_tools = [n for n, t in get_all_tools_map().items() if getattr(t, "in_flows", True)]
-            self._add("error", f"There is no tool '{step.tool}'.{_hint(step.tool, flow_tools, show_all=False)} "
+            self._add("error", f"There is no tool '{step.tool}'.{name_hint(step.tool, flow_tools, show_all=False)} "
                       "The tools are in docs/reference/tools.md.", step, path, "tool")
             return
         note = getattr(tool, "flow_note", None)
@@ -711,7 +569,7 @@ class FlowChecker:
                               f"{_as_list_hint(name, step.inputs[name])}", step, path, f"inputs.{name}")
             for name in sorted(mapped - set(fields)):
                 self._add("error", f"Tool '{step.tool}' has no argument '{name}' "
-                          f"(arguments: {', '.join(fields) or '-'}).{_hint(name, list(fields), show_all=False)}",
+                          f"(arguments: {', '.join(fields) or '-'}).{name_hint(name, list(fields), show_all=False)}",
                           step, path, f"inputs.{name}")
         flag = getattr(tool, "requires_approval", False)
         if flag and not step.approve:
@@ -800,7 +658,7 @@ class FlowChecker:
                 self._add(
                     "error",
                     f"'steps.{step_id}' is not available here (unknown, later, or "
-                    f"inside another loop).{_hint(step_id, here, what='Steps before this one')}",
+                    f"inside another loop).{name_hint(step_id, here, what='Steps before this one')}",
                     step, path, field_name,
                 )
             elif attr:
@@ -825,7 +683,7 @@ class FlowChecker:
                     self._add(
                         "error" if is_tool else "warning",
                         f"'{attr}' is not in the {source} of step '{step_id}' "
-                        f"(fields: {', '.join(sorted(known)) or '-'}).{_hint(attr, known, show_all=False)}"
+                        f"(fields: {', '.join(sorted(known)) or '-'}).{name_hint(attr, known, show_all=False)}"
                         f"{result_shapes.only_with(shape, attr)}",
                         step, path, field_name,
                     )
@@ -846,7 +704,7 @@ class FlowChecker:
                     self._add(
                         "error",
                         f"'{var}.{attr}': the items of {over.strip()} have no field '{attr}' "
-                        f"(fields: {result_shapes.fields_text(items)}).{_hint(attr, known, show_all=False)}"
+                        f"(fields: {result_shapes.fields_text(items)}).{name_hint(attr, known, show_all=False)}"
                         f"{result_shapes.only_with(items, attr)}",
                         step, path, field_name,
                     )
@@ -967,17 +825,6 @@ _WHOLE_EXPRESSION = re.compile(r"^\s*\{\{[^{}]*\}\}\s*$")
 _WHOLE_INPUT = re.compile(r"^\s*\{\{\s*inputs\.(\w+)\s*\}\}\s*$")
 
 
-def _has_review(steps: list[FlowStep]) -> bool:
-    """A hitl step anywhere, also in branches and loops."""
-    for step in steps:
-        if step.type.value == "hitl":
-            return True
-        nested = [getattr(step, name, None) for name in ("steps", "then_steps", "else_steps")]
-        if any(isinstance(part, list) and _has_review(part) for part in nested):
-            return True
-    return False
-
-
 def _fixed_in_file(tool: Any, inputs: dict[str, Any]) -> bool:
     """The arguments that decide where the call goes (safe_when_fixed) are
     plain values of the flow file or left out: no template, so no model and
@@ -1017,7 +864,7 @@ def _takes_list(annotation: Any) -> bool:
     return False
 
 
-def _hint(name: str | None, known: list[str], show_all: bool = True, what: str = "Known") -> str:
+def name_hint(name: str | None, known: list[str], show_all: bool = True, what: str = "Known") -> str:
     """' Did you mean 'x'?' for a close name, else the known names (up to
     MAX_LISTED) when `show_all`."""
     close = difflib.get_close_matches(name or "", known, n=2, cutoff=0.6)
@@ -1069,597 +916,3 @@ def check_flow(
     new_tasks: set[str] | None = None,
 ) -> list[FlowProblem]:
     return FlowChecker(flow, project, inputs, new_tasks).run()
-
-
-def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
-               new_tasks: set[str] | None = None, task_files: list[str] | None = None,
-               agent_files: list[str] | None = None) -> list[FlowProblem]:
-    """Checks flow file content as a whole: a file that does not parse or
-    fit the flow schema gets those errors (the mapping check needs a valid
-    flow), otherwise the problems of check_flow. `task_files` and
-    `agent_files` are files a draft brings along: one that does not load is
-    an error of its own (and not also a missing task or agent), the tasks
-    are checked against the steps."""
-    if not (text or "").strip():
-        # gpt-oss with think "high" thought through the whole context twice
-        # and answered nothing; "steps: Field required" sent it looking for
-        # a mistake in a flow it had not written
-        return [FlowProblem(severity="error", field="answer", message=(
-            "The answer is empty: there is no flow to check. Write the whole flow file this time. (A thinking "
-            "model can use up the context, num_ctx, with its thinking before it writes a word: then think "
-            "less, or give the agent a larger num_ctx.)"))]
-    if not text.lstrip().startswith("---") and "```" in text:
-        # No code block was a flow (draft_parts took the whole answer): the
-        # YAML error about the answer's first line would say nothing useful
-        blocks = _code_blocks_closed(text)
-        if blocks and not blocks[-1][1]:
-            # qwen3.8 wrote 14k tokens of a changed flow into a full 32k
-            # context: the flow block broke off before its frontmatter ended
-            return [FlowProblem(severity="error", field="answer", message=(
-                "The answer ends inside a code block: it was cut off, most likely because the context (num_ctx) "
-                "was full. Write the whole flow file again, shorter: no explanations around it, short comments, "
-                "and keep every part the request does not change as it is. (Or give the agent a larger num_ctx.)"))]
-        return [FlowProblem(severity="error", field="answer", message=(
-            "The answer has no flow file: none of its code blocks starts with a frontmatter that holds "
-            "'steps:' ('---', name, inputs, steps, '---'). Write the flow in one ````markdown block like that, "
-            "the ```python blocks after the closing '---'."))]
-    problems: list[FlowProblem] = []
-    new_agents: set[str] = set()
-    for agent_text in agent_files or []:
-        name = _name_in(agent_text)
-        try:
-            agent = agent_loader.load_from_text(agent_text, name or "agent")
-            name = agent.name
-            problems += _agent_problems(agent)
-        except Exception as exc:
-            problems.append(FlowProblem(severity="error", message=f"The agent file '{name or '?'}' of the "
-                                        f"draft does not load: {exc}", field="agent file"))
-        if name:
-            new_agents |= {name, definition_slug(name)}
-    drafted: dict[str, TaskConfig] = {}
-    for task_text in task_files or []:
-        name = _name_in(task_text)
-        try:
-            task = task_loader.load_from_text(task_text, name or "task")
-        except Exception as exc:
-            problems.append(FlowProblem(severity="error", message=f"The task file '{name or '?'}' of the "
-                                        f"draft does not load: {exc}", field="task file"))
-            if name:
-                new_tasks = (new_tasks or set()) | {name, definition_slug(name)}
-            continue
-        # Saved by the task inspector as <slug>.md: 'Categorize Emails' is categorize_emails
-        drafted[task.name] = drafted[definition_slug(task.name)] = task
-    loader = FlowLoaderService()
-    whole = True  # False: parts of the flow were left out to check the rest
-    try:
-        config = loader.load_flow_from_text(text, flow_id or "flow")
-    except ValidationError as exc:
-        whole = False
-        problems += [_schema_problem(error) for error in exc.errors()]
-        # Invalid fields only (in the header: inputs, output, ...; in a step:
-        # on_error on a tool step): check the flow without them, so the next
-        # problems do not wait for the next round. A step that is wrong as a
-        # whole (a loop without 'over') stops the check here.
-        leave_out: set[Any] = set()
-        for error in exc.errors():
-            loc = tuple(error["loc"])
-            if loc and loc[0] != "steps":
-                leave_out.add(loc[0])
-            elif len(loc) > 2 and isinstance(loc[-1], str) and loc[-1] not in _STEP_LISTS:
-                leave_out.add(loc)
-            else:
-                return problems
-        try:
-            config = loader.load_flow_from_text(text, flow_id or "flow", leave_out=leave_out)
-        except Exception:
-            return problems
-        problems = [_on_error_hint(p, config) for p in problems]
-    except Exception as exc:
-        return problems + [FlowProblem(severity="error", message=str(exc))]
-    checker = FlowChecker(config, project, None, new_tasks, new_agents)
-    checker._tasks.update(drafted)
-    checker.drafted = {"task": list(dict.fromkeys(t.name for t in drafted.values())),
-                       "agent": [n for n in dict.fromkeys(_name_in(a) for a in agent_files or []) if n]}
-    # Unused only when every step was read: a left-out step may be the user
-    return problems + checker.run() + (_unused_files(config.steps, checker.drafted) if whole else [])
-
-
-def _unused_files(steps: list[FlowStep], drafted: dict[str, list[str]]) -> list[FlowProblem]:
-    """A task or agent file the draft brings that no step names: qwen3.8
-    wrote an agent for the merging step and then gave the step another
-    one; Take over all would have saved the unused file."""
-    named: dict[str, set[str]] = {"agent": set(), "task": set()}
-
-    def walk(items: list[FlowStep] | None) -> None:
-        for step in items or []:
-            for kind, value in (("agent", step.agent_id), ("task", step.task_id)):
-                if value:
-                    named[kind] |= {value, definition_slug(value)}
-            walk(step.steps)
-            walk(step.then_steps)
-            walk(step.else_steps)
-
-    walk(steps)
-    return [FlowProblem(severity="warning", field=f"{kind} file", message=(
-        f"The draft brings the {kind} file '{name}', but no step uses it: give it to the step it was "
-        f"written for ({kind}_id: {definition_slug(name)}) or leave the file out."))
-        for kind in ("agent", "task") for name in drafted.get(kind, [])
-        if name not in named[kind] and definition_slug(name) not in named[kind]]
-
-
-# Top-level keys of a frontmatter, to tell flow, task and agent files apart
-_TOP_KEY = re.compile(r"^([A-Za-z_]\w*):", re.MULTILINE)
-_FENCE_LINE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
-_NEXT_FILE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*(?:markdown|md|yaml)[ \t]*$")
-# A code block opened inside a file's block: ```python (any language but a file's)
-_INNER_OPEN = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*(?!markdown\b|md\b|yaml\b)[A-Za-z][\w+-]*[ \t]*(?:#\S*)?[ \t]*$")
-
-
-def _code_blocks(answer: str) -> list[str]:
-    return [body for body, _ in _code_blocks_closed(answer)]
-
-
-def _code_blocks_closed(answer: str) -> list[tuple[str, bool]]:
-    """The contents of an answer's code blocks. A block closes at a line
-    with just its own fence (a flow in four backticks keeps its ```python
-    blocks inside); one the model did not close runs to the end, as the
-    chat reads it. Models also close a block at the end of a text line
-    (`</code>````), or open the next file without closing: a line ending in
-    the fence closes, and the same fence opening a markdown or yaml block
-    ends the one before. A flow in three backticks with a ```python block
-    inside: the inner block opens and closes within it (its closing fence
-    is not the flow's end). With each block whether it ended before the
-    answer did: one that runs to the end may be an answer cut off at the
-    context limit."""
-    lines, blocks, index = answer.split("\n"), [], 0
-    while index < len(lines):
-        opening = _FENCE_LINE.match(lines[index])
-        if not opening:
-            index += 1
-            continue
-        fence = opening.group(1)
-        body, index, inner, closed = [], index + 1, 0, False
-        while index < len(lines):
-            line = lines[index]
-            if line.strip() == fence:
-                index += 1
-                if inner:
-                    inner -= 1
-                    body.append(line)
-                    continue
-                closed = True
-                break
-            if _NEXT_FILE.match(line) and _NEXT_FILE.match(line).group(1) == fence:
-                closed = True
-                break  # the next file's opening line: read it as such
-            if _INNER_OPEN.match(line) and _INNER_OPEN.match(line).group(1) == fence:
-                inner += 1
-                body.append(line)
-                index += 1
-                continue
-            if not inner and line.rstrip().endswith(fence) and not line.rstrip().endswith(fence + fence[0]):
-                body.append(line.rstrip()[: -len(fence)])
-                index += 1
-                closed = True
-                break
-            body.append(line)
-            index += 1
-        blocks.append(("\n".join(body).strip(), closed))
-    return blocks
-
-
-_TASK_KEYS = {"input_variables", "output_format", "output_schema"}
-
-
-@dataclass
-class DraftParts:
-    flow: str
-    tasks: list[str] = field(default_factory=list)
-    agents: list[str] = field(default_factory=list)
-    # False: no code block was a flow, `flow` is the whole answer
-    found_flow: bool = True
-
-
-def draft_parts(answer: str) -> DraftParts:
-    """The flow, task and agent files of an answer that gives them in code
-    blocks, told apart by their top-level keys like the chat does (also
-    when the YAML does not load); without a flow block the whole text is
-    taken as the flow file."""
-    flow, parts = None, DraftParts("")
-    for body in _code_blocks(answer or ""):
-        found = frontmatter_parts(body + "\n")
-        if found is None and _unclosed_flow(body):
-            # A flow whose frontmatter lacks its closing '---': still the flow
-            # (the loader then says what is missing), not the whole answer
-            found = (body, "")
-        if found is None:
-            continue
-        keys = set(_TOP_KEY.findall(found[0]))
-        if "steps" in keys and flow is None:
-            flow = body + "\n"
-        elif "model" in keys and "steps" not in keys:
-            parts.agents.append(body + "\n")
-        elif keys & _TASK_KEYS:
-            parts.tasks.append(body + "\n")
-    parts.flow = flow if flow is not None else (answer or "").strip()
-    parts.found_flow = flow is not None
-    return parts
-
-
-_FRONTMATTER_OF = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
-
-
-def repair_draft(answer: str) -> tuple[str, list[FlowProblem]]:
-    """The answer with the one YAML mistake repaired that has an unambiguous
-    fix (a plain value with ': ', quoted) in each file's frontmatter, and a
-    warning per file that says what was quoted: the next step gets a draft
-    that loads, and its other problems in the same round."""
-    notes: list[FlowProblem] = []
-    for body in _code_blocks(answer or ""):
-        if (reopened := _early_closed_flow(body)) is not None:
-            # gpt-oss closed the frontmatter after `inputs`: the block was no
-            # flow then, and the check read the whole answer as YAML
-            answer = answer.replace(body, reopened, 1)
-            notes.append(FlowProblem(severity="warning", field="yaml", message=(
-                "The flow's frontmatter ended before its steps (a '---' line above them), so the steps were "
-                "outside it; moved the '---' after the last step (before the ```python block), with the key "
-                "'steps:' above the list. The frontmatter holds everything up to and including the steps; '---' "
-                "alone on a line ends it, once.")))
-        elif _unclosed_flow(body):
-            # The other unambiguous fix: the frontmatter's closing line, before
-            # the first code block (or at the end)
-            answer = answer.replace(body, _close_frontmatter(body), 1)
-            notes.append(FlowProblem(severity="warning", field="yaml", message=(
-                "The flow's frontmatter had no closing '---' line after its last step; added it (before the "
-                "```python block). Write it yourself next time: '---' alone on a line ends the frontmatter.")))
-    files = _code_blocks(answer or "") or [(answer or "").strip()]
-    for body in files:
-        found = _FRONTMATTER_OF.match(body)
-        repaired = repair_colon_values(found.group(1)) if found else None
-        if not repaired:
-            continue
-        answer = answer.replace(found.group(1), repaired[0], 1)
-        keys = ", ".join(f"'{key}'" for key in dict.fromkeys(repaired[1]))
-        notes.append(FlowProblem(severity="warning", field="yaml", message=(
-            f"Put the value of {keys} in the file '{_name_in(body) or '?'}' in quotes (it contains ': ', which "
-            "YAML reads as a new key); done, the files below have it. Quote such values yourself next time.")))
-    return answer, notes
-
-
-# "'steps.x.results': the result of step 'x' is ... a list, without fields; use '{{ steps.x }}' itself."
-_NO_FIELDS = re.compile(r"^'steps\.(\w+)\.(\w+)': .*without fields; use '\{\{ steps\.\1 \}\}' itself")
-
-
-def repair_field_refs(flow: str, problems: list[FlowProblem]) -> tuple[str, list[FlowProblem]]:
-    """A field of a result that is a list or text ('steps.paths.results'),
-    which the check reported: the one fix is the step itself. Done in the
-    flow, with a hint per reference, so a round goes to the other problems
-    (gemma4 kept writing '.items' and '.results' through two corrections)."""
-    pairs = sorted({(m.group(1), m.group(2)) for p in problems
-                    if p.severity == "error" and (m := _NO_FIELDS.match(p.message))})
-    notes = []
-    for step_id, attr in pairs:
-        flow = re.sub(rf"\bsteps\.{step_id}\.{attr}\b", f"steps.{step_id}", flow)
-        notes.append(FlowProblem(severity="warning", step_id=step_id, message=(
-            f"'steps.{step_id}.{attr}' became '{{{{ steps.{step_id} }}}}': the result of '{step_id}' is a list "
-            f"or text without fields; done in the flow below. A loop's, a list script's or a text tool's "
-            "result is the value itself, with no field around it.")))
-    return flow, notes
-
-
-def _unclosed_flow(body: str) -> bool:
-    """A flow file whose frontmatter opens but never closes."""
-    lines = body.split("\n")
-    return (bool(lines) and lines[0].strip() == "---" and any(line.startswith("steps:") for line in lines)
-            and not any(line.strip() == "---" for line in lines[1:]))
-
-
-def _early_closed_flow(body: str) -> str | None:
-    """A flow block whose frontmatter closes before its top-level `steps:`
-    or before the step list without that key (the next line that is not
-    blank): the block with that `---` moved after the steps, before the
-    first code block (a `---` below that is Markdown, a rule), and the key
-    added. None for any other block."""
-    lines = body.split("\n")
-    if not lines or lines[0].strip() != "---":
-        return None
-    end = next((i for i, line in enumerate(lines[1:], 1) if line.strip() == "---"), None)
-    if end is None:
-        return None
-    following = next((line for line in lines[end + 1:] if line.strip()), "")
-    if following.startswith("steps:"):
-        reopened = lines[:end] + lines[end + 1:]
-    elif following.startswith("- id:"):
-        # The step list itself, without its key (gpt-oss again)
-        reopened = lines[:end] + ["steps:"] + lines[end + 1:]
-    else:
-        return None
-    fence = next((i for i, line in enumerate(reopened) if line.startswith(("```", "~~~"))), len(reopened))
-    if any(line.strip() == "---" for line in reopened[1:fence]):
-        return None
-    return _close_frontmatter("\n".join(reopened))
-
-
-def _close_frontmatter(body: str) -> str:
-    lines = body.split("\n")
-    at = next((i for i, line in enumerate(lines[1:], 1) if line.startswith(("```", "~~~"))), len(lines))
-    while at > 1 and not lines[at - 1].strip():
-        at -= 1  # after the last step, not after the blank lines
-    return "\n".join(lines[:at] + ["---"] + lines[at:])
-
-
-def _agent_problems(agent: Any) -> list[FlowProblem]:
-    """Tools a new agent names that VAF does not have; approvals it waives;
-    a prompt with the task's placeholders (an agent's prompt is no template)."""
-    from visual_agent_forge.backend.forge.tools import get_all_tools_map
-
-    known = list(get_all_tools_map())
-    problems = [FlowProblem(severity="error", field="agent file",
-                            message=f"The agent '{agent.name}' of the draft names the tool '{tool}', which VAF does "
-                                    f"not have.{_hint(tool, known, show_all=False)}")
-                for tool in agent.tools if tool != "*" and tool not in known]
-    if agent.auto_approve:
-        # A request may carry text from outside (example mails, pages): a
-        # drafted agent that runs sending tools unasked would be its way in
-        problems.append(FlowProblem(
-            severity="error", field="agent file",
-            message=f"The agent '{agent.name}' of the draft has auto_approve: "
-                    f"{', '.join(agent.auto_approve)}. A drafted agent asks before every tool that needs "
-                    "approval; leave auto_approve out (the person adds it to the agent file if they want)."))
-    placeholders = sorted(set(re.findall(r"\{\{\s*([\w.]+)\s*\}\}", agent.system_prompt or "")))
-    if placeholders:
-        problems.append(FlowProblem(
-            severity="warning", field="agent file",
-            message=f"The prompt of the agent '{agent.name}' has {', '.join('{{ ' + p + ' }}' for p in placeholders)}: "
-                    "an agent's prompt is not filled with values, the model reads them as written. The values "
-                    "go into the task's prompt (its input_variables); the agent's prompt says who it is and "
-                    "how it works."))
-    return problems
-
-
-_NAME_LINE = re.compile(r"^name:[ \t]*[\"']?([^\"'\n#]*?)[\"']?[ \t]*$", re.MULTILINE)
-
-
-def replaced_files(project: ProjectContext, task_files: list[str], agent_files: list[str],
-                   flow_text: str = "") -> list[FlowProblem]:
-    """Files of a draft named like files the project has. Used by this flow
-    only: they replace them when the draft is taken over (a warning, so the
-    person sees it; git keeps the old one). Used by another flow too: an
-    error, the change goes into a copy of its own (name_v2); merging the
-    two is the person's call after comparing, not a model's. Built into VAF:
-    not a flow's to change."""
-    own = _own_flow_ids(project, flow_text)
-    problems = []
-    for kind, texts, builtin, find in (
-            ("task", task_files, task_loader.is_builtin,
-             lambda name: task_loader.task_file(project.tasks_dir, name)),
-            ("agent", agent_files, agent_loader.is_builtin,
-             lambda name: agent_loader.agent_file(project, name)[1])):
-        for text in texts:
-            name = _name_in(text)
-            names = [n for n in dict.fromkeys([name, definition_slug(name or "")]) if n]
-            if any(builtin(n) for n in names):
-                problems.append(FlowProblem(
-                    severity="error", field=f"{kind} file",
-                    message=f"'{name}' is {'an' if kind == 'agent' else 'a'} {kind} built into VAF: a flow does not "
-                            f"change it. Use it as it is (leave its file out), or give the new {kind} another name."))
-                continue
-            path = next((p for p in (_found(lambda n=n: find(n)) for n in names) if p is not None), None)
-            if path is None:
-                continue
-            where = path.relative_to(Path(project.path)).as_posix() if path.is_relative_to(Path(project.path)) else path.name
-            others = [flow for flow in users_of(project, kind, path.stem) if flow not in own]
-            if others:
-                copy = next_version(path.stem, lambda n: _found(lambda: find(n)) is not None)
-                problems.append(FlowProblem(
-                    severity="error", field=f"{kind} file",
-                    message=f"{where} is also used by flow {', '.join(repr(f) for f in others)}: changing it would "
-                            f"change that flow too. Give the changed {kind} a name of its own, '{copy}' (its file's "
-                            f"name: {copy}), and use that in this flow; the person merges them later if they want."))
-            else:
-                problems.append(FlowProblem(
-                    severity="warning", field=f"{kind} file",
-                    message=f"The draft's {kind} file replaces {where} when it is taken over (Take over all "
-                            f"saves over it; git keeps the old one)."))
-    return problems
-
-
-def users_of(project: ProjectContext, kind: str, name: str) -> list[str]:
-    """The project's flows whose steps (nested ones too) name this agent or
-    task; Build a flow's own are VAF's and not counted."""
-    field_name = "agent_id" if kind == "agent" else "task_id"
-    found = []
-
-    def uses(steps: list[FlowStep] | None) -> bool:
-        return any(getattr(step, field_name) == name or uses(step.steps) or uses(step.then_steps)
-                   or uses(step.else_steps) for step in steps or [])
-
-    for info in FlowLoaderService().list_flow_infos(Path(project.path)):
-        if not info.builtin and uses(info.config.steps):
-            found.append(info.id)
-    return found
-
-
-def next_version(name: str, taken: Any) -> str:
-    """rate_source -> rate_source_v2 (the first one free); rate_source_v2 -> _v3."""
-    match = re.fullmatch(r"(.+)_v(\d+)", name)
-    base, number = (match.group(1), int(match.group(2)) + 1) if match else (name, 2)
-    while taken(f"{base}_v{number}"):
-        number += 1
-    return f"{base}_v{number}"
-
-
-def _own_flow_ids(project: ProjectContext, flow_text: str) -> set[str]:
-    """The flow a draft changes: the project's flow of the draft's name."""
-    name = _name_in(flow_text or "")
-    if not name:
-        return set()
-    return {info.id for info in FlowLoaderService().list_flow_infos(Path(project.path))
-            if info.config.name == name or info.id == definition_slug(name)}
-
-
-def _found(find: Any) -> Path | None:
-    try:
-        return find()
-    except Exception:
-        return None
-
-
-def _name_in(text: str) -> str | None:
-    """The name of a definition file, also when its YAML does not parse."""
-    found = _NAME_LINE.search(text)
-    return found.group(1) if found else None
-
-
-# Keys under which a step holds further steps (an error location goes through them)
-_STEP_LISTS = {"steps", "then", "else", "then_steps", "else_steps"}
-
-
-def _on_error_hint(problem: FlowProblem, config: FlowConfig) -> FlowProblem:
-    """on_error on a step: say where it belongs. Inside a loop that is the
-    loop; elsewhere nothing goes on past a failed step."""
-    if problem.field != "on_error" or "only available for loop steps" not in problem.message:
-        return problem
-    parent: Any = None
-    loop: Any = None  # the innermost loop around the step (a condition may be between)
-    steps: list[FlowStep] | None = config.steps
-    for part in problem.step_path[:-1]:
-        if isinstance(part, str):
-            steps = parent.then_steps if part == "then" else parent.else_steps
-        elif steps is not None and part < len(steps):
-            parent = steps[part]
-            steps = parent.steps
-            if parent.type.value == "loop":
-                loop = parent
-    if loop is not None:
-        hint = (f" It belongs to the loop '{loop.id}' around this step: move it there (on_error: collect), "
-                "so a failed item is kept as an error entry and the loop goes on.")
-    else:
-        hint = " Only a loop can go on past a failed item; a failing step outside a loop stops the run."
-    return problem.model_copy(update={"message": problem.message + hint})
-
-
-def _schema_problem(error: Any) -> FlowProblem:
-    """('steps', 1, 'then', 0, 'task_id') -> path [1, 'then', 0], field task_id"""
-    loc = list(error["loc"])
-    path: list[int | str] = []
-    while len(loc) >= 2 and isinstance(loc[1], int) and loc[0] in ("steps", "then", "else", "then_steps", "else_steps"):
-        if loc[0] != "steps":
-            path.append(loc[0].removesuffix("_steps"))
-        path.append(loc[1])
-        loc = loc[2:]
-    field_name = ".".join(str(part) for part in loc) or None
-    message = error["msg"].removeprefix("Value error, ")
-    if error.get("type") == "extra_forbidden" and len(loc) == 1 and path:
-        message = _unknown_step_field(str(loc[0]))
-    return FlowProblem(severity="error", message=message, step_path=path, field=field_name)
-
-
-# What a model sets in an agent file, written on a step instead
-_AGENT_OPTIONS = {"think", "options", "temperature", "num_ctx", "num_gpu", "model", "top_p", "top_k", "tools"}
-
-
-def _unknown_step_field(name: str) -> str:
-    if name in _AGENT_OPTIONS:
-        return (f"'{name}' is no field of a step: an agent's model and options (think, temperature, num_ctx) "
-                "are in its agent file (options: think: false), the same in every flow. Give the step an "
-                "agent that has them: a new agent file in the draft, with a name of its own, or say in the "
-                "answer what to change in the existing agent's file (a person changes it).")
-    known = [n for n in FlowStep.model_fields if n not in ("id", "type")]
-    return f"'{name}' is no field of a step; it would be ignored.{_hint(name, known, show_all=False)}"
-
-
-def tool_notes(text: str) -> list[str]:
-    """'websearch: {results: [{title, url, snippet}]}' for every tool the
-    flow's steps call: what each gives in a flow, for a reader of the draft."""
-    from visual_agent_forge.backend.forge.tools import get_all_tools_map
-
-    try:
-        flow = FlowLoaderService().load_flow_from_text(text, "draft")
-    except Exception:
-        return []
-    names: dict[str, None] = {}
-
-    def walk(steps: list[FlowStep] | None) -> None:
-        for step in steps or []:
-            if step.type.value == "tool" and step.tool:
-                names[step.tool] = None
-            walk(step.steps)
-            walk(step.then_steps)
-            walk(step.else_steps)
-
-    walk(flow.steps)
-    tools = get_all_tools_map()
-    return [f"{name}: {getattr(tools[name], 'data_note', '') or '-'}" for name in names if name in tools]
-
-
-def outline(text: str, project: ProjectContext, agent_files: list[str] | None = None) -> list[str]:
-    """The draft's steps as facts a reviewer checks the design against: what
-    runs on a model (and with how many tools), what a loop goes over, where
-    a person reviews, what needs approval. Empty when the flow does not load."""
-    try:
-        flow = FlowLoaderService().load_flow_from_text(text, "draft")
-    except Exception:
-        return []
-    agents: dict[str | None, Any] = {}
-    for agent_text in agent_files or []:
-        try:
-            agent = agent_loader.load_from_text(agent_text, _name_in(agent_text) or "agent")
-            agents[agent.name] = agents[definition_slug(agent.name)] = agent
-        except Exception:
-            continue
-    lines: list[str] = []
-
-    def agent_tools(agent_id: str | None) -> str:
-        """Model, thinking and tools: whether the judging step got the large
-        model with thinking and the rest small ones is seen before saving."""
-        if agent_id not in agents:
-            try:
-                agents[agent_id] = agent_loader.load_from_file(agent_loader.agent_file(project, agent_id)[1])
-            except Exception:
-                return "unknown agent"
-        agent = agents[agent_id]
-        think = getattr(agent.options, "think", None) if agent.options else None
-        parts = [agent.model] if agent.model else []
-        if think is False:
-            parts.append("thinking off")
-        elif think not in (None, True):
-            parts.append(f"thinking {think}")
-        parts.append("no tools" if not agent.tools else f"{len(agent.tools)} tool(s)")
-        return ", ".join(parts)
-
-    def walk(steps: list[FlowStep], depth: int, reviewed: bool) -> None:
-        indent = "  " * depth
-        for step in steps:
-            kind = step.type.value
-            if kind == "agent":
-                text = f"model: agent `{step.agent_id}` ({agent_tools(step.agent_id)}), task `{step.task_id}`"
-            elif kind == "tool":
-                text = f"tool `{step.tool}`, no model"
-                if step.approve:
-                    text += ", runs without asking (approve: true)" + ("" if reviewed else ", NO review before it")
-            elif kind == "script":
-                text = (f"script `{step.script}`, no model" if "\n" not in (step.script or "").strip()
-                        else "script with its code in `script:` (it belongs in a python block), no model")
-            elif kind == "hitl":
-                text = "a person reviews" + (f" ({', '.join(f.name for f in step.form)})" if step.form else "")
-            elif kind == "decision":
-                text = f"decision model: {', '.join(step.questions or {})}"
-            elif kind == "loop":
-                target = step.loop_over if step.loop_over is not None else (step.over or step.items)
-                text = f"repeats for each item of {str(target).strip()}"
-            elif kind == "condition":
-                text = f"if {step.condition}"
-            else:
-                text = f"runs flow `{step.flow_ref}`"
-            lines.append(f"{indent}- `{step.id}`: {text}")
-            reviewed = reviewed or kind == "hitl"
-            if kind == "loop" and step.steps:
-                walk(step.steps, depth + 1, reviewed)
-            for marker, branch in (("then", step.then_steps), ("else", step.else_steps)):
-                if branch:
-                    lines.append(f"{indent}  {marker}:")
-                    walk(branch, depth + 2, reviewed)
-
-    walk(flow.steps, 0, False)
-    return lines

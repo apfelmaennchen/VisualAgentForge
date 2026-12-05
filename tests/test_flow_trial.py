@@ -2,6 +2,8 @@
 reading tools and its Python scripts run, agents, sending and reviews give
 samples; what fails there is a problem for the next correction round."""
 
+import json
+
 import pytest
 
 from tool_helpers import run_tool, workbench  # noqa: F401
@@ -227,3 +229,250 @@ def test_example_inputs_in_words_find_the_named_input():
     assert parse_inputs("EMail Adresse: sof@example.com\nAgent: trico", fields) == {
         "email_adresse": "sof@example.com", "agent": "trico"}
     assert parse_inputs("email_adresse: a@b.c", fields) == {"email_adresse": "a@b.c"}
+
+
+def test_a_script_that_reads_a_loop_the_trial_cut_short_gets_a_warning(workbench, monkeypatch):  # noqa: F811
+    """qwen3.8:27b's Collect sources (2026-11-26): its script compared the
+    page texts with all URLs; the trial had read 5 of 24 pages, the script
+    raised, and the error cost a correction round a real run would not
+    have needed (a script that fails on its own data stays an error:
+    test_what_only_the_data_shows_is_an_error_for_the_next_round)."""
+    from visual_agent_forge.backend.forge.tools.library import trafilatura_tool
+
+    pages = {f"https://p.example/{i}": b"x" * 2500 for i in range(8)}
+    monkeypatch.setattr(trafilatura_tool, "validate_public_url", lambda url, project: None)
+    monkeypatch.setattr(trafilatura_tool, "fetch_page", lambda url, project: pages[url])
+    monkeypatch.setattr(trafilatura_tool.trafilatura, "extract", lambda page, **kwargs: page.decode())
+    draft = """---
+name: pages
+inputs:
+  - name: urls
+    type: list
+steps:
+  - id: fetch
+    type: loop
+    over: "{{ inputs.urls }}"
+    item_var: url
+    on_error: collect
+    steps:
+      - id: page
+        type: tool
+        tool: scrape_website
+        inputs:
+          url: "{{ url }}"
+  - id: pair
+    type: script
+    script: pair
+    inputs:
+      texts: "{{ steps.fetch }}"
+      urls: "{{ inputs.urls }}"
+---
+
+```python
+def pair(texts, urls):
+    if len(texts) != len(urls):
+        raise ValueError(f"results ({len(texts)}) and urls ({len(urls)}) do not match")
+    return list(zip(urls, texts))
+```
+"""
+    urls = ", ".join(f'"{u}"' for u in pages)
+    result = run_tool(check_flow_draft, workbench.project, json_output=True, flow_text=f"````markdown\n{draft}````\n",
+                      example_inputs=f"urls: [{urls}]").data
+    assert "results (5) and urls (8) do not match" in result["report"], result["report"]
+    assert "The trial ran loop 'fetch' on its first 5 of 8 items; a real run gives this script all of them" \
+        in result["report"]
+    assert result["errors"] == 0 and result["warnings"] == 1, result["report"]
+
+
+def test_a_review_answers_with_its_defaults_rendered(invoices):
+    """A review that prefills the list the step before made
+    (default: "{{ steps.format }}") answered the trial with that text, not
+    the list; a script that read the answer back failed on it, and
+    inkling-2-mini lost two correction rounds (2026-11-27). The trial
+    renders defaults as the real step does and reads a list field's lines
+    back as a list."""
+    draft = """---
+name: list review
+inputs:
+  - name: file
+    type: text
+steps:
+  - id: read
+    type: tool
+    tool: analyze_tabular_file
+    inputs:
+      file_path: "{{ inputs.file }}"
+  - id: format
+    type: script
+    script: lines
+    inputs:
+      rows: "{{ steps.read.rows }}"
+  - id: review
+    type: hitl
+    message: Check the list
+    form:
+      - name: text
+        type: textarea
+        default: "{{ steps.format }}"
+      - name: keep
+        type: list
+        default: "{{ steps.format }}"
+  - id: parse
+    type: script
+    script: parse
+    inputs:
+      text: "{{ steps.review.text }}"
+      keep: "{{ steps.review.keep }}"
+---
+
+```python
+def lines(rows):
+    return "\\n".join(f"{r['kunde']} | {r['bezahlt']}" for r in rows)
+
+def parse(text, keep):
+    if "{{" in text or not isinstance(keep, list) or len(keep) != 4:
+        raise ValueError(f"not the list: {text!r} {keep!r}")
+    return [line.split(" | ") for line in text.splitlines()]
+```
+"""
+    result = run_tool(check_flow_draft, invoices.project, json_output=True, flow_text=f"````markdown\n{draft}````\n",
+                      example_inputs="file: rechnungen.csv").data
+    assert result["errors"] == 0, result["report"]
+
+
+
+def test_a_review_prefilled_with_json_gets_json_back(invoices):
+    """A textarea prefilled with a JSON text ("{{ steps.merge.tasks_json }}")
+    renders into a list; the form shows it as JSON, but the trial wrote one
+    Python repr per line, the script reading the answer back failed on it,
+    and inkling-2-mini lost both correction rounds (2026-11-27)."""
+    draft = """---
+name: json review
+inputs:
+  - name: file
+    type: text
+steps:
+  - id: read
+    type: tool
+    tool: analyze_tabular_file
+    inputs:
+      file_path: "{{ inputs.file }}"
+  - id: merge
+    type: script
+    script: as_json
+    inputs:
+      rows: "{{ steps.read.rows }}"
+  - id: review
+    type: hitl
+    message: Check the list
+    form:
+      - name: tasks_json
+        type: textarea
+        default: |
+          {{ steps.merge.tasks_json }}
+  - id: parse
+    type: script
+    script: parse
+    inputs:
+      tasks_json: "{{ steps.review.tasks_json }}"
+---
+
+```python
+import json
+
+def as_json(rows):
+    return {"tasks_json": json.dumps([{"kunde": r["kunde"]} for r in rows], indent=2)}
+
+def parse(tasks_json):
+    # the answer's JSON text is read as data by "{{ steps.review.tasks_json }}"
+    if not isinstance(tasks_json, list) or len(tasks_json) != 4:
+        raise ValueError(f"not the list: {tasks_json!r}")
+    return tasks_json
+```
+"""
+    result = run_tool(check_flow_draft, invoices.project, json_output=True, flow_text=f"````markdown\n{draft}````\n",
+                      example_inputs="file: rechnungen.csv").data
+    assert result["errors"] == 0, result["report"]
+
+
+def test_a_form_default_is_shown_whole():
+    """The form shows a default as the person gets to send it back: a list
+    field's items a line each, structured data as JSON, never cut (the
+    display of values cuts at 20,000 characters; a prefilled list sent back
+    unchanged came back cut)."""
+    from visual_agent_forge.schemas.flows import form_default_text
+
+    tasks = [{"person": "Anna", "task": "x" * 30_000}]
+    assert json.loads(form_default_text("textarea", tasks)) == tasks
+    assert form_default_text("list", ["a", "b"]) == "a\nb"
+    assert form_default_text("text", "as it is") == "as it is"
+    assert form_default_text("number", 3) == 3
+
+
+def test_a_whole_record_for_a_text_argument_is_an_error(workbench):  # noqa: F811
+    """qwen3.8:27b (2026-11-27) named each hit `url` in the reading loop and
+    passed the whole record as the URL: every page failed, the loop's
+    on_error kept the failures, and the trial reported them as the pages'
+    trouble, a hint. The record where text belongs is the flow's mistake:
+    an error that names the field to take."""
+    from visual_agent_forge.backend.services import bench_web
+    from visual_agent_forge.backend.services.build_bench import TASKS
+
+    def draft(argument):
+        return f"""---
+name: pages
+inputs:
+  - name: queries
+    type: list
+steps:
+  - id: search
+    type: loop
+    over: "{{{{ inputs.queries }}}}"
+    item_var: q
+    steps:
+      - id: hits
+        type: tool
+        tool: websearch
+        inputs:
+          query: "{{{{ q }}}}"
+  - id: unique
+    type: script
+    script: unique
+    inputs:
+      found: "{{{{ steps.search }}}}"
+  - id: read
+    type: loop
+    over: "{{{{ steps.unique }}}}"
+    item_var: url
+    on_error: collect
+    steps:
+      - id: page
+        type: tool
+        tool: scrape_website
+        inputs:
+          url: "{argument}"
+---
+
+```python
+def unique(found):
+    seen, out = set(), []
+    for result in found:
+        for r in result["results"]:
+            if r["url"] not in seen:
+                seen.add(r["url"])
+                out.append(r)
+    return out
+```
+"""
+
+    queries = TASKS["sources"].example_inputs.split("queries: ", 1)[1].split("\n", 1)[0]
+    with bench_web.fixed_web():
+        wrong = run_tool(check_flow_draft, workbench.project, json_output=True,
+                         flow_text=f"````markdown\n{draft('{{ url }}')}````\n", example_inputs=f"queries: {queries}").data
+        right = run_tool(check_flow_draft, workbench.project, json_output=True,
+                         flow_text=f"````markdown\n{draft('{{ url.url }}')}````\n",
+                         example_inputs=f"queries: {queries}").data
+    assert wrong["errors"] == 1, wrong["report"]
+    assert "'url' of 'scrape_website' takes text, but got a whole record (fields: title, url, snippet)" \
+        in wrong["report"] and "e.g. {{ url.url }}" in wrong["report"], wrong["report"]
+    assert right["errors"] == 0, right["report"]

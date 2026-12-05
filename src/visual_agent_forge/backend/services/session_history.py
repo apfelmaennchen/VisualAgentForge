@@ -1,12 +1,21 @@
 """
 Visual Agent Forge - Session History
 ====================================
-The earlier turns of a session, for the agent itself: the model gets only
-the last VAF_HISTORY_TURNS turns, whole while they fit in
-VAF_HISTORY_CONTEXT_SHARE of its context (beyond that older tool results
-become outlines); older turns stay in the database and are found with the
-session_history tools: by words, turn numbers or dates, each turn
+The earlier turns of a session, for the agent itself: the model gets the
+last VAF_HISTORY_TURNS to twice as many turns (`window`), whole while they
+fit in VAF_HISTORY_CONTEXT_SHARE of its context (beyond that older tool
+results become outlines); older turns stay in the database and are found
+with the session_history tools: by words, turn numbers or dates, each turn
 compressed to a few lines, or read in full.
+
+Ollama reuses what it read for the last call up to the first token that
+differs, so the history the model gets changes in steps, not every turn:
+the window's start moves VAF_HISTORY_TURNS turns at once, and the turns it
+had then (its settled block) are shortened only then. Between the steps
+each prompt is the previous one plus the new turn, and Ollama reads only
+that; a window that slid by one turn made it read the whole history again
+on every prompt (25,000 tokens: about 25 s with gemma4:26b, 70 s with
+inkling-2-mini, two minutes with qwen3.8:27b).
 
 "Compressed" means shortened, not summarized by a model: instant, and
 nothing is lost, the full turn is one tool call away.
@@ -242,24 +251,83 @@ def parse_when(value: str | None, end: bool = False) -> datetime | None:
 # --- the model's context -----------------------------------------------------------------
 
 
-def fit_history(messages: list[dict[str, Any]], num_ctx: int | None, share: float) -> list[dict[str, Any]]:
+def window(messages: list[dict[str, Any]], turns: int) -> list[dict[str, Any]]:
+    """The earlier turns the model gets: from a start that moves `turns`
+    turns at once, so between `turns` and 2 × `turns` - 1 of them (the
+    last `turns` while there are no more). The start stays put for
+    `turns` prompts, and with it what Ollama has cached."""
+    turn_ids = list(dict.fromkeys(m.get("turn_id") for m in messages))
+    total = len(turn_ids)
+    if turns <= 0 or total <= turns:
+        return messages
+    start = (total - turns) // turns * turns
+    kept = set(turn_ids[start:])
+    return [m for m in messages if m.get("turn_id") in kept]
+
+
+def fit_history(messages: list[dict[str, Any]], num_ctx: int | None, share: float,
+                settled: int | None = None) -> list[dict[str, Any]]:
     """History messages (as get_ui_session_history returns them) as the model
     gets them: whole while they fit in `share` of the context; beyond that
     the tool results of older turns become outlines, oldest turn first and
     never the newest, until they fit. Shortening only when needed: a list
     cut short looked complete to the model (Trico named two of fourteen
     flows), and the full result costs nothing while there is room.
-    Skills loaded in older turns are always left out (unloaded): the agent
-    loads the one it needs now, and a long chat does not carry every skill
-    it used."""
+    Skills loaded in older turns are left out (unloaded): the agent loads
+    the one it needs now, and a long chat does not carry every skill it
+    used.
+
+    `settled`: the first so many turns are the window's settled block (see
+    `window`). Only they lose their skills and, beyond half the budget,
+    their long results, so the turns after them stay as they were until
+    the window moves; the rest is shortened only when the whole history
+    would not fit otherwise. Without it every turn but the newest counts
+    as settled, and the history is shortened to the budget itself."""
     turn_ids = list(dict.fromkeys(m.get("turn_id") for m in messages))
-    older = set(turn_ids[:-1])
+    newest = turn_ids[-1:] or [None]
+    settled_ids = turn_ids[:settled] if settled is not None else turn_ids
+    block = [t for t in settled_ids if t not in newest]
+    older = set(block)
     result = [_without_skills(m) if m.get("turn_id") in older else m for m in messages]
     budget = (num_ctx or UNSET_CONTEXT) * share * CHARS_PER_TOKEN
+    if settled is not None:
+        # The settled block to half the budget: room for the turns until the
+        # window moves, which then stay whole. Measured with the newest turn
+        # when it belongs to the block (right after a step) and without
+        # skills, so the block is shortened the same way on every prompt
+        # until the next step; the newest turn itself stays whole.
+        def block_size() -> int:
+            return _size([_without_skills(m) for m in result if m.get("turn_id") in settled_ids])
+
+        for turn_id in block:
+            if block_size() <= budget / 2:
+                break
+            result = [_outlined(m) if m.get("turn_id") == turn_id else m for m in result]
+        if _size(result) > budget:
+            # Still too large: every turn but the newest at once, not one
+            # more each prompt (each would make Ollama read on from there)
+            result = [m if m.get("turn_id") in newest else _outlined(m) for m in result]
+        return _last_resort(result, budget)
     for turn_id in turn_ids[:-1]:
         if _size(result) <= budget:
             break
         result = [_outlined(m) if m.get("turn_id") == turn_id else m for m in result]
+    return _last_resort(result, budget)
+
+
+def _last_resort(messages: list[dict[str, Any]], budget: float) -> list[dict[str, Any]]:
+    """When the outlined older turns still do not fit, the newest is outlined
+    too, then the oldest turns go, until it fits: a history over the
+    context made every later prompt overflow as well, and the model stopped
+    without an answer each time."""
+    if _size(messages) <= budget:
+        return messages
+    result = [_outlined(m) for m in messages]
+    turn_ids = list(dict.fromkeys(m.get("turn_id") for m in result))
+    for turn_id in turn_ids[:-1]:
+        if _size(result) <= budget:
+            break
+        result = [m for m in result if m.get("turn_id") != turn_id]
     return result
 
 
@@ -283,12 +351,30 @@ def history_report(messages: list[dict[str, Any]], total_turns: int) -> dict[str
 
 
 def _size(messages: list[dict[str, Any]]) -> int:
+    """Characters the model gets: answers, thinking, tool results and the
+    tool calls' arguments (a file written with write_text_file is all in
+    its call: three drafts of a guide, 80,000 characters, went unseen and
+    filled a 32k context on every prompt, 2026-12-04)."""
     total = 0
     for message in messages:
         total += len(str(message.get("content") or ""))
         for step in message.get("steps") or []:
             total += len(str(step.get("content") or "")) + len(str(step.get("result") or ""))
+            if step.get("args"):
+                total += len(json.dumps(step["args"], ensure_ascii=False, default=str))
     return total
+
+
+def _short_args(value: Any, where: str) -> Any:
+    """Long texts in a tool call's arguments left out (the file it wrote is
+    in the work folder, the call itself in the session history)."""
+    if isinstance(value, str) and len(value) > OUTLINE_CHARS:
+        return f"[{len(value):,} characters, left out here; {where} shows them]"
+    if isinstance(value, dict):
+        return {key: _short_args(item, where) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_short_args(item, where) for item in value]
+    return value
 
 
 def _without_skills(message: dict[str, Any]) -> dict[str, Any]:
@@ -305,6 +391,8 @@ def _outlined(message: dict[str, Any]) -> dict[str, Any]:
     where = f"session_history_read(turn={message['turn_index']})" if message.get("turn_index") else "session_history_read"
     steps = []
     for step in message["steps"]:
+        if step.get("type") == "tool" and step.get("args"):
+            step = {**step, "args": _short_args(step["args"], where)}
         text = str(step.get("result", ""))
         if step.get("type") == "tool" and step.get("result") != SKILL_LEFT_OUT and len(text) > OUTLINE_CHARS:
             again = f"; for the current state call {step['name']} again" if step.get("name") in STATE_TOOLS else ""
