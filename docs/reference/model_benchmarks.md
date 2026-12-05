@@ -16,8 +16,8 @@ What the runs below measured, as a choice (November 2026):
 
 | Role | Take | Why |
 |---|---|---|
-| **Building flows** (`vaf_flow_writer`, *Build a flow*), with 64 GB | `qwen4` with `think: high` and `draft_num_predict: 2` (about 25.5 GB of graphics memory, its n-gram table in RAM on top) | 11 of 12 builds right in four runs, 4 to 10 minutes a build with the review: a third of qwen3.8:27b's time; most builds need a round for a slip of form, which the check catches (2026-12-04): [as a builder](#qwen4-as-a-flow-builder-2026-12-04) |
-| Building flows with 32 GB | `qwen3.8:27b` with the default thinking (about 17 GB) | five of six builds right with every fix, 38 to 56 minutes for the three requests; nothing leaves the computer |
+| **Building flows** (`vaf_flow_writer`, *Build a flow*), fast | `qwen4` with `think: high` and `draft_num_predict: 2`: about 25.5 GB of graphics memory with the builder's 64K context (a 32 GB graphics card, or 64 GB of shared memory), its n-gram table in the computer's RAM on top | in five runs *sources* and *reminders* right in 9 of 10, *minutes* always in the right shape, but duplicates merged by similar words (3 of 5) or the same words (2), never by meaning; 4 to 10 minutes a build with the review, a third of qwen3.8:27b's time; most builds need a round for a slip of form, which the check catches (2026-12-04/05): [as a builder](#qwen4-as-a-flow-builder-2026-12-04) |
+| Building flows, thorough | `qwen3.8:27b` with the default thinking: about 22 GB of graphics memory with the builder's 64K context (a 24 GB graphics card) | five of six builds right with every fix, and on 2026-12-05 all three without a round; its *minutes* merges duplicates with an agent, by meaning; 38 to 56 minutes for the three requests; nothing leaves the computer |
 | Building flows, a second choice with 64 GB | `inkling-2-mini` with `think: medium` (about 22 GB with Ollama 0.40.19) | one and a half to two times as fast as qwen3.8:27b; with every fix in two runs each four of six right (qwen3.8:27b: five of six), each with a broken or weak build now and then (2026-11-26/27): [as a builder](#as-a-flow-builder-2026-11-26) |
 | Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer` with that model, `ALLOW_CLOUD_MODELS=true`) | inkling-2-small built all three requests right in 3 minutes for about 7 cents (2026-11-27), glm-5.3-flash and beam in 5 to 7 minutes for a few cents (2026-11-11); glm-5.3-flash with the more thorough flows. The request, the names and descriptions of the project's agents, tasks and tools, and the trial's messages go to the cloud; the flow then runs locally. `glm-5.3:cloud` built as well, at ten times the price |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents* |
@@ -1621,6 +1621,22 @@ nine of twelve; the Python block left out in five of the 16 qwen4 drafts
 so far. The designs vary from run to run (parts of 1,500 to 6,000 words,
 duplicates by word overlap or `difflib`), the flows hold. qwen3.8:27b
 took 38–56 minutes for the three and built five of six right.
+
+A fifth run (2026-12-05, 12:55): 5.7, 5.9 and 7.7 minutes, `3 → 0`,
+`1 → 0`, `0`, no concern; *sources* and *reminders* right. Read again
+for how *minutes* merges duplicates, the five `high` runs: by word
+overlap (60 % and 70 %), by `difflib` (0.85), and twice only by the same
+words (per person, lower case, without punctuation). The shape is right
+every time, the merging never by meaning, the challenge's point; that
+counts as "the shape right, duplicates by text" as for inkling-2-mini, so
+of the 15 builds: *sources* 4 of 5 right, *reminders* 5 of 5, *minutes*
+3 of 5 with a merging that catches other wordings in part, 2 by text.
+
+qwen3.8:27b on the same day as the comparison (`think` its own, the same
+reviewer): 18.5, 8.8 and 25.2 minutes, 52.5 for the three, all without a
+round, all right; its *minutes* has an agent merge the parts' tasks ("a
+task named more than once comes exactly once"). Five concerns of seven
+from the review.
 
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 

@@ -41,6 +41,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-05
+- Model benchmarks: two more builder runs, qwen4 and qwen3.8:27b. Read
+  again, qwen4's *minutes* merges duplicates by similar or the same words,
+  never by meaning; *In short* now names qwen4 the fast builder and
+  qwen3.8:27b the thorough one, by graphics memory (32 GB and 24 GB cards).
 - Model benchmarks, *In short*: `qwen4` (`think: high`, `draft_num_predict:
   2`) is the recommendation for building flows with 64 GB, qwen3.8:27b for
   32 GB; the builders' comments name qwen4's two lines.
