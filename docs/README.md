@@ -22,6 +22,8 @@ developer's.
 | [The `vaf` command](reference/cli.md): run flows from a terminal or cron | written |
 | [Configuration](reference/configuration.md): app settings, project `.env`, model aliases | written |
 | [Tool reference](reference/tools.md): every tool with its parameters, approval rule and settings | generated |
+| [Model benchmarks](reference/model_benchmarks.md): which models work as agents and flow builders, by model | written |
+| [Meeting transcripts](reference/bench_meetings.md): the bench's meetings and the tasks a minutes flow should find | written |
 | Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
 | **Examples** | |
 | [Arbeitszeugnis](examples/arbeitszeugnis.md): the German example pack (not in the release) | written |
@@ -41,6 +43,13 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-06
+- Model benchmarks: the page is ordered by model (gemma4, qwen3.8, qwen4,
+  inkling-2-mini, gpt-oss, nemotron, others, cloud), then the builders
+  compared, meetings, Ollama and the hardware, reranking; a third of its
+  length. *In short*: qwen4 is the fast candidate for agents and chat in
+  place of gemma4:26b, not a builder of first choice; the builders are
+  qwen3.8:27b, then inkling-2-mini. The meetings' task lists moved to
+  [meeting transcripts](reference/bench_meetings.md).
 - Model benchmarks: the three builders compared a second time; over both
   runs qwen3.8:27b six of six right without a round (about 50 minutes),
   inkling-2-mini five of six (30), qwen4 three of six (20).

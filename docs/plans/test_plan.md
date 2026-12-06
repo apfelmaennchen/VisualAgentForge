@@ -2386,7 +2386,7 @@ challenge was missing.
 - [ ] The minutes flow on `besprechung_lang.txt` (in `bench_data/`, not a
       bench task: the flow is the same, only the input grows) with
       gemma4:12b, gemma4:26b and gemma4:e2b, and the same as one chat
-      message: the 29 tasks on the model benchmarks page, above all the
+      message: the 29 tasks on the meeting transcripts page, above all the
       corrected date, the task handed over, the Christmas party (open,
       then Emil's), the post and the blog article (two), and the six the
       summary leaves out.
@@ -2405,7 +2405,7 @@ challenge was missing.
 - [ ] A minutes flow that keeps a list over weeks (last week's list and
       the new transcript in, changes applied by a script): meeting 1 the
       long one, then `serie_2.txt`, `serie_3.txt`; the state after each
-      against the lists on the model benchmarks page (done, moved,
+      against the lists on the meeting transcripts page (done, moved,
       dropped, open ones taken on, new ones).
 
 ## 72. The action library folds (2026-11-06)

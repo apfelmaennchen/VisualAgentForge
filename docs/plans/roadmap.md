@@ -348,7 +348,7 @@ vaf knowledge reindex [--project P] [--folder F]
     session.
 - *Build a flow* with weaker builders (after the release; from the bench
   runs of 2026-11-10, see the
-  [model benchmarks](../reference/model_benchmarks.md#as-flow-builders-vaf-bench-build-2026-11-02)):
+  [model benchmarks](../reference/model_benchmarks.md#flow-builders-compared)):
   - **A warning of the trial starts a correction too**, not only an
     error: "loop 'x' had nothing to go over" is nearly always a script
     that reads a result wrongly. `qwen3-coder`'s *sources* flow ended with
