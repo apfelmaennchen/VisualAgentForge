@@ -3262,6 +3262,14 @@ challenge was missing.
       `gemma4:26b` as its writer against one chat message: complete,
       sources real and used, German, time.
 
+## 153. Checkable work in steps of the flow (2026-12-07)
+
+- [ ] *Build a flow* for a request whose sources or numbers matter (a
+      literature list for a handout): the draft searches in tool steps and
+      gives an agent the hits, sums in a script; the design explains it.
+- [ ] The recipe of *A big job in small steps* as a sub-flow: a URL the
+      summary names but no search returned is reported.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

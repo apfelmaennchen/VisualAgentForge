@@ -393,6 +393,26 @@ one part per agent call, and one more call combines the summaries.
 A larger example with small skills, scripts and a review step is the
 German pack [Arbeitszeugnis](../examples/arbeitszeugnis.md).
 
+Small steps also make a result checkable. What an agent says about its
+own work is no proof: in a test (2026-12-07) `gemma4:12b`, asked in a chat
+to research first, wrote "I searched the knowledge base and the internet"
+without a single tool call, listed invented links and confirmed them in
+its own final check. Where it matters, the flow does the part that must
+be checkable in its own steps. For sources:
+
+1. an agent without tools writes two to four search queries (a JSON list);
+2. a loop of tool steps runs them (`websearch`, `openalex_search`, and
+   `scrape_website` for the best hits), `on_error: collect`;
+3. an agent without tools writes the summary from these hits only;
+4. a script collects the URLs of the summary and names those that are in
+   none of the hits ("2 of 5 URLs come from no search"), for the verifier
+   or the person.
+
+The same for sums (a script adds them up, not the model) and for
+completeness (a script counts what is there). Where little depends on it
+and a person reads the result anyway, an agent with its own search tools
+is fine. The builder's skill has the principle, not this recipe.
+
 ## Keeping things together: sub-folders
 
 Agents, tasks and flows may sit in sub-folders of `agents/`, `tasks/` and

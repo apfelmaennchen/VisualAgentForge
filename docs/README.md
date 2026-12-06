@@ -68,6 +68,12 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   the fields; a judgment a person reads (a verifier's assessment, a
   letter) is text. Under a schema, thinking models wrote empty or garbled
   answers in three runs of the planner flow.
+- The builder's skill `flow_authoring`: what a later step or the person
+  must be able to check (sources, sums, data read, completeness) is done
+  in steps of the flow, not inside an agent's tool calls; what an agent
+  says about its own work is no proof. A recipe for checkable sources
+  (search as tool steps, a script checks every URL against the hits) is in
+  `concepts/flows.md`, *A big job in small steps*.
 - Model benchmarks: with `gemma4:12b` everywhere the planner flow beats
   the chat, also a chat told the method (plan, parts one by one, research
   first, a check): that chat called no tool, said it had searched, and

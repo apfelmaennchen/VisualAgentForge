@@ -25,7 +25,14 @@ detail this page does not have).
    tools, the checks) belongs in steps; what changes belongs in `inputs`.
 2. Use a model only where judgment is needed. Fetching, sending, moving,
    rendering are **tool steps** (no model, no tokens); arithmetic and
-   reshaping are **script steps** or Jinja filters.
+   reshaping are **script steps** or Jinja filters. There is a second
+   reason besides tokens: what a later step or the person must be able to
+   check (sources, sums, the data read, whether everything is there) is
+   done in steps of the flow, not inside an agent's tool calls, because
+   what an agent says about its own work is no proof: a small model
+   wrote "I searched the web" without a single tool call and confirmed
+   its invented sources in its own check. Where little depends on it and
+   a person reads the result anyway, an agent with its own tools is fine.
 3. Put a **review step** (`hitl`) before anything that leaves the computer
    or cannot be undone (sending mail, deleting, posting), and give the tool
    step after it `approve: true`.
