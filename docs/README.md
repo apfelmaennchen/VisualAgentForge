@@ -60,6 +60,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   request qwen3.8:27b read nine and filled its 64K context before it
   answered. The qwen4 comment in the builders' agent files says 3 of 6
   right in the comparisons.
+- The trial of *Build a flow*: an example input that is a sentence with a
+  colon ("Bereite einen Workshop vor: einen Ablaufplan, …") is the value of
+  the flow's input; it was read as a name no input has, and the trial did
+  not start ("'Ziel' is required"). `ziel: …` with a second colon in the
+  value works too.
 - The trial of *Build a flow*: a script that fails on a sample of a
   model's answer (the message holds "(sample of step …)") is a hint, not
   an error, saying to keep a check that is right for real answers. As an

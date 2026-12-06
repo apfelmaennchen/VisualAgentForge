@@ -3237,6 +3237,12 @@ challenge was missing.
       unknown id, a line without a kind each stop the run with the line
       named; verifier and report read the plan from the review.
 
+## 150. A sentence with a colon as the example input (2026-12-06)
+
+- [ ] *Build a flow* (change) of `hermes_kanban` with the example input
+      "Bereite einen zweistündigen Workshop … vor: einen Ablaufplan, …"
+      (no `ziel:`): the trial runs; with `ziel: …` in front as well.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

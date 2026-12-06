@@ -140,6 +140,20 @@ def test_just_the_value_for_the_one_input_that_has_a_default():
         parse_inputs("knowledge/transkript.txt", [])
 
 
+def test_a_sentence_with_a_colon_is_the_value():
+    """'Bereite einen Workshop vor: einen Ablaufplan, …' read as YAML is a
+    key no input has; the trial then said 'Ziel' is required (2026-12-06)."""
+    from types import SimpleNamespace
+
+    from visual_agent_forge.backend.services.flows.flow_trial import parse_inputs
+
+    fields = [SimpleNamespace(name="ziel", label="Ziel", default=None)]
+    goal = "Bereite einen Workshop vor: einen Ablaufplan und drei Übungen."
+    assert parse_inputs(goal, fields) == {"ziel": goal}
+    assert parse_inputs(f"ziel: {goal}", fields) == {"ziel": goal}
+    assert parse_inputs("Ziel: kurz", fields) == {"ziel": "kurz"}
+
+
 def test_no_trial_without_example_inputs_or_with_check_errors(invoices):
     assert "Trial run" not in check(invoices.project, DRAFT.format(column="paid"), inputs="")["report"]
     broken = DRAFT.format(column="paid").replace("analyze_tabular_file", "analyze_table_file")

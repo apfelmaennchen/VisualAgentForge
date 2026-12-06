@@ -101,9 +101,18 @@ def parse_inputs(text: str | dict[str, Any] | None, fields: list[Any] | None = N
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError:
-        data = None
+        # "ziel: Prepare a workshop: a plan, …": the second colon breaks YAML
+        key, sep, rest = text.strip().partition(":")
+        data = {key: rest.strip()} if sep and "\n" not in text.strip() else None
     if isinstance(data, dict):
-        return _by_name(data, fields)
+        given = _by_name(data, fields)
+        names = {f.name for f in fields or []}
+        # A sentence with a colon ("Prepare a workshop: a plan, …") reads as
+        # a key no input has, and no name has spaces: it is the value
+        # (the Hermes request's example went unused, 2026-12-06)
+        sentence = len(given) == 1 and not set(given) & names and " " in str(next(iter(given))).strip()
+        if not (fields and sentence):
+            return given
     needed = [f.name for f in fields or [] if f.default is None]
     if fields:
         # Just a value: it is meant for the flow's first input that needs one
