@@ -896,6 +896,11 @@ a mail task with `{"result": ""}` and qwen3.8:27b a verifier with one
 sentence of no content, after thinking that had found what to write. The
 builder's skill says a script after such a step treats an empty text it
 needs as failed, and that every field a later step reads is required.
+And it asks for JSON only where a script reads the fields: a judgment a
+person reads (a verifier's assessment, a letter) is text
+(`output_format: markdown`), since the schema pushed thinking models
+into the smallest valid answer (in a third run the verifier wrote a list
+of its own field names).
 
 A decision the reviewer makes with a click is a `buttons` field: each of
 its `options` becomes a button that sends the form, and the step's result

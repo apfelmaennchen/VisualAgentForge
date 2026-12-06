@@ -91,6 +91,15 @@ loop) treats an empty or missing text it needs as failed, the way it
 treats a loop's error entries, so the report names it. In the task's
 schema, every field a later step reads is `required`.
 
+**JSON only where a script reads its fields.** A judgment a person reads
+(a verifier's assessment, an evaluation, a text, a letter) is text:
+`output_format: markdown` (or `text`), no `output_schema`; the report
+puts it in as it is. A schema makes a model that thinks write the
+smallest valid answer: in three runs of one planner flow a mail came
+back as `{"result": ""}`, a verifier's assessment as one empty sentence,
+and once as a list of its own field names. Data a script groups, counts
+or pairs keeps its schema.
+
 **A file the person gives** (a transcript, a scan, a table) is an input of
 `type: file`: the start form lets them upload it or pick it from the
 workbench, the run gets it in its work folder and the value is its name,

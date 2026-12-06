@@ -526,6 +526,15 @@ literature, costs (420 € to compute) and an invitation draft.
 - `qwen4` wrote sloppy German in both, an argument against it for texts
   (and for Trico); `gemma4:26b` writes German better.
 
+The rematch (23:46, researcher and writer `gemma4:26b`, the plan as
+proposed, the research a real prerequisite): all five parts in 13
+minutes, real sources from OpenAlex, clean German, the invitation naming
+the schedule's modules; as complete as the chat, eight times slower.
+The researcher did the whole job in its step (schedule, costs, a mail)
+and the later steps took it over; the verifier (`qwen3.8:27b` under a
+JSON schema) wrote a list of its own field names. A verifier whose
+answer only a person reads is text since (the builder's skill).
+
 Earlier builds of the same request: `qwen3.8:27b` first filled its 64K
 context reading the docs, then built it in 41 minutes with two faults of
 meaning; `inkling-2-small:cloud` built it right in one call (55 s);

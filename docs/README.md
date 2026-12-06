@@ -64,6 +64,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   failure, not a result (a task with an output schema let qwen4 answer a
   mail with `{"result": ""}`, valid JSON); the script after the step
   names it, and fields later steps read are required.
+- The builder's skill `flow_authoring`: JSON only where a script reads
+  the fields; a judgment a person reads (a verifier's assessment, a
+  letter) is text. Under a schema, thinking models wrote empty or garbled
+  answers in three runs of the planner flow.
 - Model benchmarks: a planner flow against one chat message for the same
   workshop goal: the chat in 91 s complete and consistent, the flow in
   19.5 minutes with an empty mail and verifier; where a flow should win.
