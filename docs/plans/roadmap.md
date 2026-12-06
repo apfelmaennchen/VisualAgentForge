@@ -824,6 +824,39 @@ Open questions:
 - A tool that lists the project's agents and tasks would let the builder
   reuse them instead of writing new tasks (also useful in step 1).
 
+### D8b. *Build a flow*: from contracts to intent (review 2026-12-06, after the release)
+
+A review of the build system after two weeks of `vaf bench-build`. What
+holds: checks in layers (static check, unambiguous repairs, a trial on
+the example data, a design review, the person deciding), the builder a
+flow itself, messages written for the model, a bench that reproduces.
+What does not hold yet, with what to do:
+
+1. ✅ **Items per step in the result** (2026-12-06): the trial's line ends
+   with what each step gave ("filter sources 0"); two built *sources*
+   flows that rated nothing had shown as "0 errors, 1 hint".
+2. **Expectations with the examples:** the builder (or the person) writes
+   what the example inputs should give ("3 sources rated", "Anna gets 2
+   tasks, the one said twice only once"); the trial compares. The check
+   then tests the request, not only the contracts: every bad flow of the
+   bench runs (a filter dropping all, duplicates by text, a part size that
+   sidesteps "in parts") passed the contracts.
+3. **Agents for real in the trial** (an option, one or two items with the
+   real model): today agent steps give samples of their schema, so the
+   scripts after them never meet real data; *minutes*' merging of
+   duplicates got placeholder tasks and its weakness never showed.
+4. **Rounds of form apart from rounds of content:** most qwen4 builds
+   spent a round on form (a Python block left out, fences, `output` on a
+   nested step, an unused task input), and one build was lost to it. Either
+   such rounds do not count, or the answer gets a format with less room for
+   it than nested Markdown blocks.
+5. **Concerns of the design review into a round, on a click:** the person
+   picks the concerns that are right; a correction round gets them.
+6. **A broader bench:** a control request nobody tunes for, several runs
+   per model, and the result checked by running the built flow (e.g.
+   *minutes* on the transcript with a real model, counting the merged
+   tasks), not only by reading it.
+
 ### D9. Git: flows around code (idea, after the release)
 
 Why: coding agents that work in git exist (Aider, also with Ollama; Claude
@@ -1228,6 +1261,7 @@ only); `SECURITY.md` points to it.
 | 14 | D6 Decisions, ✅ step type; real-endpoint test, setup check, reranker next | Routing with probabilities: what a flow can do and a chat cannot |
 | 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
+| 16a | D8b *Build a flow* from contracts to intent: ✅ items per step; expectations with the examples, real agents in the trial, form rounds apart, review concerns on a click, a broader bench | Built flows that do what was asked, not only what the contracts say |
 | 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
 | 17a | D10 Ideas from Hermes Agent: a proposed memory review, reviewed skills from experience, Trico on a messenger (after the release) | Agents that remember and learn in the open |
 | 18 | E Code quality after the release: exception handlers, split `trigger_service`, types, split `flow_check_service` ✅ and the other large modules | Errors visible on other computers; the largest modules easier to change |

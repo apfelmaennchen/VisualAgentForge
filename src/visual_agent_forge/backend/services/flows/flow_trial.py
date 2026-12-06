@@ -449,8 +449,35 @@ async def try_draft(config: FlowConfig, project: ProjectContext, session_id: str
         return [FlowProblem(severity="warning", message=f"{PREFIX}could not run: {exc}")]
     problems = _problems(run, trial)
     if summary is not None:
-        summary.append(summary_line(trial))
+        data = data_line(run)
+        summary.append(summary_line(trial) + (f" {data}" if data else ""))
     return problems
+
+
+def data_line(run: FlowRunState) -> str:
+    """How many items each step gave in the trial, for the person: a filter
+    that dropped every page showed as "0 errors, 1 hint" (qwen4, 2026-12-05),
+    while the trial knew "6 in, 0 out". Lists and the list fields of a
+    result count; text and single values are left out. Steps inside a loop
+    are counted by their loop."""
+    parts = []
+    for state in run.steps.values():
+        if "[" in state.path or state.status is not StepRunStatus.COMPLETED:
+            continue
+        counted = _counted(state.result)
+        if counted:
+            parts.append(f"{state.path} {counted}")
+    return ("Items per step: " + "; ".join(parts) + ".") if parts else ""
+
+
+def _counted(result: Any) -> str:
+    if isinstance(result, list):
+        failed = sum(1 for item in result if isinstance(item, dict) and "error" in item)
+        return f"{len(result)}" + (f" ({failed} failed)" if failed else "")
+    if isinstance(result, dict):
+        fields = [f"{key} {len(value)}" for key, value in result.items() if isinstance(value, list)]
+        return ", ".join(fields)
+    return ""
 
 
 def summary_line(trial: _Trial) -> str:

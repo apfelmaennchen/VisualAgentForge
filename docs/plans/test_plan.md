@@ -3196,6 +3196,12 @@ challenge was missing.
 - [ ] A flow whose example inputs really have nothing to keep (a CSV
       without overdue invoices) → only the hint, no error.
 
+## 146. Items per step in the trial's line (2026-12-06)
+
+- [ ] *Build a flow* for the sources request with example inputs → the
+      result's trial line ends with "Items per step: …", each step with the
+      count of its list or list fields, failed items of a loop in brackets.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -96,7 +96,7 @@ def test_a_draft_that_runs_on_the_example_has_no_problems(invoices):
     assert result["errors"] == 0 and result["report"] == "No problems found.", result["report"]
     # It says that it ran, and what for real (a quiet trial looked like none)
     assert result["trial"] == ("Trial run with the example inputs: ran for real: analyze_tabular_file, script "
-                               "open_ones; samples for: draft × 2, ok × 2, send × 2; loops on their first 2 items.")
+                               "open_ones; samples for: draft × 2, ok × 2, send × 2; loops on their first 2 items. Items per step: read rows 4; open 3; each 2.")
     assert result["tool_notes"][0].startswith("analyze_tabular_file: {rows: [{'_row': n")
     assert result["tool_notes"][1] == "smtp_send_email: text: a confirmation (to whom, which subject)"
     assert check(invoices.project, DRAFT.format(column="bezahlt"), inputs="")["trial"] == ""
@@ -542,3 +542,5 @@ def test_a_filter_that_empties_a_list_with_real_items_is_an_error(workbench, pag
     assert len(found) == 1 and found[0].startswith(f"- {severity}"), result["report"]
     if severity == "error":
         assert "script 'keep' made an empty list out of the 2 texts it got" in found[0]
+        # The result shows the person where the items went
+        assert result["trial"].endswith("Items per step: pages 2; keep sources 0; rate 0.")

@@ -301,7 +301,11 @@ a list of texts: then it is an error naming the script. Such a filter
 tests for a record where the step before gives the text itself
 (`scrape_website`, `read_file`); qwen4 and qwen3.8:27b each built a
 *sources* that rated nothing, and the hint alone started no round. Records
-filtered by their values (no unpaid invoice in the examples) stay a hint. When an example value names something that
+filtered by their values (no unpaid invoice in the examples) stay a hint.
+The result's line on the trial ends with the items each step gave, e.g.
+"Items per step: search 3; dedupe hits 6; scrape 5 (1 failed); filter
+sources 0; judge 0": a step that gives nothing where the one before gave
+items is the first place to look, whatever the check says. When an example value names something that
 is not there (a folder, a file), the correction keeps the flow: the example
 is wrong, and the tool's message names what is there (`Folders in
 'knowledge': …`). A failure inside a loop whose `on_error` keeps
