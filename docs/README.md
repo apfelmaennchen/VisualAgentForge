@@ -68,6 +68,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   the fields; a judgment a person reads (a verifier's assessment, a
   letter) is text. Under a schema, thinking models wrote empty or garbled
   answers in three runs of the planner flow.
+- Model benchmarks: with `gemma4:12b` everywhere the planner flow beats
+  the chat, also a chat told the method (plan, parts one by one, research
+  first, a check): that chat called no tool, said it had searched, and
+  confirmed its invented sources in its own check.
 - Model benchmarks: a planner flow against one chat message for the same
   workshop goal: the chat in 91 s complete and consistent, the flow in
   19.5 minutes with an empty mail and verifier; where a flow should win.

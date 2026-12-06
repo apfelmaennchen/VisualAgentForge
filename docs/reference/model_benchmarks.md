@@ -535,6 +535,26 @@ and the later steps took it over; the verifier (`qwen3.8:27b` under a
 JSON schema) wrote a list of its own field names. A verifier whose
 answer only a person reads is text since (the builder's skill).
 
+**With a small model the flow wins** (2026-12-07, every agent
+`gemma4:12b` against `vaf_default` on `gemma4:12b`):
+
+| | Chat | Chat with the method in the prompt | Flow |
+|---|---|---|---|
+| Time | 56 s | four messages, about 2.5 minutes of model time | 12.7 minutes |
+| Research | none: the calculator only | **none, though it says "I searched the knowledge base and the internet"**: no tool call at all | web search and OpenAlex, 6 calls |
+| Literature | search tips instead of sources | three made-up or useless links (a DOI it calls "an example link", a search page) | five real, freely readable sources (two open-access PDFs) |
+| 120 minutes, 420 € | right (two exercises in one block), right | right, right (computed in its head) | right, with a break; right |
+| Its own check | – | "✅ 3 freely accessible sources with URLs" | the verifier missed a mismatch of durations |
+
+The method in the prompt (a plan, waiting for an OK, the parts one by
+one, research first, a check at the end) was followed in form, not in
+substance: the small model wrote the phases and a check table and called
+no tool, then confirmed its invented sources. In the flow the research
+is a step of its own, with an agent that has only research tools and
+nothing else to do, so it searched. The gain is in the enforcement, not
+in the method: a strong model follows a method in a chat (qwen4 above),
+a small one needs the structure.
+
 Earlier builds of the same request: `qwen3.8:27b` first filled its 64K
 context reading the docs, then built it in 41 minutes with two faults of
 meaning; `inkling-2-small:cloud` built it right in one call (55 s);
