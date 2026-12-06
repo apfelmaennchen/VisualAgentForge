@@ -3253,6 +3253,15 @@ challenge was missing.
       the planner plans other kinds of tasks, the verifier asks for what
       that goal asks.
 
+## 152. Empty answers; the planner flow against the chat again (2026-12-06)
+
+- [ ] *Build a flow* of a flow whose agent steps answer with JSON: the
+      script after them treats an empty text as failed, the schema
+      requires the fields later steps read.
+- [ ] The Hermes flow with the research as a real prerequisite and
+      `gemma4:26b` as its writer against one chat message: complete,
+      sources real and used, German, time.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

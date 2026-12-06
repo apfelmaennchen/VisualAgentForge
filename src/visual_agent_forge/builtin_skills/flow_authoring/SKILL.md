@@ -82,6 +82,15 @@ without a word. Every step after the review reads the edited field, not
 the value the review showed (a verifier or report given the plan before
 the review checks a plan nobody approved).
 
+**An empty answer is a failure, not a result.** A task with an
+`output_schema` lets the model write only valid JSON, and an empty text
+or an object with nothing but its required fields is valid: after long
+thinking, models wrote `{"result": ""}` for a mail and one sentence of
+no content for a verifier. The script after an agent step (or after its
+loop) treats an empty or missing text it needs as failed, the way it
+treats a loop's error entries, so the report names it. In the task's
+schema, every field a later step reads is `required`.
+
 **A file the person gives** (a transcript, a scan, a table) is an input of
 `type: file`: the start form lets them upload it or pick it from the
 workbench, the run gets it in its work folder and the value is its name,

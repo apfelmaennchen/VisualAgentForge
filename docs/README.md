@@ -60,6 +60,13 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   request qwen3.8:27b read nine and filled its 64K context before it
   answered. The qwen4 comment in the builders' agent files says 3 of 6
   right in the comparisons.
+- The builder's skill `flow_authoring`: an empty answer of a model is a
+  failure, not a result (a task with an output schema let qwen4 answer a
+  mail with `{"result": ""}`, valid JSON); the script after the step
+  names it, and fields later steps read are required.
+- Model benchmarks: a planner flow against one chat message for the same
+  workshop goal: the chat in 91 s complete and consistent, the flow in
+  19.5 minutes with an empty mail and verifier; where a flow should win.
 - *Build a flow*: the example inputs shape the inputs and the trial, not
   the prompts (a rule in the skill `flow_authoring`, and a question of the
   design review): a planner flow built with a workshop as its example had

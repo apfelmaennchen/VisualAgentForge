@@ -890,6 +890,13 @@ what the review showed. The builder's skill has the rule (since
 2026-12-06, after a planner flow dropped free-text lines and unknown
 dependencies without a word).
 
+An agent step whose task has an `output_schema` answers with valid JSON,
+and an empty text is valid: in a planner flow (2026-12-06) qwen4 answered
+a mail task with `{"result": ""}` and qwen3.8:27b a verifier with one
+sentence of no content, after thinking that had found what to write. The
+builder's skill says a script after such a step treats an empty text it
+needs as failed, and that every field a later step reads is required.
+
 A decision the reviewer makes with a click is a `buttons` field: each of
 its `options` becomes a button that sends the form, and the step's result
 holds the option clicked, so there is no separate *Submit* (the first

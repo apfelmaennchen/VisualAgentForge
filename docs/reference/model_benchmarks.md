@@ -494,6 +494,44 @@ another form; the keys in [meeting transcripts](bench_meetings.md)):
   until two sentences in the extraction task said that a task nobody takes
   on has no person and chairing makes nobody responsible.
 
+### A planner flow against one chat message (2026-12-06)
+
+The *Hermes Kanban* flow (built by `inkling-2-small:cloud`: a planner,
+the plan in a review, workers per kind of task in waves, a verifier, a
+report) against the same goal as one message to `vaf_default`: a
+two-hour workshop with a schedule, three exercises, open-access
+literature, costs (420 € to compute) and an invitation draft.
+
+| | One chat message (qwen4, `think: low`, draft 2) | The flow (planner and verifier qwen3.8:27b, workers qwen4) |
+|---|---|---|
+| Complete | all five parts | the invitation empty (`{"result": ""}`), the verifier's assessment empty |
+| Costs, 120 minutes | right, right | right, right (summed up by the step) |
+| Sources | real ones from OpenAlex, PDFs among them; one venue wrong | from memory, marked unchecked (the test cut the research off); one invented domain |
+| Consistent | the invitation names the schedule's modules | the schedule takes the exercises' durations |
+| Mistakes shown | hardly; one assumption unmarked | many open points marked, notes on the plan |
+| German | many slips (merged words, English ones) | English words in the exercises |
+| Time | **91 s**, 4 model calls, 14,700 tokens of context | **19.5 minutes** (5 of them the person's review), the research alone 33 calls and 148,000 tokens in |
+
+- **While the job fits one context, one call of a strong model wins**:
+  it sees exercises, times and invitation at once and keeps them
+  consistent, and has no hand-overs to lose something in. The same as
+  the meetings above.
+- **The flow's own failure modes**: answers that are empty but valid
+  JSON, passed on as results (the builder's skill has a rule since), and
+  hand-overs.
+- **Where a flow should win**: much material (thirty sources to read
+  rather than four), small models, a review with consequences (before
+  sending or buying), the same job every week. To measure again with the
+  research as a real prerequisite and `gemma4:26b` writing.
+- `qwen4` wrote sloppy German in both, an argument against it for texts
+  (and for Trico); `gemma4:26b` writes German better.
+
+Earlier builds of the same request: `qwen3.8:27b` first filled its 64K
+context reading the docs, then built it in 41 minutes with two faults of
+meaning; `inkling-2-small:cloud` built it right in one call (55 s);
+`gpt-oss:120b-cloud` in under four minutes, but with one agent for
+every kind of task and no results passed on.
+
 ## Ollama and the hardware
 
 ### Memory: what `ollama ps` says and what the card holds
