@@ -1638,6 +1638,20 @@ round, all right; its *minutes* has an agent merge the parts' tasks ("a
 task named more than once comes exactly once"). Five concerns of seven
 from the review.
 
+**The three builders side by side** (2026-12-05, 17:49 to 19:00, each with
+its settings above, qwen3.8:27b reviewing):
+
+| Builder | sources | reminders | minutes | All three |
+|---|---|---|---|---|
+| qwen4, `high`, draft 2 | 5.5 min · `1 → 0` · **broken**: its filter drops every page that is not a dict, and `scrape_website` gives text, so the rating loop gets nothing (a hint: "loop 'judge' had nothing to go over") | 7.2 · `1 → 0` · right (a customer picked by substring) | 9.4 · `4 → 0` · the shape right, duplicates only by the same words | 22 min |
+| qwen3.8:27b, its own | 9.9 · `0` · right | 21.3 · `0` · right | 17.6 · `0` · right, an agent merges by meaning; but an agent also reads the reviewed list back (the review asks a script for that) | 49 min |
+| inkling-2-mini, `medium` | 8.7 · `1 → 0` · right | 6.8 · `0` · right (a loop without `on_error` before a pairing: stops loud) | 13.0 · `1 → 1 → 0` · right, duplicates by word overlap (≥ 45 %); the check's doubled-backslash rule caught `r"\\s"` and one round fixed it | 28.5 min |
+
+qwen4's broken *sources* is qwen3.8:27b's mistake of 2026-11-27 again:
+the hint that a loop got nothing was there, as a hint, and no round
+followed. With the five runs before, qwen4 built *sources* right in 4 of
+6, *reminders* 6 of 6, and merged *minutes*' duplicates by meaning in none.
+
 ### Thinking of earlier turns: kept or left out (2026-11-26)
 
 `include_thinking_history: auto` leaves the thinking of earlier turns out

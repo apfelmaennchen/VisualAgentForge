@@ -40,6 +40,12 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-06
+- Model benchmarks: qwen4, qwen3.8:27b and inkling-2-mini as builders side
+  by side. qwen3.8:27b all right without a round (49 minutes), inkling all
+  right (28.5), qwen4 fastest (22) with a broken *sources*; the check's rule
+  on doubled backslashes caught its first real case.
+
 ### 2026-12-05
 - README: *What it is good at* instead of a list of use cases: the patterns
   VAF is made for, each with an example, and that the blocks make other
