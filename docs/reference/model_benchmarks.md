@@ -180,6 +180,15 @@ chat. In a flow build it is the most reliable model we have:
 - 2026-12-05/06, two comparisons: six of six right without a round,
   its *minutes* merging the parts' tasks with an agent, by meaning; 49
   and 54 minutes for the three.
+- 2026-12-06, a larger request (a planner, an editable plan, workers per
+  kind of task, a verifier, a report): the draft read nine sections of the
+  docs and thought about 45,000 tokens, which filled its 64K context
+  before it answered (37 minutes); the correction built the flow without
+  errors (29 minutes), with three faults of meaning (the verifier read the
+  plan before the review, deleting a task broke the dependencies, a
+  dependent task got descriptions instead of results). The writer now
+  reads at most two sections, and its skill has a rule for dependent tasks
+  (waves). A request of that size is better built in two parts.
 
 As the **design reviewer** (`vaf_flow_reviewer`) with `think: low`: about
 two minutes a review, 6 concerns in two runs, none wrong, two gaps

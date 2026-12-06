@@ -3217,6 +3217,17 @@ challenge was missing.
       wording the patterns of `bench_data/meeting_keys.yaml` should take
       (then widen the pattern, with a test).
 
+## 148. Waves and the writer's reading (2026-12-06)
+
+- [ ] *Build a flow* with the Hermes-Kanban request (planner, editable
+      plan, workers, verifier; the request in the run record of
+      2026-12-06): the flow hands a dependent task the results of its
+      prerequisites in a second loop (waves), by the planner's id, not
+      the descriptions; after deleting a task in the review the
+      dependencies still name the right ones.
+- [ ] The draft's tool calls (run record): `load_skill_resource` at most
+      twice, no `plans/` page; the draft answers within 64K.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -257,6 +257,7 @@ Most of it is a flow in VAF today, with nothing new:
 | a planner splits the goal | an agent step with a JSON list of tasks (kind, description, depends on) |
 | a person checks the plan | a `hitl` review with the list editable, read back by a script |
 | workers in parallel | a loop over the tasks with `concurrency`, a `decision` step per task routing it to the fitting sub-flow or agent, `on_error: collect` |
+| tasks that build on others | waves: a loop per level, a script between them hands each task the results of the ones it names (one loop's items do not see each other's results) |
 | a verifier | an agent step after the loop, or one per task |
 | blocked | a review step: the run waits (`awaiting_input`), the other items go on |
 | durable, visible | flow runs are stored and resume after a restart; the dashboard shows runs and waiting reviews |

@@ -51,6 +51,15 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   tasks found, the right person, the traps, what is wrong, and the lines
   no key matched for a person to read. Runs alternate between the models.
 - `cli.py` split: the bench and knowledge commands in modules of their own.
+- *Build a flow*: the builder's skill `flow_authoring` has a rule for items
+  that build on each other: waves, a loop per level and a script between
+  them that hands each item the results of the ones it names, by id, not
+  position (a loop's items do not see each other's results; a planner
+  flow passed only descriptions). Its writer `vaf_flow_writer` reads the
+  docs only for one concrete question, at most two sections: for a large
+  request qwen3.8:27b read nine and filled its 64K context before it
+  answered. The qwen4 comment in the builders' agent files says 3 of 6
+  right in the comparisons.
 - Model benchmarks: the page is ordered by model (gemma4, qwen3.8, qwen4,
   inkling-2-mini, gpt-oss, nemotron, others, cloud), then the builders
   compared, meetings, Ollama and the hardware, reranking; a third of its

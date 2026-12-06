@@ -131,6 +131,26 @@ stays below half of its context; tool results count too.
 The check reports a `continue` loop whose results a script gets together
 with the list the loop goes over.
 
+### Items that build on each other (waves)
+
+The items of one loop do not see each other's results: each runs with
+the loop's item and what came before the loop. When an item needs the
+result of another (a text built on a research, a plan step on an
+earlier one), run them in waves, not in one loop:
+
+1. a script splits the list: the items without prerequisites, the rest;
+2. a loop over the first wave (`on_error: collect`);
+3. a script gives each item of the next wave the results of the items it
+   names (by an id the planner gave each item, not by its position: a
+   person who deletes an item in a review shifts the positions), and a
+   failed prerequisite as such;
+4. a loop over the next wave; one more script and loop per further level.
+
+Passing only the prerequisites' descriptions instead of their results is
+not the same: the request asked for the results. Few levels are usual
+(research, then writing on it); a planner told to keep to two or three
+levels keeps the flow short.
+
 ## Frontmatter
 
 ```yaml

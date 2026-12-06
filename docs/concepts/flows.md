@@ -680,6 +680,19 @@ step gets together with the list the loop goes over (the same
 script pairs them by position, and `collect` loses nothing either way.
 The builder's skill has the same rule, and the design review asks for it.
 
+### Items that build on each other (waves)
+
+The items of one loop do not see each other's results. When an item needs
+another's result (a text built on a research), run them in waves: a script
+splits the list into the items without prerequisites and the rest, a loop
+does the first wave, a script gives each item of the next wave the
+results it names (by an id the planner gave it, not by position: a person
+who deletes an item in a review shifts the positions), a second loop does
+that wave. Passing only the prerequisites' descriptions is not the same.
+The builder's skill `flow_authoring` has this rule (since 2026-12-06,
+after a planner flow passed descriptions where the request asked for
+results).
+
 ### Templates
 
 Values in `inputs`, `over`, `condition`, `message` and `show` are Jinja
