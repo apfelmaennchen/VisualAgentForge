@@ -41,6 +41,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-06
+- Model benchmarks: the three builders compared a second time; over both
+  runs qwen3.8:27b six of six right without a round (about 50 minutes),
+  inkling-2-mini five of six (30), qwen4 three of six (20).
 - *Build a flow*: the line on the trial run ends with the items each step
   gave ("dedupe hits 6; scrape 5 (1 failed); filter sources 0"), so a step
   that drops everything shows in the result, not only in the check.

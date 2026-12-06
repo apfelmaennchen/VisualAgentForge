@@ -1647,6 +1647,20 @@ its settings above, qwen3.8:27b reviewing):
 | qwen3.8:27b, its own | 9.9 · `0` · right | 21.3 · `0` · right | 17.6 · `0` · right, an agent merges by meaning; but an agent also reads the reviewed list back (the review asks a script for that) | 49 min |
 | inkling-2-mini, `medium` | 8.7 · `1 → 0` · right | 6.8 · `0` · right (a loop without `on_error` before a pairing: stops loud) | 13.0 · `1 → 1 → 0` · right, duplicates by word overlap (≥ 45 %); the check's doubled-backslash rule caught `r"\\s"` and one round fixed it | 28.5 min |
 
+The same comparison again (2026-12-06, 10:37 to 11:50):
+
+| Builder | sources | reminders | minutes | All three |
+|---|---|---|---|---|
+| qwen4 | 6.2 · `3 → 0` · right | 6.4 · `1 → 0` · right | 6.5 · `0` · the shape right, duplicates only by the same words | 19 min |
+| qwen3.8:27b | 7.2 · `0` · right | 15.3 · `0` · right | 31.9 · `0` · right, an agent merges by meaning | 54 min |
+| inkling-2-mini | 8.7 · `1 → 0` · right | 6.9 · `0` · **weak**: its review's button is read by no step, so *cancel* drafts all the same | 17.5 · `3 → 0` · right, an agent merges by meaning | 33 min |
+
+The rule on doubled backslashes caught inkling-2-mini twice more
+(`"\\n"` in *sources*, `r"\\d"` in *minutes*), each fixed in the round.
+Over both comparisons: qwen3.8:27b six of six right without a round,
+inkling-2-mini five of six, qwen4 three of six (one broken, two *minutes*
+by text), in about 50, 30 and 20 minutes.
+
 qwen4's broken *sources* is qwen3.8:27b's mistake of 2026-11-27 again:
 the hint that a loop got nothing was there, as a hint, and no round
 followed. With the five runs before, qwen4 built *sources* right in 4 of
