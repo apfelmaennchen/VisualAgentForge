@@ -31,6 +31,12 @@ detail this page does not have).
    step after it `approve: true`.
 4. Keep it short: 3-7 top-level steps. Small steps with one job each are
    easier for local models and easier to restart.
+5. The example inputs shape the inputs and the trial, not the prompts. A
+   task or agent does not name the example's content ("the workshop's
+   schedule, the exercises, the invitation"): it says in general what
+   counts ("everything the goal asks for by name"), so the flow does the
+   same for another goal. Examples in a prompt come from several kinds of
+   input, or none.
 
 ## Divide and conquer (map-reduce)
 

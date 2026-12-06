@@ -185,6 +185,8 @@ DESIGN_CHECKLIST = [
     "The values fit: folders, ids, which folder or file a tool reads from or writes to; a review "
     "before a change shows what will happen.",
     "The flow's description says what it really does.",
+    "The prompts of its tasks and agents work for other inputs than the example: they do not name "
+    "the example's content (its topic, its parts, its names).",
 ]
 
 

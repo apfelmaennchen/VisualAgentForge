@@ -3243,6 +3243,16 @@ challenge was missing.
       "Bereite einen zweistündigen Workshop … vor: einen Ablaufplan, …"
       (no `ziel:`): the trial runs; with `ziel: …` in front as well.
 
+## 151. The example does not go into the prompts (2026-12-06)
+
+- [ ] *Build a flow* with a request for a general flow and a specific
+      example input (the Hermes request with the workshop goal): the
+      tasks' prompts name no workshop, schedule or invitation; the design
+      review's last question answers it.
+- [ ] Run the built flow with another goal (the heat pump comparison):
+      the planner plans other kinds of tasks, the verifier asks for what
+      that goal asks.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

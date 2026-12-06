@@ -60,6 +60,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   request qwen3.8:27b read nine and filled its 64K context before it
   answered. The qwen4 comment in the builders' agent files says 3 of 6
   right in the comparisons.
+- *Build a flow*: the example inputs shape the inputs and the trial, not
+  the prompts (a rule in the skill `flow_authoring`, and a question of the
+  design review): a planner flow built with a workshop as its example had
+  a verifier asking for the workshop's schedule and invitation, whatever
+  the goal.
 - The trial of *Build a flow*: an example input that is a sentence with a
   colon ("Bereite einen Workshop vor: einen Ablaufplan, …") is the value of
   the flow's input; it was read as a name no input has, and the trial did

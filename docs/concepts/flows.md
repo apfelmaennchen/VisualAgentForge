@@ -348,7 +348,13 @@ as long as the whole build. A model whose thinking is only on or off
 reports (a review before `approve: true`). A model rarely finds fault with its own draft, so give
 `vaf_flow_reviewer` another model than `vaf_flow_writer`'s (its file in the
 Agents view). Questions it cannot judge from the files (does the folder
-exist, how large is the file) it should answer with ?.
+exist, how large is the file) it should answer with ?. One question asks
+whether the prompts work for other inputs than the example: a builder
+that gets example inputs for the trial tends to write their content into
+the prompts (a verifier asking for "the workshop's schedule, the
+exercises, the invitation" in a planner flow meant for any goal); the
+builder's skill says the example shapes the inputs and the trial, not
+the prompts.
 
 For many items or much data the builder's skill (`flow_authoring`) names
 one pattern, divide and conquer (map-reduce): prepare without a model (a
