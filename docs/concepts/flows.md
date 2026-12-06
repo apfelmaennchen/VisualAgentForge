@@ -296,7 +296,12 @@ would see them, so `default: "{{ steps.format }}"` is the list the step
 before made; a list field's lines come back as a list) and decisions
 (the first option). What fails there (a column the file does not have, a script that
 trips over a record) is an error for the next correction round; a loop with
-nothing to go over is a hint. When an example value names something that
+nothing to go over is a hint, unless a script made that empty list out of
+a list of texts: then it is an error naming the script. Such a filter
+tests for a record where the step before gives the text itself
+(`scrape_website`, `read_file`); qwen4 and qwen3.8:27b each built a
+*sources* that rated nothing, and the hint alone started no round. Records
+filtered by their values (no unpaid invoice in the examples) stay a hint. When an example value names something that
 is not there (a folder, a file), the correction keeps the flow: the example
 is wrong, and the tool's message names what is there (`Folders in
 'knowledge': …`). A failure inside a loop whose `on_error` keeps

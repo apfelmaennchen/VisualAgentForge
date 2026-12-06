@@ -185,6 +185,11 @@ class _Trial:
         self.reads_cut: dict[str, str] = {}
         # Tool steps whose text argument got a whole record, by step id
         self.wrong_shapes: dict[str, str] = {}
+        # Scripts that made an empty list out of a list with real items, by
+        # step id: (items they got, the empty fields: '' for the result itself)
+        self.emptied: dict[str, tuple[int, set[str]]] = {}
+        # Loops left with nothing by such a script: (path, script, items)
+        self.emptied_loops: list[tuple[str, str, int]] = []
 
     def task(self, task_id: str | None) -> Any:
         from visual_agent_forge.backend.core import task_loader
@@ -268,9 +273,29 @@ class _Script(_Sample):
             loop = next((loop for loop in self.trial.cut if re.search(rf"steps\.{re.escape(loop)}\b", written)), None)
             if loop:
                 self.trial.reads_cut[step.id] = loop
-            return await self.real.execute(step, step_index, context, resolved_inputs)
+            result = await self.real.execute(step, step_index, context, resolved_inputs)
+            self._note_emptied(step, resolved_inputs, result)
+            return result
         self.trial.sampled[step.id] += 1
         return self.trial.guess(step, None)
+
+
+    def _note_emptied(self, step: FlowStep, inputs: dict[str, Any], result: Any) -> None:
+        """A script that got a list of texts and gave an empty one: a filter
+        testing for a record where the step before gives text (qwen4 and
+        qwen3.8:27b dropped every page that was not a dict, while
+        scrape_website gives the text itself). A filter over records by
+        their values (no unpaid invoice in the examples) may well keep
+        nothing, and stays a hint. The loop that then has nothing to go over
+        says which."""
+        real = max((sum(1 for item in value if isinstance(item, str) and item.strip())
+                    for value in inputs.values() if isinstance(value, list)), default=0)
+        if not real:
+            return
+        empty = {""} if result == [] else (
+            {key for key, value in result.items() if value == []} if isinstance(result, dict) else set())
+        if empty:
+            self.trial.emptied[step.id] = (real, empty)
 
 
 class _Loop(LoopStepHandler):
@@ -285,7 +310,12 @@ class _Loop(LoopStepHandler):
         items = super()._resolve_items(step, context, resolved_inputs)
         path = context.path_for(step.id)
         if not items:
-            self.trial.empty_loops.append(path)
+            source = re.search(r"steps\.(\w+)(?:\.(\w+))?", str(step.loop_over or step.over or ""))
+            emptied = self.trial.emptied.get(source.group(1)) if source else None
+            if source and emptied and (source.group(2) or "") in emptied[1]:
+                self.trial.emptied_loops.append((path, source.group(1), emptied[0]))
+            else:
+                self.trial.empty_loops.append(path)
         limit = LOOP_ITEMS
         if step.on_error != "fail":
             self.trial.catching.add(path)
@@ -469,6 +499,14 @@ def _problems(run: FlowRunState, trial: _Trial) -> list[FlowProblem]:
             problems.append(FlowProblem(
                 severity=severity, step_id=state.step_id,
                 message=f"{PREFIX}step '{state.path}' failed: {state.error.splitlines()[0][:400]}{guessed}"))
+    for path, script, count in trial.emptied_loops:
+        problems.append(FlowProblem(
+            severity="error", step_id=path.split("[")[0].split(".")[-1],
+            message=f"{PREFIX}loop '{path}' had nothing to go over: script '{script}' made an empty list out "
+                    f"of the {count} texts it got. A filter that drops every text usually tests for a record "
+                    "(isinstance(x, dict), x['text']) where the step before gives the text itself, as "
+                    "scrape_website and read_file do (a loop's items are its last step's results). If these "
+                    "examples truly have nothing to keep, say so in your answer."))
     for path in trial.empty_loops:
         problems.append(FlowProblem(
             severity="warning", step_id=path.split("[")[0].split(".")[-1],

@@ -3188,6 +3188,14 @@ challenge was missing.
 - [ ] `vaf_flow_writer` as a project copy with qwen4 and its two lines
       uncommented → *Build a flow* in the UI builds the minutes request.
 
+## 145. A filter that empties a list (2026-12-06)
+
+- [ ] *Build a flow* for the sources request with a builder that drops the
+      pages (or a draft that filters `isinstance(page, dict)`) → the check
+      names the script and the loop as an error, a correction round follows.
+- [ ] A flow whose example inputs really have nothing to keep (a CSV
+      without overdue invoices) → only the hint, no error.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

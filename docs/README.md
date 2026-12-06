@@ -41,6 +41,13 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-06
+- The trial of *Build a flow*: a loop with nothing to go over is an error
+  when a script made that empty list out of a list of texts (a filter
+  testing for a record where the step gives text); empty input, failed
+  items or records filtered by their values stay a hint. qwen4 and qwen3.8:27b each built a *sources* that rated
+  nothing, and the hint alone started no round.
+- Model benchmarks, *In short*: qwen3.8:27b is the builder again, qwen4 the
+  fast one (read its flow before you trust it).
 - Model benchmarks: qwen4, qwen3.8:27b and inkling-2-mini as builders side
   by side. qwen3.8:27b all right without a round (49 minutes), inkling all
   right (28.5), qwen4 fastest (22) with a broken *sources*; the check's rule

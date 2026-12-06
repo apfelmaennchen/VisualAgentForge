@@ -476,3 +476,69 @@ def unique(found):
     assert "'url' of 'scrape_website' takes text, but got a whole record (fields: title, url, snippet)" \
         in wrong["report"] and "e.g. {{ url.url }}" in wrong["report"], wrong["report"]
     assert right["errors"] == 0, right["report"]
+
+
+EMPTIED = """---
+name: filter
+inputs:
+  - name: note
+    type: text
+    required: false
+steps:
+  - id: pages
+    type: script
+    script: pages
+    execution_mode: python
+    inputs:
+      note: "{{ inputs.note }}"
+  - id: keep
+    type: script
+    script: keep
+    execution_mode: python
+    inputs:
+      got: "{{ steps.pages }}"
+  - id: rate
+    type: loop
+    over: "{{ steps.keep.sources }}"
+    item_var: src
+    steps:
+      - id: one
+        type: script
+        script: one
+        execution_mode: python
+        inputs:
+          src: "{{ src }}"
+---
+```python
+def pages(note):
+    return %s
+
+def keep(got):
+    return {"sources": [g for g in got if isinstance(g, dict) and "error" not in g and g.get("useful")]}
+
+def one(src):
+    return src
+```
+"""
+
+
+@pytest.mark.parametrize("pages, severity", [
+    ('["a long page", "another page"]', "error"),  # text dropped as 'not a record'
+    ('[{"error": "paywall"}, {"error": "dead link"}]', "warning"),  # every page failed: nothing to keep
+    ('[{"page": "a"}, {"page": "b"}]', "warning"),  # records the filter (here: no 'error') keeps
+    ("[]", "warning"),  # nothing came in
+])
+def test_a_filter_that_empties_a_list_with_real_items_is_an_error(workbench, pages, severity):
+    """qwen4 (2026-12-05) and qwen3.8:27b (2026-11-27) dropped every page
+    that was not a record, while scrape_website gives text; the rating loop
+    got nothing, a hint said so, and no round followed: two built flows that
+    did nothing. A script that empties a list of texts is an error naming
+    it; empty input, a loop's error entries or records filtered by their
+    values stay a hint (no unpaid invoice in the examples is no mistake)."""
+    text = EMPTIED % pages
+    result = run_tool(check_flow_draft, workbench.project, json_output=True,
+                      flow_text=f"````markdown\n{text}````\n", example_inputs="note: x").data
+    found = [line for line in result["report"].splitlines() if "loop 'rate' had nothing to go over" in line]
+    assert len(found) == 1 and found[0].startswith(f"- {severity}"), result["report"]
+    if severity == "error":
+        assert "script 'keep' made an empty list out of the 2 texts it got" in found[0]
