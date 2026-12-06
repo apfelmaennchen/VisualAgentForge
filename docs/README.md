@@ -43,6 +43,14 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-06
+- `vaf bench-flow`: measures models in a flow. A fixed meeting flow of the
+  bench runs with each model in every agent step on the four meeting
+  transcripts (one call extracts every task, the review is answered
+  unchanged, a mail draft per person); the report has the times, the
+  extraction's pace and the list counted against a key per transcript:
+  tasks found, the right person, the traps, what is wrong, and the lines
+  no key matched for a person to read. Runs alternate between the models.
+- `cli.py` split: the bench and knowledge commands in modules of their own.
 - Model benchmarks: the page is ordered by model (gemma4, qwen3.8, qwen4,
   inkling-2-mini, gpt-oss, nemotron, others, cloud), then the builders
   compared, meetings, Ollama and the hardware, reranking; a third of its

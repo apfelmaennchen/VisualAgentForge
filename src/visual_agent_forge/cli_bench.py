@@ -64,6 +64,20 @@ def add_parsers(sub: Any) -> None:
     build.add_argument("--json", action="store_true", help="the results as JSON")
     build.set_defaults(func=cmd_bench_build)
 
+    flow = sub.add_parser("bench-flow", help="measure models in a flow: the bench's meeting flow on its transcripts, "
+                          "every agent step on the model, the task list counted against a key")
+    flow.add_argument("models", nargs="+", metavar="model", help="Ollama models to run the flow with, in turn")
+    flow.add_argument("--transcript", metavar="NAME,NAME",
+                      help="the transcripts (default all): besprechung (775 words), besprechung_lang (3,900), "
+                      "strategie_meeting (1,100), crm_meeting (700)")
+    flow.add_argument("--runs", type=int, default=1, metavar="N", help="each transcript N times per model (default 1)")
+    flow.add_argument("--num-ctx", type=int, metavar="N", help="context size for the flow's agents (default their own)")
+    flow.add_argument("--option", action="append", type=_option, metavar="KEY=VALUE",
+                      help="an Ollama option for every agent step, e.g. think=low or draft_num_predict=2 (repeatable)")
+    flow.add_argument("--note", help="written into the report, e.g. 'Ryzen AI Max 385, 64 GB, Vulkan'")
+    flow.add_argument("--json", action="store_true", help="the results as JSON")
+    flow.set_defaults(func=cmd_bench_flow)
+
 
 def _names(value: str) -> list[str]:
     names = [name.strip() for name in value.split(",") if name.strip()]
@@ -155,4 +169,42 @@ async def cmd_bench_build(args) -> int:
     else:
         print(build_bench.markdown(bench))
         print(f"Saved: {bench.path} (the flows and run records next to it)")
+    return EXIT_FAILED if any(r.status != "completed" for r in bench.results) else EXIT_OK
+
+
+async def cmd_bench_flow(args) -> int:
+    """The bench's meeting flow with each model, the task lists counted."""
+    import tempfile
+
+    from visual_agent_forge.backend.core.database import close_all_engines
+    from visual_agent_forge.backend.services import flow_bench, meeting_score
+
+    try:
+        transcripts = meeting_score.names(args.transcript)
+    except ValueError as err:
+        raise CliError(str(err)) from None
+    if args.runs < 1:
+        raise CliError("--runs is 1 or more")
+    options = dict(args.option or [])
+    if args.num_ctx:
+        options["num_ctx"] = args.num_ctx
+    install_approval_decider(False)  # the flow runs no tool that asks
+    out = flow_bench.output_folder()
+
+    def progress(text: str) -> None:
+        stamp = datetime.now().strftime("%H:%M")
+        print(f"  {stamp} {text}", file=sys.stderr, flush=True)
+
+    with tempfile.TemporaryDirectory(prefix="vaf-bench-flow-", ignore_cleanup_errors=True) as folder:
+        try:
+            bench = await flow_bench.run(args.models, Path(folder), out, transcripts, runs=args.runs,
+                                         options=options, note=args.note or "", progress=progress)
+        finally:
+            close_all_engines()  # the database file is deleted with the folder (Windows: not while open)
+    flow_bench.save(bench, out)
+    if args.json:
+        print(json.dumps(bench.to_json(), ensure_ascii=False, indent=2, default=str))
+    else:
+        print(flow_bench.markdown(bench))
+        print(f"Saved: {bench.path} (the run records next to it)")
     return EXIT_FAILED if any(r.status != "completed" for r in bench.results) else EXIT_OK

@@ -21,6 +21,8 @@ mode), so CLI runs show up in the UI's run history.
     vaf tools          [<tool>] [--markdown]
     vaf bench          [<model> ...] [--agent A,A] [--[no-]thinking-history] [--warm] [--num-ctx N] [--option k=v ...] [--note TEXT]
                        [--json] [--no-save]
+    vaf bench-build    <model> ... [--task T,T] [--reviewer M] [--option k=v ...] [--note TEXT] [--json]
+    vaf bench-flow     <model> ... [--transcript N,N] [--runs N] [--option k=v ...] [--note TEXT] [--json]
 
 Exit codes of `flow run` (for cron): 0 completed, 1 failed or cancelled,
 2 not started (unknown flow, invalid inputs, check errors), 3 waiting for

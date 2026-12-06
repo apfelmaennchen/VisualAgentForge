@@ -8,7 +8,9 @@ measured. Add your own runs: the command, the hardware, the result.
 How the bench works (two prompts as a chat would send them, a weather
 stand-in, the agent's tools and options): [the vaf command](cli.md#measuring-models).
 Builders are measured with `vaf bench-build`:
-[measuring builders](cli.md#measuring-builders). Single runs unless a
+[measuring builders](cli.md#measuring-builders); a model in a flow (one
+step that judges, many short ones) with `vaf bench-flow`:
+[measuring models in a flow](cli.md#measuring-models-in-a-flow). Single runs unless a
 range is given; two runs of the same setting differ by up to 15 %, a
 build by more (the design can change from run to run).
 
@@ -227,7 +229,8 @@ thinking, as Qwen's "preserve thinking" wants.
   in the computer's RAM, not in graphics memory, so 32 GB of graphics
   memory (or 64 GB shared) suit it.
 - **Not yet measured** in flows and long chats; that decides whether it
-  replaces `gemma4:26b` for agents and Trico.
+  replaces `gemma4:26b` for agents and Trico (`vaf bench-flow gemma4:26b
+  qwen4 --runs 2` for the flows).
 
 **As a builder** fast, slips of form, and weaker in meaning than the two
 above. Builds take 3–10 minutes with the review (13–22 minutes for the
@@ -434,6 +437,12 @@ do it with an agent; inkling-2-mini sometimes, qwen4 never (word overlap
 at best). The tasks the meeting holds: [meeting transcripts](bench_meetings.md).
 
 ## Meetings: chat or flow
+
+Since 2026-12-06 `vaf bench-flow` runs a fixed flow of this kind (one
+part, an extraction with every task, a review, a mail per person) with
+each model on the four transcripts and counts the list against a key:
+[measuring models in a flow](cli.md#measuring-models-in-a-flow). The
+runs below were made by hand, with flows the builder wrote.
 
 The minutes flow and a chat message on longer transcripts
 (`besprechung_lang.txt`: 3,900 words, 29 tasks; two transcripts in

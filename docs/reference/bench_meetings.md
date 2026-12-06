@@ -2,7 +2,10 @@
 
 The bench's meeting transcripts (`src/visual_agent_forge/backend/services/bench_data/`)
 with the tasks a right answer lists: the key for running a minutes flow,
-or a chat, on them by hand. What models found on them is on the
+or a chat, on them by hand. `vaf bench-flow` counts a model's list against
+the same key, written as patterns in `bench_data/meeting_keys.yaml`
+([measuring models in a flow](cli.md#measuring-models-in-a-flow)). What
+models found on them is on the
 [model benchmarks](model_benchmarks.md#meetings-chat-or-flow) page.
 
 | File | Words | What it tests |
