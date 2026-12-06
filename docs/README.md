@@ -60,6 +60,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   request qwen3.8:27b read nine and filled its 64K context before it
   answered. The qwen4 comment in the builders' agent files says 3 of 6
   right in the comparisons.
+- Flows roadmap: an idea, several small models against one large one
+  (three small extractions with a vote or union against one large one,
+  measured with `vaf bench-flow`, on one and on two computers).
 - Model benchmarks: the page is ordered by model (gemma4, qwen3.8, qwen4,
   inkling-2-mini, gpt-oss, nemotron, others, cloud), then the builders
   compared, meetings, Ollama and the hardware, reranking; a third of its

@@ -280,6 +280,36 @@ Order:
 2. The board of card files as an experiment.
 3. Only if it holds: a board view and board tools in the core, and M5.
 
+### Several small models against one large one (idea 2026-12-06, after the release)
+
+Can several small models, asked side by side, reach what one large
+model does? Research says: for finding, often (asking several times
+and voting, several models with an aggregator); for judging, the step
+that aggregates or checks must itself be strong. Our runs agree: in a
+flow `gemma4:e2b` found the tasks of a meeting with the right people, a
+small job per step, but could not merge them across parts (corrections,
+hand-overs, "nobody"), and one call of a large model beat parts plus
+merging while the text fits ([model benchmarks](../reference/model_benchmarks.md#meetings-chat-or-flow)).
+On one computer side by side gains little: `OLLAMA_NUM_PARALLEL=2` gave
+a factor of 1.8 for short prompts, 1.15 for long ones (the slots share
+the memory bandwidth); a second computer gives real parallelism.
+
+The experiment, with `vaf bench-flow` and its keys:
+
+- A: one extraction by a large model (`gemma4:26b`), the reference;
+- B: three extractions by a small one (`gemma4:e4b`, other seeds or
+  other small models), then a script: what at least two of three found
+  (vote), and everything (union);
+- C: B with the three on two computers (needs a model host per agent or
+  step, see the roadmap's model hosts).
+
+Measured: found, wrong, traps, duplicates, time. Expected: the union
+finds more with more duplicates and wrong tasks; the vote is cleaner and
+fails the same traps, since all three share the blind spot (a corrected
+date, a hand-over). Needs variants of the bench's reference flow in
+`bench-flow` (code, so after the feature freeze); the answer also says
+what a second computer is worth.
+
 ---
 
 ### Condition and HITL — done
