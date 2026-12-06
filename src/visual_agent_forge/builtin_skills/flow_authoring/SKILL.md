@@ -67,6 +67,15 @@ fixed form (numbered lines "1. Name – task – date" in a review, a CSV, a
 `key: value` list) goes back into data in a script step, not an agent:
 the same answer every time, in no time.
 
+**What a person edits in a review is read strictly.** The script reading
+a review field back raises an error that names the line for what it
+cannot read (a line without the form, an unknown kind, a reference to an
+id that is not there), and never skips it or fills in a default: a
+person who adds a task in free text or mistypes an id would lose it
+without a word. Every step after the review reads the edited field, not
+the value the review showed (a verifier or report given the plan before
+the review checks a plan nobody approved).
+
 **A file the person gives** (a transcript, a scan, a table) is an input of
 `type: file`: the start form lets them upload it or pick it from the
 workbench, the run gets it in its work folder and the value is its name,

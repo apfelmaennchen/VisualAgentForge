@@ -60,6 +60,15 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   request qwen3.8:27b read nine and filled its 64K context before it
   answered. The qwen4 comment in the builders' agent files says 3 of 6
   right in the comparisons.
+- The trial of *Build a flow*: a script that fails on a sample of a
+  model's answer (the message holds "(sample of step …)") is a hint, not
+  an error, saying to keep a check that is right for real answers. As an
+  error, a correction round turned a planner flow's check of dependencies
+  into dropping unknown ones silently.
+- The builder's skill `flow_authoring`: what a person edits in a review is
+  read back strictly (an error naming the line, never skipped or filled
+  with a default), and every step after the review reads the edited
+  field.
 - Flows roadmap: an idea, several small models against one large one
   (three small extractions with a vote or union against one large one,
   measured with `vaf bench-flow`, on one and on two computers).

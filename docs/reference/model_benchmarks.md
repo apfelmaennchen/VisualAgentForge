@@ -188,7 +188,15 @@ chat. In a flow build it is the most reliable model we have:
   plan before the review, deleting a task broke the dependencies, a
   dependent task got descriptions instead of results). The writer now
   reads at most two sections, and its skill has a rule for dependent tasks
-  (waves). A request of that size is better built in two parts.
+  (waves). A request of that size is better built in two parts. Built
+  again with both (17:00): one call, no doc read, about 52,000 of 64K
+  tokens, 41 minutes with two corrections; waves by the planner's ids, the
+  plan from the review: the three faults gone. Left: the third wave did
+  not get the first wave's results, and lines of the review it could not
+  read were dropped without a word (one of them after a correction round
+  loosened a check the trial's samples could not meet: now a hint).
+  inkling-2-mini (`think: low`) reviewed it in 1.5 minutes: eight times
+  ok, nothing wrong, none of the faults seen.
 
 As the **design reviewer** (`vaf_flow_reviewer`) with `think: low`: about
 two minutes a review, 6 concerns in two runs, none wrong, two gaps

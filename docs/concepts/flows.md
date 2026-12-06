@@ -313,7 +313,11 @@ it is the flow working as written: the summary counts it, it is no problem. Afte
 a failure is only a hint, since it may be the sample's. So is a script's failure when the
 script reads a loop the trial cut short: comparing its few items with a full list (five page
 texts against 24 URLs) fails only in the trial, and the hint says so ("The trial ran loop
-'scrape' on its first 5 of 24 items"). A tool argument that takes text but gets a whole
+'scrape' on its first 5 of 24 items"). So is a script that fails on a sample the trial put
+in for a model's answer (the message holds "(sample of step …)"): a check between its fields
+(a dependency on an id that must exist) cannot hold for samples, and the hint says to keep a
+check that is right for real answers; as an error, a round once loosened such a check into
+dropping unknown ids silently. A tool argument that takes text but gets a whole
 record (a loop's item `{url, title, snippet}` passed as the URL) is an error, also inside a
 loop whose `on_error` keeps failures: every item would fail the same way, which looked like
 the pages' trouble. The message names the fields and the likely one (`{{ url.url }}`). The result names
@@ -870,6 +874,13 @@ let the reviewer edit a draft. A default that renders to data (a list, a
 JSON text the template reads as data) is shown whole: in a list field one
 item per line, in a text field as indented JSON, so a JSON text comes back
 as JSON. A `hitl` step without `form` is a simple *Continue* gate.
+
+A field the person edits (a list, a plan) is read back by a script that
+fails with the line it cannot read, rather than skipping it or filling in
+a default, and every step after the review reads the edited field, not
+what the review showed. The builder's skill has the rule (since
+2026-12-06, after a planner flow dropped free-text lines and unknown
+dependencies without a word).
 
 A decision the reviewer makes with a click is a `buttons` field: each of
 its `options` becomes a button that sends the form, and the step's result

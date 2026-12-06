@@ -3228,6 +3228,15 @@ challenge was missing.
 - [ ] The draft's tool calls (run record): `load_skill_resource` at most
       twice, no `plans/` page; the draft answers within 64K.
 
+## 149. Samples in the trial; review fields read strictly (2026-12-06)
+
+- [ ] *Build a flow* with the Hermes-Kanban request again: if a script
+      checks the planner's ids and dependencies, the trial reports "failed
+      on a sample" as a hint, and no round loosens the check.
+- [ ] The built flow: a line added in free text in the plan review, an
+      unknown id, a line without a kind each stop the run with the line
+      named; verifier and report read the plan from the review.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

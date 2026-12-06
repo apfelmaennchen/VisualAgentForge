@@ -51,6 +51,8 @@ LOOP_ITEMS = 2
 LOOP_ITEMS_CATCHING = 5
 TIMEOUT_SECONDS = 120
 PREFIX = "Trial run with the example inputs: "
+# In every sample the trial puts in for a model's answer (see _Sample)
+SAMPLE_MARK = "(sample of "
 
 
 class Placeholder(str):
@@ -522,6 +524,19 @@ def _problems(run: FlowRunState, trial: _Trial) -> list[FlowProblem]:
                     message=f"{PREFIX}step '{state.path}' failed: {state.error.splitlines()[0][:400]} The trial ran "
                             f"loop '{loop}' on its first {kept} of {total} items; a real run gives this script all "
                             "of them. If it fails only for that (a count compared with a full list), keep it."))
+                continue
+            if SAMPLE_MARK in state.error:
+                # A check between fields of a model's answer (ids that must
+                # match, a date to parse) cannot hold for samples; as an
+                # error a round loosened a right check (qwen3.8:27b dropped
+                # unknown dependencies silently instead, 2026-12-06)
+                problems.append(FlowProblem(
+                    severity="warning", step_id=state.step_id,
+                    message=f"{PREFIX}step '{state.path}' failed on a sample: "
+                            f"{state.error.splitlines()[0][:400]} The trial put samples in for the answers of "
+                            "models (texts like '(sample of step …)'); they cannot meet checks between their "
+                            "fields. If the check is right for real answers, keep it as it is: do not loosen it "
+                            "for the trial."))
                 continue
             problems.append(FlowProblem(
                 severity=severity, step_id=state.step_id,

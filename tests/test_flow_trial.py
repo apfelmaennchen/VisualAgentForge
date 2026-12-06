@@ -544,3 +544,64 @@ def test_a_filter_that_empties_a_list_with_real_items_is_an_error(workbench, pag
         assert "script 'keep' made an empty list out of the 2 texts it got" in found[0]
         # The result shows the person where the items went
         assert result["trial"].endswith("Items per step: pages 2; keep sources 0; rate 0.")
+
+
+PLAN_TASK = """---
+name: plan_goal
+input_variables: [goal]
+output_format: json
+output_schema:
+  type: object
+  properties:
+    tasks:
+      type: array
+      items:
+        type: object
+        properties:
+          id: {type: string}
+          depends_on: {type: array, items: {type: string}}
+  required: [tasks]
+---
+Plan {{ goal }}
+"""
+
+PLAN_FLOW = """---
+name: plan
+inputs:
+  - name: goal
+    type: text
+steps:
+  - id: plan
+    type: agent
+    agent_id: vaf_builder
+    task_id: plan_goal
+    inputs:
+      goal: "{{ inputs.goal }}"
+  - id: format
+    type: script
+    script: format_plan
+    inputs:
+      plan: "{{ steps.plan }}"
+---
+
+```python
+def format_plan(plan):
+    ids = [t["id"] for t in plan["tasks"]]
+    for t in plan["tasks"]:
+        for d in t["depends_on"]:
+            if d not in ids:
+                raise ValueError(f"{t['id']} depends on unknown {d}")
+    return ids
+```
+"""
+
+
+def test_a_check_between_fields_of_a_sample_is_a_hint(workbench):  # noqa: F811
+    """A planner's sample has an id and a dependency that never match; as
+    an error a round loosened the right check into dropping unknown
+    dependencies silently (qwen3.8:27b, 2026-12-06)."""
+    result = run_tool(check_flow_draft, workbench.project, json_output=True,
+                      flow_text=f"````markdown\n{PLAN_FLOW}````\n```markdown\n{PLAN_TASK}```",
+                      example_inputs="goal: a workshop").data
+    assert result["errors"] == 0, result["report"]
+    assert "failed on a sample" in result["report"] and "do not loosen it" in result["report"]
