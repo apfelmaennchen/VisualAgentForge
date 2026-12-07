@@ -74,6 +74,12 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   says about its own work is no proof. A recipe for checkable sources
   (search as tool steps, a script checks every URL against the hits) is in
   `concepts/flows.md`, *A big job in small steps*.
+- `vaf bench-flow` fairer: the mail agent runs without thinking (with
+  their defaults gemma4:12b and 26b thought 2,000 tokens a mail), the
+  report names each agent's options ("think: the model's default" where
+  none was set) and the tokens a mail took, and every deadline the
+  meetings name is checked (a column *Dates*). The results so far are
+  marked as measured with each model's default thinking.
 - Roadmap: a plan for a library of sub-flows (research with checked
   sources, figures by script, a text draft, a check against the goal,
   task extraction) in an example pack, and the Hermes planner flow built

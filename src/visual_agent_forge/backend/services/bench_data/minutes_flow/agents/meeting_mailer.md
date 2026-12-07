@@ -7,6 +7,11 @@ max_tool_turns: 0
 tools: []
 options:
   num_ctx: 8192
+  # A short mail from a given list needs no thinking (the rule for steps
+  # that rephrase); with their defaults gemma4:12b and 26b thought about
+  # 2,000 tokens a mail, and the run measured that, not the extraction.
+  # `vaf bench-flow --option think=…` leaves this agent's think alone
+  think: false
 ---
 You are `meeting_mailer`: you write a short mail to one person with the tasks a meeting gave them.
 

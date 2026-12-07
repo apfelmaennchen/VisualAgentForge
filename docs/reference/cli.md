@@ -316,14 +316,25 @@ the build task *minutes*), `besprechung_lang` (3,900 words, 29 tasks),
 [meeting transcripts](bench_meetings.md). `--runs N` runs each one N
 times; the runs alternate between the models (A, B, A, B), each starts
 cold. `--option` and `--num-ctx` set the Ollama options of every agent
-step (without them the agents keep their own and the model's defaults).
+step (without them the agents keep their own and the model's defaults),
+except that the mail agent always runs with `think: false`: a short mail
+from a given list needs no thinking, and with their defaults some models
+thought 2,000 tokens a mail, which the run then measured instead of the
+extraction. Without `--option think=…` the extraction thinks as each
+model's default says, so models are compared with different settings;
+for a fair comparison give the same level to all (`think=low`, or
+`think=true` / `false` for a model whose thinking is only on or off),
+and once `think=false`.
 
 The report has a row per run: the total time, the extraction's seconds,
-tokens and writing pace, the mails (drafted of people, in seconds), and
-the list counted against the transcript's key: tasks found, of those
-with the right person, the traps passed (the corrected date, the
-hand-over, tasks nobody took on, a task for everyone), and what is wrong
-(wrong person, wrong date, listed twice, no task). Below it per run the
+tokens and writing pace, the mails (drafted of people, in seconds, tokens
+a mail), and the list counted against the transcript's key: tasks found,
+of those with the right person, of those with a deadline in the meeting
+the ones with the right deadline, the traps passed (the corrected date,
+the hand-over, tasks nobody took on, a task for everyone), and what is
+wrong (wrong person, wrong date, listed twice, no task). Below the table
+the options each agent ran with per model ("think: the model's default"
+where none was set). Below it per run the
 missed tasks and the lines no key matched: those are for you to read,
 a mistake or a wording the key's patterns miss
 (`bench_data/meeting_keys.yaml`). It is saved with each run's record in

@@ -3272,6 +3272,15 @@ challenge was missing.
 - [ ] The recipe of *A big job in small steps* as a sub-flow: a URL the
       summary names but no search returned is reported.
 
+## 154. bench-flow with one thinking level (2026-12-07)
+
+- [ ] `vaf bench-flow qwen4 gemma4:26b gemma4:12b gemma4:e4b --option think=low --runs 2`
+      (gemma4 takes `low`? if not, `think=true`): the report's agent lines
+      show `think low` for the extractor and `think False` for the mailer;
+      tokens a mail stay a few hundred for every model.
+- [ ] The same with `--option think=false`: how far each model falls
+      without thinking; the column *Dates*.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -41,6 +41,8 @@ FLOW = "bench_minutes"
 FLOW_DIR = Path(__file__).parent / "bench_data" / "minutes_flow"
 AGENTS = ("meeting_extractor", "meeting_mailer")
 JUDGING_STEP = "extract"
+# The agent whose thinking `--option think=…` does not change (see its file)
+NO_THINKING = "meeting_mailer"
 SHORT_STEP = "mail"
 # A run that waits at more reviews than the flow has is a run gone wrong
 MAX_REVIEWS = 3
@@ -85,6 +87,8 @@ class FlowBench:
     system: str
     note: str
     options: dict[str, Any] = field(default_factory=dict)
+    # model -> agent -> the options its agent file had in the runs
+    agents: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
     results: list[FlowResult] = field(default_factory=list)
     path: Path | None = None
 
@@ -102,16 +106,21 @@ def install_flow(project: ProjectContext) -> None:
         shutil.copyfile(source, target)
 
 
-def set_model(project: ProjectContext, model: str, options: dict[str, Any]) -> None:
+def set_model(project: ProjectContext, model: str, options: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Every agent of the flow on `model`, with the options given over the
-    agent's own."""
+    agent's own (the mailer keeps its `think: false`); the options each
+    agent got, for the report."""
+    used = {}
     for agent in AGENTS:
         path = Path(project.agents_dir) / f"{agent}.md"
         frontmatter, body = read_frontmatter(FLOW_DIR / "agents" / f"{agent}.md")
+        given = {k: v for k, v in options.items() if not (agent == NO_THINKING and k == "think")}
         frontmatter["model"] = model
-        frontmatter["options"] = {**(frontmatter.get("options") or {}), **options}
+        frontmatter["options"] = {**(frontmatter.get("options") or {}), **given}
+        used[agent] = dict(frontmatter["options"])
         text = yaml.safe_dump(frontmatter, sort_keys=False, allow_unicode=True)
         path.write_text(f"---\n{text}---\n{body.strip()}\n", encoding="utf-8")
+    return used
 
 
 def review_values(request: dict[str, Any] | None) -> dict[str, Any]:
@@ -213,7 +222,7 @@ async def run(models: list[str], folder: Path, out: Path, transcripts: list[str]
                 for model in models:
                     for other in models:
                         model_bench.unload(client, other)  # a cold start, and the memory for this one
-                    set_model(project, model, options or {})
+                    bench.agents[model] = set_model(project, model, options or {})
                     if progress:
                         progress(f"{model}: {name}, run {number}")
                     bench.results.append(await run_one(project, model, known[name], number, out, progress,
@@ -227,6 +236,19 @@ def _rate(times: StepTimes) -> str:
     return f"{times.writing:.0f}" if times.writing else "–"
 
 
+def _per_mail(result: FlowResult) -> str:
+    return f"{result.mails.tokens_out / result.mails.calls:,.0f}" if result.mails.calls else "–"
+
+
+def _options_line(options: dict[str, Any]) -> str:
+    shown = ", ".join(f"{k} {v}" for k, v in options.items())
+    if "think" not in options:
+        # Not set: the model thinks as its own default says (gemma4:12b and
+        # 26b at length), which the comparison then measures too
+        shown += (", " if shown else "") + "think: the model's default"
+    return shown
+
+
 def markdown(bench: FlowBench) -> str:
     options = ", ".join(f"{k} {v}" for k, v in bench.options.items())
     lines = [f"# vaf bench-flow, {bench.started}", "",
@@ -234,20 +256,27 @@ def markdown(bench: FlowBench) -> str:
              "The bench's meeting flow with each model in every agent step: one call extracts the tasks of the "
              "whole transcript, the review is answered unchanged, a mail draft per person"
              + (f"; options: {options}" if options else "") + ". *Found*: tasks of the key in the list; "
-             "*person*: of those with the right person; *wrong*: wrong person, wrong date, duplicates, no task.",
-             "", "| Model | Transcript | Run | Status | Total | Extract | Tokens out | tok/s | Mails | Found | Person "
-             "| Traps | Wrong |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "*person*: of those with the right person; *dates*: of the found tasks with a deadline in the "
+             "meeting, those with the right one; *wrong*: wrong person, wrong date, duplicates, no task; "
+             "*out/mail*: tokens a mail draft took.",
+             "", "| Model | Transcript | Run | Status | Total | Extract | Tokens out | tok/s | Mails | Out/mail "
+             "| Found | Person | Dates | Traps | Wrong |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in bench.results:
         s = r.score
         found = f"{s.found} of {s.total}" if s else "–"
         person = str(s.right_person) if s else "–"
         traps = f"{sum(ok for _, ok in s.traps)} of {len(s.traps)}" if s else "–"
+        dates = f"{s.dated} of {s.dated_total}" if s else "–"
         wrong = str(len(s.wrong_person) + len(s.wrong_date) + len(s.duplicates) + len(s.no_tasks)) if s else "–"
         status = r.status + (f" ({r.error[:60]})" if r.error and r.status != "completed" else "")
         lines.append(f"| {r.model} | {r.transcript} | {r.run} | {status} | {r.seconds:.0f} s | "
                      f"{r.extract.seconds:.0f} s | {r.extract.tokens_out:,} | {_rate(r.extract)} | "
-                     f"{r.drafted} of {r.people} in {r.mails.seconds:.0f} s | {found} | {person} | {traps} | {wrong} |")
+                     f"{r.drafted} of {r.people} in {r.mails.seconds:.0f} s | {_per_mail(r)} | {found} | {person} | "
+                     f"{dates} | {traps} | {wrong} |")
+    lines += ["", "Agents (the options their files had in the runs):", ""]
+    for model, agents in bench.agents.items():
+        lines.append(f"- {model}: " + "; ".join(f"{agent} {_options_line(opts)}" for agent, opts in agents.items()))
     lines += ["", "Per run: what the count found (read the unmatched lines yourself):", ""]
     for r in bench.results:
         s = r.score

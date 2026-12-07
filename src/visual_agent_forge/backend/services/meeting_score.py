@@ -67,6 +67,8 @@ class Score:
     no_tasks: list[str] = field(default_factory=list)  # listed, but no task
     unmatched: list[str] = field(default_factory=list)  # for a person to read
     listed: int = 0
+    dated: int = 0  # found tasks with a deadline in the meeting (a `check`) that have the right one
+    dated_total: int = 0
 
 
 def _key(entry: dict[str, Any]) -> Key:
@@ -176,6 +178,9 @@ def score(transcript: Transcript, tasks: list[dict[str, Any]]) -> Score:
             dated = key.check is None or bool(re.search(key.check, _dated(task)))
             seen[key.task] = right_person
             result.found += 1
+            if key.check is not None:
+                result.dated_total += 1
+                result.dated += dated
             if right_person:
                 result.right_person += 1
             else:

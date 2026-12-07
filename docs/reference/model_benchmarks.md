@@ -467,6 +467,16 @@ wrote.
 
 ### Measured with `vaf bench-flow` (2026-12-07)
 
+**Read these runs with care**: every model ran with its own default
+thinking, in the extraction and in the mails (gemma4:12b and 26b thought
+about 2,000 tokens a mail, qwen4 and the small gemma4 400–650), so the
+times and part of the differences measure the defaults; and the count
+rewards finding a task more than its details. Since then the mail agent
+runs without thinking, the report names each agent's options, and every
+deadline the meetings name is checked (re-counted: 99 % right for qwen4,
+gemma4:26b, 12b and e4b, 95 % gpt-oss:20b, 86 % gemma4:e2b). Runs with
+one thinking level for all are still to come.
+
 `vaf bench-flow gemma4:26b qwen4 --runs 2`, run twice (2026-12-06 21:24
 and 2026-12-07 00:39), so four runs per model and transcript; both with
 their own options (qwen4 thinking `high`, draft 4), every agent step on

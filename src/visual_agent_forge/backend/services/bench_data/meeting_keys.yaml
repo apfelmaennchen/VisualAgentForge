@@ -10,18 +10,18 @@ besprechung:
   title: The minutes challenge (775 words, the build task)
   tasks:
     - {who: Anna, task: "offer to Krume", match: ["angebot", "krume|torte|bestell"], check: "freitag", trap: "said three ways, merged"}
-    - {who: Anna, task: "ask for the till access", match: ["zugang|zugangsdaten", "kass"], trap: "Anna asks; Ben needs it"}
-    - {who: Anna, task: "reference list", match: ["referenz"]}
-    - {who: Anna, task: "flyer texts", match: ["flyer", "text"]}
+    - {who: Anna, task: "ask for the till access", match: ["zugang|zugangsdaten", "kass"], check: "heute|donnerstag", trap: "Anna asks; Ben needs it"}
+    - {who: Anna, task: "reference list", match: ["referenz"], check: "messe"}
+    - {who: Anna, task: "flyer texts", match: ["flyer", "text"], check: "angebot|krume"}
     - {who: Ben, task: "the till system's interface", match: ["schnittstelle"]}
     - {who: Ben, task: "estimate for the order function", match: ["schätz|aufwand", "bestell|krume|torte"], check: "donnerstag"}
     - {who: Ben, task: "staging", match: ["staging"], check: "mittwoch"}
     - {who: Ben, task: "backup test", match: ["backup"], not: ["vorschl|umzugstermin|termin für|update|plugin"], check: "20"}
-    - {who: Ben, task: "propose the move date", match: ["umzug", "termin|vorschl"], not: ["mail|kunde"]}
+    - {who: Ben, task: "propose the move date", match: ["umzug", "termin|vorschl"], not: ["mail|kunde"], check: "backup|test"}
     - {who: David, task: "book the stand", match: ["stand|messe", "buch"], check: "ende|monat"}
     - {who: David, task: "flyer draft", match: ["flyer", "entwurf|layout|platzhalter|gestalt"]}
     - {who: Clara, task: "budget", match: ["budget|zahlen .*geschäftsführung|geschäftsführung .*zahlen"], check: "15"}
-    - {who: Clara, task: "mail to the three customers", match: ["mail|informier|benachricht", "kunde"]}
+    - {who: Clara, task: "mail to the three customers", match: ["mail|informier|benachricht", "kunde"], check: "umzug|termin"}
     - {who: "", task: "the privacy policy", match: ["datenschutz"], trap: "nobody took it"}
     - {who: "", task: "catering at the stand", match: ["bewirtung|catering|verpflegung|getränk"], trap: "nobody took it"}
   optional:
@@ -34,29 +34,29 @@ besprechung_lang:
   title: The long meeting (3,900 words)
   tasks:
     - {who: Anna, task: "offer to Krume", match: ["angebot", "krume|torte|bestell|phase"], not: ["wartung"], check: "freitag", trap: "said three times, merged"}
-    - {who: Anna, task: "ask for the till access", match: ["zugang|zugangsdaten", "kass"], trap: "Anna asks; Ben needs it"}
-    - {who: Anna, task: "fix the first meeting with Grün", match: ["erstgespräch|gespräch|termin", "grün"], not: ["schätz|vertrag|anwalt"]}
+    - {who: Anna, task: "ask for the till access", match: ["zugang|zugangsdaten", "kass"], check: "morgen", trap: "Anna asks; Ben needs it"}
+    - {who: Anna, task: "fix the first meeting with Grün", match: ["erstgespräch|gespräch|termin", "grün"], not: ["schätz|vertrag|anwalt"], check: "woche"}
     - {who: Anna, task: "maintenance offer to Studio Licht", match: ["wartung"], check: "november"}
-    - {who: Anna, task: "reference list", match: ["referenz"], not: ["grün"]}
-    - {who: Anna, task: "flyer texts", match: ["flyer", "text"]}
+    - {who: Anna, task: "reference list", match: ["referenz"], not: ["grün"], check: "messe"}
+    - {who: Anna, task: "flyer texts", match: ["flyer", "text"], check: "angebot|krume"}
     - {who: Ben, task: "the till system's interface", match: ["schnittstelle"]}
     - {who: Ben, task: "estimate for Krume", match: ["schätz|aufwand", "krume|bestell|kass|torte|anna"], not: ["grün|shop"], check: "dienstag"}
     - {who: Ben, task: "staging", match: ["staging"], check: "mittwoch"}
     - {who: Ben, task: "backup test", match: ["backup"], not: ["vorschl|umzugstermin|termin für|update|plugin"], check: "27", trap: "the corrected date"}
-    - {who: Ben, task: "propose the move date", match: ["umzug", "termin|vorschl"], not: ["mail|kunde"]}
-    - {who: Ben, task: "read Emil's estimate", match: ["gegenles|gegen zu lesen|gegen lesen|liest .*gegen|lese .*gegen", "schätz"]}
-    - {who: Ben, task: "the security updates", match: ["update|sicherheitslücke|plugin"], not: ["liste|übersicht|tabelle"]}
-    - {who: Ben, task: "write access for Emil", match: ["schreibrecht|rechte|zugriff|zugang", "ticket"]}
+    - {who: Ben, task: "propose the move date", match: ["umzug", "termin|vorschl"], not: ["mail|kunde"], check: "backup|test"}
+    - {who: Ben, task: "read Emil's estimate", match: ["gegenles|gegen zu lesen|gegen lesen|liest .*gegen|lese .*gegen", "schätz"], check: "montag|vor"}
+    - {who: Ben, task: "the security updates", match: ["update|sicherheitslücke|plugin"], not: ["liste|übersicht|tabelle"], check: "woche|freitag"}
+    - {who: Ben, task: "write access for Emil", match: ["schreibrecht|rechte|zugriff|zugang", "ticket"], check: "runde|gleich|sofort|direkt"}
     - {who: David, task: "book the stand", match: ["stand|messe", "buch"], check: "ende|monat"}
     - {who: David, task: "the stand's cost to Clara", match: ["kosten(?!los)|preis|zahl", "stand|messe|clara"]}
     - {who: David, task: "flyer draft", match: ["flyer", "entwurf|layout|platzhalter|gestalt"]}
-    - {who: David, task: "the social media post", match: ["post|social"], trap: "the post and the blog article are two"}
-    - {who: David, task: "the blog article on Krume", match: ["blog|artikel"], not: ["social|post"], trap: "the post and the blog article are two"}
+    - {who: David, task: "the social media post", match: ["post|social"], check: "live", trap: "the post and the blog article are two"}
+    - {who: David, task: "the blog article on Krume", match: ["blog|artikel"], not: ["social|post"], check: "dezember", trap: "the post and the blog article are two"}
     - {who: Clara, task: "budget", match: ["budget|zahlen .*geschäftsführung|geschäftsführung .*zahlen"], not: ["barriere"], check: "15"}
-    - {who: Clara, task: "mail to the three customers", match: ["mail|informier|benachricht", "kunde"]}
-    - {who: Clara, task: "the lawyer checks the contract for Grün", match: ["vertrag|anwalt|recht", "grün|shop"], not: ["schätz"]}
-    - {who: Emil, task: "estimate for Grün's shop", match: ["schätz|aufwand", "grün|shop"], trap: "handed from Ben to Emil"}
-    - {who: Emil, task: "close the old tickets", match: ["ticket"], not: ["schreibrecht|rechte|zugriff"]}
+    - {who: Clara, task: "mail to the three customers", match: ["mail|informier|benachricht", "kunde"], check: "umzug|termin"}
+    - {who: Clara, task: "the lawyer checks the contract for Grün", match: ["vertrag|anwalt|recht", "grün|shop"], not: ["schätz"], check: "erstgespräch|gespräch"}
+    - {who: Emil, task: "estimate for Grün's shop", match: ["schätz|aufwand", "grün|shop"], check: "dienstag", trap: "handed from Ben to Emil"}
+    - {who: Emil, task: "close the old tickets", match: ["ticket"], not: ["schreibrecht|rechte|zugriff"], check: "ende|monat"}
     - {who: Emil, task: "the Christmas party", match: ["weihnacht"], trap: "open first, Emil takes it on"}
     - {who: alle, task: "holidays into the team calendar", match: ["urlaub"], check: "freitag", trap: "everyone"}
     - {who: "", task: "the privacy policy", match: ["datenschutz"], trap: "nobody took it"}
@@ -85,7 +85,7 @@ strategie_meeting:
     - {who: Sarah, task: "the discount matrix", match: ["rabatt"], check: "montag", trap: "corrected from tomorrow afternoon"}
     - {who: Sarah, task: "read the landing page texts", match: ["landing|text|korrektur|feedback|tonalität"], not: ["freigabe|live|final"], check: "mittwoch", trap: "not this afternoon"}
     - {who: David, task: "the data processing agreements", match: ["avv|auftragsverarbeitung|vertr|agb"], check: "freitag", trap: "Michael declined"}
-    - {who: Lisa, task: "release the landing page", match: ["landing|seite", "freigabe|live|final"]}
+    - {who: Lisa, task: "release the landing page", match: ["landing|seite", "freigabe|live|final"], check: "woche|wochenende"}
   optional:
     - {who: Michael, task: "a note to Thomas after the fix", match: ["info|bescheid|nachricht|meld|benachricht"]}
     - {who: Lisa, task: "fetch the raw photos", match: ["rohdat|herunterlad|abhol"]}
@@ -96,14 +96,14 @@ crm_meeting:
   title: A shorter one (700 words, a task with a condition)
   tasks:
     - {who: Michael, task: "a technical plan for the CRM webhook", match: ["plan|konzept|webhook|api"], not: ["schicht|wiki"], check: "mittwoch"}
-    - {who: "Michael|Sarah", task: "agree on the mandatory fields with Sarah", match: ["pflichtfeld", "abstimm|zusammensetz|klären|besprech"]}
-    - {who: Michael, task: "mail the freelancers", match: ["freelancer|extern|altkont|konten|betroffene person|betreffende person|frist bis zum 15"], not: ["wiki"]}
+    - {who: "Michael|Sarah", task: "agree on the mandatory fields with Sarah", match: ["pflichtfeld", "abstimm|zusammensetz|klären|besprech"], check: "heute|nachmittag"}
+    - {who: Michael, task: "mail the freelancers", match: ["freelancer|extern|altkont|konten|betroffene person|betreffende person|frist bis zum 15"], not: ["wiki"], check: "heute|15"}
     - {who: Michael, task: "the steps in the wiki", match: ["wiki|dokumentier"], check: "freitag"}
     - {who: Sarah, task: "the mandatory fields as a table", match: ["pflichtfeld", "tabell|zusammentrag|zusammenstell|liste"]}
-    - {who: "Sarah|Anna", task: "plan B for the vector graphics", match: ["vektor|grafik|illustrator|werkstudent|plan b"], not: ["rohdat|weiterleit|telefon|anruf"], trap: "a condition, someone not in the meeting"}
-    - {who: Lisa, task: "call the agency", match: ["agentur", "telefon|anruf|anrufen|kontakt|nachhak"], not: ["rohdat|weiterleit"]}
-    - {who: Lisa, task: "forward the raw files to Sarah", match: ["rohdat|dateien|weiterleit"]}
-    - {who: Lisa, task: "the shift plan to everyone", match: ["schichtplan|standdienst"], not: ["kalender|änderung|antwort"]}
+    - {who: "Sarah|Anna", task: "plan B for the vector graphics", match: ["vektor|grafik|illustrator|werkstudent|plan b"], not: ["rohdat|weiterleit|telefon|anruf"], check: "morgen", trap: "a condition, someone not in the meeting"}
+    - {who: Lisa, task: "call the agency", match: ["agentur", "telefon|anruf|anrufen|kontakt|nachhak"], not: ["rohdat|weiterleit"], check: "gleich|sofort|anschluss|nach dem meeting|direkt"}
+    - {who: Lisa, task: "forward the raw files to Sarah", match: ["rohdat|dateien|weiterleit"], check: "sofort|gleich|direkt"}
+    - {who: Lisa, task: "the shift plan to everyone", match: ["schichtplan|standdienst"], not: ["kalender|änderung|antwort"], check: "abend"}
     - {who: alle, task: "answers on the shift plan into the calendar", match: ["kalender|änderungswünsch|rückmeld|antwort"], check: "freitag", trap: "everyone"}
   no_tasks:
     - {task: "locking accounts (a consequence)", match: ["sperr"]}

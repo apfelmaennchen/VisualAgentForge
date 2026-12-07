@@ -143,15 +143,20 @@ def test_the_flow_runs_through_its_review_and_is_counted(tmp_path, no_ollama):
     assert (out / result.record_file).read_text().startswith("# Run record: Tasks from a meeting (bench)")
 
     report = flow_bench.markdown(bench)
-    assert "| m:1 | strategie_meeting | 1 | completed |" in report and "| 7 of 7 | 7 | 4 of 4 | 0 |" in report
+    assert "| m:1 | strategie_meeting | 1 | completed |" in report and "| 7 of 7 | 7 | 7 of 7 | 4 of 4 | 0 |" in report
     assert "3 of 4 in" in report and "options: think low" in report
+    # What the agents ran with; the mailer keeps think: false whatever is given
+    assert "meeting_extractor num_ctx 32768, think low" in report
+    assert "meeting_mailer num_ctx 8192, think False" in report
     assert flow_bench.save(bench, out).is_file() and (out / "report.json").is_file()
 
 
 def test_every_agent_of_the_flow_runs_on_the_model(tmp_path):
     project = model_bench.make_project(tmp_path)
     flow_bench.install_flow(project)
-    flow_bench.set_model(project, "qwen4", {"draft_num_predict": 2})
+    used = flow_bench.set_model(project, "qwen4", {"draft_num_predict": 2})
+    assert "think" not in used["meeting_extractor"] and used["meeting_mailer"]["think"] is False
+    assert "think: the model's default" in flow_bench._options_line(used["meeting_extractor"])
     for agent in flow_bench.AGENTS:
         text = (tmp_path / "bench" / "agents" / f"{agent}.md").read_text(encoding="utf-8")
         assert "model: qwen4" in text and "draft_num_predict: 2" in text and "num_ctx:" in text
@@ -239,3 +244,12 @@ def test_other_words_of_small_models_are_known():
     strategy = meeting_score.score(meeting_score.transcripts()["strategie_meeting"], [
         task("Michael", "Am Mittwoch in die Lagerhalle gehen und die neuen Geräte ablichten", "Mittwoch, 14 Uhr")])
     assert strategy.found == 1 and strategy.unmatched == []
+
+
+def test_a_deadline_said_in_the_meeting_is_checked():
+    """Every task whose deadline the meeting names has a check, not only
+    the traps: a vague line without its date is found, its date is not."""
+    result = meeting_score.score(meeting_score.transcripts()["crm_meeting"], [
+        task("Lisa", "Mit der Agentur telefonieren"), task("Lisa", "Rohdaten an Sarah weiterleiten", "sofort")])
+    assert result.found == 2 and (result.dated, result.dated_total) == (1, 2)
+    assert result.wrong_date == ["call the agency: '' (gleich|sofort|anschluss|nach dem meeting|direkt)"]
