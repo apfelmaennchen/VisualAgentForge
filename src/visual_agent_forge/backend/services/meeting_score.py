@@ -93,29 +93,46 @@ def names(value: str | None) -> list[str]:
     return wanted
 
 
+def _names(who: str) -> list[str]:
+    """'Michael und Sarah', 'Michael, Sarah', 'Sarah (über Anna)': the first
+    names a line gives (the model wrote two for a task agreed by two)."""
+    who = re.sub(r"\(.*?\)", " ", who.lower())
+    return [p.split()[0].strip(".,:;") for p in re.split(r",|/|&|\bund\b|\band\b", who) if p.split()]
+
+
 def same_person(who: str, key_who: str) -> bool:
     who = who.strip().lower()
     if key_who == "":
         return who in NOBODY
     if key_who == "alle":
         return who in EVERYONE
-    return who.split()[0].strip(".,:") == key_who.lower() if who else False
+    # "Michael|Sarah": a task two people agree on, either name is right
+    return any(name.lower() in _names(who) for name in key_who.split("|"))
 
 
 def _what(task: dict[str, Any]) -> str:
     return str(task.get("what") or "").lower()
 
 
+def _core(text: str) -> str:
+    """The task without what it says in brackets: there models put context
+    ("(a prerequisite for the estimate)", "(cancelling is free until …)")
+    that names other tasks."""
+    return re.sub(r"\([^)]*\)", " ", text)
+
+
 def _dated(task: dict[str, Any]) -> str:
     return f"{task.get('what') or ''} {task.get('until') or ''}".lower()
 
 
-def _best(keys: list[Key], who: str, text: str) -> Key | None:
-    """Of the keys that match, the one of the same person (a merged line
-    "Clara: mail to the customers once the move date is set" also matches
-    Ben's move date)."""
+def _matching(keys: list[Key], who: str, text: str) -> list[Key]:
+    """The keys a line stands for. A merged line ("check the till's
+    interface and give the estimate") stands for every key of its person
+    it matches; of others' keys only the first (a line naming Ben's move
+    date for Clara's mail is Clara's mail)."""
     matching = [k for k in keys if k.matches(text)]
-    return next((k for k in matching if same_person(who, k.who)), matching[0] if matching else None)
+    own = [k for k in matching if same_person(who, k.who)]
+    return own or matching[:1]
 
 
 def score(transcript: Transcript, tasks: list[dict[str, Any]]) -> Score:
@@ -130,33 +147,42 @@ def score(transcript: Transcript, tasks: list[dict[str, Any]]) -> Score:
         # ("Flyer texts | after the Krume offer"); the check reads both
         who, text = str(task.get("who") or ""), _what(task)
         line = f"{who or 'offen'} | {task.get('what') or ''}" + (f" | {task['until']}" if task.get("until") else "")
-        key = _best(transcript.tasks, who, text)
-        if key is None:
-            if _best(transcript.optional, who, text) is not None:
-                continue
-            nothing = _best(transcript.no_tasks, who, text)
-            (result.no_tasks if nothing else result.unmatched).append(line)
+        keys = _matching(transcript.tasks, who, _core(text)) or _matching(transcript.tasks, who, text)
+        optional = bool(_matching(transcript.optional, who, text))
+        if not keys:
+            if not optional:
+                nothing = _matching(transcript.no_tasks, who, text)
+                (result.no_tasks if nothing else result.unmatched).append(line)
             continue
-        right_person = same_person(who, key.who)
-        dated = key.check is None or bool(re.search(key.check, _dated(task)))
-        if key.task in seen:
+        new = [k for k in keys if k.task not in seen]
+        if not new:
+            # A follow-up a strict reading counts ("a note to Thomas after
+            # the SSL fix") is no duplicate of the task it names
+            if optional:
+                continue
             # Listed twice: counts as a mistake; the right person or date
             # in one of the two is still the task found right
             result.duplicates.append(line)
-            if right_person and not seen[key.task]:
-                seen[key.task] = True
-                result.right_person += 1
-            passed[key.task] = passed[key.task] or (right_person and dated)
+            for key in keys:
+                right_person = same_person(who, key.who)
+                dated = key.check is None or bool(re.search(key.check, _dated(task)))
+                if right_person and not seen[key.task]:
+                    seen[key.task] = True
+                    result.right_person += 1
+                passed[key.task] = passed[key.task] or (right_person and dated)
             continue
-        seen[key.task] = right_person
-        result.found += 1
-        if right_person:
-            result.right_person += 1
-        else:
-            result.wrong_person.append(f"{key.task}: {who or 'offen'} (should be {key.who or 'nobody'})")
-        if not dated:
-            result.wrong_date.append(f"{key.task}: '{task.get('until') or ''}' ({key.check})")
-        passed[key.task] = right_person and dated
+        for key in new:
+            right_person = same_person(who, key.who)
+            dated = key.check is None or bool(re.search(key.check, _dated(task)))
+            seen[key.task] = right_person
+            result.found += 1
+            if right_person:
+                result.right_person += 1
+            else:
+                result.wrong_person.append(f"{key.task}: {who or 'offen'} (should be {key.who or 'nobody'})")
+            if not dated:
+                result.wrong_date.append(f"{key.task}: '{task.get('until') or ''}' ({key.check})")
+            passed[key.task] = right_person and dated
     for key in transcript.tasks:
         if key.task not in seen:
             result.missed.append(key.task)

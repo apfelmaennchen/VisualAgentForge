@@ -205,3 +205,26 @@ def test_every_key_takes_a_right_list(name, tasks):
     assert result.found == result.right_person == result.total == len(tasks)
     assert result.unmatched == result.wrong_date == result.duplicates == []
     assert all(ok for _, ok in result.traps)
+
+
+def test_what_models_really_wrote_is_counted_right():
+    """Lines of the first real runs (2026-12-07) the count got wrong."""
+    long_key = meeting_score.transcripts()["besprechung_lang"]
+    # A merged line stands for both of its person's tasks
+    merged = meeting_score.score(long_key, [task("Ben", "Schnittstelle der Kasse prüfen und Schätzung für Krume abgeben",
+                                                 "Dienstag")])
+    assert merged.found == 2 and merged.duplicates == []
+    # What a model puts in brackets names other tasks: not counted
+    booked = meeting_score.score(long_key, [task("David", "Messestand buchen (vorläufig, Storno bis Mitte Dezember "
+                                                          "kostenlos)", "Ende des Monats")])
+    assert booked.found == 1 and "the stand's cost to Clara" in booked.missed
+    # Two names for a task two people agree on; the agency called, not plan B
+    crm = meeting_score.score(meeting_score.transcripts()["crm_meeting"], [
+        task("Michael und Sarah", "Pflichtfelder im CRM abstimmen; Sarah trägt sie tabellarisch zusammen"),
+        task("Lisa", "Mit der Agentur telefonieren, damit die Vektorgrafiken geliefert werden")])
+    assert crm.found == 3 and crm.wrong_person == []
+    # A follow-up a strict reading counts is no duplicate; the migration is not the SSL fix
+    strategy = meeting_score.score(meeting_score.transcripts()["strategie_meeting"], [
+        *STRATEGY[:1], task("Michael", "Info schicken, sobald der SSL-Fix durch ist", "heute"),
+        task("Michael", "Produktiv-Migration direkt nach dem SSL-Fix durchführen", "kommenden Dienstag")])
+    assert strategy.duplicates == [] and strategy.found == 2

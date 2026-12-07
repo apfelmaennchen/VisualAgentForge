@@ -74,6 +74,13 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   says about its own work is no proof. A recipe for checkable sources
   (search as tool steps, a script checks every URL against the hits) is in
   `concepts/flows.md`, *A big job in small steps*.
+- `vaf bench-flow`, first real runs (four per model and transcript): qwen4
+  found 226 of 244 meeting tasks, gemma4:26b 212 (it leaves out the tasks
+  nobody took on), in a quarter less time.
+  The count got sharper on these runs: a merged line stands for each of
+  its person's tasks, two names ("Michael und Sarah") count for either,
+  text in brackets does not decide which task a line is, a follow-up a
+  strict reading counts is no duplicate.
 - Model benchmarks: with `gemma4:12b` everywhere the planner flow beats
   the chat, also a chat told the method (plan, parts one by one, research
   first, a check): that chat called no tool, said it had searched, and

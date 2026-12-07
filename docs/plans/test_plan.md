@@ -3204,18 +3204,20 @@ challenge was missing.
 
 ## 147. vaf bench-flow (2026-12-06)
 
-- [ ] `vaf bench-flow gemma4:26b --transcript strategie_meeting` with a
+- [x] `vaf bench-flow gemma4:26b --transcript strategie_meeting` with a
       real Ollama: the run completes, the report has its row (times,
       extraction tokens and pace, mails drafted of people, found, person,
       traps, wrong) and the per-run lines; the run record lies next to
       `report.md` in `~/VisualAgentForge/bench/<time>_flow/`.
-- [ ] `vaf bench-flow gemma4:26b qwen4 --runs 2 --option draft_num_predict=2`
+- [x] `vaf bench-flow gemma4:26b qwen4 --runs 2 --option draft_num_predict=2`
       (all four transcripts): the runs alternate between the models, each
       cold (`ollama ps` between two runs shows one model); compare the
       counts with the ones by hand on the model benchmarks page.
-- [ ] Read the lines no key matched of a few runs: a real mistake, or a
+- [x] Read the lines no key matched of a few runs: a real mistake, or a
       wording the patterns of `bench_data/meeting_keys.yaml` should take
       (then widen the pattern, with a test).
+      (2026-12-07: two nights, four runs per model; the count sharpened on
+      them: merged lines, two names, text in brackets, follow-ups.)
 
 ## 148. Waves and the writer's reading (2026-12-06)
 
