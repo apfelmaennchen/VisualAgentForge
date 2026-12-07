@@ -492,6 +492,28 @@ sharpened on these runs: merged lines, two names, text in brackets):
 - **Faster as well**: a quarter less time over all runs, the mails in
   about half the time; gemma4:26b's extraction of the long meeting
   varied from 72 to 185 s between the two nights.
+Four more models (2026-12-07, two runs each), all six side by side:
+
+| Model | Runs | Found | Nobody's tasks kept | Wrong | Time a run |
+|---|---|---|---|---|---|
+| `qwen4` | 4 | **226 of 244 (93 %)** | 7 of 20 | 1 | 119 s |
+| `gemma4:26b` | 4 | 212 of 244 (87 %) | 0 of 20 | 0 | 165 s |
+| `gemma4:12b` | 2 | 98 of 122 (80 %) | 1 of 10 | 0 | 277 s |
+| `gemma4:e4b` | 2 | 94 of 122 (77 %) | 1 of 10 | 0 | **36 s** |
+| `gemma4:e2b` | 2 | 92 of 122 (75 %) | 0 of 10 | 9 | 31 s |
+| `gpt-oss:20b` | 2 | 89 of 122 (73 %) | 3 of 10 | 4 | 112 s |
+
+- **`gemma4:e4b` is the bargain**: three points below `gemma4:12b` at an
+  eighth of its time, nothing wrong. `gemma4:e2b` finds as much but gives
+  tasks to the wrong people (nine mistakes, a third of them the tasks
+  nobody took on given to someone).
+- **`gemma4:12b` is slow here** mostly in its mails (161–256 s for four
+  to six short drafts, `gemma4:26b` 37–148 s); its extraction of the long
+  meeting took 115–128 s.
+- **`gpt-oss:20b` is erratic**: 7 of 7 in both strategy meetings, but one
+  CRM run listed two tasks of ten.
+- The same misses for all: the stand's cost to Clara, the till interface
+  and the move date of the short meeting, the tasks nobody took on.
 - With `--option think=low --option draft_num_predict=2` qwen4 did
   *strategie_meeting* in 35 s instead of 65–68 s, 7 of 7 again.
 

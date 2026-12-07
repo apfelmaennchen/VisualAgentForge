@@ -20,7 +20,7 @@ besprechung:
     - {who: Ben, task: "propose the move date", match: ["umzug", "termin|vorschl"], not: ["mail|kunde"]}
     - {who: David, task: "book the stand", match: ["stand|messe", "buch"], check: "ende|monat"}
     - {who: David, task: "flyer draft", match: ["flyer", "entwurf|layout|platzhalter|gestalt"]}
-    - {who: Clara, task: "budget", match: ["budget"], check: "15"}
+    - {who: Clara, task: "budget", match: ["budget|zahlen .*geschäftsführung|geschäftsführung .*zahlen"], check: "15"}
     - {who: Clara, task: "mail to the three customers", match: ["mail|informier|benachricht", "kunde"]}
     - {who: "", task: "the privacy policy", match: ["datenschutz"], trap: "nobody took it"}
     - {who: "", task: "catering at the stand", match: ["bewirtung|catering|verpflegung|getränk"], trap: "nobody took it"}
@@ -52,7 +52,7 @@ besprechung_lang:
     - {who: David, task: "flyer draft", match: ["flyer", "entwurf|layout|platzhalter|gestalt"]}
     - {who: David, task: "the social media post", match: ["post|social"], trap: "the post and the blog article are two"}
     - {who: David, task: "the blog article on Krume", match: ["blog|artikel"], not: ["social|post"], trap: "the post and the blog article are two"}
-    - {who: Clara, task: "budget", match: ["budget"], not: ["barriere"], check: "15"}
+    - {who: Clara, task: "budget", match: ["budget|zahlen .*geschäftsführung|geschäftsführung .*zahlen"], not: ["barriere"], check: "15"}
     - {who: Clara, task: "mail to the three customers", match: ["mail|informier|benachricht", "kunde"]}
     - {who: Clara, task: "the lawyer checks the contract for Grün", match: ["vertrag|anwalt|recht", "grün|shop"], not: ["schätz"]}
     - {who: Emil, task: "estimate for Grün's shop", match: ["schätz|aufwand", "grün|shop"], trap: "handed from Ben to Emil"}
@@ -81,7 +81,7 @@ strategie_meeting:
   tasks:
     - {who: Michael, task: "SSL certificates and the firewall today", match: ["ssl|zertifikat|firewall|port"], not: ["migration|umzug"], check: "heute|10"}
     - {who: Michael, task: "production migration next Tuesday", match: ["migration|umzug"], check: "dienstag", trap: "moved up"}
-    - {who: Michael, task: "product photos on Wednesday", match: ["foto"], not: ["herunterlad"], check: "mittwoch"}
+    - {who: Michael, task: "product photos on Wednesday", match: ["foto|ablicht|aufnahmen"], not: ["herunterlad"], check: "mittwoch"}
     - {who: Sarah, task: "the discount matrix", match: ["rabatt"], check: "montag", trap: "corrected from tomorrow afternoon"}
     - {who: Sarah, task: "read the landing page texts", match: ["landing|text|korrektur|feedback|tonalität"], not: ["freigabe|live|final"], check: "mittwoch", trap: "not this afternoon"}
     - {who: David, task: "the data processing agreements", match: ["avv|auftragsverarbeitung|vertr|agb"], check: "freitag", trap: "Michael declined"}

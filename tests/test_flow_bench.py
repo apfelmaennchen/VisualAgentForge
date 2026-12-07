@@ -228,3 +228,14 @@ def test_what_models_really_wrote_is_counted_right():
         *STRATEGY[:1], task("Michael", "Info schicken, sobald der SSL-Fix durch ist", "heute"),
         task("Michael", "Produktiv-Migration direkt nach dem SSL-Fix durchführen", "kommenden Dienstag")])
     assert strategy.duplicates == [] and strategy.found == 2
+
+
+def test_other_words_of_small_models_are_known():
+    """gemma4:e4b's wordings (2026-12-07): the budget as the figures from
+    the management, the photos as taking pictures of the devices."""
+    short = meeting_score.score(meeting_score.transcripts()["besprechung"], [
+        task("Clara", "Zahlen von der Geschäftsführung für das nächste Quartal klären", "15. November")])
+    assert short.found == 1 and short.unmatched == []
+    strategy = meeting_score.score(meeting_score.transcripts()["strategie_meeting"], [
+        task("Michael", "Am Mittwoch in die Lagerhalle gehen und die neuen Geräte ablichten", "Mittwoch, 14 Uhr")])
+    assert strategy.found == 1 and strategy.unmatched == []
