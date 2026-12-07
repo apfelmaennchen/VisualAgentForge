@@ -83,6 +83,12 @@ Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
    do, check) as an example pack first, then a board of card files with a
    folder trigger as an experiment, a board in the core only if that holds
    ([flows roadmap](flows_roadmap.md#several-agents-on-a-plan-what-vaf-can-already-do-idea-2026-12-05-after-the-release)).
+6. **A library of sub-flows** (plan 2026-12-07, after the release):
+   small, tested sub-flows (research with checked sources, figures by
+   script, a text draft, a check against the goal, task extraction) in an
+   example pack, and the planner flow built on them; each measured, the
+   planner against the chat with a small and a strong model
+   ([flows roadmap](flows_roadmap.md#a-library-of-sub-flows-plan-2026-12-07-after-the-release)).
 
 ### B. Tool review and hardening — done
 

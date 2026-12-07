@@ -74,6 +74,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   says about its own work is no proof. A recipe for checkable sources
   (search as tool steps, a script checks every URL against the hits) is in
   `concepts/flows.md`, *A big job in small steps*.
+- Roadmap: a plan for a library of sub-flows (research with checked
+  sources, figures by script, a text draft, a check against the goal,
+  task extraction) in an example pack, and the Hermes planner flow built
+  on them.
 - `vaf bench-flow`, first real runs (four per model and transcript): qwen4
   found 226 of 244 meeting tasks, gemma4:26b 212 (it leaves out the tasks
   nobody took on), in a quarter less time.
