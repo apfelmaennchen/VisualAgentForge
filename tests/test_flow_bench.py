@@ -267,3 +267,14 @@ def test_wordings_of_the_think_low_runs():
     crm = meeting_score.score(meeting_score.transcripts()["crm_meeting"], [
         task("Sarah", "Flyer-Druck im Notfall übernehmen (via Anna)", "falls die Agentur bis morgen früh nicht liefert")])
     assert crm.found == 1 and crm.unmatched == []
+
+
+def test_wordings_of_the_runs_without_thinking():
+    """Lines of the think=false runs (2026-12-08): time tracking listed as
+    open is no task, a meeting with Sarah this afternoon is the agreement."""
+    long_result = meeting_score.score(meeting_score.transcripts()["besprechung_lang"], [
+        task("", "Einheitliches Vorgehen beim Erfassen/Beobachten von Stunden festlegen", "Nächste Runde")])
+    assert long_result.no_tasks and long_result.unmatched == []
+    crm = meeting_score.score(meeting_score.transcripts()["crm_meeting"], [
+        task("Michael", "heute Nachmittag noch kurz mit Sarah zusammensetzen", "heute Nachmittag")])
+    assert crm.found == 1 and crm.unmatched == []

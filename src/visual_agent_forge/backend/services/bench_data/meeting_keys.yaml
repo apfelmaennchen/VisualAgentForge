@@ -72,7 +72,7 @@ besprechung_lang:
     - {task: "the photos (settled)", match: ["foto"]}
     - {task: "the coffee machine (ordered)", match: ["kaffeemaschine"]}
     - {task: "a new post (undecided)", match: ["neue[nr]? stelle|stellenausschreibung"]}
-    - {task: "time tracking (next meeting)", match: ["zeiterfass|stundenerfass|zeitwerkzeug|stunden (einheitlich|erfassen|aufschreiben)"]}
+    - {task: "time tracking (next meeting)", match: ["zeiterfass|stundenerfass|zeitwerkzeug|stunden (einheitlich|erfassen|aufschreiben)|erfass.*stunden|stunden.*erfass"]}
     - {task: "a plugin list (next meeting)", match: ["plugin", "liste|übersicht|tabelle"]}
     - {task: "a chatbot (an idea)", match: ["chatbot"]}
     - {task: "a customer survey (not now)", match: ["umfrage|befragung"]}
@@ -97,7 +97,7 @@ crm_meeting:
   title: A shorter one (700 words, a task with a condition)
   tasks:
     - {who: Michael, task: "a technical plan for the CRM webhook", match: ["plan|konzept|webhook|api"], not: ["schicht|wiki"], check: "mittwoch"}
-    - {who: "Michael|Sarah", task: "agree on the mandatory fields with Sarah", match: ["pflichtfeld", "abstimm|zusammensetz|klären|besprech"], check: "heute|nachmittag"}
+    - {who: "Michael|Sarah", task: "agree on the mandatory fields with Sarah", match: ["pflichtfeld|mit sarah zusammen", "abstimm|zusammen ?setz|klären|besprech"], check: "heute|nachmittag"}
     - {who: Michael, task: "mail the freelancers", match: ["freelancer|extern|altkont|konten|betroffene person|betreffende person|frist bis zum 15"], not: ["wiki"], check: "heute|15"}
     - {who: Michael, task: "the steps in the wiki", match: ["wiki|dokumentier"], check: "freitag"}
     - {who: Sarah, task: "the mandatory fields as a table", match: ["pflichtfeld", "tabell|zusammentrag|zusammenstell|liste"]}

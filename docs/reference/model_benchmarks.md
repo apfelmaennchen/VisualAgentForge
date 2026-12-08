@@ -550,9 +550,35 @@ with `low`; the mails without thinking since the day before):
 - **The small ones write deadlines less exactly**: `gemma4:12b` and
   `gemma4:e4b` wrote "no date" or a vaguer one for 6 and 8 tasks that
   have one; the large two had every deadline right.
-- So for the step that extracts: `gemma4:26b` or `qwen4`, equal in a
-  flow; `gemma4:12b` a step behind at a quarter more time; `gemma4:e4b`
-  for a small computer, at 30 s a run, with deadlines to check.
+
+**And without thinking** (the same day, `--option think=false --option
+draft_num_predict=2`, two runs), beside the two settings before:
+
+| Model | `think=false` | `think=low` | own default | Nobody's tasks kept, `false` |
+|---|---|---|---|---|
+| `qwen4` | **88 %, 37 s** | 88 %, 78 s | 93 %, 119 s (`high`) | **10 of 10** |
+| `gemma4:26b` | 83 %, 30 s | 88 %, 78 s | 87 %, 165 s | 0 of 10 |
+| `gemma4:12b` | 77 %, 31 s | 82 %, 98 s | 80 %, 277 s | 0 of 10 |
+| `gemma4:e4b` | 72 %, 17 s | 72 %, 30 s | 77 %, 36 s | 0 of 10 |
+
+(found of the meeting tasks, time a run; the defaults with the mails
+still thinking.)
+
+- **Thinking costs time and brings little here**: without it every run
+  took a third to a half of the time; gemma4:26b and 12b lost five
+  points, qwen4 and e4b none. The deadlines stayed right (96–99 %).
+- **qwen4 without thinking found the long meeting's tasks best of all
+  runs** (29 and 27 of 29) and every task nobody took on, but once broke
+  off: its answer for the strategy meeting ended after three tasks in
+  tags of its own (`Produ>Foto</what>`), 3 of 7. Its model file brings
+  the sampling for thinking (`temperature 1`, `top_p 0.95`); without
+  thinking Qwen recommends 0.7 and 0.8 with `presence_penalty 1.5`, which
+  an agent sets itself (not tried in this run).
+- `gemma4:26b` never lists the tasks nobody took on, at any setting.
+- **So for the step that extracts**: `qwen4` without thinking (with
+  Qwen's non-thinking sampling) or `gemma4:26b` with thinking, both near
+  88 %; `gemma4:e4b` without thinking for a small computer, at 17 s a run
+  and 72 %, deadlines as right as the large ones'.
 
 The minutes flow and a chat message on longer transcripts
 (`besprechung_lang.txt`: 3,900 words, 29 tasks; two transcripts in

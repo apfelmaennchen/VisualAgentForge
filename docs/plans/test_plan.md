@@ -3278,8 +3278,11 @@ challenge was missing.
       (gemma4 takes `low`? if not, `think=true`): the report's agent lines
       show `think low` for the extractor and `think False` for the mailer;
       tokens a mail stay a few hundred for every model.
-- [ ] The same with `--option think=false`: how far each model falls
+- [x] The same with `--option think=false`: how far each model falls
       without thinking; the column *Dates*.
+- [ ] qwen4 with `think=false` and Qwen's non-thinking sampling
+      (`--option temperature=0.7 --option top_p=0.8 --option
+      presence_penalty=1.5`): no answer that breaks off mid-list.
 
 ## Worth writing down while testing
 
