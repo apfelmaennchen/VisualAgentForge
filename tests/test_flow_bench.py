@@ -253,3 +253,17 @@ def test_a_deadline_said_in_the_meeting_is_checked():
         task("Lisa", "Mit der Agentur telefonieren"), task("Lisa", "Rohdaten an Sarah weiterleiten", "sofort")])
     assert result.found == 2 and (result.dated, result.dated_total) == (1, 2)
     assert result.wrong_date == ["call the agency: '' (gleich|sofort|anschluss|nach dem meeting|direkt)"]
+
+
+def test_wordings_of_the_think_low_runs():
+    """Lines of the runs with one thinking level (2026-12-08)."""
+    long_key = meeting_score.transcripts()["besprechung_lang"]
+    result = meeting_score.score(long_key, [
+        task("Anna", "Angebot für Studio Licht machen", "bis Ende November"),
+        task("Ben", "Emil Schreibrechte geben", "sofort"),
+        task("Ben", "Sicherheitsupdates durchführen", "diese Woche"),
+        task("Emil", "Bei Sicherheitsupdates zuschauen (Einarbeitung)", "nächstes Mal")])
+    assert result.found == 3 and result.unmatched == result.duplicates == []
+    crm = meeting_score.score(meeting_score.transcripts()["crm_meeting"], [
+        task("Sarah", "Flyer-Druck im Notfall übernehmen (via Anna)", "falls die Agentur bis morgen früh nicht liefert")])
+    assert crm.found == 1 and crm.unmatched == []

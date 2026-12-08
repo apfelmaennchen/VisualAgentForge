@@ -74,6 +74,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   says about its own work is no proof. A recipe for checkable sources
   (search as tool steps, a script checks every URL against the hits) is in
   `concepts/flows.md`, *A big job in small steps*.
+- `vaf bench-flow` with one thinking level for all (`think=low`, draft 2):
+  qwen4 and gemma4:26b equal at 88 % (qwen4's lead of the day before was
+  its default `high`), gemma4:12b 82 %, gemma4:e4b 72 % in 30 s a run; the
+  times halved with the mails no longer thinking. Two more wordings and an
+  optional task in the keys.
 - `vaf bench-flow` fairer: the mail agent runs without thinking (with
   their defaults gemma4:12b and 26b thought 2,000 tokens a mail), the
   report names each agent's options ("think: the model's default" where

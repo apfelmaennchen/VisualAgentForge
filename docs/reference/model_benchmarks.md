@@ -24,7 +24,7 @@ What the runs below measured, as a choice (December 2026):
 | Building flows, faster | `inkling-2-mini` with `think: medium`; about 21.5 GB | five of six right in the same comparisons, in about 30 minutes; writes doubled backslashes now and then, which the check catches: [inkling-2-mini](#inkling-2-mini) |
 | Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer`, `ALLOW_CLOUD_MODELS=true`) | all three requests right in 3 to 7 minutes for a few cents; the request, the project's names and descriptions and the trial's messages go to the cloud, the flow then runs locally: [cloud models](#cloud-models) |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents*, the best one-message minutes: [gemma4](#gemma4) |
-| Agents and chat, the candidate | `qwen4` with `think: low` and `draft_num_predict: 2`; about 25.5 GB, its n-gram table in RAM on top | as fast as `gemma4:26b` in the bench (27.8 / 16.2 s against 24 / 23 s) with a model twice its size; in the meeting flow it found more (226 of 244 tasks against 212) in less time; but its German is sloppy, so texts and Trico stay with `gemma4:26b`. As a builder fast (about 20 minutes for three) but three of six right: [qwen4](#qwen4) |
+| Agents and chat, the candidate | `qwen4` with `think: low` and `draft_num_predict: 2`; about 25.5 GB, its n-gram table in RAM on top | as fast as `gemma4:26b` in the bench (27.8 / 16.2 s against 24 / 23 s) with a model twice its size; in the meeting flow as good as `gemma4:26b` at the same thinking level (88 % both), better only with its default `high` (93 %); but its German is sloppy, so texts and Trico stay with `gemma4:26b`. As a builder fast (about 20 minutes for three) but three of six right: [qwen4](#qwen4) |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; extracting yes, merging across a long text no |
 | Reranking the knowledge search | with a System One model pulled anyway: `VAF_KNOWLEDGE_RERANK=decision` with `d3:2b` (0.9 s) or `d3:4b` (2.2 s); else `VAF_RERANKER_MODEL=gemma4:e2b` | a decision model put more on place 1 than any dedicated reranker; e2b is as good as Qwen3-Reranker 0.6B: [Reranking](#reranking-the-knowledge-search-2026-11-16) |
 | Decision steps (`VAF_DECISION_MODEL`) | `nimble` (the default) | a confidence that makes a threshold work; `nimble-v3:9b` sharper, but non-commercial only (CC BY-NC 4.0) |
@@ -246,9 +246,10 @@ thinking, as Qwen's "preserve thinking" wants.
   in the computer's RAM, not in graphics memory, so 32 GB of graphics
   memory (or 64 GB shared) suit it.
 - **In a flow** (`vaf bench-flow`, 2026-12-07, [below](#measured-with-vaf-bench-flow-2026-12-07))
-  it extracts meeting tasks better and faster than `gemma4:26b`: 226 of
-  244 against 212 in four runs, and it lists some of the tasks nobody
-  took on (gemma4:26b left them out every time). In a planner flow and a chat it wrote
+  it extracts meeting tasks as well as `gemma4:26b` when both think
+  (`think=low`: 107 and 107 of 122, in the same time); with its default
+  `high` it found more (226 of 244 against 212) and lists some of the
+  tasks nobody took on (gemma4:26b left them out every time). In a planner flow and a chat it wrote
   sloppy German and once an empty JSON answer, so it suits the steps that
   judge or extract, not the ones that write for people.
 
@@ -474,8 +475,8 @@ times and part of the differences measure the defaults; and the count
 rewards finding a task more than its details. Since then the mail agent
 runs without thinking, the report names each agent's options, and every
 deadline the meetings name is checked (re-counted: 99 % right for qwen4,
-gemma4:26b, 12b and e4b, 95 % gpt-oss:20b, 86 % gemma4:e2b). Runs with
-one thinking level for all are still to come.
+gemma4:26b, 12b and e4b, 95 % gpt-oss:20b, 86 % gemma4:e2b). The runs
+with one thinking level for all follow the next table.
 
 `vaf bench-flow gemma4:26b qwen4 --runs 2`, run twice (2026-12-06 21:24
 and 2026-12-07 00:39), so four runs per model and transcript; both with
@@ -526,6 +527,32 @@ Four more models (2026-12-07, two runs each), all six side by side:
   and the move date of the short meeting, the tasks nobody took on.
 - With `--option think=low --option draft_num_predict=2` qwen4 did
   *strategie_meeting* in 35 s instead of 65–68 s, 7 of 7 again.
+
+**One thinking level for all** (2026-12-08, `--option think=low --option
+draft_num_predict=2`, two runs; gemma4 knows only on and off and thought
+with `low`; the mails without thinking since the day before):
+
+| Model | Found | Dates right | Nobody's tasks kept | Wrong | Time a run | Day before (own defaults) |
+|---|---|---|---|---|---|---|
+| `qwen4` | **107 of 122 (88 %)** | 94 of 94 | 2 of 10 | 1 | 78 s | 93 %, 119 s |
+| `gemma4:26b` | **107 of 122 (88 %)** | 95 of 95 | 0 of 10 | 0 | 78 s | 87 %, 165 s |
+| `gemma4:12b` | 100 of 122 (82 %) | 84 of 90 | 1 of 10 | 6 | 98 s | 80 %, 277 s |
+| `gemma4:e4b` | 88 of 122 (72 %) | 71 of 79 | 1 of 10 | 8 | 30 s | 77 %, 36 s |
+
+- **qwen4's lead was its thinking level**: with `low` like the others it
+  finds as much as `gemma4:26b`, no more, and keeps fewer of the tasks
+  nobody took on (2 of 10 against 7 of 20 with `high`). gemma4:26b still
+  leaves those out every time: a trait of the model, not of its setting.
+- **The times halved**: the mails took 100–180 tokens instead of up to
+  2,200 and 5–23 s instead of up to 256 s; `gemma4:12b` went from 277 to
+  98 s a run. Single runs vary: qwen4 extracted the long meeting once in
+  229 s at 20 tokens a second, once in 78 s.
+- **The small ones write deadlines less exactly**: `gemma4:12b` and
+  `gemma4:e4b` wrote "no date" or a vaguer one for 6 and 8 tasks that
+  have one; the large two had every deadline right.
+- So for the step that extracts: `gemma4:26b` or `qwen4`, equal in a
+  flow; `gemma4:12b` a step behind at a quarter more time; `gemma4:e4b`
+  for a small computer, at 30 s a run, with deadlines to check.
 
 The minutes flow and a chat message on longer transcripts
 (`besprechung_lang.txt`: 3,900 words, 29 tasks; two transcripts in
