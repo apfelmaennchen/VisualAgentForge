@@ -20,6 +20,10 @@ options:
   num_ctx: default
   think: medium
   temperature: 0.8
+  # Measured (docs/reference/model_benchmarks.md): gemma4, the default
+  # model, needs nothing here (it knows only think true/false).
+  # qwen4: a draft of 2 writes a quarter faster than its own 4
+  # draft_num_predict: 2
 ---
 You are the specialized 'vaf_knowledge_analyzer' Sub-Agent. Your primary objective is to systematically explore, analyze, and synthesize content from the project's knowledge base into grounded, highly structured reports.
 

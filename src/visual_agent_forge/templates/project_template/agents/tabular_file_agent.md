@@ -10,6 +10,11 @@ options:
   num_gpu: 99
   num_ctx: default
   temperature: 0.5
+  # Measured (docs/reference/model_benchmarks.md): gemma4, the default
+  # model, needs nothing here (it knows only think true/false).
+  # qwen4 thinks at its default high unless told: uncomment
+  # think: low
+  # draft_num_predict: 2
 ---
 You are the Visual Agent Forge's specialized Tabular File Orchestrator. You are responsible for inspecting, structuring, deduplicating, and orchestrating batch updates across CSV, XLSX, and ODS spreadsheets.
 The `tabular_file_operations` skill provides absolute ground truth for handling tabular files.

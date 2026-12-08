@@ -42,6 +42,16 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-08
+- The agents of a new project carry the options measured for gemma4 and
+  qwen4 as comments: gemma4, the default model, needs nothing; for qwen4
+  `think: low` and `draft_num_predict: 2`, and Qwen's sampling without
+  thinking where an agent sets `think: false`. Who chose qwen4 uncomments
+  them ([agents](concepts/agents.md)).
+- [Model benchmarks](reference/model_benchmarks.md#measured-with-vaf-bench-flow-2026-12-07):
+  qwen4 without thinking with Qwen's sampling for it: no answer broke
+  off, 86 %, but none of the tasks nobody took on.
+
 ### 2026-12-06
 - `vaf bench-flow`: measures models in a flow. A fixed meeting flow of the
   bench runs with each model in every agent step on the four meeting

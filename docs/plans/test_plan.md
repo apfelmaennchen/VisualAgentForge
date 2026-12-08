@@ -3285,6 +3285,16 @@ challenge was missing.
       presence_penalty=1.5`): no answer that breaks off mid-list.
       (2026-12-08: none broke off, 86 %, but none of the tasks nobody took on.)
 
+## 155. Measured options as comments in the project agents (2026-12-08)
+
+- [ ] Create a new project (UI): every agent under `options` has the
+      comment block (gemma4 needs nothing, qwen4's lines); the agents
+      load and run unchanged with gemma4:12b.
+- [ ] Set `VAF_DEFAULT_MODEL=qwen4`, uncomment the qwen4 lines in
+      `proofreader` and `trip_planner` (there `think: true` replaced):
+      the telemetry lists `think low`/`false`, `top_p 0.8`,
+      `presence_penalty 1.5`, `draft_num_predict 2`.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
