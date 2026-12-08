@@ -60,7 +60,11 @@ project's `.env` as `OPENALEX_API_KEY` and is sent to api.openalex.org
 only. OpenAlex's notes to AI agents in its answers are not passed on.
 
 **Drafts as files:** `write_text_file` saves a text file (Markdown, text,
-JSON, YAML) in the session's work folder, a draft to work on over time;
+JSON, YAML) in the session's work folder (a chat's or a flow run's folder
+in the workbench, in a loop the pass's folder in it; the answer names the
+path, `move_file` files it into a project folder), a draft to work on over
+time; a name with a folder in it is an error rather than cut to the file
+name, which put the file elsewhere than the path said;
 it replaces a file of the same name only with `replace: true`, and then
 keeps the old version beside it as a dated copy (`blueprint.2026-11-19_001005.md`,
 the newest five); a new text much shorter than the old gets a word in the

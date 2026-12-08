@@ -908,7 +908,15 @@ fails with the line it cannot read, rather than skipping it or filling in
 a default, and every step after the review reads the edited field, not
 what the review showed. The builder's skill has the rule (since
 2026-12-06, after a planner flow dropped free-text lines and unknown
-dependencies without a word).
+dependencies without a word). Since 2026-12-08 the check warns too: a
+step after the review that reads what a form field showed
+(`steps.listing.text`), or what a script step made it from
+(`steps.plan.tasks` for a listing made from it), and not the review,
+gets "comes after review 'review' but reads steps.plan.tasks, the version
+before the review". Another field of the step (`steps.draft.email_id`)
+and the whole step around a shown field (`steps.plan`, which part is used
+the check cannot tell) are not reported, nor a step that reads the review
+as well (a comparison of before and after).
 
 An agent step whose task has an `output_schema` answers with valid JSON,
 and an empty text is valid: in a planner flow (2026-12-06) qwen4 answered

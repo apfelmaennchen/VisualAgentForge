@@ -43,6 +43,13 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-08
+- The flow check warns when a step after a review reads the version from
+  before it (what a form field showed, or what a script made it from)
+  instead of the field the person edited ([flows](concepts/flows.md)).
+- `write_text_file` says where it writes (the chat's or flow run's work
+  folder in the workbench, in a loop the pass's folder) and refuses a
+  name with a folder, which it used to cut to the file name
+  ([tools](concepts/tools.md)).
 - The agents of a new project carry the options measured for gemma4 and
   qwen4 as comments: gemma4, the default model, needs nothing; for qwen4
   `think: low` and `draft_num_predict: 2`, and Qwen's sampling without

@@ -61,22 +61,31 @@ def check_text_file(name: str, text: str) -> None:
     name="write_text_file",
     description=(
         "Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan "
-        "to work on over time. An existing file of that name is only replaced with replace=true (its old "
-        "version is kept as a dated copy); to change parts of it, use edit_text_file."
+        "to work on over time. The work folder is the chat's or the flow run's own folder in the "
+        "project's workbench (in a loop of a flow, the pass's folder in it); give a file name only, "
+        "no folder. The answer names the path; move_file files it into a project folder afterwards. "
+        "An existing file of that name is only replaced with replace=true (its old version is kept as "
+        "a dated copy); to change parts of it, use edit_text_file."
     ),
-    data_note="{path, characters, replaced, backup}: backup the old version's dated copy when one was "
+    data_note="{path, characters, replaced, backup}: path relative to the project "
+              "(workbench/<work folder>/<name>); backup the old version's dated copy when one was "
               "replaced, else null",
 )
 def write_text_file(
     _project: ProjectContext,
     _session_id: str,
-    name: Annotated[str, Field(description="File name with its type, e.g. 'blueprint.md'")],
+    name: Annotated[str, Field(description="File name with its type, no folder, e.g. 'blueprint.md'")],
     text: Annotated[str, Field(description="The whole content")],
     replace: Annotated[bool, Field(default=False, description="True: replace a file of that name")] = False,
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
     content = str(text or "")
     check_text_file(name, content)
+    if "/" in name or "\\" in name:
+        # Reduced to the file name before, the file landed elsewhere than
+        # the path said and a flow read it at the wrong place
+        raise ValueError(f"'{name}': a file name only; the file goes into your work folder, "
+                         "move_file files it into a project folder afterwards.")
     target = session_output_path(_project, _session_id, name)
     existed = target.exists()
     if existed and not replace:

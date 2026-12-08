@@ -3301,6 +3301,16 @@ challenge was missing.
 - [ ] `vaf setup --models`, *Custom*, `qwen4` → the line about the
       comments after the choice.
 
+## 156. A step after a review that reads the old version; write_text_file's folder (2026-12-08)
+
+- [ ] *Build a flow* for a plan that a person corrects and a step checks
+      afterwards: if the draft gives the checker the plan from before the
+      review, the check's warning "comes after review …" shows and the
+      correction round makes it read the review's field.
+- [ ] A chat with `vaf_max`: "save this as reports/notes.md" → the tool
+      refuses the folder; the model saves `notes.md` and, if asked, files
+      it with `move_file`. The answer names `workbench/<session>/notes.md`.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

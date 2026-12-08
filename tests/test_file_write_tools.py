@@ -69,8 +69,10 @@ def test_replacing_keeps_the_old_version(workbench, monkeypatch):
 def test_only_text_and_never_a_shared_file(workbench):
     p = workbench.project
     assert run_tool(write_text_file, p, name="table.xlsx", text="x").is_error
-    # A path is reduced to its file name in the session folder
-    run_tool(write_text_file, p, session_id="s1", name="../../escape.md", text="x")
+    # A path is an error, not reduced to the file name in silence
+    for name in ("../../escape.md", "reports/escape.md", "reports\\escape.md"):
+        result = run_tool(write_text_file, p, session_id="s1", name=name, text="x")
+        assert result.is_error and "file name only" in str(result)
     assert not (workbench.root.parent / "escape.md").exists() and not (workbench.root / "escape.md").exists()
     # A file of the workbench root (shared): the edit is a copy in the session folder
     root = workbench.root / "root.txt"
