@@ -252,6 +252,8 @@ thinking, as Qwen's "preserve thinking" wants.
   tasks nobody took on (gemma4:26b left them out every time). In a planner flow and a chat it wrote
   sloppy German and once an empty JSON answer, so it suits the steps that
   judge or extract, not the ones that write for people.
+- **German in a chat** (2026-12-08, tried by hand): clearly weak, no
+  match for `qwen3.8:27b` or `gemma4:26b`. English not tried.
 
 **As a builder** fast, slips of form, and weaker in meaning than the two
 above. Builds take 3–10 minutes with the review (13–22 minutes for the

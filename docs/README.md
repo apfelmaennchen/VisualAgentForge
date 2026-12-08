@@ -53,7 +53,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   model still commented out.
 - [Model benchmarks](reference/model_benchmarks.md#measured-with-vaf-bench-flow-2026-12-07):
   qwen4 without thinking with Qwen's sampling for it: no answer broke
-  off, 86 %, but none of the tasks nobody took on.
+  off, 86 %, but none of the tasks nobody took on. In a chat its German
+  is clearly weaker than qwen3.8:27b's or gemma4:26b's.
 
 ### 2026-12-06
 - `vaf bench-flow`: measures models in a flow. A fixed meeting flow of the
