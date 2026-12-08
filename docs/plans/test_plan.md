@@ -3280,9 +3280,10 @@ challenge was missing.
       tokens a mail stay a few hundred for every model.
 - [x] The same with `--option think=false`: how far each model falls
       without thinking; the column *Dates*.
-- [ ] qwen4 with `think=false` and Qwen's non-thinking sampling
+- [x] qwen4 with `think=false` and Qwen's non-thinking sampling
       (`--option temperature=0.7 --option top_p=0.8 --option
       presence_penalty=1.5`): no answer that breaks off mid-list.
+      (2026-12-08: none broke off, 86 %, but none of the tasks nobody took on.)
 
 ## Worth writing down while testing
 

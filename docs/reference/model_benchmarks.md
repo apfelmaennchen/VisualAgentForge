@@ -573,11 +573,20 @@ still thinking.)
   tags of its own (`Produ>Foto</what>`), 3 of 7. Its model file brings
   the sampling for thinking (`temperature 1`, `top_p 0.95`); without
   thinking Qwen recommends 0.7 and 0.8 with `presence_penalty 1.5`, which
-  an agent sets itself (not tried in this run).
+  an agent sets itself.
+- **With Qwen's sampling without thinking** (2026-12-08, `--option
+  think=false --option temperature=0.7 --option top_p=0.8 --option
+  presence_penalty=1.5 --option draft_num_predict=2`, two runs): 105 of
+  122 (86 %), deadlines 92 of 93, 33 s a run, no answer broke off and
+  nothing unreadable; but **0 of 10 tasks nobody took on** (10 of 10 with
+  the sampling for thinking). The steadier sampling cost what the other
+  one found beyond the obvious: two runs each are too few to say which
+  is better, the break-off is the surer loss.
 - `gemma4:26b` never lists the tasks nobody took on, at any setting.
-- **So for the step that extracts**: `qwen4` without thinking (with
-  Qwen's non-thinking sampling) or `gemma4:26b` with thinking, both near
-  88 %; `gemma4:e4b` without thinking for a small computer, at 17 s a run
+- **So for the step that extracts**: `qwen4` without thinking (86–88 %,
+  half a minute a run; with Qwen's non-thinking sampling it did not break
+  off but left out the tasks nobody took on) or `gemma4:26b` with
+  thinking (88 %); `gemma4:e4b` without thinking for a small computer, at 17 s a run
   and 72 %, deadlines as right as the large ones'.
 
 The minutes flow and a chat message on longer transcripts
