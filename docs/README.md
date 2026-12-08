@@ -47,7 +47,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   qwen4 as comments: gemma4, the default model, needs nothing; for qwen4
   `think: low` and `draft_num_predict: 2`, and Qwen's sampling without
   thinking where an agent sets `think: false`. Who chose qwen4 uncomments
-  them ([agents](concepts/agents.md)).
+  them ([agents](concepts/agents.md)). So they are seen: `vaf setup`
+  says so after choosing a chat model other than gemma4, and the agent
+  view shows a note while the agent's file has options measured for its
+  model still commented out.
 - [Model benchmarks](reference/model_benchmarks.md#measured-with-vaf-bench-flow-2026-12-07):
   qwen4 without thinking with Qwen's sampling for it: no answer broke
   off, 86 %, but none of the tasks nobody took on.

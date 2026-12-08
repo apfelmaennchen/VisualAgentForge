@@ -19,6 +19,7 @@ from visual_agent_forge.frontend.components.system_prompt_dialog import show_sys
 from visual_agent_forge.frontend.components.skill_picker import SkillPicker
 from visual_agent_forge.frontend.components.tool_picker import ALL, ToolPicker
 from visual_agent_forge.config import settings
+from visual_agent_forge import measured_options
 from visual_agent_forge.schemas.models import CLOUD_SETTING, MODEL_ALIASES, is_cloud_model, resolve_model
 
 
@@ -343,6 +344,16 @@ class AgentInspectorEditor:
                         f"Cloud model: prompts to this agent are processed on ollama.com. "
                         f"The project must allow it ({CLOUD_SETTING}=true in its .env)."
                     ).classes("text-xs text-sky-900")
+
+            # Measured options still commented out for the agent's model:
+            # the comments only help if someone sees them
+            measured = measured_options.agent_note(md_content, resolved_model or "")
+            if measured:
+                with ui.row().classes(
+                    "w-full items-center gap-2 p-2 mb-2 rounded-md bg-slate-50 border border-slate-200 no-wrap"
+                ):
+                    ui.icon("tune").classes("text-slate-600 text-lg")
+                    ui.label(measured).classes("text-xs text-slate-700")
 
             self._preload_hint = None  # a label of an earlier render is gone
             self.card = self.card_cls(

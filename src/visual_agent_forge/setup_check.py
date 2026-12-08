@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 import httpx
 
 from visual_agent_forge.config import settings
+from visual_agent_forge import measured_options
 from visual_agent_forge.schemas.models import CLOUD_SETTING, is_cloud_model
 
 CHECK_TIMEOUT = 5.0
@@ -494,6 +495,9 @@ def _values(chat: str, builder: str, vision: str, embeddings: str, ask: Callable
             values[CLOUD_SETTING] = "true"
         else:
             out(f"   Not allowed: set {CLOUD_SETTING}=true in a project's .env to use it there.")
+    note = measured_options.setup_note(chat)
+    if note:
+        out(f"   {note}")
     return values
 
 

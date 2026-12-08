@@ -150,7 +150,9 @@ The models are `VAF_DEFAULT_MODEL`, `VAF_BUILDER_MODEL`,
 for them as the first start does: a size (*Small*, *Standard*, *Large*:
 the models measured for that much GPU memory) or *Custom* (the installed
 ones are listed, the defaults suggested, cloud models allowed on request),
-and saves them in `~/VisualAgentForge/.env`.
+and saves them in `~/VisualAgentForge/.env`. For a chat model other than
+gemma4 it then says whether the project agents carry options measured for
+it as comments.
 By default chat and vision use the same model (`gemma4:12b`), listed and
 pulled once; a different vision model is optional (`--with-vision`). Cloud models (`…-cloud`)
 are never pulled. Without a terminal, `vaf setup` only reports unless you

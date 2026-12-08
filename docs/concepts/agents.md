@@ -226,7 +226,12 @@ above all, which otherwise thinks at `high` in every agent without
 `think`), uncomment those lines (in the inspector's file view; a
 built-in agent then becomes a project copy, which keeps the comments).
 Projects made before 2026-12-08 have the comments only in `vaf_default`
-and `vaf_max`.
+and `vaf_max`. So the comments are seen: `vaf setup` says after the model
+choice whether the agents carry options for the chat model chosen, and
+the agent view shows a note above the fields while the file has options
+measured for the agent's model still commented out ("Options measured
+for qwen4 stand as comments under options (think: low, …)"). Once a line
+of that model's block is in use, the note is gone.
 
 **Which model answered:** the telemetry under an answer names the model in
 its header and lists the Ollama options the turn ran with (`num_ctx`,

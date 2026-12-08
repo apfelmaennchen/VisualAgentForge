@@ -3294,6 +3294,12 @@ challenge was missing.
       `proofreader` and `trip_planner` (there `think: true` replaced):
       the telemetry lists `think low`/`false`, `top_p 0.8`,
       `presence_penalty 1.5`, `draft_num_predict 2`.
+- [ ] Agent view with `VAF_DEFAULT_MODEL=qwen4`: `vaf_default` shows the
+      note "Options measured for qwen4 stand as comments …"; uncomment
+      `think: low`, save and open the agent again: the note is gone;
+      with gemma4:12b no note.
+- [ ] `vaf setup --models`, *Custom*, `qwen4` → the line about the
+      comments after the choice.
 
 ## Worth writing down while testing
 
