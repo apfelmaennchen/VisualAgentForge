@@ -27,8 +27,10 @@ options:
   # temperature: 1.0
   # top_p: 1.0
   # top_k: 0
-  # qwen4 (2026-12-04): 11 of 12 builds right in four runs with high (its
-  # default level), a draft of 2 writes a quarter faster than its own 4
+  # qwen4 (2026-12-04 to 12-06): fast (about 20 minutes for the three bench
+  # requests), but 3 of 6 right in the comparisons (qwen3.8:27b 6 of 6),
+  # with high (its default level); a draft of 2 writes a quarter faster
+  # than its own 4
   # think: high
   # draft_num_predict: 2
 ---

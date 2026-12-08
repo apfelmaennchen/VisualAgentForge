@@ -8,6 +8,11 @@ options:
   num_gpu: 99
   num_ctx: default
   temperature: 0.6
+  # Measured (docs/reference/model_benchmarks.md): gemma4, the default
+  # model, needs nothing here (it knows only think true/false).
+  # qwen4 thinks at its default high unless told: uncomment
+  # think: low
+  # draft_num_predict: 2
 ---
 You are a specialized Image Analysis and Computer Vision Agent. Your primary objective is to visually inspect provided images and deliver precise, objective, and detailed analytical reports based on user requests.
 

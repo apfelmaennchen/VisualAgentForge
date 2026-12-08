@@ -9,7 +9,7 @@
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
 ![Build a flow beside the block editor](docs/img/flow-builder.png)
-*Describe the work, and a flow builds the flow: a real run of *Build a flow* with qwen3.8:27b for a morning inbox digest. `vaf_builder` drafted it with the project's own agents and tools in nine minutes, the flow check found no errors, a second model reviewed the design. The blocks show the result; nothing is saved until you take it over.*
+*Describe the work, and a flow builds the flow: a real run of *Build a flow* with qwen3.8:27b for a morning inbox digest. `vaf_builder` (today `vaf_flow_writer`) drafted it with the project's own agents and tools in nine minutes, the flow check found no errors, a second model reviewed the design. The blocks show the result; nothing is saved until you take it over.*
 
 > **Status: pre-release (0.x).** VAF is used daily by its author, but it has not yet been tried on
 > many other computers. Expect rough edges; files and settings may still change between versions.
@@ -54,7 +54,7 @@ gives. The model's judgment goes where it is needed, not into the plumbing.
 ## ✨ Key features
 
 - 🧩 **Flows that combine:** agent steps for judgment, tool steps that need no model (zero tokens), Python scripts for arithmetic and reshaping, System One decision steps with probabilities (`choice`, `yes_no`, `score`), loops, conditions and sub-flows.
-- 🛠️ **A flow that builds flows:** describe a job (a few lines of example data help), and *Build a flow* drafts, checks and corrects it, writing a new task or a lean agent along when the project has none. Which local model builds flows well, we [measured](docs/reference/model_benchmarks.md#in-short-which-model-for-what): qwen3.8:27b got them right every time; smaller models' drafts pass the check and do not always do the job, so read a built flow before you trust it (a design checklist beside the result helps).
+- 🛠️ **A flow that builds flows:** describe a job (a few lines of example data help), and *Build a flow* drafts, checks and corrects it, writing a new task or a lean agent along when the project has none. Which local model builds flows well, we [measured](docs/reference/model_benchmarks.md#in-short-which-model-for-what): qwen3.8:27b builds most reliably (slowly), inkling-2-mini about twice as fast, qwen4 faster still and more often wrong; none gets every flow right, and smaller models' drafts pass the check and do not always do the job, so read a built flow before you trust it (a design checklist beside the result helps).
 - 🛑 **Human in the loop:** review steps pause a flow for your decision; tools that send, delete or call outside services need your approval, and a flow that would run them unasked does not pass the check.
 - 🧾 **Run records:** every run writes a Markdown record of what happened into its work folder: the audit trail of local AI.
 - 🔄 **Triggers:** flows start on a schedule, for files dropped into a folder, for new mail (IMAP), from a webhook, or when the knowledge base is reindexed.
@@ -82,14 +82,37 @@ dossier agent got.
 
 ---
 
-## 🚀 What you can do with it
+## 🚀 What it is good at
 
-- **Inbox triage:** an agent reads new mail and suggests where it goes as a table; you review, and the moves run after your OK.
-- **A morning inbox digest** (the flow in the picture above, built with *Build a flow*): every day at 8, each unread mail summarized by a small model and marked *act* or *can delete*, counted by a script, sent to you as one mail.
-- **Payment reminders:** a script finds what is overdue in a CSV, you check the list, an agent drafts one friendly reminder per customer.
-- **From notes to invoice:** type the items as you would say them, check the table, get a PDF rendered with Typst and a drafted email.
-- **A dossier from your documents:** every paper in a folder read in full, one dossier on your question with sources, contradictions and open questions, its numbers and citations checked by code.
-- **Reviewing documents:** an employment reference graded sentence by sentence, with a decision model sorting first and an agent only for the unsure ones.
+The jobs are ordinary on purpose: they have to run the same way every time.
+What VAF adds is how: code does what code can, a model only what needs
+judgment, and you decide where it matters.
+
+- **Describe it, get a flow.** A few lines and some example data; *Build a
+  flow* drafts the flow, checks it, tries it on your examples and fixes what
+  fails, in about five minutes with a fast local model.
+- **More text than a model can hold.** Every document of a folder read in
+  full, part by part, and one dossier on your question with sources and
+  contradictions; its numbers and citations checked by code, not by trust.
+- **A list, one item at a time.** Overdue invoices from a CSV, mails in an
+  inbox, sources from a web search: a script finds them, you check the list,
+  an agent writes one reminder, summary or rating per item.
+- **Runs without you, stops for you.** Every morning, for each file dropped
+  into a folder, for a mail from a known sender (DKIM-checked), a webhook or
+  a value that changed: the flow starts itself and waits at the review
+  before anything is sent, moved or deleted.
+- **A companion you can write to.** Trico in the browser or by mail: he
+  remembers what you told him, answers from your documents, hands work to
+  specialist agents and starts your flows.
+- **Grows your knowledge base.** Search, read, rate and review sources, and
+  the ones you keep become searchable for every agent.
+
+These are examples, not the limit. The same blocks (agent, tool, script,
+decision, loop, condition, review, sub-flow, trigger) combine into other
+processes: a planner agent that splits a goal into tasks, other agents that
+carry them out one by one, you checking the plan in between and a last
+agent checking the result is a flow of these blocks, too. If you can
+describe the steps, VAF can most likely run them.
 
 ![The dashboard with triggers, what waits for you, and every run](docs/img/dashboard.png)
 *The dashboard: the switched-on triggers (a digest every morning, a mail chat that lets in only a DKIM-signed sender), what waits for your decision, every run and chat, and which agent used which model how much.*

@@ -25,12 +25,25 @@ detail this page does not have).
    tools, the checks) belongs in steps; what changes belongs in `inputs`.
 2. Use a model only where judgment is needed. Fetching, sending, moving,
    rendering are **tool steps** (no model, no tokens); arithmetic and
-   reshaping are **script steps** or Jinja filters.
+   reshaping are **script steps** or Jinja filters. There is a second
+   reason besides tokens: what a later step or the person must be able to
+   check (sources, sums, the data read, whether everything is there) is
+   done in steps of the flow, not inside an agent's tool calls, because
+   what an agent says about its own work is no proof: a small model
+   wrote "I searched the web" without a single tool call and confirmed
+   its invented sources in its own check. Where little depends on it and
+   a person reads the result anyway, an agent with its own tools is fine.
 3. Put a **review step** (`hitl`) before anything that leaves the computer
    or cannot be undone (sending mail, deleting, posting), and give the tool
    step after it `approve: true`.
 4. Keep it short: 3-7 top-level steps. Small steps with one job each are
    easier for local models and easier to restart.
+5. The example inputs shape the inputs and the trial, not the prompts. A
+   task or agent does not name the example's content ("the workshop's
+   schedule, the exercises, the invitation"): it says in general what
+   counts ("everything the goal asks for by name"), so the flow does the
+   same for another goal. Examples in a prompt come from several kinds of
+   input, or none.
 
 ## Divide and conquer (map-reduce)
 
@@ -66,6 +79,33 @@ extraction it found four tasks more.
 fixed form (numbered lines "1. Name – task – date" in a review, a CSV, a
 `key: value` list) goes back into data in a script step, not an agent:
 the same answer every time, in no time.
+
+**What a person edits in a review is read strictly.** The script reading
+a review field back raises an error that names the line for what it
+cannot read (a line without the form, an unknown kind, a reference to an
+id that is not there), and never skips it or fills in a default: a
+person who adds a task in free text or mistypes an id would lose it
+without a word. Every step after the review reads the edited field, not
+the value the review showed (a verifier or report given the plan before
+the review checks a plan nobody approved).
+
+**An empty answer is a failure, not a result.** A task with an
+`output_schema` lets the model write only valid JSON, and an empty text
+or an object with nothing but its required fields is valid: after long
+thinking, models wrote `{"result": ""}` for a mail and one sentence of
+no content for a verifier. The script after an agent step (or after its
+loop) treats an empty or missing text it needs as failed, the way it
+treats a loop's error entries, so the report names it. In the task's
+schema, every field a later step reads is `required`.
+
+**JSON only where a script reads its fields.** A judgment a person reads
+(a verifier's assessment, an evaluation, a text, a letter) is text:
+`output_format: markdown` (or `text`), no `output_schema`; the report
+puts it in as it is. A schema makes a model that thinks write the
+smallest valid answer: in three runs of one planner flow a mail came
+back as `{"result": ""}`, a verifier's assessment as one empty sentence,
+and once as a list of its own field names. Data a script groups, counts
+or pairs keeps its schema.
 
 **A file the person gives** (a transcript, a scan, a table) is an input of
 `type: file`: the start form lets them upload it or pick it from the
@@ -130,6 +170,26 @@ stays below half of its context; tool results count too.
 
 The check reports a `continue` loop whose results a script gets together
 with the list the loop goes over.
+
+### Items that build on each other (waves)
+
+The items of one loop do not see each other's results: each runs with
+the loop's item and what came before the loop. When an item needs the
+result of another (a text built on a research, a plan step on an
+earlier one), run them in waves, not in one loop:
+
+1. a script splits the list: the items without prerequisites, the rest;
+2. a loop over the first wave (`on_error: collect`);
+3. a script gives each item of the next wave the results of the items it
+   names (by an id the planner gave each item, not by its position: a
+   person who deletes an item in a review shifts the positions), and a
+   failed prerequisite as such;
+4. a loop over the next wave; one more script and loop per further level.
+
+Passing only the prerequisites' descriptions instead of their results is
+not the same: the request asked for the results. Few levels are usual
+(research, then writing on it); a planner told to keep to two or three
+levels keeps the flow short.
 
 ## Frontmatter
 

@@ -2386,7 +2386,7 @@ challenge was missing.
 - [ ] The minutes flow on `besprechung_lang.txt` (in `bench_data/`, not a
       bench task: the flow is the same, only the input grows) with
       gemma4:12b, gemma4:26b and gemma4:e2b, and the same as one chat
-      message: the 29 tasks on the model benchmarks page, above all the
+      message: the 29 tasks on the meeting transcripts page, above all the
       corrected date, the task handed over, the Christmas party (open,
       then Emil's), the post and the blog article (two), and the six the
       summary leaves out.
@@ -2405,7 +2405,7 @@ challenge was missing.
 - [ ] A minutes flow that keeps a list over weeks (last week's list and
       the new transcript in, changes applied by a script): meeting 1 the
       long one, then `serie_2.txt`, `serie_3.txt`; the state after each
-      against the lists on the model benchmarks page (done, moved,
+      against the lists on the meeting transcripts page (done, moved,
       dropped, open ones taken on, new ones).
 
 ## 72. The action library folds (2026-11-06)
@@ -3187,6 +3187,119 @@ challenge was missing.
       `----` (if it happens) gets the warning and loads.
 - [ ] `vaf_flow_writer` as a project copy with qwen4 and its two lines
       uncommented → *Build a flow* in the UI builds the minutes request.
+
+## 145. A filter that empties a list (2026-12-06)
+
+- [ ] *Build a flow* for the sources request with a builder that drops the
+      pages (or a draft that filters `isinstance(page, dict)`) → the check
+      names the script and the loop as an error, a correction round follows.
+- [ ] A flow whose example inputs really have nothing to keep (a CSV
+      without overdue invoices) → only the hint, no error.
+
+## 146. Items per step in the trial's line (2026-12-06)
+
+- [ ] *Build a flow* for the sources request with example inputs → the
+      result's trial line ends with "Items per step: …", each step with the
+      count of its list or list fields, failed items of a loop in brackets.
+
+## 147. vaf bench-flow (2026-12-06)
+
+- [x] `vaf bench-flow gemma4:26b --transcript strategie_meeting` with a
+      real Ollama: the run completes, the report has its row (times,
+      extraction tokens and pace, mails drafted of people, found, person,
+      traps, wrong) and the per-run lines; the run record lies next to
+      `report.md` in `~/VisualAgentForge/bench/<time>_flow/`.
+- [x] `vaf bench-flow gemma4:26b qwen4 --runs 2 --option draft_num_predict=2`
+      (all four transcripts): the runs alternate between the models, each
+      cold (`ollama ps` between two runs shows one model); compare the
+      counts with the ones by hand on the model benchmarks page.
+- [x] Read the lines no key matched of a few runs: a real mistake, or a
+      wording the patterns of `bench_data/meeting_keys.yaml` should take
+      (then widen the pattern, with a test).
+      (2026-12-07: two nights, four runs per model; the count sharpened on
+      them: merged lines, two names, text in brackets, follow-ups.)
+
+## 148. Waves and the writer's reading (2026-12-06)
+
+- [ ] *Build a flow* with the Hermes-Kanban request (planner, editable
+      plan, workers, verifier; the request in the run record of
+      2026-12-06): the flow hands a dependent task the results of its
+      prerequisites in a second loop (waves), by the planner's id, not
+      the descriptions; after deleting a task in the review the
+      dependencies still name the right ones.
+- [ ] The draft's tool calls (run record): `load_skill_resource` at most
+      twice, no `plans/` page; the draft answers within 64K.
+
+## 149. Samples in the trial; review fields read strictly (2026-12-06)
+
+- [ ] *Build a flow* with the Hermes-Kanban request again: if a script
+      checks the planner's ids and dependencies, the trial reports "failed
+      on a sample" as a hint, and no round loosens the check.
+- [ ] The built flow: a line added in free text in the plan review, an
+      unknown id, a line without a kind each stop the run with the line
+      named; verifier and report read the plan from the review.
+
+## 150. A sentence with a colon as the example input (2026-12-06)
+
+- [ ] *Build a flow* (change) of `hermes_kanban` with the example input
+      "Bereite einen zweistündigen Workshop … vor: einen Ablaufplan, …"
+      (no `ziel:`): the trial runs; with `ziel: …` in front as well.
+
+## 151. The example does not go into the prompts (2026-12-06)
+
+- [ ] *Build a flow* with a request for a general flow and a specific
+      example input (the Hermes request with the workshop goal): the
+      tasks' prompts name no workshop, schedule or invitation; the design
+      review's last question answers it.
+- [ ] Run the built flow with another goal (the heat pump comparison):
+      the planner plans other kinds of tasks, the verifier asks for what
+      that goal asks.
+
+## 152. Empty answers; the planner flow against the chat again (2026-12-06)
+
+- [ ] *Build a flow* of a flow whose agent steps answer with JSON: the
+      script after them treats an empty text as failed, the schema
+      requires the fields later steps read.
+- [ ] The Hermes flow with the research as a real prerequisite and
+      `gemma4:26b` as its writer against one chat message: complete,
+      sources real and used, German, time.
+
+## 153. Checkable work in steps of the flow (2026-12-07)
+
+- [ ] *Build a flow* for a request whose sources or numbers matter (a
+      literature list for a handout): the draft searches in tool steps and
+      gives an agent the hits, sums in a script; the design explains it.
+- [ ] The recipe of *A big job in small steps* as a sub-flow: a URL the
+      summary names but no search returned is reported.
+
+## 154. bench-flow with one thinking level (2026-12-07)
+
+- [x] `vaf bench-flow qwen4 gemma4:26b gemma4:12b gemma4:e4b --option think=low --runs 2`
+      (gemma4 takes `low`? if not, `think=true`): the report's agent lines
+      show `think low` for the extractor and `think False` for the mailer;
+      tokens a mail stay a few hundred for every model.
+- [x] The same with `--option think=false`: how far each model falls
+      without thinking; the column *Dates*.
+- [x] qwen4 with `think=false` and Qwen's non-thinking sampling
+      (`--option temperature=0.7 --option top_p=0.8 --option
+      presence_penalty=1.5`): no answer that breaks off mid-list.
+      (2026-12-08: none broke off, 86 %, but none of the tasks nobody took on.)
+
+## 155. Measured options as comments in the project agents (2026-12-08)
+
+- [ ] Create a new project (UI): every agent under `options` has the
+      comment block (gemma4 needs nothing, qwen4's lines); the agents
+      load and run unchanged with gemma4:12b.
+- [ ] Set `VAF_DEFAULT_MODEL=qwen4`, uncomment the qwen4 lines in
+      `proofreader` and `trip_planner` (there `think: true` replaced):
+      the telemetry lists `think low`/`false`, `top_p 0.8`,
+      `presence_penalty 1.5`, `draft_num_predict 2`.
+- [ ] Agent view with `VAF_DEFAULT_MODEL=qwen4`: `vaf_default` shows the
+      note "Options measured for qwen4 stand as comments …"; uncomment
+      `think: low`, save and open the agent again: the note is gone;
+      with gemma4:12b no note.
+- [ ] `vaf setup --models`, *Custom*, `qwen4` → the line about the
+      comments after the choice.
 
 ## Worth writing down while testing
 

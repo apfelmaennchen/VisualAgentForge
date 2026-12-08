@@ -233,7 +233,7 @@ day there is older than two weeks, it moves here.
 - `vaf bench-build`: the `sources` request no longer finds the example
   *Collect sources* (flow, `source_rater`, `rate_source`) in the bench's
   project; builders copied them. The first results are on the
-  [model benchmarks page](reference/model_benchmarks.md#as-flow-builders-vaf-bench-build-2026-11-02):
+  [model benchmarks page](reference/model_benchmarks.md#flow-builders-compared):
   qwen3.8:27b drafts the right flows; "0 errors" does not mean right.
 
 ### 2026-11-02

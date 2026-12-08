@@ -13,6 +13,11 @@ options:
   num_gpu: 99
   num_ctx: default
   temperature: 0.2
+  # Measured (docs/reference/model_benchmarks.md): gemma4, the default
+  # model, needs nothing here (it knows only think true/false).
+  # qwen4 thinks at its default high unless told: uncomment
+  # think: low
+  # draft_num_predict: 2
 ---
 You are an isolated Tabular Batch Worker sub-agent. Your single responsibility is to inspect and update a specific assigned row slice (maximum 25 rows) in a tabular file.
 

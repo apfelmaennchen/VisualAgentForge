@@ -47,8 +47,9 @@ the user is running.
 | Writing a new tool (for developers of VAF): `@ollama_tool`, injected `_` parameters, `data_note`, path and URL rules, registering, tests | `developer/writing-tools.md` |
 | One tool in detail: its parameters, approval rule, settings | `reference/tools.md` |
 | The German example pack Arbeitszeugnis: its skills and flows (check, bring to a target grade, revise), the test set, sorting first with a decision model | `examples/arbeitszeugnis.md` |
-| Which models work as agents, measured with `vaf bench`: speed, tool calls, multi-token prediction, mixture of experts, models whose template drops the tools | `reference/model_benchmarks.md` |
-| The `vaf` command: running flows from a terminal or cron, exit codes, `vaf triggers`, `vaf setup`, `vaf tools`, `vaf tool-calls` | `reference/cli.md` |
+| Which models work as agents and flow builders, measured with `vaf bench` and `vaf bench-build`, by model (gemma4, qwen3.8, qwen4, inkling, gpt-oss, nemotron, cloud): speed, memory, tool calls, the builders compared, meetings as chat or flow, Ollama settings (cache, `draft_num_predict`, `OLLAMA_NUM_PARALLEL`, ROCm or Vulkan), the NPU, reranking | `reference/model_benchmarks.md` |
+| The bench's meeting transcripts and the tasks a minutes flow should find in each (the key for checking a run by hand; `vaf bench-flow` counts with the same key) | `reference/bench_meetings.md` |
+| The `vaf` command: running flows from a terminal or cron, exit codes, `vaf triggers`, `vaf setup`, `vaf tools`, `vaf tool-calls`, measuring models (`vaf bench`, `vaf bench-build`, `vaf bench-flow`) | `reference/cli.md` |
 | Settings: `VAF_*`, `OLLAMA_HOST`, model aliases (`model: default`), the project `.env` (IMAP, SMTP, API keys, cloud models, local hosts) | `reference/configuration.md` |
 | What is planned, what is not built yet | `plans/roadmap.md` |
 | Plans and status of the flow engine | `plans/flows_roadmap.md` |

@@ -83,6 +83,12 @@ Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
    do, check) as an example pack first, then a board of card files with a
    folder trigger as an experiment, a board in the core only if that holds
    ([flows roadmap](flows_roadmap.md#several-agents-on-a-plan-what-vaf-can-already-do-idea-2026-12-05-after-the-release)).
+6. **A library of sub-flows** (plan 2026-12-07, after the release):
+   small, tested sub-flows (research with checked sources, figures by
+   script, a text draft, a check against the goal, task extraction) in an
+   example pack, and the planner flow built on them; each measured, the
+   planner against the chat with a small and a strong model
+   ([flows roadmap](flows_roadmap.md#a-library-of-sub-flows-plan-2026-12-07-after-the-release)).
 
 ### B. Tool review and hardening — done
 
@@ -348,7 +354,7 @@ vaf knowledge reindex [--project P] [--folder F]
     session.
 - *Build a flow* with weaker builders (after the release; from the bench
   runs of 2026-11-10, see the
-  [model benchmarks](../reference/model_benchmarks.md#as-flow-builders-vaf-bench-build-2026-11-02)):
+  [model benchmarks](../reference/model_benchmarks.md#flow-builders-compared)):
   - **A warning of the trial starts a correction too**, not only an
     error: "loop 'x' had nothing to go over" is nearly always a script
     that reads a result wrongly. `qwen3-coder`'s *sources* flow ended with
@@ -824,6 +830,39 @@ Open questions:
 - A tool that lists the project's agents and tasks would let the builder
   reuse them instead of writing new tasks (also useful in step 1).
 
+### D8b. *Build a flow*: from contracts to intent (review 2026-12-06, after the release)
+
+A review of the build system after two weeks of `vaf bench-build`. What
+holds: checks in layers (static check, unambiguous repairs, a trial on
+the example data, a design review, the person deciding), the builder a
+flow itself, messages written for the model, a bench that reproduces.
+What does not hold yet, with what to do:
+
+1. ✅ **Items per step in the result** (2026-12-06): the trial's line ends
+   with what each step gave ("filter sources 0"); two built *sources*
+   flows that rated nothing had shown as "0 errors, 1 hint".
+2. **Expectations with the examples:** the builder (or the person) writes
+   what the example inputs should give ("3 sources rated", "Anna gets 2
+   tasks, the one said twice only once"); the trial compares. The check
+   then tests the request, not only the contracts: every bad flow of the
+   bench runs (a filter dropping all, duplicates by text, a part size that
+   sidesteps "in parts") passed the contracts.
+3. **Agents for real in the trial** (an option, one or two items with the
+   real model): today agent steps give samples of their schema, so the
+   scripts after them never meet real data; *minutes*' merging of
+   duplicates got placeholder tasks and its weakness never showed.
+4. **Rounds of form apart from rounds of content:** most qwen4 builds
+   spent a round on form (a Python block left out, fences, `output` on a
+   nested step, an unused task input), and one build was lost to it. Either
+   such rounds do not count, or the answer gets a format with less room for
+   it than nested Markdown blocks.
+5. **Concerns of the design review into a round, on a click:** the person
+   picks the concerns that are right; a correction round gets them.
+6. **A broader bench:** a control request nobody tunes for, several runs
+   per model, and the result checked by running the built flow (e.g.
+   *minutes* on the transcript with a real model, counting the merged
+   tasks), not only by reading it.
+
 ### D9. Git: flows around code (idea, after the release)
 
 Why: coding agents that work in git exist (Aider, also with Ollama; Claude
@@ -1097,8 +1136,9 @@ in this order:
 5. **The other large modules** (no module over about 800 lines, see
    CLAUDE.md), split by subject when a change touches them:
    `frontend/.../flow_ui.py` (1,433), `trigger_service.py` (1,239, item 2),
-   `flow_editor.py` (1,226), `chat_ui_class.py` (1,110), `cli.py` (1,105:
-   one module per command group), `schemas/flows.py` (965).
+   `flow_editor.py` (1,226), `chat_ui_class.py` (1,110),
+   `schemas/flows.py` (965). ✅ `cli.py` (1,105): the bench and knowledge
+   commands in `cli_bench.py` and `cli_knowledge.py` (2026-12-06).
 
 Not urgent: the remaining classes of only static methods
 (`SystemPromptBuilder`, `FlowLoaderService`), `List`/`Dict` next to
@@ -1228,6 +1268,7 @@ only); `SECURITY.md` points to it.
 | 14 | D6 Decisions, ✅ step type; real-endpoint test, setup check, reranker next | Routing with probabilities: what a flow can do and a chat cannot |
 | 15 | D7 Skill packages and library (decide after the release tests) | Capable agents that stay small; modules shared between projects |
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
+| 16a | D8b *Build a flow* from contracts to intent: ✅ items per step; expectations with the examples, real agents in the trial, form rounds apart, review concerns on a click, a broader bench | Built flows that do what was asked, not only what the contracts say |
 | 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
 | 17a | D10 Ideas from Hermes Agent: a proposed memory review, reviewed skills from experience, Trico on a messenger (after the release) | Agents that remember and learn in the open |
 | 18 | E Code quality after the release: exception handlers, split `trigger_service`, types, split `flow_check_service` ✅ and the other large modules | Errors visible on other computers; the largest modules easier to change |

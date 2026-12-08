@@ -284,7 +284,9 @@ draft's file with such a name is an error.
 
 With *Example inputs* (`name: value` lines such as
 `file: rechnungen.csv`, or just the value when the flow has one input
-without a default; a field in the builder panel) the builder names
+without a default, also a sentence with a colon in it: "Prepare a
+workshop: a plan, three exercises" is the value, not a name, since no
+input's name has spaces; a field in the builder panel) the builder names
 the flow's inputs after them, and a draft without check errors runs on
 them. Really run: tools marked read-only (reading files, the knowledge
 base, the inbox) and the draft's Python scripts; loops on their first two
@@ -296,7 +298,16 @@ would see them, so `default: "{{ steps.format }}"` is the list the step
 before made; a list field's lines come back as a list) and decisions
 (the first option). What fails there (a column the file does not have, a script that
 trips over a record) is an error for the next correction round; a loop with
-nothing to go over is a hint. When an example value names something that
+nothing to go over is a hint, unless a script made that empty list out of
+a list of texts: then it is an error naming the script. Such a filter
+tests for a record where the step before gives the text itself
+(`scrape_website`, `read_file`); qwen4 and qwen3.8:27b each built a
+*sources* that rated nothing, and the hint alone started no round. Records
+filtered by their values (no unpaid invoice in the examples) stay a hint.
+The result's line on the trial ends with the items each step gave, e.g.
+"Items per step: search 3; dedupe hits 6; scrape 5 (1 failed); filter
+sources 0; judge 0": a step that gives nothing where the one before gave
+items is the first place to look, whatever the check says. When an example value names something that
 is not there (a folder, a file), the correction keeps the flow: the example
 is wrong, and the tool's message names what is there (`Folders in
 'knowledge': …`). A failure inside a loop whose `on_error` keeps
@@ -304,7 +315,11 @@ it is the flow working as written: the summary counts it, it is no problem. Afte
 a failure is only a hint, since it may be the sample's. So is a script's failure when the
 script reads a loop the trial cut short: comparing its few items with a full list (five page
 texts against 24 URLs) fails only in the trial, and the hint says so ("The trial ran loop
-'scrape' on its first 5 of 24 items"). A tool argument that takes text but gets a whole
+'scrape' on its first 5 of 24 items"). So is a script that fails on a sample the trial put
+in for a model's answer (the message holds "(sample of step …)"): a check between its fields
+(a dependency on an id that must exist) cannot hold for samples, and the hint says to keep a
+check that is right for real answers; as an error, a round once loosened such a check into
+dropping unknown ids silently. A tool argument that takes text but gets a whole
 record (a loop's item `{url, title, snippet}` passed as the URL) is an error, also inside a
 loop whose `on_error` keeps failures: every item would fail the same way, which looked like
 the pages' trouble. The message names the fields and the likely one (`{{ url.url }}`). The result names
@@ -333,7 +348,13 @@ as long as the whole build. A model whose thinking is only on or off
 reports (a review before `approve: true`). A model rarely finds fault with its own draft, so give
 `vaf_flow_reviewer` another model than `vaf_flow_writer`'s (its file in the
 Agents view). Questions it cannot judge from the files (does the folder
-exist, how large is the file) it should answer with ?.
+exist, how large is the file) it should answer with ?. One question asks
+whether the prompts work for other inputs than the example: a builder
+that gets example inputs for the trial tends to write their content into
+the prompts (a verifier asking for "the workshop's schedule, the
+exercises, the invitation" in a planner flow meant for any goal); the
+builder's skill says the example shapes the inputs and the trial, not
+the prompts.
 
 For many items or much data the builder's skill (`flow_authoring`) names
 one pattern, divide and conquer (map-reduce): prepare without a model (a
@@ -371,6 +392,26 @@ document's outline, a script plans the parts, a loop reads and summarizes
 one part per agent call, and one more call combines the summaries.
 A larger example with small skills, scripts and a review step is the
 German pack [Arbeitszeugnis](../examples/arbeitszeugnis.md).
+
+Small steps also make a result checkable. What an agent says about its
+own work is no proof: in a test (2026-12-07) `gemma4:12b`, asked in a chat
+to research first, wrote "I searched the knowledge base and the internet"
+without a single tool call, listed invented links and confirmed them in
+its own final check. Where it matters, the flow does the part that must
+be checkable in its own steps. For sources:
+
+1. an agent without tools writes two to four search queries (a JSON list);
+2. a loop of tool steps runs them (`websearch`, `openalex_search`, and
+   `scrape_website` for the best hits), `on_error: collect`;
+3. an agent without tools writes the summary from these hits only;
+4. a script collects the URLs of the summary and names those that are in
+   none of the hits ("2 of 5 URLs come from no search"), for the verifier
+   or the person.
+
+The same for sums (a script adds them up, not the model) and for
+completeness (a script counts what is there). Where little depends on it
+and a person reads the result anyway, an agent with its own search tools
+is fine. The builder's skill has the principle, not this recipe.
 
 ## Keeping things together: sub-folders
 
@@ -671,6 +712,19 @@ step gets together with the list the loop goes over (the same
 script pairs them by position, and `collect` loses nothing either way.
 The builder's skill has the same rule, and the design review asks for it.
 
+### Items that build on each other (waves)
+
+The items of one loop do not see each other's results. When an item needs
+another's result (a text built on a research), run them in waves: a script
+splits the list into the items without prerequisites and the rest, a loop
+does the first wave, a script gives each item of the next wave the
+results it names (by an id the planner gave it, not by position: a person
+who deletes an item in a review shifts the positions), a second loop does
+that wave. Passing only the prerequisites' descriptions is not the same.
+The builder's skill `flow_authoring` has this rule (since 2026-12-06,
+after a planner flow passed descriptions where the request asked for
+results).
+
 ### Templates
 
 Values in `inputs`, `over`, `condition`, `message` and `show` are Jinja
@@ -848,6 +902,25 @@ let the reviewer edit a draft. A default that renders to data (a list, a
 JSON text the template reads as data) is shown whole: in a list field one
 item per line, in a text field as indented JSON, so a JSON text comes back
 as JSON. A `hitl` step without `form` is a simple *Continue* gate.
+
+A field the person edits (a list, a plan) is read back by a script that
+fails with the line it cannot read, rather than skipping it or filling in
+a default, and every step after the review reads the edited field, not
+what the review showed. The builder's skill has the rule (since
+2026-12-06, after a planner flow dropped free-text lines and unknown
+dependencies without a word).
+
+An agent step whose task has an `output_schema` answers with valid JSON,
+and an empty text is valid: in a planner flow (2026-12-06) qwen4 answered
+a mail task with `{"result": ""}` and qwen3.8:27b a verifier with one
+sentence of no content, after thinking that had found what to write. The
+builder's skill says a script after such a step treats an empty text it
+needs as failed, and that every field a later step reads is required.
+And it asks for JSON only where a script reads the fields: a judgment a
+person reads (a verifier's assessment, a letter) is text
+(`output_format: markdown`), since the schema pushed thinking models
+into the smallest valid answer (in a third run the verifier wrote a list
+of its own field names).
 
 A decision the reviewer makes with a click is a `buttons` field: each of
 its `options` becomes a button that sends the form, and the step's result

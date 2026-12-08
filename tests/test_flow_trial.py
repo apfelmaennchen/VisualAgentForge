@@ -96,7 +96,7 @@ def test_a_draft_that_runs_on_the_example_has_no_problems(invoices):
     assert result["errors"] == 0 and result["report"] == "No problems found.", result["report"]
     # It says that it ran, and what for real (a quiet trial looked like none)
     assert result["trial"] == ("Trial run with the example inputs: ran for real: analyze_tabular_file, script "
-                               "open_ones; samples for: draft × 2, ok × 2, send × 2; loops on their first 2 items.")
+                               "open_ones; samples for: draft × 2, ok × 2, send × 2; loops on their first 2 items. Items per step: read rows 4; open 3; each 2.")
     assert result["tool_notes"][0].startswith("analyze_tabular_file: {rows: [{'_row': n")
     assert result["tool_notes"][1] == "smtp_send_email: text: a confirmation (to whom, which subject)"
     assert check(invoices.project, DRAFT.format(column="bezahlt"), inputs="")["trial"] == ""
@@ -138,6 +138,20 @@ def test_just_the_value_for_the_one_input_that_has_a_default():
     assert parse_inputs("knowledge/transkript.txt", two) == {"file": "knowledge/transkript.txt"}
     with pytest.raises(ValueError, match="name: value"):
         parse_inputs("knowledge/transkript.txt", [])
+
+
+def test_a_sentence_with_a_colon_is_the_value():
+    """'Bereite einen Workshop vor: einen Ablaufplan, …' read as YAML is a
+    key no input has; the trial then said 'Ziel' is required (2026-12-06)."""
+    from types import SimpleNamespace
+
+    from visual_agent_forge.backend.services.flows.flow_trial import parse_inputs
+
+    fields = [SimpleNamespace(name="ziel", label="Ziel", default=None)]
+    goal = "Bereite einen Workshop vor: einen Ablaufplan und drei Übungen."
+    assert parse_inputs(goal, fields) == {"ziel": goal}
+    assert parse_inputs(f"ziel: {goal}", fields) == {"ziel": goal}
+    assert parse_inputs("Ziel: kurz", fields) == {"ziel": "kurz"}
 
 
 def test_no_trial_without_example_inputs_or_with_check_errors(invoices):
@@ -476,3 +490,132 @@ def unique(found):
     assert "'url' of 'scrape_website' takes text, but got a whole record (fields: title, url, snippet)" \
         in wrong["report"] and "e.g. {{ url.url }}" in wrong["report"], wrong["report"]
     assert right["errors"] == 0, right["report"]
+
+
+EMPTIED = """---
+name: filter
+inputs:
+  - name: note
+    type: text
+    required: false
+steps:
+  - id: pages
+    type: script
+    script: pages
+    execution_mode: python
+    inputs:
+      note: "{{ inputs.note }}"
+  - id: keep
+    type: script
+    script: keep
+    execution_mode: python
+    inputs:
+      got: "{{ steps.pages }}"
+  - id: rate
+    type: loop
+    over: "{{ steps.keep.sources }}"
+    item_var: src
+    steps:
+      - id: one
+        type: script
+        script: one
+        execution_mode: python
+        inputs:
+          src: "{{ src }}"
+---
+```python
+def pages(note):
+    return %s
+
+def keep(got):
+    return {"sources": [g for g in got if isinstance(g, dict) and "error" not in g and g.get("useful")]}
+
+def one(src):
+    return src
+```
+"""
+
+
+@pytest.mark.parametrize("pages, severity", [
+    ('["a long page", "another page"]', "error"),  # text dropped as 'not a record'
+    ('[{"error": "paywall"}, {"error": "dead link"}]', "warning"),  # every page failed: nothing to keep
+    ('[{"page": "a"}, {"page": "b"}]', "warning"),  # records the filter (here: no 'error') keeps
+    ("[]", "warning"),  # nothing came in
+])
+def test_a_filter_that_empties_a_list_with_real_items_is_an_error(workbench, pages, severity):
+    """qwen4 (2026-12-05) and qwen3.8:27b (2026-11-27) dropped every page
+    that was not a record, while scrape_website gives text; the rating loop
+    got nothing, a hint said so, and no round followed: two built flows that
+    did nothing. A script that empties a list of texts is an error naming
+    it; empty input, a loop's error entries or records filtered by their
+    values stay a hint (no unpaid invoice in the examples is no mistake)."""
+    text = EMPTIED % pages
+    result = run_tool(check_flow_draft, workbench.project, json_output=True,
+                      flow_text=f"````markdown\n{text}````\n", example_inputs="note: x").data
+    found = [line for line in result["report"].splitlines() if "loop 'rate' had nothing to go over" in line]
+    assert len(found) == 1 and found[0].startswith(f"- {severity}"), result["report"]
+    if severity == "error":
+        assert "script 'keep' made an empty list out of the 2 texts it got" in found[0]
+        # The result shows the person where the items went
+        assert result["trial"].endswith("Items per step: pages 2; keep sources 0; rate 0.")
+
+
+PLAN_TASK = """---
+name: plan_goal
+input_variables: [goal]
+output_format: json
+output_schema:
+  type: object
+  properties:
+    tasks:
+      type: array
+      items:
+        type: object
+        properties:
+          id: {type: string}
+          depends_on: {type: array, items: {type: string}}
+  required: [tasks]
+---
+Plan {{ goal }}
+"""
+
+PLAN_FLOW = """---
+name: plan
+inputs:
+  - name: goal
+    type: text
+steps:
+  - id: plan
+    type: agent
+    agent_id: vaf_builder
+    task_id: plan_goal
+    inputs:
+      goal: "{{ inputs.goal }}"
+  - id: format
+    type: script
+    script: format_plan
+    inputs:
+      plan: "{{ steps.plan }}"
+---
+
+```python
+def format_plan(plan):
+    ids = [t["id"] for t in plan["tasks"]]
+    for t in plan["tasks"]:
+        for d in t["depends_on"]:
+            if d not in ids:
+                raise ValueError(f"{t['id']} depends on unknown {d}")
+    return ids
+```
+"""
+
+
+def test_a_check_between_fields_of_a_sample_is_a_hint(workbench):  # noqa: F811
+    """A planner's sample has an id and a dependency that never match; as
+    an error a round loosened the right check into dropping unknown
+    dependencies silently (qwen3.8:27b, 2026-12-06)."""
+    result = run_tool(check_flow_draft, workbench.project, json_output=True,
+                      flow_text=f"````markdown\n{PLAN_FLOW}````\n```markdown\n{PLAN_TASK}```",
+                      example_inputs="goal: a workshop").data
+    assert result["errors"] == 0, result["report"]
+    assert "failed on a sample" in result["report"] and "do not loosen it" in result["report"]

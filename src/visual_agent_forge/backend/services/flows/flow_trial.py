@@ -51,6 +51,8 @@ LOOP_ITEMS = 2
 LOOP_ITEMS_CATCHING = 5
 TIMEOUT_SECONDS = 120
 PREFIX = "Trial run with the example inputs: "
+# In every sample the trial puts in for a model's answer (see _Sample)
+SAMPLE_MARK = "(sample of "
 
 
 class Placeholder(str):
@@ -99,9 +101,18 @@ def parse_inputs(text: str | dict[str, Any] | None, fields: list[Any] | None = N
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError:
-        data = None
+        # "ziel: Prepare a workshop: a plan, …": the second colon breaks YAML
+        key, sep, rest = text.strip().partition(":")
+        data = {key: rest.strip()} if sep and "\n" not in text.strip() else None
     if isinstance(data, dict):
-        return _by_name(data, fields)
+        given = _by_name(data, fields)
+        names = {f.name for f in fields or []}
+        # A sentence with a colon ("Prepare a workshop: a plan, …") reads as
+        # a key no input has, and no name has spaces: it is the value
+        # (the Hermes request's example went unused, 2026-12-06)
+        sentence = len(given) == 1 and not set(given) & names and " " in str(next(iter(given))).strip()
+        if not (fields and sentence):
+            return given
     needed = [f.name for f in fields or [] if f.default is None]
     if fields:
         # Just a value: it is meant for the flow's first input that needs one
@@ -185,6 +196,11 @@ class _Trial:
         self.reads_cut: dict[str, str] = {}
         # Tool steps whose text argument got a whole record, by step id
         self.wrong_shapes: dict[str, str] = {}
+        # Scripts that made an empty list out of a list with real items, by
+        # step id: (items they got, the empty fields: '' for the result itself)
+        self.emptied: dict[str, tuple[int, set[str]]] = {}
+        # Loops left with nothing by such a script: (path, script, items)
+        self.emptied_loops: list[tuple[str, str, int]] = []
 
     def task(self, task_id: str | None) -> Any:
         from visual_agent_forge.backend.core import task_loader
@@ -268,9 +284,29 @@ class _Script(_Sample):
             loop = next((loop for loop in self.trial.cut if re.search(rf"steps\.{re.escape(loop)}\b", written)), None)
             if loop:
                 self.trial.reads_cut[step.id] = loop
-            return await self.real.execute(step, step_index, context, resolved_inputs)
+            result = await self.real.execute(step, step_index, context, resolved_inputs)
+            self._note_emptied(step, resolved_inputs, result)
+            return result
         self.trial.sampled[step.id] += 1
         return self.trial.guess(step, None)
+
+
+    def _note_emptied(self, step: FlowStep, inputs: dict[str, Any], result: Any) -> None:
+        """A script that got a list of texts and gave an empty one: a filter
+        testing for a record where the step before gives text (qwen4 and
+        qwen3.8:27b dropped every page that was not a dict, while
+        scrape_website gives the text itself). A filter over records by
+        their values (no unpaid invoice in the examples) may well keep
+        nothing, and stays a hint. The loop that then has nothing to go over
+        says which."""
+        real = max((sum(1 for item in value if isinstance(item, str) and item.strip())
+                    for value in inputs.values() if isinstance(value, list)), default=0)
+        if not real:
+            return
+        empty = {""} if result == [] else (
+            {key for key, value in result.items() if value == []} if isinstance(result, dict) else set())
+        if empty:
+            self.trial.emptied[step.id] = (real, empty)
 
 
 class _Loop(LoopStepHandler):
@@ -285,7 +321,12 @@ class _Loop(LoopStepHandler):
         items = super()._resolve_items(step, context, resolved_inputs)
         path = context.path_for(step.id)
         if not items:
-            self.trial.empty_loops.append(path)
+            source = re.search(r"steps\.(\w+)(?:\.(\w+))?", str(step.loop_over or step.over or ""))
+            emptied = self.trial.emptied.get(source.group(1)) if source else None
+            if source and emptied and (source.group(2) or "") in emptied[1]:
+                self.trial.emptied_loops.append((path, source.group(1), emptied[0]))
+            else:
+                self.trial.empty_loops.append(path)
         limit = LOOP_ITEMS
         if step.on_error != "fail":
             self.trial.catching.add(path)
@@ -419,8 +460,35 @@ async def try_draft(config: FlowConfig, project: ProjectContext, session_id: str
         return [FlowProblem(severity="warning", message=f"{PREFIX}could not run: {exc}")]
     problems = _problems(run, trial)
     if summary is not None:
-        summary.append(summary_line(trial))
+        data = data_line(run)
+        summary.append(summary_line(trial) + (f" {data}" if data else ""))
     return problems
+
+
+def data_line(run: FlowRunState) -> str:
+    """How many items each step gave in the trial, for the person: a filter
+    that dropped every page showed as "0 errors, 1 hint" (qwen4, 2026-12-05),
+    while the trial knew "6 in, 0 out". Lists and the list fields of a
+    result count; text and single values are left out. Steps inside a loop
+    are counted by their loop."""
+    parts = []
+    for state in run.steps.values():
+        if "[" in state.path or state.status is not StepRunStatus.COMPLETED:
+            continue
+        counted = _counted(state.result)
+        if counted:
+            parts.append(f"{state.path} {counted}")
+    return ("Items per step: " + "; ".join(parts) + ".") if parts else ""
+
+
+def _counted(result: Any) -> str:
+    if isinstance(result, list):
+        failed = sum(1 for item in result if isinstance(item, dict) and "error" in item)
+        return f"{len(result)}" + (f" ({failed} failed)" if failed else "")
+    if isinstance(result, dict):
+        fields = [f"{key} {len(value)}" for key, value in result.items() if isinstance(value, list)]
+        return ", ".join(fields)
+    return ""
 
 
 def summary_line(trial: _Trial) -> str:
@@ -466,9 +534,30 @@ def _problems(run: FlowRunState, trial: _Trial) -> list[FlowProblem]:
                             f"loop '{loop}' on its first {kept} of {total} items; a real run gives this script all "
                             "of them. If it fails only for that (a count compared with a full list), keep it."))
                 continue
+            if SAMPLE_MARK in state.error:
+                # A check between fields of a model's answer (ids that must
+                # match, a date to parse) cannot hold for samples; as an
+                # error a round loosened a right check (qwen3.8:27b dropped
+                # unknown dependencies silently instead, 2026-12-06)
+                problems.append(FlowProblem(
+                    severity="warning", step_id=state.step_id,
+                    message=f"{PREFIX}step '{state.path}' failed on a sample: "
+                            f"{state.error.splitlines()[0][:400]} The trial put samples in for the answers of "
+                            "models (texts like '(sample of step …)'); they cannot meet checks between their "
+                            "fields. If the check is right for real answers, keep it as it is: do not loosen it "
+                            "for the trial."))
+                continue
             problems.append(FlowProblem(
                 severity=severity, step_id=state.step_id,
                 message=f"{PREFIX}step '{state.path}' failed: {state.error.splitlines()[0][:400]}{guessed}"))
+    for path, script, count in trial.emptied_loops:
+        problems.append(FlowProblem(
+            severity="error", step_id=path.split("[")[0].split(".")[-1],
+            message=f"{PREFIX}loop '{path}' had nothing to go over: script '{script}' made an empty list out "
+                    f"of the {count} texts it got. A filter that drops every text usually tests for a record "
+                    "(isinstance(x, dict), x['text']) where the step before gives the text itself, as "
+                    "scrape_website and read_file do (a loop's items are its last step's results). If these "
+                    "examples truly have nothing to keep, say so in your answer."))
     for path in trial.empty_loops:
         problems.append(FlowProblem(
             severity="warning", step_id=path.split("[")[0].split(".")[-1],

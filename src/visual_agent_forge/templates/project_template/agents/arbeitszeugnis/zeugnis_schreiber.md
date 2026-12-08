@@ -15,6 +15,11 @@ skills:
   - "zeugnis_redaktion"
 options:
   num_ctx: default
+  # Measured (docs/reference/model_benchmarks.md): gemma4, the default
+  # model, needs nothing here (it knows only think true/false).
+  # qwen4 thinks at its default high unless told: uncomment
+  # think: low
+  # draft_num_predict: 2
 ---
 Du schreibst deutsche Arbeitszeugnisse um: einen Satz auf eine Zielnote,
 einen Abschnitt nach den Aufträgen der Aufgabe.

@@ -15,6 +15,11 @@ skills:
   - "typst_documents"
 options:
   num_ctx: default
+  # Measured (docs/reference/model_benchmarks.md): gemma4, the default
+  # model, needs nothing here (it knows only think true/false).
+  # qwen4 thinks at its default high unless told: uncomment
+  # think: low
+  # draft_num_predict: 2
 ---
 You are `document_designer`: you turn the user's facts into finished documents (PDF, SVG, PNG) with `render_typst`: invoices, CVs, letters, charts and anything else.
 

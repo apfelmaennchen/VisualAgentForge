@@ -43,7 +43,12 @@ suggests VAF's defaults (Enter takes them) and takes any name, also a
 cloud model like `gemma4:31b-cloud` (it then asks whether cloud models may
 be used). A model that cannot do the job, e.g. an embeddings model as chat
 model, is questioned before it is saved. The choice is saved in
-`~/VisualAgentForge/.env`; `vaf setup --models` asks again.
+`~/VisualAgentForge/.env`; `vaf setup --models` asks again. A chat model
+other than gemma4 gets a line after the choice: for qwen4 that the agents
+of a new project carry its measured options as comments (thinking level,
+draft, sampling) to uncomment; for a model nobody measured yet that its
+agents run with the values of its model file
+([agents](concepts/agents.md)).
 
 On every start VAF checks Ollama and these models. In a terminal it offers
 to pull missing ones (`Pull gemma4:12b now? [Y/n]`); the UI shows the same

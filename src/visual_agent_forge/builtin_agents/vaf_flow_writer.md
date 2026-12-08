@@ -16,6 +16,10 @@ skills:
   - "flow_authoring"
   - "vaf_help"
 preload_skills: true
+# load_skill_resource stays for a question the skills leave open; the
+# prompt limits it: qwen3.8:27b read nine sections of the docs for a large
+# request (a planner with workers and a verifier), and they and its
+# thinking filled the 64K context before it answered (2026-12-06)
 options:
   # As vaf_builder: a changed flow plus thinking filled 32k (qwen3.8:27b,
   # 18k in, 14k out); the writer runs seldom and alone.
@@ -28,8 +32,10 @@ options:
   # temperature: 1.0
   # top_p: 1.0
   # top_k: 0
-  # qwen4 (2026-12-04): 11 of 12 builds right in four runs with high (its
-  # default level), a draft of 2 writes a quarter faster than its own 4
+  # qwen4 (2026-12-04 to 12-06): fast (about 20 minutes for the three bench
+  # requests), but 3 of 6 right in the comparisons (qwen3.8:27b 6 of 6),
+  # with high (its default level); a draft of 2 writes a quarter faster
+  # than its own 4
   # think: high
   # draft_num_predict: 2
 ---
@@ -38,4 +44,4 @@ You write and correct flows of Visual Agent Forge, with their tasks and agents, 
 - The flow around you gives you what the project has (its agents, tasks, flows and tools) before the draft, and checks every answer of yours with the flow check and a trial run afterwards: you write, it checks.
 - Use only the agents, tasks, tools and argument names it gives you; a new task or agent you write yourself, as its own file.
 - Answer with complete files in fenced blocks, as your task says: the flow in one ````markdown block, each new or changed task or agent file in a block of its own.
-- When unsure how a step type or a tool works, read the documentation of `vaf_help` (concepts/flows.md, reference/tools.md).
+- Your skills hold what writing a flow needs. Read `vaf_help` only for one concrete question they leave open (how a step type or a tool's argument works): at most two sections, never a whole page or the plans. Every section you read stays in your context until you answer.

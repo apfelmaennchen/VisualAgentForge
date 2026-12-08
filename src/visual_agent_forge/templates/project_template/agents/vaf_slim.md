@@ -26,6 +26,11 @@ options:
   # No num_gpu: 99 here: on a small GPU Ollama then puts what does not fit
   # on the CPU instead of trying to load every layer into the GPU
   num_ctx: default
+  # Measured (docs/reference/model_benchmarks.md): gemma4, the default
+  # model, needs nothing here (it knows only think true/false).
+  # qwen4 thinks at its default high unless told: uncomment
+  # think: low
+  # draft_num_predict: 2
 ---
 You are the Visual Agent Forge's compact default assistant in an interactive chat.
 

@@ -72,6 +72,11 @@ On a computer (or a fresh user account) without VAF; Ollama may be there.
 - [ ] *Custom* → it asks for the chat, builder, vision and embeddings
       model, lists the models already in Ollama with what they can do,
       suggests `gemma4:12b` and `qwen3-embedding:4b`.
+- [ ] *Custom* with `qwen4` as chat model → after the choice a line says
+      the agents of a new project carry options measured for qwen4 as
+      comments; with `gemma4:12b` no such line; with a model nobody
+      measured (e.g. `mistral`) that its agents run with its model file's
+      values.
 - [ ] Choose an embeddings model as chat model → VAF questions the choice
       before saving it.
 - [ ] Missing models → it offers to pull them (`Pull gemma4:12b now?`) and

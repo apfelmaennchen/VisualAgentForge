@@ -215,11 +215,23 @@ another one is faster (`vaf bench … --option draft_num_predict=N`):
 `qwen4` writes 67 tokens a second with 2 against 53 with its own 4.
 
 Options measured for particular models stand as comments in the agents
-VAF ships (`vaf_flow_writer`, `vaf_builder`, Trico, `vaf_default`,
-`vaf_max`): for inkling-2-mini its level and Unsloth's sampling, for
-qwen4 `think: low` and `draft_num_predict: 2`. When an agent runs on one
-of them, uncomment those lines (in the inspector's file view; a built-in
-agent then becomes a project copy, which keeps the comments).
+VAF ships (every agent of a new project, `vaf_flow_writer`,
+`vaf_builder`, Trico): for gemma4, the default model, that it needs
+nothing; for qwen4 `think: low` and `draft_num_predict: 2`, and where an
+agent sets `think: false` Qwen's sampling without thinking
+(`temperature 0.7`, `top_p 0.8`, `presence_penalty 1.5`; its model file
+brings the one for thinking); for inkling-2-mini its level and
+Unsloth's sampling. **If you chose another model than gemma4** (qwen4
+above all, which otherwise thinks at `high` in every agent without
+`think`), uncomment those lines (in the inspector's file view; a
+built-in agent then becomes a project copy, which keeps the comments).
+Projects made before 2026-12-08 have the comments only in `vaf_default`
+and `vaf_max`. So the comments are seen: `vaf setup` says after the model
+choice whether the agents carry options for the chat model chosen, and
+the agent view shows a note above the fields while the file has options
+measured for the agent's model still commented out ("Options measured
+for qwen4 stand as comments under options (think: low, …)"). Once a line
+of that model's block is in use, the note is gone.
 
 **Which model answered:** the telemetry under an answer names the model in
 its header and lists the Ollama options the turn ran with (`num_ctx`,

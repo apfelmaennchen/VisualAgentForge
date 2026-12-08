@@ -22,6 +22,8 @@ developer's.
 | [The `vaf` command](reference/cli.md): run flows from a terminal or cron | written |
 | [Configuration](reference/configuration.md): app settings, project `.env`, model aliases | written |
 | [Tool reference](reference/tools.md): every tool with its parameters, approval rule and settings | generated |
+| [Model benchmarks](reference/model_benchmarks.md): which models work as agents and flow builders, by model | written |
+| [Meeting transcripts](reference/bench_meetings.md): the bench's meetings and the tasks a minutes flow should find | written |
 | Agent, task and flow file fields (complete) | planned (flow fields are in *Flows*) |
 | **Examples** | |
 | [Arbeitszeugnis](examples/arbeitszeugnis.md): the German example pack (not in the release) | written |
@@ -40,7 +42,139 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-08
+- The agents of a new project carry the options measured for gemma4 and
+  qwen4 as comments: gemma4, the default model, needs nothing; for qwen4
+  `think: low` and `draft_num_predict: 2`, and Qwen's sampling without
+  thinking where an agent sets `think: false`. Who chose qwen4 uncomments
+  them ([agents](concepts/agents.md)). So they are seen: `vaf setup`
+  says so after choosing a chat model other than gemma4, and the agent
+  view shows a note while the agent's file has options measured for its
+  model still commented out.
+- [Model benchmarks](reference/model_benchmarks.md#measured-with-vaf-bench-flow-2026-12-07):
+  qwen4 without thinking with Qwen's sampling for it: no answer broke
+  off, 86 %, but none of the tasks nobody took on. In a chat its German
+  is clearly weaker than qwen3.8:27b's or gemma4:26b's.
+
+### 2026-12-06
+- `vaf bench-flow`: measures models in a flow. A fixed meeting flow of the
+  bench runs with each model in every agent step on the four meeting
+  transcripts (one call extracts every task, the review is answered
+  unchanged, a mail draft per person); the report has the times, the
+  extraction's pace and the list counted against a key per transcript:
+  tasks found, the right person, the traps, what is wrong, and the lines
+  no key matched for a person to read. Runs alternate between the models.
+- `cli.py` split: the bench and knowledge commands in modules of their own.
+- *Build a flow*: the builder's skill `flow_authoring` has a rule for items
+  that build on each other: waves, a loop per level and a script between
+  them that hands each item the results of the ones it names, by id, not
+  position (a loop's items do not see each other's results; a planner
+  flow passed only descriptions). Its writer `vaf_flow_writer` reads the
+  docs only for one concrete question, at most two sections: for a large
+  request qwen3.8:27b read nine and filled its 64K context before it
+  answered. The qwen4 comment in the builders' agent files says 3 of 6
+  right in the comparisons.
+- The builder's skill `flow_authoring`: an empty answer of a model is a
+  failure, not a result (a task with an output schema let qwen4 answer a
+  mail with `{"result": ""}`, valid JSON); the script after the step
+  names it, and fields later steps read are required.
+- The builder's skill `flow_authoring`: JSON only where a script reads
+  the fields; a judgment a person reads (a verifier's assessment, a
+  letter) is text. Under a schema, thinking models wrote empty or garbled
+  answers in three runs of the planner flow.
+- The builder's skill `flow_authoring`: what a later step or the person
+  must be able to check (sources, sums, data read, completeness) is done
+  in steps of the flow, not inside an agent's tool calls; what an agent
+  says about its own work is no proof. A recipe for checkable sources
+  (search as tool steps, a script checks every URL against the hits) is in
+  `concepts/flows.md`, *A big job in small steps*.
+- `vaf bench-flow` without thinking (`think=false`): qwen4 88 % in 37 s a
+  run and every task nobody took on, once breaking off mid-answer;
+  gemma4:26b 83 %, gemma4:12b 77 %, gemma4:e4b 72 % in 17 s; thinking took
+  two to three times the time for five points at most.
+- `vaf bench-flow` with one thinking level for all (`think=low`, draft 2):
+  qwen4 and gemma4:26b equal at 88 % (qwen4's lead of the day before was
+  its default `high`), gemma4:12b 82 %, gemma4:e4b 72 % in 30 s a run; the
+  times halved with the mails no longer thinking. Two more wordings and an
+  optional task in the keys.
+- `vaf bench-flow` fairer: the mail agent runs without thinking (with
+  their defaults gemma4:12b and 26b thought 2,000 tokens a mail), the
+  report names each agent's options ("think: the model's default" where
+  none was set) and the tokens a mail took, and every deadline the
+  meetings name is checked (a column *Dates*). The results so far are
+  marked as measured with each model's default thinking.
+- Roadmap: a plan for a library of sub-flows (research with checked
+  sources, figures by script, a text draft, a check against the goal,
+  task extraction) in an example pack, and the Hermes planner flow built
+  on them.
+- `vaf bench-flow`, first real runs (four per model and transcript): qwen4
+  found 226 of 244 meeting tasks, gemma4:26b 212 (it leaves out the tasks
+  nobody took on), in a quarter less time; of the small ones `gemma4:e4b`
+  found 77 % in 36 s a run (`gemma4:12b` 80 % in 277 s), `gemma4:e2b` as
+  much with more wrong people, `gpt-oss:20b` 73 % and erratic.
+  The count got sharper on these runs: a merged line stands for each of
+  its person's tasks, two names ("Michael und Sarah") count for either,
+  text in brackets does not decide which task a line is, a follow-up a
+  strict reading counts is no duplicate.
+- Model benchmarks: with `gemma4:12b` everywhere the planner flow beats
+  the chat, also a chat told the method (plan, parts one by one, research
+  first, a check): that chat called no tool, said it had searched, and
+  confirmed its invented sources in its own check.
+- Model benchmarks: a planner flow against one chat message for the same
+  workshop goal: the chat in 91 s complete and consistent, the flow in
+  19.5 minutes with an empty mail and verifier; where a flow should win.
+- *Build a flow*: the example inputs shape the inputs and the trial, not
+  the prompts (a rule in the skill `flow_authoring`, and a question of the
+  design review): a planner flow built with a workshop as its example had
+  a verifier asking for the workshop's schedule and invitation, whatever
+  the goal.
+- The trial of *Build a flow*: an example input that is a sentence with a
+  colon ("Bereite einen Workshop vor: einen Ablaufplan, …") is the value of
+  the flow's input; it was read as a name no input has, and the trial did
+  not start ("'Ziel' is required"). `ziel: …` with a second colon in the
+  value works too.
+- The trial of *Build a flow*: a script that fails on a sample of a
+  model's answer (the message holds "(sample of step …)") is a hint, not
+  an error, saying to keep a check that is right for real answers. As an
+  error, a correction round turned a planner flow's check of dependencies
+  into dropping unknown ones silently.
+- The builder's skill `flow_authoring`: what a person edits in a review is
+  read back strictly (an error naming the line, never skipped or filled
+  with a default), and every step after the review reads the edited
+  field.
+- Flows roadmap: an idea, several small models against one large one
+  (three small extractions with a vote or union against one large one,
+  measured with `vaf bench-flow`, on one and on two computers).
+- Model benchmarks: the page is ordered by model (gemma4, qwen3.8, qwen4,
+  inkling-2-mini, gpt-oss, nemotron, others, cloud), then the builders
+  compared, meetings, Ollama and the hardware, reranking; a third of its
+  length. *In short*: qwen4 is the fast candidate for agents and chat in
+  place of gemma4:26b, not a builder of first choice; the builders are
+  qwen3.8:27b, then inkling-2-mini. The meetings' task lists moved to
+  [meeting transcripts](reference/bench_meetings.md).
+- Model benchmarks: the three builders compared a second time; over both
+  runs qwen3.8:27b six of six right without a round (about 50 minutes),
+  inkling-2-mini five of six (30), qwen4 three of six (20).
+- *Build a flow*: the line on the trial run ends with the items each step
+  gave ("dedupe hits 6; scrape 5 (1 failed); filter sources 0"), so a step
+  that drops everything shows in the result, not only in the check.
+- The trial of *Build a flow*: a loop with nothing to go over is an error
+  when a script made that empty list out of a list of texts (a filter
+  testing for a record where the step gives text); empty input, failed
+  items or records filtered by their values stay a hint. qwen4 and qwen3.8:27b each built a *sources* that rated
+  nothing, and the hint alone started no round.
+- Model benchmarks, *In short*: qwen3.8:27b is the builder again, qwen4 the
+  fast one (read its flow before you trust it).
+- Model benchmarks: qwen4, qwen3.8:27b and inkling-2-mini as builders side
+  by side. qwen3.8:27b all right without a round (49 minutes), inkling all
+  right (28.5), qwen4 fastest (22) with a broken *sources*; the check's rule
+  on doubled backslashes caught its first real case.
+
 ### 2026-12-05
+- README: *What it is good at* instead of a list of use cases: the patterns
+  VAF is made for, each with an example, and that the blocks make other
+  processes too (the employment reference, a pack not in the release, is
+  out); the builder models as measured this week.
 - Model benchmarks: two more builder runs, qwen4 and qwen3.8:27b. Read
   again, qwen4's *minutes* merges duplicates by similar or the same words,
   never by meaning; *In short* now names qwen4 the fast builder and

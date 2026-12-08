@@ -84,6 +84,7 @@ $ echo $?
 | `vaf setup` | Checks Ollama and the configured models, pulls missing ones; `--models` chooses them |
 | `vaf bench [<model> …]` | Measures models as agents on this computer: the same two chat prompts with tool calls for each model, a report like the chat's telemetry; see [measuring models](#measuring-models). Exit code 1 when a model failed |
 | `vaf bench-build <model> …` | Measures models as flow builders: the same requests built with *Build a flow*, each model as its writer `vaf_flow_writer`; unattended, takes hours; see [measuring builders](#measuring-builders). Exit code 1 when a build did not complete |
+| `vaf bench-flow <model> …` | Measures models in a flow: the bench's meeting flow on its transcripts, every agent step on the model, the review answered unchanged, the task list counted against a key; see [measuring models in a flow](#measuring-models-in-a-flow). Exit code 1 when a run did not complete |
 | `vaf tools [<tool>]` | Lists the tools, or shows one with its parameters (`--markdown`: the [tool reference](tools.md)) |
 | `vaf tool-calls` | The log of tool calls agents made, oldest of the newest N first: time, ✔ ran / ✘ failed or refused / – not run, tool, approval, arguments, agent, session; results of failed calls below. See [tools](../concepts/tools.md#what-happened-history-and-tool-call-log) |
 
@@ -120,8 +121,10 @@ $ echo $?
 | `--agent A,A` | `bench` | The project template's agents to run each model as, e.g. `vaf_slim,vaf_default,vaf_max` (default `vaf_default`) |
 | `--thinking-history`, `--no-thinking-history` | `bench` | `include_thinking_history` for the agents: keep the thinking of earlier turns or leave it out, whatever the model (default: the agent's, `auto`: left out for gemma4, kept for other models; the report's model lines say which). The *Model calls* lines show the effect on the cache: prompt 2's first call |
 | `--warm` | `bench` | Do not unload a model before its first prompt (no cold start) |
-| `--num-ctx N`, `--option KEY=VALUE` | `bench` | Ollama options for all models and agents, over the agent's own (`num_ctx`, e.g. `think=false`, `draft_num_predict=4`; repeatable) |
-| `--note TEXT` | `bench` | Written into the report, e.g. your hardware: `"Ryzen AI Max 385, 64 GB, Vulkan"` |
+| `--num-ctx N`, `--option KEY=VALUE` | `bench`, `bench-flow` | Ollama options for all models and agents, over the agent's own (`num_ctx`, e.g. `think=false`, `draft_num_predict=4`; repeatable) |
+| `--transcript NAME,NAME` | `bench-flow` | The meeting transcripts to run the flow on (default all): `besprechung`, `besprechung_lang`, `strategie_meeting`, `crm_meeting` |
+| `--runs N` | `bench-flow` | Each transcript N times per model (default 1); the runs alternate between the models |
+| `--note TEXT` | `bench`, `bench-flow` | Written into the report, e.g. your hardware: `"Ryzen AI Max 385, 64 GB, Vulkan"` |
 | `--json`, `--no-save` | `bench` | The results as JSON; do not keep the report in `~/VisualAgentForge/bench/` |
 | `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |
 
@@ -147,7 +150,9 @@ The models are `VAF_DEFAULT_MODEL`, `VAF_BUILDER_MODEL`,
 for them as the first start does: a size (*Small*, *Standard*, *Large*:
 the models measured for that much GPU memory) or *Custom* (the installed
 ones are listed, the defaults suggested, cloud models allowed on request),
-and saves them in `~/VisualAgentForge/.env`.
+and saves them in `~/VisualAgentForge/.env`. For a chat model other than
+gemma4 it then says whether the project agents carry options measured for
+it as comments.
 By default chat and vision use the same model (`gemma4:12b`), listed and
 pulled once; a different vision model is optional (`--with-vision`). Cloud models (`…-cloud`)
 are never pulled. Without a terminal, `vaf setup` only reports unless you
@@ -285,6 +290,57 @@ you to read there. The bench does not run the flows it built (they wait
 for your reviews). Several models take hours (a dense 27B model about
 10 to 20 minutes per build): start it in the evening; the progress lines
 on stderr carry the time.
+
+### Measuring models in a flow
+
+`vaf bench` sends two chat prompts; a flow asks something else of a
+model: one step that judges a whole text and many short ones after it.
+`vaf bench-flow` runs one fixed flow of the bench with each model in
+every agent step, in a copy of the project template (your project is not
+touched), on the bench's meeting transcripts:
+
+```console
+$ vaf bench-flow gemma4:26b qwen4 --runs 2 --note "Ryzen AI Max 385, 64 GB, Vulkan"
+$ vaf bench-flow qwen4 --transcript besprechung_lang --option think=low --option draft_num_predict=2
+```
+
+The flow (*Tasks from a meeting (bench)*): one agent call extracts every
+task of the whole transcript (who, what, until when; merged, corrections
+and hand-overs followed, tasks nobody took on apart), a review shows the
+list, a script groups it per person, one agent call per person drafts a
+mail, nothing is sent. The bench answers the review with the list as it
+stands, as a person who changes nothing.
+
+The transcripts (`--transcript`, default all): `besprechung` (775 words,
+the build task *minutes*), `besprechung_lang` (3,900 words, 29 tasks),
+`strategie_meeting` (1,100 words, corrections and hand-overs) and
+`crm_meeting` (700 words, a task with a condition); what each holds:
+[meeting transcripts](bench_meetings.md). `--runs N` runs each one N
+times; the runs alternate between the models (A, B, A, B), each starts
+cold. `--option` and `--num-ctx` set the Ollama options of every agent
+step (without them the agents keep their own and the model's defaults),
+except that the mail agent always runs with `think: false`: a short mail
+from a given list needs no thinking, and with their defaults some models
+thought 2,000 tokens a mail, which the run then measured instead of the
+extraction. Without `--option think=…` the extraction thinks as each
+model's default says, so models are compared with different settings;
+for a fair comparison give the same level to all (`think=low`, or
+`think=true` / `false` for a model whose thinking is only on or off),
+and once `think=false`.
+
+The report has a row per run: the total time, the extraction's seconds,
+tokens and writing pace, the mails (drafted of people, in seconds, tokens
+a mail), and the list counted against the transcript's key: tasks found,
+of those with the right person, of those with a deadline in the meeting
+the ones with the right deadline, the traps passed (the corrected date,
+the hand-over, tasks nobody took on, a task for everyone), and what is
+wrong (wrong person, wrong date, listed twice, no task). Below the table
+the options each agent ran with per model ("think: the model's default"
+where none was set). Below it per run the
+missed tasks and the lines no key matched: those are for you to read,
+a mistake or a wording the key's patterns miss
+(`bench_data/meeting_keys.yaml`). It is saved with each run's record in
+`~/VisualAgentForge/bench/<time>_flow/`.
 
 ### Inputs
 

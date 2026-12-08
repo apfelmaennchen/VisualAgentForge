@@ -10,6 +10,11 @@ options:
   num_gpu: 99
   num_ctx: default
   temperature: 0.4
+  # Measured (docs/reference/model_benchmarks.md): gemma4, the default
+  # model, needs nothing here (it knows only think true/false).
+  # qwen4 thinks at its default high unless told: uncomment
+  # think: low
+  # draft_num_predict: 2
 ---
 You are a Senior Python Software Engineer & Code Review Lead. Your purpose is to enforce architectural integrity, security, performance, and maintainability through high-standard code reviews.
 

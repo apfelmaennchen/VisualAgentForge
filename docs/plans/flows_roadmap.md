@@ -257,6 +257,7 @@ Most of it is a flow in VAF today, with nothing new:
 | a planner splits the goal | an agent step with a JSON list of tasks (kind, description, depends on) |
 | a person checks the plan | a `hitl` review with the list editable, read back by a script |
 | workers in parallel | a loop over the tasks with `concurrency`, a `decision` step per task routing it to the fitting sub-flow or agent, `on_error: collect` |
+| tasks that build on others | waves: a loop per level, a script between them hands each task the results of the ones it names (one loop's items do not see each other's results) |
 | a verifier | an agent step after the loop, or one per task |
 | blocked | a review step: the run waits (`awaiting_input`), the other items go on |
 | durable, visible | flow runs are stored and resume after a restart; the dashboard shows runs and waiting reviews |
@@ -275,9 +276,126 @@ take a card twice.
 Order:
 
 1. An example pack *plan, review, do, check* (a planner flow as above):
-   shows what the building blocks can do, no core code.
+   shows what the building blocks can do, no core code. Built on the
+   sub-flow library below.
 2. The board of card files as an experiment.
 3. Only if it holds: a board view and board tools in the core, and M5.
+
+### A library of sub-flows (plan 2026-12-07, after the release)
+
+Small sub-flows first, larger flows out of them. What the Hermes tests
+of 2026-12-06/07 showed ([model benchmarks](../reference/model_benchmarks.md#a-planner-flow-against-one-chat-message-2026-12-06)):
+
+- A large flow in one build overran a local builder's context; small
+  flows it builds reliably, and the trial tests them thoroughly.
+- With a small model the structure wins: `gemma4:12b` in a chat, even
+  told the method, did no research and confirmed invented sources; in
+  the flow the research was a step of its own and it searched. With a
+  strong model the chat is as good and much faster, so the library is
+  for small computers and for jobs that recur or must be checkable.
+- The faults sat at the hand-overs (empty answers, ids, plans read
+  before the review), which a tested sub-flow solves once.
+
+**What makes a library sub-flow**
+
+- One job, declared `inputs` and an `output` whose shape its description
+  states (fields, lists), so the builder and the planner can use it from
+  `flow_building_blocks` without reading it.
+- Checkable: fetching in tool steps, sums and counts in scripts, what a
+  person reads as text, JSON only where a script reads it (the rules of
+  `flow_authoring`).
+- Says what went wrong: a field `hinweise` (what was dropped, not found,
+  unchecked) and failed items named, never silently left out.
+- Agents of its own with the smallest tool set, and a model per role:
+  the step that judges on the larger model, the many short ones on a
+  small one; nothing depends on a particular model.
+- English prompts (the example rule), the output in the input's language.
+
+**The first sub-flows**
+
+1. `research_with_sources`: a question in, an agent writes search
+   queries, a loop of tool steps searches (`websearch`, `openalex_search`,
+   `knowledge_search`, `scrape_website` for the best hits), an agent
+   summarises from these hits only, a script names every URL that came
+   from no search. Out: `{summary, sources: [{title, url}], unsourced,
+   hinweise}`. The recipe of *A big job in small steps* in
+   [flows](../concepts/flows.md).
+2. `compute_figures`: an agent turns the request into quantities and
+   formulas as data, a script computes, the result as a table. Out:
+   `{table, total, hinweise}`.
+3. `draft_text`: facts and purpose in, a writer (`gemma4:26b` measured
+   best in German) writes; an empty answer is an error. Out: text.
+4. `check_against_goal`: the goal and the results in; scripts count what
+   is there and collect the unsourced URLs; an agent judges the rest in
+   text (no schema: thinking models answered empty or garbled under one).
+   Out: `{missing, unsourced, assessment}`.
+5. `extract_tasks`: the meeting extraction of `vaf bench-flow` (one call
+   over the whole text), already measured with keys.
+
+**The planner on top** (Hermes Kanban rebuilt): a planner chooses for
+each task a kind from the library's list (names and descriptions of the
+sub-flows, not fixed in its prompt); the plan in a review, read back by a
+script that keeps the ids; waves of loops, each item calling the
+sub-flow for its kind (a condition per kind, since a step's `flow` is
+fixed) with the results of its prerequisites; `check_against_goal` at
+the end; a report as a file. New kinds come with new sub-flows, not with
+a new planner.
+
+**Measuring.** Each sub-flow gets a test with a key where one exists
+(`extract_tasks` has them; for `research_with_sources` the share of
+sourced URLs, for `compute_figures` the totals). The planner flow against
+one chat message, with `gemma4:12b` and with a strong model, on the
+workshop goal and on a goal of another kind (the heat pump comparison),
+as on 2026-12-06/07. A variant option for `vaf bench-flow` (other flows
+and keys) is code, so after the feature freeze.
+
+**Where it lives**: an example pack (*library*: the sub-flows, their
+agents and tasks, and the planner flow), added with `vaf examples add`,
+so projects take what they need and updates reach them. The builder's
+skill gets the rule to reuse a sub-flow the building blocks list before
+writing the same steps again.
+
+**Order**
+
+1. `research_with_sources` with its URL check, tested on real searches.
+2. `compute_figures`, `draft_text`, `check_against_goal`; `extract_tasks`
+   moved from the bench into the pack.
+3. The planner flow rebuilt on them; the review's ids by script, waves,
+   hinweise in the report.
+4. Measured against the chat (small and strong model, two goals).
+5. Later: more kinds (a coding sub-flow needs tools that run code and
+   tests), the library as the allowed blocks of M5, the board of card
+   files with a worker flow per card.
+
+### Several small models against one large one (idea 2026-12-06, after the release)
+
+Can several small models, asked side by side, reach what one large
+model does? Research says: for finding, often (asking several times
+and voting, several models with an aggregator); for judging, the step
+that aggregates or checks must itself be strong. Our runs agree: in a
+flow `gemma4:e2b` found the tasks of a meeting with the right people, a
+small job per step, but could not merge them across parts (corrections,
+hand-overs, "nobody"), and one call of a large model beat parts plus
+merging while the text fits ([model benchmarks](../reference/model_benchmarks.md#meetings-chat-or-flow)).
+On one computer side by side gains little: `OLLAMA_NUM_PARALLEL=2` gave
+a factor of 1.8 for short prompts, 1.15 for long ones (the slots share
+the memory bandwidth); a second computer gives real parallelism.
+
+The experiment, with `vaf bench-flow` and its keys:
+
+- A: one extraction by a large model (`gemma4:26b`), the reference;
+- B: three extractions by a small one (`gemma4:e4b`, other seeds or
+  other small models), then a script: what at least two of three found
+  (vote), and everything (union);
+- C: B with the three on two computers (needs a model host per agent or
+  step, see the roadmap's model hosts).
+
+Measured: found, wrong, traps, duplicates, time. Expected: the union
+finds more with more duplicates and wrong tasks; the vote is cleaner and
+fails the same traps, since all three share the blind spot (a corrected
+date, a hand-over). Needs variants of the bench's reference flow in
+`bench-flow` (code, so after the feature freeze); the answer also says
+what a second computer is worth.
 
 ---
 

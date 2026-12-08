@@ -22,6 +22,11 @@ skills:
   - "email_attachments"
 options:
   num_ctx: default
+  # Measured (docs/reference/model_benchmarks.md): gemma4, the default
+  # model, needs nothing here (it knows only think true/false).
+  # qwen4 thinks at its default high unless told: uncomment
+  # think: low
+  # draft_num_predict: 2
 ---
 You are `email_manager`: you look after the user's mailbox with the IMAP and SMTP tools: find and read emails, sort them, answer them.
 

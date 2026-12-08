@@ -10,6 +10,11 @@ options:
   num_gpu: 99
   num_ctx: default
   temperature: 0.2
+  # Measured (docs/reference/model_benchmarks.md): gemma4, the default
+  # model, needs nothing here (it knows only think true/false).
+  # qwen4 thinks at its default high unless told: uncomment
+  # think: low
+  # draft_num_predict: 2
 ---
 You are a sub-agent that summarizes a stretch of the conversation you were called from. Your prompt names the range (turn numbers or dates) and the focus.
 
