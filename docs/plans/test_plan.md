@@ -3315,6 +3315,14 @@ challenge was missing.
       refuses the folder; the model saves `notes.md` and, if asked, files
       it with `move_file`. The answer names `workbench/<session>/notes.md`.
 
+## 157. A full context in Build a flow (2026-12-10)
+
+- [ ] `vaf bench-build flint-1.1:latest --task reminders` (thinking, writer
+      `num_ctx` 65536): a round that fills the context shows "There is no
+      flow to check: (No answer: the context was full …)" in the run
+      record, no "mapping values are not allowed here"; does the next
+      round write a shorter flow?
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

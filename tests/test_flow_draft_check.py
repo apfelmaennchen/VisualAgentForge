@@ -15,6 +15,7 @@ from visual_agent_forge.backend.api.v1.endpoints import flows as flows_endpoint
 from visual_agent_forge.backend.core.project_loader import get_current_project
 from visual_agent_forge.backend.forge.tools.library.flow_tools import SAME_AGAIN, WORSE, check_flow_draft
 from visual_agent_forge.backend.services.flows.flow_draft import check_text
+from visual_agent_forge.backend.forge.ollama_agent.react_orchestrator import context_full_text, empty_answer_text
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.schemas.flows import FlowProblem, problems_text, step_location
 
@@ -1284,6 +1285,17 @@ def test_an_empty_answer_says_so(project):
     data = run_tool(check_flow_draft, project, json_output=True, flow_text="").data
     assert data["errors"] == 1 and "The answer is empty" in data["report"] and "num_ctx" in data["report"]
     assert "Field required" not in data["report"]
+
+
+@pytest.mark.parametrize("note", [context_full_text(65536), empty_answer_text(12)])
+def test_a_note_in_place_of_an_answer_says_so(project, note):
+    """flint-1.1 filled its 64K context with thinking in three rounds: the
+    check read the note '(No answer: the context was full ...)' as YAML and
+    said 'mapping values are not allowed here', twice."""
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=note).data
+    assert data["errors"] == 1
+    assert "There is no flow to check: (No answer:" in data["report"]
+    assert "mapping values" not in data["report"]
 
 
 def test_an_answer_with_only_the_changed_task_keeps_the_flow(project):

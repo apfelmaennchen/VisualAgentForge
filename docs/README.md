@@ -43,6 +43,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-10
+- The flow check says "There is no flow to check: (No answer: the context
+  was full …)" when the builder's context ran out, instead of a YAML error
+  about that note, so the correction round writes the flow again
+  ([flows](concepts/flows.md#the-builder-checks-its-own-flows)).
 - [Model benchmarks](reference/model_benchmarks.md#other-models):
   `flint-1.1` is right in the bench and, without thinking, faster than
   `gemma4:26b` (18 / 15 s); thinking, it writes 7,500 tokens a prompt.

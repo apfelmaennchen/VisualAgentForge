@@ -31,6 +31,11 @@ from visual_agent_forge.schemas.files import definition_slug
 from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep
 
 
+# How the orchestrator's notes in place of an answer begin (a full
+# context, the tool limit reached before a result)
+NO_ANSWER = "(No answer:"
+
+
 def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
                new_tasks: set[str] | None = None, task_files: list[str] | None = None,
                agent_files: list[str] | None = None) -> list[FlowProblem]:
@@ -48,6 +53,15 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
             "The answer is empty: there is no flow to check. Write the whole flow file this time. (A thinking "
             "model can use up the context, num_ctx, with its thinking before it writes a word: then think "
             "less, or give the agent a larger num_ctx.)"))]
+    if text.lstrip().startswith(NO_ANSWER):
+        # The orchestrator's note in place of an answer (a full context, the
+        # tool limit): read as YAML it gave "mapping values are not allowed
+        # here" and sent two correction rounds of flint-1.1 (2026-12-10)
+        # looking for a YAML mistake in a flow nobody had written
+        return [FlowProblem(severity="error", field="answer", message=(
+            f"There is no flow to check: {text.strip()} Write the whole flow file again, without explanations "
+            "around it: short comments, every part the request does not change kept as it is, and less "
+            "thinking before you write."))]
     if not text.lstrip().startswith("---") and "```" in text:
         # No code block was a flow (draft_parts took the whole answer): the
         # YAML error about the answer's first line would say nothing useful

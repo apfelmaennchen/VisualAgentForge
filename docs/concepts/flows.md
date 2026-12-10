@@ -202,7 +202,13 @@ problems to the agent* under it sends them as your message (in the chat,
 as text you can read), and the agent fixes them. A task file whose YAML
 does not load (often a `description` with `: ` in it, without quotes) is
 still offered to the task inspector, and the check says what is wrong
-instead of reporting the task missing.
+instead of reporting the task missing. An answer that is empty, or only
+the note in its place ("(No answer: the context was full …)", the tool
+limit reached), gets that said, with the advice to write the flow again
+without explanations around it and to think less, not a YAML error
+(since 2026-12-10: flint-1.1 filled its 64K context with thinking, and
+"mapping values are not allowed here" sent two rounds looking for a
+mistake in a flow nobody had written).
 
 ### Build a flow
 
