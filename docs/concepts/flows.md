@@ -222,7 +222,12 @@ draft (task `vaf_draft_flow`); a tool step `check_flow_draft` checks it,
 and with errors a correction (task `vaf_correct_flow`) gets only that draft
 and its problems (and the *Flow to change*, whose parts the request leaves
 alone it keeps; a draft cut off at the context limit gets its missing
-parts from there), up to two times; then the check again. An answer that
+parts from there), up to two times; then the check again. A correction
+that sends only the files it changed (a task, an agent) is checked with
+the flow and the other files of the round before, these files in place of
+theirs, and handed on whole (since 2026-12-10: before, the *Flow to
+change* filled in, so a new flow built in the first round was lost and
+the review judged the old one). An answer that
 ends inside its code block is reported as cut off (`vaf_flow_writer` has
 `num_ctx: 65536` for that reason). `vaf_flow_writer` is `vaf_builder`
 without `check_flow_draft` and `flow_building_blocks`: the flow does both

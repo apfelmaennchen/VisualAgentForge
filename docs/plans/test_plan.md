@@ -3335,6 +3335,14 @@ challenge was missing.
       folder selected, a changed file in it fails with "Rebuild the index".
 - [ ] Back with `uv run vaf knowledge reindex -p <project>`.
 
+## 159. A correction with only the changed task (2026-12-10)
+
+- [ ] Rerun *Build a flow* on the copy *Build a flow (plan)* with the
+      planner request (writer `inkling-2-small:cloud`): if a correction
+      sends only a task, the check says "checked with the flow and the
+      other files of the round before", the result holds the new planner
+      flow with all its files, and the design review judges that flow.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

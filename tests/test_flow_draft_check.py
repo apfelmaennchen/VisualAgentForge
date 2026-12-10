@@ -1318,6 +1318,36 @@ def test_an_answer_with_only_the_changed_task_keeps_the_flow(project):
     assert "The answer has no flow file" in alone["report"]
 
 
+def test_a_correction_with_only_a_task_keeps_the_rounds_flow(project):
+    """inkling-2-small's last correction (2026-12-10) sent only the task it
+    fixed: the check completed it with the flow the build started from, so
+    its new planner flow was lost, and the review judged the old one. The
+    round before's flow and other files stay; the task replaces its own."""
+    old_flow = "---\nname: builder\nsteps:\n  - id: a\n    type: agent\n    agent_id: zeugnis_pruefer\n    task_id: satz_bewerten\n    inputs:\n      satz: x\n      bereich: y\n---\n"
+    new_flow = ("---\nname: builder\nsteps:\n  - id: plan\n    type: agent\n    agent_id: planner\n    task_id: make_plan\n"
+                "    inputs:\n      request: x\n  - id: join\n    type: script\n    script: join\n    execution_mode: python\n"
+                "    inputs:\n      plan: \"{{ steps.plan }}\"\n---\n```python\ndef join(plan):\n    return plan\n```\n")
+    agent = "---\nname: planner\nmodel: default\n---\nYou plan.\n"
+    broken = "---\nname: make_plan\ninput_variables: [request]\n---\nPlan {{ request }} like {{ inputs.name }}.\n"
+    fixed = "---\nname: make_plan\ninput_variables: [request]\n---\nPlan {{ request }}.\n"
+    round_before = (f"The new builder.\n\n`````markdown\n{new_flow}`````\n\n````markdown\n{agent}````\n\n"
+                    f"````markdown\n{broken}````\n")
+    answer = f"Only the task changes.\n\n````markdown\n{fixed}````\n"
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer, current_flow=old_flow,
+                    previous_answer=round_before).data
+    assert data["errors"] == 0, data["report"]
+    assert data["flow"].strip() == new_flow.strip()  # not the flow the build started from
+    assert [t.strip() for t in data["task_files"]] == [fixed.strip()]  # the fixed task, not the broken one
+    assert [a.strip() for a in data["agent_files"]] == [agent.strip()]  # kept from the round before
+    assert "checked with the flow and the other files of the round before" in data["report"]
+    # The answer handed on (to the next round, to Take over all) holds all of it
+    assert "def join(plan)" in data["answer"] and "You plan." in data["answer"]
+    # An answer with its flow is taken as it is
+    whole = run_tool(check_flow_draft, project, json_output=True, flow_text=round_before,
+                     previous_answer=round_before).data
+    assert "round before" not in whole["report"]
+
+
 def test_an_agent_file_no_step_uses_is_named(project):
     """The merging step got data_merger, the agent task_reconciler written
     for it stayed unused; Take over all would have saved it."""

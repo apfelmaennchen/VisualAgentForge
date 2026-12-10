@@ -43,6 +43,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-10
+- *Build a flow*: a correction that sends only the task or agent it fixed
+  keeps the flow and the other files of the round before; it was checked
+  with the flow the build started from, and the new flow was lost
+  ([flows](concepts/flows.md#build-a-flow)).
 - `vaf knowledge reindex` and the Knowledge view's update of all folders
   notice another embeddings model than the index's and index every file
   again, instead of counting them as unchanged; `--force` is no longer

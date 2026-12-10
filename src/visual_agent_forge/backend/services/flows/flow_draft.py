@@ -563,3 +563,32 @@ def outline(text: str, project: ProjectContext, agent_files: list[str] | None = 
 
     walk(flow.steps, 0, False)
     return lines
+
+
+def _fenced(body: str) -> str:
+    """A file in a markdown block whose fence is longer than any backtick
+    run inside it (a flow holds ```python blocks)."""
+    longest = max((len(run) for run in re.findall(r"`+", body)), default=0)
+    fence = "`" * max(4, longest + 1)
+    return f"{fence}markdown\n{body.strip()}\n{fence}"
+
+
+def carry_over(answer: str, previous: str) -> str | None:
+    """A correction that answers with a changed file but no flow ("change
+    only what the error names"): the previous round's answer with this
+    answer's files in place of those of the same name, the others kept.
+    None when the answer has its flow or the previous one had none.
+
+    Before, such an answer was completed with the flow the build started
+    from: inkling-2-small's new planner flow (2026-12-10) became the
+    unchanged copy plus the corrected task, and the review judged that."""
+    parts = draft_parts(answer)
+    if parts.found_flow or not (parts.tasks or parts.agents):
+        return None
+    before = draft_parts(previous or "")
+    if not before.found_flow:
+        return None
+    replaced = {name_in(text) for text in parts.tasks + parts.agents}
+    kept = [text for text in before.tasks + before.agents if name_in(text) not in replaced]
+    blocks = [_fenced(before.flow)] + [_fenced(text) for text in kept]
+    return (answer or "").rstrip() + "\n\n" + "\n\n".join(blocks) + "\n"

@@ -81,6 +81,8 @@ steps:
           flow_text: "{{ steps.correction_1 }}"
           example_inputs: "{{ inputs.example_inputs }}"
           current_flow: "{{ inputs.current_flow }}"
+          # A correction with only the changed task keeps this round's flow
+          previous_answer: "{{ steps.check_1.answer }}"
       - id: round_3
         type: condition
         condition: steps.check_2.errors > 0
@@ -104,6 +106,7 @@ steps:
               flow_text: "{{ steps.correction_2 }}"
               example_inputs: "{{ inputs.example_inputs }}"
               current_flow: "{{ inputs.current_flow }}"
+              previous_answer: "{{ steps.check_2.answer }}"
   # Optional: a second model answers the design checklist; the facts it
   # judges (outline, files) come from the last check that ran
   - id: review
