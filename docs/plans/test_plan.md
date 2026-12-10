@@ -3323,6 +3323,18 @@ challenge was missing.
       record, no "mapping values are not allowed here"; does the next
       round write a shorter flow?
 
+## 158. Another embeddings model indexes every file again (2026-12-10)
+
+- [ ] `VAF_DEFAULT_EMBEDDINGS_MODEL=qwen3-embedding:0.6b uv run vaf knowledge
+      reindex -p <project>` (no `--force`): "The knowledge index was built
+      with qwen3-embedding:4b, the embeddings model is now
+      qwen3-embedding:0.6b: every file indexed again.", then the search
+      works; the same command again: every file unchanged.
+- [ ] The same in the UI: change the model in the settings, restart, the
+      Knowledge view's update (all folders) indexes everything; with one
+      folder selected, a changed file in it fails with "Rebuild the index".
+- [ ] Back with `uv run vaf knowledge reindex -p <project>`.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

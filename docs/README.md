@@ -43,6 +43,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-10
+- `vaf knowledge reindex` and the Knowledge view's update of all folders
+  notice another embeddings model than the index's and index every file
+  again, instead of counting them as unchanged; `--force` is no longer
+  needed for it ([knowledge](concepts/knowledge.md)).
 - [Model benchmarks](reference/model_benchmarks.md#embeddings-models-compared-2026-12-10):
   three embeddings models on the Raumfahrt set: `qwen3-embedding:0.6b`
   nearly as good as the 4b on place 1, `embeddinggemma-2` (without its

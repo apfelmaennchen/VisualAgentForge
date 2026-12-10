@@ -74,6 +74,8 @@ async def cmd_knowledge_reindex(args) -> int:
             Path(project.knowledge_dir), folder, force=args.force, progress=progress
         ),
     )
+    if result.rebuilt:
+        print(f"{result.rebuilt}: every file indexed again.")
     print(
         f"knowledge/{folder or ''}: {result.indexed} indexed, {result.skipped} unchanged, "
         f"{result.removed} removed, {len(result.errors)} failed"

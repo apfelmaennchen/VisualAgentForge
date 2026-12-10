@@ -103,7 +103,7 @@ $ echo $?
 | `--status`, `--limit` | `flow runs` | Filter by status; number of runs (default 20) |
 | `--print` | `flow record` | Print the record (Markdown) instead of the path of its file |
 | `--folder` | `knowledge reindex`, `knowledge add` | Only this sub-folder of `knowledge/`; for `add` the folder the page goes into (default `web`, created if missing) |
-| `--force` | `knowledge reindex` | Index unchanged files too (after changing the embeddings model or chunk size) |
+| `--force` | `knowledge reindex` | Index unchanged files too. Not needed after changing the embeddings model: `reindex` of all folders notices it and indexes every file again |
 | `--init` | `knowledge eval` | Create `knowledge_eval.yaml` with an example question |
 | `--file` | `knowledge eval` | Another questions file instead of the project's `knowledge_eval.yaml`, e.g. the test set in VAF's source (`tests/data/hybride_suche/knowledge_eval.yaml`); its runs are compared only with runs of the same file |
 | `--rerank` | `knowledge eval` | Also measure reranking by the chat model (a call of `VAF_RERANK_MODEL` per question) |

@@ -497,8 +497,33 @@ def test_an_index_of_an_older_version_needs_a_rebuild(project):
     finally:
         db.close()
     touch(project.knowledge_dir / "a.md", "Changed text.")
-    assert "older VAF version" in ingest(project).errors[0]
-    assert ingest(project, force=True).errors == []
+    # A sub-folder alone cannot start a new index: its file to index fails
+    touch(project.knowledge_dir / "contracts" / "b.txt", "Changed contract.")
+    assert "older VAF version" in ingest(project, "contracts").errors[0]
+    # The whole knowledge folder is indexed again by itself, no --force needed
+    whole = ingest(project)
+    assert (whole.indexed, whole.skipped, whole.errors) == (2, 0, [])
+    assert whole.rebuilt and "older VAF version" in whole.rebuilt
+
+
+def test_another_embeddings_model_indexes_every_file_again(project, monkeypatch):
+    """embeddinggemma-2 set for a test (2026-12-10): reindex said every file
+    was unchanged, and the search refused the index built with the old
+    model. Unchanged files are kept only while the model is the same."""
+    from visual_agent_forge.backend.services.knowledge import knowledge_service
+
+    ingest(project)
+    monkeypatch.setattr(settings, "DEFAULT_EMBEDDINGS_MODEL", "other-embedder")
+    result = ingest(project)  # read when the ingestor is made, not at import
+    assert (result.indexed, result.skipped, result.errors) == (2, 0, [])
+    assert "built with" in result.rebuilt and "now other-embedder" in result.rebuilt
+    db = get_session_by_path(project.db_path)
+    try:
+        assert knowledge_service.search_hybrid(db, "contract")
+    finally:
+        db.close()
+    again = ingest(project)  # the same model: unchanged files stay
+    assert (again.indexed, again.skipped, again.rebuilt) == (0, 2, None)
 
 
 def test_vectors_use_the_whole_int8_range():
