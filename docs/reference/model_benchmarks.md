@@ -378,8 +378,27 @@ context ran out, and sent the check a sentence instead of a flow
   hundred, and after two prompts the context was at 30K of 32K. Without
   thinking it is faster than `gemma4:26b` and `qwen4`; the sampling
   changed nothing worth a setting, so its own stays. `think: false`
-  stands as a comment in `vaf_default` and `vaf_max`. Not yet tried as a
-  builder, the job it is made for.
+  stands as a comment in `vaf_default` and `vaf_max`.
+
+  **As a builder** (`vaf bench-build`, 2026-12-10, writer `num_ctx`
+  65,536) 2 of 6, the job it is made for notwithstanding:
+
+  - without thinking (44 minutes): *reminders* right, though one agent
+    call drafts all customers' letters; *sources* lost, its last round
+    described the fix in words and wrote no flow; *minutes* merges only
+    identical text, and its parser of the review fails on every line
+    with an empty person or date (`"a – b – "` stripped loses the last
+    separator);
+  - thinking (69 minutes): *sources* right (pages joined by position
+    with `collect`, the review's table and `keep` list as asked);
+    *reminders* lost, all three rounds filled the 64K context with
+    thinking; *minutes* in agents throughout: one merging only identical
+    lines, one parsing the reviewed list and one grouping it, where
+    scripts give the same answer every time.
+
+  Its code is tidy; like qwen4 it does not merge by meaning, and it
+  writes and thinks so much that the draft round alone took 9–12 minutes
+  at 82–100 % of the context.
 - **`glm-4.7-flash`**: no prompt cache in the bench (each tool round read
   again), but in the chat; slow for a MoE (21–35 tokens a second). As a
   builder no flow (11-11).
@@ -447,6 +466,7 @@ read by hand:
 | `qwen3.8:27b` | 6/6 at the first draft (11-02/03); 5/6 with every trial fix (11-27); 6/6 without a round (12-05/06) | 38–56 min | *sources* now and then (the shape of a tool's result) |
 | `inkling-2-mini`, `medium` | 4/6 and one working (11-27); 5/6 (12-05/06) | 21–33 min | *minutes* duplicates by text; doubled backslashes (caught) |
 | `qwen4`, `high`, draft 2 | 3/6 (12-05/06); *sources* 4 of 5 before | 13–22 min | *minutes* never by meaning; slips of form (caught) |
+| `flint-1.1`, with and without thinking | 2/6 (12-10) | 44 min without, 69 with | *minutes* by text; without thinking a last round with no flow, with it a full context |
 | `gemma4:26b`, `gemma4:31b` | about half | 12–14 min for two (11-02) | review steps without the list, deviations from the request |
 | cloud (above) | all | 3–7 min | – |
 | `gpt-oss:20b`, `qwen3.6:35b`, `devstral-small-2`, `granite4.2:30b`, `nemotron-3.5-lightning`, `qwen3-coder`, `lfm2.5:24b`, `glm-4.7-flash` | rarely or never | | flows that pass the check and do not do the job, or no flow |

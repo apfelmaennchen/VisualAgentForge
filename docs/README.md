@@ -48,7 +48,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   `gemma4:26b` (18 / 15 s); thinking, it writes 7,500 tokens a prompt.
   `think: false` for it as a comment in `vaf_default` and `vaf_max`.
   `llama3.3:70b`, with more memory for the GPU: right, but 186 / 85 s at
-  5 tokens a second. How a Ryzen AI Max splits its memory between VRAM
+  5 tokens a second. `flint-1.1` as a builder: 2 of 6, with or without
+  thinking ([flow builders](reference/model_benchmarks.md#flow-builders-compared)).
+  How a Ryzen AI Max splits its memory between VRAM
   and GTT, with AMD's advice for ROCm ([memory](reference/model_benchmarks.md#memory-what-ollama-ps-says-and-what-the-card-holds)).
 
 ### 2026-12-08
