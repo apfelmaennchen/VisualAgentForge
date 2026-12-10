@@ -89,6 +89,7 @@ compares, it is no pace. *Memory* is `ollama ps`, which is often wrong
 | `flint` (39.8B, NVFP4, 11-10) | 53.9 / 33.4 s | 50–51 tok/s | 1,650–2,540 | ✔ | ✔ | 22.4 GB |
 | `inkling-2-mini`, `think=false` (11-26) | 57 / 35 s | 25–28 tok/s | 340–430 | ✔ | ✔ | 24.9 GB |
 | `qwen4`, `think=low`, draft 2 (12-04, Ollama 0.40.21) | 27.8 / 16.2 s | 64–66 tok/s | new tokens 830–950 | ✔ | ✔ | 22.3 GB |
+| `flint-1.1`, `think=false` (Q4_K_M, 12-10) | 18.5 / 15.0 s | 72–74 tok/s | new tokens 1,080–1,260 | ✔ | ✔ | 24.2 GB |
 
 Later re-runs (2026-11-10 to 11-19, newer Ollama, a few more tools in
 `vaf_default`) gave the same speeds within the spread of single runs:
@@ -356,6 +357,29 @@ context ran out, and sent the check a sentence instead of a flow
 
 - **`flint`** (39.8B, NVFP4, 100 % on the GPU even on AMD): as fast as
   gemma4:26b warm, reads fastest; as a builder it lost the URLs (11-11).
+- **`flint-1.1`** (Recursive's coding model, 39.8B MoE with about 2.5B
+  active, Q4_K_M, 24.2 GB, 256K context; tools and thinking, no images,
+  no draft head; thinking only on or off, no levels). Its model file
+  brings Recursive's sampling (`temperature 1`, `top_k 20`, `top_p
+  0.95`); Recursive means thinking to be always on. In the bench
+  (2026-12-10, `vaf_default`, one run each) every setting was right, the
+  warmest city too:
+
+  | Setting | Prompt 1 / 2 | Tokens written |
+  |---|---|---|
+  | as shipped (thinking) | 131.8 / 124.9 s | 7,500 / 7,700 |
+  | `think=low` (means on) | 57.2 / 81.2 s | 3,350 / 5,360 |
+  | **`think=false`** | **18.5 / 15.0 s** | 490 / 490 |
+  | `think=false`, Qwen's sampling without thinking | 17.4 / 12.2 s | 380 / 300 |
+
+  It writes 70–74 tokens a second (faster than `flint`, without a draft),
+  so the time is all in how much it writes: thinking, it ended both
+  prompts with an answer of 3,000–4,400 tokens where others need a few
+  hundred, and after two prompts the context was at 30K of 32K. Without
+  thinking it is faster than `gemma4:26b` and `qwen4`; the sampling
+  changed nothing worth a setting, so its own stays. `think: false`
+  stands as a comment in `vaf_default` and `vaf_max`. Not yet tried as a
+  builder, the job it is made for.
 - **`glm-4.7-flash`**: no prompt cache in the bench (each tool round read
   again), but in the chat; slow for a MoE (21–35 tokens a second). As a
   builder no flow (11-11).

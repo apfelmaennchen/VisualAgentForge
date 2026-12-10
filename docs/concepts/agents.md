@@ -221,7 +221,8 @@ nothing; for qwen4 `think: low` and `draft_num_predict: 2`, and where an
 agent sets `think: false` Qwen's sampling without thinking
 (`temperature 0.7`, `top_p 0.8`, `presence_penalty 1.5`; its model file
 brings the one for thinking); for inkling-2-mini its level and
-Unsloth's sampling. **If you chose another model than gemma4** (qwen4
+Unsloth's sampling; for flint-1.1 `think: false` (`vaf_default`,
+`vaf_max`). **If you chose another model than gemma4** (qwen4
 above all, which otherwise thinks at `high` in every agent without
 `think`), uncomment those lines (in the inspector's file view; a
 built-in agent then becomes a project copy, which keeps the comments).

@@ -24,6 +24,9 @@ options:
   # temperature: 0.7
   # top_p: 0.8
   # presence_penalty: 1.5
+  # flint-1.1 (2026-12-10): thinking it wrote 7,500 tokens a prompt (2 min);
+  # without, right in 18 / 15 s; it knows no levels (low means on)
+  # think: false
   # inkling-2-mini (2026-11-26): fastest without thinking (35 s warm), its
   # model file brings no sampling
   # think: false

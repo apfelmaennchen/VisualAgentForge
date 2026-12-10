@@ -42,6 +42,12 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-10
+- [Model benchmarks](reference/model_benchmarks.md#other-models):
+  `flint-1.1` is right in the bench and, without thinking, faster than
+  `gemma4:26b` (18 / 15 s); thinking, it writes 7,500 tokens a prompt.
+  `think: false` for it as a comment in `vaf_default` and `vaf_max`.
+
 ### 2026-12-08
 - The flow check warns when a step after a review reads the version from
   before it (what a form field showed, or what a script made it from)
