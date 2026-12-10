@@ -2225,7 +2225,8 @@ question as in section 50.
       German, headings included?
 - [x] `vaf bench gemma4:e4b` (2026-11-02): 24.5/32.1 s, 64–67 tokens/s,
       all right, draft head (1.0 GB in `ollama ps`).
-- [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
+- [x] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
+      (2026-12-10 with 32k after more memory for the GPU: right, 186 / 85 s, 5 tok/s.)
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
 ## 61. vaf bench-build (2026-11-02, run overnight 2026-11-03)

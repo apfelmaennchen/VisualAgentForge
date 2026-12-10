@@ -82,7 +82,7 @@ compares, it is no pace. *Memory* is `ollama ps`, which is often wrong
 | `deepseek-r1:32b` | 51.4 / 56.6 s | 11 tok/s | – | ✘ none | – | 28.8 GB |
 | `qwen2.5-coder:32b` | 40.4 / 8.0 s | 10.5 tok/s | – | ✘ none | – | 28.8 GB |
 | `phi4-mini:3.8b` | 7.3 / 1.1 s | 57–60 tok/s | – | ✘ none | – | 7.5 GB |
-| `llama3.3:70b` | did not start with num_ctx 32,768 | | | | | ~43 GB weights |
+| `llama3.3:70b` (dense, Q4_K_M, 12-10, more memory for the GPU) | 185.9 / 85.0 s | 5.1 tok/s | 114–120 | ✔ | ✔ | 53.6 GB |
 | `glm-4.7-flash` (11-10) | 93.0 / 119.3 s | 21–27 tok/s | 320–324, no cache | ✔ | ✔ | 20.8 GB |
 | `ripple-preview` (65B dense, 11-10) | 481.0 / 311.3 s | 5.4 tok/s | 253–255 | ✔ | ✔ | 39.3 GB |
 | `nemotron-3.5-lightning` (11-19, its draft 2) | 49.3–59.9 / 35.0–55.7 s | 65.0–74.4 tok/s | new tokens 900–1,000 | ✔ | ✔ | 25.7 GB |
@@ -405,8 +405,15 @@ context ran out, and sent the check a sentence instead of a flow
   the tool and did not call it; `mistral-small3.2:24b` wrote 5,508
   tokens as one answer and, like `mistral-nemo`, reads the whole prompt
   again each tool round (its template puts the tools before the last
-  message). `llama3.3:70b` did not fit with a 32k context in 64 GB. The
-  bench names each of these cases by itself now.
+  message). The bench names each of these cases by itself now.
+  `llama3.3:70b` did not fit with a 32k context in 64 GB on 11-02; with
+  the graphics card given more of the memory (2026-12-10: 53.6 GB loaded,
+  100 % on the GPU) it was right in both prompts, the warmest city too,
+  in 186 / 85 s: a dense 70B writes 5 tokens a second and reads 115–120,
+  a tenth of a MoE's pace, and the second model call of each prompt read
+  its whole prompt again (shorter than the first call's; cause not
+  found). Right, but too slow for an agent; short answers (140–250
+  tokens) are all that keeps it near two minutes.
 
 ### Cloud models
 
