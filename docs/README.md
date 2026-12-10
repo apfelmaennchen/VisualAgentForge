@@ -43,6 +43,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-10
+- `flow_authoring`: a line with separators read back after a review is
+  split first and each field stripped after; an empty field is a value
+  ([flows](concepts/flows.md)).
 - *Build a flow*: a correction that sends only the task or agent it fixed
   keeps the flow and the other files of the round before; it was checked
   with the flow the build started from, and the new flow was lost

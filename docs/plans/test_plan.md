@@ -3343,6 +3343,13 @@ challenge was missing.
       other files of the round before", the result holds the new planner
       flow with all its files, and the design review judges that flow.
 
+## 160. Lines with an empty last field (2026-12-10)
+
+- [ ] *Build a flow* with the *minutes* request: the script reading the
+      review back splits on `|` and strips each field; a task without a
+      date or person passes the review (run the built flow once with
+      `besprechung.txt`, leave a line's date empty).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

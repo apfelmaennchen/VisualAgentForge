@@ -919,7 +919,11 @@ fails with the line it cannot read, rather than skipping it or filling in
 a default, and every step after the review reads the edited field, not
 what the review showed. The builder's skill has the rule (since
 2026-12-06, after a planner flow dropped free-text lines and unknown
-dependencies without a word). Since 2026-12-08 the check warns too: a
+dependencies without a word). Such a line is split on the bare separator
+first and each field stripped after, so an empty last field (no date) is
+a value, not a broken line: flint-1.1 and qwen4 both stripped the line
+first, and every task without a date failed after the review (rule since
+2026-12-10; the trial cannot see it, a review answers with a sample). Since 2026-12-08 the check warns too: a
 step after the review that reads what a form field showed
 (`steps.listing.text`), or what a script step made it from
 (`steps.plan.tasks` for a listing made from it), and not the review,

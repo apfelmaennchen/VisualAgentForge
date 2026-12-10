@@ -89,6 +89,15 @@ without a word. Every step after the review reads the edited field, not
 the value the review showed (a verifier or report given the plan before
 the review checks a plan nobody approved).
 
+**A line with separators is split first, then each field is stripped.**
+Stripping the whole line first takes the space of a last separator with
+an empty field after it (`"6 | David | Flyer |"`), and `split(" | ")`
+gives one field too few: every line without a date failed after the
+review. Split on the bare separator (`line.split("|")`), strip each
+field, and count the fields; an empty field (no person, no date) is a
+valid value, not a broken line. The script that writes the lines and
+the one that reads them use the same separator and field count.
+
 **An empty answer is a failure, not a result.** A task with an
 `output_schema` lets the model write only valid JSON, and an empty text
 or an object with nothing but its required fields is valid: after long
