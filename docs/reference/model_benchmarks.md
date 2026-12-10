@@ -736,6 +736,22 @@ from 32k to 64k), gemma4's sliding window and nemotron's Mamba layers
 hardly. Too little memory shows as "radv/amdgpu: Not enough memory"; the
 bench then says what to try.
 
+**Splitting the shared memory** (a Ryzen AI Max with 64 GB): the BIOS
+reserves a part for the graphics card (VRAM), the driver can lend it more
+on demand (GTT). AMD's ROCm guide for these chips advises a small
+reservation (0.5 GB) and a large GTT limit set in the kernel (`amd-ttm`
+from amd-debug-tools, or `ttm.pages_limit`, counted in 4 KB pages; a
+reboot, kernel 6.18.4 or newer). Measured here:
+
+- Vulkan uses both parts: `llama3.3:70b` (53.6 GB) ran with 32 GB VRAM
+  and 24 GB GTT (2026-12-10); with the split of November it did not
+  start.
+- ROCm saw 32 GB where Vulkan saw 47 (11-06,
+  [below](#rocm-against-vulkan-2026-11-06)): it needs the GTT limit
+  raised, the split AMD advises. Not measured with that split yet.
+- Tools then show "512 MB VRAM"; what the card holds `amdgpu_top` shows
+  (VRAM and GTT together).
+
 ### The prompt cache
 
 Each tool round sends the whole conversation again; Ollama reads only the

@@ -2227,6 +2227,9 @@ question as in section 50.
       all right, draft head (1.0 GB in `ollama ps`).
 - [x] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
       (2026-12-10 with 32k after more memory for the GPU: right, 186 / 85 s, 5 tok/s.)
+- [ ] ROCm with AMD's split (0.5 GB VRAM, GTT about 56 GB via `amd-ttm`):
+      does `llama3.3:70b` start, does ROCm now write as fast as Vulkan
+      (`vaf bench gemma4:26b qwen4`)?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
 ## 61. vaf bench-build (2026-11-02, run overnight 2026-11-03)
