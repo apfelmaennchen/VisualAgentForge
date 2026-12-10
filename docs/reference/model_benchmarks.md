@@ -861,6 +861,35 @@ with `amdxdna`), which speaks Ollama's API
   meaning side put 0 of 68 questions' chunks on place 1. A known regression since v0.9.45 (ROCm/FastFlowLM #661, #732);
   measure again after an update.
 
+## Embeddings models compared (2026-12-10)
+
+`vaf knowledge eval` on the *Raumfahrt* set (7 articles, 575 chunks of
+about 260 tokens, 68 questions in German and English, many across the
+two), each model with a full rebuild (`reindex --force`), no reranking.
+*Meaning* is the vector side alone, the part that depends on the model;
+*search* the hybrid search of the Knowledge view.
+
+| Embeddings model | Meaning top 1 | Meaning top 5 | Search top 1 | Search top 5 | MRR |
+|---|---|---|---|---|---|
+| `qwen3-embedding:4b` (the default) | **37** | **59** | 38 | 57 | **0.69** |
+| `qwen3-embedding:0.6b` (*Small*) | 35 | 54 | **39** | 55 | 0.68 |
+| `embeddinggemma-2` (740M), no prefixes | 27 | 57 | 31 | **59** | 0.63 |
+
+- **The 0.6b is nearly as good as the 4b** on place 1 and in the search
+  as a whole; the 4b finds more within the first five (59 against 54).
+- **`embeddinggemma-2` finds, but ranks worse**: within the first five as
+  often as the 4b, on place 1 ten fewer. It ran without the prefixes it
+  was trained with (`task: search result | query: …` for questions,
+  `title: … | text: …` for passages; its Ollama template adds none, and
+  VAF sends only Qwen's question prefix so far), which help with the
+  order most: a fair measure needs VAF to send them, and a rebuild.
+- The models understand different questions: from model to model single
+  questions move by ten places and more both ways (Apollo's samples
+  1 → 18 → 4).
+- A model change needs `vaf knowledge reindex --force`; without it every
+  file counts as unchanged and the search stops with "the knowledge
+  index was built with …".
+
 ## Reranking the knowledge search (2026-11-16)
 
 `vaf knowledge eval` on the *Raumfahrt* set (`tests/data/`: 7 articles,

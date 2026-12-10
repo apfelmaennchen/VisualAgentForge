@@ -43,6 +43,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-10
+- [Model benchmarks](reference/model_benchmarks.md#embeddings-models-compared-2026-12-10):
+  three embeddings models on the Raumfahrt set: `qwen3-embedding:0.6b`
+  nearly as good as the 4b on place 1, `embeddinggemma-2` (without its
+  prefixes) as good within the first five, ten fewer on place 1.
 - The flow check says "There is no flow to check: (No answer: the context
   was full …)" when the builder's context ran out, instead of a YAML error
   about that note, so the correction round writes the flow again
