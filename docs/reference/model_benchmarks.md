@@ -87,7 +87,7 @@ the default the figures grow by that much more with `num_ctx`.
 | `phi4-mini:3.8b` | 7.3 / 1.1 s | 57–60 tok/s | – | ✘ none | – | 7.5 GB |
 | `llama3.3:70b` (dense, Q4_K_M, 12-10, more memory for the GPU) | 185.9 / 85.0 s | 5.1 tok/s | 114–120 | ✔ | ✔ | 53.6 GB |
 | `glm-4.7-flash` (11-10) | 93.0 / 119.3 s | 21–27 tok/s | 320–324, no cache | ✔ | ✔ | 20.8 GB |
-| `ripple-preview` (65B dense, 11-10) | 481.0 / 311.3 s | 5.4 tok/s | 253–255 | ✔ | ✔ | 39.3 GB |
+| `ripple-preview` (65B dense, 11-10; again 12-10) | 481.0 / 311.3 s; 302.4 / 279.4 s | 5.4–5.6 tok/s | 110–335 | ✔ | ✔ | 39.3 GB |
 | `nemotron-3.5-lightning` (11-19, its draft 2) | 49.3–59.9 / 35.0–55.7 s | 65.0–74.4 tok/s | new tokens 900–1,000 | ✔ | ✔ | 25.7 GB |
 | `flint` (39.8B, NVFP4, 11-10) | 53.9 / 33.4 s | 50–51 tok/s | 1,650–2,540 | ✔ | ✔ | 22.4 GB |
 | `inkling-2-mini`, `think=false` (11-26) | 57 / 35 s | 25–28 tok/s | 340–430 | ✔ | ✔ | 24.9 GB |
@@ -417,7 +417,10 @@ context ran out, and sent the check a sentence instead of a flow
   **`muse-glimmer`**: two of three right, *minutes* broken (loop results
   read keyed by step id). **`ornith-1.5:35b`**: *sources* broken.
   **`ripple-preview`** (65B dense): right, the same way as qwen3.8:27b,
-  four times as long (5.4 tokens a second).
+  four times as long (5.4 tokens a second). Again in the bench on
+  2026-12-10 (Ollama 0.40.21): right, 302 / 279 s instead of 481 / 311,
+  as it thought less (930–1,070 tokens a prompt); reading 110–120 new
+  tokens a second, about as `llama3.3:70b`.
 - **Small ones**: `qwen3.5:4b`, `qwen3.5:9b`, `llama3.2:3b` find the data
   and get the comparison wrong; `nemotron-3-nano:4b` stopped after one
   city in its first prompt.
