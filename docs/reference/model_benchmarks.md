@@ -51,7 +51,10 @@ Ollama 0.40.11; agent `vaf_default` (`num_ctx` 32768, `num_gpu` 99,
 line names the warmest city. *Reading* is the prompt tokens over the
 prefill seconds: with the cache it counts tokens not read again, so it
 compares, it is no pace. *Memory* is `ollama ps`, which is often wrong
-([memory](#memory-what-ollama-ps-says-and-what-the-card-holds)).
+([memory](#memory-what-ollama-ps-says-and-what-the-card-holds)). Ollama
+runs with `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`: the
+context's cache takes half the memory of Ollama's default (f16), so with
+the default the figures grow by that much more with `num_ctx`.
 
 | Model | Total cold / warm | Writing | Reading | Cities | Warmest | Memory |
 |---|---|---|---|---|---|---|
@@ -763,9 +766,10 @@ reservation (0.5 GB) and a large GTT limit set in the kernel (`amd-ttm`
 from amd-debug-tools, or `ttm.pages_limit`, counted in 4 KB pages; a
 reboot, kernel 6.18.4 or newer). Measured here:
 
-- Vulkan uses both parts: `llama3.3:70b` (53.6 GB) ran with 32 GB VRAM
-  and 24 GB GTT (2026-12-10); with the split of November it did not
-  start.
+- Vulkan uses both parts: `llama3.3:70b` (53.6 GB at 32k, the cache in
+  q8_0) ran with 32 GB VRAM and 24 GB GTT (2026-12-10); with the split
+  of November it did not start. At 64k its cache would need about 5 GB
+  more, beyond the 56 GB.
 - ROCm saw 32 GB where Vulkan saw 47 (11-06,
   [below](#rocm-against-vulkan-2026-11-06)): it needs the GTT limit
   raised, the split AMD advises. Not measured with that split yet.
