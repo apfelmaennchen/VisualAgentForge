@@ -43,8 +43,8 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-11
-- README: building flows with models smaller than qwen3.8:27b named as
-  less proven, and what a built flow needs from you (the prompts); the
+- README: the "less proven" line is gone; new: what a built flow needs
+  from you (the prompts); the
   [roadmap](plans/roadmap.md) has deleting a project as an idea.
 - Flow check: a syntax error in a python block no longer hides the
   flow's other problems; both come in one report, so a correction fixes

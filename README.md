@@ -16,8 +16,6 @@
 >
 > - **Tested:** on Linux (Ryzen AI Max 385, 64 GB) with the [recommended models](docs/getting-started.md#choosing-models);
 >   the automated tests run on Linux, macOS and Windows. [Which models we measured, and how](docs/reference/model_benchmarks.md).
-> - **Less proven:** building flows with models smaller than `qwen3.8:27b` (they get about half of the
->   flows right: read a built flow before you trust it), triggers running for days, cloud models.
 > - **What a built flow needs from you:** the builder gets the mechanics right (steps, review, scripts);
 >   the prompts of its agents you sharpen after the first run, with the run record and what you
 >   corrected in the review ([how](docs/concepts/flows.md#build-a-flow)).
