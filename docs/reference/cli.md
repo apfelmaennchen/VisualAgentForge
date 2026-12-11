@@ -66,6 +66,7 @@ $ echo $?
 
 | Command | What it does |
 |---|---|
+| `vaf --version` | The installed version (also in the UI's footer) |
 | `vaf projects` | Lists the projects; `*` marks the one active in the UI |
 | `vaf examples list` | The example packs with title and description; `*` marks those in the project; see [example packs](../getting-started.md#first-project) |
 | `vaf examples add <pack> …` | Adds packs to the project (with everything their flows and agents use); existing files you changed are kept and listed |

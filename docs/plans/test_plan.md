@@ -3375,6 +3375,11 @@ challenge was missing.
       home (`su` without `cd`): the UI opens, no "Permission denied …
       .nicegui"; `.nicegui/` is in `~/VisualAgentForge/` of the second user.
 
+## 165. The version (2026-12-11)
+
+- [ ] After `uv tool upgrade visual-agent-forge`: `vaf --version` shows
+      `vaf 0.1.0rc1`, the UI's footer `v0.1.0rc1`.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
