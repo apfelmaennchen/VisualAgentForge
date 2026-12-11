@@ -17,8 +17,9 @@ preload_skills: true
 options:
   # Larger than VAF_DEFAULT_CONTEXT: a changed flow plus thinking filled
   # 32k (qwen3.8:27b, 18k in, 14k out). The builder runs seldom and alone,
-  # so the model reload for another num_ctx costs little.
-  num_ctx: 65536
+  # so the model reload for another num_ctx costs little. 64k ran full too
+  # (qwen3.8:27b, think medium, 2026-12-11).
+  num_ctx: 98304
   # Measured for some models (docs/reference/model_benchmarks.md):
   # uncomment the lines of the model the builder runs on.
   # inkling-2-mini (2026-11-26/27): medium was its best level, with

@@ -15,6 +15,7 @@ from visual_agent_forge.backend.api.v1.endpoints import flows as flows_endpoint
 from visual_agent_forge.backend.core.project_loader import get_current_project
 from visual_agent_forge.backend.forge.tools.library.flow_tools import SAME_AGAIN, WORSE, check_flow_draft
 from visual_agent_forge.backend.services.flows.flow_draft import check_text
+from visual_agent_forge.backend.forge.ollama_agent.react_orchestrator import context_full_text, empty_answer_text
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
 from visual_agent_forge.schemas.flows import FlowProblem, problems_text, step_location
 
@@ -1286,6 +1287,17 @@ def test_an_empty_answer_says_so(project):
     assert "Field required" not in data["report"]
 
 
+@pytest.mark.parametrize("note", [context_full_text(65536), empty_answer_text(12)])
+def test_a_note_in_place_of_an_answer_says_so(project, note):
+    """flint-1.1 filled its 64K context with thinking in three rounds: the
+    check read the note '(No answer: the context was full ...)' as YAML and
+    said 'mapping values are not allowed here', twice."""
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=note).data
+    assert data["errors"] == 1
+    assert "There is no flow to check: (No answer:" in data["report"]
+    assert "mapping values" not in data["report"]
+
+
 def test_an_answer_with_only_the_changed_task_keeps_the_flow(project):
     """"Change only this task": qwen3.8 answered with the task alone, and
     the check asked for a flow file and took the flow it was changing (file
@@ -1304,6 +1316,36 @@ def test_an_answer_with_only_the_changed_task_keeps_the_flow(project):
     # Without the flow being changed it stays an answer without a flow
     alone = run_tool(check_flow_draft, project, json_output=True, flow_text=answer).data
     assert "The answer has no flow file" in alone["report"]
+
+
+def test_a_correction_with_only_a_task_keeps_the_rounds_flow(project):
+    """inkling-2-small's last correction (2026-12-10) sent only the task it
+    fixed: the check completed it with the flow the build started from, so
+    its new planner flow was lost, and the review judged the old one. The
+    round before's flow and other files stay; the task replaces its own."""
+    old_flow = "---\nname: builder\nsteps:\n  - id: a\n    type: agent\n    agent_id: zeugnis_pruefer\n    task_id: satz_bewerten\n    inputs:\n      satz: x\n      bereich: y\n---\n"
+    new_flow = ("---\nname: builder\nsteps:\n  - id: plan\n    type: agent\n    agent_id: planner\n    task_id: make_plan\n"
+                "    inputs:\n      request: x\n  - id: join\n    type: script\n    script: join\n    execution_mode: python\n"
+                "    inputs:\n      plan: \"{{ steps.plan }}\"\n---\n```python\ndef join(plan):\n    return plan\n```\n")
+    agent = "---\nname: planner\nmodel: default\n---\nYou plan.\n"
+    broken = "---\nname: make_plan\ninput_variables: [request]\n---\nPlan {{ request }} like {{ inputs.name }}.\n"
+    fixed = "---\nname: make_plan\ninput_variables: [request]\n---\nPlan {{ request }}.\n"
+    round_before = (f"The new builder.\n\n`````markdown\n{new_flow}`````\n\n````markdown\n{agent}````\n\n"
+                    f"````markdown\n{broken}````\n")
+    answer = f"Only the task changes.\n\n````markdown\n{fixed}````\n"
+    data = run_tool(check_flow_draft, project, json_output=True, flow_text=answer, current_flow=old_flow,
+                    previous_answer=round_before).data
+    assert data["errors"] == 0, data["report"]
+    assert data["flow"].strip() == new_flow.strip()  # not the flow the build started from
+    assert [t.strip() for t in data["task_files"]] == [fixed.strip()]  # the fixed task, not the broken one
+    assert [a.strip() for a in data["agent_files"]] == [agent.strip()]  # kept from the round before
+    assert "checked with the flow and the other files of the round before" in data["report"]
+    # The answer handed on (to the next round, to Take over all) holds all of it
+    assert "def join(plan)" in data["answer"] and "You plan." in data["answer"]
+    # An answer with its flow is taken as it is
+    whole = run_tool(check_flow_draft, project, json_output=True, flow_text=round_before,
+                     previous_answer=round_before).data
+    assert "round before" not in whole["report"]
 
 
 def test_an_agent_file_no_step_uses_is_named(project):
@@ -1428,3 +1470,29 @@ def test_a_frontmatter_marked_with_four_dashes_is_repaired(project):
 
     fixed, _ = repair_draft(f"````markdown\n{flow}````\n")
     assert "\n---\nname: f\n" in fixed and "Some notes\n\n----\n" in fixed
+
+
+def test_a_syntax_error_in_python_does_not_hide_the_other_problems(project):
+    """Build a flow's last correction (2026-12-11) saw only a broken
+    f-string: the check stopped at the syntax error, and a step without
+    `script:` stayed unreported, so the correction fixed one error and the
+    other was left. Both come in one report now."""
+    flow = (
+        "---\nname: f\nsteps:\n"
+        "  - id: split\n    type: script\n    script: split\n    execution_mode: python\n"
+        "  - id: parse\n    type: script\n    execution_mode: python\n"
+        "  - id: draft\n    type: agent\n    agent_id: no_such_agent\n    task_id: x\n"
+        "---\n```python\ndef split():\n    return f\"{1}}\"\n\ndef parse():\n    return 1\n```\n"
+    )
+    messages = [p.message for p in check_text(flow, project, new_tasks={"x"})]
+    assert any(m.startswith("Syntax error in inline script") for m in messages), messages
+    assert any("requires 'script'" in m for m in messages), messages
+    # The syntax error is reported once for the block, not once per function in it
+    assert sum(m.startswith("Syntax error") for m in messages) == 1
+
+    # Without the schema error the steps are checked too: the unknown agent shows
+    fixed = flow.replace("  - id: parse\n    type: script\n    execution_mode: python\n",
+                         "  - id: parse\n    type: script\n    script: parse\n    execution_mode: python\n")
+    messages = [p.message for p in check_text(fixed, project, new_tasks={"x"})]
+    assert any(m.startswith("Syntax error in inline script") for m in messages), messages
+    assert any("no_such_agent" in m for m in messages), messages

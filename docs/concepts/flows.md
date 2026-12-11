@@ -202,7 +202,16 @@ problems to the agent* under it sends them as your message (in the chat,
 as text you can read), and the agent fixes them. A task file whose YAML
 does not load (often a `description` with `: ` in it, without quotes) is
 still offered to the task inspector, and the check says what is wrong
-instead of reporting the task missing.
+instead of reporting the task missing. An answer that is empty, or only
+the note in its place ("(No answer: the context was full …)", the tool
+limit reached), gets that said, with the advice to write the flow again
+without explanations around it and to think less, not a YAML error
+(since 2026-12-10: flint-1.1 filled its 64K context with thinking, and
+"mapping values are not allowed here" sent two rounds looking for a
+mistake in a flow nobody had written). A syntax error in a ```` ```python ````
+block is reported together with the flow's other problems, once per
+block, not instead of them (since 2026-12-11: it hid a step without
+`script:`, and the last correction fixed the one error it saw).
 
 ### Build a flow
 
@@ -216,9 +225,15 @@ draft (task `vaf_draft_flow`); a tool step `check_flow_draft` checks it,
 and with errors a correction (task `vaf_correct_flow`) gets only that draft
 and its problems (and the *Flow to change*, whose parts the request leaves
 alone it keeps; a draft cut off at the context limit gets its missing
-parts from there), up to two times; then the check again. An answer that
+parts from there), up to two times; then the check again. A correction
+that sends only the files it changed (a task, an agent) is checked with
+the flow and the other files of the round before, these files in place of
+theirs, and handed on whole (since 2026-12-10: before, the *Flow to
+change* filled in, so a new flow built in the first round was lost and
+the review judged the old one). An answer that
 ends inside its code block is reported as cut off (`vaf_flow_writer` has
-`num_ctx: 65536` for that reason). `vaf_flow_writer` is `vaf_builder`
+`num_ctx: 98304` for that reason; 64k ran full with qwen3.8:27b thinking
+at `medium`, 2026-12-11). `vaf_flow_writer` is `vaf_builder`
 without `check_flow_draft` and `flow_building_blocks`: the flow does both
 around it, and a writer told by its own prompt to check itself did so
 three times in one draft and filled its context (qwen3.8:27b,
@@ -279,6 +294,17 @@ Rather two files than a broken flow: you merge them later, after
 comparing them, if you want. The agents and tasks built into
 VAF (`vaf_builder`, `vaf_draft_flow`, …) are not a flow's to change: a
 draft's file with such a name is an error.
+
+**The builder builds the mechanics; you sharpen the prompts.** What the
+builder gets right is what rules and the check can hold: the steps,
+loops, a review read back strictly, scripts for fixed formats, which
+step gets which model. What it cannot know is your domain: what counts
+as a task, an item or a source in your work, what happens to a topic
+nobody takes on. After the first real run, read the run record (each
+agent's instruction and answer) and what you corrected in the review,
+and add the missing sentence to the task's prompt (task inspector). In
+the minutes flows of 2026-12-10/11 every good flow had the same
+mechanics; the differences came from one or two sentences of a prompt.
 
 ### Trial run
 
@@ -363,7 +389,10 @@ item or group, a script that joins the results. An agent step gets only
 what it needs for its judgment, its prompt and answer below about half of
 its context; the building blocks give each agent's `num_ctx` so the
 builder can size a step, its model and "thinking off" for an agent with `think: false` (the skill
-gives the judging step the largest model with thinking, the rest small models without; a merging
+gives the judging step the largest model with thinking, also when it runs in a loop over parts, and
+small models without thinking to short judgments of small items (rate a source, sort a mail) and to
+the steps that rephrase; since 2026-12-11 the skill says so in one place, before two of its rules
+could be read either way for an extraction in a loop; a merging
 step only when there are several parts; a fixed format read back by a script), and the step's card shows afterwards how full
 the context got. One text whose judgment depends on all of it (a meeting
 transcript, a contract) goes whole to one agent with thinking on while it
@@ -908,7 +937,32 @@ fails with the line it cannot read, rather than skipping it or filling in
 a default, and every step after the review reads the edited field, not
 what the review showed. The builder's skill has the rule (since
 2026-12-06, after a planner flow dropped free-text lines and unknown
-dependencies without a word).
+dependencies without a word). Such a line is split on the bare separator
+first and each field stripped after, so an empty last field (no date) is
+a value, not a broken line: flint-1.1 and qwen4 both stripped the line
+first, and every task without a date failed after the review (rule since
+2026-12-10; the trial cannot see it, a review answers with a sample). Since 2026-12-08 the check warns too: a
+step after the review that reads what a form field showed
+(`steps.listing.text`), or what a script step made it from
+(`steps.plan.tasks` for a listing made from it), and not the review,
+gets "comes after review 'review' but reads steps.plan.tasks, the version
+before the review". Another field of the step (`steps.draft.email_id`)
+and the whole step around a shown field (`steps.plan`, which part is used
+the check cannot tell) are not reported, nor a step that reads the review
+as well (a comparison of before and after).
+
+A task that pulls items out of a text lists an item with a field the
+text does not give (no person, no date, no amount) with that field
+empty instead of leaving it out, and a rule that excludes things names
+what still counts: the builder's skill has the rule since 2026-12-11. A
+person sees an empty field in the review, an item left out not at all.
+The sentence alone does not suffice: in the short meeting, gemma4:26b
+found both tasks nobody took on with it in its task and neither
+without; in the long one it found none of the three with or without
+it. Tasks nobody takes on are mentioned in passing there ("we will
+clear that later"), and only two sentences of the domain itself (a task
+named but taken on by nobody goes in without a person; chairing makes
+nobody responsible) made them visible in the bench.
 
 An agent step whose task has an `output_schema` answers with valid JSON,
 and an empty text is valid: in a planner flow (2026-12-06) qwen4 answered

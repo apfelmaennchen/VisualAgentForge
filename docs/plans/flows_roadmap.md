@@ -397,7 +397,73 @@ date, a hand-over). Needs variants of the bench's reference flow in
 `bench-flow` (code, so after the feature freeze); the answer also says
 what a second computer is worth.
 
+### A planner with small writers (measured 2026-12-10/11)
+
+Does a planner help small models build flows? A copy of *Build a flow*,
+built with *Build a flow* itself: a planner splits the flow into
+sections with contracts (step ids, what each reads and delivers, which
+files it creates), one writer per section writes only its steps, a
+script (`assemble`) joins them, then check, corrections and review on
+the whole flow. Its latest form also corrects per section (problems
+mapped to a section by their step id) and leaves what belongs to no
+section to the planner's model. The request was *minutes*; each built
+flow then ran on the bench's long meeting (`besprechung_lang.txt`, 29
+tasks, parts of 1,500 words), counted with `meeting_score.py`.
+
+| Builder | Build | Design | Long meeting |
+|---|---|---|---|
+| `qwen3.8:27b` alone, *Build a flow* (fresh project) | 17 min, no round | merging by meaning when there are several parts, review read back strictly, a mail per person | 26 of 29, 2 duplicates (extractor `gemma4:26b`) |
+| `qwen3.8:27b` plans, `qwen4` writes | 39 min (plan 22), 3 rounds for an indentation | the same | 25 of 29, 3 duplicates, 6 fragments |
+| `inkling-2-small:cloud` plans, `gemma4:e4b` writes | 13 min, no error after the planner's model corrected | merging by text, extractor `gemma4:12b` without thinking | 25 of 29, **17 duplicates** (the closing summary read as new tasks, some under the wrong person) |
+| `gemma4:12b` plans and writes | 41 min, one error left | review form of objects, one mail call for all, no "open" list | – |
+| `qwen4` plans and writes | 22 min, the global correction by a cloud model | good, but the review read-back fails on an empty field | – |
+
+What it showed:
+
+- **The planner decides the quality; the writers carry it out.** The
+  design is fixed in the plan, and a writer may not leave it: a weak
+  planner's design is built faithfully, and no correction per section
+  can mend it. With the same planner and writer, the content of the
+  flow equals that of the strong model alone.
+- **For a strong model a plan adds nothing**: the same design in twice
+  the time, and new sources of errors (the contract with `assemble`).
+  It brings no knowledge into the system, it divides the work.
+- **Small writers suffice when the mechanics hold.** `gemma4:e4b` wrote
+  correct sections in 30-60 s each, once `assemble` read every section
+  with `yaml.safe_load` (any indentation, a JSON array too), took the
+  files in any form and named a path given instead of a file; its
+  corrections per section went in circles (error A, error B, error A),
+  and a correction of the whole flow by `gemma4:e4b` lost functions and
+  files, by the planner's model it took 22 s.
+- **What remains**: a large planner in the cloud with small local writers
+  builds flows a small computer cannot build alone, with errors that
+  belong to a section and a context that does not run full while
+  writing. Against simply building with the cloud model (*minutes* in 3
+  to 7 minutes) the extra mechanics hardly pay; not taken into VAF.
+
+Fixes and rules that came out of it (in VAF, independent of the plan): a
+correction that sends only the files it changed keeps the round's flow,
+a step after a review that reads the version before it gets a warning,
+a full context is reported as such, the builders have 96k, and the
+skill `flow_authoring` splits a line before stripping its fields, keeps
+incomplete items in an extraction and gives the step that judges the
+largest model with thinking also in a loop.
+
 ---
+
+### The review as a source for sharpening prompts (idea 2026-12-11, after the release)
+
+The builder builds the mechanics; the prompts a person sharpens, with
+knowledge of the domain ([flows](../concepts/flows.md#build-a-flow)).
+The best source for that is the review: what the person adds or corrects
+there is the gap in a prompt (two tasks nobody took on, added by hand,
+where the extraction's task says nothing about tasks without a person).
+After a run VAF could put that next to the step that produced the list:
+"added in the review: 2 lines without a person; corrected: 3 dates",
+with a link to the task's prompt. A hint only, never a change of the
+prompt by VAF: the prompt stays in the person's hand. Needs a comparison
+of the shown and the answered field (both are in the run record) and the
+step a review's default came from (the check knows it, `review_reads`).
 
 ### Condition and HITL — done
 

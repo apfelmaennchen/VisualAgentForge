@@ -31,6 +31,11 @@ from visual_agent_forge.schemas.files import definition_slug
 from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep
 
 
+# How the orchestrator's notes in place of an answer begin (a full
+# context, the tool limit reached before a result)
+NO_ANSWER = "(No answer:"
+
+
 def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
                new_tasks: set[str] | None = None, task_files: list[str] | None = None,
                agent_files: list[str] | None = None) -> list[FlowProblem]:
@@ -48,6 +53,15 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
             "The answer is empty: there is no flow to check. Write the whole flow file this time. (A thinking "
             "model can use up the context, num_ctx, with its thinking before it writes a word: then think "
             "less, or give the agent a larger num_ctx.)"))]
+    if text.lstrip().startswith(NO_ANSWER):
+        # The orchestrator's note in place of an answer (a full context, the
+        # tool limit): read as YAML it gave "mapping values are not allowed
+        # here" and sent two correction rounds of flint-1.1 (2026-12-10)
+        # looking for a YAML mistake in a flow nobody had written
+        return [FlowProblem(severity="error", field="answer", message=(
+            f"There is no flow to check: {text.strip()} Write the whole flow file again, without explanations "
+            "around it: short comments, every part the request does not change kept as it is, and less "
+            "thinking before you write."))]
     if not text.lstrip().startswith("---") and "```" in text:
         # No code block was a flow (draft_parts took the whole answer): the
         # YAML error about the answer's first line would say nothing useful
@@ -97,10 +111,16 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
         drafted[task.name] = drafted[definition_slug(task.name)] = task
     loader = FlowLoaderService()
     whole = True  # False: parts of the flow were left out to check the rest
+    # A syntax error in a python block is reported with the rest, not instead
+    # of it: it hid a step without `script:` from Build a flow's last
+    # correction (2026-12-11), which then fixed the one error it saw
+    script_errors: list[str] = []
     try:
-        config = loader.load_flow_from_text(text, flow_id or "flow")
+        config = loader.load_flow_from_text(text, flow_id or "flow", script_errors=script_errors)
     except ValidationError as exc:
         whole = False
+        problems += [FlowProblem(severity="error", message=m) for m in script_errors]
+        script_errors = []  # reported
         problems += [_schema_problem(error) for error in exc.errors()]
         # Invalid fields only (in the header: inputs, output, ...; in a step:
         # on_error on a tool step): check the flow without them, so the next
@@ -116,12 +136,15 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
             else:
                 return problems
         try:
-            config = loader.load_flow_from_text(text, flow_id or "flow", leave_out=leave_out)
+            config = loader.load_flow_from_text(text, flow_id or "flow", leave_out=leave_out,
+                                                script_errors=[])
         except Exception:
             return problems
         problems = [_on_error_hint(p, config) for p in problems]
     except Exception as exc:
-        return problems + [FlowProblem(severity="error", message=str(exc))]
+        return problems + [FlowProblem(severity="error", message=m) for m in script_errors] + [
+            FlowProblem(severity="error", message=str(exc))]
+    problems += [FlowProblem(severity="error", message=m) for m in script_errors]
     checker = FlowChecker(config, project, None, new_tasks, new_agents)
     checker._tasks.update(drafted)
     checker.drafted = {"task": list(dict.fromkeys(t.name for t in drafted.values())),
@@ -549,3 +572,32 @@ def outline(text: str, project: ProjectContext, agent_files: list[str] | None = 
 
     walk(flow.steps, 0, False)
     return lines
+
+
+def _fenced(body: str) -> str:
+    """A file in a markdown block whose fence is longer than any backtick
+    run inside it (a flow holds ```python blocks)."""
+    longest = max((len(run) for run in re.findall(r"`+", body)), default=0)
+    fence = "`" * max(4, longest + 1)
+    return f"{fence}markdown\n{body.strip()}\n{fence}"
+
+
+def carry_over(answer: str, previous: str) -> str | None:
+    """A correction that answers with a changed file but no flow ("change
+    only what the error names"): the previous round's answer with this
+    answer's files in place of those of the same name, the others kept.
+    None when the answer has its flow or the previous one had none.
+
+    Before, such an answer was completed with the flow the build started
+    from: inkling-2-small's new planner flow (2026-12-10) became the
+    unchanged copy plus the corrected task, and the review judged that."""
+    parts = draft_parts(answer)
+    if parts.found_flow or not (parts.tasks or parts.agents):
+        return None
+    before = draft_parts(previous or "")
+    if not before.found_flow:
+        return None
+    replaced = {name_in(text) for text in parts.tasks + parts.agents}
+    kept = [text for text in before.tasks + before.agents if name_in(text) not in replaced]
+    blocks = [_fenced(before.flow)] + [_fenced(text) for text in kept]
+    return (answer or "").rstrip() + "\n\n" + "\n\n".join(blocks) + "\n"

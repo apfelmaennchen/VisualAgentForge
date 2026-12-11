@@ -14,17 +14,27 @@ step that judges, many short ones) with `vaf bench-flow`:
 range is given; two runs of the same setting differ by up to 15 %, a
 build by more (the design can change from run to run).
 
+**How we measure, and what this page is not.** One computer (a Ryzen AI
+Max with 64 GB), the models with their defaults or the few options
+named, and real tasks as a user would give them, mostly in German; the
+result read the way a user would read it. That answers "what runs well
+with VAF on such hardware without frustration", not "which model is
+the cleverest": general leaderboards measure other tasks (English code
+and maths, much thinking, full precision) and help little with that.
+So this is no ranking; a model weak in one of our German tasks may do
+well in English or elsewhere.
+
 ## In short: which model for what
 
 What the runs below measured, as a choice (December 2026):
 
 | Role | Take | Why |
 |---|---|---|
-| **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with its default thinking; about 22 GB of graphics memory with the builder's 64K context (a 24 GB card) | the most reliable: in the comparisons of 2026-12-05/06 six of six right without a correction, its *minutes* merging duplicates with an agent, by meaning; about 50 minutes for the three requests: [qwen3.8:27b](#qwen3827b-and-qwen36) |
+| **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with its default thinking; about 22 GB of graphics memory at 64K, about 2.4 GB more at the builder's 96K (a 24 GB card is tight) | the most reliable: in the comparisons of 2026-12-05/06 six of six right without a correction, its *minutes* merging duplicates with an agent, by meaning; about 50 minutes for the three requests: [qwen3.8:27b](#qwen3827b-and-qwen36) |
 | Building flows, faster | `inkling-2-mini` with `think: medium`; about 21.5 GB | five of six right in the same comparisons, in about 30 minutes; writes doubled backslashes now and then, which the check catches: [inkling-2-mini](#inkling-2-mini) |
 | Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer`, `ALLOW_CLOUD_MODELS=true`) | all three requests right in 3 to 7 minutes for a few cents; the request, the project's names and descriptions and the trial's messages go to the cloud, the flow then runs locally: [cloud models](#cloud-models) |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents*, the best one-message minutes: [gemma4](#gemma4) |
-| Agents and chat, the candidate | `qwen4` with `think: low` and `draft_num_predict: 2`; about 25.5 GB, its n-gram table in RAM on top | as fast as `gemma4:26b` in the bench (27.8 / 16.2 s against 24 / 23 s) with a model twice its size; in the meeting flow as good as `gemma4:26b` at the same thinking level (88 % both), better only with its default `high` (93 %); but its German is sloppy, so texts and Trico stay with `gemma4:26b`. As a builder fast (about 20 minutes for three) but three of six right: [qwen4](#qwen4) |
+| Agents and chat, the candidate | `qwen4` with `think: low` and `draft_num_predict: 2`; about 25.5 GB, its n-gram table in RAM on top | as fast as `gemma4:26b` in the bench (27.8 / 16.2 s against 24 / 23 s) with a model twice its size; in the meeting flow as good as `gemma4:26b` at the same thinking level (88 % both), better only with its default `high` (93 %); but its German is sloppy (English not measured), so German texts and Trico stay with `gemma4:26b`. As a builder fast (about 20 minutes for three) but three of six right: [qwen4](#qwen4) |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; extracting yes, merging across a long text no |
 | Reranking the knowledge search | with a System One model pulled anyway: `VAF_KNOWLEDGE_RERANK=decision` with `d3:2b` (0.9 s) or `d3:4b` (2.2 s); else `VAF_RERANKER_MODEL=gemma4:e2b` | a decision model put more on place 1 than any dedicated reranker; e2b is as good as Qwen3-Reranker 0.6B: [Reranking](#reranking-the-knowledge-search-2026-11-16) |
 | Decision steps (`VAF_DECISION_MODEL`) | `nimble` (the default) | a confidence that makes a threshold work; `nimble-v3:9b` sharper, but non-commercial only (CC BY-NC 4.0) |
@@ -51,7 +61,10 @@ Ollama 0.40.11; agent `vaf_default` (`num_ctx` 32768, `num_gpu` 99,
 line names the warmest city. *Reading* is the prompt tokens over the
 prefill seconds: with the cache it counts tokens not read again, so it
 compares, it is no pace. *Memory* is `ollama ps`, which is often wrong
-([memory](#memory-what-ollama-ps-says-and-what-the-card-holds)).
+([memory](#memory-what-ollama-ps-says-and-what-the-card-holds)). Ollama
+runs with `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`: the
+context's cache takes half the memory of Ollama's default (f16), so with
+the default the figures grow by that much more with `num_ctx`.
 
 | Model | Total cold / warm | Writing | Reading | Cities | Warmest | Memory |
 |---|---|---|---|---|---|---|
@@ -82,13 +95,14 @@ compares, it is no pace. *Memory* is `ollama ps`, which is often wrong
 | `deepseek-r1:32b` | 51.4 / 56.6 s | 11 tok/s | – | ✘ none | – | 28.8 GB |
 | `qwen2.5-coder:32b` | 40.4 / 8.0 s | 10.5 tok/s | – | ✘ none | – | 28.8 GB |
 | `phi4-mini:3.8b` | 7.3 / 1.1 s | 57–60 tok/s | – | ✘ none | – | 7.5 GB |
-| `llama3.3:70b` | did not start with num_ctx 32,768 | | | | | ~43 GB weights |
+| `llama3.3:70b` (dense, Q4_K_M, 12-10, more memory for the GPU) | 185.9 / 85.0 s | 5.1 tok/s | 114–120 | ✔ | ✔ | 53.6 GB |
 | `glm-4.7-flash` (11-10) | 93.0 / 119.3 s | 21–27 tok/s | 320–324, no cache | ✔ | ✔ | 20.8 GB |
-| `ripple-preview` (65B dense, 11-10) | 481.0 / 311.3 s | 5.4 tok/s | 253–255 | ✔ | ✔ | 39.3 GB |
+| `ripple-preview` (65B dense, 11-10; again 12-10) | 481.0 / 311.3 s; 302.4 / 279.4 s | 5.4–5.6 tok/s | 110–335 | ✔ | ✔ | 39.3 GB |
 | `nemotron-3.5-lightning` (11-19, its draft 2) | 49.3–59.9 / 35.0–55.7 s | 65.0–74.4 tok/s | new tokens 900–1,000 | ✔ | ✔ | 25.7 GB |
 | `flint` (39.8B, NVFP4, 11-10) | 53.9 / 33.4 s | 50–51 tok/s | 1,650–2,540 | ✔ | ✔ | 22.4 GB |
 | `inkling-2-mini`, `think=false` (11-26) | 57 / 35 s | 25–28 tok/s | 340–430 | ✔ | ✔ | 24.9 GB |
 | `qwen4`, `think=low`, draft 2 (12-04, Ollama 0.40.21) | 27.8 / 16.2 s | 64–66 tok/s | new tokens 830–950 | ✔ | ✔ | 22.3 GB |
+| `flint-1.1`, `think=false` (Q4_K_M, 12-10) | 18.5 / 15.0 s | 72–74 tok/s | new tokens 1,080–1,260 | ✔ | ✔ | 24.2 GB |
 
 Later re-runs (2026-11-10 to 11-19, newer Ollama, a few more tools in
 `vaf_default`) gave the same speeds within the spread of single runs:
@@ -251,7 +265,8 @@ thinking, as Qwen's "preserve thinking" wants.
   `high` it found more (226 of 244 against 212) and lists some of the
   tasks nobody took on (gemma4:26b left them out every time). In a planner flow and a chat it wrote
   sloppy German and once an empty JSON answer, so it suits the steps that
-  judge or extract, not the ones that write for people.
+  judge or extract, not the ones that write German for people (English
+  not measured; most tests here are German).
 - **German in a chat** (2026-12-08, tried by hand): clearly weak, no
   match for `qwen3.8:27b` or `gemma4:26b`. English not tried.
 
@@ -356,6 +371,48 @@ context ran out, and sent the check a sentence instead of a flow
 
 - **`flint`** (39.8B, NVFP4, 100 % on the GPU even on AMD): as fast as
   gemma4:26b warm, reads fastest; as a builder it lost the URLs (11-11).
+- **`flint-1.1`** (Recursive's coding model, 39.8B MoE with about 2.5B
+  active, Q4_K_M, 24.2 GB, 256K context; tools and thinking, no images,
+  no draft head; thinking only on or off, no levels). Its model file
+  brings Recursive's sampling (`temperature 1`, `top_k 20`, `top_p
+  0.95`); Recursive means thinking to be always on. In the bench
+  (2026-12-10, `vaf_default`, one run each) every setting was right, the
+  warmest city too:
+
+  | Setting | Prompt 1 / 2 | Tokens written |
+  |---|---|---|
+  | as shipped (thinking) | 131.8 / 124.9 s | 7,500 / 7,700 |
+  | `think=low` (means on) | 57.2 / 81.2 s | 3,350 / 5,360 |
+  | **`think=false`** | **18.5 / 15.0 s** | 490 / 490 |
+  | `think=false`, Qwen's sampling without thinking | 17.4 / 12.2 s | 380 / 300 |
+
+  It writes 70–74 tokens a second (faster than `flint`, without a draft),
+  so the time is all in how much it writes: thinking, it ended both
+  prompts with an answer of 3,000–4,400 tokens where others need a few
+  hundred, and after two prompts the context was at 30K of 32K. Without
+  thinking it is faster than `gemma4:26b` and `qwen4`; the sampling
+  changed nothing worth a setting, so its own stays. `think: false`
+  stands as a comment in `vaf_default` and `vaf_max`.
+
+  **As a builder** (`vaf bench-build`, 2026-12-10, writer `num_ctx`
+  65,536) 2 of 6, the job it is made for notwithstanding:
+
+  - without thinking (44 minutes): *reminders* right, though one agent
+    call drafts all customers' letters; *sources* lost, its last round
+    described the fix in words and wrote no flow; *minutes* merges only
+    identical text, and its parser of the review fails on every line
+    with an empty person or date (`"a – b – "` stripped loses the last
+    separator);
+  - thinking (69 minutes): *sources* right (pages joined by position
+    with `collect`, the review's table and `keep` list as asked);
+    *reminders* lost, all three rounds filled the 64K context with
+    thinking; *minutes* in agents throughout: one merging only identical
+    lines, one parsing the reviewed list and one grouping it, where
+    scripts give the same answer every time.
+
+  Its code is tidy; like qwen4 it does not merge by meaning, and it
+  writes and thinks so much that the draft round alone took 9–12 minutes
+  at 82–100 % of the context.
 - **`glm-4.7-flash`**: no prompt cache in the bench (each tool round read
   again), but in the chat; slow for a MoE (21–35 tokens a second). As a
   builder no flow (11-11).
@@ -371,7 +428,10 @@ context ran out, and sent the check a sentence instead of a flow
   **`muse-glimmer`**: two of three right, *minutes* broken (loop results
   read keyed by step id). **`ornith-1.5:35b`**: *sources* broken.
   **`ripple-preview`** (65B dense): right, the same way as qwen3.8:27b,
-  four times as long (5.4 tokens a second).
+  four times as long (5.4 tokens a second). Again in the bench on
+  2026-12-10 (Ollama 0.40.21): right, 302 / 279 s instead of 481 / 311,
+  as it thought less (930–1,070 tokens a prompt); reading 110–120 new
+  tokens a second, about as `llama3.3:70b`.
 - **Small ones**: `qwen3.5:4b`, `qwen3.5:9b`, `llama3.2:3b` find the data
   and get the comparison wrong; `nemotron-3-nano:4b` stopped after one
   city in its first prompt.
@@ -381,8 +441,15 @@ context ran out, and sent the check a sentence instead of a flow
   the tool and did not call it; `mistral-small3.2:24b` wrote 5,508
   tokens as one answer and, like `mistral-nemo`, reads the whole prompt
   again each tool round (its template puts the tools before the last
-  message). `llama3.3:70b` did not fit with a 32k context in 64 GB. The
-  bench names each of these cases by itself now.
+  message). The bench names each of these cases by itself now.
+  `llama3.3:70b` did not fit with a 32k context in 64 GB on 11-02; with
+  the graphics card given more of the memory (2026-12-10: 53.6 GB loaded,
+  100 % on the GPU) it was right in both prompts, the warmest city too,
+  in 186 / 85 s: a dense 70B writes 5 tokens a second and reads 115–120,
+  a tenth of a MoE's pace, and the second model call of each prompt read
+  its whole prompt again (shorter than the first call's; cause not
+  found). Right, but too slow for an agent; short answers (140–250
+  tokens) are all that keeps it near two minutes.
 
 ### Cloud models
 
@@ -416,6 +483,7 @@ read by hand:
 | `qwen3.8:27b` | 6/6 at the first draft (11-02/03); 5/6 with every trial fix (11-27); 6/6 without a round (12-05/06) | 38–56 min | *sources* now and then (the shape of a tool's result) |
 | `inkling-2-mini`, `medium` | 4/6 and one working (11-27); 5/6 (12-05/06) | 21–33 min | *minutes* duplicates by text; doubled backslashes (caught) |
 | `qwen4`, `high`, draft 2 | 3/6 (12-05/06); *sources* 4 of 5 before | 13–22 min | *minutes* never by meaning; slips of form (caught) |
+| `flint-1.1`, with and without thinking | 2/6 (12-10) | 44 min without, 69 with | *minutes* by text; without thinking a last round with no flow, with it a full context |
 | `gemma4:26b`, `gemma4:31b` | about half | 12–14 min for two (11-02) | review steps without the list, deviations from the request |
 | cloud (above) | all | 3–7 min | – |
 | `gpt-oss:20b`, `qwen3.6:35b`, `devstral-small-2`, `granite4.2:30b`, `nemotron-3.5-lightning`, `qwen3-coder`, `lfm2.5:24b`, `glm-4.7-flash` | rarely or never | | flows that pass the check and do not do the job, or no flow |
@@ -705,6 +773,23 @@ from 32k to 64k), gemma4's sliding window and nemotron's Mamba layers
 hardly. Too little memory shows as "radv/amdgpu: Not enough memory"; the
 bench then says what to try.
 
+**Splitting the shared memory** (a Ryzen AI Max with 64 GB): the BIOS
+reserves a part for the graphics card (VRAM), the driver can lend it more
+on demand (GTT). AMD's ROCm guide for these chips advises a small
+reservation (0.5 GB) and a large GTT limit set in the kernel (`amd-ttm`
+from amd-debug-tools, or `ttm.pages_limit`, counted in 4 KB pages; a
+reboot, kernel 6.18.4 or newer). Measured here:
+
+- Vulkan uses both parts: `llama3.3:70b` (53.6 GB at 32k, the cache in
+  q8_0) ran with 32 GB VRAM and 24 GB GTT (2026-12-10); with the split
+  of November it did not start. At 64k its cache would need about 5 GB
+  more, beyond the 56 GB.
+- ROCm saw 32 GB where Vulkan saw 47 (11-06,
+  [below](#rocm-against-vulkan-2026-11-06)): it needs the GTT limit
+  raised, the split AMD advises. Not measured with that split yet.
+- Tools then show "512 MB VRAM"; what the card holds `amdgpu_top` shows
+  (VRAM and GTT together).
+
 ### The prompt cache
 
 Each tool round sends the whole conversation again; Ollama reads only the
@@ -786,6 +871,35 @@ with `amdxdna`), which speaks Ollama's API
   FastFlowLM v1.0.11: every text lies close to every other, and the
   meaning side put 0 of 68 questions' chunks on place 1. A known regression since v0.9.45 (ROCm/FastFlowLM #661, #732);
   measure again after an update.
+
+## Embeddings models compared (2026-12-10)
+
+`vaf knowledge eval` on the *Raumfahrt* set (7 articles, 575 chunks of
+about 260 tokens, 68 questions in German and English, many across the
+two), each model with a full rebuild (`reindex --force`), no reranking.
+*Meaning* is the vector side alone, the part that depends on the model;
+*search* the hybrid search of the Knowledge view.
+
+| Embeddings model | Meaning top 1 | Meaning top 5 | Search top 1 | Search top 5 | MRR |
+|---|---|---|---|---|---|
+| `qwen3-embedding:4b` (the default) | **37** | **59** | 38 | 57 | **0.69** |
+| `qwen3-embedding:0.6b` (*Small*) | 35 | 54 | **39** | 55 | 0.68 |
+| `embeddinggemma-2` (740M), no prefixes | 27 | 57 | 31 | **59** | 0.63 |
+
+- **The 0.6b is nearly as good as the 4b** on place 1 and in the search
+  as a whole; the 4b finds more within the first five (59 against 54).
+- **`embeddinggemma-2` finds, but ranks worse**: within the first five as
+  often as the 4b, on place 1 ten fewer. It ran without the prefixes it
+  was trained with (`task: search result | query: …` for questions,
+  `title: … | text: …` for passages; its Ollama template adds none, and
+  VAF sends only Qwen's question prefix so far), which help with the
+  order most: a fair measure needs VAF to send them, and a rebuild.
+- The models understand different questions: from model to model single
+  questions move by ten places and more both ways (Apollo's samples
+  1 → 18 → 4).
+- A model change needs `vaf knowledge reindex --force`; without it every
+  file counts as unchanged and the search stops with "the knowledge
+  index was built with …".
 
 ## Reranking the knowledge search (2026-11-16)
 

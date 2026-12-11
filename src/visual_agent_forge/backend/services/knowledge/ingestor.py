@@ -58,6 +58,8 @@ class IngestResult:
     skipped: int = 0
     removed: int = 0
     errors: list[str] = field(default_factory=list)
+    # Why every file was indexed again unasked (another embeddings model)
+    rebuilt: str | None = None
 
 
 def delete_chunks(db: Session, rel_path: str) -> int:
@@ -83,7 +85,7 @@ class KnowledgeIngestor:
     def __init__(
         self,
         db_session: Session,
-        embedding_model: str = settings.DEFAULT_EMBEDDINGS_MODEL,
+        embedding_model: str | None = None,
         target_tokens: int | None = None,
         hard_max_tokens: int | None = None,
         overlap_tokens: int | None = None,
@@ -94,7 +96,9 @@ class KnowledgeIngestor:
         hard_max_tokens = settings.DEFAULT_CHUNK_MAX_TOKENS if hard_max_tokens is None else hard_max_tokens
         overlap_tokens = settings.DEFAULT_CHUNK_OVERLAP_TOKENS if overlap_tokens is None else overlap_tokens
         self.db = db_session
-        self.embedding_model = embedding_model
+        # Read now, not at import: a model chosen since (setup, the
+        # settings) is the one the index must hold
+        self.embedding_model = embedding_model or settings.DEFAULT_EMBEDDINGS_MODEL
         self.stats = embeddings.EmbedStats()
         self._full_rebuild = False
         # Seconds of the current file, for its log line
@@ -137,6 +141,15 @@ class KnowledgeIngestor:
                            + ", ".join(p.relative_to(base_path).as_posix() for p in outside))
         files = sorted(p for p in candidates if p not in outside)
         result = IngestResult(total=len(files))
+        # Another embeddings model (or vector format) than the index's: kept
+        # files would count as unchanged and the search would refuse the
+        # index ("built with ..."), so all of them are indexed again. A
+        # sub-folder alone cannot start a new index: a file of it to index
+        # fails with the hint to rebuild all, the search says the same.
+        if not force and not sub_path and (why := vector_index.stale(self.db, self.embedding_model)):
+            force = True
+            result.rebuilt = why
+            logger.info(f"Knowledge: {why}: indexing every file again.")
         # Every file is indexed again: a new vector index may be started (another
         # embeddings model, vector size or format)
         self._full_rebuild = force and not sub_path

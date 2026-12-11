@@ -274,6 +274,15 @@ vaf knowledge reindex [--project P] [--folder F]
      approval gate, never through raw HTTP calls to the local API.
 4. ✅ **Clean-up:** `ChatUI` uses the shared `LiveStepsView` instead of its own
    live rendering; the unused `stream_renderer.py` is removed.
+5. **Delete a project** (idea 2026-12-11, after the release): today neither
+   the UI, `vaf` nor the API can remove one; by hand it is the folder plus
+   its entries in `projects.json` and `project_keys.json`, and a folder
+   deleted alone leaves the project in the selector. Wanted: `vaf project
+   delete <slug>` and an entry in the project menu, with a confirmation
+   that has the project's name typed, archiving by default (the folder to
+   `~/VisualAgentForge/archive/`, as sessions can be archived) and
+   deleting only on request; not the active project of a running run or
+   trigger.
 
 ### D2. Model robustness (from testing with local models)
 

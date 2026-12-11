@@ -255,13 +255,13 @@ Reads a document from the work or knowledge folder as text: Markdown, text, JSON
 
 ### `write_text_file`
 
-Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan to work on over time. An existing file of that name is only replaced with replace=true (its old version is kept as a dated copy); to change parts of it, use edit_text_file.
+Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan to work on over time. The work folder is the chat's or the flow run's own folder in the project's workbench (in a loop of a flow, the pass's folder in it); give a file name only, no folder. The answer names the path; move_file files it into a project folder afterwards. An existing file of that name is only replaced with replace=true (its old version is kept as a dated copy); to change parts of it, use edit_text_file.
 
-**Data in flows:** {path, characters, replaced, backup}: backup the old version's dated copy when one was replaced, else null
+**Data in flows:** {path, characters, replaced, backup}: path relative to the project (workbench/<work folder>/<name>); backup the old version's dated copy when one was replaced, else null
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | text | yes |  | File name with its type, e.g. 'blueprint.md' |
+| `name` | text | yes |  | File name with its type, no folder, e.g. 'blueprint.md' |
 | `text` | text | yes |  | The whole content |
 | `replace` | true/false |  | `False` | True: replace a file of that name |
 
@@ -722,6 +722,7 @@ Checks a flow file you drafted, as the Flows editor would, before you give it to
 | `new_tasks` | text |  | `` | Ids of further new tasks your answer brings, comma-separated; they count as existing |
 | `example_inputs` | text or object |  |  | Values for the flow's inputs as 'name: value' lines: a flow without errors then runs on them as a trial (reading tools and its Python scripts; agents, sending and reviews as samples), and what fails there counts as an error |
 | `current_flow` | text |  |  | The flow file the answer changes, if it changes one: an answer that only changes a task or an agent of it is checked with this flow as it is |
+| `previous_answer` | text |  | `` | In a correction round, the whole answer of the round before: an answer with only the changed files is checked with that round's flow and its other files |
 
 ### `flow_building_blocks`
 

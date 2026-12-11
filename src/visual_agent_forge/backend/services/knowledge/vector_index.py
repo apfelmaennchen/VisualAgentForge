@@ -46,6 +46,20 @@ def is_empty(db: Session) -> bool:
     return db.query(ChunkModel.id).first() is None
 
 
+def stale(db: Session, model: str) -> str | None:
+    """Why the index's vectors cannot be kept for `model` (another model
+    or an older format), or None; an empty index is never stale. Checked
+    before indexing, when the vector size is not known yet."""
+    if is_empty(db):
+        return None
+    record = db.get(KnowledgeIndex, 1)
+    if record is None or record.vector_format != VECTOR_FORMAT:
+        return "The knowledge index was built by an older VAF version"
+    if record.embedding_model != model:
+        return f"The knowledge index was built with {record.embedding_model}, the embeddings model is now {model}"
+    return None
+
+
 def mismatch(db: Session, model: str, dim: int) -> str | None:
     """Why vectors of `model` with `dim` values do not fit the index, or None."""
     record = db.get(KnowledgeIndex, 1)

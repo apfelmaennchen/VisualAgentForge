@@ -89,6 +89,26 @@ without a word. Every step after the review reads the edited field, not
 the value the review showed (a verifier or report given the plan before
 the review checks a plan nobody approved).
 
+**A line with separators is split first, then each field is stripped.**
+Stripping the whole line first takes the space of a last separator with
+an empty field after it (`"6 | David | Flyer |"`), and `split(" | ")`
+gives one field too few: every line without a date failed after the
+review. Split on the bare separator (`line.split("|")`), strip each
+field, and count the fields; an empty field (no person, no date) is a
+valid value, not a broken line. The script that writes the lines and
+the one that reads them use the same separator and field count.
+
+**An item the model finds but cannot complete stays in the list.** A
+task that pulls items out of a text (records, tasks, contacts,
+positions) says that an item with a field the text does not give is
+listed with that field empty, not left out, and its schema allows the
+empty value. A rule that excludes things ("discussions are not tasks")
+names what still counts, or the model drops the incomplete items with
+them. An empty field shows in the review, where a person fills it in or
+deletes the line; an item left out nobody sees. (The same model and flow
+found both tasks nobody took on with this sentence in its task, and
+neither without it.)
+
 **An empty answer is a failure, not a result.** A task with an
 `output_schema` lets the model write only valid JSON, and an empty text
 or an object with nothing but its required fields is valid: after long
@@ -275,9 +295,11 @@ steps:
   has no fitting agent, write one: a short file, `max_tool_turns: 0` and
   no tools for text work, a system prompt of a few lines saying its job
   (see the agent authoring skill), and `options: {num_ctx: default,
-  think: false}` when it judges one item per loop pass (rate, classify,
-  summarize a part): thinking costs more than the answer, many times over
-  in a loop. Its name says the job
+  think: false}` for a **short** judgment of a small item per loop pass
+  (rate a source, sort a mail): thinking costs many times the answer
+  there. A step that reads a whole text or part and decides who, what,
+  which follows *A model per step*: the largest model, with thinking, in
+  a loop too. Its name says the job
   (`mail_classifier`); `vaf_default` (about 30 tools) only for steps that
   need its tools.
 - A task with `output_format: json` and an `output_schema` gives the next

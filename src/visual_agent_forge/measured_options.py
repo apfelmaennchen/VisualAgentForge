@@ -106,19 +106,25 @@ def agent_note(content: str, model: str) -> str | None:
 
 def setup_note(chat_model: str) -> str | None:
     """For `vaf setup`: what a chat model other than gemma4 asks of the
-    project's agents, read from the template's vaf_default."""
+    project's agents, read from the template's agent files (which of them
+    carry options for it: all for qwen4, vaf_default and vaf_max for a
+    model measured only as the chat agent)."""
     name = family(chat_model)
     if not name or name == DEFAULT_FAMILY:
         return None
-    template = settings.TEMPLATES_DIR / "agents" / "vaf_default.md"
-    try:
-        content = template.read_text(encoding="utf-8")
-    except OSError:
-        content = ""
-    if commented_options(content, name):
-        return (f"The agents of a new project carry options measured for {name} as comments "
-                "under options (thinking level, draft, sampling): uncomment them there; "
-                "see docs/concepts/agents.md. Existing projects: copy the lines from "
+    agents = sorted(settings.TEMPLATES_DIR.glob("agents/**/*.md"))
+    carrying = []
+    for path in agents:
+        try:
+            if commented_options(path.read_text(encoding="utf-8"), name):
+                carrying.append(path.stem)
+        except OSError:
+            continue
+    if carrying:
+        which = ("The agents of a new project carry" if len(carrying) == len(agents)
+                 else f"Agents of a new project ({', '.join(carrying)}) carry")
+        return (f"{which} options measured for {name} as comments under options: uncomment "
+                "them there; see docs/concepts/agents.md. Existing projects: copy the lines from "
                 "docs/reference/model_benchmarks.md.")
     return (f"No options measured for {name} yet: its agents run with the values of its model "
             "file. docs/reference/model_benchmarks.md lists what was measured, and "

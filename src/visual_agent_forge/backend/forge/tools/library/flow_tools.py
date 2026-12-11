@@ -37,7 +37,7 @@ from visual_agent_forge.backend.forge.tools.library.file_write_tool import check
 from visual_agent_forge.backend.forge.tools.path_resolver import display_path, session_output_path
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.schemas.flows import problems_text
+from visual_agent_forge.schemas.flows import FlowProblem, problems_text
 from visual_agent_forge.schemas.tools import ToolCategory
 
 TIMEOUT_S = 60
@@ -292,9 +292,14 @@ def check_flow_draft(
         description="The flow file the answer changes, if it changes one: an answer that only changes a task "
                     "or an agent of it is checked with this flow as it is"
     )] = None,
+    previous_answer: Annotated[str, Field(
+        description="In a correction round, the whole answer of the round before: an answer with only the "
+                    "changed files is checked with that round's flow and its other files"
+    )] = "",
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
     from visual_agent_forge.backend.services.flows.flow_draft import (
+        carry_over,
         check_text,
         draft_parts,
         outline,
@@ -308,6 +313,10 @@ def check_flow_draft(
     # ': ' that breaks the YAML is quoted here (and reported), not a round
     # later by the model. In a chat the answer stays the model's to fix.
     repaired: list = []
+    # The round before's flow and files, not the flow the build started from
+    merged = carry_over(flow_text, previous_answer) if previous_answer.strip() else None
+    if merged is not None:
+        flow_text = merged
     if _json_output:
         flow_text, repaired = repair_draft(flow_text)
     parts = draft_parts(flow_text)
@@ -320,6 +329,10 @@ def check_flow_draft(
         task_files = draft_parts(task_text).tasks or [task_text.strip()]
     tasks = {name.strip() for name in new_tasks.split(",") if name.strip()}
     problems = repaired + check_text(flow, _project, "draft", tasks, task_files, parts.agents)
+    if merged is not None:
+        problems.insert(0, FlowProblem(severity="warning", field="answer", message=(
+            "The answer had no flow, only changed files: checked with the flow and the other files of the "
+            "round before, these files in place of theirs.")))
     if _json_output:
         # The unambiguous field fixes ('.results' on a list), then the check again
         fixed, notes = repair_field_refs(flow, problems)

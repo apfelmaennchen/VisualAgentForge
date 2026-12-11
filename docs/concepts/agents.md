@@ -41,9 +41,10 @@ to `email_manager` and back) cost a reload, seconds each way. On a small
 GPU set `VAF_DEFAULT_CONTEXT=16384` for all of them (measured on the Ryzen
 test machine, 2026-10-05: a sub-agent's *Load* went from seconds to 0.01 s).
 A number in an agent file is still possible, for an agent that really
-needs another size and whose reload you accept: `vaf_builder` has 65536,
-because a changed flow plus its thinking filled 32k (qwen3.8:27b: 18k in,
-14k out, the flow file broke off), and it runs seldom and alone. To keep two sizes loaded
+needs another size and whose reload you accept: `vaf_builder` and
+`vaf_flow_writer` have 98304, because a changed flow plus its thinking
+filled 32k (qwen3.8:27b: 18k in, 14k out, the flow file broke off) and a
+draft with `think: medium` 64k (2026-12-11), and they run seldom and alone. To keep two sizes loaded
 at once, make a second Ollama model for the large one (a Modelfile `FROM
 gemma4:12b` with `PARAMETER num_ctx 65536`, `ollama create gemma4-64k -f
 …`) and give that agent this model: Ollama loads both side by side (each
@@ -221,7 +222,8 @@ nothing; for qwen4 `think: low` and `draft_num_predict: 2`, and where an
 agent sets `think: false` Qwen's sampling without thinking
 (`temperature 0.7`, `top_p 0.8`, `presence_penalty 1.5`; its model file
 brings the one for thinking); for inkling-2-mini its level and
-Unsloth's sampling. **If you chose another model than gemma4** (qwen4
+Unsloth's sampling; for flint-1.1 `think: false` (`vaf_default`,
+`vaf_max`). **If you chose another model than gemma4** (qwen4
 above all, which otherwise thinks at `high` in every agent without
 `think`), uncomment those lines (in the inspector's file view; a
 built-in agent then becomes a project copy, which keeps the comments).

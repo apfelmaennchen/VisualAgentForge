@@ -42,7 +42,7 @@ def test_every_shipped_agent_uses_the_one_context_size(monkeypatch):
     folders = [settings.TEMPLATES_DIR / settings.AGENTS_DIRNAME, agent_loader.BUILTIN_AGENTS_DIR]
     for path in (p for folder in folders for p in folder.rglob("*.md")):
         if path.stem in ("vaf_builder", "vaf_flow_writer"):
-            assert agent_loader.load_from_file(path).options.num_ctx == 65536
+            assert agent_loader.load_from_file(path).options.num_ctx == 98304
             continue
         assert re.search(r"^\s+num_ctx: default\s*$", path.read_text(encoding="utf-8"), re.M), path.name
     monkeypatch.setattr(settings, "DEFAULT_CONTEXT", 16384)

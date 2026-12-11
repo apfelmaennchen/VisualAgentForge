@@ -87,7 +87,9 @@ like everything else (large binaries may belong into `.gitignore`).
 4. **Update index** (magnifier icon in the folder selector) indexes new and changed files of the folder and removes
    deleted ones from the index; unchanged files are skipped. A bar shows
    the progress; you can leave the page meanwhile. **Rebuild** (construction icon left of the folder selector) indexes
-   every file of `knowledge/` again, whichever folder is selected — needed after changing the embeddings model.
+   every file of `knowledge/` again, whichever folder is selected. After changing the embeddings model an
+   update of all folders does that by itself (the index records its model); an update of one folder cannot
+   start a new index: a changed file in it fails with the hint to rebuild, and so does the search.
    A changed chunk setting or cleanup needs no rebuild: every file records how it was cut, so files cut otherwise
    show as *changed* and the next update indexes them again.
 5. Click a file: the inspector column shows its **chunks**, the pieces the
@@ -232,8 +234,11 @@ in *Knowledge* (no agent deletes files).
 - **Storing:** vectors are stored as int8 (a quarter of the space), each
   scaled to its own largest value, and compared by cosine distance. The
   index records which model built it, with its vector size: vectors of
-  two models cannot be compared. After changing the model, **Rebuild**
-  once; until then an update or a search says so instead of mixing them.
+  two models cannot be compared. After changing the model the next update
+  of all folders (or `vaf knowledge reindex`) indexes every file again,
+  since 2026-12-10 without being asked (before, every file counted as
+  unchanged and only the search said "built with …"); a file updated in
+  one folder alone, or a search, says to rebuild instead of mixing vectors.
 - **Languages:** indexing notes each file's language with
   [py3langid](https://github.com/adbar/py3langid) (97 languages, a small
   model shipped with VAF, milliseconds per file); a file with too little

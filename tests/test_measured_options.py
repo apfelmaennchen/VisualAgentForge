@@ -58,7 +58,9 @@ def test_every_template_agent_has_qwen4_lines():
 
 def test_setup_note():
     assert m.setup_note("gemma4:26b") is None
-    assert "comments" in m.setup_note("qwen4")
+    assert m.setup_note("qwen4").startswith("The agents of a new project carry options measured for qwen4")
+    # measured only as the chat agent: the files named
+    assert m.setup_note("flint-1.1:latest").startswith("Agents of a new project (vaf_default, vaf_max) carry")
     assert "No options measured for mistral" in m.setup_note("mistral:7b")
 
 

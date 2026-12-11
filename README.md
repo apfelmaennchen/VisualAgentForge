@@ -16,8 +16,9 @@
 >
 > - **Tested:** on Linux (Ryzen AI Max 385, 64 GB) with the [recommended models](docs/getting-started.md#choosing-models);
 >   the automated tests run on Linux, macOS and Windows. [Which models we measured, and how](docs/reference/model_benchmarks.md).
-> - **Less proven:** building flows with small models (read a built flow before you trust it), triggers
->   running for days, cloud models.
+> - **What a built flow needs from you:** the builder gets the mechanics right (steps, review, scripts);
+>   the prompts of its agents you sharpen after the first run, with the run record and what you
+>   corrected in the review ([how](docs/concepts/flows.md#build-a-flow)).
 > - **One person per VAF:** the UI has no login and listens on this computer only. Several people on one
 >   computer each run their own ([how](docs/getting-started.md#several-people-on-one-computer)).
 >   Script steps in flows run with your rights, without a sandbox: run flows you understand.

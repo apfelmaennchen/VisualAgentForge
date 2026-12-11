@@ -42,7 +42,73 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-11
+- README: the "less proven" line is gone; new: what a built flow needs
+  from you (the prompts); the
+  [roadmap](plans/roadmap.md) has deleting a project as an idea.
+- Flow check: a syntax error in a python block no longer hides the
+  flow's other problems; both come in one report, so a correction fixes
+  them in one round ([flows](concepts/flows.md#the-builder-checks-its-own-flows)).
+- [Model benchmarks](reference/model_benchmarks.md): how we measure (one
+  computer, defaults, real tasks mostly in German) and that the page is
+  no ranking; qwen4's weak German noted as German, English not measured.
+- [Flows](concepts/flows.md#build-a-flow): the builder builds the
+  mechanics, a person sharpens the prompts after the first run, with the
+  run record and the review's corrections; the [flows roadmap](plans/flows_roadmap.md)
+  has the review as a source for that as an idea.
+- [Flows roadmap](plans/flows_roadmap.md#a-planner-with-small-writers-measured-2026-12-1011):
+  a planner with small writers, measured: the planner decides the
+  quality, small writers suffice when the mechanics hold, for a strong
+  model a plan adds only time; not taken into VAF.
+- `flow_authoring`: `think: false` only for short judgments of small items
+  in a loop; a step that reads a whole text or part and decides who,
+  what, which keeps the largest model with thinking, in a loop too
+  ([flows](concepts/flows.md)).
+- `flow_authoring`: a task that pulls items out of a text lists an item
+  it cannot complete with the field empty instead of leaving it out
+  ([flows](concepts/flows.md)).
+- `vaf_builder` and `vaf_flow_writer` have `num_ctx: 98304` (was 65536):
+  qwen3.8:27b thinking at `medium` filled 64k drafting the minutes flow
+  ([agents](concepts/agents.md)).
+
+### 2026-12-10
+- `flow_authoring`: a line with separators read back after a review is
+  split first and each field stripped after; an empty field is a value
+  ([flows](concepts/flows.md)).
+- *Build a flow*: a correction that sends only the task or agent it fixed
+  keeps the flow and the other files of the round before; it was checked
+  with the flow the build started from, and the new flow was lost
+  ([flows](concepts/flows.md#build-a-flow)).
+- `vaf knowledge reindex` and the Knowledge view's update of all folders
+  notice another embeddings model than the index's and index every file
+  again, instead of counting them as unchanged; `--force` is no longer
+  needed for it ([knowledge](concepts/knowledge.md)).
+- [Model benchmarks](reference/model_benchmarks.md#embeddings-models-compared-2026-12-10):
+  three embeddings models on the Raumfahrt set: `qwen3-embedding:0.6b`
+  nearly as good as the 4b on place 1, `embeddinggemma-2` (without its
+  prefixes) as good within the first five, ten fewer on place 1.
+- The flow check says "There is no flow to check: (No answer: the context
+  was full …)" when the builder's context ran out, instead of a YAML error
+  about that note, so the correction round writes the flow again
+  ([flows](concepts/flows.md#the-builder-checks-its-own-flows)).
+- [Model benchmarks](reference/model_benchmarks.md#other-models):
+  `flint-1.1` is right in the bench and, without thinking, faster than
+  `gemma4:26b` (18 / 15 s); thinking, it writes 7,500 tokens a prompt.
+  `think: false` for it as a comment in `vaf_default` and `vaf_max`.
+  `llama3.3:70b`, with more memory for the GPU: right, but 186 / 85 s at
+  5 tokens a second; `ripple-preview` again: right, 302 / 279 s. `flint-1.1` as a builder: 2 of 6, with or without
+  thinking ([flow builders](reference/model_benchmarks.md#flow-builders-compared)).
+  How a Ryzen AI Max splits its memory between VRAM
+  and GTT, with AMD's advice for ROCm ([memory](reference/model_benchmarks.md#memory-what-ollama-ps-says-and-what-the-card-holds)).
+
 ### 2026-12-08
+- The flow check warns when a step after a review reads the version from
+  before it (what a form field showed, or what a script made it from)
+  instead of the field the person edited ([flows](concepts/flows.md)).
+- `write_text_file` says where it writes (the chat's or flow run's work
+  folder in the workbench, in a loop the pass's folder) and refuses a
+  name with a folder, which it used to cut to the file name
+  ([tools](concepts/tools.md)).
 - The agents of a new project carry the options measured for gemma4 and
   qwen4 as comments: gemma4, the default model, needs nothing; for qwen4
   `think: low` and `draft_num_predict: 2`, and Qwen's sampling without

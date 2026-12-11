@@ -2225,7 +2225,11 @@ question as in section 50.
       German, headings included?
 - [x] `vaf bench gemma4:e4b` (2026-11-02): 24.5/32.1 s, 64–67 tokens/s,
       all right, draft head (1.0 GB in `ollama ps`).
-- [ ] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
+- [x] `vaf bench llama3.3:70b --num-ctx 8192`: does it start, how slow?
+      (2026-12-10 with 32k after more memory for the GPU: right, 186 / 85 s, 5 tok/s.)
+- [ ] ROCm with AMD's split (0.5 GB VRAM, GTT about 56 GB via `amd-ttm`):
+      does `llama3.3:70b` start, does ROCm now write as fast as Vulkan
+      (`vaf bench gemma4:26b qwen4`)?
 - [ ] Further models into [model benchmarks](../reference/model_benchmarks.md).
 
 ## 61. vaf bench-build (2026-11-02, run overnight 2026-11-03)
@@ -3300,6 +3304,64 @@ challenge was missing.
       with gemma4:12b no note.
 - [ ] `vaf setup --models`, *Custom*, `qwen4` → the line about the
       comments after the choice.
+
+## 156. A step after a review that reads the old version; write_text_file's folder (2026-12-08)
+
+- [ ] *Build a flow* for a plan that a person corrects and a step checks
+      afterwards: if the draft gives the checker the plan from before the
+      review, the check's warning "comes after review …" shows and the
+      correction round makes it read the review's field.
+- [ ] A chat with `vaf_max`: "save this as reports/notes.md" → the tool
+      refuses the folder; the model saves `notes.md` and, if asked, files
+      it with `move_file`. The answer names `workbench/<session>/notes.md`.
+
+## 157. A full context in Build a flow (2026-12-10)
+
+- [ ] `vaf bench-build flint-1.1:latest --task reminders` (thinking, writer
+      `num_ctx` 65536): a round that fills the context shows "There is no
+      flow to check: (No answer: the context was full …)" in the run
+      record, no "mapping values are not allowed here"; does the next
+      round write a shorter flow?
+
+## 158. Another embeddings model indexes every file again (2026-12-10)
+
+- [ ] `VAF_DEFAULT_EMBEDDINGS_MODEL=qwen3-embedding:0.6b uv run vaf knowledge
+      reindex -p <project>` (no `--force`): "The knowledge index was built
+      with qwen3-embedding:4b, the embeddings model is now
+      qwen3-embedding:0.6b: every file indexed again.", then the search
+      works; the same command again: every file unchanged.
+- [ ] The same in the UI: change the model in the settings, restart, the
+      Knowledge view's update (all folders) indexes everything; with one
+      folder selected, a changed file in it fails with "Rebuild the index".
+- [ ] Back with `uv run vaf knowledge reindex -p <project>`.
+
+## 159. A correction with only the changed task (2026-12-10)
+
+- [ ] Rerun *Build a flow* on the copy *Build a flow (plan)* with the
+      planner request (writer `inkling-2-small:cloud`): if a correction
+      sends only a task, the check says "checked with the flow and the
+      other files of the round before", the result holds the new planner
+      flow with all its files, and the design review judges that flow.
+
+## 160. Lines with an empty last field (2026-12-10)
+
+- [ ] *Build a flow* with the *minutes* request: the script reading the
+      review back splits on `|` and strips each field; a task without a
+      date or person passes the review (run the built flow once with
+      `besprechung.txt`, leave a line's date empty).
+
+## 161. Incomplete items stay in an extraction (2026-12-11)
+
+- [ ] *Build a flow* with the *minutes* request: the extraction task says
+      that an item without a person or date is listed with the field
+      empty; the built flow lists the tasks nobody took on in "offen"
+      (`besprechung.txt`: the privacy policy and the catering).
+
+## 162. A syntax error and other problems in one report (2026-12-11)
+
+- [ ] In the flow editor: a ```` ```python ```` block with a broken
+      f-string and a script step without `script:` → the check lists both,
+      the syntax error once.
 
 ## Worth writing down while testing
 
