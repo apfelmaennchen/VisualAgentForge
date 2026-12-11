@@ -28,14 +28,14 @@ packs:
     hidden: true
     flows: [arbeitszeugnis_pruefen, zeugnis_testsatz]
     files: [workbench/examples/zeugnis_testsatz.csv]
-  dokumente:
+  documents:
     title: Documents
     description: Invoices and serial letters as PDF (Typst); Trico hands documents to document_designer
     agents: [document_designer]
     skills: [delegate_documents]
     flows: [write_invoice, serial_letters]
     files: [workbench/examples/contacts.csv]
-  tabellen:
+  tables:
     title: Tables
     description: Read, compare and change CSV and Excel files
     agents: [tabular_file_agent]
@@ -46,11 +46,11 @@ packs:
     title: Text
     description: Proofread texts (agent proofreader), summarize them, collect sources and condense several into a dossier
     flows: [proofread_text, summarize_document, synthesize_documents, collect_sources]
-  entscheidungen:
+  decisions:
     title: Decisions
     description: Sort messages with the decision model, compared with an agent
     flows: [triage_message, compare_decision_agent]
-  ausflug:
+  weekend_trip:
     title: Weekend trip
     description: Compare weekend destinations by weather and journey
     flows: [weekend_trip]

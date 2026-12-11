@@ -8,6 +8,13 @@ from visual_agent_forge.config import settings
 
 settings.VAF_DIR.mkdir(parents=True, exist_ok=True)
 
+import os
+
+# NiceGUI keeps the UI's storage in .nicegui under the folder VAF was
+# started from: a .nicegui wherever one starts it, and an error when that
+# folder is not writable (another user's home). It reads the path on import.
+os.environ.setdefault("NICEGUI_STORAGE_PATH", str(settings.VAF_DIR / ".nicegui"))
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -413,7 +420,7 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
                 ui.label("Welcome to Visual Agent Forge").classes("text-lg font-bold")
                 ui.label(
                     "Create your first project. It comes with the agents for chat and Trico; tick the "
-                    "example packs you want to start from (Mail, Arbeitszeugnis, Dokumente …)."
+                    "example packs you want to start from (Mail, Documents, Tables …)."
                 ).classes("text-sm text-slate-600")
                 ui.button("Create project", icon="add_circle",
                           on_click=lambda: open_project_dialog(projects)).props("color=primary")

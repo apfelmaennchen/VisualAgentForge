@@ -85,11 +85,11 @@ add them when you need them, also later:
 | Pack | What it brings |
 |---|---|
 | `mail` | `email_manager` and its skills: find, sort and answer mail (Trico hands mail work to it); *Answer an email*, *Sort inbox* |
-| `dokumente` | `document_designer` (Typst PDFs), *Write an invoice*, *Serial letters* |
-| `tabellen` | `tabular_file_agent`: read, compare and change CSV and Excel files |
+| `documents` | `document_designer` (Typst PDFs), *Write an invoice*, *Serial letters* |
+| `tables` | `tabular_file_agent`: read, compare and change CSV and Excel files |
 | `text` | *Proofread a text* (agent `proofreader`), *Summarize a document*, *Synthesize documents*, *Collect sources* |
-| `entscheidungen` | *Triage a message*, *Compare decision and agent* (decision model) |
-| `ausflug` | `trip_planner`, *Weekend trip* (weather, travel time) |
+| `decisions` | *Triage a message*, *Compare decision and agent* (decision model) |
+| `weekend_trip` | `trip_planner`, *Weekend trip* (weather, travel time) |
 | `code_review` | `code_review_agent`, and *Research with review*, an example of a review step and a condition (a research draft you approve or send back; not a code review) |
 
 `vaf examples list` shows them (`*` = in the project), `vaf examples add

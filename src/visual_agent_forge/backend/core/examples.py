@@ -167,7 +167,8 @@ def _entries(names: list[str], with_core: bool) -> list[tuple[str, dict[str, Any
     all_packs = packs()
     unknown = [n for n in names if n not in all_packs]
     if unknown:
-        raise ValueError(f"Unknown example pack(s): {', '.join(unknown)}. Packs: {', '.join(all_packs)}.")
+        # Hidden packs are added by name but not offered, here neither
+        raise ValueError(f"Unknown example pack(s): {', '.join(unknown)}. Packs: {', '.join(listed())}.")
     return ([("core", manifest()["core"])] if with_core else []) + [(n, all_packs[n]) for n in names]
 
 

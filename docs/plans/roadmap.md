@@ -1148,6 +1148,17 @@ in this order:
    `flow_editor.py` (1,226), `chat_ui_class.py` (1,110),
    `schemas/flows.py` (965). ✅ `cli.py` (1,105): the bench and knowledge
    commands in `cli_bench.py` and `cli_knowledge.py` (2026-12-06).
+6. **Two tests that fail now and then on CI** (2026-12-11), in code that
+   runs in background threads and tasks; neither reproduced locally
+   (30 single runs, 15 of its module, 12 under CPU load), and a stress
+   test of writing and taking a session note at once lost no note:
+   - `tests/test_flow_tools.py::test_review_note_is_replaced_by_the_newer_one`
+     (the note a flow started from the chat leaves its session; once on
+     Ubuntu, Python 3.12, passed on the re-run);
+   - `tests/test_turn_history.py::test_cancelled_turn_keeps_the_tool_calls_it_made`
+     (twice on Windows, 2026-12-10 and 12-11).
+   Find the cause, with more logging in CI if needed (what was written,
+   taken and when); never loosen or skip them.
 
 Not urgent: the remaining classes of only static methods
 (`SystemPromptBuilder`, `FlowLoaderService`), `List`/`Dict` next to

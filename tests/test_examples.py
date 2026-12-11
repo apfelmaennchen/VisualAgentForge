@@ -88,8 +88,10 @@ def test_a_file_of_the_core_and_a_pack_is_reported_once(tmp_path):
 
 
 def test_unknown_pack_is_refused(tmp_path):
-    with pytest.raises(ValueError, match="Unknown example pack.*Packs: mail"):
+    with pytest.raises(ValueError, match="Unknown example pack.*Packs: mail") as refused:
         examples.install(tmp_path, ["nope"])
+    # A hidden pack is not offered in the message either
+    assert "arbeitszeugnis" not in str(refused.value)
 
 
 @pytest.fixture
@@ -134,12 +136,12 @@ def test_cli_adds_and_updates(vaf_home, capsys):
     from visual_agent_forge import cli
 
     project_loader.create_new_project(CreateProjectRequest(name="A", slug="a"))
-    args = cli.build_parser().parse_args(["examples", "add", "ausflug", "--project", "a"])
+    args = cli.build_parser().parse_args(["examples", "add", "weekend_trip", "--project", "a"])
     assert asyncio.run(args.func(args)) == cli.EXIT_OK
     assert "+ flows/weekend_trip.md" in capsys.readouterr().out
     args = cli.build_parser().parse_args(["examples", "list", "--project", "a"])
     asyncio.run(args.func(args))
-    assert "* ausflug" in capsys.readouterr().out
+    assert "* weekend_trip" in capsys.readouterr().out
     args = cli.build_parser().parse_args(["examples", "update", "--project", "a"])
     asyncio.run(args.func(args))
     assert "0 added, 0 updated, 0 kept" in capsys.readouterr().out
@@ -148,7 +150,7 @@ def test_cli_adds_and_updates(vaf_home, capsys):
 def test_a_work_file_of_a_pack_goes_into_the_workbench(tmp_path):
     """The serial letters' contact list is a work file, not knowledge to
     search: workbench/... in the template lands in .forge/workbench/."""
-    examples.install(tmp_path, ["dokumente"], with_core=True)
+    examples.install(tmp_path, ["documents"], with_core=True)
     assert (tmp_path / ".forge" / "workbench" / "examples" / "contacts.csv").is_file()
     examples.install(tmp_path, ["arbeitszeugnis"])
     assert (tmp_path / ".forge" / "workbench" / "examples" / "zeugnis_testsatz.csv").is_file()

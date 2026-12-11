@@ -43,6 +43,15 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-11
+- The UI keeps its state in `.nicegui/` in the data folder, no longer in
+  the folder VAF was started from (from another user's home it failed)
+  ([Configuration](reference/configuration.md)).
+- Example packs have English names: `documents`, `tables`, `decisions`,
+  `weekend_trip` (were German); `vaf examples add` with an unknown name
+  no longer lists the hidden German pack ([Getting started](getting-started.md)).
+- [Release test plan](plans/release_test_plan.md): a minimal run of about
+  two hours ahead of the full plan; the [roadmap](plans/roadmap.md) (E 6)
+  has the two tests that fail now and then on CI.
 - README: the "less proven" line is gone; new: what a built flow needs
   from you (the prompts); the
   [roadmap](plans/roadmap.md) has deleting a project as an idea.
