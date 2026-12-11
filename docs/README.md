@@ -43,6 +43,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-11
+- The UI keeps its state in `.nicegui/` in the data folder, no longer in
+  the folder VAF was started from (from another user's home it failed)
+  ([Configuration](reference/configuration.md)).
 - Example packs have English names: `documents`, `tables`, `decisions`,
   `weekend_trip` (were German); `vaf examples add` with an unknown name
   no longer lists the hidden German pack ([Getting started](getting-started.md)).

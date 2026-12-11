@@ -3369,6 +3369,12 @@ challenge was missing.
       runs; `vaf examples add nope` names the packs without `arbeitszeugnis`.
 - [ ] The welcome dialog's text names English packs.
 
+## 164. The UI's storage in the data folder (2026-12-11)
+
+- [ ] As a second user, start `visual-agent-forge` from the first user's
+      home (`su` without `cd`): the UI opens, no "Permission denied …
+      .nicegui"; `.nicegui/` is in `~/VisualAgentForge/` of the second user.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

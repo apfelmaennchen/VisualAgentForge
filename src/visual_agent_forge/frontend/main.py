@@ -8,6 +8,13 @@ from visual_agent_forge.config import settings
 
 settings.VAF_DIR.mkdir(parents=True, exist_ok=True)
 
+import os
+
+# NiceGUI keeps the UI's storage in .nicegui under the folder VAF was
+# started from: a .nicegui wherever one starts it, and an error when that
+# folder is not writable (another user's home). It reads the path on import.
+os.environ.setdefault("NICEGUI_STORAGE_PATH", str(settings.VAF_DIR / ".nicegui"))
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
