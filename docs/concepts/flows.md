@@ -940,10 +940,15 @@ as well (a comparison of before and after).
 A task that pulls items out of a text lists an item with a field the
 text does not give (no person, no date, no amount) with that field
 empty instead of leaving it out, and a rule that excludes things names
-what still counts: the builder's skill has the rule since 2026-12-11.
-In the minutes flow, gemma4:26b found both tasks nobody took on with
-such a sentence in its task, and neither without it; a person sees an
-empty field in the review, an item left out not at all.
+what still counts: the builder's skill has the rule since 2026-12-11. A
+person sees an empty field in the review, an item left out not at all.
+The sentence alone does not suffice: in the short meeting, gemma4:26b
+found both tasks nobody took on with it in its task and neither
+without; in the long one it found none of the three with or without
+it. Tasks nobody takes on are mentioned in passing there ("we will
+clear that later"), and only two sentences of the domain itself (a task
+named but taken on by nobody goes in without a person; chairing makes
+nobody responsible) made them visible in the bench.
 
 An agent step whose task has an `output_schema` answers with valid JSON,
 and an empty text is valid: in a planner flow (2026-12-06) qwen4 answered

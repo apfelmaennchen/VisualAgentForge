@@ -43,6 +43,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-11
+- [Flows roadmap](plans/flows_roadmap.md#a-planner-with-small-writers-measured-2026-12-1011):
+  a planner with small writers, measured: the planner decides the
+  quality, small writers suffice when the mechanics hold, for a strong
+  model a plan adds only time; not taken into VAF.
 - `flow_authoring`: `think: false` only for short judgments of small items
   in a loop; a step that reads a whole text or part and decides who,
   what, which keeps the largest model with thinking, in a loop too
