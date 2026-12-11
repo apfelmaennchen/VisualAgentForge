@@ -641,7 +641,10 @@ def build_parser() -> argparse.ArgumentParser:
     # the command groups of their own modules (they import this one)
     from visual_agent_forge import cli_bench, cli_knowledge
 
+    from visual_agent_forge import APP_VERSION
+
     parser = argparse.ArgumentParser(prog="vaf", description="Visual Agent Forge without the UI.")
+    parser.add_argument("--version", action="version", version=f"vaf {APP_VERSION}")
     parser.add_argument("-v", "--verbose", action="store_true",
                         help="log info messages to stderr (put it before the command: vaf -v flow run ...)")
     sub = parser.add_subparsers(dest="command", required=True)

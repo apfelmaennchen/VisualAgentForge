@@ -28,7 +28,7 @@ user does first and what changed most lately. Each points to its
 section for the details.
 
 - [ ] **Install** (A): the README's *Quickstart* on a computer or account
-      without VAF → `vaf -h` works in a new terminal.
+      without VAF → `vaf -h` works in a new terminal, `vaf --version` names the version.
 - [ ] **First start** (B): the size question, *Standard* → `.env` has the
       models, missing ones are pulled, http://localhost:8000 opens;
       `vaf setup` shows every model with ✔.

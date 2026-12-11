@@ -216,3 +216,12 @@ def test_flow_record_writes_the_run_record(vaf_home, capsys):
     printed = capsys.readouterr().out
     assert printed.startswith("# Run record: Needs a person") and "Please confirm." in printed
     assert cli.main(["flow", "record", "nope"]) == cli.EXIT_NOT_STARTED
+
+
+def test_version_is_shown(capsys):
+    from visual_agent_forge import APP_VERSION
+
+    with pytest.raises(SystemExit) as done:
+        cli.build_parser().parse_args(["--version"])
+    assert done.value.code == 0
+    assert capsys.readouterr().out.strip() == f"vaf {APP_VERSION}"
