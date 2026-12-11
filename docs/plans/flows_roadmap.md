@@ -451,6 +451,20 @@ largest model with thinking also in a loop.
 
 ---
 
+### The review as a source for sharpening prompts (idea 2026-12-11, after the release)
+
+The builder builds the mechanics; the prompts a person sharpens, with
+knowledge of the domain ([flows](../concepts/flows.md#build-a-flow)).
+The best source for that is the review: what the person adds or corrects
+there is the gap in a prompt (two tasks nobody took on, added by hand,
+where the extraction's task says nothing about tasks without a person).
+After a run VAF could put that next to the step that produced the list:
+"added in the review: 2 lines without a person; corrected: 3 dates",
+with a link to the task's prompt. A hint only, never a change of the
+prompt by VAF: the prompt stays in the person's hand. Needs a comparison
+of the shown and the answered field (both are in the run record) and the
+step a review's default came from (the check knows it, `review_reads`).
+
 ### Condition and HITL — done
 
 - **Condition step** (`type: condition`, `condition`, `then`, `else`): a

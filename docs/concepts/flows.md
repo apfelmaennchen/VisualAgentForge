@@ -292,6 +292,17 @@ comparing them, if you want. The agents and tasks built into
 VAF (`vaf_builder`, `vaf_draft_flow`, …) are not a flow's to change: a
 draft's file with such a name is an error.
 
+**The builder builds the mechanics; you sharpen the prompts.** What the
+builder gets right is what rules and the check can hold: the steps,
+loops, a review read back strictly, scripts for fixed formats, which
+step gets which model. What it cannot know is your domain: what counts
+as a task, an item or a source in your work, what happens to a topic
+nobody takes on. After the first real run, read the run record (each
+agent's instruction and answer) and what you corrected in the review,
+and add the missing sentence to the task's prompt (task inspector). In
+the minutes flows of 2026-12-10/11 every good flow had the same
+mechanics; the differences came from one or two sentences of a prompt.
+
 ### Trial run
 
 With *Example inputs* (`name: value` lines such as

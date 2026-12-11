@@ -43,6 +43,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-11
+- [Flows](concepts/flows.md#build-a-flow): the builder builds the
+  mechanics, a person sharpens the prompts after the first run, with the
+  run record and the review's corrections; the [flows roadmap](plans/flows_roadmap.md)
+  has the review as a source for that as an idea.
 - [Flows roadmap](plans/flows_roadmap.md#a-planner-with-small-writers-measured-2026-12-1011):
   a planner with small writers, measured: the planner decides the
   quality, small writers suffice when the mechanics hold, for a strong
