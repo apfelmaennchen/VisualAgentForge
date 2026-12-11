@@ -375,7 +375,10 @@ item or group, a script that joins the results. An agent step gets only
 what it needs for its judgment, its prompt and answer below about half of
 its context; the building blocks give each agent's `num_ctx` so the
 builder can size a step, its model and "thinking off" for an agent with `think: false` (the skill
-gives the judging step the largest model with thinking, the rest small models without; a merging
+gives the judging step the largest model with thinking, also when it runs in a loop over parts, and
+small models without thinking to short judgments of small items (rate a source, sort a mail) and to
+the steps that rephrase; since 2026-12-11 the skill says so in one place, before two of its rules
+could be read either way for an extraction in a loop; a merging
 step only when there are several parts; a fixed format read back by a script), and the step's card shows afterwards how full
 the context got. One text whose judgment depends on all of it (a meeting
 transcript, a contract) goes whole to one agent with thinking on while it

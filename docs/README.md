@@ -43,6 +43,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-11
+- `flow_authoring`: `think: false` only for short judgments of small items
+  in a loop; a step that reads a whole text or part and decides who,
+  what, which keeps the largest model with thinking, in a loop too
+  ([flows](concepts/flows.md)).
 - `flow_authoring`: a task that pulls items out of a text lists an item
   it cannot complete with the field empty instead of leaving it out
   ([flows](concepts/flows.md)).

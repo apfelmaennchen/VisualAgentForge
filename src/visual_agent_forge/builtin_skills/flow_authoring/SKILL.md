@@ -295,9 +295,11 @@ steps:
   has no fitting agent, write one: a short file, `max_tool_turns: 0` and
   no tools for text work, a system prompt of a few lines saying its job
   (see the agent authoring skill), and `options: {num_ctx: default,
-  think: false}` when it judges one item per loop pass (rate, classify,
-  summarize a part): thinking costs more than the answer, many times over
-  in a loop. Its name says the job
+  think: false}` for a **short** judgment of a small item per loop pass
+  (rate a source, sort a mail): thinking costs many times the answer
+  there. A step that reads a whole text or part and decides who, what,
+  which follows *A model per step*: the largest model, with thinking, in
+  a loop too. Its name says the job
   (`mail_classifier`); `vaf_default` (about 30 tools) only for steps that
   need its tools.
 - A task with `output_format: json` and an `output_schema` gives the next
