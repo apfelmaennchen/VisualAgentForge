@@ -413,7 +413,7 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
                 ui.label("Welcome to Visual Agent Forge").classes("text-lg font-bold")
                 ui.label(
                     "Create your first project. It comes with the agents for chat and Trico; tick the "
-                    "example packs you want to start from (Mail, Arbeitszeugnis, Dokumente …)."
+                    "example packs you want to start from (Mail, Documents, Tables …)."
                 ).classes("text-sm text-slate-600")
                 ui.button("Create project", icon="add_circle",
                           on_click=lambda: open_project_dialog(projects)).props("color=primary")

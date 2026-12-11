@@ -1201,7 +1201,7 @@ review names sentences that still have another grade than the target
       flows; Trico answers; delegating mail says the agent is missing.
 - [ ] New project with *Mail* and *Arbeitszeugnis*: their flows pass the
       check in the Flows view; Trico hands mail to `email_manager`.
-- [ ] `vaf examples add dokumente` in that project: the invoice flow runs.
+- [ ] `vaf examples add documents` in that project: the invoice flow runs.
 - [ ] Change a pack file (e.g. `agents/lektor.md`), then `vaf examples
       update`: the changed file is listed as kept, the others unchanged.
 - [ ] An older project (full template): `vaf examples update arbeitszeugnis`
@@ -1458,7 +1458,7 @@ review names sentences that still have another grade than the target
 - [ ] Trico's panel: abilities and project lines on a new project; a
       click on an ability puts its question into the field. Real Ollama:
       ask a question Knowledge answers: its source shows beside the chat by
-      itself; ask for an invoice (pack dokumente): the PDF shows there; a
+      itself; ask for an invoice (pack documents): the PDF shows there; a
       file you opened yourself stays. "I want to automate X": does he point
       to *Build a flow*?
 - [ ] A new VAF home (first start): Trico opens; a project without him
@@ -3362,6 +3362,12 @@ challenge was missing.
 - [ ] In the flow editor: a ```` ```python ```` block with a broken
       f-string and a script step without `script:` → the check lists both,
       the syntax error once.
+
+## 163. English pack names (2026-12-11)
+
+- [ ] `vaf examples add documents` in a new project: *Write an invoice*
+      runs; `vaf examples add nope` names the packs without `arbeitszeugnis`.
+- [ ] The welcome dialog's text names English packs.
 
 ## Worth writing down while testing
 

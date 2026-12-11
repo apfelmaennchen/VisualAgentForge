@@ -913,7 +913,7 @@ message*; the decision step took 6.5 s including loading the model.)
 - YAML reads the keys `yes:` and `no:` as true and false; in `criteria`
   VAF reads them back as the words, so `yes: …` / `no: …` work as written.
 - The example flow *Triage a message* (`triage_message`, pack
-  `entscheidungen`: `vaf examples add entscheidungen`) shows the whole
+  `decisions`: `vaf examples add decisions`) shows the whole
   pattern: three questions, routing above a confidence threshold, a review
   step with the model's guess pre-selected below it.
 - *Compare decision and agent* (`compare_decision_agent`, with the task
