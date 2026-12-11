@@ -22,6 +22,45 @@ not build VAF.
 - Use the **default model** (`gemma4:12b`) unless a check says otherwise:
   what a new user gets is what is tested.
 
+**The minimal run** (about two hours, one person, the default model):
+when there is no time for the whole plan, these checks cover what a new
+user does first and what changed most lately. Each points to its
+section for the details.
+
+- [ ] **Install** (A): the README's *Quickstart* on a computer or account
+      without VAF → `vaf -h` works in a new terminal.
+- [ ] **First start** (B): the size question, *Standard* → `.env` has the
+      models, missing ones are pulled, http://localhost:8000 opens;
+      `vaf setup` shows every model with ✔.
+- [ ] **A project** (C 1): ➕ creates it; the agents under
+      `projects/<name>/agents/` carry the comment block for gemma4 and qwen4.
+- [ ] **Trico** (C 2): answers; remembers your name in a new chat.
+- [ ] **Invoice** (C 3): stops at the review with the items as a table,
+      *create* gives a PDF in the work folder.
+- [ ] **Documents** (C 4, G): a PDF into Knowledge, update the index, Trico
+      finds a passage and names the file.
+- [ ] **Build a flow** (F): in a new, empty flow the builder panel with "read
+      `notes.txt`, summarize it, show me the summary for a check" and
+      `file: notes.txt` as example input (a short text file in
+      `.forge/workbench/`) → a flow with 0 errors and a trial line, in
+      the editor after *Take over all*; it runs.
+- [ ] **A review edited** (D): in the flow just built or a template flow
+      with a list in its review, change one line and leave a field empty →
+      the steps after it use the changed line; nothing fails on the empty
+      field.
+- [ ] **A trigger** (C 7): a schedule two minutes ahead on a template flow
+      → it runs once by itself; switch it off.
+- [ ] **Safety** (H): a mail or delete tool step asks before it runs; with
+      `ALLOW_CLOUD_MODELS` unset a cloud model is refused.
+- [ ] **When things go wrong** (L): stop Ollama during a chat → a clear
+      message, no hang; start it again → the next turn works.
+- [ ] **Another embeddings model** (G): set `VAF_DEFAULT_EMBEDDINGS_MODEL`
+      to `qwen3-embedding:0.6b`, restart, *Update index* on all folders →
+      every file indexed again, the search works; set it back.
+- [ ] **Command line** (J): `vaf flow run proofread_text -i text="Das ist
+      ein test."` → the corrected text.
+- [ ] **Report** (end of this page): setup, what failed, what was unclear.
+
 | Section | About | Time |
 |---|---|---|
 | A. Installation | a computer without VAF | 20 min + downloads |

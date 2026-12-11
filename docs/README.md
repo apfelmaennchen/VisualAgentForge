@@ -43,6 +43,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-11
+- [Release test plan](plans/release_test_plan.md): a minimal run of about
+  two hours ahead of the full plan; the [roadmap](plans/roadmap.md) (E 6)
+  has the two tests that fail now and then on CI.
 - README: the "less proven" line is gone; new: what a built flow needs
   from you (the prompts); the
   [roadmap](plans/roadmap.md) has deleting a project as an idea.
