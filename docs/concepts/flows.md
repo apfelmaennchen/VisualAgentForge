@@ -208,7 +208,10 @@ limit reached), gets that said, with the advice to write the flow again
 without explanations around it and to think less, not a YAML error
 (since 2026-12-10: flint-1.1 filled its 64K context with thinking, and
 "mapping values are not allowed here" sent two rounds looking for a
-mistake in a flow nobody had written).
+mistake in a flow nobody had written). A syntax error in a ```` ```python ````
+block is reported together with the flow's other problems, once per
+block, not instead of them (since 2026-12-11: it hid a step without
+`script:`, and the last correction fixed the one error it saw).
 
 ### Build a flow
 

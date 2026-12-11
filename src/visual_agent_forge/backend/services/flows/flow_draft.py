@@ -111,10 +111,16 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
         drafted[task.name] = drafted[definition_slug(task.name)] = task
     loader = FlowLoaderService()
     whole = True  # False: parts of the flow were left out to check the rest
+    # A syntax error in a python block is reported with the rest, not instead
+    # of it: it hid a step without `script:` from Build a flow's last
+    # correction (2026-12-11), which then fixed the one error it saw
+    script_errors: list[str] = []
     try:
-        config = loader.load_flow_from_text(text, flow_id or "flow")
+        config = loader.load_flow_from_text(text, flow_id or "flow", script_errors=script_errors)
     except ValidationError as exc:
         whole = False
+        problems += [FlowProblem(severity="error", message=m) for m in script_errors]
+        script_errors = []  # reported
         problems += [_schema_problem(error) for error in exc.errors()]
         # Invalid fields only (in the header: inputs, output, ...; in a step:
         # on_error on a tool step): check the flow without them, so the next
@@ -130,12 +136,15 @@ def check_text(text: str, project: ProjectContext, flow_id: str = "flow",
             else:
                 return problems
         try:
-            config = loader.load_flow_from_text(text, flow_id or "flow", leave_out=leave_out)
+            config = loader.load_flow_from_text(text, flow_id or "flow", leave_out=leave_out,
+                                                script_errors=[])
         except Exception:
             return problems
         problems = [_on_error_hint(p, config) for p in problems]
     except Exception as exc:
-        return problems + [FlowProblem(severity="error", message=str(exc))]
+        return problems + [FlowProblem(severity="error", message=m) for m in script_errors] + [
+            FlowProblem(severity="error", message=str(exc))]
+    problems += [FlowProblem(severity="error", message=m) for m in script_errors]
     checker = FlowChecker(config, project, None, new_tasks, new_agents)
     checker._tasks.update(drafted)
     checker.drafted = {"task": list(dict.fromkeys(t.name for t in drafted.values())),

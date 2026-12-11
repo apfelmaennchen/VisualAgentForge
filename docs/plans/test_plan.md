@@ -3357,6 +3357,12 @@ challenge was missing.
       empty; the built flow lists the tasks nobody took on in "offen"
       (`besprechung.txt`: the privacy policy and the catering).
 
+## 162. A syntax error and other problems in one report (2026-12-11)
+
+- [ ] In the flow editor: a ```` ```python ```` block with a broken
+      f-string and a script step without `script:` → the check lists both,
+      the syntax error once.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

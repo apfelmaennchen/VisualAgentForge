@@ -1470,3 +1470,29 @@ def test_a_frontmatter_marked_with_four_dashes_is_repaired(project):
 
     fixed, _ = repair_draft(f"````markdown\n{flow}````\n")
     assert "\n---\nname: f\n" in fixed and "Some notes\n\n----\n" in fixed
+
+
+def test_a_syntax_error_in_python_does_not_hide_the_other_problems(project):
+    """Build a flow's last correction (2026-12-11) saw only a broken
+    f-string: the check stopped at the syntax error, and a step without
+    `script:` stayed unreported, so the correction fixed one error and the
+    other was left. Both come in one report now."""
+    flow = (
+        "---\nname: f\nsteps:\n"
+        "  - id: split\n    type: script\n    script: split\n    execution_mode: python\n"
+        "  - id: parse\n    type: script\n    execution_mode: python\n"
+        "  - id: draft\n    type: agent\n    agent_id: no_such_agent\n    task_id: x\n"
+        "---\n```python\ndef split():\n    return f\"{1}}\"\n\ndef parse():\n    return 1\n```\n"
+    )
+    messages = [p.message for p in check_text(flow, project, new_tasks={"x"})]
+    assert any(m.startswith("Syntax error in inline script") for m in messages), messages
+    assert any("requires 'script'" in m for m in messages), messages
+    # The syntax error is reported once for the block, not once per function in it
+    assert sum(m.startswith("Syntax error") for m in messages) == 1
+
+    # Without the schema error the steps are checked too: the unknown agent shows
+    fixed = flow.replace("  - id: parse\n    type: script\n    execution_mode: python\n",
+                         "  - id: parse\n    type: script\n    script: parse\n    execution_mode: python\n")
+    messages = [p.message for p in check_text(fixed, project, new_tasks={"x"})]
+    assert any(m.startswith("Syntax error in inline script") for m in messages), messages
+    assert any("no_such_agent" in m for m in messages), messages

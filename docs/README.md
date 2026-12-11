@@ -43,6 +43,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-11
+- Flow check: a syntax error in a python block no longer hides the
+  flow's other problems; both come in one report, so a correction fixes
+  them in one round ([flows](concepts/flows.md#the-builder-checks-its-own-flows)).
 - [Model benchmarks](reference/model_benchmarks.md): how we measure (one
   computer, defaults, real tasks mostly in German) and that the page is
   no ranking; qwen4's weak German noted as German, English not measured.

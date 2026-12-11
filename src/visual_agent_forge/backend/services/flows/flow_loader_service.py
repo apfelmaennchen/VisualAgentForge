@@ -104,11 +104,14 @@ class FlowLoaderService:
                 )
 
     def _extract_yaml_frontmatter_and_scripts(
-        self, text: str, file_path: Path
+        self, text: str, file_path: Path, script_errors: list[str] | None = None
     ) -> tuple[dict[str, Any], dict[str, str], str]:
         """
         Splits YAML frontmatter from Markdown body, extracts & validates inline scripts,
         and returns frontmatter, inline_scripts map, and documentation body.
+        `script_errors`: a list to collect syntax errors in (each code block
+        once) instead of raising the first: the check then still checks the
+        steps, so a builder sees every problem in one round.
         """
         if not text.startswith("---"):
             # Fallback for files without frontmatter delimiter
@@ -145,21 +148,33 @@ class FlowLoaderService:
                     inline_scripts[fn_name] = script_code
 
         # 3. Third Pass: AST Pre-Parsing & Validation
+        broken: set[str] = set()  # code blocks already reported
         for script, script_code in inline_scripts.items():
-            self.validate_inline_script(script, script_code, file_path)
+            if script_errors is None:
+                self.validate_inline_script(script, script_code, file_path)
+                continue
+            if script_code in broken:
+                continue
+            try:
+                self.validate_inline_script(script, script_code, file_path)
+            except ScriptSyntaxError as exc:
+                broken.add(script_code)
+                script_errors.append(str(exc))
 
         return frontmatter, inline_scripts, documentation
 
     def load_flow_from_text(self, text: str, flow_ref: str,
-                            leave_out: set[str | tuple[Any, ...]] | None = None) -> FlowConfig:
+                            leave_out: set[str | tuple[Any, ...]] | None = None,
+                            script_errors: list[str] | None = None) -> FlowConfig:
         """Parses flow file content that is not (yet) saved, e.g. from the
         editor. Raises pydantic.ValidationError / FlowLoaderError.
         `leave_out`: keys to drop, top-level ones by name, a step's field by
         its error location ('steps', 2, 'steps', 0, 'on_error'): the check's
-        second try when only they are invalid."""
+        second try when only they are invalid. `script_errors`: collect the
+        inline scripts' syntax errors there instead of raising the first."""
         pseudo_path = Path(f"{flow_ref}.md")
         raw_data, inline_scripts, documentation = self._extract_yaml_frontmatter_and_scripts(
-            text, pseudo_path
+            text, pseudo_path, script_errors
         )
         for key in leave_out or ():
             if isinstance(key, tuple):
