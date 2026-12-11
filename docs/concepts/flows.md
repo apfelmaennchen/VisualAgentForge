@@ -934,6 +934,14 @@ and the whole step around a shown field (`steps.plan`, which part is used
 the check cannot tell) are not reported, nor a step that reads the review
 as well (a comparison of before and after).
 
+A task that pulls items out of a text lists an item with a field the
+text does not give (no person, no date, no amount) with that field
+empty instead of leaving it out, and a rule that excludes things names
+what still counts: the builder's skill has the rule since 2026-12-11.
+In the minutes flow, gemma4:26b found both tasks nobody took on with
+such a sentence in its task, and neither without it; a person sees an
+empty field in the review, an item left out not at all.
+
 An agent step whose task has an `output_schema` answers with valid JSON,
 and an empty text is valid: in a planner flow (2026-12-06) qwen4 answered
 a mail task with `{"result": ""}` and qwen3.8:27b a verifier with one

@@ -98,6 +98,17 @@ field, and count the fields; an empty field (no person, no date) is a
 valid value, not a broken line. The script that writes the lines and
 the one that reads them use the same separator and field count.
 
+**An item the model finds but cannot complete stays in the list.** A
+task that pulls items out of a text (records, tasks, contacts,
+positions) says that an item with a field the text does not give is
+listed with that field empty, not left out, and its schema allows the
+empty value. A rule that excludes things ("discussions are not tasks")
+names what still counts, or the model drops the incomplete items with
+them. An empty field shows in the review, where a person fills it in or
+deletes the line; an item left out nobody sees. (The same model and flow
+found both tasks nobody took on with this sentence in its task, and
+neither without it.)
+
 **An empty answer is a failure, not a result.** A task with an
 `output_schema` lets the model write only valid JSON, and an empty text
 or an object with nothing but its required fields is valid: after long

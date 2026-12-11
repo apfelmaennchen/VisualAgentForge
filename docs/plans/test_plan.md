@@ -3350,6 +3350,13 @@ challenge was missing.
       date or person passes the review (run the built flow once with
       `besprechung.txt`, leave a line's date empty).
 
+## 161. Incomplete items stay in an extraction (2026-12-11)
+
+- [ ] *Build a flow* with the *minutes* request: the extraction task says
+      that an item without a person or date is listed with the field
+      empty; the built flow lists the tasks nobody took on in "offen"
+      (`besprechung.txt`: the privacy policy and the catering).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
