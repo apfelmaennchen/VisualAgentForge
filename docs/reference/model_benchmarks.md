@@ -14,17 +14,27 @@ step that judges, many short ones) with `vaf bench-flow`:
 range is given; two runs of the same setting differ by up to 15 %, a
 build by more (the design can change from run to run).
 
+**How we measure, and what this page is not.** One computer (a Ryzen AI
+Max with 64 GB), the models with their defaults or the few options
+named, and real tasks as a user would give them, mostly in German; the
+result read the way a user would read it. That answers "what runs well
+with VAF on such hardware without frustration", not "which model is
+the cleverest": general leaderboards measure other tasks (English code
+and maths, much thinking, full precision) and help little with that.
+So this is no ranking; a model weak in one of our German tasks may do
+well in English or elsewhere.
+
 ## In short: which model for what
 
 What the runs below measured, as a choice (December 2026):
 
 | Role | Take | Why |
 |---|---|---|
-| **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with its default thinking; about 22 GB of graphics memory with the builder's 64K context (a 24 GB card) | the most reliable: in the comparisons of 2026-12-05/06 six of six right without a correction, its *minutes* merging duplicates with an agent, by meaning; about 50 minutes for the three requests: [qwen3.8:27b](#qwen3827b-and-qwen36) |
+| **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with its default thinking; about 22 GB of graphics memory at 64K, about 2.4 GB more at the builder's 96K (a 24 GB card is tight) | the most reliable: in the comparisons of 2026-12-05/06 six of six right without a correction, its *minutes* merging duplicates with an agent, by meaning; about 50 minutes for the three requests: [qwen3.8:27b](#qwen3827b-and-qwen36) |
 | Building flows, faster | `inkling-2-mini` with `think: medium`; about 21.5 GB | five of six right in the same comparisons, in about 30 minutes; writes doubled backslashes now and then, which the check catches: [inkling-2-mini](#inkling-2-mini) |
 | Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer`, `ALLOW_CLOUD_MODELS=true`) | all three requests right in 3 to 7 minutes for a few cents; the request, the project's names and descriptions and the trial's messages go to the cloud, the flow then runs locally: [cloud models](#cloud-models) |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents*, the best one-message minutes: [gemma4](#gemma4) |
-| Agents and chat, the candidate | `qwen4` with `think: low` and `draft_num_predict: 2`; about 25.5 GB, its n-gram table in RAM on top | as fast as `gemma4:26b` in the bench (27.8 / 16.2 s against 24 / 23 s) with a model twice its size; in the meeting flow as good as `gemma4:26b` at the same thinking level (88 % both), better only with its default `high` (93 %); but its German is sloppy, so texts and Trico stay with `gemma4:26b`. As a builder fast (about 20 minutes for three) but three of six right: [qwen4](#qwen4) |
+| Agents and chat, the candidate | `qwen4` with `think: low` and `draft_num_predict: 2`; about 25.5 GB, its n-gram table in RAM on top | as fast as `gemma4:26b` in the bench (27.8 / 16.2 s against 24 / 23 s) with a model twice its size; in the meeting flow as good as `gemma4:26b` at the same thinking level (88 % both), better only with its default `high` (93 %); but its German is sloppy (English not measured), so German texts and Trico stay with `gemma4:26b`. As a builder fast (about 20 minutes for three) but three of six right: [qwen4](#qwen4) |
 | Small computers (8–16 GB) | `gemma4:e4b`, `gemma4:e2b` | the small ones that call tools and compare right; extracting yes, merging across a long text no |
 | Reranking the knowledge search | with a System One model pulled anyway: `VAF_KNOWLEDGE_RERANK=decision` with `d3:2b` (0.9 s) or `d3:4b` (2.2 s); else `VAF_RERANKER_MODEL=gemma4:e2b` | a decision model put more on place 1 than any dedicated reranker; e2b is as good as Qwen3-Reranker 0.6B: [Reranking](#reranking-the-knowledge-search-2026-11-16) |
 | Decision steps (`VAF_DECISION_MODEL`) | `nimble` (the default) | a confidence that makes a threshold work; `nimble-v3:9b` sharper, but non-commercial only (CC BY-NC 4.0) |
@@ -255,7 +265,8 @@ thinking, as Qwen's "preserve thinking" wants.
   `high` it found more (226 of 244 against 212) and lists some of the
   tasks nobody took on (gemma4:26b left them out every time). In a planner flow and a chat it wrote
   sloppy German and once an empty JSON answer, so it suits the steps that
-  judge or extract, not the ones that write for people.
+  judge or extract, not the ones that write German for people (English
+  not measured; most tests here are German).
 - **German in a chat** (2026-12-08, tried by hand): clearly weak, no
   match for `qwen3.8:27b` or `gemma4:26b`. English not tried.
 

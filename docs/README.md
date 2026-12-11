@@ -43,6 +43,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-11
+- [Model benchmarks](reference/model_benchmarks.md): how we measure (one
+  computer, defaults, real tasks mostly in German) and that the page is
+  no ranking; qwen4's weak German noted as German, English not measured.
 - [Flows](concepts/flows.md#build-a-flow): the builder builds the
   mechanics, a person sharpens the prompts after the first run, with the
   run record and the review's corrections; the [flows roadmap](plans/flows_roadmap.md)
