@@ -42,6 +42,11 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-11
+- `vaf_builder` and `vaf_flow_writer` have `num_ctx: 98304` (was 65536):
+  qwen3.8:27b thinking at `medium` filled 64k drafting the minutes flow
+  ([agents](concepts/agents.md)).
+
 ### 2026-12-10
 - `flow_authoring`: a line with separators read back after a review is
   split first and each field stripped after; an empty field is a value

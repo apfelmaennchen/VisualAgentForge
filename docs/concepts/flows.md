@@ -229,7 +229,8 @@ theirs, and handed on whole (since 2026-12-10: before, the *Flow to
 change* filled in, so a new flow built in the first round was lost and
 the review judged the old one). An answer that
 ends inside its code block is reported as cut off (`vaf_flow_writer` has
-`num_ctx: 65536` for that reason). `vaf_flow_writer` is `vaf_builder`
+`num_ctx: 98304` for that reason; 64k ran full with qwen3.8:27b thinking
+at `medium`, 2026-12-11). `vaf_flow_writer` is `vaf_builder`
 without `check_flow_draft` and `flow_building_blocks`: the flow does both
 around it, and a writer told by its own prompt to check itself did so
 three times in one draft and filled its context (qwen3.8:27b,

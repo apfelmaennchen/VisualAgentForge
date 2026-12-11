@@ -22,8 +22,10 @@ preload_skills: true
 # thinking filled the 64K context before it answered (2026-12-06)
 options:
   # As vaf_builder: a changed flow plus thinking filled 32k (qwen3.8:27b,
-  # 18k in, 14k out); the writer runs seldom and alone.
-  num_ctx: 65536
+  # 18k in, 14k out), and 64k with think: medium on the minutes request
+  # (2026-12-11); the writer runs seldom and alone. A dense model's cache
+  # grows with it (qwen3.8:27b about 2.4 GB per 32k); gemma4's hardly.
+  num_ctx: 98304
   # Measured for some models (docs/reference/model_benchmarks.md):
   # uncomment the lines of the model the builder runs on.
   # inkling-2-mini (2026-11-26/27): medium was its best level, with
