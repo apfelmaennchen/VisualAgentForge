@@ -42,6 +42,13 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-12
+- `edit_text_file` and `read_file` take a Typst document's kept `.typ`, as
+  `render_typst` and the skill `typst_documents` say: a correction no longer
+  means writing the whole markup again ([Tools](concepts/tools.md)).
+- An agent's answer: what it writes after a tool call starts a new paragraph
+  instead of being glued to the sentence before.
+
 ### 2026-12-11
 - `vaf --version` shows the installed version; the version is now
   0.1.0rc1, the first pre-release ([CLI](reference/cli.md)).

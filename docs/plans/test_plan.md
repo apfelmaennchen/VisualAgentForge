@@ -3380,6 +3380,14 @@ challenge was missing.
 - [ ] After `uv tool upgrade visual-agent-forge`: `vaf --version` shows
       `vaf 0.1.0rc1`, the UI's footer `v0.1.0rc1`.
 
+## 166. A .typ corrected in place; paragraphs between tool rounds (2026-12-12)
+
+- [ ] `document_designer`: an invoice, then "change the due date to …" →
+      one `edit_text_file` on the `.typ` and a render with `template=`, no
+      error about the file type.
+- [ ] An agent that writes a line before and after a tool call (e.g. a
+      plan, then a finding): the answer shows them as two paragraphs.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

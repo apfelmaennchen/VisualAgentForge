@@ -38,6 +38,9 @@ from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.schemas.tools import ToolCategory
 
 TEXT_SUFFIXES = (".md", ".txt", ".json", ".yaml", ".yml")
+# render_typst keeps a document's markup as .typ and says to change it
+# here: edited, never written new (render_typst makes it)
+EDITABLE_SUFFIXES = (*TEXT_SUFFIXES, ".typ")
 MAX_CHARS = 200_000
 # Replacing a file keeps the old version beside it: a small model once
 # replaced a 10,000-character blueprint with a new 5,700-character text
@@ -47,10 +50,10 @@ KEPT_VERSIONS = 5
 SHRUNK = 0.6
 
 
-def check_text_file(name: str, text: str) -> None:
+def check_text_file(name: str, text: str, suffixes: tuple[str, ...] = TEXT_SUFFIXES) -> None:
     suffix = Path(name).suffix.lower()
-    if suffix not in TEXT_SUFFIXES:
-        raise ValueError(f"'{name}': only text files ({', '.join(TEXT_SUFFIXES)}); "
+    if suffix not in suffixes:
+        raise ValueError(f"'{name}': only text files ({', '.join(suffixes)}); "
                          "a table goes through the table tools, a PDF through render_typst.")
     if len(text) > MAX_CHARS:
         raise ValueError(f"The text has {len(text):,} characters, more than {MAX_CHARS:,}: split it into files.")
@@ -128,7 +131,7 @@ def keep_old_version(target: Path) -> Path:
     category=ToolCategory.DOCUMENTS,
     name="edit_text_file",
     description=(
-        "Changes a text file and saves it: replaces each 'old' passage with its 'new' one and inserts each "
+        "Changes a text file (also a Typst document's kept .typ) and saves it: replaces each 'old' passage with its 'new' one and inserts each "
         "insertion's 'text' after its 'after' passage (empty 'after': at the end). Quote passages as they "
         "are in the file (read it with read_file first); whitespace and quotation marks do not need to match. "
         "Every edit needs 'old' and 'new' ('new': '' deletes the passage), every insertion 'text'; one "
@@ -153,10 +156,10 @@ def edit_text_file(
 ) -> str | dict[str, Any]:
     if not edits and not insertions:
         raise ValueError("Give edits or insertions.")
-    source = resolve_input_path(_project, _session_id, file_path, extensions=set(TEXT_SUFFIXES))
+    source = resolve_input_path(_project, _session_id, file_path, extensions=set(EDITABLE_SUFFIXES))
     changed = apply_text_edits(text=source.read_text(encoding="utf-8"), edits=edits, insertions=insertions,
                                _json_output=True)
-    check_text_file(source.name, changed["text"])
+    check_text_file(source.name, changed["text"], EDITABLE_SUFFIXES)
     target = copy_on_write_path(_project, _session_id, source)
     if changed["applied"]:
         target.write_text(changed["text"], encoding="utf-8")

@@ -129,3 +129,21 @@ def test_llm_cannot_set_context_parameters():
     assert executor.execute("secret_scope", {"query": "q", "_allowed_skills": ["*"]}) == "q:None"
     scoped = ToolExecutor(tools=[secret_scope], context={"_allowed_skills": ["a"]})
     assert scoped.execute("secret_scope", {"query": "q", "_allowed_skills": ["*"]}) == "q:['a']"
+
+
+def _reasoning_done():
+    return StreamEvent(phase_type=PhaseType.AGENT_REASONING,
+                       phase_completed=PhaseTelemetry(phase_type=PhaseType.AGENT_REASONING, name="r"))
+
+
+def test_text_of_a_later_model_call_starts_a_new_paragraph():
+    """What the model writes between tool rounds was glued together into
+    one answer: "…spots on body and neckThe analyzer says …"."""
+    seq = StreamSequencer()
+    for event in (StreamEvent(phase_type=PhaseType.AGENT_REASONING, content_delta="Plan: a "),
+                  StreamEvent(phase_type=PhaseType.AGENT_REASONING, content_delta="neck"),
+                  _reasoning_done(), _tool_event("ok"),
+                  StreamEvent(phase_type=PhaseType.AGENT_REASONING, content_delta="The analyzer says"),
+                  _reasoning_done()):
+        seq.consume(event)
+    assert seq.finalize()[-1]["content"] == "Plan: a neck\n\nThe analyzer says"

@@ -94,3 +94,21 @@ def test_edit_reaches_no_other_session_and_nothing_outside(workbench, path):
     assert "changed" not in (workbench.outside / "secret.txt").read_text()
     assert not (workbench.root / "s1" / "child" / "secret.txt").exists() or "changed" not in (
         workbench.root / "s1" / "child" / "secret.txt").read_text()
+
+
+def test_the_markup_render_typst_keeps_is_read_and_edited(workbench):
+    """render_typst says to change a document through its kept .typ with
+    edit_text_file; that tool refused the type, so a correction meant
+    writing the whole markup again."""
+    from visual_agent_forge.backend.forge.tools.library.file_read_tool import read_file
+
+    p = workbench.project
+    kept = workbench.root / "trico" / "cat.typ"
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text("// tail\n#bend((135, 157), (170, 162), (182, 125), (160, 108))\n", encoding="utf-8")
+    assert "#bend((135, 157)" in str(run_tool(read_file, p, session_id="trico", file_path="cat.typ"))
+    edited = run_tool(edit_text_file, p, session_id="trico", file_path="cat.typ",
+                      edits=[{"old": "(160, 108)", "new": "(150, 100)"}], json_output=True).data
+    assert edited["applied"] == 1 and kept.read_text().endswith("(150, 100))\n")
+    # Written new it is not: render_typst makes it
+    assert run_tool(write_text_file, p, session_id="trico", name="dog.typ", text="#circ(1, 1, 1)").is_error

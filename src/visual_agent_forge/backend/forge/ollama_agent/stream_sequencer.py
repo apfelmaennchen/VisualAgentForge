@@ -11,6 +11,10 @@ class StreamSequencer:
         # The model call a tool step belongs to: calls of one round go back to
         # the model as one assistant message (history_to_ollama_messages)
         self._round: int = 0
+        # The round the answer text was last written in: text of a later
+        # model call (after a tool) starts a new paragraph instead of being
+        # glued to the last sentence ("…neckThe analyzer says …")
+        self._synthesis_round: int = 0
         self.telemetry: Optional[Any] = None  # telemetry of the current turn
 
     def set_telemetry(self, telemetry: Any):
@@ -32,6 +36,10 @@ class StreamSequencer:
         if content_delta:
             # Close a pending thinking block before content starts
             self._flush_thinking()
+            if self._current_synthesis and self._synthesis_round != self._round:
+                self._current_synthesis = self._current_synthesis.rstrip() + "\n\n"
+                content_delta = content_delta.lstrip()
+            self._synthesis_round = self._round
             self._current_synthesis += content_delta
 
         # A notice for the user (e.g. the tool limit was reached)
