@@ -42,6 +42,10 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-13
+- [Flows roadmap](plans/flows_roadmap.md): an idea, an agent step retried
+  with the message of the script that checks its output.
+
 ### 2026-12-12
 - `edit_text_file` and `read_file` take a Typst document's kept `.typ`, as
   `render_typst` and the skill `typst_documents` say: a correction no longer
