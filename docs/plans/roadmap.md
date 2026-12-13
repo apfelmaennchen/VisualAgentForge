@@ -961,6 +961,43 @@ never in the background (no hidden prompts):
    carries. Sender checks as for mail (only known senders, the review
    rules unchanged).
 
+### D11. Drawings as SVG: a tool `render_svg` (idea 2026-12-13, after the release)
+
+Tried with an agent `line_artist` and a skill of its own (not part of
+VAF): a line drawing of an animal, a house or a car, rendered to PNG and
+looked at by `vaf_image_analyzer`. What came out:
+
+- **Models draw in SVG, not in drawing commands of our own.** With Typst
+  helpers (`circ`, `oval`, `lines`) every animal was stacked circles; with
+  SVG paths written by the model a mouse and a giraffe got a real outline.
+  SVG is what the models saw in training.
+- **The plan decides, not the look:** a closed silhouette through
+  landmarks all the way around, proportions in one unit taken from the
+  real subject (a giraffe's legs as long as its neck), four legs in two
+  pairs, a worked example of a four-legged animal. Without that skill a
+  large cloud model drew stacked shapes too.
+- **The look by a vision model catches little:** missing or tiny parts,
+  yes; proportions and structure barely (gemma4:26b passed a body without
+  a back line, and reported ossicones and legs it could see as missing).
+  Compared with a photo it was useful.
+- **What to expect:** a pictogram or a children's book drawing, not a
+  line art like an image model makes. A leading chat model asked for a
+  line drawing gives an image model's picture; asked for SVG, a cartoon
+  of the same kind as ours.
+
+Today SVG goes through `render_typst`: the SVG in a raw block of a Typst
+frame. That works with no new dependency, but the model writes the frame
+every time, the kept source is a `.typ`, an SVG output is Typst's
+re-encoding without the model's comments, and `write_text_file` takes no
+`.svg`. A tool `render_svg`: SVG text in, PNG (or the SVG as it is) out,
+the `.svg` kept beside it and changed with `edit_text_file`, like the
+`.typ` of `render_typst`; inside it Typst again (resvg), so no new
+dependency (cairosvg would need Cairo, hard on Windows). It checks what
+breaks a file silently: the namespace (`xmlns="http://w3.org"` is not
+SVG; Typst reports "missing root node", a browser shows XML), a missing
+`viewBox`. A drawing skill with the plan above could ship as an example
+pack then.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.

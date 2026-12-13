@@ -45,6 +45,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 ### 2026-12-13
 - [Flows roadmap](plans/flows_roadmap.md): an idea, an agent step retried
   with the message of the script that checks its output.
+- [Roadmap](plans/roadmap.md) D11: drawings as SVG, a tool `render_svg`
+  (idea), with what tries with a drawing agent showed.
 
 ### 2026-12-12
 - `edit_text_file` and `read_file` take a Typst document's kept `.typ`, as
