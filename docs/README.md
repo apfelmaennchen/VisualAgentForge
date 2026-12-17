@@ -42,6 +42,11 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-17
+- `write_text_file`, `edit_text_file` and `read_file` take more text and data
+  files: CSV, TSV, XML, SVG, TOML, LaTeX and Typst, still no scripts and no
+  HTML; the preview of an SVG runs no JavaScript ([Tools](concepts/tools.md)).
+
 ### 2026-12-13
 - [Flows roadmap](plans/flows_roadmap.md): an idea, an agent step retried
   with the message of the script that checks its output.

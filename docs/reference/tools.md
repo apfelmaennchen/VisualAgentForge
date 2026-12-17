@@ -243,7 +243,7 @@ Reads a PDF file from the session's work folder or the knowledge folder. Without
 
 ### `read_file`
 
-Reads a document from the work or knowledge folder as text: Markdown, text, JSON, YAML and Typst markup (.typ) as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns a part per call (a quarter of your context; call again with 'start' for the rest); a longer file starts with its outline (headings with their characters), and 'section' reads one section by its heading. Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub, .json, .yaml, .yml, .typ.
+Reads a document from the work or knowledge folder as text: Markdown, text, JSON, YAML, XML, SVG, TOML, LaTeX and Typst markup as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns a part per call (a quarter of your context; call again with 'start' for the rest); a longer file starts with its outline (headings with their characters), and 'section' reads one section by its heading. Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub, .json, .yaml, .yml, .typ, .tsv, .xml, .svg, .toml, .tex.
 
 **Data in flows:** text: the whole file as Markdown (from 'start' on, without it all of it); the section under one heading only with section · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
@@ -255,7 +255,7 @@ Reads a document from the work or knowledge folder as text: Markdown, text, JSON
 
 ### `write_text_file`
 
-Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan to work on over time. The work folder is the chat's or the flow run's own folder in the project's workbench (in a loop of a flow, the pass's folder in it); give a file name only, no folder. The answer names the path; move_file files it into a project folder afterwards. An existing file of that name is only replaced with replace=true (its old version is kept as a dated copy); to change parts of it, use edit_text_file.
+Saves a text file (Markdown, text, JSON, YAML, CSV, XML, SVG, TOML, LaTeX, Typst; no scripts or HTML) in your work folder: a draft, notes, a plan or data to work on over time. The work folder is the chat's or the flow run's own folder in the project's workbench (in a loop of a flow, the pass's folder in it); give a file name only, no folder. The answer names the path; move_file files it into a project folder afterwards. An existing file of that name is only replaced with replace=true (its old version is kept as a dated copy); to change parts of it, use edit_text_file.
 
 **Data in flows:** {path, characters, replaced, backup}: path relative to the project (workbench/<work folder>/<name>); backup the old version's dated copy when one was replaced, else null
 
@@ -267,7 +267,7 @@ Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, not
 
 ### `edit_text_file`
 
-Changes a text file (also a Typst document's kept .typ) and saves it: replaces each 'old' passage with its 'new' one and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end). Quote passages as they are in the file (read it with read_file first); whitespace and quotation marks do not need to match. Every edit needs 'old' and 'new' ('new': '' deletes the passage), every insertion 'text'; one without changes nothing. Says what was not found; the rest stays as it was. A file of the knowledge base is saved as a copy in your work folder.
+Changes a text file (one write_text_file takes, also a Typst document's kept .typ) and saves it: replaces each 'old' passage with its 'new' one and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end). Quote passages as they are in the file (read it with read_file first); whitespace and quotation marks do not need to match. Every edit needs 'old' and 'new' ('new': '' deletes the passage), every insertion 'text'; one without changes nothing. Says what was not found; the rest stays as it was. A file of the knowledge base is saved as a copy in your work folder.
 
 **Data in flows:** {path, applied, not_found: [{kind: edit|insertion, find, new}], characters}
 

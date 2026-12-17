@@ -3388,6 +3388,15 @@ challenge was missing.
 - [ ] An agent that writes a line before and after a tool call (e.g. a
       plan, then a finding): the answer shows them as two paragraphs.
 
+## 167. More text formats for the file tools (2026-12-17)
+
+- [ ] In a chat: "write a small SVG of a circle as circle.svg" → the file is
+      in the work folder and shows in the inspector; "save it as run.py"
+      → refused with "no scripts or HTML".
+- [ ] An SVG with `<script>alert(1)</script>` in knowledge/: its preview in
+      the inspector shows no alert; the preview's address opened in a new tab
+      neither.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

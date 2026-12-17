@@ -197,7 +197,7 @@ def test_a_result_is_saved_as_a_file_without_reading_it(project, loop):
     assert "Saved step 'greet' as workbench/chat/greet.txt" in step
     with pytest.raises(ValueError, match="exists already"):
         get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, save_as="book.md", _session_id="chat")
-    with pytest.raises(ValueError, match="only text files"):
+    with pytest.raises(ValueError, match="only text and data files"):
         get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, save_as="book.pdf", _session_id="chat")
 
 

@@ -37,10 +37,13 @@ from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.schemas.tools import ToolCategory
 
-TEXT_SUFFIXES = (".md", ".txt", ".json", ".yaml", ".yml")
-# render_typst keeps a document's markup as .typ and says to change it
-# here: edited, never written new (render_typst makes it)
-EDITABLE_SUFFIXES = (*TEXT_SUFFIXES, ".typ")
+# Text and data a model may write: nothing that runs when it is opened.
+# Scripts (a file from text of a web page or a mail that runs with the
+# user's rights on a double click) and HTML (JavaScript in the browser)
+# stay out: a script belongs into a flow as a script step the person sees.
+# .typ is the markup render_typst keeps beside a document.
+TEXT_SUFFIXES = (".md", ".txt", ".json", ".yaml", ".yml", ".csv", ".tsv", ".xml", ".svg", ".toml",
+                 ".tex", ".typ")
 MAX_CHARS = 200_000
 # Replacing a file keeps the old version beside it: a small model once
 # replaced a 10,000-character blueprint with a new 5,700-character text
@@ -53,8 +56,8 @@ SHRUNK = 0.6
 def check_text_file(name: str, text: str, suffixes: tuple[str, ...] = TEXT_SUFFIXES) -> None:
     suffix = Path(name).suffix.lower()
     if suffix not in suffixes:
-        raise ValueError(f"'{name}': only text files ({', '.join(suffixes)}); "
-                         "a table goes through the table tools, a PDF through render_typst.")
+        raise ValueError(f"'{name}': only text and data files ({', '.join(suffixes)}); no scripts or "
+                         "HTML (a script goes into a flow as a script step), a PDF through render_typst.")
     if len(text) > MAX_CHARS:
         raise ValueError(f"The text has {len(text):,} characters, more than {MAX_CHARS:,}: split it into files.")
 
@@ -63,7 +66,8 @@ def check_text_file(name: str, text: str, suffixes: tuple[str, ...] = TEXT_SUFFI
     category=ToolCategory.DOCUMENTS,
     name="write_text_file",
     description=(
-        "Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan "
+        "Saves a text file (Markdown, text, JSON, YAML, CSV, XML, SVG, TOML, LaTeX, Typst; no scripts or HTML) "
+        "in your work folder: a draft, notes, a plan or data "
         "to work on over time. The work folder is the chat's or the flow run's own folder in the "
         "project's workbench (in a loop of a flow, the pass's folder in it); give a file name only, "
         "no folder. The answer names the path; move_file files it into a project folder afterwards. "
@@ -131,7 +135,7 @@ def keep_old_version(target: Path) -> Path:
     category=ToolCategory.DOCUMENTS,
     name="edit_text_file",
     description=(
-        "Changes a text file (also a Typst document's kept .typ) and saves it: replaces each 'old' passage with its 'new' one and inserts each "
+        "Changes a text file (one write_text_file takes, also a Typst document's kept .typ) and saves it: replaces each 'old' passage with its 'new' one and inserts each "
         "insertion's 'text' after its 'after' passage (empty 'after': at the end). Quote passages as they "
         "are in the file (read it with read_file first); whitespace and quotation marks do not need to match. "
         "Every edit needs 'old' and 'new' ('new': '' deletes the passage), every insertion 'text'; one "
@@ -156,10 +160,10 @@ def edit_text_file(
 ) -> str | dict[str, Any]:
     if not edits and not insertions:
         raise ValueError("Give edits or insertions.")
-    source = resolve_input_path(_project, _session_id, file_path, extensions=set(EDITABLE_SUFFIXES))
+    source = resolve_input_path(_project, _session_id, file_path, extensions=set(TEXT_SUFFIXES))
     changed = apply_text_edits(text=source.read_text(encoding="utf-8"), edits=edits, insertions=insertions,
                                _json_output=True)
-    check_text_file(source.name, changed["text"], EDITABLE_SUFFIXES)
+    check_text_file(source.name, changed["text"])
     target = copy_on_write_path(_project, _session_id, source)
     if changed["applied"]:
         target.write_text(changed["text"], encoding="utf-8")

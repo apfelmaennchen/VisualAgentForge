@@ -59,9 +59,15 @@ shared with your network's address); a key of your own goes into the
 project's `.env` as `OPENALEX_API_KEY` and is sent to api.openalex.org
 only. OpenAlex's notes to AI agents in its answers are not passed on.
 
-**Drafts as files:** `write_text_file` saves a text file (Markdown, text,
-JSON, YAML) in the session's work folder (a chat's or a flow run's folder
-in the workbench, in a loop the pass's folder in it; the answer names the
+**Drafts as files:** `write_text_file` saves a text or data file
+(Markdown, text, JSON, YAML, CSV, TSV, XML, SVG, TOML, LaTeX, Typst) in the
+session's work folder; no scripts and no HTML: a file a model wrote from
+the text of a web page or a mail must not run with your rights on a double
+click or in the browser (a script goes into a flow as a script step you
+see). The preview of an SVG is sent with a sandbox, so JavaScript in it
+does not run even when the preview's address is opened on its own. The
+file goes into the work folder (a chat's or a flow run's folder in the
+workbench, in a loop the pass's folder in it; the answer names the
 path, `move_file` files it into a project folder), a draft to work on over
 time; a name with a folder in it is an error rather than cut to the file
 name, which put the file elsewhere than the path said;
