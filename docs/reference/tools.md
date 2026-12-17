@@ -352,14 +352,14 @@ Puts parts together into one text, e.g. the answers of a loop that revised a tex
 
 ### `move_file`
 
-Moves (or copies) a file into a folder of the project, e.g. 'ablage/rechnungen/2026'; missing folders are created. The file can come from the work folder or a project folder ('inbox/scan.pdf'). Never overwrites: a name taken gets a number ('scan (2).pdf'), or with on_conflict 'skip' the file stays. Not into or out of agents, tasks, skills, flows, scripts or hidden folders.
+Moves (or copies) a file into a folder of the project, e.g. 'ablage/rechnungen/2026'; missing folders are created. The file can come from the work folder or a project folder ('inbox/scan.pdf'). Never overwrites: a name taken gets a number ('scan (2).pdf'), or with on_conflict 'skip' the file stays. Not into or out of agents, tasks, skills, flows, scripts or hidden folders. An empty target_folder is your work folder: to rename a file there (new_name), or to copy a project file into it (keep_source=true).
 
 **Data in flows:** {path (relative to the project), action: moved|copied|skipped, source}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `source` | text | yes |  | The file: a name in the work folder, or a path in the project, e.g. 'inbox/scan.pdf' |
-| `target_folder` | text | yes |  | Folder relative to the project folder, e.g. 'ablage/rechnungen' (created if missing) |
+| `target_folder` | text | yes |  | Folder relative to the project folder, e.g. 'ablage/rechnungen' (created if missing); '' for your work folder |
 | `new_name` | text |  |  | Optional new file name; without an extension the old one is kept |
 | `keep_source` | true/false |  | `False` | Copy instead of move: the source stays |
 | `on_conflict` | text |  | `rename` | When the name is taken: 'rename' (default, adds a number), 'skip' or 'error' |

@@ -217,7 +217,13 @@ received mail or on a scraped page) cannot turn an agent against you:
   `.git`, `.env`). It never overwrites (a taken name gets a number:
   `scan (2).pdf`) and never deletes; a flow's shared inputs are only
   copied. Moving needs no approval, like moving a mail; an agent that
-  should ask first gets `approval_required: [move_file]`.
+  should ask first gets `approval_required: [move_file]`. An empty
+  `target_folder` is the session's work folder: a file there is renamed
+  (`new_name`), a project file is only copied into it (`keep_source`), so
+  it does not vanish from the project. `workbench/…` as a target is
+  refused: the work folder lies in `.forge`, and an agent that wrote
+  `workbench/default_session` to rename a file got a project folder of
+  that name.
 - **Web tools** (`download_file`, `scrape_website`, `generic_api_request`)
   reach public hosts only — not `localhost` (the VAF API), not your router
   or other devices on your network, also not through a redirect. A project

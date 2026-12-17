@@ -31,6 +31,7 @@ from visual_agent_forge.backend.forge.tools.path_resolver import (
     project_folder,
     resolve_filing_source,
     safe_filename,
+    session_dir,
 )
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
@@ -59,7 +60,8 @@ def _free_name(folder: Path, name: str) -> Path:
         "missing folders are created. The file can come from the work folder or a project folder "
         "('inbox/scan.pdf'). Never overwrites: a name taken gets a number ('scan (2).pdf'), or with "
         "on_conflict 'skip' the file stays. Not into or out of agents, tasks, skills, flows, scripts "
-        "or hidden folders."
+        "or hidden folders. An empty target_folder is your work folder: to rename a file there "
+        "(new_name), or to copy a project file into it (keep_source=true)."
     ),
     data_note="{path (relative to the project), action: moved|copied|skipped, source}",
 )
@@ -68,7 +70,7 @@ def move_file(
     _session_id: str,
     source: Annotated[str, Field(description="The file: a name in the work folder, or a path in the project, e.g. 'inbox/scan.pdf'")],
     target_folder: Annotated[str, Field(description="Folder relative to the project folder, e.g. 'ablage/rechnungen' "
-                                                    "(created if missing)")],
+                                                    "(created if missing); '' for your work folder")],
     new_name: Annotated[
         str | None, Field(description="Optional new file name; without an extension the old one is kept")
     ] = None,
@@ -84,9 +86,24 @@ def move_file(
     if not keep_source and not movable:
         raise PermissionError(
             f"'{path.name}' is a shared input of the flow (it is never changed): copy it with keep_source=true.")
-    folder = project_folder(_project, target_folder, create=True)
-    if filing_relative(_project, folder) == Path("."):
-        raise PermissionError("Give a folder of the project, not the project itself.")
+    raw = str(target_folder or "").strip().replace("\\", "/").strip("/")
+    if not raw:
+        # The work folder: a rename there, or a copy of a project file to
+        # work on. A project file is not moved out of sight into it.
+        folder = session_dir(_project, _session_id, create=True)
+        in_workbench = path.is_relative_to(Path(_project.workbench_dir).resolve())
+        if not keep_source and not in_workbench:
+            raise PermissionError(f"'{path.name}' is a project file: copy it into your work folder with "
+                                  "keep_source=true, or give a project folder.")
+    else:
+        # The work folder lies in .forge, not here: 'workbench/<session>'
+        # made a project folder of that name that only looked like it
+        if raw.split("/")[0].casefold().rstrip(". ") == "workbench":
+            raise PermissionError("The work folder is no project folder: leave target_folder empty to stay "
+                                  "in your work folder (e.g. to rename a file with new_name).")
+        folder = project_folder(_project, target_folder, create=True)
+        if filing_relative(_project, folder) == Path("."):
+            raise PermissionError("Give a folder of the project, not the project itself ('' is your work folder).")
 
     name = safe_filename(new_name, fallback="") if new_name else path.name
     if not name:

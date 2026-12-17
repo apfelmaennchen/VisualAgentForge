@@ -43,6 +43,9 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-17
+- `move_file` with an empty `target_folder` renames a file in the work
+  folder (or copies a project file into it); `workbench/…` as a target
+  folder is refused instead of made a project folder ([Tools](concepts/tools.md)).
 - `write_text_file`, `edit_text_file` and `read_file` take more text and data
   files: CSV, TSV, XML, SVG, TOML, LaTeX and Typst, still no scripts and no
   HTML; the preview of an SVG runs no JavaScript ([Tools](concepts/tools.md)).

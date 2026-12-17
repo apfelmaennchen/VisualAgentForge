@@ -3397,6 +3397,14 @@ challenge was missing.
       the inspector shows no alert; the preview's address opened in a new tab
       neither.
 
+## 168. Renaming in the work folder (2026-12-17)
+
+- [ ] In a chat: write `notes.txt`, then "rename it to notes.md" → the agent
+      calls `move_file` with an empty `target_folder`, the file is renamed in
+      the work folder, no new folder in the project.
+- [ ] `move_file` with `target_folder: workbench/x` → refused, saying to
+      leave the folder empty.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
