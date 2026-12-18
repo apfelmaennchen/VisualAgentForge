@@ -43,6 +43,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-18
+- `vaf_default` has a shorter prompt (about half): an order of when to
+  answer from knowledge, load a skill or use a tool, what to do when a tool
+  fails; the block on physics and units and the many MUSTs are gone. Under
+  test against the old one ([Agents](concepts/agents.md)).
 - The builders' skills: an agent with tools says what to do when a tool
   fails; a task with an `output_schema` asks for no reasoning in the answer
   (thinking or a step before does it); one short example where the format

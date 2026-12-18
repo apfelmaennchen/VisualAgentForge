@@ -3423,6 +3423,19 @@ challenge was missing.
 - [ ] `vaf bench-build` before and after this change (e.g. *minutes*):
       the count of tasks against the key does not drop.
 
+## 171. vaf_default's new prompt against the old one (2026-12-18)
+
+- [ ] `vaf bench gemma4:26b qwen4` (with the options you use) on this branch:
+      Cities and Warmest as before (model benchmarks: both ✔), the times
+      not longer.
+- [ ] A few chats with vaf_default: a question about the project's
+      documents (it searches the knowledge base), one with arithmetic (it
+      uses the calculator), the weather (it loads the weather skill), a
+      general question (it answers without a tool).
+- [ ] A tool that fails (a URL that does not exist): it tries once more with
+      changed arguments, then says what failed; no made-up content.
+- [ ] If the new prompt holds: the same for vaf_slim and vaf_max.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

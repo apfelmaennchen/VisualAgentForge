@@ -122,7 +122,7 @@ def test_bench_runs_the_default_agent_cold_then_warm_and_reports(monkeypatch, ol
     # vaf_default's 28 tools plus the stand-in; its weather skill left out (it would go online)
     assert first["tools"][-1] == NAME and "websearch" in first["tools"] and len(first["tools"]) == 30
     assert "open_meteo_weather" not in first["system"] and "delegate_email" in first["system"]
-    assert "general purpose default agent" in first["system"] and "bench_weather_forecast" in first["system"]
+    assert "general-purpose agent of Visual Agent Forge" in first["system"] and "bench_weather_forecast" in first["system"]
     assert first["options"]["num_ctx"] == 16384 and first["options"]["draft_num_predict"] == 3
     assert first["model"] == "gemma4:12b"
     # Unloaded before the first prompt (cold start)

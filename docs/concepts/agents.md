@@ -265,6 +265,15 @@ every message there starts it afresh (history cleared, attached files
 stay), so a test always starts from the same point; conversations over
 several turns belong in the Workbench.
 
+### The default agent's prompt
+
+`vaf_default`'s prompt (2026-12-18, under test) is a short order rather than
+a list of musts: general questions from what the model knows, a skill when
+the question is its subject, tools for what it cannot know (today's data,
+the project's files, arithmetic), flows for recurring jobs; what to do when
+a tool fails; never a made-up result. `vaf_slim` and `vaf_max` keep the
+older, longer prompt until `vaf bench` and a few chats have compared the two.
+
 ### Built-in agents
 
 `trico`, `vaf_builder` (the assistant that writes agents, tasks,
