@@ -3437,8 +3437,10 @@ challenge was missing.
       content.
 - [x] If the new prompt holds: the same for vaf_max. (tabular_file_agent and
       code_review_agent have prompts of their own, without the physics block.)
-- [ ] vaf_max: a chat with a tool from beyond vaf_default's set (e.g. a
-      mail search): it follows the same order.
+- [x] vaf_max: a chat with a tool from beyond vaf_default's set: "a note
+      with tomorrow's weather in Hamburg and Berlin as wetter.md" (gemma4:12b):
+      date, the weather skill, its coordinates (no geocoding), two requests,
+      `write_text_file`; 60 s with a cold start of 33 s (13.3k tokens first).
 
 ## Worth writing down while testing
 
