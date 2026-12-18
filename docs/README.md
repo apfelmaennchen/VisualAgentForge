@@ -43,6 +43,11 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-18
+- The builders' skills: an agent with tools says what to do when a tool
+  fails; a task with an `output_schema` asks for no reasoning in the answer
+  (thinking or a step before does it); one short example where the format
+  is not obvious. From a dossier on prompts for local models, checked
+  against our own runs ([Tasks](concepts/tasks.md), [Agents](concepts/agents.md)).
 - *Synthesize documents*: its check also reports a source cited in the text
   and still listed as not used, and a bracketed label that is no file name
   (a made-up source).

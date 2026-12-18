@@ -64,6 +64,13 @@ output_schema:                     # only with json: the answer's structure
 - For JSON, describe the fields in words too; do not paste the schema into
   the prompt (VAF passes it to the model).
 - Short and concrete: one job per task.
+- With an `output_schema`, do not ask for reasoning in the answer ("explain
+  your steps, then give the JSON"): the schema leaves no room for it, and
+  the two fight. Reasoning comes from the agent's thinking (option `think`),
+  or from two steps: one that reasons in text, one that fills the schema.
+- When the format is not obvious, one short example of input and answer
+  instead of more rules; a model follows an example more closely than a
+  description.
 - Text to work on (a mail, a transcript, a file, a web page, an earlier
   step's result) goes after the instructions, its placeholder on a line
   of its own: VAF then hands it to the model framed as data, not orders.

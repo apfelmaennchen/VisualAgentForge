@@ -3413,6 +3413,16 @@ challenge was missing.
       that is no file ("[General Reasoning/Extraction Rule]") shows as "Cited
       as a source, but no file name"; placeholders in example prompts do not.
 
+## 170. Three prompt rules in the builders' skills (2026-12-18)
+
+- [ ] *Build a flow* with an agent step that has an `output_schema` and needs
+      a judgment: its task asks for no "explain, then the JSON"; the agent
+      has `think` on, or a text step before it reasons.
+- [ ] `vaf_builder` writes an agent with tools: its prompt says what to do
+      when a tool fails.
+- [ ] `vaf bench-build` before and after this change (e.g. *minutes*):
+      the count of tasks against the key does not drop.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -359,7 +359,10 @@ project's `agents/` to use them there.
    `vaf_builder` unless you choose another one (created in the project on
    first use; it knows `agent_authoring` and answers with a complete agent
    file). The *Builder* selector can hold any agent, e.g. a builder of your
-   own with another model; mode and builder are remembered.
+   own with another model; mode and builder are remembered. An agent with
+   tools that it writes says what to do when a tool fails (try once more
+   with changed arguments, then say what failed), so the agent neither
+   repeats the same call nor makes up a result.
 3. **→ Agent inspector** under such an answer takes the file into the
    inspector; it replaces the content there, nothing is saved yet. *Save*
    writes `agents/<name>.md`; a new agent becomes the chosen one, so you

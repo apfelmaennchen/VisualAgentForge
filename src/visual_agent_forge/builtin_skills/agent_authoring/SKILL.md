@@ -55,6 +55,9 @@ options:
 
 - Who the agent is and what its job is, in one or two sentences.
 - How it works: the steps, which tool for what, what it must never do.
+- With tools: what to do when a tool fails (try once more with changed
+  arguments, then say what failed), so the agent neither repeats the same
+  call nor makes up the result.
 - How it answers: language, length, format.
 - Short and concrete: small local models follow 15 clear lines better
   than 100.
