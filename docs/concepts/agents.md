@@ -267,13 +267,16 @@ several turns belong in the Workbench.
 
 ### The default agent's prompt
 
-`vaf_default`'s prompt (2026-12-18, under test) is a short order rather than
-a list of musts: general questions from what the model knows, a skill when
-the question is its subject, tools for what it cannot know (today's data,
-the project's files, arithmetic), flows for recurring jobs; what to do when
-a tool fails; never a made-up result. `vaf_max` (and `tabular_file_agent`,
-`code_review_agent`) keep the older, longer prompt until `vaf bench` and a
-few chats have compared the two.
+`vaf_default`'s and `vaf_max`'s prompt (2026-12-18) is a short order
+rather than a list of musts: general questions from what the model knows,
+a skill when the question is its subject, tools for what it cannot know
+(today's data, the project's files, arithmetic), flows for recurring jobs;
+when a tool fails, one more try only if changed arguments could help;
+never a made-up result. `vaf bench` with gemma4:12b, gemma4:26b and qwen4
+found every city and the warmest as before, and chats with gemma4:12b
+followed the order (no tool for a general question, the calculator for
+arithmetic, the weather skill, no second try for a domain that cannot
+exist): [model benchmarks](../reference/model_benchmarks.md).
 
 ### Built-in agents
 

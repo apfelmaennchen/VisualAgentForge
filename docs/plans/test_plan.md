@@ -3425,17 +3425,20 @@ challenge was missing.
 
 ## 171. vaf_default's new prompt against the old one (2026-12-18)
 
-- [ ] `vaf bench gemma4:26b qwen4` (with the options you use) on this branch:
+- [x] `vaf bench gemma4:26b qwen4` (with the options you use) on this branch:
       Cities and Warmest as before (model benchmarks: both ✔), the times
       not longer.
-- [ ] A few chats with vaf_default: a question about the project's
+- [x] A few chats with vaf_default: a question about the project's
       documents (it searches the knowledge base), one with arithmetic (it
       uses the calculator), the weather (it loads the weather skill), a
       general question (it answers without a tool).
-- [ ] A tool that fails (a URL that does not exist): it tries once more with
-      changed arguments, then says what failed; no made-up content.
-- [ ] If the new prompt holds: the same for vaf_max (and the other agents
-      with the old blocks: tabular_file_agent, code_review_agent).
+- [x] A tool that fails (a URL that does not exist): no second try when
+      changed arguments cannot help (`.invalid`), says what failed; no made-up
+      content.
+- [x] If the new prompt holds: the same for vaf_max. (tabular_file_agent and
+      code_review_agent have prompts of their own, without the physics block.)
+- [ ] vaf_max: a chat with a tool from beyond vaf_default's set (e.g. a
+      mail search): it follows the same order.
 
 ## Worth writing down while testing
 

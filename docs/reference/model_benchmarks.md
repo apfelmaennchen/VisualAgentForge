@@ -104,6 +104,17 @@ the default the figures grow by that much more with `num_ctx`.
 | `qwen4`, `think=low`, draft 2 (12-04, Ollama 0.40.21) | 27.8 / 16.2 s | 64–66 tok/s | new tokens 830–950 | ✔ | ✔ | 22.3 GB |
 | `flint-1.1`, `think=false` (Q4_K_M, 12-10) | 18.5 / 15.0 s | 72–74 tok/s | new tokens 1,080–1,260 | ✔ | ✔ | 24.2 GB |
 
+**With `vaf_default`'s shorter prompt** (2026-12-18, Ollama 0.40.23, the
+same bench): `gemma4:12b` 35.4 / 37.6 s, `gemma4:26b` 33.9 / 29.0 s,
+`qwen4` with `think=low` 35.6 / 19.5 s (cold start with 10.5 s loading),
+with its default thinking 46.3 / 26.6 s; every model found all cities and
+named the warmest. The first call is about 6,000 tokens either way: most
+of it is the tools' descriptions, the prompt was a few hundred tokens of
+it. qwen4 with its default thinking called `calculator` to compare the
+temperatures after the prompt said "compute with `calculator`"; the
+sentence now says comparing numbers needs none. The times are not a fair
+comparison with the table (another Ollama version).
+
 Later re-runs (2026-11-10 to 11-19, newer Ollama, a few more tools in
 `vaf_default`) gave the same speeds within the spread of single runs:
 `gemma4:26b` 35.7–40.7 / 23.8–38.8 s, `qwen3.8:27b` 104.6–121.5 /
