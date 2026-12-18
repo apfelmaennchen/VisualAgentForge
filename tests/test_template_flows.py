@@ -1585,6 +1585,33 @@ def test_check_dossier_with_page_titles_and_the_sources_not_used(project):
     assert "5ms.ch.md," not in check.split("Cited, but no source")[1]
 
 
+def test_check_dossier_finds_a_source_cited_and_listed_as_not_used_and_a_made_up_one(project):
+    """qwen3.8 listed sources it cited above under "not used", with reasons
+    that contradict the text, and cited "[General Reasoning/Extraction
+    Rule]", which is no file: the check said nothing about either."""
+    text = (project.flows_dir / "synthesize_documents.md").read_text(encoding="utf-8")
+    code = text.split("```python", 1)[1].split("```", 1)[0]
+    scope: dict = {}
+    exec(compile(code, "synthesize_documents", "exec"), scope)
+    names = ["Function calling and tool use with Gemma 4 - Gemma Docs.md", "Qwen3-0.6B · Hugging Face.md",
+             "Structured outputs · Ollama Blog.md"]
+    dossier = ("# Dossier\n\n## Tools\n\n* Google style docstrings "
+               "[Function calling and tool use with Gemma 4 - Gemma Docs.md].\n"
+               "* Thinking off for extraction [General Reasoning/Extraction Rule].\n"
+               "* Example: `System: [ROLE] answers [one concrete task]` [Qwen3-0.6B · Hugging Face.md].\n\n"
+               "## Sources not used\n\n"
+               "* [Function calling and tool use with Gemma 4 - Gemma Docs.md] - Does not address Gemma 3/4.\n"
+               "* [Structured outputs · Ollama Blog.md] - Off the question.\n")
+    check = scope["check_dossier"](dossier, "x", [f"k/{n}" for n in names], ["a"] * 3).split(
+        "## Check (by code, no model)")[1]
+    assert ("- Cited above and also named as not used: "
+            "Function calling and tool use with Gemma 4 - Gemma Docs.md") in check
+    assert "- Cited as a source, but no file name: General Reasoning/Extraction Rule" in check
+    # Placeholders in code, the sources' own names: no findings
+    assert "ROLE" not in check and "one concrete task" not in check
+    assert "Not cited, named in the last section (its reason is there): Structured outputs" in check
+
+
 def test_a_helper_inside_a_function_is_no_script(project, caplog):
     """summarize_document's is_list (inside content_windows) was taken for a
     script of its own: a warning on every load of the flows."""

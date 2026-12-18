@@ -3405,6 +3405,14 @@ challenge was missing.
 - [ ] `move_file` with `target_folder: workbench/x` → refused, saying to
       leave the folder empty.
 
+## 169. The dossier's check: cited and not used, made-up sources (2026-12-18)
+
+- [ ] *Synthesize documents* on a folder of 10+ web pages with a broad focus:
+      when the dossier lists a cited source under the sources not used, the
+      check says "Cited above and also named as not used"; a bracketed label
+      that is no file ("[General Reasoning/Extraction Rule]") shows as "Cited
+      as a source, but no file name"; placeholders in example prompts do not.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

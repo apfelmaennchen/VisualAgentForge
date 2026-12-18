@@ -42,6 +42,11 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-18
+- *Synthesize documents*: its check also reports a source cited in the text
+  and still listed as not used, and a bracketed label that is no file name
+  (a made-up source).
+
 ### 2026-12-17
 - `move_file` with an empty `target_folder` renames a file in the work
   folder (or copies a project file into it); `workbench/…` as a target
