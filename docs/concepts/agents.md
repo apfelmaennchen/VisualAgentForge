@@ -271,8 +271,9 @@ several turns belong in the Workbench.
 a list of musts: general questions from what the model knows, a skill when
 the question is its subject, tools for what it cannot know (today's data,
 the project's files, arithmetic), flows for recurring jobs; what to do when
-a tool fails; never a made-up result. `vaf_slim` and `vaf_max` keep the
-older, longer prompt until `vaf bench` and a few chats have compared the two.
+a tool fails; never a made-up result. `vaf_max` (and `tabular_file_agent`,
+`code_review_agent`) keep the older, longer prompt until `vaf bench` and a
+few chats have compared the two.
 
 ### Built-in agents
 

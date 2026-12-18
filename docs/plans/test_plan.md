@@ -3434,7 +3434,8 @@ challenge was missing.
       general question (it answers without a tool).
 - [ ] A tool that fails (a URL that does not exist): it tries once more with
       changed arguments, then says what failed; no made-up content.
-- [ ] If the new prompt holds: the same for vaf_slim and vaf_max.
+- [ ] If the new prompt holds: the same for vaf_max (and the other agents
+      with the old blocks: tabular_file_agent, code_review_agent).
 
 ## Worth writing down while testing
 
