@@ -31,6 +31,7 @@ What the runs below measured, as a choice (December 2026):
 | Role | Take | Why |
 |---|---|---|
 | **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with its default thinking; about 22 GB of graphics memory at 64K, about 2.4 GB more at the builder's 96K (a 24 GB card is tight) | the most reliable: in the comparisons of 2026-12-05/06 six of six right without a correction, its *minutes* merging duplicates with an agent, by meaning; about 50 minutes for the three requests: [qwen3.8:27b](#qwen3827b-and-qwen36) |
+| Building flows, faster, with 64 GB or more | `mistral-5-nano` with `think: low`; 51 GB loaded, so a 64 GB computer runs nothing else beside it (with shared memory, as here; on a graphics card it must fit the card) | six of six right at the first draft in two runs, in about 20 minutes for the three requests, half of `qwen3.8:27b`'s time; merges *minutes* by meaning with an agent; made in Europe (Mistral AI), its licence not checked here: [other models](#other-models) |
 | Building flows, faster | `inkling-2-mini` with `think: medium`; about 21.5 GB | five of six right in the same comparisons, in about 30 minutes; writes doubled backslashes now and then, which the check catches: [inkling-2-mini](#inkling-2-mini) |
 | Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer`, `ALLOW_CLOUD_MODELS=true`) | all three requests right in 3 to 7 minutes for a few cents; the request, the project's names and descriptions and the trial's messages go to the cloud, the flow then runs locally: [cloud models](#cloud-models) |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents*, the best one-message minutes: [gemma4](#gemma4) |
@@ -469,8 +470,20 @@ context ran out, and sent the check a sentence instead of a flow
   a prompt (and a `calculator` and a date it did not need, with the
   prompt before 12-18); with **`think=low`** 65–68 / 27 s, 700–880
   tokens. Writes 41 tokens a second, reads 516–545 cold, and the second
-  prompt starts from the cache (0.2 s). A candidate as a builder (not
-  measured yet).
+  prompt starts from the cache (0.2 s). **As a builder** (`vaf
+  bench-build`, `think=low`, two runs on 12-20): all three requests right
+  at the first draft both times, no correction round, 19.5 and 20
+  minutes for three (drafts of 11,000–19,000 tokens at 41 a second).
+  *minutes* in parts as the request asks, merged by an agent, by meaning;
+  one draft marks a conflict between parts as "PRÜFEN:" for the review
+  instead of guessing. *reminders* filters the dates in a script, one
+  letter per customer. *sources* had no `on_error` on its search and
+  rating loops in the first run, on all three in the second. Run on
+  `besprechung_lang.txt` (gemma4:12b extracting, four parts and a
+  merge): 27 of 29 by the key (28 read by hand), the Grün estimate left
+  with Ben as well as Emil, four duplicates, 9.5 minutes. Its first
+  build (before 15273e5) failed on two mistakes of the check, not its
+  own.
 - **`muse-glimmer-1.5`** (27.9B, Q4_K_S, 1M context; tools, thinking,
   images). Until 12-20 every tool round failed with 500 "tool message has
   no name or call ID": VAF sent the tool's name as `name`, Ollama reads
@@ -514,6 +527,7 @@ read by hand:
 | Builder | Right | Time for three | Where it fails |
 |---|---|---|---|
 | `qwen3.8:27b` | 6/6 at the first draft (11-02/03); 5/6 with every trial fix (11-27); 6/6 without a round (12-05/06) | 38–56 min | *sources* now and then (the shape of a tool's result) |
+| `mistral-5-nano`, `think=low` | 6/6 at the first draft, two runs (12-20), no correction round | 19.5–20 min | 51 GB loaded; a loop without `on_error` in one *sources* |
 | `inkling-2-mini`, `medium` | 4/6 and one working (11-27); 5/6 (12-05/06) | 21–33 min | *minutes* duplicates by text; doubled backslashes (caught) |
 | `qwen4`, `high`, draft 2 | 3/6 (12-05/06); *sources* 4 of 5 before | 13–22 min | *minutes* never by meaning; slips of form (caught) |
 | `flint-1.1`, with and without thinking | 2/6 (12-10) | 44 min without, 69 with | *minutes* by text; without thinking a last round with no flow, with it a full context |

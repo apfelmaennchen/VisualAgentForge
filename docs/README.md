@@ -52,8 +52,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   correction that sends its flow without the task and agent files of the
   round before keeps those the flow still names
   ([Flows](concepts/flows.md#build-a-flow)).
-- Model benchmarks: `mistral-5-nano` and `muse-glimmer-1.5` measured
-  ([model benchmarks](reference/model_benchmarks.md#other-models)).
+- Model benchmarks: `mistral-5-nano` and `muse-glimmer-1.5` measured;
+  `mistral-5-nano` builds flows as well as `qwen3.8:27b` in half the time,
+  with 51 GB ([model benchmarks](reference/model_benchmarks.md#in-short-which-model-for-what)).
 
 ### 2026-12-18
 - `vaf_default` and `vaf_max` have a shorter prompt (about half): an order

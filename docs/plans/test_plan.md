@@ -3472,7 +3472,14 @@ two of the steps caused by the check). Needs a real Ollama.
       paragraph, merging only with more than one part, a review with
       numbered lines read back strictly, mails by `letter_writer` two at
       a time, nothing sent.)
-- [ ] The same with qwen3.8:27b for comparison (the flows read by hand).
+- [x] All three requests with mistral-5-nano, twice (17:17 and 18:38):
+      0 errors at the first draft every time, 20 and 19.5 minutes; the
+      six flows read by hand, all right (model benchmarks). One false
+      warning in the second *reminders*: "no condition reads the button
+      clicked", while a script `select_customers` reads it and empties
+      the list on *cancel*.
+- [x] The first minutes flow run on `besprechung_lang.txt` with
+      gemma4:12b: 27 of 29 by the key, 9.5 minutes.
 
 ## Worth writing down while testing
 
