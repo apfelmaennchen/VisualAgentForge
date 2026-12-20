@@ -466,7 +466,7 @@ context ran out, and sent the check a sentence instead of a flow
 - **`mistral-5-nano`** (Mistral 5 Nano Preview, `NemoChonk-Nano-95B-A7B-Preview`:
   despite the name 98.5B, a MoE with about 7B active, Q4_K_M, 51.2 GB
   loaded, 1M context; tools and thinking `low`, `true`, `high`, `max`,
-  default `high`; no draft head; its model file sets `temperature 1`,
+  default `high`; no draft head, and `draft_num_predict=4` slows it: 29.4 tokens a second instead of 41, 1.7 GB more loaded (12-20, 113 / 62 s); its model file sets `temperature 1`,
   `top_p 1`, `min_p 0.005`; *Mistral 5 Ecosystem Open-Weight License*,
   with limits on commercial use by what sources say, not read here). In the bench
   (2026-12-20, `vaf_default`) right in both prompts, the warmest city
