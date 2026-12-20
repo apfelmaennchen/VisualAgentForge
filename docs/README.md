@@ -42,6 +42,12 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-20
+- Tool results go to Ollama with the tool's name in `tool_name` (Ollama's
+  field; it dropped the `name` sent before). Models whose template shows
+  the name, such as muse-glimmer-1.5, failed with 500 "tool message has no
+  name or call ID"; others now see which tool a result came from.
+
 ### 2026-12-18
 - `vaf_default` and `vaf_max` have a shorter prompt (about half): an order
   of when to answer from knowledge, load a skill or use a tool, what to do

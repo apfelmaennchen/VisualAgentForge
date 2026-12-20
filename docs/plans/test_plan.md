@@ -3442,6 +3442,19 @@ challenge was missing.
       date, the weather skill, its coordinates (no geocoding), two requests,
       `write_text_file`; 60 s with a cold start of 33 s (13.3k tokens first).
 
+## 172. Tool results with tool_name (2026-12-20)
+
+VAF sent the tool's name of a result as `name`; Ollama reads `tool_name`.
+Needs a real Ollama and the models.
+
+- [ ] `vaf bench` with muse-glimmer-1.5: no 500 "tool message has no name
+      or call ID"; the cities and the warmest one ✔.
+- [ ] `vaf bench` with gemma4:12b as before (✔, times about as on
+      2026-12-18).
+- [ ] A chat with two tool rounds, then a second prompt in the same
+      session (the history is rebuilt with `tool_name`): the answer still
+      uses the first turn's results.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

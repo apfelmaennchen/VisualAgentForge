@@ -54,7 +54,7 @@ def history_to_ollama_messages(messages: list[dict[str, Any]], include_thinking:
                     if round_message is not None and step_round is not None and step_round == current_round:
                         # Another call of the same round: same assistant message
                         round_message["tool_calls"].append(call)
-                        ollama_messages.append({"role": "tool", "name": tool_name, "content": str(tool_result)})
+                        ollama_messages.append({"role": "tool", "tool_name": tool_name, "content": str(tool_result)})
                         continue
 
                     # Attach function call request to preceding assistant message
@@ -70,7 +70,7 @@ def history_to_ollama_messages(messages: list[dict[str, Any]], include_thinking:
                     # Append tool execution result
                     ollama_messages.append({
                         "role": "tool",
-                        "name": tool_name,
+                        "tool_name": tool_name,
                         "content": str(tool_result),
                     })
 
@@ -100,8 +100,9 @@ def history_to_ollama_messages(messages: list[dict[str, Any]], include_thinking:
                 msg["thinking"] = item["thinking"]
             if "tool_calls" in item:
                 msg["tool_calls"] = item["tool_calls"]
-            if "name" in item:
-                msg["name"] = item["name"]
+            if "tool_name" in item:
+                # Ollama's field for the tool a result belongs to
+                msg["tool_name"] = item["tool_name"]
             if item.get("images"):
                 # Images for vision models (file paths or base64), e.g. from
                 # run_sub_agent; the ollama library loads the files

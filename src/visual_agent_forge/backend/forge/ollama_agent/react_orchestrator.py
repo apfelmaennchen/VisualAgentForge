@@ -487,10 +487,13 @@ class ReActOrchestrator:
                     )
                     turn_telemetry.phases.append(exec_telemetry)
 
+                    # Ollama reads the tool's name from "tool_name" (a "name" is
+                    # dropped); templates that show it fail without it (500 "tool
+                    # message has no name or call ID")
                     working_messages.append({
                         "role": "tool",
                         "content": str(tool_result),
-                        "name": tool_name,
+                        "tool_name": tool_name,
                     })
 
                     yield StreamEvent(

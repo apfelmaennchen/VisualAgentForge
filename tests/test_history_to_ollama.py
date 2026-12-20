@@ -78,3 +78,14 @@ def test_the_sequencer_records_the_round_of_each_tool_step():
         sequencer.consume(event)
     rounds = [(s["name"], s["round"]) for s in sequencer.steps if s["type"] == "tool"]
     assert rounds == [("a", 1), ("b", 1), ("c", 2)]
+
+
+def test_tool_results_name_their_tool_in_tool_name():
+    """Ollama reads the tool's name from "tool_name"; models whose template
+    shows it (muse-glimmer-1.5) failed with 500 "tool message has no name or
+    call ID" while VAF sent "name"."""
+    results = [m for m in history_to_ollama_messages(TURN) if m["role"] == "tool"]
+    assert [m["tool_name"] for m in results] == ["forecast", "forecast", "get_current_datetime"]
+    assert not any("name" in m for m in results)
+    flat = [{"role": "tool", "content": "12°", "tool_name": "forecast"}]
+    assert history_to_ollama_messages(flat) == flat
