@@ -3462,11 +3462,16 @@ Needs a real Ollama and the models.
 From `vaf bench-build mistral-5-nano --task minutes` (1 → 6 → 1 errors,
 two of the steps caused by the check). Needs a real Ollama.
 
-- [ ] `vaf bench-build mistral-5-nano:latest --task minutes --option
+- [x] `vaf bench-build mistral-5-nano:latest --task minutes --option
       think=low`: no warning "'steps.format_review.text' became …" for a
       script returning `{"text": …}`; a correction that sends the flow
       alone shows "kept them from the round before" instead of "not found
-      in agents/"; errors per check and the last check.
+      in agents/"; errors per check and the last check. (13:23: 0 errors
+      at the first draft, 10.4 min, the trial ran; no correction, so the
+      kept files were not needed. Parts of about 1,200 words by
+      paragraph, merging only with more than one part, a review with
+      numbered lines read back strictly, mails by `letter_writer` two at
+      a time, nothing sent.)
 - [ ] The same with qwen3.8:27b for comparison (the flows read by hand).
 
 ## Worth writing down while testing
