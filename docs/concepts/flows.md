@@ -230,7 +230,10 @@ that sends only the files it changed (a task, an agent) is checked with
 the flow and the other files of the round before, these files in place of
 theirs, and handed on whole (since 2026-12-10: before, the *Flow to
 change* filled in, so a new flow built in the first round was lost and
-the review judged the old one). An answer that
+the review judged the old one). A correction that sends its flow but
+leaves out task or agent files of the round before keeps those the flow
+still names, with a warning (since 2026-12-20: mistral-5-nano fixed one
+script, sent the flow alone, and its five files were reported missing). An answer that
 ends inside its code block is reported as cut off (`vaf_flow_writer` has
 `num_ctx: 98304` for that reason; 64k ran full with qwen3.8:27b thinking
 at `medium`, 2026-12-11). `vaf_flow_writer` is `vaf_builder`
@@ -274,7 +277,9 @@ before `steps:` or before the step list (it moves after the steps, and
 `steps:` is added). An answer none of whose code blocks is a flow gets
 that as its error, not a YAML error about its first line. The check knows a script's
 result is text when every `return` gives a string, an f-string, `str()`
-or `"…".join()`.
+or `"…".join()`; a dict with a field `text` (`return {"text": …}`) is a
+dict, and `steps.x.text` stays (until 2026-12-20 the check took it for
+text and "repaired" a right reference).
 
 **Changing a flow changes its agents and tasks too.** With *Flow to
 change* the builder gets the files of the project's agents and tasks that

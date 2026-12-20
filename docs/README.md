@@ -47,6 +47,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   field; it dropped the `name` sent before). Models whose template shows
   the name, such as muse-glimmer-1.5, failed with 500 "tool message has no
   name or call ID"; others now see which tool a result came from.
+- *Build a flow*: a script returning `{"text": …}` is no longer taken for
+  text (the check had turned a right `steps.x.text` into `steps.x`); a
+  correction that sends its flow without the task and agent files of the
+  round before keeps those the flow still names
+  ([Flows](concepts/flows.md#build-a-flow)).
 - Model benchmarks: `mistral-5-nano` and `muse-glimmer-1.5` measured
   ([model benchmarks](reference/model_benchmarks.md#other-models)).
 

@@ -601,3 +601,25 @@ def carry_over(answer: str, previous: str) -> str | None:
     kept = [text for text in before.tasks + before.agents if name_in(text) not in replaced]
     blocks = [_fenced(before.flow)] + [_fenced(text) for text in kept]
     return (answer or "").rstrip() + "\n\n" + "\n\n".join(blocks) + "\n"
+
+
+def keep_used_files(answer: str, previous: str) -> tuple[str, list[str]] | None:
+    """A correction that sends its flow but leaves out task or agent files
+    of the round before that the flow still names: the answer with those
+    files added, and their names. None when nothing is missing.
+
+    mistral-5-nano (2026-12-20) fixed one script and sent the flow alone:
+    its three tasks and two agents were gone, and the check reported six
+    errors for files that had been right."""
+    parts = draft_parts(answer)
+    if not parts.found_flow:
+        return None
+    before = draft_parts(previous or "")
+    sent = {name_in(text) for text in parts.tasks + parts.agents}
+    kept = [text for text in before.tasks + before.agents
+            if (name := name_in(text)) and name not in sent and re.search(
+                rf"\b(?:agent_id|task_id):\s*[\"']?{re.escape(name)}[\"']?\s*$", parts.flow, re.MULTILINE)]
+    if not kept:
+        return None
+    names = [name_in(text) or "?" for text in kept]
+    return (answer or "").rstrip() + "\n\n" + "\n\n".join(_fenced(text) for text in kept) + "\n", names

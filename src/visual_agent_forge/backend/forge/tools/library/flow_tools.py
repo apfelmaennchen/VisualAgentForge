@@ -302,6 +302,7 @@ def check_flow_draft(
         carry_over,
         check_text,
         draft_parts,
+        keep_used_files,
         outline,
         repair_draft,
         repair_field_refs,
@@ -317,6 +318,10 @@ def check_flow_draft(
     merged = carry_over(flow_text, previous_answer) if previous_answer.strip() else None
     if merged is not None:
         flow_text = merged
+    # The flow sent again, some of its files not: those of the round before
+    kept = keep_used_files(flow_text, previous_answer) if previous_answer.strip() and merged is None else None
+    if kept is not None:
+        flow_text = kept[0]
     if _json_output:
         flow_text, repaired = repair_draft(flow_text)
     parts = draft_parts(flow_text)
@@ -333,6 +338,10 @@ def check_flow_draft(
         problems.insert(0, FlowProblem(severity="warning", field="answer", message=(
             "The answer had no flow, only changed files: checked with the flow and the other files of the "
             "round before, these files in place of theirs.")))
+    if kept is not None:
+        problems.insert(0, FlowProblem(severity="warning", field="answer", message=(
+            f"The answer had the flow but not the file(s) {', '.join(repr(n) for n in kept[1])} it uses; "
+            "kept them from the round before. Send every task and agent file the flow needs with it.")))
     if _json_output:
         # The unambiguous field fixes ('.results' on a list), then the check again
         fixed, notes = repair_field_refs(flow, problems)

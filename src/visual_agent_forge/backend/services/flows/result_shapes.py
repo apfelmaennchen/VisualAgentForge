@@ -30,8 +30,10 @@ OPEN = "..."
 # A result that is a list: no fields at all (a loop's results, a script's list)
 LIST = "[]"
 LIST_SHAPE: Shape = {LIST: None}
-# A result that is text: a note starting with "text" (`text: the chunks in order`)
-TEXT = "text"
+# A result that is text: a note starting with "text" (`text: the chunks in order`).
+# Not a name a field can have: a script returning {"text": ...} was taken for
+# text, and the check turned a right `steps.x.text` into `steps.x` (2026-12-20)
+TEXT = "<text>"
 TEXT_SHAPE: Shape = {TEXT: None}
 # A field left out since an argument is not set: "?body" -> "include_body"
 _ONLY = "?"
