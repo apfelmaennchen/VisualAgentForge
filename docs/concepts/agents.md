@@ -298,7 +298,13 @@ the current versions. The flow *Build a flow* and its tasks are built in
 the same way (see [Flows](flows.md)).
 
 Trico can also start the project's flows for you (after your approval)
-and hears back when they stop; see [flows from the chat](tools.md#flows-from-the-chat).
+and hears back when they stop; see [flows from the chat](tools.md#flows-from-the-chat). Before a job of several steps (several pages to search
+and read, several files, adding to the knowledge base, something to send
+or file) his prompt has him look at the project's flows first
+(`list_flows`): asked to collect sources "for my knowledge base",
+mistral-5-nano did the searching, reading and adding by hand in six
+tool rounds, without the review and the rating of *Collect sources*
+(2026-12-20).
 
 ### Delegation: no sub-agent without a skill
 

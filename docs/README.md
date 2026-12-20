@@ -52,6 +52,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   correction that sends its flow without the task and agent files of the
   round before keeps those the flow still names
   ([Flows](concepts/flows.md#build-a-flow)).
+- Trico looks at the project's flows (`list_flows`) before a job of
+  several steps (pages to search and read, several files, adding to the
+  knowledge base, something to send or file), so a flow like *Collect
+  sources* does it with its rating and review ([Agents](concepts/agents.md#built-in-agents)).
 - Flow check: a script that reads a review's button and whose result a
   later loop goes over counts as reading it; the warning "no condition
   reads the button clicked" no longer comes for it ([Flows](concepts/flows.md#review-steps-hitl)).

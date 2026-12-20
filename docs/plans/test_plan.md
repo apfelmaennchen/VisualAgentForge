@@ -3485,6 +3485,22 @@ two of the steps caused by the check). Needs a real Ollama.
 - [x] The first minutes flow run on `besprechung_lang.txt` with
       gemma4:12b: 27 of 29 by the key, 9.5 minutes.
 
+## 174. Trico looks at the flows before a job of several steps (2026-12-20)
+
+Asked "Sammle bitte Quellen zu mistral-5-nano im lokalen Betrieb für meine
+Wissensbasis", mistral-5-nano as Trico never called `list_flows` and did
+the work by hand (six rounds, six `knowledge_add`, no rating, no review).
+Trico's prompt now has him call `list_flows` first before such a job.
+Needs a real Ollama; a new Trico session each.
+
+- [ ] mistral-5-nano (`think: low`): the same request → `list_flows`, the
+      skill `run_flows`, *Collect sources* proposed or started (topic,
+      queries, folder).
+- [ ] gemma4:12b: the same.
+- [ ] Both: "Ich suche Artikel zu mistral-5-nano" (no knowledge base): a
+      look at the flows is fine; a short web answer is fine too.
+- [ ] Both: "Wie ist das Wetter in Hamburg?" → no `list_flows` (one step).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
