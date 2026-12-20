@@ -3477,7 +3477,11 @@ two of the steps caused by the check). Needs a real Ollama.
       six flows read by hand, all right (model benchmarks). One false
       warning in the second *reminders*: "no condition reads the button
       clicked", while a script `select_customers` reads it and empties
-      the list on *cancel*.
+      the list on *cancel*. Fixed (2026-12-20): such a script counts as
+      reading the button.
+- [ ] A flow with a review with buttons and a script that empties the
+      list on *cancel*: no warning in the editor; *cancel* creates no
+      drafts in a real run.
 - [x] The first minutes flow run on `besprechung_lang.txt` with
       gemma4:12b: 27 of 29 by the key, 9.5 minutes.
 

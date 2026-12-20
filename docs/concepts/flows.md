@@ -991,7 +991,8 @@ inputs, whose form has its own Start button. `options: [yes, no]` are the words
 The check warns about a review answer that changes nothing: a form field
 no later step reads (the list you edit is not the one the next loop
 takes), and buttons no `condition` reads (*cancel* runs the same steps as
-*OK*). A review whose answer is the result of its loop, its condition
+*OK*). A script that reads the button and whose result a later loop goes
+over counts as a reader too (on *cancel* it returns an empty list). A review whose answer is the result of its loop, its condition
 branch or the flow (the last step, no `output`) is read by whoever reads
 that.
 

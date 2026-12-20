@@ -218,6 +218,12 @@ class FlowChecker:
         is read by whoever reads that."""
         everything = json.dumps(self.flow.model_dump(mode="json"), ensure_ascii=False)
         conditions: list[str] = []
+        # A script that reads the button and empties the list a later loop
+        # goes over decides as much as a condition (mistral-5-nano's
+        # select_customers, 2026-12-20: the warning said every button ran
+        # the same steps)
+        scripts: dict[str, str] = {}
+        overs: list[str] = []
         reviews: list[tuple[FlowStep, tuple[int | str, ...]]] = []
 
         def walk(steps: list[FlowStep] | None, prefix: tuple[int | str, ...], carried: bool) -> None:
@@ -228,6 +234,11 @@ class FlowChecker:
                     reviews.append((step, path))
                 if step.type.value == "condition":
                     conditions.append(json.dumps([step.condition, step.inputs], ensure_ascii=False))
+                if step.type.value == "script":
+                    scripts[step.id] = json.dumps(step.inputs, ensure_ascii=False)
+                over = step.over or step.loop_over
+                if step.type.value == "loop" and isinstance(over, str):
+                    overs.append(over)
                 # A loop's result is its last step's per item, a condition's
                 # its branch's last step's
                 walk(step.steps, path, True)
@@ -250,7 +261,9 @@ class FlowChecker:
                               f"(a loop over it, a condition on it, a step's input), or leave the field out.",
                               step, path, f"form.{form_field.name}")
                 elif (form_field.type.value == "buttons" and len(form_field.options) > 1
-                      and not any(read.search(text) for text in conditions)):
+                      and not any(read.search(text) for text in conditions)
+                      and not any(read.search(inputs) and re.search(rf"steps\.{re.escape(sid_)}\b", over)
+                                  for sid_, inputs in scripts.items() for over in overs)):
                     first = form_field.options[0]
                     self._add("warning",
                               f"Review '{step.id}': no condition reads the button clicked "
