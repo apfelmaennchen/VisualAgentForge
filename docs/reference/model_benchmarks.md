@@ -31,7 +31,7 @@ What the runs below measured, as a choice (December 2026):
 | Role | Take | Why |
 |---|---|---|
 | **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with its default thinking; about 22 GB of graphics memory at 64K, about 2.4 GB more at the builder's 96K (a 24 GB card is tight) | the most reliable: in the comparisons of 2026-12-05/06 six of six right without a correction, its *minutes* merging duplicates with an agent, by meaning; about 50 minutes for the three requests: [qwen3.8:27b](#qwen3827b-and-qwen36) |
-| Building flows, faster, with 64 GB or more | `mistral-5-nano` with `think: low`; 51 GB loaded, so a 64 GB computer runs nothing else beside it (with shared memory, as here; on a graphics card it must fit the card) | six of six right at the first draft in two runs, in about 20 minutes for the three requests, half of `qwen3.8:27b`'s time; merges *minutes* by meaning with an agent; made in Europe (Mistral AI), its licence not checked here: [other models](#other-models) |
+| Building flows, faster, with 64 GB or more | `mistral-5-nano` with `think: low`; 51 GB loaded, so a 64 GB computer runs nothing else beside it (with shared memory, as here; on a graphics card it must fit the card) | six of six right at the first draft in two runs, in about 20 minutes for the three requests, half of `qwen3.8:27b`'s time; merges *minutes* by meaning with an agent; made in Europe (Mistral AI), under the *Mistral 5 Ecosystem Open-Weight License* (a preview; read its terms before commercial use): [other models](#other-models) |
 | Building flows, faster | `inkling-2-mini` with `think: medium`; about 21.5 GB | five of six right in the same comparisons, in about 30 minutes; writes doubled backslashes now and then, which the check catches: [inkling-2-mini](#inkling-2-mini) |
 | Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer`, `ALLOW_CLOUD_MODELS=true`) | all three requests right in 3 to 7 minutes for a few cents; the request, the project's names and descriptions and the trial's messages go to the cloud, the flow then runs locally: [cloud models](#cloud-models) |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents*, the best one-message minutes: [gemma4](#gemma4) |
@@ -463,8 +463,12 @@ context ran out, and sent the check a sentence instead of a flow
   found). Right, but too slow for an agent; short answers (140–250
   tokens) are all that keeps it near two minutes.
 
-- **`mistral-5-nano`** (despite the name 98.5B, a MoE, Q4_K_M, 51.2 GB
-  loaded, 1M context; tools and thinking, no images). In the bench
+- **`mistral-5-nano`** (Mistral 5 Nano Preview, `NemoChonk-Nano-95B-A7B-Preview`:
+  despite the name 98.5B, a MoE with about 7B active, Q4_K_M, 51.2 GB
+  loaded, 1M context; tools and thinking `low`, `true`, `high`, `max`,
+  default `high`; no draft head; its model file sets `temperature 1`,
+  `top_p 1`, `min_p 0.005`; *Mistral 5 Ecosystem Open-Weight License*,
+  with limits on commercial use by what sources say, not read here). In the bench
   (2026-12-20, `vaf_default`) right in both prompts, the warmest city
   too. As shipped it thinks long: 115.6 / 69.0 s with about 2,500 tokens
   a prompt (and a `calculator` and a date it did not need, with the
