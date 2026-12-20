@@ -462,6 +462,28 @@ context ran out, and sent the check a sentence instead of a flow
   found). Right, but too slow for an agent; short answers (140–250
   tokens) are all that keeps it near two minutes.
 
+- **`mistral-5-nano`** (despite the name 98.5B, a MoE, Q4_K_M, 51.2 GB
+  loaded, 1M context; tools and thinking, no images). In the bench
+  (2026-12-20, `vaf_default`) right in both prompts, the warmest city
+  too. As shipped it thinks long: 115.6 / 69.0 s with about 2,500 tokens
+  a prompt (and a `calculator` and a date it did not need, with the
+  prompt before 12-18); with **`think=low`** 65–68 / 27 s, 700–880
+  tokens. Writes 41 tokens a second, reads 516–545 cold, and the second
+  prompt starts from the cache (0.2 s). A candidate as a builder (not
+  measured yet).
+- **`muse-glimmer-1.5`** (27.9B, Q4_K_S, 1M context; tools, thinking,
+  images). Until 12-20 every tool round failed with 500 "tool message has
+  no name or call ID": VAF sent the tool's name as `name`, Ollama reads
+  `tool_name`. With that fixed, `think=low`: right in both prompts,
+  63.9 / 50.6 s; writes 35–36 tokens a second, reads only 300–320 (half
+  of `mistral-5-nano`'s pace). The second prompt's first call takes 16 s
+  for 11,583 tokens: only the start (system prompt and tools, about
+  6,600 tokens) came from the cache, the first turn was read again,
+  probably because its template shows earlier turns differently from how
+  it showed them during the turn (not checked; `include_thinking_history:
+  false` would be the first thing to try). `ollama ps` says 2.8 GB, far
+  below its weights.
+
 ### Cloud models
 
 Ollama's cloud models, as reference for the builder (prices of

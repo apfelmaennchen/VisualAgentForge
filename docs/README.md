@@ -47,6 +47,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   field; it dropped the `name` sent before). Models whose template shows
   the name, such as muse-glimmer-1.5, failed with 500 "tool message has no
   name or call ID"; others now see which tool a result came from.
+- Model benchmarks: `mistral-5-nano` and `muse-glimmer-1.5` measured
+  ([model benchmarks](reference/model_benchmarks.md#other-models)).
 
 ### 2026-12-18
 - `vaf_default` and `vaf_max` have a shorter prompt (about half): an order

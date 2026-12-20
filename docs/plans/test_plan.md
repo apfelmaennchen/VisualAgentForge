@@ -3447,8 +3447,10 @@ challenge was missing.
 VAF sent the tool's name of a result as `name`; Ollama reads `tool_name`.
 Needs a real Ollama and the models.
 
-- [ ] `vaf bench` with muse-glimmer-1.5: no 500 "tool message has no name
-      or call ID"; the cities and the warmest one ✔.
+- [x] `vaf bench` with muse-glimmer-1.5: no 500 "tool message has no name
+      or call ID"; the cities and the warmest one ✔ (`think=low`: 63.9 /
+      50.6 s; prompt 2 reads its start again, 16 s, see the model
+      benchmarks).
 - [ ] `vaf bench` with gemma4:12b as before (✔, times about as on
       2026-12-18).
 - [ ] A chat with two tool rounds, then a second prompt in the same
