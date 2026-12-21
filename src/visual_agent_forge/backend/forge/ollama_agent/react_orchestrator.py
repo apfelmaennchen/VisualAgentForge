@@ -21,6 +21,7 @@ from typing import Any
 import ollama
 from pydantic import BaseModel
 
+from visual_agent_forge.backend.forge.ollama_agent import model_output_errors
 from visual_agent_forge.backend.forge.ollama_agent.history_to_ollama_messages import (
     history_to_ollama_messages,
 )
@@ -274,6 +275,8 @@ class ReActOrchestrator:
         repeat_rounds = 0  # rounds in a row that only repeated the previous call
         last_call: tuple[str, str] | None = None
         wrap_up = False  # the next step answers without tools
+        output_retries = 0  # answers in a row Ollama stopped for a mistake of the answer
+        tool_names = [str(schema.get("function", {}).get("name", "")) for schema in active_tools_schemas or []]
 
         # =========================================================================
         # PHASE 1: REASONING & TOOL EXECUTION LOOP
@@ -323,6 +326,7 @@ class ReActOrchestrator:
             stream = self.client.chat(**chat_kwargs)
             think_filter = ThinkTagFilter()
             final_reasoning_telemetry: PhaseTelemetry | None = None
+            output_error: tuple[str, str] | None = None  # (Ollama's error, the note to the model)
 
             try:
                 for chunk in stream:
@@ -384,6 +388,15 @@ class ReActOrchestrator:
                     if not self.response_format:
                         yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, content_delta=flushed.text_delta)
 
+            except ollama.ResponseError as err:
+                # Ollama stops an answer it cannot read (an invented tool, no
+                # JSON in the arguments, a loop of repeats): a mistake of this
+                # answer, which ended the whole turn before (2026-12-21)
+                note = model_output_errors.note_for_model(str(err.error), tool_names)
+                if note is None or output_retries >= model_output_errors.MAX_OUTPUT_RETRIES:
+                    raise
+                output_retries += 1
+                output_error = (str(err.error), note)
             finally:
                 if hasattr(stream, "close"):
                     stream.close()
@@ -402,6 +415,16 @@ class ReActOrchestrator:
 
             turn_telemetry.phases.append(final_reasoning_telemetry)
             yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, phase_completed=final_reasoning_telemetry)
+
+            if output_error is not None:
+                # The answer is dropped; the model is told and answers again
+                # (the note is kept out of the saved history like the others)
+                yield StreamEvent(phase_type=PhaseType.AGENT_REASONING,
+                                  notice=model_output_errors.notice(output_error[0], output_retries),
+                                  retract="".join(current_text_chunks))
+                working_messages.append({"role": "user", "content": output_error[1]})
+                continue
+            output_retries = 0
 
             current_text = "".join(current_text_chunks)
             current_thinking = "".join(current_thinking_chunks)

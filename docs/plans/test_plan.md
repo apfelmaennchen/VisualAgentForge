@@ -3515,6 +3515,22 @@ again, and ran out of tool rounds. `get_current_datetime` now also says
 - [ ] A flow step `get_current_datetime`: `unix` and `today_start_unix`
       in its result (run record).
 
+## 176. An answer Ollama stops is answered again (2026-12-21)
+
+A portfolio analysis ended after 64 tool calls on "tool 'calculate' not
+found"; sub-agents on qwen4 without thinking ended on "invalid arguments
+in call to tool" and "token repeat limit reached". Now the model is told
+and answers again, up to twice. Needs a real Ollama.
+
+- [ ] qwen4 with `think: false` and its default sampling as `market_data`
+      (the drafted agent without Qwen's values): a notice "Ollama stopped
+      the model's answer … answers again", then prices or a clean error,
+      not a failed sub-agent.
+- [ ] The chat after such a notice: the dropped text is gone from the
+      answer, the notice stays; a reload shows the same.
+- [ ] Ollama stopped (`systemctl stop ollama` or quit it) during a turn:
+      the turn ends with the error as before, no retry.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

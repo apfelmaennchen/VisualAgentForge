@@ -164,3 +164,6 @@ class StreamEvent(BaseModel):
     phase_completed: PhaseTelemetry | None = None
     # Shown to the user as a notice step (e.g. the tool limit was reached)
     notice: str | None = None
+    # Text of an answer Ollama stopped and the orchestrator dropped: taken
+    # back from the answer shown so far (it was streamed before the error)
+    retract: str = ""

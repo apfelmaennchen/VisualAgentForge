@@ -52,6 +52,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   correction that sends its flow without the task and agent files of the
   round before keeps those the flow still names
   ([Flows](concepts/flows.md#build-a-flow)).
+- An answer Ollama stops (an invented tool name like `calculate`,
+  arguments that are no JSON, "token repeat limit reached") no longer ends
+  the turn: the answer is dropped, the model is told what went wrong and
+  answers again, up to twice ([Agents](concepts/agents.md)).
 - `get_current_datetime` also gives the Unix time of now and of 00:00
   today (`unix`, `today_start_unix`): a time an API gives in Unix seconds
   is dated by comparing, its age by a subtraction with `calculator`, not

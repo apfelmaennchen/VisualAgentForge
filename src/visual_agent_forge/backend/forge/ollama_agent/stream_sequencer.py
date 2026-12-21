@@ -42,6 +42,16 @@ class StreamSequencer:
             self._synthesis_round = self._round
             self._current_synthesis += content_delta
 
+        # A dropped answer's text (Ollama stopped it): out of the answer again,
+        # so a model's loop of repeats is not saved as part of it
+        retract = (getattr(event, "retract", "") or "").strip()
+        shown = self._current_synthesis.rstrip()
+        if retract and shown.endswith(retract):
+            # (stripped: a new paragraph's first delta lost its leading blanks)
+            self._current_synthesis = shown[: -len(retract)].rstrip()
+            if self._current_synthesis:
+                self._current_synthesis += "\n\n"
+
         # A notice for the user (e.g. the tool limit was reached)
         notice = getattr(event, "notice", None)
         if notice:

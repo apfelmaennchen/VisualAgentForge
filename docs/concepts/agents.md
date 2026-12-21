@@ -95,6 +95,8 @@ tool (it is `vaf_max`); `vaf examples update` adds the two others
 (and lists `vaf_default` as changed, kept), and set `num_ctx: default` in
 your agents to spare the reloads.
 
+### Tool rounds, and what the model is told
+
 **Tool rounds (`max_tool_turns`, default 10):** how many times in one
 answer the agent may call tools (one round can hold several calls). If
 it still wants tools after the last round, the chat shows *Tool limit
@@ -103,6 +105,16 @@ agent that only answers. A call repeated right after itself (same tool,
 same arguments) is not run again; the agent is told to use the result it
 already has, and after two such rounds it has to answer. Loops of small
 models end this way instead of using up the whole budget.
+
+**An answer Ollama stops:** Ollama reads a model's tool calls while it
+writes them and stops the answer when it cannot: a tool the model
+invented (`calculate` for `calculator`), arguments that are no JSON, a
+model repeating itself until Ollama's limit ("token repeat limit
+reached"). That answer is dropped (its text leaves the chat again), the
+chat shows a notice, and the model is told what went wrong and answers
+again; after two such answers in a row, or for any other error of
+Ollama, the turn ends with the error. Before 2026-12-21 the first one
+ended the turn, with every tool call made so far.
 
 What the model is told in these cases, word for word (nothing else is
 added to what it sees; the system prompt is the agent's):
@@ -115,6 +127,14 @@ added to what it sees; the system prompt is the agent's):
 - As the result of a repeated call: *Not run again: this is the same call
   of \<tool\> with the same arguments as just before; its result is
   above. Use it, change the arguments, or give your answer.*
+- After an answer Ollama stopped, as a message: *[SYSTEM ANNOUNCEMENT:
+  Your last answer could not be read and was dropped:* then one of *there
+  is no tool '\<name\>'. Did you mean '\<tool\>'? Your tools: … Call one of
+  them by its exact name, or answer.]*, *the arguments of your call of
+  \<tool\> were no valid JSON (…). Write the call again: one JSON object,
+  every key and every text in double quotes, e.g. {"headers":
+  {"User-Agent": "Mozilla/5.0"}}.]* or *it repeated the same words until it
+  was stopped. Answer again, shorter, without repeating yourself.]*
 - For a task with a JSON answer after the tool loop: the request quoted in
   [tasks](tasks.md#walkthrough-the-tasks-view).
 
