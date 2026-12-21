@@ -998,6 +998,40 @@ SVG; Typst reports "missing root node", a browser shows XML), a missing
 `viewBox`. A drawing skill with the plan above could ship as an example
 pack then.
 
+**The drawer looks at its own drawing** (idea 2026-12-21). Today a chat
+model never sees pixels: an image it renders or the user attaches stays a
+file in the work folder, the model gets its name, also in the next round.
+Only `run_sub_agent` hands images on, to `vaf_image_analyzer`, which then
+describes in words what the drawer has to map back onto its code (and
+sees neither the request nor the plan). A model that can see (gemma4)
+should look itself: render, look, improve, in one job.
+
+- Not a tool of its own: `render_typst` (and `render_svg` later) gets an
+  argument like `look: true`; with a PNG output the image goes along with
+  the tool's result to the next model call. Other tools may use the same
+  way later (a chart from a table, a PDF page); an uploaded photo stays
+  with `vaf_image_analyzer`.
+- A model without `vision` in Ollama's capabilities (mistral-5-nano) gets
+  no image but a plain answer: it does not see images, ask
+  `vaf_image_analyzer`.
+- Only the newest image goes along (one costs several hundred to over a
+  thousand tokens); in a later round the history names the file.
+
+Much of it exists for the sub-agent:
+
+| Part | There | Where |
+|---|---|---|
+| Finding and checking image paths (file rules, an error listing the session's images, at most `MAX_IMAGES`) | ✅ | `run_sub_agent.py`: `resolve_images`, `available_images` |
+| An image on a message to Ollama | ✅, on a job's first message only | `job_service.py` |
+| Images through the history | ✅ for plain messages | `history_to_ollama_messages.py` |
+| A test that the image reaches Ollama | ✅ | `tests/test_orchestrator_images.py` |
+| An image after a tool, inside a round | ❌ | the ReAct orchestrator (with tests) |
+| Whether the model sees images | ❌ | the capabilities `vaf bench` already reads |
+| Leaving older images out | ❌ | the history |
+
+Open: how often this matters beyond drawings (a chart checked before it
+goes into a report, a page rendered and read back) is not known yet.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
