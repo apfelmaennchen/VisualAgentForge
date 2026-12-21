@@ -52,6 +52,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   correction that sends its flow without the task and agent files of the
   round before keeps those the flow still names
   ([Flows](concepts/flows.md#build-a-flow)).
+- `get_current_datetime` also gives the Unix time of now and of 00:00
+  today (`unix`, `today_start_unix`): a time an API gives in Unix seconds
+  is dated by comparing, its age by a subtraction with `calculator`, not
+  converted in the model's head ([Tools](reference/tools.md#get_current_datetime)).
 - Trico looks at the project's flows (`list_flows`) before a job of
   several steps (pages to search and read, several files, adding to the
   knowledge base, something to send or file), so a flow like *Collect

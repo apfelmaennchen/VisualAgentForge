@@ -80,6 +80,21 @@ def test_datetime_has_date_time_and_zone():
     assert re.search(r"Date: \d{4}-\d{2}-\d{2} \(\w+\)\nTime: \d{2}:\d{2}\nCalendar week: \d+\nTime zone: UTC[+-]\d{2}:\d{2}", result)
 
 
+def test_datetime_gives_the_unix_time_of_now_and_of_today_start():
+    """A model dates an API's Unix seconds by comparing, not converting
+    (market_data wrote 2029-03-30 for a price of 2026-12-21)."""
+    import datetime
+    import time
+
+    found = re.search(r"Unix time: (\d+) \(today began at (\d+)\)", call(get_current_datetime))
+    assert found
+    now, start = int(found.group(1)), int(found.group(2))
+    assert abs(now - time.time()) < 5 and 0 <= now - start < 86400 + 3600
+    assert datetime.datetime.fromtimestamp(start).time() == datetime.time(0, 0)
+    data = call(get_current_datetime, json_output=True).data
+    assert isinstance(data["unix"], int) and data["today_start_unix"] <= data["unix"]
+
+
 # --- search / pages ------------------------------------------------------------------------
 
 

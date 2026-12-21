@@ -556,9 +556,9 @@ Calculates distance, travel time and route segments between two coordinates ('la
 
 ### `get_current_datetime`
 
-Returns the current date, time, weekday, calendar week and time zone. Use it first whenever the answer depends on today's date, e.g. before searching for current or recent news, events or information.
+Returns the current date, time, weekday, calendar week and time zone. Use it first whenever the answer depends on today's date, e.g. before searching for current or recent news, events or information. With the Unix time of now and of today's start, a timestamp in Unix seconds from an API is dated without converting it: at or after today's start is today, and its age is the difference (calculator).
 
-**Data in flows:** {date, time, weekday, weekday_number (1 = Monday), week, year, month, day, time_zone, tomorrow, saturday, sunday}; dates as YYYY-MM-DD, saturday/sunday the coming weekend · **Read-only:** usable in watch triggers
+**Data in flows:** {date, time, weekday, weekday_number (1 = Monday), week, year, month, day, time_zone, tomorrow, saturday, sunday, unix, today_start_unix}; dates as YYYY-MM-DD, saturday/sunday the coming weekend, unix the seconds since 1970 now, today_start_unix those of 00:00 today, local time · **Read-only:** usable in watch triggers
 
 No parameters.
 

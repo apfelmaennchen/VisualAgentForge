@@ -3501,6 +3501,20 @@ Needs a real Ollama; a new Trico session each.
       look at the flows is fine; a short web answer is fine too.
 - [ ] Both: "Wie ist das Wetter in Hamburg?" → no `list_flows` (one step).
 
+## 175. get_current_datetime with Unix times (2026-12-21)
+
+A sub-agent fetching share prices wrote Yahoo's `regularMarketTime`
+(Unix seconds) as dates of its own making (2026-06-20, 2029-03-30 for
+prices of that morning); the chat agent noticed and fetched everything
+again, and ran out of tool rounds. `get_current_datetime` now also says
+`Unix time: … (today began at …)`.
+
+- [ ] A chat: "Ist der Kurs von SAP von heute?" with the skill
+      `stock_prices`: the agent compares `regularMarketTime` with
+      today's start and answers today / not today without a made-up date.
+- [ ] A flow step `get_current_datetime`: `unix` and `today_start_unix`
+      in its result (run record).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
