@@ -567,9 +567,10 @@ No parameters.
 Evaluates a math expression exactly. Use it for every calculation instead of mental arithmetic (percentages, sums, unit conversions, multi-step math).
 Rules: one Python-style expression; '.' for decimals (16.5, not 16,5); operators + - * / // % and ** for powers; no units, text or assignments.
 Functions: round(x, digits), sqrt, abs, min, max, sum, log, log10, exp, sin, cos, tan, ceil, floor; constants pi, e.
+Several results in one call: a list in square brackets, e.g. '[40 * 467.3, 20 * 60.0]' gives 'Results: 18692, 1200' in the list's order.
 Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1, 2)'
 
-**Data in flows:** text: 'Result: <number>' · **Read-only:** usable in watch triggers
+**Data in flows:** text: 'Result: <number>', for a list of expressions 'Results: <number>, <number>, …' in its order · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

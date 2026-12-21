@@ -52,6 +52,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   correction that sends its flow without the task and agent files of the
   round before keeps those the flow still names
   ([Flows](concepts/flows.md#build-a-flow)).
+- `calculator` takes a list: `[40 * 467.3, 20 * 60.0]` gives `Results: 18692,
+  1200` in the list's order (before: an error, and 23 values of a
+  portfolio were 23 calls) ([Tools](reference/tools.md#calculator)).
 - An answer Ollama stops (an invented tool name like `calculate`,
   arguments that are no JSON, "token repeat limit reached") no longer ends
   the turn: the answer is dropped, the model is told what went wrong and

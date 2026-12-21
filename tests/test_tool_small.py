@@ -46,6 +46,14 @@ def test_calculator(expression, expected):
     assert call(calculator, expression=expression) == f"Result: {expected}"
 
 
+def test_calculator_gives_a_list_of_results_in_order():
+    """23 positions' values took mistral-5-nano 23 calls, each result a
+    message of its own in the context (2026-12-21)."""
+    assert call(calculator, expression="[40 * 467.3, (125 * 23.66) / 1.0705, round(1/3, 2)]") == \
+        "Results: 18692, 2762.72769734, 0.33"
+    assert call(calculator, expression="sum([1, 2]) + 1") == "Result: 4"  # a list inside stays an argument
+
+
 @pytest.mark.parametrize(
     "expression, message",
     [
@@ -53,8 +61,9 @@ def test_calculator(expression, expected):
         ("10**5000 * 10**5000", "too large"),
         ("1/0", "Division by zero"),
         ("16,5 * 2", "Use '.' for decimals"),
-        ("21.2 - 14.2, 24.2 - 15.2", "One expression per call: '21.2 - 14.2, 24.2 - 15.2' are 2 expressions"),
-        ("[21.2 - 14.2, 24.2 - 15.2]", "gives 2 numbers; calculator returns one"),
+        ("21.2 - 14.2, 24.2 - 15.2", "'21.2 - 14.2, 24.2 - 15.2' are 2 expressions: put them in square brackets"),
+        ("[[1, 2], 3]", "A list of lists"),
+        ("[]", "The list is empty"),
         ("__import__('os')", "Unknown function"),
         ("().__class__", "Not allowed"),
         ("75 kWh * 0.7", "not a valid expression"),

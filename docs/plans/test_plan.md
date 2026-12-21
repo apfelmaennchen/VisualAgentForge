@@ -3531,6 +3531,17 @@ and answers again, up to twice. Needs a real Ollama.
 - [ ] Ollama stopped (`systemctl stop ollama` or quit it) during a turn:
       the turn ends with the error as before, no retry.
 
+## 177. calculator with a list (2026-12-21)
+
+mistral-5-nano wrote the 23 values of a portfolio as one list; calculator
+refused it, and the agent made 23 calls instead. A list now gives
+`Results: …` in its order.
+
+- [ ] A chat: "Rechne 40 × 467,30, 125 × 23,66 / 1,0705 und 20 × 60": one
+      calculator call with a list, three results in order.
+- [ ] The portfolio again (`delegate_market_data`): the values in one
+      call, the sum and the weights in one or two more.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
