@@ -3542,6 +3542,24 @@ refused it, and the agent made 23 calls instead. A list now gives
 - [ ] The portfolio again (`delegate_market_data`): the values in one
       call, the sum and the weights in one or two more.
 
+## 178. Chat attachments: the same file again, and the preview (2026-12-22)
+
+The chat's uploader stays for the page and refused a file it already
+held: the same file in a new session did nothing until a reload. It is
+emptied after each upload now. Checked in Chromium (Playwright): attach
+`notiz.md`, new session, attach it again: a chip and an upload before,
+nothing without the fix. An attached file the inspector can show opens
+there.
+
+- [ ] Firefox or Safari: a file, a new session, the same file again.
+- [ ] Several files at once (📎, two files): both chips, both in the work
+      folder.
+- [ ] A PDF and a PNG attached: each shows in the inspector; with a file
+      opened there by hand, an attached one does not replace it.
+- [ ] A click on the chip of a shown file closes the preview, a second
+      click shows it again; the book and the ✕ on the chip still do their
+      own thing only.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

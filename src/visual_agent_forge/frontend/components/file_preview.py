@@ -34,6 +34,8 @@ DOCUMENT = re.compile(r"\b(workbench|knowledge)/([^\s'\"`<>()\[\]|]+?\.(?:pdf|pn
 TEXT_DOCUMENT = re.compile(r"\b(workbench)/([^\s'\"`<>()\[\]|]+?\.(?:md|txt))\b", re.IGNORECASE)
 WRITING_TOOLS = frozenset({"write_text_file", "edit_text_file"})
 TEXT_SUFFIXES = (".md", ".txt")
+# What the inspector shows (the documents above and the text files)
+PREVIEW_SUFFIXES = (".pdf", ".png", ".jpg", ".jpeg", ".svg", *TEXT_SUFFIXES)
 MAX_TEXT_BYTES = 400_000
 MAX_DOCUMENTS = 8
 
@@ -81,8 +83,10 @@ def data_url(content: bytes, media_type: str) -> str:
     return f"data:{media_type};base64,{base64.b64encode(content).decode('ascii')}"
 
 
-def open_preview(folder: str, path: str) -> None:
-    bus.emit("open_inspector", {"mode": "file_preview", "folder": folder, "path": path})
+def open_preview(folder: str, path: str, auto: bool = False) -> None:
+    """auto: as for a document an agent made, never over a file the user
+    opened in the inspector."""
+    bus.emit("open_inspector", {"mode": "file_preview", "folder": folder, "path": path, "auto": auto})
 
 
 def render_document_chips(documents: list[tuple[str, str]]) -> None:

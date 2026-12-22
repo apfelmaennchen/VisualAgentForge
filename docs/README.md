@@ -42,16 +42,13 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
-### 2026-12-20
-- Tool results go to Ollama with the tool's name in `tool_name` (Ollama's
-  field; it dropped the `name` sent before). Models whose template shows
-  the name, such as muse-glimmer-1.5, failed with 500 "tool message has no
-  name or call ID"; others now see which tool a result came from.
-- *Build a flow*: a script returning `{"text": …}` is no longer taken for
-  text (the check had turned a right `steps.x.text` into `steps.x`); a
-  correction that sends its flow without the task and agent files of the
-  round before keeps those the flow still names
-  ([Flows](concepts/flows.md#build-a-flow)).
+### 2026-12-22
+- Chat: a file attached again (the same one in a new session) is taken;
+  before, the attach button did nothing until the page was reloaded. An
+  attached PDF, image, Markdown or text file shows in the inspector at
+  once, and on a click on its chip ([Getting started](getting-started.md#first-chat)).
+
+### 2026-12-21
 - `calculator` takes a list: `[40 * 467.3, 20 * 60.0]` gives `Results: 18692,
   1200` in the list's order (before: an error, and 23 values of a
   portfolio were 23 calls) ([Tools](reference/tools.md#calculator)).
@@ -63,6 +60,17 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   today (`unix`, `today_start_unix`): a time an API gives in Unix seconds
   is dated by comparing, its age by a subtraction with `calculator`, not
   converted in the model's head ([Tools](reference/tools.md#get_current_datetime)).
+
+### 2026-12-20
+- Tool results go to Ollama with the tool's name in `tool_name` (Ollama's
+  field; it dropped the `name` sent before). Models whose template shows
+  the name, such as muse-glimmer-1.5, failed with 500 "tool message has no
+  name or call ID"; others now see which tool a result came from.
+- *Build a flow*: a script returning `{"text": …}` is no longer taken for
+  text (the check had turned a right `steps.x.text` into `steps.x`); a
+  correction that sends its flow without the task and agent files of the
+  round before keeps those the flow still names
+  ([Flows](concepts/flows.md#build-a-flow)).
 - Trico looks at the project's flows (`list_flows`) before a job of
   several steps (pages to search and read, several files, adding to the
   knowledge base, something to send or file), so a flow like *Collect

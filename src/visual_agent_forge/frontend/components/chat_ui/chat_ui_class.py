@@ -1044,6 +1044,10 @@ class ChatUI:
                     on_upload=lambda e: self.file_staging.handle_upload(
                         e, self.session_id
                     ),
+                    # The uploader stays for the page and refuses a file it
+                    # already holds (same name, size, date): the same file in
+                    # the next session did nothing until a reload (2026-12-22)
+                    on_multi_upload=lambda: uploader.reset(),
                     multiple=True,
                     auto_upload=True,
                 ).classes("hidden")

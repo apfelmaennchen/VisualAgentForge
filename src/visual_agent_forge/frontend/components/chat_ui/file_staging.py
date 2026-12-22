@@ -7,7 +7,9 @@ they are there. Tools find them by file name in the session's folder.
 
 A chip's book icon also puts the file into the knowledge base (indexed in
 the background): this chat reads the attached file directly, later chats
-and flows find it by search.
+and flows find it by search. A file the inspector can show (PDF, image,
+Markdown, text) is shown there when it is attached, and again on a click
+on its chip.
 """
 
 from typing import Any
@@ -16,6 +18,7 @@ import httpx
 from nicegui import ui, events
 
 from visual_agent_forge.frontend.api_clients.backend_api_client import BackendApiClient
+from visual_agent_forge.frontend.components.file_preview import PREVIEW_SUFFIXES, open_preview
 from visual_agent_forge.schemas.knowledge import SUPPORTED_SUFFIXES
 
 
@@ -46,9 +49,11 @@ class FileStaging:
         with self.file_list_container:
             self.file_list_container.clear()
             for file_info in self.staged_files:
-                with ui.chip(file_info["name"], icon="attach_file").classes(
-                    "bg-slate-200 text-slate-700"
-                ):
+                chip = ui.chip(file_info["name"], icon="attach_file").classes("bg-slate-200 text-slate-700")
+                if self._previewable(file_info):
+                    chip.classes("cursor-pointer").tooltip("Show in the inspector").on(
+                        "click", lambda f=file_info: self._preview(f))
+                with chip:
                     if file_info["name"].lower().endswith(SUPPORTED_SUFFIXES):
                         added = file_info.get("knowledge")
                         ui.icon("menu_book" if added else "library_add").classes(
@@ -57,10 +62,18 @@ class FileStaging:
                             "In the knowledge base (indexed in the background)" if added else
                             "Also add to the knowledge base: this chat reads the file directly, "
                             "later chats and flows find it by search once it is indexed"
-                        ).on("click", lambda f=file_info: self.add_to_knowledge(f))
+                        ).on("click.stop", lambda f=file_info: self.add_to_knowledge(f))
                     ui.icon("cancel").classes(
                         "cursor-pointer text-slate-500 hover:text-slate-800 ml-1"
-                    ).on("click", lambda f=file_info: self.remove_file(f))
+                    ).on("click.stop", lambda f=file_info: self.remove_file(f))
+
+    @staticmethod
+    def _previewable(file_info: dict[str, Any]) -> bool:
+        return file_info["name"].lower().endswith(PREVIEW_SUFFIXES)
+
+    @staticmethod
+    def _preview(file_info: dict[str, Any], auto: bool = False) -> None:
+        open_preview("workbench", f"{file_info['session']}/{file_info['name']}", auto=auto)
 
     async def handle_upload(
         self, e: events.UploadEventArguments, session_id: str
@@ -86,8 +99,11 @@ class FileStaging:
             # The name the server stored the file under (it keeps the base name only)
             stored = (result or {}).get("filename") or filename
             self.staged_files = [f for f in self.staged_files if f["name"] != stored]  # uploaded again: replaced
-            self.staged_files.append({"name": stored, "session": session_id})
+            file_info = {"name": stored, "session": session_id}
+            self.staged_files.append(file_info)
             self.refresh_chips()
+            if self._previewable(file_info):
+                self._preview(file_info, auto=True)
             ui.notify(f"File uploaded: {filename}", color="positive")
 
         except httpx.HTTPError as err:
