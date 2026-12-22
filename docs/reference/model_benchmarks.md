@@ -465,7 +465,7 @@ context ran out, and sent the check a sentence instead of a flow
 
 - **`mistral-5-nano`** (Mistral 5 Nano Preview, `NemoChonk-Nano-95B-A7B-Preview`:
   despite the name 98.5B, a MoE with about 7B active, Q4_K_M, 51.2 GB
-  loaded, 1M context; tools and thinking `low`, `true`, `high`, `max`,
+  loaded, 1M context; no images in Ollama (the GGUF has no image encoder; Ollama 0.40.25 answers "nemochonk: image input is not supported yet", so with it as the default model set `VAF_DEFAULT_VISION_MODEL`); tools and thinking `low`, `true`, `high`, `max`,
   default `high`; a hybrid of SSM layers and sparse attention (every fourth or fifth layer), 512 experts with 10 used; a draft head (`nextn`, one layer) in 4 bits like the rest, and `draft_num_predict=4` slows it: 29.4 tokens a second instead of 41, 1.7 GB more loaded (12-20, 113 / 62 s). The tag `95b-a7b-gguf-bf16` (58.6 GB loaded, the dense parts and the draft head in BF16, `draft_num_predict 4` by default) is slower still with `think=low`: 288 / 130 s, writing 19–20 tokens a second and reading 295–315 cold, with 2,300–4,300 tokens a prompt and a `calculator` call again; on shared memory the BF16 parts cost more than the draft saves. Its model file sets `temperature 1`,
   `top_p 1`, `min_p 0.005`; *Mistral 5 Ecosystem Open-Weight License*,
   with limits on commercial use by what sources say, not read here). In the bench
