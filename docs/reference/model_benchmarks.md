@@ -517,6 +517,11 @@ context ran out, and sent the check a sentence instead of a flow
   (like qwen4); and a failed part stops the run although its loop
   collects errors. Its first draft left out `script:` on four script
   steps, one correction added them.
+  A second run with `think=high` (21 minutes): *sources* and *reminders*
+  right again (*reminders* after two corrections for code blocks not
+  closed), *minutes* again in parts of 3,000 words merged by a script
+  comparing the task's words, and again `script:` left out on five
+  steps. More thinking gave nothing here but time.
 
 ### Cloud models
 
@@ -550,7 +555,7 @@ read by hand:
 | `qwen3.8:27b` | 6/6 at the first draft (11-02/03); 5/6 with every trial fix (11-27); 6/6 without a round (12-05/06) | 38–56 min | *sources* now and then (the shape of a tool's result) |
 | `mistral-5-nano`, `think=low` | 6/6 at the first draft, two runs (12-20), no correction round | 19.5–20 min | 51 GB loaded; a loop without `on_error` in one *sources* |
 | `inkling-2-mini`, `medium` | 4/6 and one working (11-27); 5/6 (12-05/06) | 21–33 min | *minutes* duplicates by text; doubled backslashes (caught) |
-| `muse-glimmer-1.5`, `think=medium` | 2/3, one run (12-22): *sources* and *reminders* right at the first draft | 11 min | *minutes* merges by text (a script, exact words); the draft left out `script:` on four steps (one correction) |
+| `muse-glimmer-1.5`, `medium` / `high` | 4/6 (12-22, one run each): *sources* and *reminders* right both times | 11 min (`medium`), 21 min (`high`) | *minutes* merges by text both times (a script, exact words); drafts leave out `script:` on script steps, fences not closed (caught) |
 | `qwen4`, `high`, draft 2 | 3/6 (12-05/06); *sources* 4 of 5 before | 13–22 min | *minutes* never by meaning; slips of form (caught) |
 | `flint-1.1`, with and without thinking | 2/6 (12-10) | 44 min without, 69 with | *minutes* by text; without thinking a last round with no flow, with it a full context |
 | `gemma4:26b`, `gemma4:31b` | about half | 12–14 min for two (11-02) | review steps without the list, deviations from the request |
