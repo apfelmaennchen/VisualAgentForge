@@ -500,6 +500,12 @@ context ran out, and sent the check a sentence instead of a flow
   it showed them during the turn (not checked; `include_thinking_history:
   false` would be the first thing to try). `ollama ps` says 2.8 GB, far
   below its weights.
+  Its thinking levels (12-22, Ollama 0.40.25, right in every run): as
+  shipped (`xhigh`) 89.9 / 69.2 s with 1,350–1,420 tokens a prompt and a
+  `calculator` call it did not need; `medium` 57.1 / 50.3 s, 630–730
+  tokens; `low` 56.2 / 45.9 s, 600–610 tokens. `medium` costs next to
+  nothing over `low` here; the second prompt reads its first turn again
+  at every level.
 
 ### Cloud models
 
