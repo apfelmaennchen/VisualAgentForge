@@ -3666,8 +3666,17 @@ record <run id>` for the run record)
 - [ ] The same book in a 32k chat: four calls of about 28,700 characters
       would be needed; does it read them all, are older ones shortened to
       outlines, and what is missing?
-- [ ] The same book with the flow (`gemma4:26b`): parts, time, and the
-      Nürtingen/Tübingen point.
+- [x] The same book with the flow, `qwen4` (2026-12-23): 7 parts (the
+      title page, the introduction in 2, Waiblinger's text in 4), 3 min
+      34 s, the overview 5,871 tokens in, 1,763 out (42 s). The carpenter
+      rightly in **Tübingen**, the "Neislingen" note read right (Lauffen,
+      Nürtingen); the publisher (Xenien-Verlag, Leipzig), Waiblinger's
+      dates and his death in Rome after a pneumonia, Lange's
+      pathography, Möbius' "Lazarettpoesie", Haug as "Herr Baron von
+      Haug". One invention in a part summary (part 3/4): the narrator
+      called "Baron von Im Hof"; no such name in the book (Hölderlin
+      calls his visitors "Herr Baron").
+- [ ] The same with `gemma4:26b`, for the table with Frankenstein.
 - [ ] A text no model can know (an own report or manuscript, or
       *Frankenstein* with changed chapters 19–23): the 32k chat and the
       flow on it, to show the gap without memory.
