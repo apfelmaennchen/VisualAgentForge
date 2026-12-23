@@ -3606,6 +3606,17 @@ record <run id>` for the run record)
       ("the narrator", "the creator"); the creature's confrontation before
       the destroyed companion (reversed); the focus on themes mostly gone;
       the Gutenberg license under "open questions".
+- [x] `qwen4` (2026-12-23, `think: false`, `temperature` 0.3): 10 min 14 s,
+      part summaries about twice as long (20,878 tokens out in all), so
+      the overview read 21,917 tokens and wrote 2,057 (66 s). The richest
+      overview, with real quotes ("I was benevolent and good; misery made
+      me a fiend"), every death, the frame and its end; it names the two
+      license parts as no narrative. Mistakes of the merge: Victor's line
+      "unfashioned creatures, but half made up" (Letter 4, the stranger)
+      given to the creature; the giant on the first sledge and the rescued
+      stranger read as one (the part summary already said "the same
+      sledge"); the creature's "self-immolation" told as done, not
+      announced.
 - [ ] `gemma4:e2b` for both steps.
 - [ ] Split: `gemma4:e4b` for the parts, `gemma4:26b` for the overview. A
       copy of `agents/text_summarizer.md` as
