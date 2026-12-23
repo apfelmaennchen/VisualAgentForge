@@ -3651,8 +3651,26 @@ record <run id>` for the run record)
 - [ ] Optional: the whole book as one chat message (the text pasted, no
       tool) to `gemma4:26b` with `num_ctx` 131072 (if the memory holds
       it). What does the answer leave out?
-- [ ] A book the models do not know (an own manuscript, a report): the
-      32k chat and the flow on it, to show the gap without memory.
+- [x] A book the models hardly know (2026-12-23): Wilhelm Waiblinger, *Der
+      kranke Hölderlin* (Projekt Gutenberg EPUB, German, 97,709 characters,
+      about 25,000 tokens: an introduction by Paul Friedrich, then
+      Waiblinger's account). Chat, `gemma4:26b`, `num_ctx` 128000: three
+      `read_file` calls (0, 48,000, 96,000), **the whole book**, 65 s, the
+      last prompt 33,735 tokens. A good summary in two parts with real
+      details (the titles "Majestät", "Heiligkeit", the piano, Möbius'
+      "Lazarettpoesie" quoted in the introduction, Diotima, the forced
+      theology); one mistake: the carpenter's house put in Nürtingen (it is
+      in Tübingen; Nürtingen is his mother's town), and "published 1830"
+      (Waiblinger died in 1830). The book fits the context, so the chat
+      reads it all: "when it fits, don't cut".
+- [ ] The same book in a 32k chat: four calls of about 28,700 characters
+      would be needed; does it read them all, are older ones shortened to
+      outlines, and what is missing?
+- [ ] The same book with the flow (`gemma4:26b`): parts, time, and the
+      Nürtingen/Tübingen point.
+- [ ] A text no model can know (an own report or manuscript, or
+      *Frankenstein* with changed chapters 19–23): the 32k chat and the
+      flow on it, to show the gap without memory.
 
 **Found on the way**
 
