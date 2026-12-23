@@ -465,6 +465,28 @@ prompt by VAF: the prompt stays in the person's hand. Needs a comparison
 of the shown and the answered field (both are in the run record) and the
 step a review's default came from (the check knows it, `review_reads`).
 
+### A step retried with the check's error (idea 2026-12-13, after the release)
+
+A constraint the flow must keep ("only invoices over X, no drafts") works
+best as data a script checks, not as a sentence a model carries along:
+the flow's inputs (`amount_gt`, `exclude_status`) and a script step after
+the agent step that reconciles its output with the source: every input id
+back as kept or dropped, a dropped one with a reason from a fixed list, no
+new ids, amount and status as in the source record, an empty result from a
+non-empty input a failure. No model in the check, so the check cannot
+drift. VAF can do that today; a failed check fails the run, with the
+script's message in the run record (idea from a reader of the first
+pre-release post).
+
+What is missing: running only that agent step again, with the check's
+message passed to it ("3 ids missing: 17, 22, 40; 2 drafts kept"), up to
+a few times, instead of *Retry at this step* by hand without the reason.
+A step option along the lines of `check: <script step>, retries: 2`; the
+run record shows each try and the message it got. Open: whether the
+retried step gets its old answer too (cheaper to correct, but it may keep
+its mistake), and what the check returns (a list of problems the script
+writes, not an exception text).
+
 ### Condition and HITL — done
 
 - **Condition step** (`type: condition`, `condition`, `then`, `else`): a

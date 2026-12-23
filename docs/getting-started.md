@@ -139,7 +139,10 @@ see its thinking and tool calls live; attach files with the 📎 button, they
 land in the session's work folder where the agent can read them. The book
 icon on an attached file also puts it into the knowledge base: this chat
 reads the file directly, later chats and flows find it by search once it
-is indexed (in the background). A 👁 next
+is indexed (in the background). A PDF, an image (PNG, JPG, SVG) or a
+Markdown or text file shows in the inspector as soon as it is attached
+(not over a file you opened there yourself), and again on a click on
+its chip. A 👁 next
 to the agent opens its file in the inspector on the right: model, tools,
 skills, system prompt. 🗑 in *Session Context* deletes the session: its
 history, its sub-sessions and its work folder (facts in the project memory

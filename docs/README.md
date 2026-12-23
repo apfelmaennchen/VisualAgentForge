@@ -42,6 +42,83 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-22
+- Chat: a file attached again (the same one in a new session) is taken;
+  before, the attach button did nothing until the page was reloaded. An
+  attached PDF, image, Markdown or text file shows in the inspector at
+  once, and on a click on its chip ([Getting started](getting-started.md#first-chat)).
+
+### 2026-12-21
+- `calculator` takes a list: `[40 * 467.3, 20 * 60.0]` gives `Results: 18692,
+  1200` in the list's order (before: an error, and 23 values of a
+  portfolio were 23 calls) ([Tools](reference/tools.md#calculator)).
+- An answer Ollama stops (an invented tool name like `calculate`,
+  arguments that are no JSON, "token repeat limit reached") no longer ends
+  the turn: the answer is dropped, the model is told what went wrong and
+  answers again, up to twice ([Agents](concepts/agents.md)).
+- `get_current_datetime` also gives the Unix time of now and of 00:00
+  today (`unix`, `today_start_unix`): a time an API gives in Unix seconds
+  is dated by comparing, its age by a subtraction with `calculator`, not
+  converted in the model's head ([Tools](reference/tools.md#get_current_datetime)).
+
+### 2026-12-20
+- Tool results go to Ollama with the tool's name in `tool_name` (Ollama's
+  field; it dropped the `name` sent before). Models whose template shows
+  the name, such as muse-glimmer-1.5, failed with 500 "tool message has no
+  name or call ID"; others now see which tool a result came from.
+- *Build a flow*: a script returning `{"text": …}` is no longer taken for
+  text (the check had turned a right `steps.x.text` into `steps.x`); a
+  correction that sends its flow without the task and agent files of the
+  round before keeps those the flow still names
+  ([Flows](concepts/flows.md#build-a-flow)).
+- Trico looks at the project's flows (`list_flows`) before a job of
+  several steps (pages to search and read, several files, adding to the
+  knowledge base, something to send or file), so a flow like *Collect
+  sources* does it with its rating and review ([Agents](concepts/agents.md#built-in-agents)).
+- Flow check: a script that reads a review's button and whose result a
+  later loop goes over counts as reading it; the warning "no condition
+  reads the button clicked" no longer comes for it ([Flows](concepts/flows.md#review-steps-hitl)).
+- Model benchmarks: `mistral-5-nano` and `muse-glimmer-1.5` measured;
+  `mistral-5-nano` builds flows as well as `qwen3.8:27b` in half the time,
+  with 51 GB ([model benchmarks](reference/model_benchmarks.md#in-short-which-model-for-what)).
+
+### 2026-12-18
+- `vaf_default` and `vaf_max` have a shorter prompt (about half): an order
+  of when to answer from knowledge, load a skill or use a tool, what to do
+  when a tool fails; the block on physics and units and the many MUSTs are
+  gone. `vaf bench` and chats as before ([Agents](concepts/agents.md),
+  [model benchmarks](reference/model_benchmarks.md)). `code_review_agent`
+  named two tools that do not exist (`web_search`, `analyze_file`).
+- The builders' skills: an agent with tools says what to do when a tool
+  fails; a task with an `output_schema` asks for no reasoning in the answer
+  (thinking or a step before does it); one short example where the format
+  is not obvious. From a dossier on prompts for local models, checked
+  against our own runs ([Tasks](concepts/tasks.md), [Agents](concepts/agents.md)).
+- *Synthesize documents*: its check also reports a source cited in the text
+  and still listed as not used, and a bracketed label that is no file name
+  (a made-up source).
+
+### 2026-12-17
+- `move_file` with an empty `target_folder` renames a file in the work
+  folder (or copies a project file into it); `workbench/…` as a target
+  folder is refused instead of made a project folder ([Tools](concepts/tools.md)).
+- `write_text_file`, `edit_text_file` and `read_file` take more text and data
+  files: CSV, TSV, XML, SVG, TOML, LaTeX and Typst, still no scripts and no
+  HTML; the preview of an SVG runs no JavaScript ([Tools](concepts/tools.md)).
+
+### 2026-12-13
+- [Flows roadmap](plans/flows_roadmap.md): an idea, an agent step retried
+  with the message of the script that checks its output.
+- [Roadmap](plans/roadmap.md) D11: drawings as SVG, a tool `render_svg`
+  (idea), with what tries with a drawing agent showed.
+
+### 2026-12-12
+- `edit_text_file` and `read_file` take a Typst document's kept `.typ`, as
+  `render_typst` and the skill `typst_documents` say: a correction no longer
+  means writing the whole markup again ([Tools](concepts/tools.md)).
+- An agent's answer: what it writes after a tool call starts a new paragraph
+  instead of being glued to the sentence before.
+
 ### 2026-12-11
 - `vaf --version` shows the installed version; the version is now
   0.1.0rc1, the first pre-release ([CLI](reference/cli.md)).

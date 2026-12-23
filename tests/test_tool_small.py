@@ -46,6 +46,14 @@ def test_calculator(expression, expected):
     assert call(calculator, expression=expression) == f"Result: {expected}"
 
 
+def test_calculator_gives_a_list_of_results_in_order():
+    """23 positions' values took mistral-5-nano 23 calls, each result a
+    message of its own in the context (2026-12-21)."""
+    assert call(calculator, expression="[40 * 467.3, (125 * 23.66) / 1.0705, round(1/3, 2)]") == \
+        "Results: 18692, 2762.72769734, 0.33"
+    assert call(calculator, expression="sum([1, 2]) + 1") == "Result: 4"  # a list inside stays an argument
+
+
 @pytest.mark.parametrize(
     "expression, message",
     [
@@ -53,8 +61,9 @@ def test_calculator(expression, expected):
         ("10**5000 * 10**5000", "too large"),
         ("1/0", "Division by zero"),
         ("16,5 * 2", "Use '.' for decimals"),
-        ("21.2 - 14.2, 24.2 - 15.2", "One expression per call: '21.2 - 14.2, 24.2 - 15.2' are 2 expressions"),
-        ("[21.2 - 14.2, 24.2 - 15.2]", "gives 2 numbers; calculator returns one"),
+        ("21.2 - 14.2, 24.2 - 15.2", "'21.2 - 14.2, 24.2 - 15.2' are 2 expressions: put them in square brackets"),
+        ("[[1, 2], 3]", "A list of lists"),
+        ("[]", "The list is empty"),
         ("__import__('os')", "Unknown function"),
         ("().__class__", "Not allowed"),
         ("75 kWh * 0.7", "not a valid expression"),
@@ -78,6 +87,21 @@ def test_calculator_is_fast_on_huge_powers():
 def test_datetime_has_date_time_and_zone():
     result = call(get_current_datetime)
     assert re.search(r"Date: \d{4}-\d{2}-\d{2} \(\w+\)\nTime: \d{2}:\d{2}\nCalendar week: \d+\nTime zone: UTC[+-]\d{2}:\d{2}", result)
+
+
+def test_datetime_gives_the_unix_time_of_now_and_of_today_start():
+    """A model dates an API's Unix seconds by comparing, not converting
+    (market_data wrote 2029-03-30 for a price of 2026-12-21)."""
+    import datetime
+    import time
+
+    found = re.search(r"Unix time: (\d+) \(today began at (\d+)\)", call(get_current_datetime))
+    assert found
+    now, start = int(found.group(1)), int(found.group(2))
+    assert abs(now - time.time()) < 5 and 0 <= now - start < 86400 + 3600
+    assert datetime.datetime.fromtimestamp(start).time() == datetime.time(0, 0)
+    data = call(get_current_datetime, json_output=True).data
+    assert isinstance(data["unix"], int) and data["today_start_unix"] <= data["unix"]
 
 
 # --- search / pages ------------------------------------------------------------------------

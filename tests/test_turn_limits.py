@@ -150,3 +150,10 @@ def test_a_full_context_is_said_instead_of_a_blank_answer():
     cut = run_full("The guide begins with")
     notice = next(s for s in cut if s["type"] == "notice")
     assert "may be cut off" in notice["content"] and cut[-1]["content"] == "The guide begins with"
+
+
+def test_tool_results_are_sent_with_tool_name():
+    """Ollama takes the tool's name from "tool_name", not "name" (dropped)."""
+    client, _, _ = run(2, [[call("Berlin")], "Berlin 12."])
+    result = client.calls[1]["messages"][-1]
+    assert result == {"role": "tool", "content": "Berlin: 12 degrees", "tool_name": "lookup"}

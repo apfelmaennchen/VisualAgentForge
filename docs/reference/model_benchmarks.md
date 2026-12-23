@@ -31,6 +31,7 @@ What the runs below measured, as a choice (December 2026):
 | Role | Take | Why |
 |---|---|---|
 | **Building flows** (`vaf_flow_writer`, *Build a flow*) | `qwen3.8:27b` with its default thinking; about 22 GB of graphics memory at 64K, about 2.4 GB more at the builder's 96K (a 24 GB card is tight) | the most reliable: in the comparisons of 2026-12-05/06 six of six right without a correction, its *minutes* merging duplicates with an agent, by meaning; about 50 minutes for the three requests: [qwen3.8:27b](#qwen3827b-and-qwen36) |
+| Building flows, faster, with 64 GB or more | `mistral-5-nano` with `think: low`; 51 GB loaded, so a 64 GB computer runs nothing else beside it (with shared memory, as here; on a graphics card it must fit the card) | six of six right at the first draft in two runs, in about 20 minutes for the three requests, half of `qwen3.8:27b`'s time; merges *minutes* by meaning with an agent; made in Europe (Mistral AI), under the *Mistral 5 Ecosystem Open-Weight License* (a preview; read its terms before commercial use): [other models](#other-models) |
 | Building flows, faster | `inkling-2-mini` with `think: medium`; about 21.5 GB | five of six right in the same comparisons, in about 30 minutes; writes doubled backslashes now and then, which the check catches: [inkling-2-mini](#inkling-2-mini) |
 | Building flows in the cloud, when the request may leave the computer | `inkling-2-small:cloud`, `glm-5.3-flash:cloud` or `beam:cloud` (a project copy of `vaf_flow_writer`, `ALLOW_CLOUD_MODELS=true`) | all three requests right in 3 to 7 minutes for a few cents; the request, the project's names and descriptions and the trial's messages go to the cloud, the flow then runs locally: [cloud models](#cloud-models) |
 | Running flows, agents, chat | `gemma4:26b` (32 GB or more), else `gemma4:12b` (the default) | fast, right in the bench, the best dossier in *Synthesize documents*, the best one-message minutes: [gemma4](#gemma4) |
@@ -103,6 +104,17 @@ the default the figures grow by that much more with `num_ctx`.
 | `inkling-2-mini`, `think=false` (11-26) | 57 / 35 s | 25–28 tok/s | 340–430 | ✔ | ✔ | 24.9 GB |
 | `qwen4`, `think=low`, draft 2 (12-04, Ollama 0.40.21) | 27.8 / 16.2 s | 64–66 tok/s | new tokens 830–950 | ✔ | ✔ | 22.3 GB |
 | `flint-1.1`, `think=false` (Q4_K_M, 12-10) | 18.5 / 15.0 s | 72–74 tok/s | new tokens 1,080–1,260 | ✔ | ✔ | 24.2 GB |
+
+**With `vaf_default`'s shorter prompt** (2026-12-18, Ollama 0.40.23, the
+same bench): `gemma4:12b` 35.4 / 37.6 s, `gemma4:26b` 33.9 / 29.0 s,
+`qwen4` with `think=low` 35.6 / 19.5 s (cold start with 10.5 s loading),
+with its default thinking 46.3 / 26.6 s; every model found all cities and
+named the warmest. The first call is about 6,000 tokens either way: most
+of it is the tools' descriptions, the prompt was a few hundred tokens of
+it. qwen4 with its default thinking called `calculator` to compare the
+temperatures after the prompt said "compute with `calculator`"; the
+sentence now says comparing numbers needs none. The times are not a fair
+comparison with the table (another Ollama version).
 
 Later re-runs (2026-11-10 to 11-19, newer Ollama, a few more tools in
 `vaf_default`) gave the same speeds within the spread of single runs:
@@ -451,6 +463,66 @@ context ran out, and sent the check a sentence instead of a flow
   found). Right, but too slow for an agent; short answers (140–250
   tokens) are all that keeps it near two minutes.
 
+- **`mistral-5-nano`** (Mistral 5 Nano Preview, `NemoChonk-Nano-95B-A7B-Preview`:
+  despite the name 98.5B, a MoE with about 7B active, Q4_K_M, 51.2 GB
+  loaded, 1M context; no images in Ollama (the GGUF has no image encoder; Ollama 0.40.25 answers "nemochonk: image input is not supported yet", so with it as the default model set `VAF_DEFAULT_VISION_MODEL`); tools and thinking `low`, `true`, `high`, `max`,
+  default `high`; a hybrid of SSM layers and sparse attention (every fourth or fifth layer), 512 experts with 10 used; a draft head (`nextn`, one layer) in 4 bits like the rest, and `draft_num_predict=4` slows it: 29.4 tokens a second instead of 41, 1.7 GB more loaded (12-20, 113 / 62 s). The tag `95b-a7b-gguf-bf16` (58.6 GB loaded, the dense parts and the draft head in BF16, `draft_num_predict 4` by default) is slower still with `think=low`: 288 / 130 s, writing 19–20 tokens a second and reading 295–315 cold, with 2,300–4,300 tokens a prompt and a `calculator` call again; on shared memory the BF16 parts cost more than the draft saves. Its model file sets `temperature 1`,
+  `top_p 1`, `min_p 0.005`; *Mistral 5 Ecosystem Open-Weight License*,
+  with limits on commercial use by what sources say, not read here). In the bench
+  (2026-12-20, `vaf_default`) right in both prompts, the warmest city
+  too. As shipped it thinks long: 115.6 / 69.0 s with about 2,500 tokens
+  a prompt (and a `calculator` and a date it did not need, with the
+  prompt before 12-18); with **`think=low`** 65–68 / 27 s, 700–880
+  tokens. Writes 41 tokens a second, reads 516–545 cold, and the second
+  prompt starts from the cache (0.2 s). **As a builder** (`vaf
+  bench-build`, `think=low`, two runs on 12-20): all three requests right
+  at the first draft both times, no correction round, 19.5 and 20
+  minutes for three (drafts of 11,000–19,000 tokens at 41 a second).
+  *minutes* in parts as the request asks, merged by an agent, by meaning;
+  one draft marks a conflict between parts as "PRÜFEN:" for the review
+  instead of guessing. *reminders* filters the dates in a script, one
+  letter per customer. *sources* had no `on_error` on its search and
+  rating loops in the first run, on all three in the second. Run on
+  `besprechung_lang.txt` (gemma4:12b extracting, four parts and a
+  merge): 27 of 29 by the key (28 read by hand), the Grün estimate left
+  with Ben as well as Emil, four duplicates, 9.5 minutes. Its first
+  build (before 15273e5) failed on two mistakes of the check, not its
+  own.
+- **`muse-glimmer-1.5`** (27.9B, Q4_K_S, 1M context; tools, thinking,
+  images). Until 12-20 every tool round failed with 500 "tool message has
+  no name or call ID": VAF sent the tool's name as `name`, Ollama reads
+  `tool_name`. With that fixed, `think=low`: right in both prompts,
+  63.9 / 50.6 s; writes 35–36 tokens a second, reads only 300–320 (half
+  of `mistral-5-nano`'s pace). The second prompt's first call takes 16 s
+  for 11,583 tokens: only the start (system prompt and tools, about
+  6,600 tokens) came from the cache, the first turn was read again,
+  probably because its template shows earlier turns differently from how
+  it showed them during the turn (not checked; `include_thinking_history:
+  false` would be the first thing to try). `ollama ps` says 2.8 GB, far
+  below its weights.
+  Its thinking levels (12-22, Ollama 0.40.25, right in every run): as
+  shipped (`xhigh`) 89.9 / 69.2 s with 1,350–1,420 tokens a prompt and a
+  `calculator` call it did not need; `medium` 57.1 / 50.3 s, 630–730
+  tokens; `low` 56.2 / 45.9 s, 600–610 tokens. `medium` costs next to
+  nothing over `low` here; the second prompt reads its first turn again
+  at every level.
+  **As a builder** (`vaf bench-build`, `think=medium`, one run, 12-22):
+  11 minutes for the three requests, the fastest local builder so far
+  (drafts of 3,200–4,400 tokens at 28–31 a second). *sources* and
+  *reminders* right at the first draft: `on_error: collect` on every
+  loop over outside data, dates compared in a script, one letter per
+  customer, the buttons read by a condition. *minutes*: parts of 4,000
+  words (the meeting whole in one), but the merging is a script that
+  compares exact words, so a task said twice in other words stays twice
+  (like qwen4); and a failed part stops the run although its loop
+  collects errors. Its first draft left out `script:` on four script
+  steps, one correction added them.
+  A second run with `think=high` (21 minutes): *sources* and *reminders*
+  right again (*reminders* after two corrections for code blocks not
+  closed), *minutes* again in parts of 3,000 words merged by a script
+  comparing the task's words, and again `script:` left out on five
+  steps. More thinking gave nothing here but time.
+
 ### Cloud models
 
 Ollama's cloud models, as reference for the builder (prices of
@@ -481,7 +553,9 @@ read by hand:
 | Builder | Right | Time for three | Where it fails |
 |---|---|---|---|
 | `qwen3.8:27b` | 6/6 at the first draft (11-02/03); 5/6 with every trial fix (11-27); 6/6 without a round (12-05/06) | 38–56 min | *sources* now and then (the shape of a tool's result) |
+| `mistral-5-nano`, `think=low` | 6/6 at the first draft, two runs (12-20), no correction round | 19.5–20 min | 51 GB loaded; a loop without `on_error` in one *sources* |
 | `inkling-2-mini`, `medium` | 4/6 and one working (11-27); 5/6 (12-05/06) | 21–33 min | *minutes* duplicates by text; doubled backslashes (caught) |
+| `muse-glimmer-1.5`, `medium` / `high` | 4/6 (12-22, one run each): *sources* and *reminders* right both times | 11 min (`medium`), 21 min (`high`) | *minutes* merges by text both times (a script, exact words); drafts leave out `script:` on script steps, fences not closed (caught) |
 | `qwen4`, `high`, draft 2 | 3/6 (12-05/06); *sources* 4 of 5 before | 13–22 min | *minutes* never by meaning; slips of form (caught) |
 | `flint-1.1`, with and without thinking | 2/6 (12-10) | 44 min without, 69 with | *minutes* by text; without thinking a last round with no flow, with it a full context |
 | `gemma4:26b`, `gemma4:31b` | about half | 12–14 min for two (11-02) | review steps without the list, deviations from the request |

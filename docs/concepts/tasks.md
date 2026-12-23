@@ -111,6 +111,11 @@ task file** in the input bar (Edit only): the message carries the task as
 it is in the inspector, unsaved edits included; the box unticks itself
 after sending. The button appears under any chat answer with a task file, also in
 the Workbench. Any agent with the skill `task_authoring` can write tasks.
+The skill asks for one job per task, the text to work on after the
+instructions, and with an `output_schema` no reasoning in the answer (the
+schema leaves no room for it): reasoning comes from the agent's thinking
+(`think`) or from a step before that reasons in text. Where the format is
+not obvious, one short example of input and answer beats more rules.
 
 In the **Workbench**, 📋 in the input bar puts a task's prompt into the
 input field instead, to be read, extended and sent to the chat's agent;

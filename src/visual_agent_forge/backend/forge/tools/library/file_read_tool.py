@@ -41,7 +41,8 @@ OUTLINE_HEADINGS = 80  # more: only the top two levels, so the outline stays sho
 
 # Text the knowledge base does not index but an agent writes and edits
 # (write_text_file, edit_text_file): read as it is, not converted
-PLAIN_TEXT_SUFFIXES = (".json", ".yaml", ".yml")
+# Read as they are; .typ is the markup render_typst keeps beside a document
+PLAIN_TEXT_SUFFIXES = (".json", ".yaml", ".yml", ".typ", ".tsv", ".xml", ".svg", ".toml", ".tex")
 READABLE_SUFFIXES = (*SUPPORTED_SUFFIXES, *PLAIN_TEXT_SUFFIXES)
 
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t#]*$")
@@ -110,10 +111,9 @@ def find_section(text: str, section: str, start: int, name: str) -> Heading:
     name="read_file",
     external_content=True,
     description=(
-        "Reads a document from the work or knowledge folder as text: Markdown, text, JSON and YAML as they "
-        "are; Word, "
-        "PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge "
-        "base reads them. In a chat it returns a part per call (a quarter of your context; call again with "
+        "Reads a document from the work or knowledge folder as text: Markdown, text, JSON, YAML, XML, SVG, "
+        "TOML, LaTeX and Typst markup as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to "
+        "Markdown, as the knowledge base reads them. In a chat it returns a part per call (a quarter of your context; call again with "
         "'start' for the rest); a longer file starts with its outline (headings with their characters), and "
         f"'section' reads one section by its heading. Types: {', '.join(READABLE_SUFFIXES)}."
     ),

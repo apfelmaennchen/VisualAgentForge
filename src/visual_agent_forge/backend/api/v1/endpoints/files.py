@@ -161,7 +161,10 @@ async def preview_file(
     if not target.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"File '{filename}' not found.")
     content, media_type, pages = await asyncio.to_thread(render_preview, target, page)
-    return Response(content=content, media_type=media_type, headers={"X-Page-Count": str(pages)})
+    # An SVG may hold JavaScript (a model can write one); opened on its own
+    # in the browser it would run on VAF's address: the sandbox stops it
+    return Response(content=content, media_type=media_type,
+                    headers={"X-Page-Count": str(pages), "Content-Security-Policy": "sandbox"})
 
 
 # --- folders (before the file routes: '/folders/…' is no file type) ------------

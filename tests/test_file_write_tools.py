@@ -94,3 +94,34 @@ def test_edit_reaches_no_other_session_and_nothing_outside(workbench, path):
     assert "changed" not in (workbench.outside / "secret.txt").read_text()
     assert not (workbench.root / "s1" / "child" / "secret.txt").exists() or "changed" not in (
         workbench.root / "s1" / "child" / "secret.txt").read_text()
+
+
+def test_the_markup_render_typst_keeps_is_read_and_edited(workbench):
+    """render_typst says to change a document through its kept .typ with
+    edit_text_file; that tool refused the type, so a correction meant
+    writing the whole markup again."""
+    from visual_agent_forge.backend.forge.tools.library.file_read_tool import read_file
+
+    p = workbench.project
+    kept = workbench.root / "trico" / "cat.typ"
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text("// tail\n#bend((135, 157), (170, 162), (182, 125), (160, 108))\n", encoding="utf-8")
+    assert "#bend((135, 157)" in str(run_tool(read_file, p, session_id="trico", file_path="cat.typ"))
+    edited = run_tool(edit_text_file, p, session_id="trico", file_path="cat.typ",
+                      edits=[{"old": "(160, 108)", "new": "(150, 100)"}], json_output=True).data
+    assert edited["applied"] == 1 and kept.read_text().endswith("(150, 100))\n")
+
+
+@pytest.mark.parametrize("name", ["drawing.svg", "data.xml", "table.csv", "config.toml", "paper.tex"])
+def test_text_and_data_files_are_written(workbench, name):
+    saved = run_tool(write_text_file, workbench.project, session_id="trico", name=name, text="<x/>")
+    assert not saved.is_error and (workbench.root / "trico" / name).read_text() == "<x/>"
+
+
+@pytest.mark.parametrize("name", ["run.py", "run.sh", "run.bat", "run.ps1", "page.html", "app.js"])
+def test_scripts_and_html_are_not_written(workbench, name):
+    """A file a model wrote from text of a web page or a mail must not run
+    with the user's rights on a double click, or in the browser."""
+    refused = run_tool(write_text_file, workbench.project, session_id="trico", name=name, text="x")
+    assert refused.is_error and "no scripts or HTML" in str(refused)
+    assert not (workbench.root / "trico" / name).exists()

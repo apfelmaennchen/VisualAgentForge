@@ -95,6 +95,8 @@ tool (it is `vaf_max`); `vaf examples update` adds the two others
 (and lists `vaf_default` as changed, kept), and set `num_ctx: default` in
 your agents to spare the reloads.
 
+### Tool rounds, and what the model is told
+
 **Tool rounds (`max_tool_turns`, default 10):** how many times in one
 answer the agent may call tools (one round can hold several calls). If
 it still wants tools after the last round, the chat shows *Tool limit
@@ -103,6 +105,16 @@ agent that only answers. A call repeated right after itself (same tool,
 same arguments) is not run again; the agent is told to use the result it
 already has, and after two such rounds it has to answer. Loops of small
 models end this way instead of using up the whole budget.
+
+**An answer Ollama stops:** Ollama reads a model's tool calls while it
+writes them and stops the answer when it cannot: a tool the model
+invented (`calculate` for `calculator`), arguments that are no JSON, a
+model repeating itself until Ollama's limit ("token repeat limit
+reached"). That answer is dropped (its text leaves the chat again), the
+chat shows a notice, and the model is told what went wrong and answers
+again; after two such answers in a row, or for any other error of
+Ollama, the turn ends with the error. Before 2026-12-21 the first one
+ended the turn, with every tool call made so far.
 
 What the model is told in these cases, word for word (nothing else is
 added to what it sees; the system prompt is the agent's):
@@ -115,6 +127,14 @@ added to what it sees; the system prompt is the agent's):
 - As the result of a repeated call: *Not run again: this is the same call
   of \<tool\> with the same arguments as just before; its result is
   above. Use it, change the arguments, or give your answer.*
+- After an answer Ollama stopped, as a message: *[SYSTEM ANNOUNCEMENT:
+  Your last answer could not be read and was dropped:* then one of *there
+  is no tool '\<name\>'. Did you mean '\<tool\>'? Your tools: … Call one of
+  them by its exact name, or answer.]*, *the arguments of your call of
+  \<tool\> were no valid JSON (…). Write the call again: one JSON object,
+  every key and every text in double quotes, e.g. {"headers":
+  {"User-Agent": "Mozilla/5.0"}}.]* or *it repeated the same words until it
+  was stopped. Answer again, shorter, without repeating yourself.]*
 - For a task with a JSON answer after the tool loop: the request quoted in
   [tasks](tasks.md#walkthrough-the-tasks-view).
 
@@ -265,6 +285,19 @@ every message there starts it afresh (history cleared, attached files
 stay), so a test always starts from the same point; conversations over
 several turns belong in the Workbench.
 
+### The default agent's prompt
+
+`vaf_default`'s and `vaf_max`'s prompt (2026-12-18) is a short order
+rather than a list of musts: general questions from what the model knows,
+a skill when the question is its subject, tools for what it cannot know
+(today's data, the project's files, arithmetic), flows for recurring jobs;
+when a tool fails, one more try only if changed arguments could help;
+never a made-up result. `vaf bench` with gemma4:12b, gemma4:26b and qwen4
+found every city and the warmest as before, and chats with gemma4:12b
+followed the order (no tool for a general question, the calculator for
+arithmetic, the weather skill, no second try for a domain that cannot
+exist): [model benchmarks](../reference/model_benchmarks.md).
+
 ### Built-in agents
 
 `trico`, `vaf_builder` (the assistant that writes agents, tasks,
@@ -285,7 +318,13 @@ the current versions. The flow *Build a flow* and its tasks are built in
 the same way (see [Flows](flows.md)).
 
 Trico can also start the project's flows for you (after your approval)
-and hears back when they stop; see [flows from the chat](tools.md#flows-from-the-chat).
+and hears back when they stop; see [flows from the chat](tools.md#flows-from-the-chat). Before a job of several steps (several pages to search
+and read, several files, adding to the knowledge base, something to send
+or file) his prompt has him look at the project's flows first
+(`list_flows`): asked to collect sources "for my knowledge base",
+mistral-5-nano did the searching, reading and adding by hand in six
+tool rounds, without the review and the rating of *Collect sources*
+(2026-12-20).
 
 ### Delegation: no sub-agent without a skill
 
@@ -359,7 +398,10 @@ project's `agents/` to use them there.
    `vaf_builder` unless you choose another one (created in the project on
    first use; it knows `agent_authoring` and answers with a complete agent
    file). The *Builder* selector can hold any agent, e.g. a builder of your
-   own with another model; mode and builder are remembered.
+   own with another model; mode and builder are remembered. An agent with
+   tools that it writes says what to do when a tool fails (try once more
+   with changed arguments, then say what failed), so the agent neither
+   repeats the same call nor makes up a result.
 3. **→ Agent inspector** under such an answer takes the file into the
    inspector; it replaces the content there, nothing is saved yet. *Save*
    writes `agents/<name>.md`; a new agent becomes the chosen one, so you

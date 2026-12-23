@@ -243,7 +243,7 @@ Reads a PDF file from the session's work folder or the knowledge folder. Without
 
 ### `read_file`
 
-Reads a document from the work or knowledge folder as text: Markdown, text, JSON and YAML as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns a part per call (a quarter of your context; call again with 'start' for the rest); a longer file starts with its outline (headings with their characters), and 'section' reads one section by its heading. Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub, .json, .yaml, .yml.
+Reads a document from the work or knowledge folder as text: Markdown, text, JSON, YAML, XML, SVG, TOML, LaTeX and Typst markup as they are; Word, PowerPoint, Excel, OpenDocument, PDF, CSV, HTML and e-books converted to Markdown, as the knowledge base reads them. In a chat it returns a part per call (a quarter of your context; call again with 'start' for the rest); a longer file starts with its outline (headings with their characters), and 'section' reads one section by its heading. Types: .md, .txt, .pdf, .docx, .odt, .pptx, .odp, .xlsx, .xls, .ods, .csv, .html, .htm, .epub, .json, .yaml, .yml, .typ, .tsv, .xml, .svg, .toml, .tex.
 
 **Data in flows:** text: the whole file as Markdown (from 'start' on, without it all of it); the section under one heading only with section · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
@@ -255,7 +255,7 @@ Reads a document from the work or knowledge folder as text: Markdown, text, JSON
 
 ### `write_text_file`
 
-Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, notes or a plan to work on over time. The work folder is the chat's or the flow run's own folder in the project's workbench (in a loop of a flow, the pass's folder in it); give a file name only, no folder. The answer names the path; move_file files it into a project folder afterwards. An existing file of that name is only replaced with replace=true (its old version is kept as a dated copy); to change parts of it, use edit_text_file.
+Saves a text file (Markdown, text, JSON, YAML, CSV, XML, SVG, TOML, LaTeX, Typst; no scripts or HTML) in your work folder: a draft, notes, a plan or data to work on over time. The work folder is the chat's or the flow run's own folder in the project's workbench (in a loop of a flow, the pass's folder in it); give a file name only, no folder. The answer names the path; move_file files it into a project folder afterwards. An existing file of that name is only replaced with replace=true (its old version is kept as a dated copy); to change parts of it, use edit_text_file.
 
 **Data in flows:** {path, characters, replaced, backup}: path relative to the project (workbench/<work folder>/<name>); backup the old version's dated copy when one was replaced, else null
 
@@ -267,7 +267,7 @@ Saves a text file (Markdown, text, JSON, YAML) in your work folder: a draft, not
 
 ### `edit_text_file`
 
-Changes a text file and saves it: replaces each 'old' passage with its 'new' one and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end). Quote passages as they are in the file (read it with read_file first); whitespace and quotation marks do not need to match. Every edit needs 'old' and 'new' ('new': '' deletes the passage), every insertion 'text'; one without changes nothing. Says what was not found; the rest stays as it was. A file of the knowledge base is saved as a copy in your work folder.
+Changes a text file (one write_text_file takes, also a Typst document's kept .typ) and saves it: replaces each 'old' passage with its 'new' one and inserts each insertion's 'text' after its 'after' passage (empty 'after': at the end). Quote passages as they are in the file (read it with read_file first); whitespace and quotation marks do not need to match. Every edit needs 'old' and 'new' ('new': '' deletes the passage), every insertion 'text'; one without changes nothing. Says what was not found; the rest stays as it was. A file of the knowledge base is saved as a copy in your work folder.
 
 **Data in flows:** {path, applied, not_found: [{kind: edit|insertion, find, new}], characters}
 
@@ -352,14 +352,14 @@ Puts parts together into one text, e.g. the answers of a loop that revised a tex
 
 ### `move_file`
 
-Moves (or copies) a file into a folder of the project, e.g. 'ablage/rechnungen/2026'; missing folders are created. The file can come from the work folder or a project folder ('inbox/scan.pdf'). Never overwrites: a name taken gets a number ('scan (2).pdf'), or with on_conflict 'skip' the file stays. Not into or out of agents, tasks, skills, flows, scripts or hidden folders.
+Moves (or copies) a file into a folder of the project, e.g. 'ablage/rechnungen/2026'; missing folders are created. The file can come from the work folder or a project folder ('inbox/scan.pdf'). Never overwrites: a name taken gets a number ('scan (2).pdf'), or with on_conflict 'skip' the file stays. Not into or out of agents, tasks, skills, flows, scripts or hidden folders. An empty target_folder is your work folder: to rename a file there (new_name), or to copy a project file into it (keep_source=true).
 
 **Data in flows:** {path (relative to the project), action: moved|copied|skipped, source}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `source` | text | yes |  | The file: a name in the work folder, or a path in the project, e.g. 'inbox/scan.pdf' |
-| `target_folder` | text | yes |  | Folder relative to the project folder, e.g. 'ablage/rechnungen' (created if missing) |
+| `target_folder` | text | yes |  | Folder relative to the project folder, e.g. 'ablage/rechnungen' (created if missing); '' for your work folder |
 | `new_name` | text |  |  | Optional new file name; without an extension the old one is kept |
 | `keep_source` | true/false |  | `False` | Copy instead of move: the source stays |
 | `on_conflict` | text |  | `rename` | When the name is taken: 'rename' (default, adds a number), 'skip' or 'error' |
@@ -556,9 +556,9 @@ Calculates distance, travel time and route segments between two coordinates ('la
 
 ### `get_current_datetime`
 
-Returns the current date, time, weekday, calendar week and time zone. Use it first whenever the answer depends on today's date, e.g. before searching for current or recent news, events or information.
+Returns the current date, time, weekday, calendar week and time zone. Use it first whenever the answer depends on today's date, e.g. before searching for current or recent news, events or information. With the Unix time of now and of today's start, a timestamp in Unix seconds from an API is dated without converting it: at or after today's start is today, and its age is the difference (calculator).
 
-**Data in flows:** {date, time, weekday, weekday_number (1 = Monday), week, year, month, day, time_zone, tomorrow, saturday, sunday}; dates as YYYY-MM-DD, saturday/sunday the coming weekend · **Read-only:** usable in watch triggers
+**Data in flows:** {date, time, weekday, weekday_number (1 = Monday), week, year, month, day, time_zone, tomorrow, saturday, sunday, unix, today_start_unix}; dates as YYYY-MM-DD, saturday/sunday the coming weekend, unix the seconds since 1970 now, today_start_unix those of 00:00 today, local time · **Read-only:** usable in watch triggers
 
 No parameters.
 
@@ -567,9 +567,10 @@ No parameters.
 Evaluates a math expression exactly. Use it for every calculation instead of mental arithmetic (percentages, sums, unit conversions, multi-step math).
 Rules: one Python-style expression; '.' for decimals (16.5, not 16,5); operators + - * / // % and ** for powers; no units, text or assignments.
 Functions: round(x, digits), sqrt, abs, min, max, sum, log, log10, exp, sin, cos, tan, ceil, floor; constants pi, e.
+Several results in one call: a list in square brackets, e.g. '[40 * 467.3, 20 * 60.0]' gives 'Results: 18692, 1200' in the list's order.
 Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1, 2)'
 
-**Data in flows:** text: 'Result: <number>' · **Read-only:** usable in watch triggers
+**Data in flows:** text: 'Result: <number>', for a list of expressions 'Results: <number>, <number>, …' in its order · **Read-only:** usable in watch triggers
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

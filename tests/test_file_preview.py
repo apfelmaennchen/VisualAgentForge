@@ -123,3 +123,23 @@ def test_a_draft_written_by_a_tool_is_a_document_a_read_note_is_not():
                                                             "characters). Read it with read_file"},
     ]
     assert find_documents([flow]) == [("workbench", "trico/book.md")]
+
+
+def test_a_preview_runs_no_script(tmp_path):
+    """An SVG may hold JavaScript (a model can write one): opened on its own
+    in the browser, the preview's sandbox keeps it from running on VAF's
+    address."""
+    project = make_project(tmp_path)
+    (tmp_path / "knowledge").mkdir()
+    (tmp_path / "knowledge" / "x.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+    app = FastAPI()
+    app.include_router(files_endpoint.router, prefix="/api/v1/files")
+    app.dependency_overrides[get_current_project] = lambda: project
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+            return await client.get("/api/v1/files/preview/knowledge/x.svg")
+
+    response = asyncio.run(run())
+    assert response.status_code == 200 and response.headers["content-security-policy"] == "sandbox"

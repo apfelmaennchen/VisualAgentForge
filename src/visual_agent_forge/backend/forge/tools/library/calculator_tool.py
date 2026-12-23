@@ -23,7 +23,8 @@ from pydantic import Field
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 
-MAX_EXPRESSION_CHARS = 1000
+# A list of 25 positions' values is about 700 characters
+MAX_EXPRESSION_CHARS = 2000
 MAX_INT_BITS = 4096  # about 1233 decimal digits
 MAX_EXPONENT = 10_000
 
@@ -100,11 +101,11 @@ def _tuple_message(text: str, count: int) -> str:
     mistake (seen with inkling-2-mini, 2026-11-26)."""
     if re.search(r"\d,\d", text):
         return "Use '.' for decimals (16.5, not 16,5); commas only separate function arguments."
-    return (f"One expression per call: '{text}' are {count} expressions. Call calculator once for each, "
-            "or combine them in one, e.g. max(a, b).")
+    return (f"'{text}' are {count} expressions: put them in square brackets, [a, b], for a list of "
+            "results, or combine them in one, e.g. max(a, b).")
 
 
-def evaluate(expression: str) -> int | float:
+def evaluate(expression: str) -> int | float | list[int | float]:
     text = str(expression or "").strip()
     if not text:
         raise ValueError("The expression is empty.")
@@ -119,12 +120,16 @@ def evaluate(expression: str) -> int | float:
     if isinstance(tree.body, ast.Tuple):
         raise ValueError(_tuple_message(text, len(tree.body.elts)))
     result = _evaluate(tree.body)
-    if isinstance(result, list):
-        # The next try after "one expression per call" was '[a - b, c - d]'
-        raise ValueError(f"'{text}' gives {len(result)} numbers; calculator returns one. Call it once for each, "
-                         "or combine them in one, e.g. max(a, b).")
-    if isinstance(result, bool) or not isinstance(result, (int, float)):
-        raise ValueError("The expression does not produce a number.")
+    # A list gives a list of results, in order: 23 positions' values were 23
+    # calls of calculator, each result a message in the context (mistral-5-nano,
+    # a portfolio, 2026-12-21)
+    for value in result if isinstance(result, list) else [result]:
+        if isinstance(value, list):
+            raise ValueError("A list of lists: give one list of expressions, [a, b, c].")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("The expression does not produce a number.")
+    if isinstance(result, list) and not result:
+        raise ValueError("The list is empty.")
     return result
 
 
@@ -141,7 +146,7 @@ def format_number(value: int | float) -> str:
 @ollama_tool(
     category=ToolCategory.AGENT,
     name="calculator",
-    data_note="text: 'Result: <number>'",
+    data_note="text: 'Result: <number>', for a list of expressions 'Results: <number>, <number>, …' in its order",
     description=(
         "Evaluates a math expression exactly. Use it for every calculation instead of "
         "mental arithmetic (percentages, sums, unit conversions, multi-step math).\n"
@@ -149,6 +154,8 @@ def format_number(value: int | float) -> str:
         "+ - * / // % and ** for powers; no units, text or assignments.\n"
         "Functions: round(x, digits), sqrt, abs, min, max, sum, log, log10, exp, sin, cos, "
         "tan, ceil, floor; constants pi, e.\n"
+        "Several results in one call: a list in square brackets, e.g. '[40 * 467.3, 20 * 60.0]' "
+        "gives 'Results: 18692, 1200' in the list's order.\n"
         "Examples: '75.4 * 0.70', '220 * (16.5 * 1.40) / 100', 'round(77.3 * 0.85 - 12.1, 2)'"
     ),
     read_only=True,
@@ -157,7 +164,10 @@ def calculator(
     expression: Annotated[str, Field(description="The expression, e.g. 'round(19.99 * 1.19, 2)'")],
 ) -> str:
     try:
-        return f"Result: {format_number(evaluate(expression))}"
+        result = evaluate(expression)
+        if isinstance(result, list):
+            return f"Results: {', '.join(format_number(value) for value in result)}"
+        return f"Result: {format_number(result)}"
     except ZeroDivisionError:
         raise ValueError("Division by zero.") from None
     except (OverflowError, TypeError) as exc:

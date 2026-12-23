@@ -310,6 +310,24 @@ def test_a_read_review_answer_is_no_warning(project):
     assert _review_warnings(project, whole) == []
 
 
+def test_a_script_that_empties_the_list_on_cancel_reads_the_button(project):
+    """mistral-5-nano's reminders (2026-12-20): a script returns the
+    customers on 'create' and none on 'cancel', and the loop of drafts
+    goes over its result. The warning said every button ran the same
+    steps; a false warning costs a correction round."""
+    text = REVIEWED.replace(
+        "  - id: add\n    type: loop\n    over: \"{{ steps.found }}\"\n",
+        "  - id: select\n    type: script\n    script: found\n    inputs:\n"
+        "      choice: \"{{ steps.review.go }}\"\n"
+        "  - id: add\n    type: loop\n    over: \"{{ steps.select }}\"\n")
+    text = text.replace('choice: "{{ steps.review.go }}"\n  - id: done', '\n  - id: done')
+    assert "over: \"{{ steps.select }}\"" in text
+    assert [f for f, _ in _review_warnings(project, text)] == ["form.keep"]
+    # A script that reads it, but no loop goes over its result: still a warning
+    alone = text.replace('over: "{{ steps.select }}"', 'over: "{{ steps.found }}"')
+    assert [f for f, _ in _review_warnings(project, alone)] == ["form.keep", "form.go"]
+
+
 def test_a_review_whose_result_is_carried_on_is_no_warning(project):
     """The last step's answer is the flow's result (no output), a loop's or
     a condition's: whoever reads that reads it."""

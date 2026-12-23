@@ -95,7 +95,7 @@ Divide and conquer over several documents: no model decides what to read.
 | `summarize` | a loop runs the flow **Summarize a document** per document (`flow_ref`), with `with_parts: false`: only its overview comes back. `on_error: collect` keeps going past a document that fails |
 | `sources` | inline Python puts the overviews under their file names; a failed document is named, not left out |
 | `dossier` | an agent without tools writes the dossier (task `write_dossier`): introduction, sections across the sources with the file name on every statement, contradictions, open questions, and last the sources it did not use, each with why |
-| `report` | inline Python checks the dossier and adds a *Check* section: numbers that are in no summary, file names that are no source (page titles with spaces and commas read whole), sources neither cited nor named with a reason, documents that could not be summarized |
+| `report` | inline Python checks the dossier and adds a *Check* section: numbers that are in no summary, file names that are no source (page titles with spaces and commas read whole), labels in brackets that are no file name (a made-up source), sources neither cited nor named with a reason, sources cited and still listed as not used, documents that could not be summarized |
 
 Designed with *Build a flow* (qwen3.8:27b drafted it from a request of a
 few lines), extended by hand: `with_parts: false` on the sub-flow, the
@@ -192,6 +192,28 @@ def unknown_citations(dossier, names):
     return sorted({f for f in found if f.lower() not in known})
 
 
+# A citation in brackets that is not a link: "[A Source.md]", but also a
+# made-up label ("[General Reasoning/Extraction Rule]", qwen3.8 wrote one)
+BRACKETS = re.compile(r"\[([^\[\]\n]+)\](?!\()")
+# Fenced code written as `{3}: three backticks would end this file's block
+CODE = re.compile(r"`{3}.*?`{3}|`[^`\n]*`", re.DOTALL)
+
+
+def nameless_citations(body, names):
+    """Bracketed labels of several words that name no source and no file:
+    a source the model made up. Code (placeholders like `[ROLE]` in an
+    example prompt) and single words ([1], [x]) are left out."""
+    found = []
+    for group in BRACKETS.findall(CODE.sub(" ", body)):
+        piece = group.strip(" ,;#*`")
+        if len(piece.split()) < 2 or re.search(r"\." + EXTENSIONS + r"\b", piece, re.IGNORECASE):
+            continue
+        if any(core(n) in piece.lower() for n in names):
+            continue
+        found.append(piece)
+    return sorted(set(found))
+
+
 def check_dossier(dossier, sources, paths, results):
     """What code can check and a model cannot vouch for: every number in
     the dossier is in a summary, every file it cites is a source, every
@@ -211,6 +233,8 @@ def check_dossier(dossier, sources, paths, results):
     cut = lower.rfind("\n## ")
     body, last = (lower[:cut], lower[cut:]) if cut >= 0 else (lower, "")
     unknown = unknown_citations(dossier, names)
+    original_cut = dossier.rfind("\n## ")
+    nameless = nameless_citations(dossier[:original_cut] if original_cut >= 0 else dossier, names)
 
     def named(name, text):
         return re.search(re.escape(core(name)) + r"(?!\d)", text)
@@ -218,6 +242,9 @@ def check_dossier(dossier, sources, paths, results):
     used = [n for n in names if n not in failed]
     explained = [n for n in used if not named(n, body) and named(n, last)]
     missing = [n for n in used if not named(n, body) and not named(n, last)]
+    # write_dossier: "A source cited above does not belong here"; listed
+    # anyway, its reason there contradicts the text
+    both = [n for n in used if named(n, body) and named(n, last)] if cut >= 0 else []
     # The names' digits are no findings
     for name in sorted(names, key=len, reverse=True):
         lower = lower.replace(name.lower(), " ").replace(core(name), " ")
@@ -233,8 +260,12 @@ def check_dossier(dossier, sources, paths, results):
         lines.append("- Every summarized source is cited.")
     if failed:
         lines.append(f"- Not summarized, so not in the dossier: {', '.join(failed)}")
+    if both:
+        lines.append(f"- Cited above and also named as not used: {', '.join(both)}")
     if unknown:
         lines.append(f"- Cited, but no source of this run: {', '.join(unknown)}")
+    if nameless:
+        lines.append(f"- Cited as a source, but no file name: {', '.join(nameless)}")
     if unseen:
         lines.append(f"- Numbers in no summary (check them): {', '.join(unseen)}")
     else:

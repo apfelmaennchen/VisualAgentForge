@@ -3380,6 +3380,186 @@ challenge was missing.
 - [ ] After `uv tool upgrade visual-agent-forge`: `vaf --version` shows
       `vaf 0.1.0rc1`, the UI's footer `v0.1.0rc1`.
 
+## 166. A .typ corrected in place; paragraphs between tool rounds (2026-12-12)
+
+- [ ] `document_designer`: an invoice, then "change the due date to …" →
+      one `edit_text_file` on the `.typ` and a render with `template=`, no
+      error about the file type.
+- [ ] An agent that writes a line before and after a tool call (e.g. a
+      plan, then a finding): the answer shows them as two paragraphs.
+
+## 167. More text formats for the file tools (2026-12-17)
+
+- [ ] In a chat: "write a small SVG of a circle as circle.svg" → the file is
+      in the work folder and shows in the inspector; "save it as run.py"
+      → refused with "no scripts or HTML".
+- [ ] An SVG with `<script>alert(1)</script>` in knowledge/: its preview in
+      the inspector shows no alert; the preview's address opened in a new tab
+      neither.
+
+## 168. Renaming in the work folder (2026-12-17)
+
+- [ ] In a chat: write `notes.txt`, then "rename it to notes.md" → the agent
+      calls `move_file` with an empty `target_folder`, the file is renamed in
+      the work folder, no new folder in the project.
+- [ ] `move_file` with `target_folder: workbench/x` → refused, saying to
+      leave the folder empty.
+
+## 169. The dossier's check: cited and not used, made-up sources (2026-12-18)
+
+- [ ] *Synthesize documents* on a folder of 10+ web pages with a broad focus:
+      when the dossier lists a cited source under the sources not used, the
+      check says "Cited above and also named as not used"; a bracketed label
+      that is no file ("[General Reasoning/Extraction Rule]") shows as "Cited
+      as a source, but no file name"; placeholders in example prompts do not.
+
+## 170. Three prompt rules in the builders' skills (2026-12-18)
+
+- [ ] *Build a flow* with an agent step that has an `output_schema` and needs
+      a judgment: its task asks for no "explain, then the JSON"; the agent
+      has `think` on, or a text step before it reasons.
+- [ ] `vaf_builder` writes an agent with tools: its prompt says what to do
+      when a tool fails.
+- [ ] `vaf bench-build` before and after this change (e.g. *minutes*):
+      the count of tasks against the key does not drop.
+
+## 171. vaf_default's new prompt against the old one (2026-12-18)
+
+- [x] `vaf bench gemma4:26b qwen4` (with the options you use) on this branch:
+      Cities and Warmest as before (model benchmarks: both ✔), the times
+      not longer.
+- [x] A few chats with vaf_default: a question about the project's
+      documents (it searches the knowledge base), one with arithmetic (it
+      uses the calculator), the weather (it loads the weather skill), a
+      general question (it answers without a tool).
+- [x] A tool that fails (a URL that does not exist): no second try when
+      changed arguments cannot help (`.invalid`), says what failed; no made-up
+      content.
+- [x] If the new prompt holds: the same for vaf_max. (tabular_file_agent and
+      code_review_agent have prompts of their own, without the physics block.)
+- [x] vaf_max: a chat with a tool from beyond vaf_default's set: "a note
+      with tomorrow's weather in Hamburg and Berlin as wetter.md" (gemma4:12b):
+      date, the weather skill, its coordinates (no geocoding), two requests,
+      `write_text_file`; 60 s with a cold start of 33 s (13.3k tokens first).
+
+## 172. Tool results with tool_name (2026-12-20)
+
+VAF sent the tool's name of a result as `name`; Ollama reads `tool_name`.
+Needs a real Ollama and the models.
+
+- [x] `vaf bench` with muse-glimmer-1.5: no 500 "tool message has no name
+      or call ID"; the cities and the warmest one ✔ (`think=low`: 63.9 /
+      50.6 s; prompt 2 reads its start again, 16 s, see the model
+      benchmarks).
+- [ ] `vaf bench` with gemma4:12b as before (✔, times about as on
+      2026-12-18).
+- [ ] A chat with two tool rounds, then a second prompt in the same
+      session (the history is rebuilt with `tool_name`): the answer still
+      uses the first turn's results.
+
+## 173. Build a flow: a text field, files kept across rounds (2026-12-20)
+
+From `vaf bench-build mistral-5-nano --task minutes` (1 → 6 → 1 errors,
+two of the steps caused by the check). Needs a real Ollama.
+
+- [x] `vaf bench-build mistral-5-nano:latest --task minutes --option
+      think=low`: no warning "'steps.format_review.text' became …" for a
+      script returning `{"text": …}`; a correction that sends the flow
+      alone shows "kept them from the round before" instead of "not found
+      in agents/"; errors per check and the last check. (13:23: 0 errors
+      at the first draft, 10.4 min, the trial ran; no correction, so the
+      kept files were not needed. Parts of about 1,200 words by
+      paragraph, merging only with more than one part, a review with
+      numbered lines read back strictly, mails by `letter_writer` two at
+      a time, nothing sent.)
+- [x] All three requests with mistral-5-nano, twice (17:17 and 18:38):
+      0 errors at the first draft every time, 20 and 19.5 minutes; the
+      six flows read by hand, all right (model benchmarks). One false
+      warning in the second *reminders*: "no condition reads the button
+      clicked", while a script `select_customers` reads it and empties
+      the list on *cancel*. Fixed (2026-12-20): such a script counts as
+      reading the button.
+- [ ] A flow with a review with buttons and a script that empties the
+      list on *cancel*: no warning in the editor; *cancel* creates no
+      drafts in a real run.
+- [x] The first minutes flow run on `besprechung_lang.txt` with
+      gemma4:12b: 27 of 29 by the key, 9.5 minutes.
+
+## 174. Trico looks at the flows before a job of several steps (2026-12-20)
+
+Asked "Sammle bitte Quellen zu mistral-5-nano im lokalen Betrieb für meine
+Wissensbasis", mistral-5-nano as Trico never called `list_flows` and did
+the work by hand (six rounds, six `knowledge_add`, no rating, no review).
+Trico's prompt now has him call `list_flows` first before such a job.
+Needs a real Ollama; a new Trico session each.
+
+- [ ] mistral-5-nano (`think: low`): the same request → `list_flows`, the
+      skill `run_flows`, *Collect sources* proposed or started (topic,
+      queries, folder).
+- [ ] gemma4:12b: the same.
+- [ ] Both: "Ich suche Artikel zu mistral-5-nano" (no knowledge base): a
+      look at the flows is fine; a short web answer is fine too.
+- [ ] Both: "Wie ist das Wetter in Hamburg?" → no `list_flows` (one step).
+
+## 175. get_current_datetime with Unix times (2026-12-21)
+
+A sub-agent fetching share prices wrote Yahoo's `regularMarketTime`
+(Unix seconds) as dates of its own making (2026-06-20, 2029-03-30 for
+prices of that morning); the chat agent noticed and fetched everything
+again, and ran out of tool rounds. `get_current_datetime` now also says
+`Unix time: … (today began at …)`.
+
+- [ ] A chat: "Ist der Kurs von SAP von heute?" with the skill
+      `stock_prices`: the agent compares `regularMarketTime` with
+      today's start and answers today / not today without a made-up date.
+- [ ] A flow step `get_current_datetime`: `unix` and `today_start_unix`
+      in its result (run record).
+
+## 176. An answer Ollama stops is answered again (2026-12-21)
+
+A portfolio analysis ended after 64 tool calls on "tool 'calculate' not
+found"; sub-agents on qwen4 without thinking ended on "invalid arguments
+in call to tool" and "token repeat limit reached". Now the model is told
+and answers again, up to twice. Needs a real Ollama.
+
+- [ ] qwen4 with `think: false` and its default sampling as `market_data`
+      (the drafted agent without Qwen's values): a notice "Ollama stopped
+      the model's answer … answers again", then prices or a clean error,
+      not a failed sub-agent.
+- [ ] The chat after such a notice: the dropped text is gone from the
+      answer, the notice stays; a reload shows the same.
+- [ ] Ollama stopped (`systemctl stop ollama` or quit it) during a turn:
+      the turn ends with the error as before, no retry.
+
+## 177. calculator with a list (2026-12-21)
+
+mistral-5-nano wrote the 23 values of a portfolio as one list; calculator
+refused it, and the agent made 23 calls instead. A list now gives
+`Results: …` in its order.
+
+- [ ] A chat: "Rechne 40 × 467,30, 125 × 23,66 / 1,0705 und 20 × 60": one
+      calculator call with a list, three results in order.
+- [ ] The portfolio again (`delegate_market_data`): the values in one
+      call, the sum and the weights in one or two more.
+
+## 178. Chat attachments: the same file again, and the preview (2026-12-22)
+
+The chat's uploader stays for the page and refused a file it already
+held: the same file in a new session did nothing until a reload. It is
+emptied after each upload now. Checked in Chromium (Playwright): attach
+`notiz.md`, new session, attach it again: a chip and an upload before,
+nothing without the fix. An attached file the inspector can show opens
+there.
+
+- [ ] Firefox or Safari: a file, a new session, the same file again.
+- [ ] Several files at once (📎, two files): both chips, both in the work
+      folder.
+- [ ] A PDF and a PNG attached: each shows in the inspector; with a file
+      opened there by hand, an attached one does not replace it.
+- [ ] A click on the chip of a shown file closes the preview, a second
+      click shows it again; the book and the ✕ on the chip still do their
+      own thing only.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

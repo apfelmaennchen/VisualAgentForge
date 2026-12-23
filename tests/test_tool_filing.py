@@ -120,3 +120,24 @@ def test_a_refused_folder_says_how_folders_are_written(project):
     error = str(run_tool(list_files, project.project, folder=".forge/inbox/docs"))
     assert "relative to the project folder, e.g. 'ablage'" in error and "folder trigger" in error
     assert "folder trigger" not in str(run_tool(list_files, project.project, folder="agents"))
+
+
+def test_an_empty_target_folder_is_the_work_folder(project):
+    """An agent that wanted to rename a file of its work folder wrote
+    'workbench/default_session' and got a project folder of that name."""
+    renamed = move(project, source="c.txt", target_folder="", new_name="c.svg")
+    assert renamed.data == {"path": "workbench/s1/child/c.svg", "action": "moved",
+                            "source": "workbench/s1/child/c.txt"}
+    assert (project.root / "s1/child/c.svg").read_text() == "c"
+    # A project file is copied into it, not moved out of sight
+    assert move(project, source="inbox/scan.pdf", target_folder="").is_error
+    copied = move(project, source="inbox/scan.pdf", target_folder="", keep_source=True)
+    assert copied.data["path"] == "workbench/s1/child/scan.pdf"
+    assert (Path(project.project.path) / "inbox/scan.pdf").exists()
+
+
+@pytest.mark.parametrize("target", ["workbench", "workbench/default_session", "Workbench/s1"])
+def test_workbench_is_no_project_folder(project, target):
+    refused = move(project, source="c.txt", target_folder=target)
+    assert refused.is_error and "leave target_folder empty" in str(refused)
+    assert (project.root / "s1/child/c.txt").exists() and not (project.root / "default_session").exists()

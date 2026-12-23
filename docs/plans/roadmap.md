@@ -961,6 +961,102 @@ never in the background (no hidden prompts):
    carries. Sender checks as for mail (only known senders, the review
    rules unchanged).
 
+### D11. Drawings as SVG: a tool `render_svg` (idea 2026-12-13, after the release)
+
+Tried with an agent `line_artist` and a skill of its own (not part of
+VAF): a line drawing of an animal, a house or a car, rendered to PNG and
+looked at by `vaf_image_analyzer`. What came out:
+
+- **Models draw in SVG, not in drawing commands of our own.** With Typst
+  helpers (`circ`, `oval`, `lines`) every animal was stacked circles; with
+  SVG paths written by the model a mouse and a giraffe got a real outline.
+  SVG is what the models saw in training.
+- **The plan decides, not the look:** a closed silhouette through
+  landmarks all the way around, proportions in one unit taken from the
+  real subject (a giraffe's legs as long as its neck), four legs in two
+  pairs, a worked example of a four-legged animal. Without that skill a
+  large cloud model drew stacked shapes too.
+- **The look by a vision model catches little:** missing or tiny parts,
+  yes; proportions and structure barely (gemma4:26b passed a body without
+  a back line, and reported ossicones and legs it could see as missing).
+  Compared with a photo it was useful.
+- **What to expect:** a pictogram or a children's book drawing, not a
+  line art like an image model makes. A leading chat model asked for a
+  line drawing gives an image model's picture; asked for SVG, a cartoon
+  of the same kind as ours.
+
+Today SVG goes through `render_typst`: the SVG in a raw block of a Typst
+frame. That works with no new dependency, but the model writes the frame
+every time, the kept source is a `.typ`, an SVG output is Typst's
+re-encoding without the model's comments, and `write_text_file` takes no
+`.svg`. A tool `render_svg`: SVG text in, PNG (or the SVG as it is) out,
+the `.svg` kept beside it and changed with `edit_text_file`, like the
+`.typ` of `render_typst`; inside it Typst again (resvg), so no new
+dependency (cairosvg would need Cairo, hard on Windows). It checks what
+breaks a file silently: the namespace (`xmlns="http://w3.org"` is not
+SVG; Typst reports "missing root node", a browser shows XML), a missing
+`viewBox`. A drawing skill with the plan above could ship as an example
+pack then.
+
+**The drawer looks at its own drawing** (idea 2026-12-21). Today a chat
+model never sees pixels: an image it renders or the user attaches stays a
+file in the work folder, the model gets its name, also in the next round.
+Only `run_sub_agent` hands images on, to `vaf_image_analyzer`, which then
+describes in words what the drawer has to map back onto its code (and
+sees neither the request nor the plan). A model that can see (gemma4)
+should look itself: render, look, improve, in one job.
+
+- Not a tool of its own: `render_typst` (and `render_svg` later) gets an
+  argument like `look: true`; with a PNG output the image goes along with
+  the tool's result to the next model call. Other tools may use the same
+  way later (a chart from a table, a PDF page); an uploaded photo stays
+  with `vaf_image_analyzer`.
+- A model without `vision` in Ollama's capabilities (mistral-5-nano) gets
+  no image but a plain answer: it does not see images, ask
+  `vaf_image_analyzer`.
+- Only the newest image goes along (one costs several hundred to over a
+  thousand tokens); in a later round the history names the file.
+
+Much of it exists for the sub-agent:
+
+| Part | There | Where |
+|---|---|---|
+| Finding and checking image paths (file rules, an error listing the session's images, at most `MAX_IMAGES`) | ✅ | `run_sub_agent.py`: `resolve_images`, `available_images` |
+| An image on a message to Ollama | ✅, on a job's first message only | `job_service.py` |
+| Images through the history | ✅ for plain messages | `history_to_ollama_messages.py` |
+| A test that the image reaches Ollama | ✅ | `tests/test_orchestrator_images.py` |
+| An image after a tool, inside a round | ❌ | the ReAct orchestrator (with tests) |
+| Whether the model sees images | ❌ | the capabilities `vaf bench` already reads |
+| Leaving older images out | ❌ | the history |
+
+Open: how often this matters beyond drawings (a chart checked before it
+goes into a report, a page rendered and read back) is not known yet.
+
+### D12. `vaf bench-vision`: vision models measured (idea 2026-12-21, after the release)
+
+`vaf bench` measures agents, `bench-build` builders, `bench-flow` a flow;
+what an image model reads right is not measured. Built like the meeting
+bench: fixed test images, a key, a script that scores (no model judges).
+The images are made with Typst, so the truth is known, with no licence
+question and no private data:
+
+| Task | Test image | Tests | Key |
+|---|---|---|---|
+| A receipt | items, total, date; slightly turned, some noise | reading text | total, date, number of items |
+| A letter | a scanned-looking letter | finding fields | sender, date, amount, deadline |
+| A chart | bars with known values | numbers from a picture | the largest bar, a value within 5 % |
+| A table | a screenshot of a table | rows and columns | three cells |
+| Counting, places | shapes in colours | precision, not impression | how many red circles, what is left of what |
+| Not there | a receipt without VAT, asked for the VAT | saying "not visible" | no invented value |
+| A drawing | line drawings with known faults (a short neck, three legs) | proportions, the giraffe question | the fault named |
+
+Run through `vaf_image_analyzer`, as VAF uses images; per model: right per
+key and trap, seconds, the tokens an image costs (Ollama reports them in
+the prefill), memory. Candidates: gemma4:12b and 26b, muse-glimmer-1.5
+(`think` defaults to `xhigh`: set `low`), molmoweb2, qwen4. The result
+decides `VAF_DEFAULT_VISION_MODEL`, which today simply follows the
+default model.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
