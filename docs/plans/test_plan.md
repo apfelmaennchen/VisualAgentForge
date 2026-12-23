@@ -3663,9 +3663,14 @@ record <run id>` for the run record)
       in Tübingen; Nürtingen is his mother's town), and "published 1830"
       (Waiblinger died in 1830). The book fits the context, so the chat
       reads it all: "when it fits, don't cut".
-- [ ] The same book in a 32k chat: four calls of about 28,700 characters
-      would be needed; does it read them all, are older ones shortened to
-      outlines, and what is missing?
+- [x] The same book in a 32k chat (2026-12-23, `gemma4:26b`): four
+      `read_file` calls of 28,672 characters, **the whole book**, 1 min
+      58 s; the prompt grew to 31,054 tokens and was 26,524 for the answer
+      (older tool results shortened). The carpenter again in **Nürtingen**;
+      Friedrich's introduction (Lange, Möbius, the critique) left out, the
+      whole book given to Waiblinger; "five years observing" (the book:
+      "mehrere Jahre", and a summer "more than five years" ago); the answer
+      in English, the request was German.
 - [x] The same book with the flow, `qwen4` (2026-12-23): 7 parts (the
       title page, the introduction in 2, Waiblinger's text in 4), 3 min
       34 s, the overview 5,871 tokens in, 1,763 out (42 s). The carpenter
@@ -3676,7 +3681,15 @@ record <run id>` for the run record)
       Haug". One invention in a part summary (part 3/4): the narrator
       called "Baron von Im Hof"; no such name in the book (Hölderlin
       calls his visitors "Herr Baron").
-- [ ] The same with `gemma4:26b`, for the table with Frankenstein.
+- [x] The same with `gemma4:26b` (2026-12-23): 7 parts, **1 min 10 s**,
+      short part summaries (the overview 2,843 tokens in, 577 out, 10 s).
+      No mistake of place (it names the Österberg and the Neckar, not the
+      town), both texts kept apart (Lange's *dementia praecox
+      catatonica* in the introduction, Waiblinger's account after it);
+      a part summary takes the narrator for "the Baron" (the "Herr Baron"
+      Hölderlin calls him), like qwen4's "Baron von Im Hof". The overview
+      in English (the task is English; the summarizer's rule "the language
+      of the text" did not hold).
 - [ ] A text no model can know (an own report or manuscript, or
       *Frankenstein* with changed chapters 19–23): the 32k chat and the
       flow on it, to show the gap without memory.
