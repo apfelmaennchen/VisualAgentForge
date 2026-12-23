@@ -3604,10 +3604,19 @@ main points"`; then `vaf flow record <run id>` for the run record)
       men take the people's time, and what it does to them"`. Do the
       parts without anything on it say so in one line? Is the overview
       shorter, and does it still name Meister Hora and the hour-lilies?
-- [ ] Optional, for the post's opening: the whole book as one chat
-      message to `gemma4:26b` with `num_ctx` 131072 (if the memory holds
-      it), or with 32768 (cut off). What does the answer leave out, does
-      it say that it saw only part?
+- [ ] The chat against the flow, for the post's opening: the book as an
+      EPUB attached in a new chat session (`vaf_default` on
+      `gemma4:26b`, `num_ctx` 32768), the message "Summarize this book:
+      the main points". Afterwards, from the tool calls in the chat (or
+      *Dashboard › Sessions*, ⬇ for the JSON): how many `read_file`
+      calls, which `start` or `section` values, so how much of the book
+      it read; whether older tool results were shortened to outlines;
+      time and tokens. The answer against the same key: key points,
+      links, wrong statements, and whether it says that it read only
+      part.
+- [ ] Optional: the whole book as one chat message (the text pasted, no
+      tool) to `gemma4:26b` with `num_ctx` 131072 (if the memory holds
+      it). What does the answer leave out?
 
 **Per run, write down** (one table row each)
 
