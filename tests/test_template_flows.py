@@ -1397,12 +1397,14 @@ def test_build_a_flow_tries_the_draft_on_example_inputs(project):
 def test_summarize_document_skips_reference_lists_and_can_leave_out_the_parts(project):
     """The real run of Synthesize documents: 3 of 13 parts of a paper were
     its reference list, and the dossier got every document's part by part
-    as well (fine for 4 PDFs, too much for 15)."""
+    as well (fine for 4 PDFs, too much for 15). A Project Gutenberg
+    e-book's license is no content either."""
     from visual_agent_forge.backend.core.database import get_session_by_path
     from visual_agent_forge.backend.models import ChunkModel
 
     with get_session_by_path(project.db_path) as db:
-        for index, header in enumerate(["Paper > Intro", "Paper > Results", "Paper > References", "Paper > References"]):
+        for index, header in enumerate(["Paper > Intro", "Paper > Results", "Paper > References", "Paper > References",
+                                        "Book > THE FULL PROJECT GUTENBERG™ LICENSE"]):
             db.add(ChunkModel(file_path="paper.pdf", chunk_index=index, header_path=header, content=f"Text {index}."))
         db.commit()
     flow = load(project, "summarize_document")

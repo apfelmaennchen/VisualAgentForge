@@ -42,6 +42,12 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-23
+- Example flow *Summarize a document* (pack *text*): the license at the
+  end of a Project Gutenberg e-book is left out like a reference list
+  (two of 43 model calls for *Frankenstein*). Existing projects get it
+  with `vaf examples update text`.
+
 ### 2026-12-22
 - Chat: a file attached again (the same one in a new session) is taken;
   before, the attach button did nothing until the page was reloaded. An

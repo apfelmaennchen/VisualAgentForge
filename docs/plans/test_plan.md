@@ -3645,9 +3645,12 @@ record <run id>` for the run record)
 
 **Found on the way**
 
-- The flow spends two calls on the Project Gutenberg license
-  (`content_windows` leaves out reference lists only); a fix would add
-  it to `NO_CONTENT` (needs a go-ahead in the feature freeze).
+- The flow spent two calls on the Project Gutenberg license
+  (`content_windows` left out reference lists only). Since 2026-12-23 a
+  last heading with "Gutenberg" and "license" is left out too:
+- [ ] `vaf examples update text`, then a run on the EPUB: 41 parts, no
+      section "THE FULL PROJECT GUTENBERG™ LICENSE" in the report, the
+      first part (Gutenberg's header with the title) still read.
 
 ## Worth writing down while testing
 
