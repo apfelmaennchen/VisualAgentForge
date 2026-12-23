@@ -3560,6 +3560,67 @@ there.
       click shows it again; the book and the ✕ on the chip still do their
       own thing only.
 
+## 179. Summarize a book: which models, how small (2026-12-23)
+
+For the blog post "Summarizing a book with a local model": *Summarize a
+document* on one whole novel (Michael Ende, *Momo*), the same book and
+focus for every run. Measured so far only on four papers (§50).
+
+**Before the runs**
+
+- A project with the pack *text* (`vaf examples add text`); the book in a
+  knowledge folder, indexed (*Knowledge*). Write down its path as
+  *Knowledge › Files* shows it (e.g. `books/momo.pdf`) and its number of
+  chunks.
+- `VAF_DEFAULT_CONTEXT=32768` for all runs (the same `num_ctx` in every
+  step, no reloads).
+- Write the key **before** the first run, from the book, not from a
+  summary: 10 points an overview of *Momo* must name. A suggestion:
+  Momo and what she can do (listen), Beppo, Gigi, the grey men, the
+  time-saving bank, what saving time does to the people and the
+  children, Meister Hora, Kassiopeia, the hour-lilies and the cigars,
+  how Momo frees the time. Plus 3 links that cross chapters (e.g. what
+  the cigars are made of, why Gigi loses his stories, why Beppo works
+  day and night).
+- The model of a run: in the project's `agents/text_summarizer.md`, the
+  line `model: "default"` → `model: "gemma4:e4b"` etc.; back to
+  `"default"` after the runs.
+
+**Runs** (`vaf flow run summarize_document -i file=<path> -i "focus=the
+main points"`; then `vaf flow record <run id>` for the run record)
+
+- [ ] `gemma4:26b` for both steps (the reference).
+- [ ] `gemma4:12b` for both steps.
+- [ ] `gemma4:e4b` for both steps.
+- [ ] `gemma4:e2b` for both steps.
+- [ ] Split: `gemma4:e4b` for the parts, `gemma4:26b` for the overview. A
+      copy of `agents/text_summarizer.md` as
+      `agents/text_summarizer_large.md` (in it `name:
+      "text_summarizer_large"` and `model: "gemma4:26b"`), in the
+      project's `flows/summarize_document.md` the step `overview` with
+      `agent_id: text_summarizer_large`. Afterwards set it back to
+      `text_summarizer`.
+- [ ] With a focus, on the best model of the four: `-i "focus=how the grey
+      men take the people's time, and what it does to them"`. Do the
+      parts without anything on it say so in one line? Is the overview
+      shorter, and does it still name Meister Hora and the hour-lilies?
+- [ ] Optional, for the post's opening: the whole book as one chat
+      message to `gemma4:26b` with `num_ctx` 131072 (if the memory holds
+      it), or with 32768 (cut off). What does the answer leave out, does
+      it say that it saw only part?
+
+**Per run, write down** (one table row each)
+
+| Model (parts / overview) | Parts | Time | Tokens in / out, overview step | Key points (of 10) | Links (of 3) | Wrong statements |
+|---|---|---|---|---|---|---|
+
+- Time: the run's duration from the run record; the parts' time and the
+  overview's time apart if they differ much.
+- Wrong statements: anything the book does not say (a name, an event, an
+  order of events), from the overview and a sample of 3 part summaries.
+- One overview of the reference run and one of the smallest model that
+  still names most of the key, for the post (short quotes, translated).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
