@@ -3563,35 +3563,49 @@ there.
 ## 179. Summarize a book: which models, how small (2026-12-23)
 
 For the blog post "Summarizing a book with a local model": *Summarize a
-document* on one whole novel (Michael Ende, *Momo*), the same book and
-focus for every run. Measured so far only on four papers (§50).
+document* on one whole novel, *Frankenstein* (Project Gutenberg EPUB,
+ebook 84, 438,820 characters), the same focus for every run: "the main
+themes, characters and their roles". Public domain and English, so
+readers can repeat it; but every model knows the book, so a chat can
+fill what it did not read from memory (see the chat runs).
 
 **Before the runs**
 
-- A project with the pack *text* (`vaf examples add text`); the book in a
-  knowledge folder, indexed (*Knowledge*). Write down its path as
-  *Knowledge › Files* shows it (e.g. `books/momo.pdf`) and its number of
-  chunks.
-- `VAF_DEFAULT_CONTEXT=32768` for all runs (the same `num_ctx` in every
-  step, no reloads).
-- Write the key **before** the first run, from the book, not from a
-  summary: 10 points an overview of *Momo* must name. A suggestion:
-  Momo and what she can do (listen), Beppo, Gigi, the grey men, the
-  time-saving bank, what saving time does to the people and the
-  children, Meister Hora, Kassiopeia, the hour-lilies and the cigars,
-  how Momo frees the time. Plus 3 links that cross chapters (e.g. what
-  the cigars are made of, why Gigi loses his stories, why Beppo works
-  day and night).
+- A project with the pack *text* (`vaf examples add text`); the EPUB in
+  `knowledge/books/`, indexed: `books/pg84-images-3.epub`, 43 reading
+  portions of 18 chunks (the letters, the chapters, the long ones in two,
+  and two of the Gutenberg license).
+- `VAF_DEFAULT_CONTEXT=32768` for the flow runs (the same `num_ctx` in
+  every step, no reloads).
+- The key, from the book: Victor, the creature, Walton and the frame
+  story, Elizabeth, Clerval, William, Justine, the De Laceys, the
+  creature's demand for a mate, the destroyed companion, the murders of
+  Clerval and Elizabeth, the chase into the Arctic; themes: ambition,
+  responsibility of a creator, isolation, revenge. Order to check: the
+  female destroyed (ch. 20) before the creature's threat.
 - The model of a run: in the project's `agents/text_summarizer.md`, the
   line `model: "default"` → `model: "gemma4:e4b"` etc.; back to
   `"default"` after the runs.
 
-**Runs** (`vaf flow run summarize_document -i file=<path> -i "focus=the
-main points"`; then `vaf flow record <run id>` for the run record)
+**Runs** (`vaf flow run summarize_document -i file=books/pg84-images-3.epub
+-i "focus=the main themes, characters and their roles"`; then `vaf flow
+record <run id>` for the run record)
 
-- [ ] `gemma4:26b` for both steps (the reference).
-- [ ] `gemma4:12b` for both steps.
-- [ ] `gemma4:e4b` for both steps.
+- [x] `gemma4:26b` (2026-12-23): 4 min 23 s, overview 10,352 tokens in,
+      757 out (19 s). The best: every main character with their role, the
+      themes, the frame story. A garbled quote: the part summary's
+      paraphrase "his benevolence was turned to malice by misery" came back
+      in quotation marks as "malice was turned to malice by misery and
+      isolation" (the book: "I was benevolent and good; misery made me a
+      fiend").
+- [x] `gemma4:12b` (2026-12-23): 8 min 19 s, overview 13,184 tokens in,
+      672 out (37 s). Good, but Elizabeth's death is missing from the
+      overview (it is in the part summary of chapter 23).
+- [x] `gemma4:e4b` (2026-12-23): 2 min 51 s, overview 10,422 tokens in,
+      605 out (11 s). In order and fairly complete, but never names Victor
+      ("the narrator", "the creator"); the creature's confrontation before
+      the destroyed companion (reversed); the focus on themes mostly gone;
+      the Gutenberg license under "open questions".
 - [ ] `gemma4:e2b` for both steps.
 - [ ] Split: `gemma4:e4b` for the parts, `gemma4:26b` for the overview. A
       copy of `agents/text_summarizer.md` as
@@ -3599,36 +3613,41 @@ main points"`; then `vaf flow record <run id>` for the run record)
       "text_summarizer_large"` and `model: "gemma4:26b"`), in the
       project's `flows/summarize_document.md` the step `overview` with
       `agent_id: text_summarizer_large`. Afterwards set it back to
-      `text_summarizer`.
-- [ ] With a focus, on the best model of the four: `-i "focus=how the grey
-      men take the people's time, and what it does to them"`. Do the
-      parts without anything on it say so in one line? Is the overview
-      shorter, and does it still name Meister Hora and the hour-lilies?
-- [ ] The chat against the flow, for the post's opening: the book as an
-      EPUB attached in a new chat session (`vaf_default` on
-      `gemma4:26b`, `num_ctx` 32768), the message "Summarize this book:
-      the main points". Afterwards, from the tool calls in the chat (or
-      *Dashboard › Sessions*, ⬇ for the JSON): how many `read_file`
-      calls, which `start` or `section` values, so how much of the book
-      it read; whether older tool results were shortened to outlines;
-      time and tokens. The answer against the same key: key points,
-      links, wrong statements, and whether it says that it read only
-      part.
+      `text_summarizer`. Does the overview get Victor's name, the order
+      and the themes back?
+- [ ] With a narrower focus, on `gemma4:26b`: `-i "focus=who is
+      responsible for the deaths, and how the creature became what it
+      is"`. Do the parts without anything on it say so in one line? Is
+      the overview shorter, and does it still name the De Laceys?
+- [x] The chat against the flow, 32k (2026-12-23): the EPUB attached in
+      a new chat session, `vaf_default` on `gemma4:26b` (`think: low`,
+      `num_ctx` 32768), "summarize the book with a focus on main themes,
+      characters and their roles. Use the read_file tool … Do not use a
+      skill or flow." (Without that last sentence it offered the flow.)
+      Four `read_file` calls: the start (28,672 characters), chapters 1, 5
+      and 10: about 65,000 of 439,000 characters, **15 %**; about 70 s. A
+      confident summary of the whole novel, no word that it read only
+      part. Asked "what about the rest of the book?", it read chapter 11
+      (18 % in all) and described everything to the end correctly: from
+      the model's memory, not the file.
+- [x] The chat, 128k (2026-12-23): the same with `num_ctx` 128000. Five
+      `read_file` calls of 48,000 characters (start 0, 85,401, 176,455,
+      243,536, 374,883): about **55 %**, 2 min 52 s; the prompt grew from
+      8,333 to 66,755 tokens, the last round 60 s. Skipped chapters 3–4,
+      8–10 and 19–23. The summary never mentions the mate the creature
+      demands, although it read chapter 17; the destroyed companion and
+      Clerval's murder are missing too.
 - [ ] Optional: the whole book as one chat message (the text pasted, no
       tool) to `gemma4:26b` with `num_ctx` 131072 (if the memory holds
       it). What does the answer leave out?
+- [ ] A book the models do not know (an own manuscript, a report): the
+      32k chat and the flow on it, to show the gap without memory.
 
-**Per run, write down** (one table row each)
+**Found on the way**
 
-| Model (parts / overview) | Parts | Time | Tokens in / out, overview step | Key points (of 10) | Links (of 3) | Wrong statements |
-|---|---|---|---|---|---|---|
-
-- Time: the run's duration from the run record; the parts' time and the
-  overview's time apart if they differ much.
-- Wrong statements: anything the book does not say (a name, an event, an
-  order of events), from the overview and a sample of 3 part summaries.
-- One overview of the reference run and one of the smallest model that
-  still names most of the key, for the post (short quotes, translated).
+- The flow spends two calls on the Project Gutenberg license
+  (`content_windows` leaves out reference lists only); a fix would add
+  it to `NO_CONTENT` (needs a go-ahead in the feature freeze).
 
 ## Worth writing down while testing
 
