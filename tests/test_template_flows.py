@@ -1622,3 +1622,12 @@ def test_a_helper_inside_a_function_is_no_script(project, caplog):
     with caplog.at_level(logging.WARNING):
         load(project, "summarize_document")
     assert "is_list" not in caplog.text
+
+
+def test_the_summarizer_tasks_name_the_language_of_the_text():
+    """Der kranke Hölderlin (German) came back in English: the tasks are
+    English, and the agent's rule "the language of the text" lost against
+    them. Each task says it now, beside the text."""
+    tasks = settings.TEMPLATES_DIR / "tasks"
+    assert "in the language of the text below" in (tasks / "summarize_section.md").read_text(encoding="utf-8")
+    assert "in the language of the\nsummaries" in (tasks / "combine_summaries.md").read_text(encoding="utf-8")

@@ -18,6 +18,8 @@ Write an overview of the whole document with a focus on {{ focus }}:
    at in what it covers (e.g. a result it does not explain), if anything;
    not again that it does not treat part of the focus.
 
-Use only what the summaries say.
+Use only what the summaries say. Write in the language of the
+summaries, also when this instruction and the focus are in another
+language; the headings too.
 
 {{ summaries }}

@@ -47,6 +47,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   end of a Project Gutenberg e-book is left out like a reference list
   (two of 43 model calls for *Frankenstein*). Existing projects get it
   with `vaf examples update text`.
+- *Summarize a document*: the summaries are in the language of the
+  document again, also with an English focus (a German book came back in
+  English: the tasks' own language won over the agent's rule).
 
 ### 2026-12-22
 - Chat: a file attached again (the same one in a new session) is taken;

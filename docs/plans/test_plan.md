@@ -3690,6 +3690,10 @@ record <run id>` for the run record)
       Hölderlin calls him), like qwen4's "Baron von Im Hof". The overview
       in English (the task is English; the summarizer's rule "the language
       of the text" did not hold).
+- [ ] After `vaf examples update text` (2026-12-23: both summarizer
+      tasks name the language of the text): *Der kranke Hölderlin* with
+      `gemma4:26b` and the English focus: part summaries and overview in
+      German, headings too; *Frankenstein* still in English.
 - [ ] A text no model can know (an own report or manuscript, or
       *Frankenstein* with changed chapters 19–23): the 32k chat and the
       flow on it, to show the gap without memory.
