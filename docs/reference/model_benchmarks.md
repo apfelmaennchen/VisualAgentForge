@@ -504,8 +504,13 @@ context ran out, and sent the check a sentence instead of a flow
   tools (about 6,700 tokens) came from the cache and the first turn
   (about 5,000) was read again at about 300 a second. Whole prompts
   65.7 / 50.4 s kept, 75.4 / 50.1 s left out (the cold one with 12.7 s
-  loading): no gain. Next to check: its chat template (`ollama show
-  muse-glimmer-1.5 --template`). `ollama ps` says 2.8–3.3 GB, far below
+  loading): no gain. It has no template to read: `--template` shows only
+  `{{ .Prompt }}`, the model file names `RENDERER glimmer-1.5` and
+  `PARSER glimmer`, so Ollama formats the turns in its own code. The
+  re-reading most likely comes from there (earlier turns rendered
+  differently from the running one), not from what VAF sends; a matter
+  for Ollama. So does its thinking in a flow starting with a copy of the
+  instruction (12-26, *code bench*). `ollama ps` says 2.8–3.3 GB, far below
   its weights; `amdgpu_top` shows 19,849 MiB (about 20.8 GB) in graphics
   memory with it loaded (12-26), so plan for about 21 GB.
   Its thinking levels (12-22, Ollama 0.40.25, right in every run): as
