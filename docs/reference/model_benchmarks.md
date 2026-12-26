@@ -497,9 +497,16 @@ context ran out, and sent the check a sentence instead of a flow
   for 11,583 tokens: only the start (system prompt and tools, about
   6,600 tokens) came from the cache, the first turn was read again,
   probably because its template shows earlier turns differently from how
-  it showed them during the turn (not checked; `include_thinking_history:
-  false` would be the first thing to try). `ollama ps` says 2.8 GB, far
-  below its weights.
+  it showed them during the turn. Not the earlier turns' thinking
+  (12-26, Ollama 0.40.26, `think=medium`): with `--no-thinking-history`
+  the second prompt's first call took 16.4 s for 11,674 tokens, with its
+  thinking kept 17.1 s for 11,915; both times only the system prompt and
+  tools (about 6,700 tokens) came from the cache and the first turn
+  (about 5,000) was read again at about 300 a second. Whole prompts
+  65.7 / 50.4 s kept, 75.4 / 50.1 s left out (the cold one with 12.7 s
+  loading): no gain. Next to check: its chat template (`ollama show
+  muse-glimmer-1.5 --template`). `ollama ps` says 2.8–3.3 GB, far below
+  its weights.
   Its thinking levels (12-22, Ollama 0.40.25, right in every run): as
   shipped (`xhigh`) 89.9 / 69.2 s with 1,350–1,420 tokens a prompt and a
   `calculator` call it did not need; `medium` 57.1 / 50.3 s, 630–730
