@@ -506,7 +506,8 @@ context ran out, and sent the check a sentence instead of a flow
   65.7 / 50.4 s kept, 75.4 / 50.1 s left out (the cold one with 12.7 s
   loading): no gain. Next to check: its chat template (`ollama show
   muse-glimmer-1.5 --template`). `ollama ps` says 2.8–3.3 GB, far below
-  its weights.
+  its weights; `amdgpu_top` shows 19,849 MiB (about 20.8 GB) in graphics
+  memory with it loaded (12-26), so plan for about 21 GB.
   Its thinking levels (12-22, Ollama 0.40.25, right in every run): as
   shipped (`xhigh`) 89.9 / 69.2 s with 1,350–1,420 tokens a prompt and a
   `calculator` call it did not need; `medium` 57.1 / 50.3 s, 630–730
