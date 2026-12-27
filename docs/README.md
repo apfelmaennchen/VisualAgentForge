@@ -43,6 +43,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-27
+- *Summarize a document* (pack *text*): a focus that compares (several models,
+  several questions) no longer makes the parts about one of them "nothing on the
+  focus"; both summarizer tasks say that a piece of the focus counts. Existing
+  projects get it with `vaf examples update text`.
 - README: the install of the pre-release by its tag (`…VisualAgentForge.git@0.1.0rc1`)
   as a command of its own, apart from starting VAF.
 

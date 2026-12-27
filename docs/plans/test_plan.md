@@ -3707,6 +3707,22 @@ record <run id>` for the run record)
       section "THE FULL PROJECT GUTENBERG™ LICENSE" in the report, the
       first part (Gutenberg's header with the title) still read.
 
+## 180. A comparing focus in Summarize a document (2026-12-27)
+
+*Synthesize documents* on `local-prompts` (24 pages from *Collect sources*)
+with "What rules for tool calling prompts hold for local models, and where
+do Qwen, Gemma and Mistral differ?": 20 of 36 part summaries said "The
+provided text holds nothing on the focus", among them a Gemma function
+calling tutorial and Mistral's function calling docs; the dossier set 13
+sources aside. Each document is about one model, the focus compares three.
+Both summarizer tasks now say that a piece of the focus counts.
+
+- [ ] `vaf examples update text`, then the same run, same question: far
+      fewer parts with "nothing on the focus" (only pages off the topic),
+      the dossier cites most of the 24 and compares the three models.
+- [ ] A focus with one question only ("the main points"): summaries as
+      before.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

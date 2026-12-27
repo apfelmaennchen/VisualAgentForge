@@ -1631,3 +1631,14 @@ def test_the_summarizer_tasks_name_the_language_of_the_text():
     tasks = settings.TEMPLATES_DIR / "tasks"
     assert "in the language of the text below" in (tasks / "summarize_section.md").read_text(encoding="utf-8")
     assert "in the language of the\nsummaries" in (tasks / "combine_summaries.md").read_text(encoding="utf-8")
+
+
+def test_the_summarizer_tasks_take_a_piece_of_a_comparing_focus():
+    """A focus that compares three models ("where do Qwen, Gemma and Mistral
+    differ?") made 20 of 36 part summaries say "nothing on the focus":
+    each document is about one model. The tasks say that a piece counts."""
+    tasks = settings.TEMPLATES_DIR / "tasks"
+    section = (tasks / "summarize_section.md").read_text(encoding="utf-8")
+    assert "summarize\n  what this part says on any piece of it" in section
+    assert "only when it touches no piece of it" in section
+    assert "not set aside" in (tasks / "combine_summaries.md").read_text(encoding="utf-8")
