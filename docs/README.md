@@ -42,6 +42,10 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-27
+- README: the install of the pre-release by its tag (`…VisualAgentForge.git@0.1.0rc1`)
+  as a command of its own, apart from starting VAF.
+
 ### 2026-12-23
 - Example flow *Summarize a document* (pack *text*): the license at the
   end of a Project Gutenberg e-book is left out like a reference list
