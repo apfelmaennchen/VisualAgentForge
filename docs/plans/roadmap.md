@@ -1072,6 +1072,34 @@ the prefill), memory. Candidates: gemma4:12b and 26b, muse-glimmer-1.5
 decides `VAF_DEFAULT_VISION_MODEL`, which today simply follows the
 default model.
 
+### D13. Ideas from SparkACEHarness (ideas 2026-12-28, after the release; nothing decided)
+
+Read in the README and the whitepaper of SparkACEHarness, a harness for
+1.7B/4B models (Apache-2.0); their code not looked at, their numbers not
+checked (one run per task, mostly their own benchmarks). Only ideas to
+look at after 2.0, each to be measured on VAF's own run records first:
+
+1. **A task-state line of facts only:** the harness, not the model,
+   tells what was done, e.g. "pg84.epub: read 0–290,875 of 438,820
+   characters" built from the `read_file` calls. Seen 2026-12-27: a 32k
+   chat read 66 % of a book, older results were shortened, and its
+   summary covered a quarter without saying so. Facts, not instructions:
+   theirs were followed in 109 of 405 traces.
+2. **A repetition guard on the stream and a cap on thinking:** a tail
+   that repeats ends the request (they check every 200 characters).
+   Seen in the code bench: devstral in a loop, qwen4 `low` with 29,607
+   tokens out until the context was full. Ending the thinking and going
+   on would need a prefilled answer; whether Ollama allows that with its
+   thinking parser is open.
+3. **Failed tool arguments folded** to one line, so a model does not
+   repeat them (they report 76 % fewer repeated failures).
+4. **A built flow accepted on held-out data** (D8b): run it on new input
+   with other sizes than the example it was built from, with a verdict
+   (ship, try more, back to the builder).
+5. **Checks on delivered files** as a list for check steps and maybe the
+   chat: empty or header-only tables, placeholders left, duplicate
+   sections, totals that do not add up.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
