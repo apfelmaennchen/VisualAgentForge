@@ -3745,6 +3745,26 @@ docs and Ollama's posts on structured output count as nothing. Open: the
 same run with a question that does not compare ("… for local models
 such as Qwen, Gemma and Mistral?"), to see how much is the question.
 
+## 180c. Dossier headings in the language of the question (2026-12-28)
+
+English questions got foreign headings: with gemma4:12b "Différences
+entre…", "Questions ouvertes", "Sources non utilisées"; with gemma4:26b
+"Contradicciones" and "Fuentes no utilizadas" in an English dossier. No
+source was in French or Spanish; the task said four times "in the
+language of the question" and that the names given were not the headings.
+Now it names the English headings and says the rest once.
+
+- [ ] `vaf examples update text`, *Synthesize documents* with an English
+      question (gemma4:26b and 12b): all headings English.
+- [ ] The same with a German question on an English folder: all headings
+      and the text German.
+
+The run with the broader question ("How should tool calling and
+structured output be prompted for local models such as Qwen, Gemma and
+Mistral?", 3 min 55 s): 17 of 36 parts with content (the comparing
+question: 11), 8 sources not used (12), sections on Qwen, Gemma and
+Mistral with their formats. The question was the main cause of §180.
+
 ## 181. Memory: private per conversation, shared for the project (2026-12-28)
 
 From 2026-09-24 every fact was kept for the project, private ones too, so

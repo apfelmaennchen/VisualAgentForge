@@ -1646,3 +1646,12 @@ def test_the_summarizer_tasks_take_a_piece_of_a_comparing_focus():
     # dossier set aside pages whose overview had content
     combine = (tasks / "combine_summaries.md").read_text(encoding="utf-8")
     assert "Start with what the document says" in combine and "the last sentence says which part" in combine
+
+
+def test_the_dossier_task_names_the_english_headings():
+    """'The names below say what a part holds, not what its heading is
+    called' plus four times 'in the language of the question' made English
+    questions get French or Spanish headings ("Fuentes no utilizadas")."""
+    task = (settings.TEMPLATES_DIR / "tasks" / "write_dossier.md").read_text(encoding="utf-8")
+    assert "For a question in\nEnglish they are: Contradictions, Open questions, Sources not used" in task
+    assert "not what its\nheading is called" not in task and "heading in the language of the question" not in task

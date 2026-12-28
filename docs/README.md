@@ -43,6 +43,10 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-28
+- *Synthesize documents* (pack *text*): the dossier task names the headings
+  for an English question (Contradictions, Open questions, Sources not used);
+  English questions had got French or Spanish headings. Existing projects
+  get it with `vaf examples update text`.
 - *Summarize a document* (pack *text*): a part without anything on the focus
   answers with the fixed line "Nothing on the focus." (a small model had
   copied the rule's wording instead), and an overview starts with what the
