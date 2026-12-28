@@ -600,7 +600,7 @@ Reads one file of a skill (template, reference, schema, example) as listed by lo
 
 ### `memory_store_fact`
 
-Remembers a fact under a short key, for all later conversations too; overwrites the old value. Private by default (only you read it): your rules and notes. is_private=false shares it with all agents: facts about the user any agent may use (name, place, language). A rule for how you work: key 'rule_…', one short sentence. Never store passwords or other secrets.
+Remembers a fact under a short key; overwrites the old value. Private by default: only you read it, in this conversation (notes for the task at hand); it goes with the conversation. is_private=false keeps it for the project, known to all agents in every later conversation: facts about the user (name, place, language) and rules for how to work (key 'rule_…', one short sentence). Never store passwords or other secrets.
 
 **Approval:** when outside content is in the conversation (a file, page, mail ... read) · **Data in flows:** text: a confirmation
 
@@ -608,7 +608,7 @@ Remembers a fact under a short key, for all later conversations too; overwrites 
 |---|---|---|---|---|
 | `key` | text | yes |  | Short descriptive key, e.g. 'customer_name' |
 | `value` | text | yes |  | The information to remember |
-| `is_private` | true/false |  | `True` | False: shared with all agents; default private (only you) |
+| `is_private` | true/false |  | `True` | False: kept for the project, shared with all agents; default private (only you, this conversation) |
 
 ### `memory_retrieve_fact`
 
@@ -622,7 +622,7 @@ Reads remembered facts by their keys (your private value first, then the shared 
 
 ### `memory_list_keys`
 
-Lists the facts you can read (shared and your private ones): each key with its value when that is short (up to 200 characters); read longer ones with memory_retrieve_fact.
+Lists the facts you can read (the shared ones and your private ones of this conversation): each key with its value when that is short (up to 200 characters); read longer ones with memory_retrieve_fact.
 
 **Data in flows:** text: the stored keys, each with its value when that is short · **Read-only:** usable in watch triggers
 

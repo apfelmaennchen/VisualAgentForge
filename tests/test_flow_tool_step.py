@@ -66,9 +66,12 @@ def test_a_tool_step_passes_its_value_on(project):
         turns = session_history.load_turns(db, "flow-report-1")
         assert [t.script for t in turns] == [True, True] and "42" in turns[0].answer
     from visual_agent_forge.backend.forge.tools import ToolExecutor
-    read = ToolExecutor([memory_retrieve_fact], context={"_project": project, "_session_id": "x",
-                                                         "_agent_id": "flow:report"})
-    assert "42" in read.execute("memory_retrieve_fact", {"key": "last_total"})
+    def read(session):
+        return ToolExecutor([memory_retrieve_fact], context={"_project": project, "_session_id": session,
+                                                             "_agent_id": "flow:report"}).execute(
+            "memory_retrieve_fact", {"key": "last_total"})
+    assert "42" in read("flow-report-1")  # private: the run's session only
+    assert "Nothing stored" in read("flow-report-2")
 
 
 def test_structured_results_are_data():

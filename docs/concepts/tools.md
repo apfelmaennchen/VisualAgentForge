@@ -113,20 +113,24 @@ only the last turns (`VAF_HISTORY_TURNS`, see [agents](agents.md)), and
 answer); `session_history_read` shows a turn in full, with its tool
 results. Both read only the agent's own session.
 
-The memory tools keep facts beyond a conversation, for the whole project:
-the user's name, preferences, lasting decisions are known in every later
-session. A fact is private to the agent that stored it unless it is
-stored with `is_private: false`, then every agent can read it (facts about
-the user any agent may use; Trico's rules stay his). `memory_list_keys`
+The memory tools keep facts in two places. **Shared** (`is_private:
+false`): kept for the project, every agent reads them in every later
+conversation: the user's name, preferences, rules for how to work
+(Trico stores those shared). **Private** (the default): the storing
+agent's notes for this conversation (a sub-agent shares its caller's),
+deleted with the session. A private fact wins over a shared one with the
+same key in its conversation; sharing a key removes the agent's own
+private value of it. `memory_list_keys`
 shows each key with its value when that is short (up to 200 characters),
 so a rule like "answer briefly" is in front of the model from its first
 turn; `memory_retrieve_fact` reads longer ones, one or several (up to 20)
 in one call. `memory_delete_fact` forgets one (e.g. when the user asks
-to). Deleting a session keeps them. Storing one asks for your approval
+to). Storing one asks for your approval
 once outside content is in the conversation (see
-[below](#outside-content-and-lasting-facts)). What was said in a conversation is in
-its session history instead. (Facts stored per session by earlier
-versions are still read in that session.)
+[below](#outside-content-and-lasting-facts)). (Private facts stored from
+2026-09-24 to 2026-12-28 were kept for the project; their agent still
+reads them in every conversation.) What was said in a conversation is in
+its session history instead.
 
 **Read-only tools** only read (mail, tables, PDFs, the knowledge base, the
 web, places, the clock, remembered facts) and change nothing; the tool

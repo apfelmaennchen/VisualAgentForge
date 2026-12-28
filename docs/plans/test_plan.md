@@ -3723,6 +3723,22 @@ Both summarizer tasks now say that a piece of the focus counts.
 - [ ] A focus with one question only ("the main points"): summaries as
       before.
 
+## 181. Memory: private per conversation, shared for the project (2026-12-28)
+
+From 2026-09-24 every fact was kept for the project, private ones too, so
+an agent could not keep notes for one conversation only. Now private
+facts belong to the session, shared ones to the project.
+
+- [ ] Trico, new conversation: "Call me Stefan, and answer briefly from
+      now on." He stores both with `is_private: false`; in a new
+      conversation he knows the name and answers briefly.
+- [ ] An older project whose Trico has private rules from before: they
+      still apply in a new conversation; changing one ("answer in detail
+      again") stores it shared and the old one no longer wins.
+- [ ] A chat agent with memory tools stores a private note; a new
+      conversation does not know it; deleting the first session removes it
+      (*Dashboard › Sessions*), the shared facts stay.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -42,6 +42,14 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-28
+- Memory: a private fact (the default) is again a note for this conversation
+  and goes with it; a shared one (`is_private: false`) is kept for the
+  project, for every agent. Trico stores what he should know later (facts
+  about you, your rules for him) shared. Private facts stored since
+  2026-09-24 stay readable for their agent. Existing projects get the
+  template agents' wording with `vaf examples update`.
+
 ### 2026-12-27
 - *Summarize a document* (pack *text*): a focus that compares (several models,
   several questions) no longer makes the parts about one of them "nothing on the

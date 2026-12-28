@@ -1,13 +1,13 @@
 """
 Visual Agent Forge - Memory Tools
 =================================
-Let agents remember facts (key/value) beyond a conversation: kept for the
-project, so every later session knows them (the user's name, preferences,
-lasting decisions). A fact is shared by all agents, or private to the
-storing agent. What was said in a conversation is in its session history
-(session_history tools), not here. The user can have a fact forgotten
-(memory_delete_fact). Facts stored per session before are still read in
-their session (and a sub-agent's in its caller's).
+Let agents remember facts (key/value). Shared facts are kept for the
+project: every agent knows them in every later conversation (the user's
+name, place, language; rules for how to work). Private facts are the
+storing agent's notes for this conversation (a sub-agent shares its
+caller's), deleted with it. What was said in a conversation is in its
+session history (session_history tools), not here. The user can have a
+fact forgotten (memory_delete_fact).
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -27,7 +27,7 @@ from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services import memory_service
-from visual_agent_forge.backend.services.memory_service import PROJECT, SHARED
+from visual_agent_forge.backend.services.memory_service import SHARED
 
 MAX_KEY_CHARS = 200
 MAX_VALUE_CHARS = 20_000
@@ -64,10 +64,11 @@ def _clean_key(key: str) -> str:
     approval_after_external=True,
     data_note='text: a confirmation',
     description=(
-        "Remembers a fact under a short key, for all later conversations too; overwrites the old "
-        "value. Private by default (only you read it): your rules and notes. is_private=false shares "
-        "it with all agents: facts about the user any agent may use (name, place, language). A rule "
-        "for how you work: key 'rule_…', one short sentence. Never store passwords or other secrets."
+        "Remembers a fact under a short key; overwrites the old value. Private by default: only you "
+        "read it, in this conversation (notes for the task at hand); it goes with the conversation. "
+        "is_private=false keeps it for the project, known to all agents in every later conversation: "
+        "facts about the user (name, place, language) and rules for how to work (key 'rule_…', one "
+        "short sentence). Never store passwords or other secrets."
     ),
 )
 def memory_store_fact(
@@ -75,7 +76,7 @@ def memory_store_fact(
     key: Annotated[str, Field(description="Short descriptive key, e.g. 'customer_name'")],
     value: Annotated[str, Field(description="The information to remember")],
     is_private: Annotated[
-        bool, Field(default=True, description="False: shared with all agents; default private (only you)")
+        bool, Field(default=True, description="False: kept for the project, shared with all agents; default private (only you, this conversation)")
     ] = True,
     _session_id: str = "default_session",
     _agent_id: str = SHARED,
@@ -84,9 +85,12 @@ def memory_store_fact(
     text = str(value)
     if len(text) > MAX_VALUE_CHARS:
         raise ValueError(f"The value is longer than {MAX_VALUE_CHARS:,} characters; store a summary instead.")
-    owner = _agent_id if is_private and _agent_id else SHARED
-    _with_memory(_project, lambda db: memory_service.store_fact(db, PROJECT, clean_key, text, agent_id=owner))
-    return f"Stored '{clean_key}' ({'private' if owner != SHARED else 'shared'})."
+    session = file_session_id(_session_id)
+    if is_private and _agent_id and _agent_id != SHARED:
+        _with_memory(_project, lambda db: memory_service.store_fact(db, session, clean_key, text, agent_id=_agent_id))
+        return f"Stored '{clean_key}' (private, for this conversation)."
+    _with_memory(_project, lambda db: memory_service.share_fact(db, session, clean_key, text, agent_id=_agent_id))
+    return f"Stored '{clean_key}' (shared, kept for the project)."
 
 
 @ollama_tool(
@@ -148,7 +152,8 @@ def _keys(value: list[str] | str) -> list[str]:
     name="memory_list_keys",
     data_note='text: the stored keys, each with its value when that is short',
     description=(
-        "Lists the facts you can read (shared and your private ones): each key with its value when "
+        "Lists the facts you can read (the shared ones and your private ones of this conversation): "
+        "each key with its value when "
         f"that is short (up to {SHOWN_VALUE_CHARS} characters); read longer ones with memory_retrieve_fact."
     ),
     read_only=True,
