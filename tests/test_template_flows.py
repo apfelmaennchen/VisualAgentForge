@@ -1640,5 +1640,9 @@ def test_the_summarizer_tasks_take_a_piece_of_a_comparing_focus():
     tasks = settings.TEMPLATES_DIR / "tasks"
     section = (tasks / "summarize_section.md").read_text(encoding="utf-8")
     assert "summarize\n  what this part says on any piece of it" in section
-    assert "only when it touches no piece of it" in section
-    assert "not set aside" in (tasks / "combine_summaries.md").read_text(encoding="utf-8")
+    # A fixed line to give, not a rule to copy: two parts wrote the rule back word for word
+    assert "Only when the part touches no piece of\n  the focus, answer with the single line: Nothing on the focus." in section
+    # The overview starts with what is there: an opening "does not contain" made the
+    # dossier set aside pages whose overview had content
+    combine = (tasks / "combine_summaries.md").read_text(encoding="utf-8")
+    assert "Start with what the document says" in combine and "the last sentence says which part" in combine

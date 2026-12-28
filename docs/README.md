@@ -43,6 +43,12 @@ developers.
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
 ### 2026-12-28
+- *Summarize a document* (pack *text*): a part without anything on the focus
+  answers with the fixed line "Nothing on the focus." (a small model had
+  copied the rule's wording instead), and an overview starts with what the
+  document says, the missing part of the focus last (an opening "does not
+  contain" made *Synthesize documents* set such pages aside). Existing
+  projects get it with `vaf examples update text`.
 - Memory: a private fact (the default) is again a note for this conversation
   and goes with it; a shared one (`is_private: false`) is kept for the
   project, for every agent. Trico stores what he should know later (facts

@@ -3723,6 +3723,19 @@ Both summarizer tasks now say that a piece of the focus counts.
 - [ ] A focus with one question only ("the main points"): summaries as
       before.
 
+## 180b. Summarize a document: fixed line, overview starts with content (2026-12-28)
+
+The run after §180's fix (gemma4:12b by mistake, 6 min 36 s): 29 of 36
+parts with content (before 16), but 2 parts wrote the new rule back word
+for word ("holds nothing on the focus only when it touches no piece of
+it"), and most overviews opened with "does not contain information on…"
+so the dossier again set 14 sources aside, some with content.
+
+- [ ] `vaf examples update text`, *Synthesize documents* on
+      `local-prompts` with gemma4:26b and the same question: parts without
+      content say exactly "Nothing on the focus."; overviews start with
+      content; far fewer sources under *Sources not used* than 14.
+
 ## 181. Memory: private per conversation, shared for the project (2026-12-28)
 
 From 2026-09-24 every fact was kept for the project, private ones too, so
