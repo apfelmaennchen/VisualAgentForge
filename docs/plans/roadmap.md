@@ -83,6 +83,21 @@ Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
    do, check) as an example pack first, then a board of card files with a
    folder trigger as an experiment, a board in the core only if that holds
    ([flows roadmap](flows_roadmap.md#several-agents-on-a-plan-what-vaf-can-already-do-idea-2026-12-05-after-the-release)).
+7. **A loop gets one sub-session, like a sub-agent** (decided 2026-12-28,
+   the first item after 2.0): all passes of a loop run in `<run>/<loop>`
+   instead of one session per pass (`<run>/<loop>_<i>`), so
+   `session_history: true` shows a pass the earlier passes (today only the
+   earlier steps of its own pass, never the chat or the other passes).
+   Files keep a subfolder per pass (`<run>/<loop>/<i>`), so parallel
+   passes never overwrite each other. Needs: session and work folder
+   apart (today `path_resolver` derives the folder from the session id;
+   the file tools get the folder too), nested loops
+   (`<run>/<outer>/<inner>`, files `<run>/<outer>/<i>/<inner>/<j>`), the
+   run record, a pass's chat view, resume and review steps in loops; the
+   docs say "history across passes only with `concurrency: 1`" (parallel
+   passes write into one history). Old runs keep their sessions, no code
+   for them. Memory needs nothing: private facts belong to the top-level
+   session since 2026-12-28.
 6. **A library of sub-flows** (plan 2026-12-07, after the release):
    small, tested sub-flows (research with checked sources, figures by
    script, a text draft, a check against the goal, task extraction) in an
@@ -1386,6 +1401,7 @@ only); `SECURITY.md` points to it.
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
 | 16a | D8b *Build a flow* from contracts to intent: ✅ items per step; expectations with the examples, real agents in the trial, form rounds apart, review concerns on a click, a broader bench | Built flows that do what was asked, not only what the contracts say |
 | 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
+| 16b | A.7 A loop gets one sub-session (first after 2.0) | `session_history` in loops does what one expects; files and sessions apart |
 | 17a | D10 Ideas from Hermes Agent: a proposed memory review, reviewed skills from experience, Trico on a messenger (after the release) | Agents that remember and learn in the open |
 | 18 | E Code quality after the release: exception handlers, split `trigger_service`, types, split `flow_check_service` ✅ and the other large modules | Errors visible on other computers; the largest modules easier to change |
 
