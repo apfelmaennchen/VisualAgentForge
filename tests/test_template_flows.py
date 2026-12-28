@@ -1635,7 +1635,7 @@ def test_the_summarizer_tasks_name_the_language_of_the_text():
 
 def test_the_summarizer_tasks_take_a_piece_of_a_comparing_focus():
     """A focus that compares three models ("where do Qwen, Gemma and Mistral
-    differ?") made 20 of 36 part summaries say "nothing on the focus":
+    differ?") made 29 of 36 part summaries say "nothing on the focus":
     each document is about one model. The tasks say that a piece counts."""
     tasks = settings.TEMPLATES_DIR / "tasks"
     section = (tasks / "summarize_section.md").read_text(encoding="utf-8")

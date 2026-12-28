@@ -3711,7 +3711,7 @@ record <run id>` for the run record)
 
 *Synthesize documents* on `local-prompts` (24 pages from *Collect sources*)
 with "What rules for tool calling prompts hold for local models, and where
-do Qwen, Gemma and Mistral differ?": 20 of 36 part summaries said "The
+do Qwen, Gemma and Mistral differ?": 29 of 36 part summaries said only "The
 provided text holds nothing on the focus", among them a Gemma function
 calling tutorial and Mistral's function calling docs; the dossier set 13
 sources aside. Each document is about one model, the focus compares three.
@@ -3725,8 +3725,8 @@ Both summarizer tasks now say that a piece of the focus counts.
 
 ## 180b. Summarize a document: fixed line, overview starts with content (2026-12-28)
 
-The run after §180's fix (gemma4:12b by mistake, 6 min 36 s): 29 of 36
-parts with content (before 16), but 2 parts wrote the new rule back word
+The run after §180's fix (gemma4:12b by mistake, 6 min 36 s): 10 of 36
+parts with content (before 7), and 2 parts wrote the new rule back word
 for word ("holds nothing on the focus only when it touches no piece of
 it"), and most overviews opened with "does not contain information on…"
 so the dossier again set 14 sources aside, some with content.
@@ -3735,6 +3735,15 @@ so the dossier again set 14 sources aside, some with content.
       `local-prompts` with gemma4:26b and the same question: parts without
       content say exactly "Nothing on the focus."; overviews start with
       content; far fewer sources under *Sources not used* than 14.
+
+Run with gemma4:26b (2026-12-28, 3 min 33 s): the fixed line works (25
+parts say exactly "Nothing on the focus.", none copies a rule) and only 6
+of 24 overviews open with what is missing; but still only 11 of 36 parts
+with content and 12 sources not used. The parts read "rules for tool
+calling prompts for local models" strictly: Mistral's function calling
+docs and Ollama's posts on structured output count as nothing. Open: the
+same run with a question that does not compare ("… for local models
+such as Qwen, Gemma and Mistral?"), to see how much is the question.
 
 ## 181. Memory: private per conversation, shared for the project (2026-12-28)
 
