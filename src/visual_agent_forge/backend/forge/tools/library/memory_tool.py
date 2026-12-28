@@ -4,8 +4,10 @@ Visual Agent Forge - Memory Tools
 Let agents remember facts (key/value). Shared facts are kept for the
 project: every agent knows them in every later conversation (the user's
 name, place, language; rules for how to work). Private facts are the
-storing agent's notes for this conversation (a sub-agent shares its
-caller's), deleted with it. What was said in a conversation is in its
+storing agent's notes for this conversation, deleted with it: the
+top-level session, so a sub-agent shares its caller's and the passes of a
+flow's loop share their run's (a pass's own session, '<run>/<loop>_<i>',
+is for its files). What was said in a conversation is in its
 session history (session_history tools), not here. The user can have a
 fact forgotten (memory_delete_fact).
 
@@ -22,7 +24,6 @@ from typing import Annotated, Any, TypeVar
 from pydantic import Field
 
 from visual_agent_forge.backend.core.database import get_session_by_path
-from visual_agent_forge.backend.forge.tools.path_resolver import file_session_id
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
@@ -47,6 +48,13 @@ def _with_memory(project: ProjectContext, action: Callable[[Any], T]) -> T:
         return action(db)
     finally:
         db.close()
+
+
+def _memory_session(session_id: str) -> str:
+    """The conversation a private fact belongs to: the top-level session.
+    Only sub-agents ('<session>/sub_<id>') and loop passes
+    ('<session>/<loop>_<i>') add parts after a '/'."""
+    return str(session_id or "").split("/")[0]
 
 
 def _clean_key(key: str) -> str:
@@ -85,7 +93,7 @@ def memory_store_fact(
     text = str(value)
     if len(text) > MAX_VALUE_CHARS:
         raise ValueError(f"The value is longer than {MAX_VALUE_CHARS:,} characters; store a summary instead.")
-    session = file_session_id(_session_id)
+    session = _memory_session(_session_id)
     if is_private and _agent_id and _agent_id != SHARED:
         _with_memory(_project, lambda db: memory_service.store_fact(db, session, clean_key, text, agent_id=_agent_id))
         return f"Stored '{clean_key}' (private, for this conversation)."
@@ -114,7 +122,7 @@ def memory_retrieve_fact(
     _agent_id: str = SHARED,
 ) -> str:
     keys = _keys(key)
-    session = file_session_id(_session_id)
+    session = _memory_session(_session_id)
     values = _with_memory(_project, lambda db: {
         k: memory_service.retrieve_fact(db, session, k, agent_id=_agent_id) for k in keys
     })
@@ -163,7 +171,7 @@ def memory_list_keys(
     _session_id: str = "default_session",
     _agent_id: str = SHARED,
 ) -> str:
-    session = file_session_id(_session_id)
+    session = _memory_session(_session_id)
 
     def listed(db: Any) -> list[tuple[str, bool, str | None]]:
         return [(k, private, memory_service.retrieve_fact(db, session, k, agent_id=_agent_id))
@@ -196,7 +204,7 @@ def memory_delete_fact(
     _agent_id: str = SHARED,
 ) -> str:
     clean_key = _clean_key(key)
-    session = file_session_id(_session_id)
+    session = _memory_session(_session_id)
     removed = _with_memory(_project, lambda db: memory_service.delete_fact(db, session, clean_key, agent_id=_agent_id))
     if not removed:
         return f"Nothing stored under '{clean_key}'. Use memory_list_keys to see the stored keys."

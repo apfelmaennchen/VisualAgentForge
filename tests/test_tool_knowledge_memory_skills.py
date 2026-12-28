@@ -356,7 +356,11 @@ def test_shared_facts_are_kept_private_ones_go_with_the_conversation(workbench):
     # The shared fact in another session, for another agent; the private one only here
     assert memory(memory_retrieve_fact, p, session="s9", agent="reviewer", key="user_name") == "Stefan"
     assert "Nothing stored" in memory(memory_retrieve_fact, p, session="s9", key="glossary")
+    # A sub-agent and the passes of a loop share the conversation's (a merge list grows pass by pass)
     assert memory(memory_retrieve_fact, p, session="s1/sub_0123abcd", key="glossary") == "Elizabeth: ch. 1"
+    memory(memory_store_fact, p, session="s1/summarize_3", key="glossary", value="Elizabeth: ch. 1; Clerval: ch. 4")
+    assert memory(memory_retrieve_fact, p, session="s1/summarize_4/sub_0123abcd", key="glossary") == (
+        "Elizabeth: ch. 1; Clerval: ch. 4")
     assert "Nothing stored" in memory(memory_retrieve_fact, p, agent="reviewer", key="glossary")
     # Deleting the conversation deletes its private facts, the shared ones stay
     from visual_agent_forge.backend.core.database import get_session_by_path

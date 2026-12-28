@@ -48,7 +48,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   project, for every agent. Trico stores what he should know later (facts
   about you, your rules for him) shared. Private facts stored since
   2026-09-24 stay readable for their agent. Existing projects get the
-  template agents' wording with `vaf examples update`.
+  template agents' wording with `vaf examples update`. The passes of a
+  flow's loop share their run's private facts, so a list can grow pass by
+  pass ([flows](concepts/flows.md)).
 
 ### 2026-12-27
 - *Summarize a document* (pack *text*): a focus that compares (several models,

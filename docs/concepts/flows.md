@@ -1100,6 +1100,11 @@ mail. The consistency check reports an `output` that names an unknown step.
   its own; a file one pass creates is for the later steps of the same pass
   (render and send in one pass, as *Personal serial letters* does), not for
   a later loop.
+- **Memory in loops:** private memory facts (`memory_store_fact`, see
+  [tools](tools.md)) belong to the run's session, not the pass's: a pass
+  reads what the earlier ones stored, e.g. a list of names that grows
+  chapter by chapter. Use `concurrency: 1` for that; parallel passes
+  writing the same key overwrite each other. They go with the session.
 - **Pause / step mode:** *Pause* stops the run after the step running now,
   inside a loop or a sub-flow too: a loop of agent calls stops after the
   current call, iterations running in parallel each finish their step

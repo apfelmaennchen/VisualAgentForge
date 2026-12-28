@@ -3738,6 +3738,9 @@ facts belong to the session, shared ones to the project.
 - [ ] A chat agent with memory tools stores a private note; a new
       conversation does not know it; deleting the first session removes it
       (*Dashboard › Sessions*), the shared facts stay.
+- [ ] A flow with a loop (`concurrency: 1`) whose agent stores a private
+      fact per pass and reads it in the next (a growing list): pass 2 sees
+      pass 1's entry; a new run starts empty.
 
 ## Worth writing down while testing
 

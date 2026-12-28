@@ -117,8 +117,9 @@ The memory tools keep facts in two places. **Shared** (`is_private:
 false`): kept for the project, every agent reads them in every later
 conversation: the user's name, preferences, rules for how to work
 (Trico stores those shared). **Private** (the default): the storing
-agent's notes for this conversation (a sub-agent shares its caller's),
-deleted with the session. A private fact wins over a shared one with the
+agent's notes for this conversation, deleted with the session; a
+sub-agent shares its caller's, and the passes of a flow's loop share
+their run's (a list one pass extends, the next reads). A private fact wins over a shared one with the
 same key in its conversation; sharing a key removes the agent's own
 private value of it. `memory_list_keys`
 shows each key with its value when that is short (up to 200 characters),
