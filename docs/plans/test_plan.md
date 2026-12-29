@@ -3786,6 +3786,13 @@ facts belong to the session, shared ones to the project.
       fact per pass and reads it in the next (a growing list): pass 2 sees
       pass 1's entry; a new run starts empty.
 
+## 180d. Synthesize documents: chunks per part (2026-12-29)
+
+- [ ] `vaf examples update text`: the start form of *Synthesize
+      documents* shows *Chunks per part* with 18 and its help text.
+- [ ] A run with 12 on `local-prompts`: more `summarize_section` calls than
+      with 18 (36 there), each with a smaller prompt in the run record.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

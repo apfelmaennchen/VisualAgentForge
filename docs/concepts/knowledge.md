@@ -281,7 +281,10 @@ in *Knowledge* (no agent deletes files).
   see the [tool reference](../reference/tools.md). The example flow
   *Summarize a document* reads a file part by part with them, without a
   model deciding what to read; *Synthesize documents* runs it for every
-  document of a folder and writes a dossier on one question.
+  document of a folder and writes a dossier on one question; both have
+  *Chunks per part* (`portion`, default 18, about 4,700 tokens): how much
+  one model call reads. Smaller parts give closer summaries and more
+  calls; part, prompt and answer must fit the summarizer's context.
   *Collect sources* fills such a folder from the web: search, read, rate,
   your choice, `knowledge_add`.
 

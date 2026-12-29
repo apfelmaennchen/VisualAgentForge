@@ -42,6 +42,12 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-29
+
+- *Synthesize documents* has *Chunks per part* (`portion`) like *Summarize
+  a document* and passes it on: before, its documents were always read in
+  parts of 18 chunks. Same default, so a run without it is unchanged.
+
 ### 2026-12-28
 - *Synthesize documents* (pack *text*): the dossier task names the headings
   for an English question (Contradictions, Open questions, Sources not used);

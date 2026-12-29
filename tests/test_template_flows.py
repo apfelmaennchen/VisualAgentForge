@@ -1534,6 +1534,19 @@ def test_collect_sources_rates_and_adds_only_what_you_keep(project):
     assert tools.added == [{"source": "https://a.org/long", "folder": "sources"}]
 
 
+def test_synthesize_documents_passes_the_part_size_on(project):
+    """The part size was fixed at Summarize a document's 18 chunks: it is
+    the dossier flow's own input now, with the same default and a help
+    text, and goes to every document's sub-flow."""
+    flow = load(project, "synthesize_documents")
+    portion = next(i for i in flow.inputs if i.name == "portion")
+    sub = next(i for i in load(project, "summarize_document").inputs if i.name == "portion")
+    assert portion.default == sub.default == 18 and not portion.required
+    assert "context" in portion.description
+    text = (project.flows_dir / "synthesize_documents.md").read_text(encoding="utf-8")
+    assert 'portion: "{{ inputs.portion }}"' in text
+
+
 def test_check_dossier_reads_file_names_with_other_hyphens(project):
     """gpt-oss:20b wrote every file name with U+2011: the check found none
     cited and took parts of the names for numbers no summary has."""

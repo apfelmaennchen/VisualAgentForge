@@ -17,6 +17,12 @@ inputs:
     description: Which files of the folder, e.g. '*.pdf' or '*.md' (Collect sources saves pages as .md); all by default
     required: false
     default: "*"
+  - name: portion
+    type: number
+    label: Chunks per part
+    description: How much of a document one model call reads, about 260 tokens a chunk. Smaller parts give closer summaries and more calls; 18 suits a 12B model with a 32k context. Part, prompt and answer must fit the summarizer's context
+    required: false
+    default: 18
 output: report
 steps:
   # 1. A tool step, no model: the documents of the folder
@@ -51,6 +57,7 @@ steps:
         inputs:
           file: "{{ path }}"
           focus: "{{ inputs.focus }}"
+          portion: "{{ inputs.portion }}"
           with_parts: false
 
   # 3. Code puts the overviews under their file names
