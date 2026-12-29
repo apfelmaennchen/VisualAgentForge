@@ -3754,8 +3754,9 @@ source was in French or Spanish; the task said four times "in the
 language of the question" and that the names given were not the headings.
 Now it names the English headings and says the rest once.
 
-- [ ] `vaf examples update text`, *Synthesize documents* with an English
-      question (gemma4:26b and 12b): all headings English.
+- [x] `vaf examples update text`, *Synthesize documents* with an English
+      question (gemma4:26b and 12b): all headings English. (2026-12-29 with
+      12b: all English, 24 of 36 parts with content, 8 min 16 s; 26b open.)
 - [ ] The same with a German question on an English folder: all headings
       and the text German.
 
