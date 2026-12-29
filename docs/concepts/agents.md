@@ -179,7 +179,7 @@ the model's family, and qwen4's takes its `<tool_call>` token for the
 start of a tool call even in a text about tool calls, holds everything
 after it back and drops it without an error. The answer then ends in the
 middle of a sentence; the log has a warning, the run record the notice.
-Run the step again, or give it another model. Ollama's own settings matter too: see
+Run it again, or use another model for it. Ollama's own settings matter too: see
 [Ollama's settings](../reference/configuration.md#ollamas-settings-for-vaf).
 
 An outline keeps a result's first line, its headings and

@@ -47,4 +47,4 @@ def notice(eval_tokens: int, text: str, thinking: str = "", tool_calls: list[Any
     return (f"The model wrote {eval_tokens:,} tokens, but only about {round(arrived):,} arrived as text: "
             "the answer may be cut off. Ollama's parser for the model can drop text it takes for the start "
             "of a tool call (qwen4 writing its <tool_call> token in a text about tool calls). "
-            "Run the step again, or give it another model.")
+            "Run it again, or use another model for it.")
