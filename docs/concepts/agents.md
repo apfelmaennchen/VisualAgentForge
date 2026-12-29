@@ -173,7 +173,8 @@ answer that may be cut off. Whether it worked, the *Prefill* pace under an
 answer shows (high with the cache).
 
 A notice also says when far fewer tokens arrived than the model wrote
-(Ollama's count, `eval_count`, against about four characters a token;
+(Ollama's count, `eval_count`, against about four characters a token,
+a digit one, as Qwen and Gemma split numbers into digits;
 answers of 200 tokens or more): Ollama reads each answer with a parser of
 the model's family, and qwen4's takes its `<tool_call>` token for the
 start of a tool call even in a text about tool calls, holds everything

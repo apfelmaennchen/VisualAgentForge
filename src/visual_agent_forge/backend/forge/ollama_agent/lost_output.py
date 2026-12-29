@@ -27,12 +27,16 @@ MIN_TOKENS = 200
 MIN_SHARE = 0.5
 # Chinese, Japanese and Korean characters: about one token each
 _WIDE = re.compile(r"[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]")
+# Digits: Qwen and Gemma split numbers into single digits, one token each
+# (a calculator call full of coordinates counted as half its tokens raised
+# the notice although everything had arrived, 2026-12-29)
+_DIGIT = re.compile(r"[0-9]")
 
 
 def estimated_tokens(text: str) -> float:
-    """Roughly 4 characters a token, a wide character one."""
-    wide = len(_WIDE.findall(text))
-    return wide + (len(text) - wide) / 4
+    """Roughly 4 characters a token; a wide character or a digit one."""
+    single = len(_WIDE.findall(text)) + len(_DIGIT.findall(text))
+    return single + (len(text) - single) / 4
 
 
 def notice(eval_tokens: int, text: str, thinking: str = "", tool_calls: list[Any] | None = None) -> str | None:

@@ -3837,6 +3837,8 @@ facts belong to the session, shared ones to the project.
       "**Notice:** The model wrote … tokens, but only about … arrived" and
       the VAF log a warning.
 - [ ] gemma4:26b, the same flow: no such notice (all text arrives).
+- [ ] qwen4 in the chat: "draw a pie chart A=52% B=18% C=30% as SVG" →
+      if it computes the arcs with `calculator`, no notice on lost text.
 
 ## 2026-12-29 (i): the chart's unit, series and pie
 

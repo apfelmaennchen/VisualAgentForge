@@ -199,7 +199,27 @@ def test_the_estimate_of_tokens():
 
     assert lost_output.estimated_tokens("abcd" * 10) == 10
     assert lost_output.estimated_tokens("工具调用") == 4  # a wide character is about one token
+    assert lost_output.estimated_tokens("abcd 1234") == 5.25  # a digit is one token
     assert lost_output.notice(150, "") is None  # too short to judge
     assert lost_output.notice(400, "", thinking="t" * 1000) is None  # thinking counts as arrived
     assert lost_output.notice(400, "", tool_calls=[{"function": {"name": "n", "arguments": {"a": "b" * 900}}}]) is None
     assert lost_output.notice(400, "short") is not None
+
+
+def test_a_tool_call_full_of_numbers_is_not_taken_for_lost_text():
+    """qwen4 computed a pie chart's arcs with the calculator: 516 tokens,
+    all arrived, but by 4 characters a token only 239 (2026-12-29)."""
+    from visual_agent_forge.backend.forge.ollama_agent import lost_output
+
+    thinking = ("Need proper syntax. Let me compute values individually. Mid-angle for A: 26% -> 93.6 degrees. "
+                "sin(93.6)=0.99803, cos(93.6)= -0.06279. So label x = cx + 110*sin(93.6)= 250+109.78, y = cy - "
+                "110*cos = 250 + 6.9. I mixed up. Let me redo carefully with calculator expressions properly. "
+                "Let me compute: s187 = sin(187.2 degrees)... calculator sin takes radians. Use sin(187.2*pi/180). "
+                "For theta=93.6: sin=0.998, cos=-0.0628 -> x=250+109.8=359.8, y=250+6.9=256.9.")
+    expression = ("[round(250 + 170*sin(187.2*pi/180), 2), round(250 - 170*cos(187.2*pi/180), 2), "
+                  "round(250 + 170*sin(252*pi/180), 2), round(250 - 170*cos(252*pi/180), 2), "
+                  "round(250 + 110*sin(93.6*pi/180), 2), round(250 - 110*cos(93.6*pi/180), 2), "
+                  "round(250 + 110*sin(219.6*pi/180), 2), round(250 - 110*cos(219.6*pi/180), 2), "
+                  "round(250 + 110*sin(306*pi/180), 2), round(250 - 110*cos(306*pi/180), 2)]")
+    calls = [{"function": {"name": "calculator", "arguments": {"expression": expression}}}]
+    assert lost_output.notice(516, "", thinking, calls) is None

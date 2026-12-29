@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-29
 
+- The notice on text that never arrived counts each digit as a token: a
+  calculator call full of coordinates (qwen4 drawing a pie chart) counted
+  as half its tokens and raised the notice although everything had
+  arrived.
 - The `chart` template draws pie charts too (`kind: "pie"`): one series,
   the shares and percentages computed in the template, an error for a
   second series, a negative value or a value missing. A model had said a
