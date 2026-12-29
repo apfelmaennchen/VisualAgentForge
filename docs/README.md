@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-29
 
+- The `chart` template of `typst_documents` shows its unit once above
+  the values instead of at each (a word like "Einheiten" broke every
+  value's line), and the skill says that three bars are one series with
+  three values: a series per bar left each bar off-centre.
 - A notice (chat, log, run record) when far fewer tokens arrived than the
   model wrote: Ollama's qwen4 parser takes the `<tool_call>` token in a
   text about tool calls for a call and drops the rest of the answer without

@@ -3838,6 +3838,14 @@ facts belong to the session, shared ones to the project.
       the VAF log a warning.
 - [ ] gemma4:26b, the same flow: no such notice (all text arrives).
 
+## 2026-12-29 (i): the chart's unit and series
+
+- [ ] Workbench with `vaf_default`: "a bar chart of A 100, B 200, C 150 in
+      Einheiten as PNG" → one series, the bars centred under their labels,
+      "Einheiten" once above the values, no legend.
+- [ ] "revenue 2025 and 2026 per quarter as a bar chart" → two series, a
+      legend, the bars side by side per quarter.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

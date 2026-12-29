@@ -32,13 +32,16 @@
 #text(size: 13pt, weight: "bold", data.at("title", default: ""))
 #if data.at("subtitle", default: none) != none { linebreak(); text(fill: muted, data.at("subtitle")) }
 #v(0.4em)
+// The unit once above the values, not at each: a word ("Einheiten")
+// broke every value's line in the narrow column
+#if unit != "" { text(fill: muted, unit); v(0.2em) }
 
 #box(width: width + 1.6cm, height: height + 1.2cm, {
   // Grid lines with values
   let v = bottom
   while v <= top + step / 2 {
     place(dx: 1.6cm, dy: y(v), line(length: width, stroke: 0.4pt + luma(220)))
-    place(dx: 0cm, dy: y(v) - 0.5em, box(width: 1.4cm, align(right, number(v) + if unit != "" { " " + unit })))
+    place(dx: 0cm, dy: y(v) - 0.5em, box(width: 1.4cm, align(right, number(v))))
     v += step
   }
   place(dx: 1.6cm, dy: y(0.0), line(length: width, stroke: 0.7pt + luma(120)))

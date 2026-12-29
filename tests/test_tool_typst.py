@@ -255,3 +255,15 @@ def test_markdown_paths_and_names(cached):
     assert markdown(cached, file_path="notes.md", output_name="notes.png").is_error
     assert markdown(cached, file_path="table.xlsx").is_error
     assert markdown(cached, file_path="../../outside.md").is_error
+
+
+def test_a_charts_unit_is_shown_once(project):
+    """The unit stood at every value of the axis: a word ("Einheiten")
+    broke each of them in the narrow column."""
+    import pymupdf
+
+    data = {"title": "Balkendiagramm", "kind": "bar", "unit": "Einheiten", "labels": ["A", "B", "C"],
+            "series": [{"name": "Werte", "values": [100, 200, 150]}]}
+    assert not render(project, template="chart", data=data, output_name="c.pdf").is_error
+    text = pymupdf.open(out(project, "c.pdf"))[0].get_text()
+    assert text.count("Einheiten") == 1 and "200" in text
